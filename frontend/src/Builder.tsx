@@ -1,0 +1,62 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
+import { api, number, post } from './api';
+import { ChartView, chartOption, exportImage, type ChartInstance } from './ChartView';
+import { chartCatalog } from './catalog';
+import { Empty, Loading, SelectField, Table } from './components';
+import type { Board, ChartConfig, ChartResult, Dataset } from './types';
+
+export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
+  const [result, setResult] = useState<ChartResult | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [chart, setChart] = useState<ChartInstance | null>(null);
+  const [imageMenu, setImageMenu] = useState(false);
+  const [tableVisible, setTableVisible] = useState(true);
+  const change = <K extends keyof ChartConfig>(key: K, value: ChartConfig[K]) => setConfig({ ...config, [key]: value });
+  useEffect(() => {
+    if (!dataset) return;
+    const controller = new AbortController();
+    setLoading(true); setError(''); setResult(null);
+    const timer = setTimeout(() => {
+      api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(config), signal: controller.signal }).then(setResult).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, 250);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [dataset?.id, config]);
+  const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result]);
+  const choices = (numeric = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : 'Aa '}${col.name}` }));
+  const noX = ['histogram', 'heatmap'].includes(config.kind);
+  return <div className="builder-layout">
+    <div className="builder-main">
+      <section className="panel chart-selector"><div className="section-heading"><div><span className="step">01</span><h2>시각화 유형</h2><span className="muted">데이터에 맞는 차트를 선택하세요</span></div><span className="badge neutral">16 TYPES</span></div>
+        <div className="chart-types">{chartCatalog.map(item => <button key={item.kind} className={`chart-type ${config.kind === item.kind ? 'selected' : ''}`} onClick={() => {
+          const numeric = dataset?.columns.filter(c => c.numeric) || [];
+          const scatter = ['scatter', 'bubble'].includes(item.kind);
+          const category = dataset?.columns.find(c => !c.numeric && c.unique <= 30)?.name || dataset?.columns.find(c => !c.numeric)?.name || config.x;
+          const nextX = scatter ? numeric.some(c => c.name === config.x) ? config.x : numeric.find(c => c.name !== config.y)?.name || numeric[0]?.name || '' : numeric.some(c => c.name === config.x) ? category : config.x;
+          setConfig({ ...config, kind: item.kind, x: nextX, title: `${item.label} · ${config.y || '새 차트'}` });
+        }} aria-pressed={config.kind === item.kind} title={item.en}><item.icon size={22} strokeWidth={1.7} /><span>{item.label}</span>{config.kind === item.kind && <Check className="type-check" size={11} />}</button>)}</div>
+      </section>
+      <section className="panel chart-preview"><div className="preview-heading"><div><div className="tiny-label">CHART PREVIEW</div><h2>{config.title || '제목 없는 차트'}</h2></div><div className="preview-actions"><span className="badge"><span className="status-dot" />LIVE</span><div className="dropdown"><button className="icon-button" aria-label="차트 이미지 내보내기" onClick={() => setImageMenu(!imageMenu)} disabled={!result}><ArrowDownToLine size={17} /><ChevronDown size={12} /></button>{imageMenu && <div className="dropdown-menu"><button onClick={() => { exportImage(chart, config.title, 'png'); setImageMenu(false); }}>PNG 이미지</button><button onClick={() => { exportImage(chart, config.title, 'svg'); setImageMenu(false); }}>SVG 벡터 이미지</button></div>}</div></div></div>
+        {!dataset ? <Empty title="데이터를 불러와 시작하세요">왼쪽에서 파일을 업로드하거나 샘플 데이터를 선택하세요.</Empty> : loading ? <Loading text="전체 데이터로 차트를 계산하고 있습니다…" /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>데이터 매핑을 확인해 주세요</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
+        <div className="chart-caption"><span>{result ? `${number(result.source_rows)}행 기준 · ${result.note}` : '오른쪽 패널에서 축과 집계를 설정하세요.'}</span>{result?.truncated && <span className="badge warning">일부 결과 표시</span>}</div>
+      </section>
+      <section className="panel data-preview"><div className="section-heading"><div><h2>데이터 미리보기</h2><span className="muted">처음 100행 / 전체 {number(dataset?.rows)}행</span></div><button className="text-button" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? '접기' : '펼치기'} <ChevronDown size={13} /></button></div>{tableVisible && dataset && <Table columns={dataset.columns.map(c => c.name)} rows={dataset.preview} />}</section>
+    </div>
+    <aside className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>차트 설정</h2></div>
+      <div className="config-section"><span className="config-label">기본 설정</span><label className="field"><span>차트 제목</span><input value={config.title} maxLength={120} onChange={event => change('title', event.target.value)} /></label><div className="source-pill"><span className="status-dot" /><span>{dataset?.name || '데이터 선택 필요'}</span></div></div>
+      <div className="config-section"><span className="config-label"><SlidersHorizontal size={13} /> 데이터 매핑</span>
+        {!noX && <SelectField label={config.kind === 'box' ? '그룹 (X축, 선택)' : 'X축 · 분류 / 설명 변수'} value={config.x} onChange={value => change('x', value)} options={choices(['scatter', 'bubble'].includes(config.kind))} empty={config.kind === 'box' ? '전체 데이터' : '열을 선택하세요'} />}
+        {config.kind !== 'heatmap' && <SelectField label="Y축 · 수치 변수" value={config.y} onChange={value => change('y', value)} options={choices(config.aggregation !== 'count' || ['scatter', 'bubble', 'histogram', 'box'].includes(config.kind))} />}
+        {['stacked', 'scatter', 'bubble'].includes(config.kind) && <SelectField label="색상 그룹" value={config.group} onChange={value => change('group', value)} options={choices()} empty="그룹 없음" />}
+        {config.kind === 'bubble' && <SelectField label="버블 크기" value={config.size} onChange={value => change('size', value)} options={choices(true)} empty="동일 크기" />}
+        {!['scatter', 'bubble', 'histogram', 'box', 'heatmap'].includes(config.kind) && <SelectField label="집계 방식" value={config.aggregation} onChange={value => change('aggregation', value as ChartConfig['aggregation'])} options={[['sum', '합계 · SUM'], ['mean', '평균 · MEAN'], ['count', '유효값 개수 · COUNT'], ['median', '중앙값 · MEDIAN'], ['min', '최솟값 · MIN'], ['max', '최댓값 · MAX']].map(([value, label]) => ({ value, label }))} />}
+        {config.kind === 'histogram' && <label className="field"><span>구간 수 <b>{config.bins}</b></span><input type="range" min="5" max="60" value={config.bins} onChange={e => change('bins', +e.target.value)} /></label>}
+        {config.kind === 'heatmap' && <p className="small-note">최대 20개 수치형 열의 Pearson 상관계수를 표시합니다.</p>}
+      </div>
+      <div className="config-section"><span className="config-label"><Filter size={13} /> 데이터 필터</span><SelectField label="필터 열" value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty="필터 없음" />{config.filter_column && <><SelectField label="조건" value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: '문자열 포함' }, { value: 'eq', label: '같음' }, { value: 'gt', label: '숫자 초과 (>)' }, { value: 'lt', label: '숫자 미만 (<)' }]} /><label className="field"><span>기준값</span><input value={config.filter_value} placeholder="비어 있으면 전체 데이터" onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
+      <div className="config-section"><span className="config-label">차트 컬러</span><div className="color-swatches">{['#6c5ce7', '#38b9a0', '#68a6f1', '#f2ad58', '#e67b9e', '#334155'].map(color => <button key={color} style={{ background: color }} aria-label={`차트 색상 ${color}`} aria-pressed={config.color === color} onClick={() => change('color', color)}>{config.color === color && <Check size={14} />}</button>)}<input type="color" aria-label="사용자 지정 색상" value={config.color} onChange={e => change('color', e.target.value)} /></div></div>
+      <div className="save-chart"><SelectField label="저장할 대시보드" value={boardId} onChange={setBoardId} options={boards.map(board => ({ value: board.id, label: board.name }))} /><button className="button primary full" onClick={onSave} disabled={!result || loading || !!error}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? '차트 업데이트' : '대시보드에 추가'}</button><p className="small-note">설정은 이 브라우저에 자동 저장됩니다.</p></div>
+    </aside>
+  </div>;
+}

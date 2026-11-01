@@ -1,0 +1,166 @@
+"""Statistical and mining methods with explicit missing-value handling."""
+import json
+from typing import Literal
+
+import numpy as np
+import pandas as pd
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+from scipy import stats
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.decomposition import PCA
+from sklearn.ensemble import IsolationForest
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, r2_score, silhouette_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+from .ingestion import records
+
+
+class AnalysisConfig(BaseModel):
+    method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest']
+    features: list[str] = Field(default_factory=list, max_length=30)
+    target: str = ''
+    group: str = ''
+    k: int = Field(default=3, ge=2, le=12)
+    eps: float = Field(default=.7, gt=0, le=20)
+    min_samples: int = Field(default=5, ge=2, le=100)
+    contamination: float = Field(default=.05, gt=0, le=.5)
+    correlation: Literal['pearson', 'spearman'] = 'pearson'
+
+
+def table(title: str, frame: pd.DataFrame):
+    frame.columns = frame.columns.astype(str)
+    return {'title': title, 'columns': frame.columns.tolist(), 'rows': records(frame.head(1000))}
+
+
+def clean(value):
+    if isinstance(value, dict):
+        return {str(k): clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return [clean(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, np.integer):
+        return int(value)
+    return value
+
+
+def run(frame: pd.DataFrame, request: AnalysisConfig):
+    numeric = frame.select_dtypes(include='number').columns.tolist()
+    features = list(dict.fromkeys(request.features or numeric[:8]))
+    if not features or any(col not in numeric for col in features):
+        raise HTTPException(422, '분석할 수치형 열을 선택해 주세요.')
+    data = frame[features].replace([np.inf, -np.inf], np.nan)
+    complete = data.dropna()
+    result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
+              'dropped_rows': len(frame) - len(complete), 'tables': [], 'metrics': [], 'plot': None,
+              'notes': ['결측값·무한대가 있는 행은 모델 분석에서 제외합니다. 탐색적 분석 결과이며 인과관계를 의미하지 않습니다.']}
+    if request.method == 'descriptive':
+        description = data.describe().T.reset_index(names='column')
+        description['missing'] = data.isna().sum().values
+        description['skewness'] = data.skew().values
+        result['tables'] = [table('기술 통계', description)]
+        result['notes'] = ['각 열의 유효한 수치를 개별 사용합니다. 표준편차는 표본 표준편차(ddof=1)입니다.']
+        result['used_rows'] = len(frame)
+        result['dropped_rows'] = 0
+    elif request.method == 'correlation':
+        if len(features) < 2:
+            raise HTTPException(422, '상관 분석은 2개 이상의 수치형 열이 필요합니다.')
+        corr = data.corr(method=request.correlation, min_periods=3)
+        result['tables'] = [table('상관계수', corr.reset_index(names='column'))]
+        result['plot'] = {'kind': 'heatmap', 'labels': features, 'data': [[i, j, clean(corr.iloc[j, i])] for i in range(len(features)) for j in range(len(features))]}
+        result['notes'] = ['각 열 쌍의 유효값을 사용합니다. 표본이 3개 미만이거나 상수인 열 쌍은 상관계수를 계산하지 않습니다.']
+        result['used_rows'] = len(frame)
+        result['dropped_rows'] = 0
+    elif request.method in {'ttest', 'anova'}:
+        if request.group not in frame or request.group in numeric:
+            raise HTTPException(422, '집단 구분에 사용할 범주형 열을 선택해 주세요.')
+        labels = frame[request.group].dropna().astype(str).unique().tolist()
+        if request.method == 'ttest' and len(labels) != 2:
+            raise HTTPException(422, 'Welch t 검정에는 정확히 두 집단이 필요합니다.')
+        if not 2 <= len(labels) <= 20:
+            raise HTTPException(422, '집단은 2~20개여야 합니다.')
+        groups = [frame.loc[frame[request.group].astype(str).eq(label), features[0]].replace([np.inf, -np.inf], np.nan).dropna().to_numpy() for label in labels]
+        if any(len(group) < 2 for group in groups):
+            raise HTTPException(422, '각 집단에 유효한 관측값이 2개 이상 필요합니다.')
+        if all(np.var(group) == 0 for group in groups):
+            raise HTTPException(422, '집단 내 변동이 없어 검정을 계산할 수 없습니다.')
+        test = stats.ttest_ind(*groups, equal_var=False) if request.method == 'ttest' else stats.f_oneway(*groups)
+        result['metrics'] = [{'label': '검정 통계량', 'value': test.statistic}, {'label': 'p-value', 'value': test.pvalue}]
+        result['tables'] = [table('집단별 요약', pd.DataFrame([{'group': label, 'count': len(group), 'mean': np.mean(group), 'std': np.std(group, ddof=1)} for label, group in zip(labels, groups)]))]
+        result['used_rows'] = sum(map(len, groups))
+        result['dropped_rows'] = len(frame) - result['used_rows']
+        result['notes'].append('첫 번째 선택 변수만 검정합니다. 독립 관측·표본 추출 및 분포 가정은 사용자가 검토해야 합니다. ANOVA는 등분산 가정을 사용합니다.')
+    elif request.method == 'regression':
+        if request.target not in numeric or request.target in features:
+            raise HTTPException(422, '설명 변수와 다른 수치형 목표 변수를 선택해 주세요.')
+        joined = frame[features + [request.target]].replace([np.inf, -np.inf], np.nan).dropna()
+        if len(joined) < max(5, len(features) + 2):
+            raise HTTPException(422, '회귀 분석에 사용할 완전한 데이터가 부족합니다.')
+        x, y = joined[features], joined[request.target]
+        if y.nunique() < 2:
+            raise HTTPException(422, '목표 변수에 변동이 있어야 합니다.')
+        if len(joined) >= 20:
+            train_x, test_x, train_y, test_y = train_test_split(x, y, test_size=.25, random_state=42)
+            scope = '홀드아웃 25% 평가'
+        else:
+            train_x, test_x, train_y, test_y = x, x, y, y
+            scope = '학습 데이터 평가 · 표본 20개 미만'
+        model = LinearRegression().fit(train_x, train_y)
+        prediction = model.predict(test_x)
+        result['used_rows'] = len(joined)
+        result['dropped_rows'] = len(frame) - len(joined)
+        result['metrics'] = [{'label': 'R²', 'value': r2_score(test_y, prediction)}, {'label': 'RMSE', 'value': np.sqrt(mean_squared_error(test_y, prediction))}]
+        result['tables'] = [table('회귀 계수', pd.DataFrame({'feature': ['절편'] + features, 'coefficient': [model.intercept_] + model.coef_.tolist()}))]
+        result['plot'] = {'kind': 'scatter', 'data': [{'x': float(actual), 'y': float(predicted), 'group': '예측', 'size': 1} for actual, predicted in list(zip(test_y, prediction))[:5000]]}
+        result['notes'].append(scope + ' · X=실제, Y=예측. 계수의 통계적 유의성 검정은 포함하지 않습니다.')
+    else:
+        if len(features) < 2 or len(complete) < 5:
+            raise HTTPException(422, '마이닝 분석은 2개 이상의 수치형 열과 5개 이상의 완전한 행이 필요합니다.')
+        if (complete.nunique() < 2).all():
+            raise HTTPException(422, '변수에 변동이 없어 모델을 학습할 수 없습니다.')
+        scaled = StandardScaler().fit_transform(complete)
+        result['notes'].append('선택 변수에 StandardScaler 표준화 적용 · random_state=42 · 시각화는 최대 5,000행')
+        if request.method == 'kmeans':
+            if request.k >= len(complete) or request.k > len(np.unique(scaled, axis=0)):
+                raise HTTPException(422, '군집 수는 유효 행 수보다 작고 고유 관측값 수 이하여야 합니다.')
+            model = KMeans(n_clusters=request.k, random_state=42, n_init=10).fit(scaled)
+            labels = model.labels_
+            metrics = [{'label': '군집 수', 'value': request.k}, {'label': 'Inertia', 'value': model.inertia_}]
+            if 1 < len(set(labels)) < len(labels):
+                metrics.append({'label': 'Silhouette', 'value': silhouette_score(scaled, labels, sample_size=min(1000, len(scaled)), random_state=42)})
+            result['metrics'] = metrics
+        elif request.method == 'dbscan':
+            # Limit neighbor-search memory for interactive local runs.
+            if len(complete) > 10_000:
+                raise HTTPException(422, 'DBSCAN은 메모리 사용량을 위해 10,000행 이하 데이터로 실행해 주세요.')
+            labels = DBSCAN(eps=request.eps, min_samples=request.min_samples).fit_predict(scaled)
+            result['metrics'] = [{'label': '군집 수', 'value': len(set(labels) - {-1})}, {'label': '노이즈 행', 'value': int((labels == -1).sum())}]
+            result['notes'].append('군집 -1은 노이즈입니다. eps는 표준화 공간의 거리입니다.')
+        elif request.method == 'pca':
+            model = PCA(n_components=2, random_state=42).fit(scaled)
+            projected = model.transform(scaled)
+            result['metrics'] = [{'label': 'PC1 설명 분산', 'value': model.explained_variance_ratio_[0]}, {'label': 'PC2 설명 분산', 'value': model.explained_variance_ratio_[1]}]
+            result['tables'] = [table('성분 가중치', pd.DataFrame({'feature': features, 'PC1': model.components_[0], 'PC2': model.components_[1]}))]
+            result['plot'] = {'kind': 'scatter', 'data': [{'x': float(row[0]), 'y': float(row[1]), 'group': 'PCA', 'size': 1} for row in projected[:5000]]}
+            return clean(result)
+        else:
+            labels = IsolationForest(contamination=request.contamination, random_state=42, n_estimators=100, n_jobs=1).fit_predict(scaled)
+            result['metrics'] = [{'label': '이상치', 'value': int((labels == -1).sum())}, {'label': '정상', 'value': int((labels == 1).sum())}]
+        output = complete.copy()
+        row_name = 'source_row'
+        while row_name in output:
+            row_name = '_' + row_name
+        label_name = 'cluster' if request.method != 'isolation_forest' else 'label'
+        while label_name in output:
+            label_name = '_' + label_name
+        output.insert(0, row_name, complete.index.to_numpy() + 1)
+        output[label_name] = labels
+        result['tables'] = [table('행별 분석 결과 (처음 1,000행)', output)]
+        grouped = pd.DataFrame({'group': labels}).value_counts().reset_index(name='count')
+        result['tables'].insert(0, table('집단별 행 수', grouped))
+        indexes = np.linspace(0, len(complete) - 1, min(5000, len(complete)), dtype=int)
+        result['plot'] = {'kind': 'scatter', 'data': [{'x': float(complete.iloc[i, 0]), 'y': float(complete.iloc[i, 1]), 'group': str(labels[i]), 'size': 1} for i in indexes]}
+    return clean(result)
