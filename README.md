@@ -23,6 +23,8 @@ npm ci
 
 Windows에서는 가상 환경 활성화에 `.venv\Scripts\Activate.ps1`을 사용합니다.
 
+Linux/macOS에서 Make가 설치되어 있다면 프로젝트 루트의 `make setup`으로 같은 설치 과정을 실행할 수 있습니다. `.nvmrc`는 Node.js 22를 지정합니다. nvm 사용자라면 `nvm install` 후 `nvm use`로 선택할 수 있습니다.
+
 ## 실행
 
 터미널 1: 프로젝트 루트에서 API를 시작합니다.
@@ -45,7 +47,9 @@ npm run dev
 - 분석: `POST /api/analyze`, multipart의 `file` 필드
 - Vite 개발 서버가 `/api`를 FastAPI로 전달합니다. 별도의 CORS 설정은 필요하지 않습니다.
 
-웹에서 `data/sample.csv`를 선택하고 **데이터 분석**을 누르면 6행, 수치형 2열이 표시됩니다. revenue 평균은 약 1,606,666.67, orders 평균은 약 155.83입니다.
+Linux/macOS에서는 두 터미널에서 각각 `make api`, `make web`을 실행해도 됩니다.
+
+웹에서 `data/sample.csv`를 선택하고 **데이터 분석**을 누르면 6행, 수치형 2열이 표시됩니다. revenue 평균은 1,640,000, orders 평균은 약 155.83입니다.
 
 ## 구조
 
@@ -58,6 +62,8 @@ frontend/src/             React 화면·스타일
 frontend/vite.config.ts   개발 API 프록시
 frontend/package-lock.json  프런트엔드 의존성 잠금
 data/sample.csv           샘플 데이터
+Makefile                  설치·실행·검증 명령
+.github/workflows/ci.yml   API 테스트·프런트엔드 빌드 CI
 ```
 
 ## 검증
@@ -69,6 +75,10 @@ data/sample.csv           샘플 데이터
 cd frontend
 npm run build
 ```
+
+Linux/macOS에서는 프로젝트 루트의 `make check`로 API 테스트와 프런트엔드 빌드를 함께 실행할 수 있습니다. `python -m pip check`는 가상 환경을 활성화한 뒤 Python 의존성 충돌을 확인하는 명령입니다.
+
+GitHub Actions 설정은 `main` 푸시와 Pull Request 생성 시 Python 3.12에서 API 테스트를, Node.js 22에서 TypeScript 검사와 프런트엔드 빌드를 실행합니다. 현재 GitHub 쓰기 권한 문제로 아직 푸시하지 못했으므로 Actions 실행 결과는 확인하지 않았습니다. 권한 복구 후 프로젝트 루트에서 `git push -u origin main`으로 업로드합니다.
 
 ## 현재 범위와 다음 구현 단계
 

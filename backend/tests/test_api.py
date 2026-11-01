@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, MAX_BYTES
@@ -51,3 +54,16 @@ def test_dimensions_and_preview_limit():
     assert response.json()["rows"] == 101
     assert len(response.json()["preview"]) == 100
     assert response.json()["summary"][0]["count"] == 101
+
+
+def test_included_sample_matches_documented_results():
+    sample = Path(__file__).resolve().parents[2] / "data" / "sample.csv"
+    response = upload(sample.read_bytes())
+    assert response.status_code == 200
+    result = response.json()
+    assert result["rows"] == 6
+    assert len(result["columns"]) == 3
+    assert len(result["summary"]) == 2
+    stats = {item["column"]: item for item in result["summary"]}
+    assert stats["revenue"]["mean"] == 1_640_000
+    assert stats["orders"]["mean"] == pytest.approx(155.8333)
