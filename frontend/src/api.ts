@@ -2,7 +2,7 @@ import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); this.name = 'ApiError'; }
 }
-const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query)(?:\?|$)/.test(url);
+const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/chart(?:\?|$)/.test(url);
 const abortError = () => new DOMException('Aborted', 'AbortError');
 function delay(ms: number, signal?: AbortSignal | null) {
   signal?.throwIfAborted();
@@ -71,7 +71,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     catch (error) {
       // Disposable reads can be abandoned; durable uploads/analyses keep running.
       if (interactive(url) && init?.signal?.aborted) {
-        void fetch(`/api/jobs/${(value as Job).id}/cancel`, { method: 'POST', keepalive: true }).catch(() => {});
+        void fetch(`/api${(value as Job).cancel_url || `/jobs/${(value as Job).id}/cancel`}`, { method: 'POST', keepalive: true }).catch(() => {});
       }
       throw error;
     }
@@ -108,7 +108,7 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
   while (!['succeeded', 'failed', 'cancelled'].includes(job.status)) {
     signal?.throwIfAborted(); onStatus?.(job);
     await delay(interval, signal);
-    const next = await api<Job>(`/jobs/${job.id}`, { signal });
+    const next = await api<Job>(job.poll_url || `/jobs/${job.id}`, { signal });
     interval = next.status === job.status ? Math.min(3000, interval * 1.4) : 700;
     job = next;
   }

@@ -69,7 +69,7 @@ jobs:
       - name: Start disposable PostgreSQL, RabbitMQ and S3
         run: .venv/bin/python tools/cluster_infra.py up
       - name: Test two APIs, two workers and dispatcher failover
-        run: PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
+        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
       - name: Build runtime image
         run: docker build -t prism:ci .
       - name: Smoke test built containers as non-root

@@ -22,6 +22,15 @@ runtime:
   cacheBytes: '8589934592'
   jobLeaseSeconds: 90
   taskTimeLimit: 3600
+  interactiveTimeLimit: 120
+  queryCacheSeconds: 60
+  queryCacheResultBytes: '1048576'
+  workspaceRunningInteractive: 1
+  workspaceRunningBatch: 1
+  directUploadEnabled: false
+  maxUploadSessions: 8
+  uploadIdleTimeoutSeconds: 30
+  uploadTotalTimeoutSeconds: 3600
 serviceAccount:
   create: true
   name: ''

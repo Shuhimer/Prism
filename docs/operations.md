@@ -1,0 +1,94 @@
+# 운영 수명주기와 복원 절차
+
+이 문서는 저장소에서 실행할 수 있는 관리 명령과 로컬 검증 범위를 정의한다. 명령은 운영자 환경의 `PRISM_DATABASE_URL`·S3 설정을 사용한다. 자격증명 값이나 백업 파일을 Git에 넣지 않는다. 실제 운영의 IdP/IAM, HA, 알림 전달 채널과 RPO/RTO 승인은 별도 인수 사항이다.
+
+## 관측과 알림
+
+인증된 `GET /api/operations`는 현재 서명된 workspace의 작업 상태 수, 가장 오래 기다리는 작업·outbox 시간, 만료 lease, 최근 한 시간 실패 건수와 임계 알림을 반환한다. 다른 workspace의 수치·ID와 서버 디스크는 반환하지 않는다. 프런트에서 관리자용 전체 정보를 일반 사용자에게 노출하지 않는다.
+
+운영자만 실행하는 CLI는 전체 서비스 수치와 로컬 디스크 사용률을 제공한다.
+
+```bash
+python -m app.cluster.metrics
+python -m app.cluster.metrics --prometheus > /monitored-textfile/prism.prom
+```
+
+textfile 출력은 node exporter의 textfile collector 등 운영 환경의 수집기로 연결한다. 실제 설치 시 임시 파일에 쓴 뒤 rename하여 원자적으로 게시하고, 스케줄러 실행 실패와 지표 파일의 갱신 지연도 경보로 삼는다. 위 명령은 알림을 Slack/email로 전송하지 않는다.
+
+기본 경보는 queued age 300초, pending outbox age 60초, expired lease 1건, 최근 한 시간 실패 5건, 로컬 disk 사용률 85%다. `PRISM_ALERT_QUEUE_SECONDS`, `PRISM_ALERT_OUTBOX_SECONDS`, `PRISM_ALERT_EXPIRED_LEASES`, `PRISM_ALERT_FAILED_JOBS`, `PRISM_ALERT_DISK_RATIO`로 조절한다. 이 값은 초기 운영 임계값이며 합의된 사용자 응답시간 SLA를 의미하지 않는다. queued/outbox age 증가 시 worker 용량과 broker 접근을, expired lease 증가 시 worker·DB 연결을, disk 경보 시 cache/spill/오래된 작업 디렉터리를 확인한다.
+
+## 객체 GC와 보존
+
+기본 실행은 삭제하지 않는다.
+
+```bash
+python -m app.cluster.maintenance --workspace team-id
+python -m app.cluster.maintenance --workspace team-id --apply --grace-hours 24 --limit 100
+```
+
+`--workspace`는 객체 수집 범위에만 적용한다. outbox 보존은 전역이며 `--outbox-days` 기본값은 7일이다. `--apply`가 없으면 객체와 outbox 모두 후보 수만 보고한다.
+
+객체 삭제 기준은 다음을 모두 만족해야 한다.
+
+- `workspaces/<hash>/data|uploads|exports|models/`의 현재 객체이며 기본 24시간 이상 경과. grace는 최소 한 시간이다.
+- 모든 `prism_*` 테이블 JSON에서 객체 key 참조가 발견되지 않는다. 데이터셋, 분석 결과, 모델, 공유 보드 의존 참조, 캐시와 업로드 세션 등 신규 테이블도 재귀 수집한다.
+- workspace에 queued/running job 또는 open upload 세션이 없다. open 세션은 만료 시각이 지났어도 명시 abort/expire 처리 전까지 보호한다.
+- apply 시 metadata write lock 하에서 참조를 다시 확인하고 S3 ETag·나이를 재확인한다. writer/migration이 잠금을 획득하지 못하면 명령은 실패하며 삭제를 시작하지 않는다.
+
+`inbox/`는 운영자 소유 원본이므로 이 명령은 삭제하지 않는다. 현재 객체만 수집하며 S3의 과거 version·delete marker와 미완료 multipart는 이 명령에서 삭제하지 않는다. version 보존과 abort-incomplete-multipart lifecycle은 S3 정책으로 별도 구성한다. direct upload 만료 처리는 `uploads.expire_sessions`의 dry-run을 먼저 검토한다.
+
+명령은 최대 100개(설정 최대 1,000개) 삭제 동안 metadata 쓰기를 잠시 막는다. maintenance window에서 작은 batch로 실행하고 JSON 보고서를 보관한다. DB job·dataset·analysis/model row는 자동 삭제하지 않는다. 따라서 현재 보존 정책은 **미참조 객체와 오래된 delivered outbox 정리**이며, 사용자 데이터의 TTL 삭제 정책은 별도 제품 정책으로 승인해야 한다. 장애로 남은 scratch 디렉터리도 이 객체 명령의 범위 밖이다.
+
+## 백업
+
+백업은 모든 writer를 중지한 창에서 실행한다. ingress 쓰기 차단, direct upload 완료/abort, queued/running job의 drain/cancel, API·dispatcher·worker 중지를 먼저 수행한다. 도구는 queued/running job과 open upload가 남으면 거절하고, metadata table write lock을 잡은 상태에서 PG dump와 S3 복사를 수행한다. 외부에서 S3 원본을 덮어쓰는 작업도 중지해야 한다.
+
+```bash
+python tools/backup_restore.py backup /secure-backups/prism-20261102 --quiesced
+python tools/backup_restore.py verify /secure-backups/prism-20261102
+```
+
+PostgreSQL client `pg_dump`가 필요하다. 로컬 Docker 통합 시험에서는 `--pg-container prism-test-postgres`로 해당 컨테이너의 client를 사용할 수 있다. DB 비밀번호는 환경변수로 전달하고 명령 인자·manifest에 기록하지 않는다.
+
+백업은 custom PG dump, `workspaces/` 현재 객체 사본, SHA-256·크기·원래 key/version을 포함한 manifest로 구성한다. 디렉터리 0700, 파일 0600으로 생성한다. 별도 저장소 암호화·접근권한·offsite 복제는 운영 시스템에서 설정한다. model signing key 등 **환경 Secret은 백업 파일에 포함하지 않는다**. 안전한 별도 escrow와 key 복원 절차가 반드시 필요하다. 운영에서 secret 없이 모델 signature 검증을 통과했다고 주장하면 안 된다.
+
+## 격리 복원
+
+운영 주소를 새 빈 PostgreSQL database와 빈 S3 bucket으로 바꾼 전용 프로세스에서 실행한다. 원본 database 또는 원본 bucket으로의 복원과 비어 있지 않은 대상은 거절한다.
+
+```bash
+python tools/backup_restore.py restore /secure-backups/prism-20261102 --confirm-empty-target
+```
+
+도구는 먼저 모든 SHA/크기를 검증하고 S3 객체를 복원한 뒤 PostgreSQL을 복원한다. 새 bucket의 ETag/VersionId가 달라질 수 있으므로 JSONB의 정확한 object descriptor를 새 값으로 갱신한다. 모델 artifact의 서명 대상 JSON은 임의 변경하지 않으며 모델이 dataset ID를 참조한다는 저장 계약을 유지한다. 백업은 운영자가 생성한 신뢰된 파일이어야 한다. 임의 외부 PG dump 실행은 지원하지 않는다.
+
+복원 중 실패하면 대상은 부분 복원 상태일 수 있다. 서비스 트래픽을 열지 말고 새 빈 대상으로 다시 시작한다. 성공 후 다음을 검증하고 복원 창·객체 수·실측 복구 시간을 기록한다.
+
+1. schema migration과 readiness, 데이터셋 row count·객체 checksum 확인.
+2. 기존 보드·분석 실행·모델 artifact signature 및 새 데이터 추론 확인.
+3. 공유 권한이 복원됐는지, 미인가 사용자는 여전히 거절되는지 확인.
+4. export 다운로드와 cache cold read 확인.
+5. writer 재개 뒤 queue/outbox age와 실패율 확인.
+
+로컬 통합 시험은 임시 database 두 개와 임시 bucket 두 개를 만들고 실제 pg_dump/pg_restore·S3 roundtrip을 수행한다. 원본 target 거절, 비어 있지 않은 target 거절, tampered backup 거절도 검사하며 시험 대상은 종료 시 제거한다.
+
+```bash
+PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 \
+  .venv/bin/python -m pytest backend/tests/cluster/test_lifecycle.py backend/tests/cluster/test_backup_restore.py -v
+```
+
+이는 단일 PostgreSQL·단일 S3 호환 서비스에서의 복원 검증이다. 다중 AZ 장애 전환, broker quorum 상실, 실제 운영 object version 보존, 운영 RPO/RTO 및 알림 전달은 운영 인수 환경에서 별도로 확인해야 한다.
+
+
+## 저장소 검증 기록
+
+2026-11-02 관리 환경에서 GC dry-run/실제 apply의 참조·active workspace·inbox 보호와 tenant별 metrics 두 통합 테스트를 통과했다. 별도 임시 PostgreSQL database/S3 bucket으로 pg_dump→SHA 검증→pg_restore→메타데이터/객체 내용 비교와 원본/비어 있지 않은 대상·변조 archive 거절 시험도 **1 passed, 20.86초**로 통과했다. 임시 database/bucket은 제거했다.
+
+초기 복원 시험에서 테스트용 SeaweedFS의 volume 슬롯이 새 bucket collection 수요보다 작아 쓰기가 실패했다. 로컬 fixture의 `volume.max=100`, `master.volumeSizeLimitMB=64`로 작은 시험 volume의 충분한 슬롯을 제공한 뒤 통과했다. 운영 S3 설정에 이 시험 값을 적용하라는 의미는 아니다. 실제 HA·운영 복구 시간 목표·알림 전달은 여전히 별도 인수 대상이다.
+
+
+## 모델 서명 Secret 계약
+
+cluster API/모든 worker는 동일한 `PRISM_MODEL_SIGNING_KEY`(최소 32바이트)를 읽고 누락 시 시작을 거절한다. Helm `runtime.existingSecret`의 같은 이름 key로 공급한다. 프로세스별 임의 키나 기본 키를 사용하지 않는다. artifact는 workspace/model ID와 결합되어 다른 tenant로 복사할 수 없다.
+
+백업 시 사용하던 키를 별도 Secret escrow에서 동일하게 복원해야 기존 모델을 조회·추론할 수 있다. 현재 다중 key 검증/자동 재서명 rotation 도구는 없다. 키를 단순 교체하면 기존 artifact 검증이 실패하므로 rolling rotation을 지원한다고 간주하지 않는다. 유출 시 서비스를 격리하고 기존 artifact 사용을 중단한 뒤 신뢰할 수 있는 데이터에서 새 키로 재학습한다. 정상 계획 회전은 별도 검증된 재서명 migration과 동시 배포 절차가 필요하다.

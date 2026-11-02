@@ -23,6 +23,7 @@ from typing import Any
 async def lifespan(app):
     import os
     if os.environ.get("DATA_VIZ_MODE","local") not in {"local","cluster"}: raise RuntimeError("Invalid DATA_VIZ_MODE")
+    if enabled(): models.signing_key()
     jobs.recover_interrupted()
     yield
 
@@ -31,9 +32,14 @@ app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=life
 app.add_middleware(WorkspaceMiddleware)
 from . import analysis_runs
 app.include_router(analysis_runs.router)
-from .cluster import sharing, control
+from .cluster import sharing, control, shared_boards, uploads, metrics
+from . import models
 app.include_router(sharing.router)
 app.include_router(control.router)
+app.include_router(shared_boards.router)
+app.include_router(uploads.router)
+app.include_router(metrics.router)
+app.include_router(models.router)
 
 
 def enqueue(kind,payload,key=None):
@@ -184,7 +190,7 @@ def list_jobs():
 
 @app.get('/api/capabilities')
 def capabilities():
-    return {'mode':'cluster' if enabled() else 'local','async_queries':enabled(),'shared_dashboards':enabled()}
+    return {'mode':'cluster' if enabled() else 'local','async_queries':enabled(),'shared_dashboards':enabled(),'direct_upload':uploads.available()}
 
 
 @app.get('/api/session')

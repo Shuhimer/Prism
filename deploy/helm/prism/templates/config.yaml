@@ -30,3 +30,13 @@ data:
   PRISM_CACHE_BYTES: {{ .Values.runtime.cacheBytes | quote }}
   PRISM_JOB_LEASE_SECONDS: {{ .Values.runtime.jobLeaseSeconds | quote }}
   PRISM_TASK_TIME_LIMIT: {{ .Values.runtime.taskTimeLimit | quote }}
+
+  PRISM_INTERACTIVE_TIME_LIMIT: {{ .Values.runtime.interactiveTimeLimit | quote }}
+  PRISM_QUERY_CACHE_SECONDS: {{ .Values.runtime.queryCacheSeconds | quote }}
+  PRISM_QUERY_CACHE_RESULT_BYTES: {{ .Values.runtime.queryCacheResultBytes | quote }}
+  PRISM_WORKSPACE_RUNNING_INTERACTIVE: {{ .Values.runtime.workspaceRunningInteractive | quote }}
+  PRISM_WORKSPACE_RUNNING_BATCH: {{ .Values.runtime.workspaceRunningBatch | quote }}
+  PRISM_DIRECT_UPLOAD_ENABLED: {{ .Values.runtime.directUploadEnabled | quote }}
+  PRISM_MAX_UPLOAD_SESSIONS: {{ .Values.runtime.maxUploadSessions | quote }}
+  PRISM_UPLOAD_IDLE_TIMEOUT_SECONDS: {{ .Values.runtime.uploadIdleTimeoutSeconds | quote }}
+  PRISM_UPLOAD_TOTAL_TIMEOUT_SECONDS: {{ .Values.runtime.uploadTotalTimeoutSeconds | quote }}

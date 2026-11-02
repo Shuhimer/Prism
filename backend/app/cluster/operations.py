@@ -20,6 +20,9 @@ def execute(kind,payload):
         from ..analysis import AnalysisConfig
         from .. import sql_analysis
         return {'analysis':sql_analysis.run(payload['identifier'],AnalysisConfig(**payload['spec']))}
+    elif kind=='predict':
+        from .. import models
+        result=models.predict(payload['model_id'],payload['identifier'])
     elif kind=='export':
         path,name=exports.export(payload['identifier'],payload['format'])
         try: return {'export':{'object':blobs.put(path,'exports'),'filename':name}}

@@ -19,6 +19,7 @@ from .ingestion import records
 
 
 class AnalysisConfig(BaseModel):
+    persist_model: bool = False
     method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest']
     features: list[str] = Field(default_factory=list, max_length=30)
     target: str = ''

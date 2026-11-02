@@ -9,9 +9,9 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController(); setRun(null); setError('');
-    api<AnalysisRun>(`/analysis-runs/${widget.runId}`, { signal: controller.signal }).then(setRun).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    api<AnalysisRun>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/analysis` : `/analysis-runs/${widget.runId}`, { signal: controller.signal }).then(setRun).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [widget.runId]);
+  }, [widget.sharedBoardId, widget.id, widget.runId]);
   const result = run?.result;
   const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot) : null, [result, widget.config]);
   if (error) return <p role="alert" className="inline-error">{error}</p>;

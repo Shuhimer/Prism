@@ -11,21 +11,25 @@
 | P1-01 회귀 | 수정·검증 | 표준화 공분산 해법 후 원단위 계수 복원. 큰 단위/작은 단위/상수열 회귀 테스트 |
 | P1-02 NULL 범주 | 수정·검증 | typed JSON null 필터, NULL-safe 그룹 join, 표시 라벨 분리. 두 엔진 bar/stacked/box 클릭 검증 |
 | P1-03 결과 위젯 | 핵심 흐름 구현 | summary/plot/table 위젯, 실행 ID 참조·서버 검증·새로고침 복원. 기존 차트 호환. snapshot은 연동 필터와 독립 |
-| P1-04 실행 재사용 | 부분 구현 | 실행 목록 pagination/결과 복원, dataset ID·정의 fingerprint·seed·라이브러리 버전. 학습모델 artifact·전체행 score dataset·새 데이터 추론은 미구현 |
-| P1-05 공유 | 동일 workspace 구현 | 신규보드 owner/restricted, viewer/editor 초대·회수, 인증된 URL, 서버 ACL. 기존보드 workspace 호환. 공개/외부workspace 링크는 미구현 |
-| P1-06 fan-out | 부분 구현 | 탭당4개 interactive 작업, Dashboard debounce, 429 backoff, 적응 polling. 여러 탭/사용자 전역 공정성·서버 결과 캐시·single-flight·부하 SLA는 남음 |
-| P1-07 취소/큐 | 부분 구현 | cancelled 상태·원자적 취소/fencing·실행 child 중단, 전역 backlog cap. weighted fairness·자원원인별 재시도는 남음 |
-| P1-08 업로드 | 핵심 byte 경계 구현 | Content-Length 및 수신 byte 조기제한·multipart spool 정리·legacy 보호. presigned direct upload/slow upload timeout/운영 ingress 검증은 남음 |
-| P1-09 저장복구 | 구현 | 일시오류 재시도, 명시 재시도, 충돌 초안 fork 후 서버본 reload. 실시간 협업/자동 병합은 남음 |
-| P2-01/02 | 후속 운영 범위 | GC·보존·cache 사전예산, metrics/SLO·실제 HA/backup restore 미구현/미검증 |
-| P2-03 migration | 일부 구현 | v1→v2 cancelled 상태 migration과 보드 ACL backfill. 범용 migration 체계·구버전 rollback·전체 local→cluster 이전은 남음 |
-| P2-04 UX/구조 | 일부 구현 | 실행 복원/분석 위젯·viewer controls·공유UI 추가. cross-dataset 필터, 코드 포맷/분할·전체 접근성 검증은 남음 |
+| P1-04 실행 재사용 | 릴리스 구현 | JSON/HMAC 모델, 전체 행 snapshot/output, 재추론·lineage·attempt fencing. DBSCAN exact≤10,000행이며 새 데이터 predict 제외 |
+| P1-05 공유 | 릴리스 구현 | 동일 workspace viewer/editor 및 외부 workspace 명시 viewer 초대·URL·회수. 보드 범위 query와 원본 API 격리. 익명 공개 제외 |
+| P1-06 fan-out | 릴리스 구현 | 프런트 제한 + 서버 TTL cache/single-flight, shared scope 격리, 대표 동시 요청 실측. production SLA 인수는 blocked |
+| P1-07 취소/큐 | 릴리스 구현 | 취소/fencing, 전역 cap, workspace lane quota·round-robin·예약·hard timeout. 공유 실행 개별 취소는 409 보호 |
+| P1-08 업로드 | 릴리스 구현 | body cap·idle/total timeout·direct multipart 세션/서버 검증/중단. 실제 운영 CORS/IAM/ingress 인수 blocked |
+| P1-09 저장복구 | 구현 | 일시오류 재시도·초안 fork. 자동 병합/실시간 공동편집은 별도 제품 기능 |
+| P2-01/02 | 저장소 범위 구현 | dry-run/apply orphan GC·참조/active 보호·outbox 보존, tenant metrics/threshold alerts·전역 CLI·실제 격리 backup/restore. 자동 사용자 데이터 TTL·과거 S3 version·운영 HA/SLA는 별도 인수 |
+| P2-03 migration | 구현 | v1→v3 ordered ledger와 재실행/기존 보드 보존 검증. 전체 local→cluster 이전·mixed-version rollback 제외 |
+| P2-04 UX/구조 | 핵심 흐름 구현 | 모델 목록→새 데이터 추론→결과 차트, 외부 viewer, 운영 상태 UI. cross-dataset 키 전파·전체 접근성·번들 분할은 개선 backlog |
 
-새 API는 `GET /api/analysis-runs`, `GET /api/analysis-runs/{id}`, `POST /api/jobs/{id}/cancel`, 보드 GET·sharing·members 경로다. 데이터셋/분석 실행은 기존 workspace 권한을 유지하며 보드별 ACL이 workspace 데이터 자체를 비공개로 바꾸지는 않는다. 공유 URL은 bearer 권한이 아니며 초대와 로그인이 필요하다.
+최신 검증: Polars 138/138, DuckDB 138/138 단위 통과; cluster 43건 첫 통과 + 시험 환경 수정 후 2건 재실행 통과(총45). 대표 부하 72/72 성공, npm test/build·Helm lint/template 통과. 최신 Docker non-root/read-only API/worker/dispatcher에서 chart·서명 모델·240행 재추론 smoke와 kubeconform 기본 리소스11개 검증 통과(KEDA CRD2개 제외).
+
+완료 기준·최신 검증·운영 blocked 항목은 [GOAL](GOAL.md)을 우선한다. 모델·외부 공유·direct upload·운영 API는 README와 [운영 절차](operations.md)를 참고한다.
+
+기존 개선 API는 `GET /api/analysis-runs`, `GET /api/analysis-runs/{id}`, `POST /api/jobs/{id}/cancel`, 보드 GET·sharing·members 경로다. 데이터셋/분석 실행은 기존 workspace 권한을 유지하며 보드별 ACL이 workspace 데이터 자체를 비공개로 바꾸지는 않는다. 공유 URL은 bearer 권한이 아니며 초대와 로그인이 필요하다.
 
 변경 후 검증: 기본 백엔드 125 passed/12 skipped, 실제 PG/RabbitMQ/S3 통합 26 passed/1 skipped(브라우저 별도 실행), 프런트 TypeScript/Vite build 통과. 추가 최종 검증: DuckDB 전체 경로 126 passed/13 skipped(11.84초), 정확성+local 실행복원 테스트 8 passed(2.20초), 확장 Chromium E2E 1 passed(24.62초), npm test·최종 build·Helm lint/template 통과. 브라우저 테스트 선택자 2곳을 실제 접근성 이름에 맞게 교정한 뒤 통과했다. bundle 크기 경고는 남는다. 실 Kubernetes·운영 IdP/IAM·사용자 부하·복원 훈련을 통과했다고 주장하지 않는다.
 
-## 판단
+## 최초 검토 당시 판단
 
 현재 프로젝트는 **차트 중심의 공유 분석 워크스페이스와 분산 실행 기반**을 갖췄다. React 차트 편집, 9개 통계·ML 방법, Join/Pivot, PostgreSQL 공유 메타데이터, RabbitMQ/Celery 실행, S3 원본 보관, 대시보드 자동 저장 및 충돌 검출이 연결되어 있다. 차트 간 연동은 기본 ON이다.
 

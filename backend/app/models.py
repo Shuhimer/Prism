@@ -1,0 +1,466 @@
+"""Service-created, authenticated JSON models and complete snapshot predictions.
+
+No Python objects are deserialized. Fitted parameters are allowlisted, validated,
+HMAC authenticated and interpreted by bounded NumPy operations. A materialized
+snapshot gives every source row a stable identifier, including invalid rows.
+"""
+import hashlib
+import hmac
+import importlib.metadata
+import json
+import math
+import os
+import secrets
+from pathlib import Path
+from uuid import uuid4, uuid5, NAMESPACE_URL
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from . import engine as e, storage
+from .cluster.context import enabled, identity, attempt
+
+router = APIRouter(prefix='/api/models', tags=['models'])
+KINDS = {'regression', 'kmeans', 'pca', 'isolation_forest', 'dbscan'}
+MAX_ARTIFACT_BYTES = 16 * 1024**2
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS prism_models (
+ workspace TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,artifact JSONB NOT NULL,
+ digest TEXT NOT NULL,signature TEXT NOT NULL,origin_job TEXT NOT NULL REFERENCES prism_jobs(id),
+ fence INTEGER NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(workspace,id));
+CREATE INDEX IF NOT EXISTS prism_models_workspace ON prism_models(workspace,created_at DESC);
+'''
+
+
+def migrate(conn):
+    conn.execute(SCHEMA)
+
+
+def signing_key():
+    configured = os.environ.get('PRISM_MODEL_SIGNING_KEY')
+    if configured:
+        if len(configured.encode()) < 32:
+            raise HTTPException(503, '모델 서명 키는 32바이트 이상이어야 합니다.')
+        return configured.encode()
+    if enabled():
+        raise HTTPException(503, 'PRISM_MODEL_SIGNING_KEY 모델 서명 키를 구성해 주세요.')
+    path = storage.catalog_path().parent / '.model-signing-key'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        import tempfile
+        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as temporary:
+            temporary.write(secrets.token_bytes(48));temporary.flush();os.fsync(temporary.fileno())
+            candidate=Path(temporary.name)
+        try:
+            os.chmod(candidate,0o600)
+            try: os.link(candidate,path)
+            except FileExistsError: pass
+        finally: candidate.unlink(missing_ok=True)
+    key = path.read_bytes()
+    if len(key) < 32:
+        raise HTTPException(503, '로컬 모델 서명 키를 복원해 주세요.')
+    return key
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()
+
+
+def checked_artifact(value):
+    """Verify sizes/shapes and allowlisted numeric parameters before interpretation."""
+    if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('method') not in KINDS:
+        raise HTTPException(409, '지원하지 않는 모델 형식입니다.')
+    features = value.get('features')
+    if not isinstance(features, list) or not 1 <= len(features) <= 30 or len(set(features)) != len(features) or any(not isinstance(v, str) for v in features):
+        raise HTTPException(409, '모델 변수 정의가 올바르지 않습니다.')
+    n = len(features)
+    def array(key, shape):
+        try:
+            data = np.asarray(value['parameters'][key], dtype=float)
+            if data.shape != shape or not np.isfinite(data).all(): raise ValueError()
+            return data
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(409, '모델 매개변수의 크기나 수치가 올바르지 않습니다.') from None
+    method = value['method']
+    if method == 'regression':
+        array('coefficients', (n,)); array('intercept', ())
+    elif method != 'dbscan':
+        array('mean', (n,))
+        if np.any(array('scale', (n,)) <= 0): raise HTTPException(409, '모델 표준화 정의가 올바르지 않습니다.')
+        if method == 'kmeans':
+            centers = value['parameters'].get('centers', [])
+            if not 2 <= len(centers) <= 12: raise HTTPException(409, '군집 수가 올바르지 않습니다.')
+            array('centers', (len(centers), n))
+        elif method == 'pca':
+            array('components', (2,n)); array('pca_mean', (n,))
+        elif method == 'isolation_forest':
+            trees = value['parameters'].get('trees', [])
+            if not isinstance(trees,list) or not 1 <= len(trees) <= 100: raise HTTPException(409, '모델 트리 수가 올바르지 않습니다.')
+            array('offset', ())
+            samples = value['parameters'].get('max_samples',0)
+            if not isinstance(samples,int) or not 2 <= samples <= 256: raise HTTPException(409, '모델 표본 수가 올바르지 않습니다.')
+            for tree in trees:
+                count = len(tree.get('left',[]))
+                if not 1 <= count <= 511: raise HTTPException(409, '모델 트리 크기가 올바르지 않습니다.')
+                if any(len(tree.get(key,[])) != count for key in ('right','feature','threshold','samples')): raise HTTPException(409, '모델 트리 배열이 일치하지 않습니다.')
+                if not np.isfinite(np.asarray(tree['threshold'], dtype=float)).all(): raise HTTPException(409, '모델 임계값이 올바르지 않습니다.')
+                for i,(left,right,feature,samples) in enumerate(zip(tree['left'],tree['right'],tree['feature'],tree['samples'])):
+                    if not isinstance(samples,int) or not 1 <= samples <= 256: raise HTTPException(409, '모델 leaf가 올바르지 않습니다.')
+                    if left == right == -1: continue
+                    if not isinstance(left,int) or not isinstance(right,int) or not i < left < count or not i < right < count or not isinstance(feature,int) or not 0 <= feature < n:
+                        raise HTTPException(409, '모델 트리 경로가 올바르지 않습니다.')
+    return value
+
+
+def local_conn():
+    conn = storage.connect()
+    conn.execute('CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY,name TEXT,artifact TEXT,digest TEXT,signature TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)')
+    return conn
+
+
+def save_artifact(identifier, name, artifact):
+    checked_artifact(artifact)
+    payload = canonical(artifact)
+    if len(payload) > MAX_ARTIFACT_BYTES: raise HTTPException(413, '모델 artifact 한도를 초과했습니다.')
+    digest = hashlib.sha256(payload).hexdigest()
+    signature = hmac.new(signing_key(), canonical({'workspace':identity().workspace,'id':identifier,'artifact':artifact}), hashlib.sha256).hexdigest()
+    if enabled():
+        from .cluster import db, repository
+        from psycopg.types.json import Jsonb
+        job = attempt()
+        with db.connection() as conn:
+            repository.guard(conn)
+            prior = conn.execute('SELECT origin_job FROM prism_models WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
+            if prior and prior['origin_job'] != job.job_id: raise HTTPException(409, '모델 ID 충돌입니다.')
+            conn.execute('''INSERT INTO prism_models(workspace,id,name,artifact,digest,signature,origin_job,fence)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(workspace,id) DO UPDATE SET
+                artifact=excluded.artifact,digest=excluded.digest,signature=excluded.signature,fence=excluded.fence''',
+                (identity().workspace,identifier,name,Jsonb(artifact),digest,signature,job.job_id,job.fence))
+    else:
+        with local_conn() as conn:
+            conn.execute('INSERT INTO models(id,name,artifact,digest,signature) VALUES (?,?,?,?,?)',(identifier,name,payload.decode(),digest,signature))
+    return identifier
+
+
+def get(identifier):
+    if enabled():
+        from .cluster import db
+        with db.connection() as conn:
+            row = conn.execute('''SELECT m.* FROM prism_models m JOIN prism_jobs j ON j.id=m.origin_job
+                WHERE m.workspace=%s AND m.id=%s AND j.status='succeeded' AND j.attempt=m.fence''',(identity().workspace,identifier)).fetchone()
+    else:
+        with local_conn() as conn:
+            value = conn.execute('SELECT id,name,artifact,digest,signature,created_at FROM models WHERE id=?',(identifier,)).fetchone()
+        row = dict(zip(('id','name','artifact','digest','signature','created_at'),value)) if value else None
+        if row: row['artifact'] = json.loads(row['artifact'])
+    if not row: raise HTTPException(404, '모델이 없습니다.')
+    try: payload = canonical(row['artifact'])
+    except (ValueError, TypeError): raise HTTPException(409, '모델 형식이 손상되었습니다.') from None
+    if len(payload)>MAX_ARTIFACT_BYTES or not hmac.compare_digest(hashlib.sha256(payload).hexdigest(),row['digest']) or not hmac.compare_digest(hmac.new(signing_key(),canonical({'workspace':identity().workspace,'id':identifier,'artifact':row['artifact']}),hashlib.sha256).hexdigest(),row['signature']):
+        raise HTTPException(409, '모델 무결성 검증에 실패했습니다.')
+    checked_artifact(row['artifact'])
+    return row
+
+
+def public(row):
+    artifact = row['artifact']
+    return {'id':row['id'],'name':row['name'],'created_at':str(row['created_at']),'method':artifact['method'],
+            'features':artifact['features'],'training':artifact['training'],'inference_supported':artifact['method']!='dbscan',
+            'source_dataset_id':artifact['source_dataset_id'],'source_snapshot_dataset_id':artifact['source_snapshot_dataset_id'],
+            'output_dataset_id':artifact['output_dataset_id'],'row_id_column':artifact['row_id_column'],'versions':artifact['versions']}
+
+
+@router.get('')
+def list_models(limit:int=Query(20,ge=1,le=100),offset:int=Query(0,ge=0)):
+    if enabled():
+        from .cluster import db
+        with db.connection() as conn:
+            rows=conn.execute("""SELECT m.id FROM prism_models m JOIN prism_jobs j ON j.id=m.origin_job
+                WHERE m.workspace=%s AND j.status='succeeded' AND j.attempt=m.fence ORDER BY m.created_at DESC,m.id LIMIT %s OFFSET %s""",(identity().workspace,limit,offset)).fetchall()
+        ids=[row['id'] for row in rows]
+    else:
+        with local_conn() as conn: ids=[r[0] for r in conn.execute('SELECT id FROM models ORDER BY created_at DESC,id LIMIT ? OFFSET ?',(limit,offset))]
+    return [public(get(identifier)) for identifier in ids]
+
+
+@router.get('/{identifier}')
+def read_model(identifier:str):
+    return public(get(identifier))
+
+
+class PredictBody(BaseModel):
+    dataset_id:str
+
+
+@router.post('/{identifier}/predict')
+def submit_prediction(identifier:str,body:PredictBody):
+    row=get(identifier)
+    if row['artifact']['method']=='dbscan': raise HTTPException(422, 'DBSCAN은 새 데이터 추론을 정의하지 않습니다. 학습 결과 데이터셋을 사용하세요.')
+    storage.get(body.dataset_id)
+    if enabled():
+        from .cluster import repository
+        job=repository.submit('predict',{'model_id':identifier,'identifier':body.dataset_id})
+    else:
+        from . import jobs
+        job=jobs.submit('predict',predict,identifier,body.dataset_id)
+    return JSONResponse(job,status_code=202)
+
+
+def snapshot(identifier, prefix):
+    profile=storage.get(identifier)
+    column='__prism_row_id'
+    names={c['name'] for c in profile['columns']}
+    while column in names: column='_'+column
+    if len(names)>=256: raise HTTPException(422, '행 ID와 예측 결과를 추가하려면 입력 열 수를 줄여 주세요.')
+    folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)
+    path=folder/(uuid4().hex+'.parquet')
+    try:
+        with e.session() as conn:
+            conn.execute('SET threads=1');conn.execute('SET preserve_insertion_order=true')
+            conn.execute(f'COPY (SELECT row_number() OVER ()::BIGINT AS {e.ident(column)},* FROM ({e.source(identifier)})) TO {e.literal(path)} (FORMAT PARQUET,COMPRESSION ZSTD)')
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path,column,profile
+
+
+def batches(path,columns=None):
+    file=pq.ParquetFile(path)
+    yield from file.iter_batches(batch_size=8192,columns=columns)
+
+
+def numeric_batch(batch,features):
+    import pandas as pd
+    frame=batch.to_pandas()
+    data=np.column_stack([pd.to_numeric(frame[name],errors='coerce').to_numpy(dtype=float,na_value=np.nan) for name in features])
+    return data,np.isfinite(data).all(axis=1)
+
+
+def training_data(path,features,request):
+    # Reservoir is deterministic over the immutable, single-threaded snapshot.
+    names=list(features)+([request.target] if request.method=='regression' else [])
+    if request.execution_mode=='sample':
+        with e.session() as conn:
+            conn.execute('SET threads=1')
+            query=f'SELECT {",".join(e.ident(n) for n in names)} FROM read_parquet({e.literal(path)}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'
+            frame=conn.execute(query).fetchdf()
+        data=frame.apply(__import__('pandas').to_numeric,errors='coerce').to_numpy(dtype=float)
+        data=data[np.isfinite(data).all(axis=1)]
+        return data
+    pieces=[]
+    for batch in batches(path,names):
+        data,valid=numeric_batch(batch,names);pieces.append(data[valid])
+        if sum(len(p) for p in pieces)>100000: raise HTTPException(422, '이 모델의 저장 학습은 100,000행 이하 또는 명시적 표본을 사용하세요.')
+    return np.concatenate(pieces) if pieces else np.empty((0,len(names)))
+
+
+def fit(path,features,request,rows):
+    """Fit portable parameters; large exact KMeans/PCA use bounded incremental batches."""
+    from sklearn.preprocessing import StandardScaler
+    method=request.method
+    if method=='regression' and request.execution_mode=='exact':
+        values=[e.finite(n) for n in features];target=e.finite(request.target)
+        valid=' AND '.join(f'{v} IS NOT NULL' for v in values+[target])
+        terms=['count(*) AS n',f'avg({target}) AS my']
+        for i,x in enumerate(values):
+            terms += [f'avg({x}) AS m{i}',f'covar_pop({x},{target}) AS cy{i}']
+            terms += [f'covar_pop({x},{y}) AS c{i}_{j}' for j,y in enumerate(values)]
+        with e.session() as conn: summary=e.rows(conn,f'SELECT {",".join(terms)} FROM read_parquet({e.literal(path)}) WHERE {valid}')[0]
+        if summary['n']<max(5,len(features)+2): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
+        matrix=np.array([[summary[f'c{i}_{j}'] for j in range(len(values))] for i in range(len(values))]);scales=np.sqrt(np.maximum(np.diag(matrix),0));active=scales>0
+        coefficients=np.zeros(len(values));normalized=matrix[np.ix_(active,active)]/np.outer(scales[active],scales[active])
+        rhs=np.array([summary[f'cy{i}'] for i in range(len(values))])[active]/scales[active]
+        coefficients[active]=(np.linalg.pinv(normalized,hermitian=True)@rhs)/scales[active]
+        intercept=summary['my']-sum(summary[f'm{i}']*c for i,c in enumerate(coefficients))
+        return {'coefficients':coefficients.tolist(),'intercept':float(intercept)},int(summary['n']),None
+    if rows>100000 and request.execution_mode=='exact' and method in {'kmeans','pca'}:
+        from sklearn.cluster import MiniBatchKMeans
+        from sklearn.decomposition import IncrementalPCA
+        scaler=StandardScaler();used=0
+        for batch in batches(path,features):
+            data,valid=numeric_batch(batch,features);data=data[valid]
+            if len(data): scaler.partial_fit(data);used+=len(data)
+        minimum=request.k if method=='kmeans' else 2
+        if used<max(5,minimum): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
+        model=MiniBatchKMeans(n_clusters=request.k,random_state=42,n_init=3,batch_size=8192) if method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
+        pending=np.empty((0,len(features)))
+        for batch in batches(path,features):
+            data,valid=numeric_batch(batch,features);data=data[valid]
+            if not len(data): continue
+            scaled=scaler.transform(data)
+            if len(pending)>=minimum and len(scaled)>=minimum:
+                model.partial_fit(pending);pending=scaled
+            else: pending=np.concatenate([pending,scaled])
+        if len(pending): model.partial_fit(pending)
+    else:
+        data=training_data(path,features,request)
+        if len(data)<5: raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
+        used=len(data)
+        if method=='regression':
+            from sklearn.linear_model import LinearRegression
+            x,y=data[:,:-1],data[:,-1];scaler=StandardScaler().fit(x)
+            model=LinearRegression().fit(scaler.transform(x),y)
+            coefficients=model.coef_/scaler.scale_
+            return {'coefficients':coefficients.tolist(),'intercept':float(model.intercept_-coefficients@scaler.mean_)},used,None
+        scaler=StandardScaler().fit(data);scaled=scaler.transform(data)
+        if method=='kmeans':
+            from sklearn.cluster import KMeans
+            if request.k>len(np.unique(scaled,axis=0)): raise HTTPException(422,'고유 관측값보다 군집이 많습니다.')
+            model=KMeans(n_clusters=request.k,random_state=42,n_init=10).fit(scaled)
+        elif method=='pca':
+            from sklearn.decomposition import PCA
+            model=PCA(n_components=2,random_state=42).fit(scaled)
+        elif method=='isolation_forest':
+            from sklearn.ensemble import IsolationForest
+            model=IsolationForest(contamination=request.contamination,random_state=42,n_estimators=100,n_jobs=1).fit(scaled)
+        else:
+            from sklearn.cluster import DBSCAN
+            if request.execution_mode!='exact' or rows>10000: raise HTTPException(422,'DBSCAN 전체 행 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
+            labels=DBSCAN(eps=request.eps,min_samples=request.min_samples).fit_predict(scaled)
+            return {},used,labels
+    parameters={'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist()}
+    if method=='kmeans': parameters['centers']=model.cluster_centers_.tolist()
+    elif method=='pca': parameters.update(components=model.components_.tolist(),pca_mean=model.mean_.tolist())
+    elif method=='isolation_forest':
+        trees=[]
+        for estimator,feature_map in zip(model.estimators_,model.estimators_features_):
+            tree=estimator.tree_;features_array=[int(feature_map[f]) if f>=0 else -2 for f in tree.feature]
+            trees.append({'left':tree.children_left.tolist(),'right':tree.children_right.tolist(),'feature':features_array,'threshold':tree.threshold.tolist(),'samples':tree.n_node_samples.tolist()})
+        parameters.update(trees=trees,max_samples=int(model.max_samples_),offset=float(model.offset_))
+    return parameters,used,None
+
+
+def average_path(n):
+    n=np.asarray(n,dtype=float)
+    return np.where(n<=1,0,np.where(n==2,1,2*(np.log(np.maximum(n-1,1))+np.euler_gamma)-2*(n-1)/np.maximum(n,1)))
+
+
+def infer(artifact,data):
+    method=artifact['method'];p=artifact['parameters']
+    if method=='regression': return {'prediction':data@np.array(p['coefficients'])+p['intercept']}
+    scaled=(data-np.array(p['mean']))/np.array(p['scale'])
+    if method=='kmeans':
+        centers=np.array(p['centers']);distance=np.sum((scaled[:,None,:]-centers[None,:,:])**2,axis=2)
+        return {'cluster':np.argmin(distance,axis=1)}
+    if method=='pca':
+        projected=(scaled-np.array(p['pca_mean']))@np.array(p['components']).T
+        return {'PC1':projected[:,0],'PC2':projected[:,1]}
+    if method=='isolation_forest':
+        scaled=scaled.astype(np.float32)
+        depth=np.zeros(len(data))
+        for tree in p['trees']:
+            nodes=np.zeros(len(data),dtype=int);steps=np.zeros(len(data));left=np.array(tree['left']);right=np.array(tree['right']);feature=np.array(tree['feature']);threshold=np.array(tree['threshold'])
+            for _ in range(512):
+                active=left[nodes]!=-1
+                if not active.any(): break
+                rows=np.flatnonzero(active);current=nodes[rows]
+                nodes[rows]=np.where(scaled[rows,feature[current]]<=threshold[current],left[current],right[current]);steps[rows]+=1
+            depth+=steps+average_path(np.array(tree['samples'])[nodes])
+        denominator=len(p['trees'])*float(average_path(p['max_samples']))
+        score=-(2**(-depth/denominator))
+        return {'anomaly_score':score,'label':np.where(score-p['offset']>=0,1,-1)}
+    raise HTTPException(422,'이 모델은 새 데이터 추론을 지원하지 않습니다.')
+
+
+def write_output(path,artifact,row_id,dbscan_labels=None):
+    output=path.with_name(uuid4().hex+'.parquet');writer=None;ordinal=0
+    source_names=pq.ParquetFile(path).schema_arrow.names
+    if len(source_names)+4>256: raise HTTPException(422,'예측 결과를 추가할 열 공간이 부족합니다.')
+    def safe_name(name):
+        candidate='analysis_'+name
+        while candidate in source_names: candidate='_'+candidate
+        return candidate
+    result_names={name:safe_name(name) for name in {'status','prediction','cluster','PC1','PC2','anomaly_score','label'}}
+    try:
+        for batch in batches(path):
+            data,valid=numeric_batch(batch,artifact['features'])
+            if artifact['method']=='dbscan':
+                count=int(valid.sum());predictions={'cluster':dbscan_labels[ordinal:ordinal+count]};ordinal+=count
+            else: predictions=infer(artifact,data[valid])
+            table=pa.Table.from_batches([batch])
+            table=table.append_column(result_names['status'],pa.array(np.where(valid,'predicted','invalid_features')))
+            for name,prediction in predictions.items():
+                values=np.full(len(data),np.nan);values[valid]=prediction
+                table=table.append_column(result_names[name],pa.array(values,mask=~valid))
+            if writer is None: writer=pq.ParquetWriter(output,table.schema,compression='zstd')
+            writer.write_table(table)
+    except BaseException:
+        output.unlink(missing_ok=True);raise
+    finally:
+        if writer: writer.close()
+    return output,result_names
+
+
+def register_file(path,name,key,lineage=None):
+    definition={'kind':'file','path':str(path.relative_to(storage.catalog_path().parent))}
+    if lineage: definition['lineage']=lineage
+    return storage.register(name,definition,result_key=key)
+
+
+def train(identifier,request):
+    if request.method not in KINDS: raise HTTPException(422,'모델 저장은 회귀·군집·PCA·이상치 분석에서 지원합니다.')
+    signing_key()  # fail before expensive work if deployment is not configured
+    profile=storage.get(identifier)
+    numeric=[c['name'] for c in profile['columns'] if c['numeric']]
+    features=list(dict.fromkeys(request.features or numeric[:8]))
+    if any(f not in numeric for f in features): raise HTTPException(422,'모델 수치형 변수를 확인해 주세요.')
+    if request.method!='regression' and len(features)<2: raise HTTPException(422,'모델에는 수치형 변수가 두 개 이상 필요합니다.')
+    if request.method=='regression' and (request.target not in numeric or request.target in features): raise HTTPException(422,'회귀 목표 변수를 확인해 주세요.')
+    if request.method=='dbscan' and (request.execution_mode!='exact' or profile['rows']>10000): raise HTTPException(422,'DBSCAN 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
+    path,row_id,profile=snapshot(identifier,'training')
+    output=None;registered=[];complete=False
+    try:
+        parameters,used,labels=fit(path,features,request,profile['rows'])
+        artifact={'schema_version':1,'method':request.method,'features':features,'parameters':parameters,
+            'source_dataset_id':identifier,'row_id_column':row_id,
+            'configuration':request.model_dump(),
+            'source_definition_sha256':hashlib.sha256(canonical(storage.definition(identifier))).hexdigest(),
+            'training':{'mode':request.execution_mode,'used_rows':used,'population_rows':profile['rows'],'sample_size':request.sample_size if request.execution_mode=='sample' else None,'seed':42,'refit':'all valid rows in training scope'},
+            'versions':{name:importlib.metadata.version(name) for name in ('numpy','scikit-learn','duckdb')}}
+        checked_artifact(artifact)
+        output,result_names=write_output(path,artifact,row_id,labels)
+        snapshot_info=register_file(path,profile['name']+' · 모델 입력 스냅샷','model-input',{'source_dataset_id':identifier,'row_id_column':row_id,'row_id_scope':'materialized_snapshot'})
+        registered.append(snapshot_info['id'])
+        output_info=register_file(output,profile['name']+' · '+request.method+' 전체 행 결과','model-output',{'source_dataset_id':identifier,'source_snapshot_dataset_id':snapshot_info['id'],'row_id_column':row_id,'method':request.method})
+        registered.append(output_info['id'])
+        artifact.update(source_snapshot_dataset_id=snapshot_info['id'],output_dataset_id=output_info['id'],output_columns=result_names)
+        job=attempt();model_id=uuid5(NAMESPACE_URL,'prism-model:'+job.job_id).hex if job else uuid4().hex
+        save_artifact(model_id,profile['name']+' · '+request.method,artifact)
+        complete=True
+        return {'model_id':model_id,'output_dataset_id':output_info['id'],'source_snapshot_dataset_id':snapshot_info['id'],'row_id_column':row_id,'output_columns':result_names,'inference_supported':request.method!='dbscan','model_training':artifact['training']}
+    finally:
+        # Roll back local metadata before removing partially registered files.
+        if not complete and not enabled():
+            with storage.connect() as conn:
+                for dataset_id in registered: conn.execute('DELETE FROM datasets WHERE id=?',(dataset_id,))
+        # register moves cluster objects to S3; successful local datasets retain files.
+        if enabled() or not complete:
+            path.unlink(missing_ok=True)
+            if output: output.unlink(missing_ok=True)
+
+
+def predict(model_id,identifier):
+    artifact=get(model_id)['artifact']
+    if artifact['method']=='dbscan': raise HTTPException(422,'DBSCAN은 새 데이터 추론을 지원하지 않습니다.')
+    profile=storage.get(identifier)
+    available={c['name'] for c in profile['columns'] if c['numeric']}
+    if any(f not in available for f in artifact['features']): raise HTTPException(422,'학습 변수와 같은 이름의 수치형 열이 필요합니다.')
+    path,row_id,profile=snapshot(identifier,'prediction');output=None;registered=[];complete=False
+    try:
+        output,names=write_output(path,artifact,row_id)
+        input_info=register_file(path,profile['name']+' · 추론 입력 스냅샷','prediction-input',{'source_dataset_id':identifier,'row_id_column':row_id,'row_id_scope':'materialized_snapshot'})
+        registered.append(input_info['id'])
+        result=register_file(output,profile['name']+' · '+artifact['method']+' 추론 결과','prediction-output',{'model_id':model_id,'source_dataset_id':identifier,'source_snapshot_dataset_id':input_info['id'],'row_id_column':row_id})
+        registered.append(result['id']);complete=True
+        return {**result,'model_id':model_id,'source_snapshot_dataset_id':input_info['id'],'row_id_column':row_id,'output_columns':names}
+    finally:
+        if not complete and not enabled():
+            with storage.connect() as conn:
+                for dataset_id in registered: conn.execute('DELETE FROM datasets WHERE id=?',(dataset_id,))
+        if enabled() or not complete:
+            path.unlink(missing_ok=True)
+            if output: output.unlink(missing_ok=True)

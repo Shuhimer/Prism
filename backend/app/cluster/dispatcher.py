@@ -1,20 +1,23 @@
 """Run multiple replicas: locked outbox rows publish safely, and expired leases recover."""
 import logging
+import os
 import signal
 import threading
-from . import db,repository
+from . import db,repository,scheduling
 from .queue import app
 
 
 def dispatch_once():
     with db.connection() as conn:
-        rows=conn.execute('SELECT * FROM prism_outbox WHERE delivered_at IS NULL AND available_at<=now() ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 20').fetchall()
+        rows=scheduling.dispatch_rows(conn)
         for row in rows:
             try:
-                app.send_task('prism.execute',args=[row['job_id']],queue=row['queue'],retry=False)
-                conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s',(row['id'],))
+                limit=int(os.environ.get('PRISM_INTERACTIVE_TIME_LIMIT','120') if row['lane']=='interactive' else os.environ.get('PRISM_TASK_TIME_LIMIT','3600'))
+                app.send_task('prism.execute',args=[row['job_id']],queue=row['queue'],retry=False,time_limit=limit)
+                conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s',(row['outbox_id'],))
             except Exception as exc:
-                conn.execute("UPDATE prism_outbox SET attempts=attempts+1,available_at=now()+interval '5 seconds' WHERE id=%s",(row['id'],))
+                scheduling.release(conn,row['job_id'])
+                conn.execute("UPDATE prism_outbox SET attempts=attempts+1,available_at=now()+interval '5 seconds' WHERE id=%s",(row['outbox_id'],))
                 logging.getLogger(__name__).warning('Broker unavailable (%s); durable outbox retained',type(exc).__name__)
     return len(rows)
 

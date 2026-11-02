@@ -1,0 +1,80 @@
+"""Per-workspace execution limits and fair, bounded broker dispatch reservations."""
+import os
+
+INTERACTIVE = {'chart','query'}
+
+
+def lane(kind): return 'interactive' if kind in INTERACTIVE else 'batch'
+def capacity(kind):
+    return max(1,int(os.environ.get('PRISM_WORKSPACE_RUNNING_'+lane(kind).upper(),'1')))
+
+
+def migrate(conn):
+    conn.execute('''
+    CREATE TABLE IF NOT EXISTS prism_dispatch_reservations (
+      job_id TEXT PRIMARY KEY REFERENCES prism_jobs(id) ON DELETE CASCADE,
+      workspace TEXT NOT NULL,lane TEXT NOT NULL,expires_at TIMESTAMPTZ NOT NULL);
+    CREATE INDEX IF NOT EXISTS prism_dispatch_reservations_tenant ON prism_dispatch_reservations(workspace,lane,expires_at);
+    CREATE TABLE IF NOT EXISTS prism_workspace_schedule (
+      workspace TEXT NOT NULL,lane TEXT NOT NULL,last_dispatch TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(workspace,lane));
+    ''')
+
+
+def release(conn,identifier):
+    conn.execute('DELETE FROM prism_dispatch_reservations WHERE job_id=%s',(identifier,))
+
+
+def claim(conn,identifier,lease):
+    reference=conn.execute('SELECT workspace FROM prism_jobs WHERE id=%s',(identifier,)).fetchone()
+    if not reference: return None
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",('prism-run:'+reference['workspace'],))
+    row=conn.execute('SELECT *,available_at<=now() AS ready,lease_until<now() AS expired FROM prism_jobs WHERE id=%s FOR UPDATE',(identifier,)).fetchone()
+    if not row or row['status'] not in {'queued','running'}:
+        release(conn,identifier);return None
+    if not row['ready'] or row['attempt']>=row['max_attempts'] or (row['status']=='running' and not row['expired']): return None
+    running=conn.execute("SELECT kind,count(*) AS n FROM prism_jobs WHERE workspace=%s AND id<>%s AND status='running' AND lease_until>now() GROUP BY kind",(row['workspace'],identifier)).fetchall()
+    used=sum(item['n'] for item in running if lane(item['kind'])==lane(row['kind']))
+    if used>=capacity(row['kind']):
+        # Ack this duplicate/deferred broker delivery, but retain a durable retry.
+        # Attempt increments only when actual execution starts.
+        conn.execute("UPDATE prism_jobs SET status='queued',lease_until=NULL,available_at=now()+interval '1 second',updated_at=now() WHERE id=%s",(identifier,))
+        conn.execute('''INSERT INTO prism_outbox(job_id,queue,available_at)
+            SELECT id,%s,available_at FROM prism_jobs WHERE id=%s AND NOT EXISTS
+            (SELECT 1 FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL)''',('prism.'+lane(row['kind']),identifier,identifier))
+        release(conn,identifier)
+        return None
+    result=conn.execute("UPDATE prism_jobs SET status='running',attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s RETURNING *",(lease,identifier)).fetchone()
+    release(conn,identifier)
+    return result
+
+
+def dispatch_rows(conn,limit=20):
+    # Serialize reservation allocation, never the broker's actual execution.
+    conn.execute('SELECT pg_advisory_xact_lock(74213179)')
+    conn.execute('DELETE FROM prism_dispatch_reservations WHERE expires_at<=now()')
+    conn.execute("UPDATE prism_outbox o SET delivered_at=now() FROM prism_jobs j WHERE o.job_id=j.id AND o.delivered_at IS NULL AND j.status IN ('succeeded','failed','cancelled')")
+    candidates=conn.execute('''
+      WITH pending AS (
+        SELECT o.id AS outbox_id,j.workspace,j.kind,j.id AS job_id,o.queue,j.created_at,
+          CASE WHEN j.kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END AS lane,
+          row_number() OVER (PARTITION BY j.workspace,o.queue ORDER BY o.id) AS rank
+        FROM prism_outbox o JOIN prism_jobs j ON j.id=o.job_id
+        WHERE o.delivered_at IS NULL AND o.available_at<=now() AND j.available_at<=now()
+          AND j.status='queued' AND NOT EXISTS
+            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id))
+      SELECT p.* FROM pending p LEFT JOIN prism_workspace_schedule s ON s.workspace=p.workspace AND s.lane=p.lane
+      WHERE p.rank=1 ORDER BY s.last_dispatch NULLS FIRST,p.created_at,p.outbox_id LIMIT 1000
+    ''').fetchall()
+    rows=[]
+    for candidate in candidates:
+        if len(rows)>=limit: break
+        held=conn.execute('''SELECT count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
+          (CASE WHEN kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END)=%s AND
+          ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
+            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now())))''',(candidate['workspace'],candidate['lane'])).fetchone()['n']
+        if held>=capacity(candidate['kind']): continue
+        conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))
+        conn.execute('''INSERT INTO prism_workspace_schedule(workspace,lane) VALUES (%s,%s)
+            ON CONFLICT(workspace,lane) DO UPDATE SET last_dispatch=now()''',(candidate['workspace'],candidate['lane']))
+        rows.append(candidate)
+    return rows

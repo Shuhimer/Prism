@@ -61,6 +61,7 @@ DB 사용자에게 초기 schema 생성 권한을 주거나 배포 migration 계
 
 | Secret 키 | 용도 |
 | --- | --- |
+| `PRISM_MODEL_SIGNING_KEY` | API/모든 worker 공통 32바이트 이상 키. 누락 시 시작 거절, 별도 escrow/동일 키 복원 필수 |
 | `PRISM_DATABASE_URL` | `postgresql://...` (운영은 TLS/verify-full 구성) |
 | `PRISM_BROKER_URL` | `amqps://...` (RabbitMQ vhost/권한 사전 생성) |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | S3 호환 서비스 정적 자격증명일 때만. AWS는 IRSA/Pod Identity 권장 |
@@ -72,7 +73,7 @@ helm upgrade --install analytics deploy/helm/prism \
   --namespace prism --create-namespace -f your-values.yaml --wait --timeout 10m
 ```
 
-pre-install/pre-upgrade Job이 PostgreSQL schema를 멱등 생성한다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
+pre-install/pre-upgrade Job이 ordered ledger migration으로 PostgreSQL schema v3까지 갱신한다. 기존 v1/v2 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
 
 기본 API HPA는 CPU 기준으로 2~10개다. replica 수를 직접 제어하려면 HPA를 끈다. worker는 다음처럼 pod만 늘릴 수 있다.
 
@@ -107,3 +108,12 @@ Docker 기반 PostgreSQL 17, RabbitMQ 4.1, SeaweedFS 3.85 S3 호환 서비스를
 2026-11-02 관리 환경에서 Polars·DuckDB 각각 기본 API/엔진/인증 테스트 108개를 통과했다. opt-in 클러스터 테스트는 인프라 서비스와 실제 worker를 실행하며 별도 수행한다. Chromium으로 비동기 차트 연동, 서버 저장·복원, 충돌 초안 보존, 다운로드, S3 inbox 입력을 검사한다. Helm lint와 KEDA·ingress를 켠 manifest 렌더링을 확인했고 kubeconform으로 내장 Kubernetes 리소스 11개를 검증했다. KEDA CRD 두 개는 로컬 schema가 없어 kubeconform 검증에서 제외했다. 실 Kubernetes cluster에 설치했다는 의미는 아니다.
 
 최종 인증·클러스터·브라우저 검사 **15개가 60.25초에 통과**했다. 두 worker를 각각 대화형·배치 큐에만 연결하여 큐 분리를 확인했다. 빌드 이미지에서 비루트·읽기 전용 API/worker/dispatcher 컨테이너를 실제 실행하고 공용 저장소와 비동기 차트 생성까지 통과했다. [기계 판독 검증 기록](cluster-validation.json)에 이미지 ID와 검증 범위를 남겼다. 테스트 중 vfs Docker 빌드 캐시로 디스크가 부족해 RabbitMQ의 디스크 경보가 발동하는 상황도 발견했으며, 사용하지 않는 빌드 캐시를 정리한 뒤 통과했다. 이미지 smoke test는 시작 전에 8GiB의 여유 디스크를 확인한다. 운영에서도 broker 디스크·메모리 경보와 outbox 적체를 모니터링해야 한다.
+
+
+## 릴리스 후보 기능 설정
+
+workspace별 lane 동시 실행은 `PRISM_WORKSPACE_RUNNING_INTERACTIVE`·`PRISM_WORKSPACE_RUNNING_BATCH`(각1), interactive hard limit은 `PRISM_INTERACTIVE_TIME_LIMIT`(120초), cache TTL은 `PRISM_QUERY_CACHE_SECONDS`(60초)다. cache는 workspace·snapshot·shared grant/revision 범위를 분리한다. 상세 검증·한계는 [GOAL](GOAL.md)을 참고한다.
+
+S3 direct upload는 기본 비활성이며 `PRISM_DIRECT_UPLOAD_ENABLED=true`로 활성화한다. public endpoint는 브라우저에서 접근 가능해야 하고 실제 앱 origin에 PUT을 허용하는 CORS가 필요하다. object key/upload ID는 서버가 만들고 signed part Content-Length 및 완료 시 ListParts/HeadObject로 크기·소유 세션을 검증한다. 미완료 multipart lifecycle과 ingress idle/size 정책은 운영 설정이다.
+
+[운영 절차](operations.md)는 scoped metrics/threshold alerts, dry-run/apply GC, outbox 보존, quiesced backup/격리 restore 및 서명키 escrow/회전 계약을 정의한다. CI의 실제 restore는 disposable DB/bucket만 대상으로 한다.

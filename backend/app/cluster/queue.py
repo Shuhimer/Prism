@@ -79,7 +79,11 @@ def marker(): return Path(os.environ.get('DATA_VIZ_DATA_DIR','/scratch/data'))/'
 
 
 @signals.worker_init.connect
-def starting(**_): marker().unlink(missing_ok=True)
+def starting(**_):
+    from .. import models
+    try: models.signing_key()
+    except Exception as exc: raise SystemExit('Model signing key is required before starting workers') from exc
+    marker().unlink(missing_ok=True)
 
 
 @signals.worker_ready.connect

@@ -75,3 +75,44 @@ print('finished',flush=True)
     result=subprocess.run([sys.executable,'-c',code],env=env,capture_output=True,text=True,timeout=8)
     assert result.returncode==0
     assert result.stdout.strip()=='started'
+
+
+def test_idle_upload_timeout_closes_spooled_file(monkeypatch):
+    import starlette.formparsers as parsers
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('PRISM_UPLOAD_IDLE_TIMEOUT_SECONDS','.01')
+    opened=[]; original=parsers.SpooledTemporaryFile
+    def record(*args,**kwargs):
+        file=original(*args,**kwargs);opened.append(file);return file
+    monkeypatch.setattr(parsers,'SpooledTemporaryFile',record)
+    app=FastAPI()
+    @app.post('/api/datasets')
+    def upload(file: UploadFile): raise AssertionError('endpoint must not run')
+    sent=[]; first=True
+    async def receive():
+        nonlocal first
+        if first:
+            first=False
+            return {'type':'http.request','body':b'--b\r\nContent-Disposition: form-data; name="file"; filename="x.csv"\r\n\r\nx','more_body':True}
+        await asyncio.sleep(1)
+    async def send(message): sent.append(message)
+    scope={'type':'http','asgi':{'version':'3.0'},'http_version':'1.1','method':'POST','scheme':'http','path':'/api/datasets','raw_path':b'/api/datasets','query_string':b'','headers':[(b'content-type',b'multipart/form-data; boundary=b')],'client':('127.0.0.1',1),'server':('test',80)}
+    asyncio.run(WorkspaceMiddleware(app)(scope,receive,send))
+    assert sent[0]['status']==408
+    assert opened and all(file.closed for file in opened)
+
+
+def test_total_upload_timeout_even_when_each_chunk_is_timely(monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('PRISM_UPLOAD_IDLE_TIMEOUT_SECONDS','1')
+    monkeypatch.setenv('PRISM_UPLOAD_TOTAL_TIMEOUT_SECONDS','.025')
+    sent=[]
+    async def receive():
+        await asyncio.sleep(.01)
+        return {'type':'http.request','body':b'x','more_body':True}
+    async def send(message): sent.append(message)
+    async def consume(scope,receive,send):
+        while True: await receive()
+    scope={'type':'http','method':'POST','path':'/api/datasets','headers':[]}
+    asyncio.run(WorkspaceMiddleware(consume)(scope,receive,send))
+    assert sent[0]['status']==408

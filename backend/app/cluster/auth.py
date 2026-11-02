@@ -1,6 +1,7 @@
 """Verify signed identities; arbitrary client workspace headers are never trusted."""
 import os
 import asyncio
+import time
 from functools import lru_cache
 from pathlib import Path
 import jwt
@@ -72,9 +73,22 @@ class WorkspaceMiddleware:
             return await JSONResponse({'detail':'Content-Length가 올바르지 않습니다.'},status_code=400)(request_scope,receive,send)
         if length>limit: return await response(request_scope,receive,send)
         consumed=0;exceeded=False;replied=False
+        deadline=time.monotonic()+max(.001,float(os.environ.get('PRISM_UPLOAD_TOTAL_TIMEOUT_SECONDS','3600')))
+        idle=max(.001,float(os.environ.get('PRISM_UPLOAD_IDLE_TIMEOUT_SECONDS','30')))
         async def bounded_receive():
-            nonlocal consumed,exceeded
-            message=await receive()
+            nonlocal consumed,exceeded,response
+            if upload:
+                try:
+                    remaining=deadline-time.monotonic()
+                    if remaining<=0: raise TimeoutError
+                    message=await asyncio.wait_for(receive(),timeout=min(idle,remaining))
+                except TimeoutError:
+                    exceeded=True
+                    response=JSONResponse({'detail':'업로드 수신 시간이 초과되었습니다. 다시 시도해 주세요.'},status_code=408)
+                    # Preserve Starlette's multipart cleanup path on timeout.
+                    raise MultiPartException('Upload receive timed out') from None
+            else:
+                message=await receive()
             if message['type']=='http.request':
                 consumed+=len(message.get('body',b''))
                 if consumed>limit:

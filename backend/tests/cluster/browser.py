@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+expect.set_options(timeout=30000)
 BASE='http://127.0.0.1:18080'
 TOKEN=os.environ['PRISM_TEST_TOKEN']
 with sync_playwright() as p:
@@ -61,6 +62,22 @@ with sync_playwright() as p:
     expect(page.locator('.analysis-results .badge')).to_have_text('완료')
     expect(page.get_by_label('분석 결과 테이블')).to_have_value('0')
     page.locator('nav').get_by_role('button',name='대시보드').click()
+    # Persist a model, inspect all-row outputs, and run new-data inference via UI.
+    page.locator('nav').get_by_role('button',name='데이터 마이닝',exact=True).click()
+    expect(page.get_by_role('checkbox',name='모델 보관 · 전체 행 결과 데이터셋 만들기')).to_be_checked()
+    page.get_by_role('button',name='분석 실행',exact=True).click()
+    expect(page.locator('.analysis-results .badge')).to_have_text('완료',timeout=45000)
+    page.get_by_role('button',name='전체 행 결과를 차트로 열기',exact=True).click()
+    page.locator('.chart-preview canvas').first.wait_for()
+    expect(page.locator('.overview-source')).to_contain_text('전체 행 결과')
+    page.locator('nav').get_by_role('button',name='데이터 모델링',exact=True).click()
+    library=page.get_by_role('region',name='저장된 모델')
+    expect(library.get_by_role('button',name='새 데이터로 추론',exact=True)).to_be_enabled()
+    library.get_by_role('button',name='새 데이터로 추론',exact=True).click()
+    page.locator('.chart-preview canvas').first.wait_for(timeout=45000)
+    expect(page.locator('.overview-source')).to_contain_text('추론 결과')
+    page.goto(original_url,wait_until='networkidle')
+    expect(page.locator('.dashboard-widget')).to_have_count(3)
     # Newly saved boards expose owner sharing controls and an authenticated URL.
     with page.expect_response(lambda response: '/api/dashboards/' in response.url and response.request.method=='PUT') as created:
         page.locator('.board-toolbar').get_by_role('button',name='새 대시보드',exact=True).click()

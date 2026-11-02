@@ -24,6 +24,9 @@ def cluster(tmp_path_factory):
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     public=directory/'public.pem';public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
     config['PRISM_JWT_PUBLIC_KEY_FILE']=str(public)
+    import secrets
+    config['PRISM_MODEL_SIGNING_KEY']=secrets.token_hex(32)
+    config['PRISM_DIRECT_UPLOAD_ENABLED']='true'
     if (ROOT/'frontend/dist').exists(): config['PRISM_STATIC_DIR']=str(ROOT/'frontend/dist')
     previous={k:os.environ.get(k) for k in config}
     os.environ.update(config)

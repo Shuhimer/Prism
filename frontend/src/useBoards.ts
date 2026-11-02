@@ -34,7 +34,8 @@ export function useBoards() {
       const capability = await api<{ mode: string }>('/capabilities');
       let initial: Board[];
       if (capability.mode === 'cluster') {
-        const remote = await api<Board[]>('/dashboards');
+        const [owned, incoming] = await Promise.all([api<Board[]>('/dashboards'), api<Board[]>('/shared-dashboards')]);
+        const remote = [...owned, ...incoming.map(b => ({ ...b, widgets: b.widgets.map(w => ({ ...w, sharedBoardId: b.id })) }))];
         // A conflict refresh must never silently replace unsaved work. Fork each
         // dirty draft before adopting server revisions; the copies save as new boards.
         const drafts = preserveDrafts ? latest.current.filter(b => b.role !== 'viewer' && saved.current.get(b.id) !== content(b)).map(b => ({

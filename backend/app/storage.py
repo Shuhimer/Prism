@@ -100,13 +100,17 @@ def profile_source(sql):
     return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,'engine':'duckdb','profile_cached':True}
 
 
-def register(name, definition, identifier=None):
+def register(name, definition, identifier=None, *, result_key=None):
     from .cluster.context import enabled,attempt
     if enabled():
         from .cluster import repository,blobs
         job=attempt()
         if not job: raise RuntimeError('Cluster datasets must be created by workers')
-        identifier=job.result_id
+        if result_key is not None:
+            from uuid import uuid5, NAMESPACE_URL
+            identifier=uuid5(NAMESPACE_URL, f'prism-result:{job.job_id}:{result_key}').hex
+        else:
+            identifier=job.result_id
         definition=dict(definition)
         if definition['kind']=='file' and 'path' in definition:
             path=catalog_path().parent/definition.pop('path')

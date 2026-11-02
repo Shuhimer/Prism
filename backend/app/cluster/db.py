@@ -53,12 +53,23 @@ def migrate():
             conn.execute("ALTER TABLE prism_jobs DROP CONSTRAINT IF EXISTS prism_jobs_status_check")
             conn.execute("ALTER TABLE prism_jobs ADD CONSTRAINT prism_jobs_status_check CHECK(status IN ('queued','running','succeeded','failed','cancelled'))")
             conn.execute('INSERT INTO prism_schema VALUES (2)')
-        from . import sharing
-        sharing.migrate(conn)
+        conn.execute('CREATE TABLE IF NOT EXISTS prism_migrations(name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())')
+        from . import sharing, cache, scheduling, uploads
+        from .. import models
+        # Ordered, transactionally recorded expand migrations. Existing v2 stores
+        # upgrade without changing published IDs or queued job payloads.
+        migrations = [('sharing-v2', sharing.migrate), ('query-cache-v1', cache.migrate),
+                      ('scheduling-v1', scheduling.migrate), ('uploads-v1', uploads.migrate),
+                      ('models-v1', models.migrate)]
+        for name, apply in migrations:
+            if not conn.execute('SELECT name FROM prism_migrations WHERE name=%s', (name,)).fetchone():
+                apply(conn)
+                conn.execute('INSERT INTO prism_migrations(name) VALUES (%s)', (name,))
+        conn.execute('INSERT INTO prism_schema VALUES (3) ON CONFLICT DO NOTHING')
 
 
 def ready():
-    with connection() as conn: return conn.execute('SELECT version FROM prism_schema WHERE version=2').fetchone() is not None
+    with connection() as conn: return conn.execute('SELECT version FROM prism_schema WHERE version=3').fetchone() is not None
 
 
 if __name__=='__main__':

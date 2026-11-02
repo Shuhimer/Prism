@@ -2,14 +2,15 @@
 import hashlib
 import json
 import os
+from contextlib import nullcontext
 from uuid import uuid4,uuid5,NAMESPACE_URL
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
-from . import db
+from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import'}
+KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import','predict'}
 
 
 class LostLease(Exception): pass
@@ -24,19 +25,30 @@ def fingerprint(kind,payload):
     return hashlib.sha256(json.dumps([kind,logical],sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
-def submit(kind,payload,key=None):
+def submit(kind,payload,key=None,conn=None):
     if kind not in KINDS: raise HTTPException(422,'지원하지 않는 작업입니다.')
     if key is not None and (not key or len(key)>200): raise HTTPException(422,'Idempotency-Key를 확인해 주세요.')
     who=identity();digest=fingerprint(kind,payload)
-    with db.connection() as conn:
+    with (nullcontext(conn) if conn is not None else db.connection()) as conn:
         # One admission lock bounds the shared infrastructure across all workspaces.
         conn.execute('SELECT pg_advisory_xact_lock(74213178)')
         conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(who.workspace,))
         if key:
-            existing=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND idempotency_key=%s',(who.workspace,key)).fetchone()
+            alias=cache.request(conn,key)
+            if alias:
+                if alias['alias_hash']!=digest: raise HTTPException(409,'같은 Idempotency-Key에 다른 요청을 사용할 수 없습니다.')
+                cache.protect(conn,alias['id'])
+                return public(alias)
+            existing=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND idempotency_key=%s FOR UPDATE',(who.workspace,key)).fetchone()
             if existing:
                 if existing['request_hash']!=digest: raise HTTPException(409,'같은 Idempotency-Key에 다른 요청을 사용할 수 없습니다.')
+                cache.protect(conn,existing['id'])
                 return public(existing)
+        query_key=cache.fingerprint(conn,kind,payload)
+        reused=cache.reuse(conn,query_key)
+        if reused:
+            cache.remember_request(conn,key,digest,reused['id'])
+            return public(reused)
         count=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE workspace=%s AND status IN ('queued','running')",(who.workspace,)).fetchone()['n']
         if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.',headers={'Retry-After':'2'})
         total=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status IN ('queued','running')").fetchone()['n']
@@ -44,6 +56,7 @@ def submit(kind,payload,key=None):
         identifier=uuid4().hex
         row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
         conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
+        cache.register(conn,query_key,identifier)
         return public(row)
 
 
@@ -53,8 +66,8 @@ def public(row):
     return {'id':row['id'],'kind':row['kind'],'status':row['status'],'attempt':row['attempt'],'created_at':row['created_at'].isoformat(),'updated_at':row['updated_at'].isoformat(),'result':result,'error':row['error']}
 
 
-def get(identifier,raw=False):
-    with db.connection() as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
+def get(identifier,raw=False,conn=None):
+    with (nullcontext(conn) if conn is not None else db.connection()) as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
     if not row: raise HTTPException(404,'작업이 없습니다.')
     return row if raw else public(row)
 
@@ -64,12 +77,16 @@ def list_jobs():
     return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in rows]
 
 
-def cancel(identifier):
+def cancel(identifier,conn=None):
     """Cancellation wins atomically against finish; terminal results are immutable."""
-    with db.connection() as conn:
+    with (nullcontext(conn) if conn is not None else db.connection()) as conn:
         row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s FOR UPDATE',(identity().workspace,identifier)).fetchone()
         if not row: raise HTTPException(404,'작업이 없습니다.')
         if row['status'] in {'queued','running'}:
+            if row['actor']!=identity().subject: raise HTTPException(403,'작업을 시작한 사용자만 취소할 수 있습니다.')
+            if cache.protected(conn,identifier): raise HTTPException(409,'다른 조회가 함께 사용 중인 작업입니다. 화면에서 대기를 중단할 수 있습니다.')
+            scheduling.release(conn,identifier)
+            cache.complete(conn,identifier,failed=True)
             row=conn.execute("UPDATE prism_jobs SET status='cancelled',lease_until=NULL,error=NULL,updated_at=now() WHERE id=%s RETURNING *",(identifier,)).fetchone()
             conn.execute('DELETE FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL',(identifier,))
             conn.execute('DELETE FROM prism_datasets WHERE workspace=%s AND origin_job=%s AND NOT published',(identity().workspace,identifier))
@@ -79,7 +96,7 @@ def cancel(identifier):
 def claim(identifier):
     lease=int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))
     with db.connection() as conn:
-        return conn.execute("UPDATE prism_jobs SET status='running',attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s AND available_at<=now() AND attempt<max_attempts AND (status='queued' OR (status='running' AND lease_until<now())) RETURNING *",(lease,identifier)).fetchone()
+        return scheduling.claim(conn,identifier,lease)
 
 
 def heartbeat(identifier,fence):
@@ -109,6 +126,7 @@ def finish(identifier,fence,result=None,error=None,retry=False):
             if error is None:
                 conn.execute('UPDATE prism_datasets SET published=TRUE WHERE workspace=%s AND origin_job=%s AND fence=%s AND profile IS NOT NULL',(identity().workspace,identifier,fence))
             conn.execute('UPDATE prism_jobs SET status=%s,result=%s,error=%s,lease_until=NULL,updated_at=now() WHERE id=%s',('failed' if error else 'succeeded',Jsonb(result) if result is not None else None,error,identifier))
+            cache.complete(conn,identifier,result,failed=error is not None)
 
 
 def recover_expired():

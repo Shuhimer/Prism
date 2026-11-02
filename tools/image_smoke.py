@@ -14,6 +14,7 @@ def main(image):
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     public=STATE/'image-public.pem';public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo));public.chmod(0o644)
     config=json.loads((STATE/'env.json').read_text())
+    assert len(config.get('PRISM_MODEL_SIGNING_KEY','').encode())>=32, 'cluster signing Secret is required'
     config.update(PRISM_JWT_PUBLIC_KEY_FILE='/run/prism-public.pem',DATA_VIZ_DATA_DIR='/scratch/data',TMPDIR='/scratch',PRISM_STATIC_DIR='/app/frontend/dist')
     envfile=STATE/'image.env';envfile.write_text('\n'.join(f'{k}={v}' for k,v in config.items())+'\n');envfile.chmod(0o600)
     names=[]
@@ -44,13 +45,17 @@ def main(image):
             assert client.get('/api/datasets/'+dataset).json()['rows']==240
             chart=wait(client.post(f'/api/datasets/{dataset}/chart',json={'kind':'bar','x':'category','y':'revenue'}))['value']
             assert chart['source_rows']==240
+            run=wait(client.post(f'/api/datasets/{dataset}/analysis',json={'method':'kmeans','features':['revenue','cost'],'clusters':3,'persist_model':True}))['analysis']
+            assert client.get('/api/models/'+run['model_id']).status_code==200
+            predicted=wait(client.post('/api/models/'+run['model_id']+'/predict',json={'dataset_id':dataset}))['dataset_id']
+            assert client.get('/api/datasets/'+predicted).json()['rows']==240
             assert client.get('/').status_code==200
         docker('exec','prism-image-worker','python','-c',"from app.cluster.queue import marker; assert marker().exists()")
         docker('exec','prism-image-api','python','-m','pip','check')
         identifier=docker('image','inspect','--format','{{.Id}}',image)
-        result={'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240}
+        result={'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240,'signed_model_and_inference_rows':240}
         (STATE/'image-smoke.json').write_text(json.dumps(result,indent=2)+'\n')
-        print('Image smoke passed: non-root read-only API / worker / dispatcher, PostgreSQL, RabbitMQ, S3 and async chart.')
+        print('Image smoke passed: non-root read-only API / worker / dispatcher, PostgreSQL, RabbitMQ, S3, async chart, signed model and inference.')
     finally:
         for name in names:
             try:

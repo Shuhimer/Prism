@@ -1,0 +1,196 @@
+"""Authenticated cross-workspace views. A grant exposes persisted widgets only.
+
+Every request checks the recipient workspace AND subject. Source dataset IDs,
+analysis IDs, artifacts, raw queries, exports and write access are never granted.
+Expensive charts stay on workers; scoped polling rechecks revocation/revision.
+"""
+import copy
+import hashlib
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from . import db, repository
+from .context import identity, scope
+from .sharing import cluster_only
+from ..charts import ChartConfig
+from ..query_models import CrossFilter
+
+router = APIRouter(prefix='/api/shared-dashboards', tags=['shared-dashboard-views'])
+
+
+def access(conn, grant_id, lock=False):
+    who = identity()
+    row = conn.execute('''SELECT g.id AS grant_id,g.workspace,g.board_id,b.name,b.widgets,b.revision,a.owner_subject
+        FROM prism_board_guests g JOIN prism_dashboards b ON b.workspace=g.workspace AND b.id=g.board_id
+        JOIN prism_board_access a ON a.workspace=b.workspace AND a.board_id=b.id
+        WHERE g.id=%s AND g.recipient_workspace=%s AND g.recipient_subject=%s''' + (' FOR SHARE OF b,g' if lock else ''),
+        (grant_id, who.workspace, who.subject)).fetchone()
+    if not row:
+        raise HTTPException(404, '공유 대시보드가 없거나 초대가 회수되었습니다.')
+    return row
+
+
+def widget_from(board, widget_id, kind=None):
+    widget = next((w for w in board['widgets'] if w.get('id') == widget_id), None)
+    if not widget or (kind is not None and widget.get('kind', 'chart') != kind):
+        raise HTTPException(404, '공유 위젯이 없습니다.')
+    return widget
+
+
+def sanitized(board):
+    widgets = []
+    for original in board['widgets']:
+        # Only fields required for rendering; never copy arbitrary widget JSON.
+        widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide') if key in original}
+        config = ChartConfig(**original.get('config', {})).model_dump()
+        # The recipient may see presentation/axes but server-owned filters stay on
+        # the server. This also prevents an implementation detail from looking editable.
+        widget['config'] = {key: value for key, value in config.items() if key not in {'cross_filters', 'filter_column', 'filter_op', 'filter_value'}}
+        widget['config'].update(filter_column='', filter_op='contains', filter_value='')
+        widget['datasetId'] = hashlib.sha256((board['grant_id'] + ':' + original['datasetId']).encode()).hexdigest()
+        if original.get('kind') == 'analysis':
+            widget['tableIndex'] = 0  # The result endpoint includes only the selected table.
+        widgets.append(widget)
+    return {'id': board['grant_id'], 'name': board['name'], 'widgets': widgets,
+            'revision': board['revision'], 'role': 'viewer', 'visibility': 'restricted', 'shared': True}
+
+
+@router.get('')
+def incoming():
+    cluster_only()
+    who = identity()
+    with db.connection() as conn:
+        grants = conn.execute('SELECT id FROM prism_board_guests WHERE recipient_workspace=%s AND recipient_subject=%s ORDER BY created_at DESC', (who.workspace, who.subject)).fetchall()
+        boards = []
+        for row in grants:
+            try:
+                boards.append(sanitized(access(conn, row['id'])))
+            except HTTPException as exc:
+                if exc.status_code != 404: raise
+        return boards
+
+
+@router.get('/{grant_id}')
+def read_board(grant_id: str):
+    cluster_only()
+    with db.connection() as conn:
+        return sanitized(access(conn, grant_id))
+
+
+class ChartBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+
+
+
+def selectable_columns(widgets, dataset_id):
+    permitted = {}
+    for sibling in widgets:
+        if sibling.get('kind', 'chart') != 'chart' or sibling.get('datasetId') != dataset_id:
+            continue
+        config = sibling.get('config', {})
+        kind = config.get('kind', 'bar')
+        if kind == 'heatmap':
+            continue  # Correlation cells do not carry row selections.
+        if kind in {'scatter', 'bubble'}:
+            selections = [(config.get('x'), 'range'), (config.get('y'), 'range')]
+        elif kind == 'histogram':
+            selections = [(config.get('y'), 'range')]
+        else:
+            selections = [(config.get('x'), 'in')]
+            if kind == 'stacked':
+                selections.append((config.get('group'), 'in'))
+        for column, operator in selections:
+            if column:
+                permitted.setdefault(column, set()).add(operator)
+    return permitted
+
+
+def scoped_job(job, grant_id):
+    # Result backend metadata/payload is never returned. Jobs may be coalesced but
+    # each recipient reaches them only through this grant and persisted widget.
+    allowed = {k: job[k] for k in ('id', 'kind', 'status', 'created_at', 'updated_at', 'error')}
+    allowed['result'] = {'value': job['result']['value']} if job.get('result') and 'value' in job['result'] else None
+    allowed['poll_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}'
+    allowed['cancel_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}/cancel'
+    return allowed
+
+
+@router.post('/{grant_id}/widgets/{widget_id}/chart')
+def chart(grant_id: str, widget_id: str, body: ChartBody):
+    cluster_only()
+    with db.connection() as conn:
+        board = access(conn, grant_id, lock=True)
+        widget = widget_from(board, widget_id, 'chart')
+        # Cross-filtering may reference displayed axes on charts of this dataset,
+        # not arbitrary hidden columns or a client-supplied replacement query.
+        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.cross_filters):
+            raise HTTPException(422, '공유 차트에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
+        config = ChartConfig(**widget.get('config', {}))
+        if len(config.cross_filters) + len(body.cross_filters) > 100:
+            raise HTTPException(422, '연동 필터는 저장된 조건을 포함해 100개 이하여야 합니다.')
+        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters]})
+        with scope(board['owner_subject'], board['workspace']):
+            job = repository.submit('chart', {'identifier': widget['datasetId'], 'spec': config.model_dump(),
+                'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
+        conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))
+        return JSONResponse(scoped_job(job, grant_id), status_code=202)
+
+
+def authorized_job(conn, grant_id, job_id):
+    board = access(conn, grant_id, lock=True)
+    link = conn.execute('SELECT widget_id,revision FROM prism_shared_jobs WHERE grant_id=%s AND job_id=%s', (grant_id, job_id)).fetchone()
+    if not link or link['revision'] != board['revision']:
+        raise HTTPException(404, '공유 차트가 변경되었습니다. 대시보드를 다시 열어 주세요.')
+    widget_from(board, link['widget_id'], 'chart')
+    return board
+
+
+@router.get('/{grant_id}/jobs/{job_id}')
+def get_job(grant_id: str, job_id: str):
+    cluster_only()
+    with db.connection() as conn:
+        board = authorized_job(conn, grant_id, job_id)
+        with scope(board['owner_subject'], board['workspace']):
+            return scoped_job(repository.get(job_id, conn=conn), grant_id)
+
+
+@router.post('/{grant_id}/jobs/{job_id}/cancel')
+def cancel_job(grant_id: str, job_id: str):
+    cluster_only()
+    with db.connection() as conn:
+        board = authorized_job(conn, grant_id, job_id)
+        with scope(board['owner_subject'], board['workspace']):
+            return scoped_job(repository.cancel(job_id, conn=conn), grant_id)
+
+
+@router.get('/{grant_id}/widgets/{widget_id}/analysis')
+def analysis(grant_id: str, widget_id: str):
+    cluster_only()
+    with db.connection() as conn:
+        board = access(conn, grant_id, lock=True)
+        widget = widget_from(board, widget_id, 'analysis')
+        with scope(board['owner_subject'], board['workspace']):
+            job = repository.get(widget['runId'], conn=conn)
+        source = (job.get('result') or {}).get('analysis')
+        if job['kind'] != 'analysis' or job['status'] != 'succeeded' or not source:
+            raise HTTPException(404, '공유 분석 결과가 없습니다.')
+        if source.get('dataset_id') != widget['datasetId']:
+            raise HTTPException(404, '공유 분석 결과가 없습니다.')
+        view = widget.get('view', 'summary')
+        result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
+        result.update(metrics=[], tables=[], plot=None, notes=[])
+        if view == 'plot':
+            result['plot'] = source.get('plot')
+        elif view == 'table':
+            index = widget.get('tableIndex', 0)
+            if not isinstance(index, int) or not 0 <= index < len(source.get('tables', [])):
+                raise HTTPException(404, '공유 분석 테이블이 없습니다.')
+            result['tables'] = [source['tables'][index]]
+        else:
+            result['metrics'] = source.get('metrics', [])
+            result['notes'] = source.get('notes', [])
+            if not result['metrics'] and source.get('tables'):
+                result['tables'] = [source['tables'][0]]
+        return {'id': widget_id, 'created_at': job['created_at'], 'result': result}

@@ -24,6 +24,18 @@ CREATE TABLE IF NOT EXISTS prism_board_members (
  role TEXT NOT NULL CHECK(role IN ('viewer','editor')),
  PRIMARY KEY(workspace,board_id,subject),
  FOREIGN KEY(workspace,board_id) REFERENCES prism_dashboards(workspace,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS prism_board_guests (
+ id TEXT PRIMARY KEY,workspace TEXT NOT NULL,board_id TEXT NOT NULL,
+ recipient_workspace TEXT NOT NULL,recipient_subject TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ UNIQUE(workspace,board_id,recipient_workspace,recipient_subject),
+ FOREIGN KEY(workspace,board_id) REFERENCES prism_dashboards(workspace,id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS prism_board_guests_recipient ON prism_board_guests(recipient_workspace,recipient_subject);
+CREATE TABLE IF NOT EXISTS prism_shared_jobs (
+ grant_id TEXT NOT NULL REFERENCES prism_board_guests(id) ON DELETE CASCADE,
+ job_id TEXT NOT NULL REFERENCES prism_jobs(id) ON DELETE CASCADE,
+ widget_id TEXT NOT NULL,revision INTEGER NOT NULL,
+ PRIMARY KEY(grant_id,job_id));
 INSERT INTO prism_board_access(workspace,board_id,owner_subject,visibility)
  SELECT workspace,id,actor,'workspace' FROM prism_dashboards ON CONFLICT DO NOTHING;
 '''
@@ -124,7 +136,9 @@ def get_sharing(identifier: str):
         board = require(conn, identifier, 'owner')
         policy = conn.execute('SELECT owner_subject FROM prism_board_access WHERE workspace=%s AND board_id=%s', (identity().workspace, identifier)).fetchone()
         members = conn.execute('SELECT subject,role FROM prism_board_members WHERE workspace=%s AND board_id=%s ORDER BY subject', (identity().workspace, identifier)).fetchall()
-        return {'visibility': board['visibility'], 'owner': policy['owner_subject'], 'members': members, 'url': f'/?board={quote(identifier, safe="")}'}
+        guests = conn.execute('SELECT id,recipient_workspace AS workspace,recipient_subject AS subject FROM prism_board_guests WHERE workspace=%s AND board_id=%s ORDER BY created_at', (identity().workspace, identifier)).fetchall()
+        for guest in guests: guest['url'] = '/?shared=' + quote(guest['id'], safe='')
+        return {'visibility': board['visibility'], 'owner': policy['owner_subject'], 'members': members, 'guests': guests, 'url': f'/?board={quote(identifier, safe="")}'}
 
 
 @router.put('/{identifier}/sharing')
@@ -154,4 +168,31 @@ def revoke_member(identifier: str, body: RemoveMember):
     with db.connection() as conn:
         require(conn, identifier, 'owner', lock=True)
         conn.execute('DELETE FROM prism_board_members WHERE workspace=%s AND board_id=%s AND subject=%s', (identity().workspace, identifier, body.subject))
+    return get_sharing(identifier)
+
+
+class GuestBody(BaseModel):
+    workspace: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200)
+
+
+@router.put('/{identifier}/guests')
+def invite_guest(identifier: str, body: GuestBody):
+    """Invite one authenticated identity; no raw dataset or workspace membership."""
+    from uuid import uuid4
+    cluster_only()
+    if body.workspace == identity().workspace:
+        raise HTTPException(422, '같은 워크스페이스 사용자는 구성원 초대로 추가해 주세요.')
+    with db.connection() as conn:
+        require(conn, identifier, 'owner', lock=True)
+        conn.execute('INSERT INTO prism_board_guests(id,workspace,board_id,recipient_workspace,recipient_subject) VALUES (%s,%s,%s,%s,%s) ON CONFLICT(workspace,board_id,recipient_workspace,recipient_subject) DO NOTHING', (uuid4().hex, identity().workspace, identifier, body.workspace, body.subject))
+    return get_sharing(identifier)
+
+
+@router.delete('/{identifier}/guests/{grant_id}')
+def revoke_guest(identifier: str, grant_id: str):
+    cluster_only()
+    with db.connection() as conn:
+        require(conn, identifier, 'owner', lock=True)
+        conn.execute('DELETE FROM prism_board_guests WHERE id=%s AND workspace=%s AND board_id=%s', (grant_id, identity().workspace, identifier))
     return get_sharing(identifier)

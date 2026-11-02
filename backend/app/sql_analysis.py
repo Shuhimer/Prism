@@ -33,6 +33,10 @@ def run(identifier, request: AnalysisConfig):
         'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
         'snapshot': True,
     }
+    if request.persist_model:
+        from . import models
+        result.update(models.train(identifier, request))
+        result['notes'].append('저장 모델은 고정된 원본 스냅샷의 학습 범위로 별도 재학습합니다. 위 평가 지표는 기존 분석 평가이며, 저장 모델의 전체행 출력은 파생 데이터셋에서 확인하세요.')
     return result
 
 
