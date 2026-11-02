@@ -19,8 +19,12 @@ from .ingestion import records
 
 
 class AnalysisConfig(BaseModel):
+    alpha: float = Field(default=1.0, gt=0, le=100000, allow_inf_nan=False)
+    quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
+    null_mean: float = Field(default=0, allow_inf_nan=False)
+    order_column: str = ''
     persist_model: bool = False
-    method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof']
+    method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
     features: list[str] = Field(default_factory=list, max_length=30)
     target: str = ''
     group: str = ''
@@ -60,6 +64,9 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
     result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
               'dropped_rows': len(frame) - len(complete), 'tables': [], 'metrics': [], 'plot': None,
               'notes': ['결측값·무한대가 있는 행은 모델 분석에서 제외합니다. 탐색적 분석 결과이며 인과관계를 의미하지 않습니다.']}
+    from .advanced_analysis import METHODS, run as run_advanced
+    if request.method in METHODS:
+        return clean(run_advanced(frame, request, features, result))
     if request.method in {'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof'}:
         from .exploratory import run
         return clean(run(frame, request, features, result))

@@ -134,3 +134,7 @@ WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter
 ## 조사 기반 분석 확장
 
 [공식 자료 조사와 기능 비교](research/analysis-capabilities.md)를 바탕으로 ECDF·정규 확률/Q-Q 그림, Shapiro–Wilk, Mann–Whitney U·Kruskal–Wallis, LOF를 추가했다. 분석 설정에서 가정·해석 한계·공식 문서를 확인할 수 있고 기존 저장 실행/대시보드 결과 위젯/export를 재사용한다. 전체/표본과 알고리즘별 상한을 명시하며 새로운 방법이 1억 행 전체에 분산 실행된다고 주장하지 않는다. 백엔드 비클러스터 205건 회귀 통과, 신규 방법 14건에 기준 계산/API 경로/상한 검증을 포함했다.
+
+## 단변량·다변량·회귀·변화 분석 확장
+
+[분석 계약과 이론 근거](research/advanced-analysis.md)에 따라 18개를 추가해 총 33개 방법을 제공한다. 일표본/대응 t, Wilcoxon, Brown–Forsythe, Friedman, Hotelling T², Kendall, Ridge/Lasso/Elastic Net/Huber/분위수/Random Forest/Histogram Gradient Boosting/SVR/PLS 회귀, 회고적 CUSUM/Pettitt를 구현했다. 목표·집단·순서·기준 평균·규제·분위수 설정과 방법 검색을 연결했다. 기존 실행 결과 저장/대시보드/내보내기 경로를 사용한다. 추가 모델의 재사용 추론 직렬화·다중 변화점·온라인 경보·교차검증은 이번 완료 범위가 아니다. 전체 비클러스터 회귀 252건 및 frontend 31건/build 통과 후, 독립 Ridge pipeline/시간순 변화 경계 검증 2건을 추가했다.

@@ -47,7 +47,9 @@ def _run(identifier, request: AnalysisConfig):
     if not features or any(col not in numeric for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
     request=request.model_copy(update={'features':features})
     source=e.source(identifier)
-    extras=([request.target] if request.method=='regression' else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal'} else [])
+    from .advanced_analysis import REGRESSIONS, CHANGES
+    if request.method in CHANGES and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
+    extras=([request.target] if request.method in REGRESSIONS or request.method=='regression' else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]

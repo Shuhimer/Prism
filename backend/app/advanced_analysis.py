@@ -1,0 +1,140 @@
+"""Explicit bounded statistical inference, holdout regression and ordered shift diagnostics."""
+import numpy as np
+import pandas as pd
+from scipy import stats
+from fastapi import HTTPException
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Ridge, Lasso, ElasticNet, HuberRegressor, QuantileRegressor
+from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
+from sklearn.svm import SVR
+from sklearn.cross_decomposition import PLSRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error, mean_pinball_loss
+from .analysis import table
+
+REGRESSIONS={'ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}
+CHANGES={'cusum','pettitt'}
+METHODS=REGRESSIONS|CHANGES|{'onesample_t','paired_t','wilcoxon','levene','friedman','hotelling','kendall'}
+
+def fail(message): raise HTTPException(422,message)
+def metric(label,value): return {'label':label,'value':value}
+def usage(result,frame,data): result.update(used_rows=len(data),dropped_rows=len(frame)-len(data))
+
+def run(frame,request,features,result):
+    method=request.method
+    result['notes']=['독립성·대표성·측정 척도 등 적용 가정을 확인하세요. p-value는 귀무가설의 참일 확률이나 효과의 크기가 아닙니다.']
+    data=frame[features].replace([np.inf,-np.inf],np.nan).dropna()
+    if method=='onesample_t': data=frame[[features[0]]].replace([np.inf,-np.inf],np.nan).dropna()
+    usage(result,frame,data)
+    if len(data)<3: fail('유효한 관측값이 3개 이상 필요합니다.')
+    if method in REGRESSIONS: return regression(frame,request,features,result)
+    if method in CHANGES: return change(frame,request,features,result)
+    if method=='onesample_t':
+        x=data.iloc[:,0].to_numpy()
+        if np.std(x,ddof=1)==0: fail('변동이 없는 표본입니다.')
+        test=stats.ttest_1samp(x,request.null_mean)
+        half=stats.t.ppf(.975,len(x)-1)*stats.sem(x)
+        result['metrics']=[metric('평균',x.mean()),metric('평균 95% CI 하한',x.mean()-half),metric('평균 95% CI 상한',x.mean()+half),metric('t',test.statistic),metric('p-value',test.pvalue)]
+        result['notes'].append('첫 변수의 평균을 지정 기준 평균과 양측 비교합니다. 독립 관측·평균의 정규 근사 가정을 확인하세요.')
+    elif method in {'paired_t','wilcoxon'}:
+        if len(features)!=2: fail('대응 검정에는 동일 행에서 짝지어진 두 변수만 선택하세요.')
+        a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy();diff=a-b
+        if np.ptp(diff)==0: fail('차이에 변동이 없어 검정을 지원하지 않습니다.')
+        test=stats.ttest_rel(a,b) if method=='paired_t' else stats.wilcoxon(a,b,zero_method='wilcox',correction=True,method='approx')
+        result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue),metric('평균 대응 차이',diff.mean())]
+        result['notes'].append('행 안의 두 값은 실제 대응 관측이어야 합니다. 대응 t는 차이의 정규성을, Wilcoxon은 차이 분포의 대칭성을 검토하세요. Wilcoxon은 영차이 제외·연속성 보정 점근 양측 검정입니다.')
+    elif method=='levene':
+        if request.group not in frame or pd.api.types.is_numeric_dtype(frame[request.group]): fail('범주형 집단 열이 필요합니다.')
+        groups=[g[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy() for _,g in frame.loc[frame[request.group].notna()].groupby(request.group,sort=False)]
+        if not 2<=len(groups)<=20 or any(len(g)<3 for g in groups): fail('2~20집단, 각 집단 유효 관측 3개 이상이 필요합니다.')
+        if all(np.ptp(g)==0 for g in groups): fail('집단 내 변동이 없습니다.')
+        test=stats.levene(*groups,center='median');result['metrics']=[metric('Brown–Forsythe W',test.statistic),metric('p-value',test.pvalue)]
+        result.update(used_rows=sum(map(len,groups)),dropped_rows=len(frame)-sum(map(len,groups)))
+        result['notes'].append('첫 변수의 집단별 분산 동질성을 중앙값 중심 Levene(Brown–Forsythe) 방식으로 검정합니다.')
+    elif method=='friedman':
+        if len(features)<3 or len(data)<10: fail('Friedman에는 대응 조건 3개 이상, 완전한 블록 10개 이상이 필요합니다.')
+        if (data.nunique(axis=1)==1).all(): fail('조건 간 순위 차이가 없습니다.')
+        test=stats.friedmanchisquare(*(data[c] for c in features));result['metrics']=[metric('Friedman χ²',test.statistic),metric('p-value',test.pvalue)]
+        result['notes'].append('각 행은 동일 대상, 각 열은 반복 조건입니다. 작은 표본·조건 수에서 카이제곱 근사의 정확도가 제한됩니다. 사후 집단 비교는 포함하지 않습니다.')
+    elif method=='hotelling':
+        n,p=data.shape
+        if p<2 or n<=p+1: fail('Hotelling T²에는 변수 2개 이상과 변수 수보다 충분히 많은 행이 필요합니다.')
+        covariance=np.cov(data.to_numpy(),rowvar=False)
+        if np.linalg.matrix_rank(covariance)<p: fail('공분산이 특이합니다. 중복·상수·선형 종속 변수를 제거하세요.')
+        delta=data.mean().to_numpy()-request.null_mean
+        t2=float(n*delta@np.linalg.solve(covariance,delta));f=(n-p)*t2/(p*(n-1))
+        result['metrics']=[metric('Hotelling T²',t2),metric('F',f),metric('p-value',stats.f.sf(f,p,n-p))]
+        result['notes'].append('다변량 일표본 평균 검정입니다. 모든 변수의 기준 평균에 동일한 설정값을 적용합니다. 다변량 정규성과 독립 관측을 가정합니다.')
+    elif method=='kendall':
+        if len(features)!=2: fail('Kendall tau-b에는 두 변수만 선택하세요.')
+        test=stats.kendalltau(data.iloc[:,0],data.iloc[:,1]);result['metrics']=[metric('Kendall tau-b',test.statistic),metric('p-value',test.pvalue)]
+        result['notes'].append('동률을 고려한 순위 상관입니다. 완전한 두 변수 쌍으로 계산하며 인과관계를 뜻하지 않습니다.')
+    result['tables']=[table('사용 변수 요약',data.describe().T.reset_index(names='feature'))]
+    return result
+
+
+def regression(frame,request,features,result):
+    if request.target not in frame or not pd.api.types.is_numeric_dtype(frame[request.target]) or request.target in features: fail('설명 변수와 다른 수치형 목표 변수를 선택하세요.')
+    data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,data)
+    if len(data)<20 or data[request.target].nunique()<2: fail('회귀 비교는 유효 관측 20개 이상과 목표 변수의 변동이 필요합니다.')
+    if request.method in {'svr','quantile_regression'} and len(data)>10000: fail('SVR·분위수 회귀는 10,000행 이하 표본을 명시적으로 선택하세요.')
+    xtrain,xtest,ytrain,ytest=train_test_split(data[features],data[request.target],test_size=.25,random_state=42)
+    if ytest.nunique()<2: fail('홀드아웃 목표 값에 변동이 없어 평가할 수 없습니다.')
+    models={
+        'ridge':lambda:Ridge(alpha=request.alpha), 'lasso':lambda:Lasso(alpha=request.alpha,max_iter=10000),
+        'elasticnet':lambda:ElasticNet(alpha=request.alpha,l1_ratio=.5,max_iter=10000),
+        'huber':lambda:HuberRegressor(alpha=request.alpha,max_iter=1000),
+        'quantile_regression':lambda:QuantileRegressor(quantile=request.quantile,alpha=request.alpha,solver='highs'),
+        'random_forest_regression':lambda:RandomForestRegressor(n_estimators=100,max_depth=12,min_samples_leaf=2,n_jobs=1,random_state=42),
+        'gradient_boosting_regression':lambda:HistGradientBoostingRegressor(max_iter=100,max_leaf_nodes=31,random_state=42),
+        'svr':lambda:SVR(C=request.alpha,kernel='rbf',cache_size=128),
+        'pls_regression':lambda:PLSRegression(n_components=min(2,len(features)),scale=False),
+    }
+    model=make_pipeline(StandardScaler(),models[request.method]())
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always',ConvergenceWarning)
+            model.fit(xtrain,ytrain)
+        if any(issubclass(w.category,ConvergenceWarning) for w in caught): result['notes'].append('최적화 수렴 경고: 규제 강도·변수 척도·표본을 조정하고 결과를 재검토하세요.')
+        prediction=np.asarray(model.predict(xtest)).reshape(-1)
+    except (ValueError,np.linalg.LinAlgError): fail('선택한 변수·매개변수로 회귀를 학습할 수 없습니다.')
+    if not np.isfinite(prediction).all(): fail('회귀 예측에 유한하지 않은 값이 발생했습니다.')
+    result['metrics']=[metric('홀드아웃 R²',r2_score(ytest,prediction)),metric('RMSE',np.sqrt(mean_squared_error(ytest,prediction))),metric('MAE',mean_absolute_error(ytest,prediction))]
+    if request.method=='quantile_regression':result['metrics'].append(metric('Pinball loss',mean_pinball_loss(ytest,prediction,alpha=request.quantile)))
+    indexes=np.linspace(0,len(prediction)-1,min(5000,len(prediction)),dtype=int)
+    result['plot']={'kind':'scatter','x_label':'실제 목표 값','y_label':'예측 값','data':[{'x':float(ytest.iloc[i]),'y':float(prediction[i]),'size':1,'group':'홀드아웃'} for i in indexes]}
+    estimator=model.steps[-1][1]
+    if hasattr(estimator,'coef_') and np.asarray(estimator.coef_).size==len(features):
+        result['tables']=[table('표준화 변수 공간의 계수',pd.DataFrame({'feature':features,'coefficient':np.asarray(estimator.coef_).reshape(-1)}))]
+    elif hasattr(estimator,'feature_importances_'):
+        result['tables']=[table('불순도 기반 중요도 (편향 가능)',pd.DataFrame({'feature':features,'importance':estimator.feature_importances_}))]
+    result['notes'].append('seed=42 무작위 75/25 홀드아웃. 표준화는 학습 데이터에만 적합합니다. 시계열·그룹 종속 데이터에는 이 분할을 사용하지 마세요. 튜닝·교차검증·계수 유의성·예측구간은 포함하지 않습니다. 추가 회귀 모델은 실행 결과만 저장하며 재사용 추론 모델은 저장하지 않습니다.')
+    return result
+
+
+def change(frame,request,features,result):
+    if request.execution_mode=='sample': fail('변화 탐지에는 전체 분석을 사용하세요.')
+    if len(features)!=1 or request.order_column not in frame or request.order_column==features[0]: fail('변화 탐지에는 수치 변수 하나와 다른 순서 열이 필요합니다.')
+    sequence=frame[[request.order_column,features[0]]].copy()
+    if sequence[request.order_column].isna().any() or sequence[request.order_column].duplicated().any(): fail('순서 열은 결측·중복 없이 유일해야 합니다.')
+    if not (pd.api.types.is_numeric_dtype(sequence[request.order_column]) or pd.api.types.is_datetime64_any_dtype(sequence[request.order_column])): fail('순서 열은 수치형 또는 날짜·시간형이어야 합니다.')
+    if pd.api.types.is_numeric_dtype(sequence[request.order_column]) and not np.isfinite(sequence[request.order_column]).all(): fail('순서 열에는 유한한 값이 필요합니다.')
+    sequence=sequence.sort_values(request.order_column).replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,sequence)
+    x=sequence[features[0]].to_numpy(dtype=float);n=len(x)
+    if n<10 or np.std(x)==0: fail('변화 탐지는 변동이 있는 유효 관측 10개 이상이 필요합니다.')
+    if request.method=='pettitt':
+        score=2*np.cumsum(stats.rankdata(x)) - np.arange(1,n+1)*(n+1)
+    else:score=np.cumsum((x-x.mean())/x.std(ddof=1))
+    split=int(np.argmax(np.abs(score[:-1])))+1
+    result['metrics']=[metric('최대 변화 점수',float(np.abs(score[split-1]))),metric('분할 이전 유효 행 수',split),metric('이전 평균',x[:split].mean()),metric('이후 평균',x[split:].mean())]
+    if request.method=='pettitt':
+        result['metrics'].append(metric('근사 p-value',min(1.,2*np.exp(-6*score[split-1]**2/(n**3+n**2)))))
+    result['tables']=[table('변화 후보 경계',pd.DataFrame([{'last_before':str(sequence.iloc[split-1,0]),'first_after':str(sequence.iloc[split,0])}]))]
+    indexes=np.linspace(0,n-1,min(5000,n),dtype=int)
+    result['plot']={'kind':'line','x_axis_type':'value','x_label':'정렬 후 유효 관측 순번','y_label':'변화 점수','data':[{'x':int(i+1),'label':str(i+1),'value':float(score[i])} for i in indexes]}
+    result['notes'].append('순서 열 오름차순, 결측 측정 제외 후 단일 변화 후보를 찾습니다. 불규칙 시간 간격을 동일 간격으로 재표본화하지 않습니다. 그림은 최대 5,000점입니다. 후보는 확정된 변화가 아니며 다중 변화점·온라인 경보를 제공하지 않습니다.')
+    result['notes'].append('Pettitt는 평균 순위와 단일 위치 변화의 근사 p-value를 사용하며 동률·자기상관에서 보정되지 않습니다.' if request.method=='pettitt' else '회고적 중심화 CUSUM입니다. 평균 이동 후보 점수를 제공하며 임계값·p-value·온라인 감시 규칙은 제공하지 않습니다.')
+    return result
