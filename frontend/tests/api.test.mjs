@@ -11,6 +11,20 @@ async function load() {
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers });
 
+test('managed refresh returns the durable Job rather than unwrapping it as a dataset', async () => {
+  const { api } = await load();
+  const calls = [];
+  globalThis.fetch = async url => { calls.push(url); return json({ id: 'refresh1', status: 'queued' }, 202); };
+  assert.deepEqual(await api('/managed-sources/stable/refresh', { method: 'POST' }), { id: 'refresh1', status: 'queued' });
+  assert.deepEqual(calls, ['/api/managed-sources/stable/refresh']);
+});
+
+test('connector imports preserve the Job contract used by the modeler', async () => {
+  const { api } = await load();
+  globalThis.fetch = async () => json({ id: 'import1', status: 'queued' }, 202);
+  assert.deepEqual(await api('/connectors/sql', { method: 'POST' }), { id: 'import1', status: 'queued' });
+});
+
 test('interactive queue caps in-flight work at four and removes abandoned requests', async () => {
   const { api } = await load();
   const pending = [];

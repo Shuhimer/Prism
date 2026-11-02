@@ -21,6 +21,7 @@ def result_base(profile, request):
     return {'method':request.method,'parameters':request.model_dump(),'source_rows':profile['rows'],'used_rows':profile['rows'],'dropped_rows':0,'tables':[],'metrics':[],'plot':None,'notes':[],'engine':'duckdb','sampled':False}
 
 
+@storage.pinned_entry
 def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None = None):
     import hashlib
     import json
@@ -40,6 +41,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         'seed': 42,
         'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
         'snapshot': True,
+        'physical_version_id': storage.resolve_identifier(identifier),
+        'dataset_pins': dict(storage._pins.get() or {}),
     }
     if filters:
         result['filters'] = [item.model_dump() for item in filters]

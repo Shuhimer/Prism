@@ -1,0 +1,396 @@
+"""Opt-in, full SQL snapshots with durable logical identity and fenced publication.
+
+No direct query, incremental ingestion, source-as-of or freshness SLA is implied.
+"""
+import contextvars
+import hashlib
+import json
+import os
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from . import storage
+from .cluster.context import identity, enabled, attempt, scope
+
+router = APIRouter(prefix='/api/managed-sources', tags=['managed-sources'])
+STRICT = contextvars.ContextVar('managed_sql_strict', default=False)
+REGISTER_SOURCE = contextvars.ContextVar('managed_register_source', default=None)
+_schemas=set()
+_schema_lock=threading.Lock()
+ERROR = 'SQL 전체 갱신을 완료하지 못했습니다. 연결 권한·자료형·스키마와 서버 상태를 확인해 주세요.'
+
+
+def now(): return datetime.now(timezone.utc).isoformat()
+
+
+def migrate(conn):
+    conn.execute('''CREATE TABLE IF NOT EXISTS prism_managed_sources (
+      workspace TEXT NOT NULL,id TEXT NOT NULL,state JSONB NOT NULL,PRIMARY KEY(workspace,id));
+      CREATE TABLE IF NOT EXISTS prism_managed_versions (
+      workspace TEXT NOT NULL,version_id TEXT NOT NULL,source_id TEXT NOT NULL,PRIMARY KEY(workspace,version_id));
+      CREATE TABLE IF NOT EXISTS prism_source_admission (
+      resource TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,job_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS prism_source_audit (
+      id TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,actor TEXT NOT NULL,
+      event TEXT NOT NULL,job_id TEXT,created_at TEXT NOT NULL);''')
+
+
+def local_migrate(conn):
+    conn.executescript('''CREATE TABLE IF NOT EXISTS prism_managed_sources (
+      workspace TEXT NOT NULL,id TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(workspace,id));
+      CREATE TABLE IF NOT EXISTS prism_managed_versions (
+      workspace TEXT NOT NULL,version_id TEXT NOT NULL,source_id TEXT NOT NULL,PRIMARY KEY(workspace,version_id));
+      CREATE TABLE IF NOT EXISTS prism_source_admission (
+      resource TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,job_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS prism_source_audit (
+      id TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,actor TEXT NOT NULL,
+      event TEXT NOT NULL,job_id TEXT,created_at TEXT NOT NULL);''')
+
+
+@contextmanager
+def connection(conn=None, readonly=False):
+    if conn is not None:
+        yield conn; return
+    if enabled():
+        from .cluster import db
+        with db.connection() as handle: yield handle
+    else:
+        import sqlite3
+        with storage.connect() as handle:
+            handle.row_factory = sqlite3.Row
+            catalog=str(storage.catalog_path().resolve())
+            with _schema_lock:
+                if catalog not in _schemas:
+                    local_migrate(handle);_schemas.add(catalog)
+            if not readonly: handle.execute('BEGIN IMMEDIATE')
+            yield handle
+
+
+def execute(conn, sql, args=()): return conn.execute(sql.replace('?', '%s') if enabled() else sql, args)
+
+
+def pack(value):
+    if enabled():
+        from psycopg.types.json import Jsonb
+        return Jsonb(value)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def read(conn, identifier, required=True, lock=True):
+    row = execute(conn, 'SELECT state FROM prism_managed_sources WHERE workspace=? AND id=?'+(' FOR UPDATE' if enabled() and lock else ''), (identity().workspace, identifier)).fetchone()
+    if not row:
+        if required: raise HTTPException(404, '관리형 SQL 데이터셋이 없습니다.')
+        return None
+    return row['state'] if isinstance(row['state'], dict) else json.loads(row['state'])
+
+
+def write(conn, state):
+    execute(conn, 'UPDATE prism_managed_sources SET state=? WHERE workspace=? AND id=?', (pack(state), identity().workspace, state['id']))
+
+
+def audit(conn, state, event, job=None):
+    execute(conn, 'INSERT INTO prism_source_audit VALUES (?,?,?,?,?,?,?)', (uuid4().hex, identity().workspace, state['id'], identity().subject, event, job, now()))
+
+
+def authorize(state, manage=False):
+    from . import connectors
+    entry = connectors.config().get(state['connection'])
+    if not entry: raise HTTPException(403, '연결 권한이 변경되었습니다.')
+    connectors.source(state['connection'], entry['kind'])
+    if state['table'] not in entry.get('tables', []): raise HTTPException(403, 'SQL 테이블 권한이 변경되었습니다.')
+    if manage:
+        try: admins = json.loads(os.environ.get('PRISM_MANAGED_SOURCE_ADMINS', '[]'))
+        except ValueError: admins = []
+        if identity().subject != state['owner'] and identity().subject not in admins:
+            raise HTTPException(403, '소유자 또는 관리자가 필요한 작업입니다.')
+    return entry
+
+
+def resource(entry):
+    # Different aliases sharing credentials share a budget. resource_id groups
+    # different read-only credentials of one physical source when configured.
+    key = entry.get('resource_id') or entry.get('dsn_env') or entry.get('jdbc_url_env')
+    if not isinstance(key, str) or not key: raise HTTPException(422, 'SQL 소스 식별 설정이 필요합니다.')
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+class Create(BaseModel):
+    connection: str = Field(min_length=1, max_length=64)
+    table: str = Field(min_length=3, max_length=255)
+    name: str = Field(min_length=1, max_length=120)
+    timeout_seconds: int = Field(default=60, ge=1, le=3600)
+    refresh_interval_seconds: int | None = Field(default=None, ge=60, le=86400*30)
+
+
+class Schedule(BaseModel):
+    refresh_interval_seconds: int | None = Field(default=None, ge=60, le=86400*30)
+
+
+def summary(state):
+    return {key: state.get(key) for key in ('id','name','connection','table','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')}
+
+
+@router.post('')
+def create(spec: Create):
+    from . import connectors
+    entry = connectors.config().get(spec.connection)
+    if not entry or entry.get('kind') not in connectors.SQL_KINDS | {'postgres','jdbc'}:
+        raise HTTPException(422, '지원되는 SQL 연결을 선택해 주세요.')
+    state = {**spec.model_dump(), 'id':uuid4().hex, 'owner':identity().subject, 'created_at':now(),
+             'current_version_id':None, 'status':'idle', 'source_as_of':None, 'freshness':'unknown',
+             'last_success_at':None, 'next_due_at':None, 'last_error':None, 'generation':0,
+             'active_job':None, 'versions':[], 'history':[]}
+    authorize(state, True); resource(entry)
+    if spec.refresh_interval_seconds: state['next_due_at'] = now()
+    with connection() as conn:
+        execute(conn, 'INSERT INTO prism_managed_sources VALUES (?,?,?)', (identity().workspace,state['id'],pack(state)))
+        audit(conn,state,'created')
+    return state
+
+
+@router.get('')
+def listing():
+    with connection(readonly=True) as conn:
+        rows = execute(conn, 'SELECT state FROM prism_managed_sources WHERE workspace=?', (identity().workspace,)).fetchall()
+    result=[]
+    for row in rows:
+        state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
+        try: authorize(state)
+        except HTTPException: continue
+        result.append(summary(state))
+    return result
+
+
+@router.get('/{identifier}')
+def detail(identifier: str):
+    with connection(readonly=True) as conn: state=read(conn,identifier,lock=False)
+    authorize(state)
+    return state
+
+
+@router.patch('/{identifier}')
+def schedule(identifier: str, spec: Schedule):
+    with connection() as conn:
+        state=read(conn,identifier);authorize(state,True)
+        state['refresh_interval_seconds']=spec.refresh_interval_seconds
+        state['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=spec.refresh_interval_seconds)).isoformat() if spec.refresh_interval_seconds else None
+        write(conn,state);audit(conn,state,'schedule_changed')
+    return state
+
+
+def reserve(conn, state, job_id):
+    entry=authorize(state,True)
+    if state['active_job']: raise HTTPException(409,'이 데이터셋의 갱신 작업이 이미 진행 중입니다.')
+    key=resource(entry)
+    existing=execute(conn,'SELECT job_id FROM prism_source_admission WHERE resource=?',(key,)).fetchone()
+    if existing: raise HTTPException(409,'같은 SQL 소스의 갱신이 진행 중입니다.')
+    execute(conn,'INSERT INTO prism_source_admission VALUES (?,?,?,?)',(key,identity().workspace,state['id'],job_id))
+    state['generation']+=1;state['source_execution_uncertain']=False;state['active_job']=job_id;state['status']='queued';state['last_error']=None
+    state['history'] = ([{'id':job_id,'status':'queued','created_at':now(),'completed_at':None,'error':None,'version_id':None}]+state['history'])[:100]
+    write(conn,state);audit(conn,state,'refresh_queued',job_id)
+    return {'job_id':job_id,'source_id':state['id'],'generation':state['generation'],'expected_version':state['current_version_id']}
+
+
+@router.post('/{identifier}/refresh')
+def refresh(identifier: str):
+    return JSONResponse(submit_refresh(identifier),status_code=202)
+
+
+def submit_refresh(identifier, due_only=False):
+    with connection() as conn:
+        if enabled(): conn.execute('SELECT pg_advisory_xact_lock(74213178)')
+        state=read(conn,identifier);authorize(state,True)
+        if due_only and (not state['next_due_at'] or state['next_due_at']>now()): return None
+        job_id=uuid4().hex
+        payload=reserve(conn,state,job_id)
+        if enabled():
+            from .cluster import repository
+            result=repository.submit('managed_refresh',payload,conn=conn,identifier=job_id)
+        else:
+            # Reserve and durable queued-job creation commit before thread start.
+            from . import jobs
+            jobs.create_job(conn,job_id,'managed_refresh')
+            result={'id':job_id,'kind':'managed_refresh','status':'queued','created_at':now(),'updated_at':now(),'result':None,'error':None}
+    if not enabled():
+        from . import jobs
+        try: jobs.start_job(job_id,'managed_refresh',run_refresh,payload)
+        except BaseException:
+            with connection() as conn: finalize(conn,payload,job_id,error=ERROR)
+            raise
+    return result
+
+
+def schema_signature(identifier):
+    from . import polars_engine
+    return [(name,str(dtype)) for name,dtype in polars_engine.source(identifier).collect_schema().items()]
+
+
+def run_refresh(payload):
+    from . import connectors
+    job=attempt();job_id=job.job_id if job else payload.get('job_id')
+    with connection() as conn:
+        state=read(conn,payload['source_id']);authorize(state,True)
+        if state['generation']!=payload['generation'] or state['current_version_id']!=payload['expected_version']:
+            raise HTTPException(409,'오래된 갱신 작업은 게시할 수 없습니다.')
+        if state['active_job']!=job_id: raise HTTPException(409,'갱신 작업 소유권이 변경되었습니다.')
+        state['status']='running';state['history'][0]['status']='running';write(conn,state);audit(conn,state,'refresh_started',job_id)
+    entry=authorize(state,True)
+    spec={key:state[key] for key in ('connection','table','name','timeout_seconds')}
+    token=STRICT.set(True);source_token=REGISTER_SOURCE.set(state['id'])
+    try:
+        fn=connectors.import_postgres if entry['kind']=='postgres' else connectors.import_jdbc if entry['kind']=='jdbc' else connectors.import_relational
+        result=fn(spec)
+        version=result['id']
+        with connection() as conn:
+            execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,version,state['id']))
+        signature=schema_signature(version)
+        expected=state['versions'][0]['schema_signature'] if state['versions'] else None
+        if expected is not None and signature != [tuple(v) for v in expected]:
+            raise HTTPException(409,'SQL 스키마가 변경되어 새 버전 게시를 거부했습니다. 이전 성공 버전을 유지합니다.')
+        return {'id':state['id'],'dataset_id':state['id'],'version_id':version,'schema_signature':signature,
+                'rows':result['rows'],'columns':[{'name':c['name'],'dtype':c['dtype']} for c in result['columns']],
+                'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version']}
+    except Exception as exc:
+        if source_failure_uncertain(exc):
+            with connection() as conn:
+                current=read(conn,state['id'])
+                if current['generation']==payload['generation'] and current['active_job']==job_id:
+                    current['source_execution_uncertain']=True;write(conn,current)
+                    audit(conn,current,'refresh_remote_state_unknown',job_id)
+        raise
+    finally:
+        REGISTER_SOURCE.reset(source_token);STRICT.reset(token)
+
+
+def finalize(conn, payload, job_id, result=None, error=None):
+    state=read(conn,payload['source_id'],False)
+    if not state or state['active_job']!=job_id or state['generation']!=payload['generation']: return False
+    if error is not None and state.get('source_execution_uncertain'):
+        expire(conn,payload,job_id)
+        return True
+    if error is None and result is not None:
+        if state['current_version_id']!=payload['expected_version']: raise HTTPException(409,'기준 버전이 변경되었습니다.')
+        authorize(state,True)
+        state['current_version_id']=result['version_id'];state['last_success_at']=now()
+        version={k:result[k] for k in ('version_id','rows','columns','schema_signature')};version['created_at']=now()
+        state['versions']=([version]+state['versions'])[:100]
+        execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,result['version_id'],state['id']))
+        state['status']='succeeded';state['last_error']=None
+        event='refresh_published'
+    else:
+        state['status']='failed';state['last_error']=ERROR;event='refresh_failed'
+    state['active_job']=None
+    interval=state['refresh_interval_seconds']
+    state['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
+    for item in state['history']:
+        if item['id']==job_id:
+            item.update(status=state['status'],completed_at=now(),error=state['last_error'],version_id=result['version_id'] if result and not error else None);break
+    write(conn,state);execute(conn,'DELETE FROM prism_source_admission WHERE job_id=?',(job_id,));audit(conn,state,event,job_id)
+    return True
+
+
+def resolve(identifier):
+    """Resolve/authorize logical IDs and authorize historical physical versions."""
+    with connection(readonly=True) as conn:
+        if enabled() and conn.execute("SELECT to_regclass('prism_managed_sources') AS name").fetchone()['name'] is None:
+            return identifier,None
+        state=read(conn,identifier,False,lock=False)
+        if not state and execute(conn,'SELECT id FROM prism_managed_sources WHERE id=?',(identifier,)).fetchone():
+            raise HTTPException(404,'데이터셋이 없습니다.')
+        if state:
+            authorize(state)
+            if not state['current_version_id']: raise HTTPException(409,'아직 성공한 SQL 스냅샷이 없습니다.')
+            return state['current_version_id'],summary(state)
+        row=execute(conn,'SELECT workspace,source_id FROM prism_managed_versions WHERE version_id=?',(identifier,)).fetchone()
+        if row:
+            if row['workspace']!=identity().workspace: raise HTTPException(404,'데이터셋이 없습니다.')
+            authorize(read(conn,row['source_id'],lock=False))
+    return identifier,None
+
+
+def tick():
+    """One scheduler tick; DB reservation makes multiple dispatchers safe."""
+    with connection(readonly=True) as conn:
+        rows=execute(conn,'SELECT workspace,state FROM prism_managed_sources').fetchall()
+    for row in rows:
+        state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
+        if not state['next_due_at'] or state['next_due_at']>now() or state['active_job']: continue
+        with scope(state['owner'],row['workspace']):
+            try: submit_refresh(state['id'],due_only=True)
+            except HTTPException as exc:
+                if exc.status_code==409: continue
+                with connection() as conn:
+                    current=read(conn,state['id'])
+                    current['status']='failed';current['last_error']=ERROR
+                    interval=current['refresh_interval_seconds']
+                    current['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
+                    write(conn,current);audit(conn,current,'scheduled_refresh_denied')
+
+
+def recover_local():
+    with connection() as conn:
+        rows=execute(conn,'SELECT workspace,state FROM prism_managed_sources').fetchall()
+        for row in rows:
+            state=json.loads(row['state'])
+            if state['active_job']:
+                with scope(state['owner'],row['workspace']):
+                    expire(conn,{'source_id':state['id'],'generation':state['generation']},state['active_job'])
+
+
+def local_scheduler(stop, path):
+    while not stop.wait(1):
+        try:
+            with storage.use_catalog(path): tick()
+        except Exception: pass  # No source secrets or driver errors in logs.
+
+
+def expire(conn,payload,job_id):
+    """Lease loss cannot prove that remote SQL stopped: retain admission."""
+    state=read(conn,payload['source_id'],False)
+    if not state or state['active_job']!=job_id: return
+    state['status']='failed';state['last_error']='원본 SQL 종료를 확인하지 못했습니다. 관리자가 원본 작업 종료 후 갱신을 다시 허용해야 합니다.'
+    for item in state['history']:
+        if item['id']==job_id: item.update(status='failed',completed_at=now(),error=state['last_error'])
+    write(conn,state);audit(conn,state,'refresh_lease_lost',job_id)
+
+
+class Release(BaseModel):
+    confirmed_source_idle: bool = False
+
+
+@router.post('/{identifier}/release-admission')
+def release_admission(identifier: str, body: Release):
+    if not body.confirmed_source_idle: raise HTTPException(422,'원본 SQL 작업이 종료되었는지 확인해야 합니다.')
+    with connection() as conn:
+        state=read(conn,identifier);authorize(state,True)
+        job_id=state['active_job']
+        if not job_id: raise HTTPException(409,'해제할 갱신 예약이 없습니다.')
+        table='prism_jobs' if enabled() else 'jobs'
+        row=execute(conn,'SELECT status FROM '+table+' WHERE id=?',(job_id,)).fetchone()
+        if not row or row['status'] not in {'failed','cancelled'}: raise HTTPException(409,'실행 중인 작업의 예약은 해제할 수 없습니다.')
+        state['source_execution_uncertain']=False;write(conn,state)
+        finalize(conn,{'source_id':state['id'],'generation':state['generation']},job_id,error=ERROR)
+        state=read(conn,identifier);state['generation']+=1;write(conn,state)
+        audit(conn,state,'source_idle_confirmed',job_id)
+    return summary(state)
+
+
+def source_failure_uncertain(exc):
+    """Only positively identified transport failures retain source admission.
+
+    An arbitrary SQL/type/schema error does not imply a still-running query.
+    Driver-specific cancellation beyond these signals is not guaranteed.
+    """
+    seen=set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc,(TimeoutError,ConnectionError)): return True
+        if getattr(exc,'connection_invalidated',False): return True
+        if type(exc).__module__.startswith('psycopg') and type(exc).__name__ in {'OperationalError','InterfaceError'} and not getattr(exc,'sqlstate',None): return True
+        if any(kind in type(exc).__name__.upper() for kind in ('SQLTIMEOUT','SQLRECOVERABLE','SQLNONTRANSIENTCONNECTION','SQLTRANSIENTCONNECTION')): return True
+        exc=exc.__cause__ or exc.__context__
+    return False

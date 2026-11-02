@@ -1,3 +1,4 @@
+import { useDatasetVersion } from './DatasetVersions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Filter, LayoutDashboard, Link2, MousePointer2, Pencil, Plus, RotateCcw, Scan, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -24,6 +25,7 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
   onAgent?: () => void; editable: boolean; widget: Widget; onEdit: () => void; onRemove: () => void;
   linking: boolean; filters: CrossFilter[]; selected: ChartSelection | null; onSelect: (selection: ChartSelection | null, toggle?: boolean) => void;
 }) {
+  const dataVersion = useDatasetVersion(widget.datasetId);
   const [data, setData] = useState<ChartResult | null>(null);
   const [error, setError] = useState('');
   const [rangeSelection, setRangeSelection] = useState(false);
@@ -33,9 +35,9 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
     if (widget.kind === 'analysis') return;
     const controller = new AbortController();
     setData(null); setError('');
-    const timer = setTimeout(() => api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? { cross_filters: JSON.parse(filterKey) } : { ...widget.config, cross_filters: JSON.parse(filterKey) }), signal: controller.signal }).then(setData).catch(error => { if (!controller.signal.aborted) setError(error.message); }), 150);
+    const timer = setTimeout(() => api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? { cross_filters: JSON.parse(filterKey) } : { ...widget.config, cross_filters: JSON.parse(filterKey) }), signal: controller.signal }).then(value => { if (!controller.signal.aborted) setData(value); }).catch(error => { if (!controller.signal.aborted) setError(error.message); }), 150);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [widget.sharedBoardId, widget.id, widget.kind, widget.datasetId, widget.config, filterKey, retry]);
+  }, [widget.sharedBoardId, widget.id, widget.kind, widget.datasetId, widget.config, filterKey, retry, dataVersion]);
   useEffect(() => { if (!linking) setRangeSelection(false); }, [linking]);
   const option = useMemo(() => data && !data.empty ? chartOption(widget.config, data, linking, true) : null, [data, widget.config, linking]);
   const scatter = widget.kind !== 'analysis' && ['scatter', 'bubble'].includes(widget.config.kind);
@@ -153,6 +155,7 @@ export function Dashboard({ board, datasets, update, add, create, shared = false
   }
   return <>
     {presenting && <header className="report-heading" data-export-ignore="true"><div><span>보고서</span><h1>{board.name || '제목 없는 보고서'}</h1></div><button ref={returnButton} className="button" onClick={() => onPresentingChange(false)}>← {canEdit ? '작성 화면으로' : '대시보드로'} 돌아가기 <kbd>Esc</kbd></button></header>}
+    {board.shared && <p className="source-pin-note">외부 공유 화면은 SQL 원본 변경을 자동 감지하지 않습니다. 브라우저를 새로고침하면 다시 조회합니다. 저장된 분석은 고정 결과이며, 위젯별 조회 시점은 다를 수 있습니다.</p>}
     {!presenting && <div className="board-toolbar"><label className="board-name"><LayoutDashboard size={19} /><input aria-label="대시보드 이름" readOnly={!editable} value={board.name} maxLength={80} onChange={event => update({ ...board, name: event.target.value })} /></label><div className="button-row">{shared && board.role === 'owner' && <Sharing boardId={board.id} />}<span className="muted">{shared ? '서버에 자동 저장' : '브라우저에 자동 저장'} · {placed.length}개 배치 · {unplaced.length}개 미배치</span><button className={`button ${linking ? 'link-enabled' : ''}`} aria-pressed={linking} onClick={() => { clear(); setLinking(!linking); }}><Link2 size={15} />객체 연동 {linking ? 'ON' : 'OFF'}</button><button className="button" onClick={create}><Plus size={15} />새 대시보드</button><button className="button" disabled={!editable} onClick={add}><Plus size={15} />차트 만들기</button><button ref={reportTrigger} className="button primary" onClick={() => onPresentingChange(true)}>보고 보기</button></div></div>}
     {editable && <div className="canvas-addbar"><span>캔버스 객체</span><button className="button" disabled={!datasets.length} onClick={() => setAddingTable(true)}>테이블</button><button className="button" disabled={!datasets.length} onClick={() => setAddingAgent(true)}>✦ AI 인사이트</button><button className="button" onClick={() => addContent('text')}>텍스트</button><button className="button" onClick={() => addContent('markdown')}>Markdown</button><button className="button" onClick={() => addContent('image')}>이미지</button><button className="button" onClick={() => addContent('background')}>배경 이미지</button><small>드래그로 이동 · 모서리에서 크기 조절 · 근처 객체에 맞춤</small></div>}
     {!presenting && <div className="shelf-toggle-row"><button className="button" aria-expanded={shelfOpen} aria-controls="dashboard-object-shelf" onClick={() => setShelfOpen(!shelfOpen)}>객체 목록 {shelfOpen ? '접기' : '펼치기'} · 미배치 {unplaced.length}개</button><span>{canEdit ? '미배치 객체를 배치하고 보고 보기에서 확인하세요.' : '조회 권한 · 객체 선택으로 연동 필터를 사용할 수 있습니다.'}</span></div>}

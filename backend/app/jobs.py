@@ -1,4 +1,4 @@
-"""Bounded local background queue with persistent job states."""
+"""Bounded local queue with durable states and atomic managed-source publication."""
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -14,28 +14,71 @@ PENDING=threading.BoundedSemaphore(8)
 def now(): return datetime.now(timezone.utc).isoformat()
 
 
-def submit(kind, function, *args):
+def create_job(conn,identifier,kind):
+    conn.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',(identifier,kind,'queued',now(),now(),None,None))
+
+
+def dataset_references(kind,args):
+    refs={}
+    if kind in {'analysis','pivot'} and args and isinstance(args[0],str): refs['identifier']=args[0]
+    if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
+    if kind=='join' and args: refs['spec']=args[0].model_dump()
+    if kind=='predict' and len(args)>1: refs['identifier']=args[1]
+    return refs
+
+
+def submit(kind,function,*args):
     if not PENDING.acquire(blocking=False): raise HTTPException(503,'가져오기 작업 대기열이 가득 찼습니다.')
     identifier=uuid4().hex
-    path=storage.catalog_path()
     try:
-        with storage.connect() as connection: connection.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',(identifier,kind,'queued',now(),now(),None,None))
+        pins=storage.capture_pins(dataset_references(kind,args))
+        with storage.connect() as conn: create_job(conn,identifier,kind)
+        start_job(identifier,kind,function,*args,slots_reserved=True,pins=pins)
     except BaseException:
         PENDING.release();raise
-    from .cluster.context import identity, scope
-    who = identity()
-    def work():
-        with storage.use_catalog(path), scope(who.subject, who.workspace):
-            try:
-                with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=? WHERE id=?',('running',now(),identifier))
-                result=function(*args)
-                with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') else {'dataset_id':result['id']},allow_nan=False),identifier))
-            except BaseException as exc:
-                message=exc.detail if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 파일 형식과 서버 자원을 확인해 주세요.'
-                with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=?,error=? WHERE id=?',('failed',now(),str(message),identifier))
-            finally: PENDING.release()
-    EXECUTOR.submit(work)
     return get(identifier)
+
+
+def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
+    if not slots_reserved and not PENDING.acquire(blocking=False):
+        with storage.connect() as conn: conn.execute("UPDATE jobs SET status='failed',error=?,updated_at=? WHERE id=?",('가져오기 작업 대기열이 가득 찼습니다.',now(),identifier))
+        raise HTTPException(503,'가져오기 작업 대기열이 가득 찼습니다.')
+    path=storage.catalog_path()
+    # Persist scope for post-completion reads, not only the worker context.
+    refs={**dataset_references(kind,args),'_dataset_pins':pins or {}}
+    with storage.connect() as conn:
+        conn.execute('INSERT OR REPLACE INTO job_dataset_pins VALUES (?,?)',(identifier,json.dumps(refs)))
+    from .cluster.context import identity, scope
+    who=identity()
+    if kind=='managed_refresh': args[0]['job_id']=identifier
+    def work():
+        with storage.use_catalog(path),scope(who.subject,who.workspace),storage.pin_scope(pins):
+            try:
+                with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=? WHERE id=?',('running',now(),identifier))
+                result=function(*args)
+                if kind=='managed_refresh':
+                    from . import managed_sources
+                    with managed_sources.connection() as conn:
+                        if not managed_sources.finalize(conn,args[0],identifier,result=result): raise HTTPException(409,'오래된 작업 게시를 거부했습니다.')
+                        conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'dataset_id':result['id'],'version_id':result['version_id']}),identifier))
+                else:
+                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') else {'dataset_id':result['id']}
+                    with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps(payload,allow_nan=False),identifier))
+            except BaseException as exc:
+                message=str(exc.detail)[:500] if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 파일 형식과 서버 자원을 확인해 주세요.'
+                if kind=='managed_refresh':
+                    from . import managed_sources
+                    message=managed_sources.ERROR
+                    with managed_sources.connection() as conn:
+                        managed_sources.finalize(conn,args[0],identifier,error=message)
+                        conn.execute('UPDATE jobs SET status=?,updated_at=?,error=? WHERE id=?',('failed',now(),message,identifier))
+                else:
+                    with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=?,error=? WHERE id=?',('failed',now(),message,identifier))
+            finally: PENDING.release()
+    try: EXECUTOR.submit(work)
+    except BaseException:
+        if not slots_reserved: PENDING.release()
+        raise
 
 
 def get(identifier):
@@ -43,7 +86,10 @@ def get(identifier):
     if enabled():
         from .cluster.repository import get
         return get(identifier)
-    with storage.connect() as connection: row=connection.execute('SELECT id,kind,status,created_at,updated_at,result,error FROM jobs WHERE id=?',(identifier,)).fetchone()
+    with storage.connect() as connection:
+        row=connection.execute('SELECT id,kind,status,created_at,updated_at,result,error FROM jobs WHERE id=?',(identifier,)).fetchone()
+        refs=connection.execute('SELECT pins FROM job_dataset_pins WHERE job_id=?',(identifier,)).fetchone()
+    if refs: storage.authorize_payload(json.loads(refs[0]))
     if not row: raise HTTPException(404,'작업이 없습니다.')
     result=dict(zip(['id','kind','status','created_at','updated_at','result','error'],row))
     result['result']=json.loads(result['result']) if result['result'] else None
@@ -59,6 +105,8 @@ def list_jobs():
         records=connection.execute('SELECT id,kind,status,created_at,updated_at,result,error FROM jobs ORDER BY created_at DESC LIMIT 20').fetchall()
     result=[]
     for row in records:
+        try: get(row[0])
+        except HTTPException: continue
         item=dict(zip(['id','kind','status','created_at','updated_at','result','error'],row))
         payload=json.loads(item['result']) if item['result'] else None
         item['result']={'dataset_id':payload['dataset_id']} if payload and 'dataset_id' in payload else None

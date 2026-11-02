@@ -26,7 +26,17 @@ async def lifespan(app):
     if os.environ.get("DATA_VIZ_MODE","local") not in {"local","cluster"}: raise RuntimeError("Invalid DATA_VIZ_MODE")
     if enabled(): models.signing_key()
     jobs.recover_interrupted()
-    yield
+    from . import managed_sources
+    stop=None;thread=None
+    if not enabled():
+        import threading
+        managed_sources.recover_local()
+        stop=threading.Event()
+        thread=threading.Thread(target=managed_sources.local_scheduler,args=(stop,storage.catalog_path()),daemon=True)
+        thread.start()
+    try: yield
+    finally:
+        if stop: stop.set();thread.join(timeout=2)
 
 
 app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=lifespan)
@@ -45,6 +55,8 @@ app.include_router(uploads.router)
 app.include_router(metrics.router)
 app.include_router(models.router)
 app.include_router(connectors.router)
+from . import managed_sources
+app.include_router(managed_sources.router)
 
 
 def enqueue(kind,payload,key=None):

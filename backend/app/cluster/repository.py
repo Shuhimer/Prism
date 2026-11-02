@@ -10,7 +10,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'agent_chat','agent_metadata','agent_insight','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table'}
+KINDS={'agent_chat','agent_metadata','agent_insight','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh'}
 
 
 class LostLease(Exception): pass
@@ -25,9 +25,13 @@ def fingerprint(kind,payload):
     return hashlib.sha256(json.dumps([kind,logical],sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
-def submit(kind,payload,key=None,conn=None):
+def submit(kind,payload,key=None,conn=None,identifier=None):
     if kind not in KINDS: raise HTTPException(422,'지원하지 않는 작업입니다.')
     if key is not None and (not key or len(key)>200): raise HTTPException(422,'Idempotency-Key를 확인해 주세요.')
+    from .. import storage
+    payload=dict(payload)
+    pins=storage.capture_pins(payload)
+    if pins: payload['_dataset_pins']=pins
     who=identity();digest=fingerprint(kind,payload)
     with (nullcontext(conn) if conn is not None else db.connection()) as conn:
         # One admission lock bounds the shared infrastructure across all workspaces.
@@ -53,7 +57,7 @@ def submit(kind,payload,key=None,conn=None):
         if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.',headers={'Retry-After':'2'})
         total=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status IN ('queued','running')").fetchone()['n']
         if total>=int(os.environ.get('PRISM_GLOBAL_MAX_JOBS','1000')): raise HTTPException(429,'전체 작업 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.',headers={'Retry-After':'5'})
-        identifier=uuid4().hex
+        identifier=identifier or uuid4().hex
         row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
         conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
         cache.register(conn,query_key,identifier)
@@ -69,12 +73,20 @@ def public(row):
 def get(identifier,raw=False,conn=None):
     with (nullcontext(conn) if conn is not None else db.connection()) as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
     if not row: raise HTTPException(404,'작업이 없습니다.')
+    from .. import storage
+    storage.authorize_payload(row['payload'])
     return row if raw else public(row)
 
 
 def list_jobs():
     with db.connection() as conn: rows=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s ORDER BY created_at DESC LIMIT 20',(identity().workspace,)).fetchall()
-    return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in rows]
+    from .. import storage
+    visible=[]
+    for row in rows:
+        try: storage.authorize_payload(row['payload'])
+        except HTTPException: continue
+        visible.append(row)
+    return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in visible]
 
 
 def cancel(identifier,conn=None):
@@ -85,6 +97,10 @@ def cancel(identifier,conn=None):
         if row['status'] in {'queued','running'}:
             if row['actor']!=identity().subject: raise HTTPException(403,'작업을 시작한 사용자만 취소할 수 있습니다.')
             if cache.protected(conn,identifier): raise HTTPException(409,'다른 조회가 함께 사용 중인 작업입니다. 화면에서 대기를 중단할 수 있습니다.')
+            if row['kind']=='managed_refresh':
+                from .. import managed_sources
+                if row['status']=='queued': managed_sources.finalize(conn,row['payload'],identifier,error=managed_sources.ERROR)
+                else: managed_sources.expire(conn,row['payload'],identifier)
             scheduling.release(conn,identifier)
             cache.complete(conn,identifier,failed=True)
             row=conn.execute("UPDATE prism_jobs SET status='cancelled',lease_until=NULL,error=NULL,updated_at=now() WHERE id=%s RETURNING *",(identifier,)).fetchone()
@@ -118,7 +134,14 @@ def finish(identifier,fence,result=None,error=None,retry=False):
     if result is not None and len(json.dumps(result,allow_nan=False).encode())>8*1024*1024: raise HTTPException(413,'작업 결과가 너무 큽니다. 파일 내보내기를 사용해 주세요.')
     with db.connection() as conn:
         guard(conn)
-        row=conn.execute('SELECT attempt,max_attempts,kind FROM prism_jobs WHERE id=%s',(identifier,)).fetchone()
+        row=conn.execute('SELECT attempt,max_attempts,kind,payload FROM prism_jobs WHERE id=%s',(identifier,)).fetchone()
+        if row['kind']=='managed_refresh':
+            from .. import managed_sources
+            # Full refresh retries are explicit: preserve source admission until
+            # terminal publication/failure and never race an old SQL execution.
+            retry=False
+            if not managed_sources.finalize(conn,row['payload'],identifier,result=(result or {}).get('managed_refresh'),error=error):
+                raise LostLease('Managed refresh generation no longer owns publication')
         if retry and row['attempt']<row['max_attempts']:
             conn.execute("UPDATE prism_jobs SET status='queued',lease_until=NULL,available_at=now()+(%s*interval '1 second'),error=NULL,updated_at=now() WHERE id=%s",(min(60,2**row['attempt']),identifier))
             conn.execute('INSERT INTO prism_outbox(job_id,queue,available_at) SELECT id,%s,available_at FROM prism_jobs WHERE id=%s',(queue(row['kind']),identifier))
@@ -131,10 +154,14 @@ def finish(identifier,fence,result=None,error=None,retry=False):
 
 def recover_expired():
     with db.connection() as conn:
-        rows=conn.execute("SELECT id,kind,attempt,max_attempts FROM prism_jobs WHERE status='running' AND lease_until<now() FOR UPDATE SKIP LOCKED LIMIT 100").fetchall()
+        rows=conn.execute("SELECT id,kind,attempt,max_attempts,payload,workspace,actor FROM prism_jobs WHERE status='running' AND lease_until<now() FOR UPDATE SKIP LOCKED LIMIT 100").fetchall()
         for row in rows:
-            failed=row['attempt']>=row['max_attempts']
+            failed=row['attempt']>=row['max_attempts'] or row['kind']=='managed_refresh'
             conn.execute("UPDATE prism_jobs SET status=%s,error=%s,lease_until=NULL,available_at=now(),updated_at=now() WHERE id=%s",('failed' if failed else 'queued','워커 재시도 한도를 초과했습니다.' if failed else None,row['id']))
+            if row['kind']=='managed_refresh':
+                from .. import managed_sources
+                from .context import scope
+                with scope(row['actor'],row['workspace']): managed_sources.expire(conn,row['payload'],row['id'])
             if not failed: conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(row['id'],queue(row['kind'])))
         # Confirmed broker delivery can still be lost before claim (for example a DB
         # outage inside a consumer). Re-publish old queued jobs; claim is idempotent.
@@ -146,6 +173,8 @@ def recover_expired():
 
 
 def dataset_row(identifier):
+    from .. import storage
+    identifier=storage.resolve_identifier(identifier)
     current=attempt()
     with db.connection() as conn:
         row=conn.execute('SELECT * FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()

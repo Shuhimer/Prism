@@ -17,7 +17,7 @@ def profile(identifier):
     return storage.profile_source(engine.source(identifier))
 
 
-def chart(identifier,config):
+def _chart(identifier,config):
     reason=None
     if backend()=='polars':
         from . import polars_charts,polars_engine as p
@@ -37,6 +37,7 @@ def chart(identifier,config):
     return result
 
 
+@storage.pinned_entry
 def query(identifier,spec):
     if backend()=='polars':
         from . import polars_engine as p
@@ -53,3 +54,10 @@ def query(identifier,spec):
             return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
     from .relational import table_query
     return {**table_query(identifier,spec),'engine':'duckdb'}
+
+
+@storage.pinned_entry
+def chart(identifier,config):
+    result=_chart(identifier,config)
+    result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
+    return result

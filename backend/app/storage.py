@@ -1,5 +1,6 @@
 """SQLite metadata, immutable Parquet files, lazy relational definitions."""
 import contextvars
+from functools import wraps
 import io
 import json
 import os
@@ -14,6 +15,48 @@ import pandas as pd
 from fastapi import HTTPException
 
 DB_PATH = Path(os.environ.get('DATA_VIZ_DATA_DIR', str(Path(__file__).resolve().parents[1] / '.local'))) / 'workspace.sqlite3'
+_pins = contextvars.ContextVar('dataset_version_pins', default=None)
+
+
+@contextmanager
+def pin_scope(pins=None):
+    token = _pins.set(dict(pins or {}))
+    try: yield _pins.get()
+    finally: _pins.reset(token)
+
+
+def pinned_entry(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        if _pins.get() is not None: return function(*args, **kwargs)
+        with pin_scope(): return function(*args, **kwargs)
+    return wrapped
+
+
+def resolve_identifier(identifier):
+    from . import managed_sources
+    resolved, info = managed_sources.resolve(identifier)
+    pins = _pins.get()
+    if info and pins is not None:
+        resolved = pins.setdefault(identifier, resolved)
+    return resolved
+
+
+def capture_pins(value):
+    pins = dict(_pins.get() or {})
+    def visit(item, key=None):
+        if hasattr(item, 'model_dump'): item=item.model_dump()
+        if isinstance(item, dict):
+            for k,v in item.items(): visit(v,k)
+        elif isinstance(item, (list,tuple)):
+            for v in item: visit(v,key)
+        elif isinstance(item,str) and key in {'identifier','dataset_id','datasetId','left_id','right_id'}:
+            resolved=resolve_identifier(item)
+            if resolved!=item: pins[item]=resolved
+    visit(value)
+    return pins
+
+
 _catalog = contextvars.ContextVar('catalog', default=None)
 
 
@@ -40,11 +83,13 @@ def connect():
             try: connection.execute(f'ALTER TABLE datasets ADD COLUMN {column} TEXT')
             except sqlite3.OperationalError as exc:
                 if 'duplicate column' not in str(exc): raise
+    connection.execute('CREATE TABLE IF NOT EXISTS job_dataset_pins (job_id TEXT PRIMARY KEY,pins TEXT NOT NULL)')
     connection.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, result TEXT, error TEXT)')
     return connection
 
 
 def definition(identifier):
+    identifier=resolve_identifier(identifier)
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
@@ -137,6 +182,12 @@ def register(name, definition, identifier=None, *, result_key=None):
     created=datetime.now(timezone.utc).isoformat()
     with connect() as connection:
         connection.execute('INSERT INTO datasets (id,name,created_at,rows,columns,content,definition) VALUES (?,?,?,?,?,?,?)',(identifier,name,created,0,0,b'',json.dumps(definition)))
+        from . import managed_sources
+        source_id=managed_sources.REGISTER_SOURCE.get()
+        if source_id:
+            # A candidate must never appear as an ordinary published import,
+            # including the interval between profiling and schema validation.
+            connection.execute('INSERT OR IGNORE INTO prism_managed_versions VALUES (?,?,?)',(managed_sources.identity().workspace,identifier,source_id))
     try:
         from . import engine
         from . import execution
@@ -163,25 +214,37 @@ def save(name, frame):
 
 
 def get(identifier):
+    from . import managed_sources
+    resolved,managed=managed_sources.resolve(identifier)
+    if managed:
+        pins=_pins.get()
+        if pins is not None: resolved=pins.setdefault(identifier,resolved)
+        item=get(resolved)
+        # Metadata describes the version actually selected by this request. A
+        # concurrent pointer update must not label old profile data as new.
+        managed={**managed,'current_version_id':resolved}
+        return {**item,'id':identifier,'name':managed['name'],'managed_source':managed,'version_id':resolved}
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
         row=dataset_row(identifier)
-        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {})}
+        if row['definition']['kind'] in {'join','pivot'}: authorize_payload({'identifier':identifier})
+        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[])}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
     item=definition(identifier)
+    if item['kind'] in {'join','pivot'}: authorize_payload({'identifier':identifier})
     if row[2]: profile=json.loads(row[2])
     else:
         from . import engine
         from . import execution
         profile=execution.profile(identifier)
         with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
-    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**profile}
+    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**profile,'pinned_dependencies':item.get('pinned_dependencies',[])}
 
 
-def list_datasets():
+def _list_datasets():
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import datasets
@@ -198,3 +261,46 @@ def load(identifier, max_rows=100_000):
     from . import engine
     with engine.session() as connection: frame=connection.execute(engine.source(identifier)+f' LIMIT {int(max_rows)}').fetchdf()
     return item['name'],item['created_at'],frame
+
+
+def list_datasets():
+    from . import managed_sources
+    values=_list_datasets()
+    with managed_sources.connection(readonly=True) as conn:
+        rows=managed_sources.execute(conn,'SELECT version_id FROM prism_managed_versions WHERE workspace=?',(managed_sources.identity().workspace,)).fetchall()
+    hidden={row['version_id'] for row in rows}
+    visible=[]
+    for value in values:
+        if value['id'] in hidden: continue
+        try: authorize_payload({'identifier':value['id']})
+        except HTTPException: continue
+        visible.append(value)
+    values=visible
+    for managed in managed_sources.listing():
+        if managed['current_version_id']:
+            item=get(managed['id'])
+            values.append({'id':item['id'],'name':item['name'],'created_at':item['created_at'],'rows':item['rows'],'column_count':len(item['columns']),'kind':'file','managed_source':item['managed_source'],'version_id':item['version_id']})
+    return values
+
+
+def authorize_payload(payload):
+    """Revalidate persisted job references, including frozen derived parents."""
+    identifiers=set()
+    def visit(value,key=None):
+        if isinstance(value,dict):
+            for k,v in value.items():
+                if k=='_dataset_pins': identifiers.update(v);identifiers.update(v.values())
+                else: visit(v,k)
+        elif isinstance(value,(list,tuple)):
+            for item in value: visit(item,key)
+        elif isinstance(value,str) and key in {'identifier','dataset_id','datasetId','left_id','right_id'}: identifiers.add(value)
+    visit(payload)
+    seen=set()
+    def authorize(identifier):
+        if identifier in seen: return
+        seen.add(identifier)
+        if len(seen)>100: raise HTTPException(422,'데이터 의존성이 너무 깊습니다.')
+        item=definition(identifier)
+        if item['kind']=='join': authorize(item['left_id']);authorize(item['right_id'])
+        if item['kind']=='pivot': authorize(item['source_id'])
+    for identifier in identifiers: authorize(identifier)

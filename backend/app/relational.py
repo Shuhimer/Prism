@@ -8,7 +8,10 @@ def describe(identifier):
     return {column['name']:column['dtype'] for column in storage.get(identifier)['columns']}
 
 
+@storage.pinned_entry
 def create_join(spec: JoinSpec):
+    pins=[{'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)} for identifier in (spec.left_id,spec.right_id) if storage.resolve_identifier(identifier)!=identifier]
+    spec=spec.model_copy(update={'left_id':storage.resolve_identifier(spec.left_id),'right_id':storage.resolve_identifier(spec.right_id)})
     left_info,right_info=storage.get(spec.left_id),storage.get(spec.right_id)
     left={col['name']:col['dtype'] for col in left_info['columns']};right={col['name']:col['dtype'] for col in right_info['columns']}
     left_null={col['name'] for col in left_info['columns'] if col['missing']==left_info['rows']}
@@ -30,11 +33,14 @@ def create_join(spec: JoinSpec):
         alias=name
         while alias in used: alias='right__'+alias
         aliases[name]=alias; used.add(alias)
-    definition={**spec.model_dump(),'kind':'join','left_columns':list(left),'right_columns':aliases}
+    definition={**spec.model_dump(),'pinned_dependencies':pins,'kind':'join','left_columns':list(left),'right_columns':aliases}
     return storage.register(spec.name,definition)
 
 
+@storage.pinned_entry
 def create_pivot(identifier, spec: PivotSpec):
+    original=identifier;identifier=storage.resolve_identifier(identifier)
+    pins=[{'dataset_id':original,'version_id':identifier}] if original!=identifier else []
     columns=describe(identifier)
     if len(set(spec.rows)) != len(spec.rows): raise HTTPException(422,'행 기준 열을 중복해서 선택할 수 없습니다.')
     for col in spec.rows+[spec.column,spec.value]:
@@ -49,10 +55,11 @@ def create_pivot(identifier, spec: PivotSpec):
         values=[row[0] for row in rows]
         if len(values)>50: raise HTTPException(422,'피벗 열은 최대 50개입니다. 필터나 피벗 값을 지정해 주세요.')
     if not values or set(values)&set(spec.rows): raise HTTPException(422,'피벗 값은 비어 있거나 행 열 이름과 겹칠 수 없습니다.')
-    definition={**spec.model_dump(),'kind':'pivot','source_id':identifier,'values':values,'source_columns':columns}
+    definition={**spec.model_dump(),'pinned_dependencies':pins,'kind':'pivot','source_id':identifier,'values':values,'source_columns':columns}
     return storage.register(spec.name,definition)
 
 
+@storage.pinned_entry
 def table_query(identifier, spec: TableQuery):
     columns=describe(identifier)
     selected,limit,window=engine.query_window(columns,spec)

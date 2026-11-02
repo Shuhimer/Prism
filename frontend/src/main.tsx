@@ -1,10 +1,13 @@
+import { DatasetVersions } from './DatasetVersions';
+import { datasetVersionKey, sourceStatus } from './managedSources';
+import { ManagedSourcePanel } from './ManagedSourcePanel';
 import { AgentModels } from './AgentModels';
 import { AgentPanel, type AgentTurn } from './AgentPanel';
 import { assertProposalCurrent, patchBoardWidgets, proposalWidgets, screenContext, type AgentProposal } from './agentContext';
 import type { CrossFilter, AnalysisConfig } from './types';
 import { ThemeToggle } from './ThemeToggle';
 import { DatasetTable } from './DatasetTable';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toPng } from 'html-to-image';
 import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, FolderOpen, GitMerge, Hexagon, LayoutDashboard, Menu, Network, Plus, Sparkles, Table2, Upload, X } from 'lucide-react';
@@ -73,6 +76,10 @@ function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const proposedConfig = useRef<{datasetId:string;config:ChartConfig}|null>(null);
   const requestVersion = useRef(0);
+  const loadedId = useRef('');
+  const selectedInfo = datasets.find(item => item.id === selectedId);
+  const selectedVersion = datasetVersionKey(selectedInfo);
+  const versions = Object.fromEntries(datasets.map(item => [item.id, datasetVersionKey(item)]));
   const board = boards.find(item => item.id === boardId) || boards[0];
   useEffect(() => {
     if (mode === 'loading') return;
@@ -92,14 +99,32 @@ function App() {
   useEffect(() => {
     if (!selectedId) return;
     const controller = new AbortController();
-    setDataset(null); setError(''); setResult(null);
-    api<Dataset>(`/datasets/${selectedId}`, { signal: controller.signal }).then(value => { setDataset(value); setConfig(proposedConfig.current?.datasetId === value.id ? proposedConfig.current.config : defaults(value)); proposedConfig.current = null; }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    const changedDataset = loadedId.current !== selectedId;
+    if (changedDataset) { setDataset(null); setResult(null); }
+    setError('');
+    api<Dataset>(`/datasets/${selectedId}`, { signal: controller.signal }).then(value => { if (controller.signal.aborted) return; setDataset(value); if (changedDataset) { setConfig(proposedConfig.current?.datasetId === value.id ? proposedConfig.current.config : defaults(value)); proposedConfig.current = null; } loadedId.current = selectedId; }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
-  }, [selectedId]);
+  }, [selectedId, selectedVersion]);
 
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') { setShowExport(false); setShowHelp(false); setMobileMenu(false); } }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, []);
-  async function refreshList() { setDatasets(await api<DatasetInfo[]>('/datasets')); }
+  const refreshList = useCallback(async () => { setDatasets(await api<DatasetInfo[]>('/datasets')); }, []);
+  const hasManagedSources = datasets.some(item => item.managed_source);
+  useEffect(() => {
+    if (!hasManagedSources) return;
+    let alive = true, polling = false;
+    const controller = new AbortController();
+    const poll = async () => {
+      if (document.hidden || polling) return;
+      polling = true;
+      try { const items = await api<DatasetInfo[]>('/datasets', { signal: controller.signal }); if (alive) setDatasets(items); }
+      catch { /* Preserve the last known version; failed reads do not prove freshness. */ }
+      finally { polling = false; }
+    };
+    const timer = window.setInterval(() => void poll(), 5000);
+    document.addEventListener('visibilitychange', poll);
+    return () => { alive = false; controller.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
+  }, [hasManagedSources]);
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
@@ -174,7 +199,7 @@ function App() {
   }
   const missing = dataset?.columns.reduce((sum, col) => sum + col.missing, 0) || 0;
   const completeness = dataset && dataset.rows > 0 ? 100 * (1 - missing / (dataset.rows * dataset.columns.length)) : 0;
-  return <div className={`app-shell ${page === 'dashboard' ? 'report-workspace' : ''} ${presenting ? 'presenting' : ''}`}>
+  return <DatasetVersions.Provider value={versions}><div className={`app-shell ${page === 'dashboard' ? 'report-workspace' : ''} ${presenting ? 'presenting' : ''}`}>
     <input ref={fileInput} className="visually-hidden" type="file" accept=".csv,.json,.jsonl,.ndjson,.parquet,.xlsx,.xls" onChange={upload} aria-label="데이터 파일 업로드" disabled={busy || mode === 'loading'} />
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}><a className="brand" href="#" onClick={event => { event.preventDefault(); go('builder'); }}><span className="brand-mark"><Hexagon size={23} fill="currentColor" strokeWidth={1.3} /><span /></span><strong>prism<span>.</span></strong><span className="brand-tag">DATA STUDIO</span></a>
       <div className="workspace-switch"><span className="workspace-avatar">P</span><div><strong>내 워크스페이스</strong><small>{mode === 'cluster' ? 'Shared workspace' : 'Local workspace'}</small></div><ChevronDown size={15} /></div>
@@ -195,7 +220,10 @@ function App() {
       {syncError && <div className="error-banner" role="alert"><span>{syncError}</span><button className="button" onClick={retrySync}>저장 재시도</button><button className="button" onClick={reloadBoards}>초안 보존 후 서버본 불러오기</button></div>}
       {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="오류 닫기"><X size={15} /></button></div>}
       {busy && <div className="busy-banner" role="status"><span className="pulse-dot" />데이터를 불러오고 있습니다…</div>}
-      {page !== 'dashboard' && <div className="overview"><div className="overview-source"><span className="overview-icon"><Database size={20} /></span><div><span className="tiny-label">선택한 데이터</span><strong title={dataset?.name}>{dataset?.name || '데이터를 선택하세요'}</strong><span className="dataset-status">{dataset ? <><span className="status-dot" />분석 준비 완료</> : 'CSV · Parquet · JSON · Excel'}</span></div></div><div className="overview-stat"><span>전체 행 <Table2 size={13} /></span><strong>{dataset ? number(dataset.rows) : '—'}<small>rows</small></strong></div><div className="overview-stat"><span>변수 <ColumnsIcon /></span><strong>{dataset?.columns.length ?? '—'}<small>columns</small></strong></div><div className="overview-stat"><span>데이터 완전성 <CheckCircle2 size={13} /></span><strong>{dataset ? `${completeness.toFixed(1)}%` : '—'}<small className="green">{dataset ? `${number(missing)} missing` : '결측값 기준'}</small></strong></div></div>}
+      {page !== 'dashboard' && <div className="overview"><div className="overview-source"><span className="overview-icon"><Database size={20} /></span><div><span className="tiny-label">선택한 데이터</span><strong title={dataset?.name}>{dataset?.name || '데이터를 선택하세요'}</strong><span className="dataset-status">{dataset ? <>{dataset.managed_source ? 'SQL 마지막 반영본 · 최신성 미확인' : <><span className="status-dot" />분석 준비 완료</>}</> : 'CSV · Parquet · JSON · Excel'}</span></div></div><div className="overview-stat"><span>전체 행 <Table2 size={13} /></span><strong>{dataset ? number(dataset.rows) : '—'}<small>rows</small></strong></div><div className="overview-stat"><span>변수 <ColumnsIcon /></span><strong>{dataset?.columns.length ?? '—'}<small>columns</small></strong></div><div className="overview-stat"><span>데이터 완전성 <CheckCircle2 size={13} /></span><strong>{dataset ? `${completeness.toFixed(1)}%` : '—'}<small className="green">{dataset ? `${number(missing)} missing` : '결측값 기준'}</small></strong></div></div>}
+      {page !== 'dashboard' && selectedInfo?.managed_source && <ManagedSourcePanel source={selectedInfo.managed_source} onUpdated={refreshList} />}
+      {page !== 'dashboard' && !!dataset?.pinned_dependencies?.length && <aside className="source-pin-note"><strong>생성 시점의 원본 버전에 고정된 파생 데이터셋</strong><p>원본 SQL 데이터셋이 갱신되어도 이 Join/Pivot은 자동 갱신되지 않습니다. 새 데이터를 반영하려면 다시 생성하세요.</p><details><summary>고정된 원본 버전 {dataset.pinned_dependencies.length}개</summary>{dataset.pinned_dependencies.map(item => <p key={`${item.dataset_id}:${item.version_id}`}>{datasets.find(source => source.id === item.dataset_id)?.name || item.dataset_id} · {item.version_id}</p>)}</details></aside>}
+      {page === 'dashboard' && !board.shared && datasets.some(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)) && <details className="board-source-status"><summary>이 대시보드의 SQL 데이터 반영 상태 · 위젯별 조회 시점이 다를 수 있습니다{datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <span key={item.id} className={`badge ${item.managed_source?.status === 'failed' ? 'warning' : 'neutral'}`}>{item.name} · {sourceStatus(item.managed_source!)}</span>)}</summary>{datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <ManagedSourcePanel key={item.id} source={item.managed_source!} onUpdated={refreshList} />)}</details>}
       {page === 'modeler' ? <Modeler shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setRecommendation({id:value.id,name:value.name,nonce:Date.now()}); if(autoAgent)setAgentOpen(true); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(`${value.name}을 차트 빌더에서 열었습니다.`); }} /> : page === 'dashboard' ? <Dashboard agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">YOUR NEXT DISCOVERY STARTS HERE</span><h2>첫 번째 데이터를 불러오세요</h2><p>파일을 올리고, 시각화하고, 분석하세요.<br />CSV · JSON · Parquet · Excel을 지원합니다.</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />데이터 업로드</button><button className="button" disabled={busy || mode === 'loading'} onClick={demo}><Sparkles size={16} />샘플로 시작하기</button></div><small>파일 업로드 최대 5 GiB · 대용량은 서버 가져오기 권장</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} onSave={saveChart} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : page === 'statistics' || page === 'mining' ? <Analysis onConfig={setAnalysisConfig} key={`${page}-${dataset?.id}`} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); setEditing(null); setSelectedId(id); go('builder'); }} onSave={widget => { updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setNotice(`${widget.config.title} 결과를 ${board.name}의 미배치 객체에 보냈습니다.`); }} /> : <section className="panel"><div className="section-heading"><div><h2>데이터 탐색</h2><span className="badge neutral">{dataset?.columns.length} COLUMNS</span></div><div className="segmented"><button className={dataTab === 'preview' ? 'active' : ''} onClick={() => setDataTab('preview')}>데이터</button><button className={dataTab === 'schema' ? 'active' : ''} onClick={() => setDataTab('schema')}>열 정보</button><button className={dataTab === 'summary' ? 'active' : ''} onClick={() => setDataTab('summary')}>기초 통계</button></div></div>{dataset && (dataTab === 'preview' ? <DatasetTable key={dataset.id} dataset={dataset} /> : dataTab === 'schema' ? <Table columns={['열 이름', '자료형', '고유값', '결측값', '유형']} rows={dataset.columns.map(col => ({ '열 이름': col.name, '자료형': col.dtype, '고유값': col.unique_approximate ? `${number(col.unique)} (근사)` : col.unique, '결측값': col.missing, '유형': col.numeric ? '수치형' : '범주 / 문자열' }))} /> : <Table columns={['column', 'count', 'mean', 'min', 'max']} rows={dataset.summary} />)}<div className="chart-caption">표는 화면 영역을 나누어 조회합니다. 통계와 내보내기는 전체 데이터를 사용합니다.</div></section>}
       <footer><span><Hexagon size={12} />prism · Make sense of your data.</span><span>CSV · PARQUET · JSON · EXCEL</span></footer>
       </main>
@@ -204,7 +232,7 @@ function App() {
     {agentOpen && !board.shared && <AgentPanel consumeRecommendation={() => setRecommendation(undefined)} datasetChoices={page === 'dashboard' ? datasets.filter(d => board.widgets.some(w => w.datasetId === d.id)) : datasets} onDataset={setSelectedId} openModels={() => setModelsOpen(true)} modelsVersion={modelsVersion} key={agentSessionKey} turns={agentSessions[agentSessionKey] || []} setTurns={action => setAgentSessions(previous => ({...previous,[agentSessionKey]: typeof action === 'function' ? action(previous[agentSessionKey] || []) : action}))} datasetName={datasets.find(d => d.id === (agentWidgetId ? board.widgets.find(w => w.id === agentWidgetId)?.datasetId : selectedId))?.name} context={screenContext({page,dataset,config,board,filters:activeFilters,analysis:result,analysisConfig,widgetId:agentWidgetId})} saveAnalysis={widget => {if(board.role !== 'viewer'){updateBoard({...board,widgets:[...board.widgets,widget]});setNotice('분석 결과를 미배치 객체에 추가했습니다.');}}} close={() => setAgentOpen(false)} apply={applyProposal} readonly={board.role === 'viewer' || mode === 'loading'} recommendation={recommendation} auto={autoAgent} setAuto={value => {setAutoAgent(value);localStorage.setItem('prism.agent.auto',String(value));}}/>}
     {notice && <div className="toast" role="status"><CheckCircle2 size={18} /><span>{notice}</span><button className="icon-button" aria-label="알림 닫기" onClick={() => setNotice('')}><X size={14} /></button></div>}
     {showHelp && <div className="modal-backdrop" onClick={() => setShowHelp(false)}><section className="modal panel" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={event => event.stopPropagation()}><button className="icon-button modal-close" aria-label="가이드 닫기" onClick={() => setShowHelp(false)}><X size={18} /></button><span className="eyebrow">WELCOME TO PRISM</span><h2 id="help-title">데이터에서 대시보드까지</h2><ol><li><strong>데이터 불러오기</strong><p>CSV·JSON 레코드 배열·Parquet·Excel 첫 시트를 업로드하세요. 대용량 Parquet와 분할 Parquet는 데이터 모델링의 서버 가져오기를 사용하세요.</p></li><li><strong>차트 구성하기</strong><p>차트 유형을 검색하고 기본 설정에서 제목·축·집계를 정하세요. 필터와 색상은 고급 설정에서 조정할 수 있습니다.</p></li><li><strong>대시보드 만들기</strong><p>차트와 분석 결과를 대시보드로 보내면 미배치 객체에 모입니다. 썸네일을 끌거나 배치 버튼을 눌러 캔버스에 놓고 이동·크기·레이어를 조정하세요. 객체 목록은 접을 수 있습니다. 보고 보기를 누르면 작업 도구 없이 발표하고, 전체 맞춤으로 모든 객체를 확인할 수 있습니다. Esc 또는 돌아가기로 작성 화면에 복귀합니다. {mode === 'cluster' ? '데이터셋과 대시보드는 워크스페이스 서버에 보관합니다.' : '데이터셋은 로컬 서버, 대시보드 설정은 현재 브라우저에 보관합니다.'}</p></li><li><strong>분석하고 내보내기</strong><p>통계·마이닝 분석을 실행하고 데이터, 차트 이미지, 대시보드 PNG·PDF, 분석 JSON·CSV를 내보내세요.</p></li></ol><div className="tip"><CircleHelp size={17} /><p>{mode === 'cluster' ? '같은 워크스페이스의 사용자는 데이터와 대시보드를 공유합니다. 동시에 수정하면 충돌을 알려드립니다.' : '현재는 개인 로컬 개발용 워크스페이스입니다.'} JSON 대시보드 내보내기는 설정이며 데이터 파일은 별도로 내보내세요.</p></div><button className="button primary full" onClick={() => setShowHelp(false)}>시작하기 <ArrowRight size={15} /></button></section></div>}
-  </div>;
+  </div></DatasetVersions.Provider>;
 }
 function ColumnsIcon() { return <span className="columns-icon">▥</span>; }
 createRoot(document.getElementById('root')!).render(<App />);

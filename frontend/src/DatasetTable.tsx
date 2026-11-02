@@ -1,3 +1,4 @@
+import { useDatasetVersion } from './DatasetVersions';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, post } from './api';
 import { Table } from './components';
@@ -9,6 +10,7 @@ type Page = { rows: Record<string, Cell>[]; offset: number; columns: string[] };
 // Only the visible rectangle and overscan travel from the server. Stale reads
 // are cancelled and never replace a more recent viewport after scrolling.
 export function DatasetTable({ dataset }: { dataset: Dataset }) {
+  const dataVersion = useDatasetVersion(dataset.id);
   const columns = useMemo(() => dataset.columns.map(column => column.name), [dataset.columns]);
   const [viewport, setViewport] = useState<Viewport>({ rowStart: 0, rowEnd: Math.min(16, dataset.rows), columnStart: 0, columnEnd: Math.min(10, columns.length) });
   const [page, setPage] = useState<Page>({ rows: [], offset: 0, columns: [] });
@@ -32,7 +34,7 @@ export function DatasetTable({ dataset }: { dataset: Dataset }) {
       }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 100);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [dataset.id, columns, viewport, retry]);
+  }, [dataset.id, dataVersion, columns, viewport, retry]);
   return <div className="dataset-viewport" aria-busy={loading}>
     <Table columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={dataset.rows} loading={loading} onViewportChange={changeViewport} />
     <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></> : loading ? '표시 영역을 불러오는 중…' : '가로·세로 스크롤로 데이터를 탐색합니다. 화면 주변의 행과 열만 조회합니다.'}</div>

@@ -1,0 +1,27 @@
+export type ManagedSourceSummary = {
+  id: string; name: string; connection: string; table: string;
+  current_version_id: string | null;
+  status: 'idle' | 'queued' | 'running' | 'succeeded' | 'failed';
+  source_as_of: string | null; freshness: 'unknown' | 'stale' | 'fresh';
+  last_success_at: string | null; next_due_at: string | null;
+  refresh_interval_seconds: number | null; last_error: string | null;
+};
+export type ManagedSource = ManagedSourceSummary & {
+  versions: { version_id: string; created_at: string; rows: number; columns: unknown }[];
+  history: { id?: string; status: string; created_at: string; completed_at?: string | null; error?: string | null; version_id?: string | null }[];
+};
+
+// Only a published version invalidates computed data. Polling status changes must
+// not retrigger charts or paid AI insights against the same immutable input.
+export function datasetVersionKey(dataset?: { id: string; managed_source?: ManagedSourceSummary }) {
+  return dataset?.managed_source?.current_version_id || dataset?.id || '';
+}
+
+export function sourceStatus(source: ManagedSourceSummary): string {
+  if (source.status === 'queued') return '갱신 대기 중';
+  if (source.status === 'running') return '갱신 중';
+  if (source.status === 'failed') return source.current_version_id ? '갱신 실패 · 이전 반영본 유지' : '갱신 실패 · 반영된 데이터 없음';
+  if (!source.last_success_at) return '아직 반영된 데이터 없음';
+  if (source.freshness === 'stale') return '반영 지연';
+  return '마지막 반영본 · 원본 최신성 미확인';
+}

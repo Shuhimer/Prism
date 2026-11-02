@@ -64,7 +64,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, response.status);
   }
   const value = await response.json();
-  const expectsJob = url.includes('background=true') || url.split('?')[0] === '/imports';
+  const path = url.split('?')[0];
+  const expectsJob = url.includes('background=true') || path === '/imports' || /^\/managed-sources\/[^/]+\/refresh$/.test(path) || /^\/connectors\/(postgres|sql|jdbc|s3|object|table)$/.test(path);
   if (response.status === 202 && !expectsJob) {
     let job: Job;
     try { job = await waitJob(value as Job, undefined, init?.signal || undefined); }

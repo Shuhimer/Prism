@@ -47,11 +47,11 @@ def fingerprint(conn,kind,payload):
         spec['cross_filters']=canonical_filters(spec['cross_filters'])
     else:
         spec['filters']=canonical_filters(spec['filters'])
-    row=conn.execute('SELECT definition FROM prism_datasets WHERE workspace=%s AND id=%s AND published',(identity().workspace,payload['identifier'])).fetchone()
+    row=conn.execute('SELECT definition FROM prism_datasets WHERE workspace=%s AND id=%s AND published',(identity().workspace,payload.get('_dataset_pins',{}).get(payload['identifier'],payload['identifier']))).fetchone()
     if not row:
         # Validation stays in the route/worker for unsupported internal requests.
         return None
-    logical=[VERSION,os.environ.get('PRISM_RESULT_CACHE_VERSION','1'),os.environ.get('DATA_VIZ_EXECUTION_ENGINE','polars'),identity().workspace,kind,payload['identifier'],row['definition'],spec,payload.get('shared_scope')]
+    logical=[VERSION,os.environ.get('PRISM_RESULT_CACHE_VERSION','1'),os.environ.get('DATA_VIZ_EXECUTION_ENGINE','polars'),identity().workspace,kind,payload['identifier'],row['definition'],payload.get('_dataset_pins',{}),spec,payload.get('shared_scope')]
     return hashlib.sha256(json.dumps(logical,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
 
 

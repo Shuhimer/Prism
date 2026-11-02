@@ -21,7 +21,7 @@ def list_runs(dataset_id: str | None = None, limit: int = Query(20, ge=1, le=100
     if enabled():
         from .cluster import db
         with db.connection() as conn:
-            rows = conn.execute("""SELECT id,created_at,result->'analysis' AS analysis FROM prism_jobs
+            rows = conn.execute("""SELECT id,created_at,payload,result->'analysis' AS analysis FROM prism_jobs
                 WHERE workspace=%s AND kind='analysis' AND status='succeeded'
                 AND (%s::text IS NULL OR payload->>'identifier'=%s)
                 ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s""",
@@ -33,8 +33,14 @@ def list_runs(dataset_id: str | None = None, limit: int = Query(20, ge=1, le=100
                 AND (? IS NULL OR json_extract(result,'$.analysis.dataset_id')=?)
                 ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?""",(dataset_id,dataset_id,limit,offset)).fetchall()
         rows = [{'id': r[0], 'created_at': r[1], 'analysis': json.loads(r[2])['analysis']} for r in values]
+    authorized=[]
+    for row in rows:
+        try:
+            storage.authorize_payload(row.get('payload') or {'identifier':row['analysis'].get('dataset_id')})
+            authorized.append(row)
+        except HTTPException: continue
     return [{'id':row['id'], 'created_at':str(row['created_at']), 'dataset_id':row['analysis'].get('dataset_id'),
-             'method':row['analysis']['method'], 'parameters':row['analysis']['parameters']} for row in rows]
+             'method':row['analysis']['method'], 'parameters':row['analysis']['parameters']} for row in authorized]
 
 
 @router.get('/{identifier}')

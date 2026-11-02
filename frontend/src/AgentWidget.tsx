@@ -1,3 +1,4 @@
+import { useDatasetVersion } from './DatasetVersions';
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Sparkles, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -7,6 +8,7 @@ import { useDialogFocus } from './useDialogFocus';
 import type { CrossFilter, Dataset, DatasetInfo, Widget } from './types';
 export type InsightReply = { text: string; metadata: { source_rows?: number; filtered_rows?: number; rows?: number; total_rows?: number; approximate?: boolean; approximation?: unknown; [key:string]: unknown }; model: string; generated_at: string };
 export function AgentWidget({ widget, filters, editable, edit, remove }: { widget: Widget; filters: CrossFilter[]; editable: boolean; edit: () => void; remove: () => void }) {
+  const dataVersion = useDatasetVersion(widget.datasetId);
   const [reply, setReply] = useState<InsightReply | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const generation = useRef(0), key = JSON.stringify(filters);
   useEffect(() => {
@@ -14,7 +16,7 @@ export function AgentWidget({ widget, filters, editable, edit, remove }: { widge
     const timer = setTimeout(() => {const url = widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/agent-insight` : `/datasets/${widget.datasetId}/agent-insight`; const body = widget.sharedBoardId ? {filters:JSON.parse(key)} : {columns:widget.agentColumns || [],prompt:widget.agentPrompt || '',filters:JSON.parse(key)};
       api<InsightReply>(url,{...post(body),signal:c.signal}).then(value => {if (!c.signal.aborted && version === generation.current) setReply(value);}).catch(e => {if (!c.signal.aborted && version === generation.current) setError(e.message);});},350);
     return () => {clearTimeout(timer);c.abort();generation.current++;};
-  },[widget.sharedBoardId,widget.id,widget.datasetId,widget.agentPrompt,JSON.stringify(widget.agentColumns),key,retry]);
+  },[widget.sharedBoardId,widget.id,widget.datasetId,widget.agentPrompt,JSON.stringify(widget.agentColumns),key,retry,dataVersion]);
   return <section className="panel dashboard-widget agent-widget"><div className="widget-heading"><div><span className="tiny-label"><Sparkles size={12}/> AI 인사이트</span><h3>{widget.config.title}</h3></div>{editable && <div className="widget-tools"><button className="icon-button" onClick={edit} aria-label="AI 인사이트 편집"><Pencil size={14}/></button><button className="icon-button danger" onClick={remove} aria-label="AI 인사이트 삭제"><Trash2 size={14}/></button></div>}</div><div className="agent-insight-body">{error ? <div role="alert"><p>{error}</p><button className="button" onClick={() => setRetry(n => n + 1)}>다시 시도</button></div> : reply ? <><ReactMarkdown skipHtml components={{img: () => null}}>{reply.text || '조건에 맞는 관측값이 없습니다.'}</ReactMarkdown><details><summary>통계 근거 확인</summary><pre>{JSON.stringify(reply.metadata,null,2)}</pre></details></> : <div role="status" className="agent-thinking">현재 필터의 통계를 바탕으로 설명을 생성 중…</div>}</div><div className="chart-caption"><span>{filters.length ? `활성 필터 ${filters.length}개` : '전체 데이터 범위'}{reply && ` · ${number(reply.metadata.filtered_rows ?? reply.metadata.rows ?? reply.metadata.source_rows)}행 · ${reply.metadata.approximate || (Array.isArray(reply.metadata.columns) && reply.metadata.columns.some((c: {median_approximate?:boolean;unique_approximate?:boolean}) => c.median_approximate || c.unique_approximate)) ? '근사 통계 포함' : '통계 근거 확인'} · ${new Date(reply.generated_at).toLocaleString()}`}</span></div></section>;
 }
 export function AgentDialog({ datasets, widget, close, save }: { datasets: DatasetInfo[]; widget?: Widget; close: () => void; save: (datasetId:string,title:string,columns:string[],prompt:string) => void }) {

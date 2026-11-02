@@ -3,10 +3,20 @@ from fastapi import HTTPException
 
 
 def execute(kind,payload):
+    from .. import storage
+    with storage.pin_scope(payload.get('_dataset_pins')):
+        return _execute(kind,payload)
+
+
+def _execute(kind,payload):
     from .. import storage,execution,relational,imports,exports
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind=='managed_refresh':
+        from .. import managed_sources
+        value=managed_sources.run_refresh(payload)
+        return {'dataset_id':value['id'],'version_id':value['version_id'],'managed_refresh':value}
     if kind in {'agent_chat','agent_metadata','agent_insight'}:
         from ..agent import dispatch
         return {'value':dispatch(kind,payload)}

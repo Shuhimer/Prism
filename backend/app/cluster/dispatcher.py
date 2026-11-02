@@ -26,7 +26,9 @@ def main():
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
     while not stop.is_set():
-        try: repository.recover_expired();dispatch_once()
+        try:
+            from .. import managed_sources
+            repository.recover_expired();managed_sources.tick();dispatch_once()
         except Exception: logging.getLogger(__name__).exception('Dispatcher iteration failed')
         stop.wait(1)
 

@@ -1,3 +1,4 @@
+import { useDatasetVersion } from './DatasetVersions';
 import { MethodPicker } from './MethodPicker';
 import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './DatasetTable';
@@ -9,6 +10,7 @@ import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 
 export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
+  const dataVersion = useDatasetVersion(dataset?.id || '');
   const [result, setResult] = useState<ChartResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,10 +23,10 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
     const controller = new AbortController();
     setLoading(true); setError(''); setResult(null);
     const timer = setTimeout(() => {
-      api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(config), signal: controller.signal }).then(setResult).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(config), signal: controller.signal }).then(value => { if (!controller.signal.aborted) setResult(value); }).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 250);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [dataset?.id, config]);
+  }, [dataset?.id, dataVersion, config]);
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result]);
   const temporal = (dtype: string) => /^(DATE$|TIMESTAMP)/i.test(dtype);
   const choices = (numeric = false, allowTime = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? '시간 ' : 'Aa '}${col.name}` }));
@@ -41,7 +43,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
           setConfig({ ...config, kind: kind, x: nextX, title: `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || '새 차트'}` });
         }} />
       </section>
-      <section className="panel chart-preview"><div className="preview-heading"><div><div className="tiny-label">실시간 미리보기</div><h2>{config.title || '제목 없는 차트'}</h2></div><div className="preview-actions"><span className="badge"><span className="status-dot" />실시간</span><div className="dropdown"><button className="icon-button" aria-label="차트 이미지 내보내기" onClick={() => setImageMenu(!imageMenu)} disabled={!result}><ArrowDownToLine size={17} /><ChevronDown size={12} /></button>{imageMenu && <div className="dropdown-menu"><button onClick={() => { exportImage(chart, config.title, 'png'); setImageMenu(false); }}>PNG 이미지</button><button onClick={() => { exportImage(chart, config.title, 'svg'); setImageMenu(false); }}>SVG 벡터 이미지</button></div>}</div></div></div>
+      <section className="panel chart-preview"><div className="preview-heading"><div><div className="tiny-label">설정 미리보기</div><h2>{config.title || '제목 없는 차트'}</h2></div><div className="preview-actions"><span className="badge"><span className="status-dot" />미리보기</span><div className="dropdown"><button className="icon-button" aria-label="차트 이미지 내보내기" onClick={() => setImageMenu(!imageMenu)} disabled={!result}><ArrowDownToLine size={17} /><ChevronDown size={12} /></button>{imageMenu && <div className="dropdown-menu"><button onClick={() => { exportImage(chart, config.title, 'png'); setImageMenu(false); }}>PNG 이미지</button><button onClick={() => { exportImage(chart, config.title, 'svg'); setImageMenu(false); }}>SVG 벡터 이미지</button></div>}</div></div></div>
         {!dataset ? <Empty title="데이터를 불러와 시작하세요">왼쪽에서 파일을 업로드하거나 샘플 데이터를 선택하세요.</Empty> : loading ? <Loading text="전체 데이터로 차트를 계산하고 있습니다…" /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>데이터 매핑을 확인해 주세요</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
         <div className="chart-caption"><span>{result ? `${number(result.source_rows)}행 기준 · ${result.note}` : '오른쪽 패널에서 축과 집계를 설정하세요.'}</span>{result?.truncated && <span className="badge warning">일부 결과 표시</span>}</div>
       </section>

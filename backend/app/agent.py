@@ -186,6 +186,7 @@ def validate_columns(identifier, columns):
     return profile, available
 
 
+@storage.pinned_entry
 def metadata(identifier, request, *, deadline=None):
     request = MetadataRequest.model_validate(request)
     profile = storage.get(identifier)
@@ -194,7 +195,7 @@ def metadata(identifier, request, *, deadline=None):
     selected = request.columns if request.columns is not None else candidates[request.offset:request.offset + request.limit]
     validate_columns(identifier, selected)
     clause = engine.where(request.filters, available)
-    result = {'dataset_id': identifier, 'total_columns': len(available), 'matched_columns': len(candidates),
+    result = {'dataset_id': identifier, 'physical_version_id': storage.resolve_identifier(identifier), 'total_columns': len(available), 'matched_columns': len(candidates),
               'offset': request.offset, 'has_more': request.columns is None and request.offset + len(selected) < len(candidates),
               'source_rows': profile['rows'], 'filters': [f.model_dump() for f in request.filters], 'columns': [],
               'approximation': {'median': 'bounded reservoir of up to 10000 finite values per numeric column for populations over 100000 rows',
@@ -422,6 +423,7 @@ def provider(messages, tools, deadline):
         raise HTTPException(502, 'AI 서버 응답을 처리하지 못했습니다. 설정을 확인하고 다시 시도해 주세요.') from None
 
 
+@storage.pinned_entry
 def chat(request):
     request = ChatRequest.model_validate(request)
     config = require_enabled(model_id=request.model_id, has_images=bool(request.images), message=request.message)
@@ -489,6 +491,7 @@ def _chat(request, config):
     return {'message': 'AI 도구 실행 한도에 도달했습니다. 범위를 좁혀 다시 질문해 주세요.', 'proposals': proposals, 'analysis_jobs': analysis_jobs, 'tools': trace, 'model': config['model'], 'model_id': config.get('id'), 'model_rationale': config.get('rationale', '')}
 
 
+@storage.pinned_entry
 def insight(identifier, request, *, allow_personal=True):
     request = InsightRequest.model_validate(request)
     config = require_enabled(task='insight', message=request.prompt, allow_personal=allow_personal)

@@ -71,6 +71,8 @@ def pg_schema(description):
     types={16:pa.bool_(),20:pa.int64(),21:pa.int16(),23:pa.int32(),700:pa.float32(),701:pa.float64(),1700:pa.float64(),1082:pa.date32(),1114:pa.timestamp('us'),1184:pa.timestamp('us',tz='UTC'),25:pa.string(),1042:pa.string(),1043:pa.string(),2950:pa.string()}
     fields=[]
     for col in description:
+        from .managed_sources import STRICT
+        if STRICT.get() and col.type_code==1700: raise HTTPException(422,'관리형 SQL 갱신은 Decimal 정밀도를 손실하는 NUMERIC 열을 지원하지 않습니다. 승인된 비금융 view를 사용해 주세요.')
         if col.type_code not in types: raise HTTPException(422,'SQL 결과에 지원하지 않는 열 형식이 있습니다. 표의 열을 평면 스칼라 형식으로 변환해 주세요.')
         fields.append(pa.field(col.name,types[col.type_code]))
     if not fields or len({item.name for item in fields})!=len(fields): raise HTTPException(422,'SQL 테이블의 열 이름을 확인해 주세요.')
@@ -140,7 +142,10 @@ def relational_schema(columns):
         elif isinstance(kind,t.BigInteger): typ=pa.uint64() if getattr(kind,'unsigned',False) else pa.int64()
         elif isinstance(kind,t.Integer): typ=pa.uint32() if getattr(kind,'unsigned',False) else pa.int32()
         elif isinstance(kind,t.Float): typ=pa.float64()
-        elif isinstance(kind,t.Numeric): typ=pa.float64()
+        elif isinstance(kind,t.Numeric):
+            from .managed_sources import STRICT
+            if STRICT.get(): raise HTTPException(422,'관리형 SQL 갱신은 Decimal 열을 지원하지 않습니다. 정밀도가 필요한 데이터는 가져올 수 없습니다.')
+            typ=pa.float64()
         elif isinstance(kind,t.DateTime): typ=pa.timestamp('us',tz='UTC') if getattr(kind,'timezone',False) else pa.timestamp('us')
         elif isinstance(kind,t.Date): typ=pa.date32()
         elif isinstance(kind,(t.String,t.Text,t.Unicode,t.Uuid)): typ=pa.string()
@@ -380,6 +385,8 @@ def jdbc_schema(metadata):
     fields=[];codes=[]
     for i in range(1,metadata.getColumnCount()+1):
         code=metadata.getColumnType(i)
+        from .managed_sources import STRICT
+        if STRICT.get() and code in {2,3}: raise HTTPException(422,'관리형 SQL 갱신은 Decimal 열을 지원하지 않습니다.')
         if code not in mapping: raise HTTPException(422,'JDBC 결과에 지원하지 않는 열 형식이 있습니다.')
         fields.append(pa.field(str(metadata.getColumnLabel(i)),mapping[code]));codes.append(code)
     if not fields or len({field.name for field in fields})!=len(fields): raise HTTPException(422,'JDBC 테이블의 열 이름을 확인해 주세요.')

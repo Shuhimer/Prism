@@ -55,12 +55,12 @@ def migrate():
             conn.execute('INSERT INTO prism_schema VALUES (2)')
         conn.execute('CREATE TABLE IF NOT EXISTS prism_migrations(name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())')
         from . import sharing, cache, scheduling, uploads
-        from .. import models, ai_models
+        from .. import models, ai_models, managed_sources
         # Ordered, transactionally recorded expand migrations. Existing v2 stores
         # upgrade without changing published IDs or queued job payloads.
         migrations = [('sharing-v2', sharing.migrate), ('query-cache-v1', cache.migrate),
                       ('scheduling-v1', scheduling.migrate), ('uploads-v1', uploads.migrate),
-                      ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate)]
+                      ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate)]
         for name, apply in migrations:
             if not conn.execute('SELECT name FROM prism_migrations WHERE name=%s', (name,)).fetchone():
                 apply(conn)

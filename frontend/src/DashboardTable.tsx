@@ -1,3 +1,4 @@
+import { useDatasetVersion } from './DatasetVersions';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { Filter, Pencil, Trash2, X } from 'lucide-react';
@@ -14,6 +15,7 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
   widget: Widget; filters: CrossFilter[]; selected: ChartSelection | null; linking: boolean; editable: boolean;
   onSelect: (selection: ChartSelection | null) => void; onEdit: () => void; onRemove: () => void;
 }) {
+  const dataVersion = useDatasetVersion(widget.datasetId);
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
   const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 20, columnStart: 0, columnEnd: 6 });
   const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number } | null>(null);
@@ -26,7 +28,7 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
     const controller = new AbortController();
     const names = columns.slice(viewport.columnStart, viewport.columnEnd);
     if (!names.length) return;
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setPage(null);
     const timer = setTimeout(() => {
       const endpoint = widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/table` : `/datasets/${widget.datasetId}/query`;
       void api<QueryResult>(endpoint, { ...post(widget.sharedBoardId ? { filters: JSON.parse(filterKey), offset: viewport.rowStart, limit: Math.max(1, Math.min(1000, viewport.rowEnd - viewport.rowStart)) } :
@@ -36,7 +38,7 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [widget.sharedBoardId, widget.id, widget.datasetId, columns, viewport, filterKey, retry]);
+  }, [widget.sharedBoardId, widget.id, widget.datasetId, columns, viewport, filterKey, retry, dataVersion]);
   const condition = selected?.conditions[0];
   const chosen = condition?.operator === 'in' ? { column: condition.column, values: condition.values || [] } : undefined;
   function selectCell(column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) {

@@ -1,6 +1,7 @@
+import type { ManagedSourceSummary } from './managedSources';
 export type Cell = string | number | boolean | null;
 export type Column = { name: string; dtype: string; numeric: boolean; missing: number; unique: number; unique_approximate?: boolean };
-export type DatasetInfo = { id: string; name: string; created_at: string; rows: number; column_count: number; kind?: 'file' | 'join' | 'pivot' };
+export type DatasetInfo = { id: string; name: string; created_at: string; rows: number; column_count: number; managed_source?: ManagedSourceSummary; pinned_dependencies?: { dataset_id: string; version_id: string }[]; kind?: 'file' | 'join' | 'pivot' };
 export type Dataset = Omit<DatasetInfo, 'column_count'> & { columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
 export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall'] as const;
 export type ChartKind = typeof chartKinds[number];

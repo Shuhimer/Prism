@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { api, post, waitJob } from './api';
+import { sourceStatus, type ManagedSource, type ManagedSourceSummary } from './managedSources';
+import type { Job } from './types';
+import './managedSources.css';
+
+const date = (value?: string | null) => value ? new Date(value).toLocaleString() : '없음';
+
+export function ManagedSourcePanel({ source, onUpdated }: { source: ManagedSourceSummary; onUpdated: () => Promise<void> }) {
+  const [detail, setDetail] = useState<ManagedSource | null>(null);
+  const [interval, setIntervalValue] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setDetail(null); setError('');
+    api<ManagedSource>(`/managed-sources/${source.id}`, { signal: controller.signal }).then(setDetail).catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
+    return () => controller.abort();
+  }, [source.id, source.status, source.current_version_id, source.last_error]);
+  useEffect(() => { setIntervalValue(source.refresh_interval_seconds ? String(source.refresh_interval_seconds / 60) : ''); }, [source.id, source.refresh_interval_seconds]);
+  useEffect(() => () => pending.current?.abort(), []);
+  async function refresh() {
+    const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
+    setBusy(true); setError('');
+    try {
+      const job = await api<Job>(`/managed-sources/${source.id}/refresh`, { ...post({}), signal: controller.signal });
+      await onUpdated();
+      await waitJob(job, undefined, controller.signal);
+      if (!controller.signal.aborted) await onUpdated();
+    } catch (reason) {
+      if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : '갱신 실패'); try { await onUpdated(); } catch { /* Keep the original refresh error. */ } }
+    } finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+  async function saveSchedule() {
+    const minutes = Number(interval);
+    if (interval && (!Number.isInteger(minutes) || minutes < 1 || minutes > 10080)) { setError('갱신 간격은 1~10,080분 사이의 정수를 입력하세요.'); return; }
+    setBusy(true); setError('');
+    try {
+      await api(`/managed-sources/${source.id}`, { ...post({ refresh_interval_seconds: interval ? minutes * 60 : null }), method: 'PATCH' });
+      await onUpdated();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : '예약 저장 실패'); }
+    finally { setBusy(false); }
+  }
+  const active = busy || ['queued', 'running'].includes(source.status);
+  return <section className="panel managed-source" aria-label={`${source.name} 데이터 갱신`}>
+    <div className="managed-source-heading"><div><h2>SQL 데이터 반영 · {source.name}</h2><span className={`badge ${source.status === 'failed' || source.freshness === 'stale' ? 'warning' : 'neutral'}`} role="status">{sourceStatus(source)}</span></div><button className="button" disabled={active} onClick={() => void refresh()}><RefreshCw size={14} />지금 갱신</button></div>
+    <dl className="source-times"><div><dt>마지막 성공 추출</dt><dd>{date(source.last_success_at)}</dd></div><div><dt>원본 기준시각</dt><dd>{source.source_as_of ? date(source.source_as_of) : '미확인 · 최신성 보장 없음'}</dd></div><div><dt>다음 갱신 예정</dt><dd>{source.refresh_interval_seconds ? date(source.next_due_at) : '자동 갱신 꺼짐'}</dd></div></dl>
+    <p className="small-note">{source.connection} · {source.table} · 성공한 전체 추출만 반영합니다. 갱신 동안 마지막 반영본을 조회하며, 위젯별 조회 시점은 다를 수 있습니다.</p>
+    {(error || source.last_error) && <p className="modeler-error" role="alert">{error || source.last_error}{source.current_version_id ? ' · 이전 반영본을 유지합니다. 스키마 변경 등 원인을 확인한 뒤 다시 갱신하세요.' : ''}</p>}
+    <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}><summary>자동 갱신 설정 · 갱신 이력</summary>
+      <div className="source-schedule"><label className="field"><span>자동 갱신 간격 (분)</span><input aria-label="자동 갱신 간격 (분)" type="number" min="1" max="10080" step="1" value={interval} disabled={busy} placeholder="비우면 꺼짐" onChange={event => setIntervalValue(event.target.value)} /></label><button className="button" disabled={busy} onClick={() => void saveSchedule()}>간격 저장</button><button className="text-button" disabled={busy || !source.refresh_interval_seconds} onClick={() => setIntervalValue('')}>끄기 선택</button></div>
+      <p className="small-note">빈 간격을 저장하면 자동 갱신이 꺼집니다. 실행 시간·소스 부하에 따라 지연될 수 있으며 실시간 동기화가 아닙니다.</p>
+      <h3>최근 갱신 이력</h3>{!detail ? <p className="small-note">{error ? '이력을 불러오지 못했습니다.' : '이력 조회 중…'}</p> : !detail.history.length ? <p className="small-note">아직 갱신 이력이 없습니다.</p> : <ol className="source-history">{detail.history.slice(0, 10).map((entry, index) => <li key={entry.id || `${entry.created_at}-${index}`}><span>{date(entry.created_at)}</span><strong>{({ succeeded: '반영 완료', failed: '실패', running: '실행 중', queued: '대기', cancelled: '취소' } as Record<string, string>)[entry.status] || entry.status}</strong>{entry.error && <span className="modeler-error">{entry.error}</span>}</li>)}</ol>}
+    </details>
+  </section>;
+}

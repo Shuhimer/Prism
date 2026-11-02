@@ -104,7 +104,7 @@ class WorkspaceMiddleware:
                     await response(request_scope,receive,send)
                 return
             await send(message)
-        async def invoke():
+        async def invoke_unpinned():
             nonlocal replied
             try: return await self.app(request_scope,bounded_receive,bounded_send)
             except MultiPartException:
@@ -112,6 +112,10 @@ class WorkspaceMiddleware:
                 if not replied:
                     replied=True
                     await response(request_scope,receive,send)
+        async def invoke():
+            from .. import storage
+            with storage.pin_scope():
+                return await invoke_unpinned()
         if upload:
             if self.upload_slots.locked():
                 return await JSONResponse({'detail':'이 API의 업로드가 진행 중입니다. 잠시 후 다시 시도해 주세요.'},status_code=429,headers={'Retry-After':'2'})(request_scope,receive,send)

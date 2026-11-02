@@ -4,7 +4,7 @@ React·TypeScript·ECharts 프런트엔드와 FastAPI 백엔드로 구성한 데
 
 멀티 데이터셋 Join → 필터 기반 가상 Pivot → 16종 차트 → 연동 대시보드 → 통계·마이닝 → 스트리밍 내보내기를 제공합니다. 원본 전체를 브라우저나 pandas DataFrame으로 보내지 않습니다.
 
-SQL 준실시간 조회와 기업 BI 완성도에 대한 5개 관점·5라운드 검토, 합의한 아키텍처와 개선 순서는 [BI 제품 검토](docs/bi-product-review.md)에 정리했습니다. 현재 SQL 커넥터는 불변 스냅샷 가져오기 방식이며, 문서의 Direct Query·예약/증분 갱신은 후속 구현 계획입니다.
+SQL 준실시간 조회와 기업 BI 완성도에 대한 5개 관점·5라운드 검토, 합의한 아키텍처와 개선 순서는 [BI 제품 검토](docs/bi-product-review.md)에 정리했습니다. 첫 구현으로 [관리형 SQL 스냅샷 갱신](docs/managed-sql-refresh.md)을 추가했습니다. 같은 데이터셋 ID를 유지하는 수동·예약 전체 갱신을 선택할 수 있으며, 스키마 검증 실패 시 이전 버전을 유지합니다. Direct Query·증분 갱신·CDC는 후속 과제입니다.
 
 ## AI 분석 에이전트
 
