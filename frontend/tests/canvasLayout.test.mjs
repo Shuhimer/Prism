@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { snapRect, widgetRect, canvasBounds, fitCanvas } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -26,4 +26,35 @@ test('resizing snaps right and bottom edges to nearby object sizes', () => {
   const actual = snapRect({ x: 100, y: 100, w: 592, h: 393, z: 2 }, [other], 'resize');
   assert.equal(actual.w, 600);
   assert.equal(actual.h, 400);
+});
+
+
+test('report bounds fit distant positive coordinates without including the origin', () => {
+  const bounds = canvasBounds([{ placed: true, layout: { x: 100000, y: 90000, w: 640, h: 410, z: 1 } }]);
+  assert.deepEqual(bounds, { x: 99976, y: 89976, w: 688, h: 458 });
+  assert.equal(fitCanvas(bounds, 1200, 800).zoom, 1);
+});
+
+test('fit contains all negative and positive objects and excludes unplaced objects', () => {
+  const widgets = [
+    { layout: { x: -900, y: -400, w: 640, h: 410, z: 1 } },
+    { layout: { x: 350, y: 200, w: 700, h: 500, z: 2 } },
+    { placed: false, layout: { x: 1e8, y: 1e8, w: 800, h: 500, z: 3 } },
+  ];
+  const bounds = canvasBounds(widgets);
+  assert.deepEqual(bounds, { x: -924, y: -424, w: 1998, h: 1148 });
+  const view = fitCanvas(bounds, 900, 600);
+  for (const [index, widget] of widgets.slice(0, 2).entries()) {
+    const rect = widgetRect(widget, index);
+    assert.ok(rect.x * view.zoom + view.pan.x >= 0);
+    assert.ok(rect.y * view.zoom + view.pan.y >= 0);
+    assert.ok((rect.x + rect.w) * view.zoom + view.pan.x <= 900);
+    assert.ok((rect.y + rect.h) * view.zoom + view.pan.y <= 600);
+  }
+});
+
+test('empty board and tiny viewports produce finite fit values', () => {
+  const bounds = canvasBounds([]);
+  const view = fitCanvas(bounds, 0, 0);
+  assert.ok(view.zoom > 0 && Number.isFinite(view.pan.x) && Number.isFinite(view.pan.y));
 });

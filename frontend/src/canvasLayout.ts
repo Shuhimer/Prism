@@ -31,3 +31,17 @@ export function snapRect(candidate: CanvasRect, others: CanvasRect[], mode: 'mov
   }
   return result;
 }
+
+/** Include negative coordinates and padding, excluding shelf objects. */
+export function canvasBounds(widgets: Widget[], padding = 24) {
+  const rectangles = widgets.flatMap((widget, index) => widget.placed === false ? [] : [widgetRect(widget, index)]);
+  if (!rectangles.length) return { x: 0, y: 0, w: 800, h: 500 };
+  const x = Math.min(...rectangles.map(rect => rect.x)) - padding;
+  const y = Math.min(...rectangles.map(rect => rect.y)) - padding;
+  return { x, y, w: Math.max(1, Math.max(...rectangles.map(rect => rect.x + rect.w)) - x + padding), h: Math.max(1, Math.max(...rectangles.map(rect => rect.y + rect.h)) - y + padding) };
+}
+
+export function fitCanvas(bounds: { x: number; y: number; w: number; h: number }, width: number, height: number) {
+  const zoom = Math.min(1, Math.max(1, width) / bounds.w, Math.max(1, height) / bounds.h);
+  return { zoom, pan: { x: (width - bounds.w * zoom) / 2 - bounds.x * zoom, y: (height - bounds.h * zoom) / 2 - bounds.y * zoom } };
+}
