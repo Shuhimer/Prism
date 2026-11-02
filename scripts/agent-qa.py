@@ -103,6 +103,13 @@ with sync_playwright() as p:
     page.goto(args.url+'/?board=rich-demo')
     page.get_by_text('전체 데이터 범위',exact=True).wait_for()
     page.get_by_role('button',name='지역별 매출 비교 AI에게 질문',exact=True).click()
+    suggestions=page.get_by_role('group',name='추천 프롬프트').get_by_role('button')
+    assert 1 <= suggestions.count() <= 3
+    suggestion=suggestions.first.inner_text()
+    requests_before=len(chat_requests)
+    suggestions.first.click()
+    assert page.get_by_label('에이전트에게 질문').input_value()==suggestion
+    assert len(chat_requests)==requests_before
     page.get_by_label('에이전트에게 질문').fill('이 차트를 수정해 주세요')
     page.get_by_role('button',name='보내기',exact=True).click()
     page.get_by_role('button',name='수정 적용',exact=True).wait_for()
