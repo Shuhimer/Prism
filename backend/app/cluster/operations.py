@@ -8,6 +8,9 @@ def execute(kind,payload):
     from ..charts import ChartConfig
     from . import blobs
     if kind=='upload': result=imports.ingest(payload['filename'],blobs.local(payload['input_object']),False)
+    elif kind in {'connector_postgres','connector_s3'}:
+        from .. import connectors
+        result=(connectors.import_postgres if kind=='connector_postgres' else connectors.import_s3)(payload['spec'])
     elif kind=='demo':
         from ..main import make_demo
         result=make_demo()

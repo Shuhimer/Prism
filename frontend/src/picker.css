@@ -37,3 +37,6 @@
 .feature-chips button { color: var(--text); border: 1px solid var(--border); background: var(--accent-subtle); border-radius: 5px; padding: 5px 7px; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: 11px; cursor: pointer; }
 .feature-selector .feature-list { max-height: 250px; overflow: auto; }
 .feature-selector .feature-list span { overflow-wrap: anywhere; min-width: 0; }
+.modeler .segmented { flex-wrap: wrap; }
+.modeler .segmented button { white-space: nowrap; }
+@media (max-width: 700px) { .modeler .segmented button { flex: 1 1 135px; } }

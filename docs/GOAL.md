@@ -146,3 +146,7 @@ WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter
 차트 축·그룹·필터, 분석 목표·집단·순서 열, 조인 키·피벗 열의 SelectField에는 이름 검색을 제공하고 검색 결과 밖의 현재 선택을 유지한다. 분석 피처와 피벗 행 기준은 FeatureSelector로 검색·선택만 보기·선택 칩 해제·선택 수 제한을 공유한다. 분석 데이터 자체의 컬럼 제한을 추가하지 않았다.
 
 frontend 테스트 8개 파일와 TypeScript/Vite build 통과. `python tools/ux_selector_smoke.py`(Vite localhost:5173 필요)는 실제 Chromium에서 공통 컴포넌트에 350컬럼을 공급해 검색·선택 보존·해제·빈 결과·키보드 펼침/포커스 복원·light/dark·390px 화면 폭을 검증한다. 전체 앱 end-to-end나 백엔드 재시험을 의미하지 않는다. 컴포넌트 미리보기는 `/workspace/artifacts/prism-selectors-light.png`, `prism-selectors-dark.png`에 저장했다.
+
+## 관리형 외부 데이터 연결
+
+[연결 방식 조사와 설정·제약](research/connectors.md)을 바탕으로 관리자 등록 PostgreSQL 테이블과 외부 S3 객체를 기존 데이터셋 스냅샷으로 가져오는 API/모델러 UI를 추가했다. 기존 S3 inbox·서버 파일·브라우저 업로드와 별개로 등록 연결 목록을 제공한다. SQL은 허용 테이블만 읽기 전용 서버 커서로 배치 Parquet 변환하고, S3는 버킷/prefix 안의 단일 파일을 ETag/가능한 VersionId 기준으로 읽는다. 클러스터에는 기존 batch 작업 큐와 워크스페이스 허용 목록을 적용한다. 브라우저에는 DSN·버킷·endpoint가 반환되지 않는다. 자동 동기화·다른 DBMS/오브젝트 저장소 고유 API는 미구현이다. backend 259건, frontend 31건/build 통과. 실제 외부 PostgreSQL과 IAM/S3 서비스를 붙인 통합 검증은 별도 인프라에서 진행해야 한다.

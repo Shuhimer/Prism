@@ -33,13 +33,14 @@ app.add_middleware(WorkspaceMiddleware)
 from . import analysis_runs
 app.include_router(analysis_runs.router)
 from .cluster import sharing, control, shared_boards, uploads, metrics
-from . import models
+from . import models, connectors
 app.include_router(sharing.router)
 app.include_router(control.router)
 app.include_router(shared_boards.router)
 app.include_router(uploads.router)
 app.include_router(metrics.router)
 app.include_router(models.router)
+app.include_router(connectors.router)
 
 
 def enqueue(kind,payload,key=None):
