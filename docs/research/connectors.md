@@ -1,6 +1,6 @@
 # 데이터 저장·연결 방식 조사와 지원 현황
 
-조사일: 2026-11-02. [Apache Iceberg](https://iceberg.apache.org/), [Delta Lake](https://docs.delta.io/index.html), [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html), [Google Cloud Storage](https://cloud.google.com/storage/docs/introduction), [Azure Blob](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction), [PostgreSQL COPY](https://www.postgresql.org/docs/current/sql-copy.html), [Snowflake 데이터 적재](https://docs.snowflake.com/en/user-guide/data-load-overview) 공식 문서를 확인했다. 최근 방식은 객체 저장소·Parquet와 개방형 테이블 포맷, SQL 웨어하우스, 읽기 전용 연합 조회, 스냅샷/변경 데이터 캡처가 함께 사용된다. 이번 구현은 원본의 **불변 데이터셋 스냅샷**을 만들어 기존 차트·Join·분석·대시보드에 연결한다. Iceberg/Delta의 트랜잭션 메타데이터나 CDC는 아직 해석하지 않는다.
+조사일: 2026-11-02. [Apache Iceberg](https://iceberg.apache.org/), [Delta Lake](https://docs.delta.io/index.html), [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html), [Google Cloud Storage](https://cloud.google.com/storage/docs/introduction), [Azure Blob](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction), [PostgreSQL COPY](https://www.postgresql.org/docs/current/sql-copy.html), [Snowflake 데이터 적재](https://docs.snowflake.com/en/user-guide/data-load-overview) 공식 문서를 확인했다. 최근 방식은 객체 저장소·Parquet와 개방형 테이블 포맷, SQL 웨어하우스, 읽기 전용 연합 조회, 스냅샷/변경 데이터 캡처가 함께 사용된다. 이번 구현은 원본의 **불변 데이터셋 스냅샷**을 만들어 기존 차트·Join·분석·대시보드에 연결한다. Iceberg/Delta의 현재 버전 메타데이터를 읽지만 CDC는 제공하지 않는다.
 
 ## 사용할 수 있는 10개 연결 경로
 
@@ -17,7 +17,27 @@
 | 9. SQL 데이터베이스·웨어하우스 | 아래 10종을 허용 테이블에서 가져오기 |
 | 10. 관리자 커스텀 JDBC | 승인된 JAR·드라이버 클래스·허용 테이블 |
 
-위 10개는 사용자에게 보이는 **연결 경로** 기준이다. S3 inbox와 외부 S3는 같은 프로토콜이지만 다른 권한·UI 경로다. SQL 구현은 DB API/SQLAlchemy가 반영한 결과를 Parquet로 구체화한다. 웨어하우스 쿼리 푸시다운이나 실시간 동기화를 뜻하지 않는다.
+위 10개는 초기 **연결 경로** 기준이다. 이후 Iceberg, Delta Lake, BigQuery, Athena, REST JSON API를 별도 연결 유형으로 추가했다. S3 inbox와 외부 S3는 같은 프로토콜이지만 다른 권한·UI 경로다. SQL 구현은 DB API/SQLAlchemy가 반영한 결과를 Parquet로 구체화한다. 실시간 동기화를 뜻하지 않는다.
+
+## 추가된 레이크·웨어하우스·API 연결
+
+다음 예시를 `PRISM_EXTERNAL_CONNECTORS` JSON에 합친다. 일반 사용자는 관리자가 등록한 별칭과 허용 테이블/리소스만 선택한다. 클러스터에서는 모든 항목에 `workspaces` 배열을 추가하고 worker에도 같은 설정을 배포한다.
+
+```json
+{
+  "ice": {"kind":"iceberg","catalog_properties":{"type":"rest","uri":"https://catalog.example.org"},"credential_env":"PRISM_ICEBERG_CREDENTIAL","tables":["analytics.facts"]},
+  "delta": {"kind":"delta","tables":["facts"],"tables_map":{"facts":"s3://approved-bucket/delta/facts"}},
+  "bq": {"kind":"bigquery","billing_project":"billing-project","location":"US","maximum_bytes_billed":10737418240,"tables":["project.dataset.facts"]},
+  "athena": {"kind":"athena","region":"us-east-1","workgroup":"analytics-readonly","output_location":"s3://approved-query-results/prism/","tables":["AwsDataCatalog.analytics.facts"]},
+  "partner": {"kind":"rest","base_url":"https://partner.example.org/api","token_env":"PRISM_PARTNER_TOKEN","tables":["orders"],"resources":{"orders":"/orders"},"max_pages":10000}
+}
+```
+
+Iceberg는 PyIceberg catalog가 현재 snapshot ID를 고정하고 Arrow 배치를 읽는다. Delta Lake는 delta-rs가 현재 버전의 파일 집합을 읽는다. 둘 다 원본을 이 앱의 Parquet 데이터셋으로 복사한 뒤 기존 Join·차트·분석·대시보드에 연결한다. Delta 원본에는 object store IAM 권한이 필요하며, `storage_options`는 관리자 설정만 허용한다. Iceberg REST catalog 인증은 `PRISM_` 비밀 환경변수로 제공한다.
+
+BigQuery는 ADC/workload identity로 접속하고 허용된 기본 테이블에 대해 `FOR SYSTEM_TIME AS OF` 시점 쿼리를 실행한다. 비용 상한은 관리자의 `maximum_bytes_billed`(기본 10 GiB)이다. 결과는 기본적으로 BigQuery Storage API Arrow 배치로 읽으므로 해당 API 권한이 필요하다. 권한이 없다면 관리자 설정 `use_storage_api:false`로 REST 결과 페이지를 사용할 수 있다. BigQuery time travel 보존기간 밖 자료, 뷰, 외부 테이블은 이 경로에서 지원하지 않는다. Athena는 허용 테이블만 workgroup에서 조회하고 QueryExecutionId의 페이지 결과를 읽는다. 정수·부동소수·불리언은 원래 타입으로, 기타 스칼라 열은 문자열로 적재한다. 대용량 Athena 쿼리는 페이지 결과 API 특성상 느릴 수 있다. 두 원격 서비스는 실제 계정 통합 시험이 남아 있다.
+
+REST는 HTTPS GET 전용이며 관리자 고정 URL·리소스 경로에서 JSON 배열 또는 `{ "items": [...], "next_cursor": "..." }` 응답을 읽는다. `next_cursor`는 같은 URL의 `cursor` 쿼리 매개변수로만 전달한다. 리다이렉트·순환 커서·16 MiB 초과 페이지를 거절하고 Bearer token은 `PRISM_` 환경변수로만 받는다. API가 페이지 사이 원본을 변경하면 일관된 스냅샷을 보장하지 못하므로 제공자 측 snapshot cursor가 필요하다. 이 다섯 유형은 `POST /api/connectors/table`을 사용하고 다른 연결과 동일하게 기본 60초 제한과 작업 대기열을 쓴다.
 
 ## SQL 데이터베이스 10종
 
@@ -54,7 +74,7 @@ JDBC는 관리자가 `PRISM_JDBC_DRIVER_DIR`에 JAR를 읽기 전용으로 배�
 
 ## 제한 시간·스냅샷 계약
 
-모든 외부 연결 요청은 `timeout_seconds` 기본 **60초**, 허용 범위 **1~3,600초**이며 모델러에서 바꿀 수 있다. PostgreSQL은 접속과 SQL 문장, JDBC는 로그인과 JDBC Statement, S3/GCS/Azure/HTTPS/SFTP 및 다른 SQL 드라이버는 각 SDK/드라이버가 지원하는 접속·읽기 제한에 적용한다. 일부 드라이버는 전체 적재 작업 시간을 이 값으로 제한하지 않는다. 클러스터 작업 자체는 별도 `PRISM_TASK_TIME_LIMIT`가 상한이다.
+모든 외부 연결 요청은 `timeout_seconds` 기본 **60초**, 허용 범위 **1~3,600초**이며 모델러에서 바꿀 수 있다. PostgreSQL은 접속과 SQL 문장, JDBC는 로그인과 JDBC Statement, S3/GCS/Azure/HTTPS/SFTP 및 다른 SQL 드라이버는 각 SDK/드라이버가 지원하는 접속·읽기 제한에 적용한다. 신규 Iceberg/Delta/BigQuery/Athena/REST 경로는 읽기 중 경과 시간을 검사하지만 Iceberg/Delta SDK의 개별 원격 요청을 강제로 중단하지는 못한다. 클러스터 작업 자체는 별도 `PRISM_TASK_TIME_LIMIT`가 상한이다.
 
 SQL은 관리자가 허용한 `스키마.테이블`에서만 읽고 식별자를 인용한다. 임의 SQL은 받지 않는다. PostgreSQL은 읽기 전용 트랜잭션과 서버 커서, JDBC는 읽기 전용 힌트와 Statement fetch size를 사용한다. 다른 원격 DB는 최소 SELECT 권한의 계정을 별도로 제공해야 한다. SQL/객체 결과는 임시 파일에 쓰고 기존 데이터셋 등록 경로에 넣은 뒤 정리한다. S3는 ETag/VersionId, GCS는 generation, Azure는 ETag로 객체 변경을 감지한다. SFTP는 크기·수정시간을 앞뒤로 확인한다. HTTPS는 리다이렉트를 막고 5GiB 읽기 한도를 적용한다. 원본 데이터가 변경되면 새 가져오기 작업으로 새 데이터셋을 만든다.
 

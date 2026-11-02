@@ -149,4 +149,4 @@ frontend 테스트 8개 파일와 TypeScript/Vite build 통과. `python tools/ux
 
 ## 관리형 외부 데이터 연결
 
-[저장 트렌드·10개 연결 경로·10개 SQL DB·관리자 JDBC 등록](research/connectors.md)에 따라 관리자 설정의 허용 테이블/객체를 기존 데이터셋 스냅샷으로 가져온다. 기본 연결 제한 시간 60초를 사용자별 요청에서 변경할 수 있다. SQLite·DuckDB·H2 JDBC 실제 스냅샷을 검증했으며, 원격 DB/IAM 자격증명과 JDBC 벤더 드라이버는 운영 환경의 별도 통합 시험이 필요하다. 원본 데이터 실시간 동기화·Iceberg/Delta 트랜잭션 메타데이터 해석은 제공하지 않는다.
+[저장 트렌드·연결 경로·10개 SQL DB·관리자 JDBC 등록](research/connectors.md)에 따라 관리자 설정의 허용 테이블/객체를 기존 데이터셋 스냅샷으로 가져온다. Iceberg·Delta Lake·BigQuery·Athena·REST JSON API도 지원한다. 기본 연결 제한 시간 60초를 사용자별 요청에서 변경할 수 있다. SQLite·DuckDB·H2 JDBC·로컬 Iceberg·Delta의 실제 스냅샷을 검증했으며, 원격 DB/웨어하우스/IAM 자격증명과 JDBC 벤더 드라이버는 운영 환경의 별도 통합 시험이 필요하다. 원본 데이터 실시간 동기화·CDC는 제공하지 않는다.

@@ -38,7 +38,7 @@ def config():
     except (TypeError,ValueError): raise RuntimeError('외부 연결 설정 JSON이 잘못되었습니다.') from None
     if not isinstance(value,dict): raise RuntimeError('외부 연결 설정 형식을 확인해 주세요.')
     for alias,entry in value.items():
-        if not ALIAS.fullmatch(alias) or not isinstance(entry,dict) or entry.get('kind') not in {'postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','s3','gcs','azure','https','sftp','jdbc'}: raise RuntimeError('외부 연결 이름 또는 형식을 확인해 주세요.')
+        if not ALIAS.fullmatch(alias) or not isinstance(entry,dict) or entry.get('kind') not in {'postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','s3','gcs','azure','https','sftp','jdbc','iceberg','delta','bigquery','athena','rest'}: raise RuntimeError('외부 연결 이름 또는 형식을 확인해 주세요.')
     return value
 
 
@@ -362,6 +362,15 @@ def submit_s3(spec:S3Import,idempotency_key:str|None=Header(default=None)):
         from .main import enqueue
         return enqueue('connector_s3',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_s3',import_s3,spec.model_dump()),status_code=202)
+
+@router.post('/table')
+def submit_table(spec:SqlImport,idempotency_key:str|None=Header(default=None)):
+    from .lake_connectors import KINDS, _entry, import_table
+    _entry(spec.model_dump())
+    if enabled():
+        from .main import enqueue
+        return enqueue('connector_table',{'spec':spec.model_dump()},idempotency_key)
+    return JSONResponse(jobs.submit('connector_table',import_table,spec.model_dump()),status_code=202)
 
 
 def jdbc_schema(metadata):

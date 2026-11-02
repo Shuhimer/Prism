@@ -257,4 +257,4 @@ WebGL은 점을 그리고 ECharts는 축·tooltip·hit-testing을 유지합니�
 
 이 환경에서는 WebGL 속도 향상을 입증하지 못했으며 자동 모드는 실제 Canvas를 선택했습니다. WebGL 렌더 경로와 정확 동작을 구현·검증한 것이며 물리 GPU의 성능 향상은 미검증입니다. 작은 표본의 p95는5회 중 최댓값이고 사용자 응답 SLA가 아닙니다. 실제 대상 기기에서 비교 후 선택하세요. Chromium/Playwright가 설치된 개발 환경에서는 `node tools/chart_render_benchmark.mjs --report /tmp/prism-chart-render.json`으로 재현할 수 있습니다.
 
-관리자 등록 데이터 연결은 PostgreSQL·MySQL·MariaDB·Oracle·SQL Server·SQLite·DuckDB·ClickHouse·Trino·Snowflake **10종 SQL DB**, 외부 S3/GCS/Azure Blob/HTTPS/SFTP와 커스텀 JDBC를 지원합니다. 사용자는 모델러의 **데이터 연결** 탭에서 허용된 테이블·객체와 요청별 제한 시간(기본 60초)을 선택합니다. 자격증명·JDBC 드라이버 등록, 원격 서비스별 검증 범위는 [연결 방식 문서](docs/research/connectors.md)에 정리했습니다.
+관리자 등록 데이터 연결은 PostgreSQL·MySQL·MariaDB·Oracle·SQL Server·SQLite·DuckDB·ClickHouse·Trino·Snowflake **10종 SQL DB**, 외부 S3/GCS/Azure Blob/HTTPS/SFTP, 커스텀 JDBC, Iceberg·Delta Lake·BigQuery·Athena·REST JSON API를 지원합니다. 사용자는 모델러의 **데이터 연결** 탭에서 연결 유형과 허용된 테이블·객체를 고르고 요청별 제한 시간(기본 60초)을 설정합니다. 자격증명·JDBC 드라이버 등록, 원격 서비스별 검증 범위는 [연결 방식 문서](docs/research/connectors.md)에 정리했습니다.
