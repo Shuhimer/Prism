@@ -29,6 +29,11 @@ async def lifespan(app):
 
 app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=lifespan)
 app.add_middleware(WorkspaceMiddleware)
+from . import analysis_runs
+app.include_router(analysis_runs.router)
+from .cluster import sharing, control
+app.include_router(sharing.router)
+app.include_router(control.router)
 
 
 def enqueue(kind,payload,key=None):
@@ -224,8 +229,26 @@ def get_dashboards():
 @app.put('/api/dashboards/{identifier}')
 def put_dashboard(identifier: str, body: BoardBody):
     if not enabled(): raise HTTPException(404,'공용 대시보드는 cluster 모드에서 사용할 수 있습니다.')
+    identifiers = [widget.get('id') for widget in body.widgets]
+    if any(not isinstance(value, str) or not value for value in identifiers) or len(set(identifiers)) != len(identifiers):
+        raise HTTPException(422, '위젯 ID는 비어 있거나 중복될 수 없습니다.')
     for widget in body.widgets:
         if not isinstance(widget.get('datasetId'),str) or not isinstance(widget.get('id'),str): raise HTTPException(422,'차트의 데이터셋과 ID를 확인해 주세요.')
+        if widget.get('kind') == 'analysis':
+            if not isinstance(widget.get('runId'), str) or not widget['runId']:
+                raise HTTPException(422, '저장된 분석 실행을 선택해 주세요.')
+            run = analysis_runs.get(widget.get('runId', ''))
+            if run['result'].get('dataset_id') != widget['datasetId']:
+                raise HTTPException(422, '분석 실행의 데이터셋이 일치하지 않습니다.')
+            if widget.get('view', 'summary') not in {'summary', 'plot', 'table'}:
+                raise HTTPException(422, '분석 위젯 종류를 확인해 주세요.')
+            if widget.get('view') == 'plot' and not run['result'].get('plot'):
+                raise HTTPException(422, '이 분석에는 그림이 없습니다.')
+            index = widget.get('tableIndex', 0)
+            if widget.get('view') == 'table' and (type(index) is not int or not 0 <= index < len(run['result']['tables'])):
+                raise HTTPException(422, '분석 테이블을 확인해 주세요.')
+        elif widget.get('kind', 'chart') != 'chart':
+            raise HTTPException(422, '지원하지 않는 위젯입니다.')
         try: ChartConfig(**widget.get('config',{}))
         except ValueError as exc: raise HTTPException(422,'차트 설정을 확인해 주세요.') from exc
     return cluster_jobs.save_dashboard(identifier,body.name,body.widgets,body.revision)

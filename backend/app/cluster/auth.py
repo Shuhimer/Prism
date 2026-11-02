@@ -7,6 +7,7 @@ import jwt
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.formparsers import MultiPartException
 from .context import enabled,scope
 
 PUBLIC={'/api/health','/api/ready','/api/capabilities'}
@@ -36,8 +37,10 @@ class WorkspaceMiddleware:
         self.app=app
         self.upload_slots=asyncio.Semaphore(int(os.environ.get("PRISM_API_MAX_UPLOADS","1")))
     async def __call__(self,request_scope,receive,send):
-        if request_scope['type']!='http' or not enabled() or request_scope['path'] in PUBLIC:
+        if request_scope['type']!='http':
             return await self.app(request_scope,receive,send)
+        if not enabled() or request_scope['path'] in PUBLIC:
+            return await self.bounded(request_scope,receive,send)
         headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}
         try:
             subject,workspace=await run_in_threadpool(verify,headers.get('authorization'))
@@ -50,9 +53,53 @@ class WorkspaceMiddleware:
                 message['headers']=[*message.get('headers',[]),(b'cache-control',b'no-store')]
             await send(message)
         with scope(subject,workspace):
-            if request_scope['method']=='POST' and request_scope['path']=='/api/datasets':
-                # Bound disk use before Starlette starts spooling the multipart body.
-                if self.upload_slots.locked():
-                    return await JSONResponse({'detail':'이 API의 업로드가 진행 중입니다. 잠시 후 다시 시도해 주세요.'},status_code=429)(request_scope,receive,private_send)
-                async with self.upload_slots: return await self.app(request_scope,receive,private_send)
-            return await self.app(request_scope,receive,private_send)
+            return await self.bounded(request_scope,receive,private_send)
+
+    async def bounded(self,request_scope,receive,send):
+        headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}
+        upload=request_scope['method']=='POST' and request_scope['path'] in {'/api/datasets','/api/analyze'}
+        if upload:
+            file_limit=5*1024**2 if request_scope['path']=='/api/analyze' else int(os.environ.get('DATA_VIZ_MAX_UPLOAD_BYTES',str(5*1024**3)))
+            limit=file_limit+1024**2  # total multipart envelope, not an additional file allowance
+        else:
+            limit=int(os.environ.get('PRISM_MAX_REQUEST_BYTES',str(16*1024**2)))
+        response=JSONResponse({'detail':'요청 본문이 허용 크기를 초과했습니다.'},status_code=413)
+        try:
+            length=int(headers.get('content-length','0'))
+        except ValueError:
+            return await JSONResponse({'detail':'Content-Length가 올바르지 않습니다.'},status_code=400)(request_scope,receive,send)
+        if length<0:
+            return await JSONResponse({'detail':'Content-Length가 올바르지 않습니다.'},status_code=400)(request_scope,receive,send)
+        if length>limit: return await response(request_scope,receive,send)
+        consumed=0;exceeded=False;replied=False
+        async def bounded_receive():
+            nonlocal consumed,exceeded
+            message=await receive()
+            if message['type']=='http.request':
+                consumed+=len(message.get('body',b''))
+                if consumed>limit:
+                    exceeded=True
+                    # Starlette closes every already-spooled file for this error.
+                    raise MultiPartException('Request body limit exceeded')
+            return message
+        async def bounded_send(message):
+            nonlocal replied
+            if exceeded:
+                if not replied:
+                    replied=True
+                    await response(request_scope,receive,send)
+                return
+            await send(message)
+        async def invoke():
+            nonlocal replied
+            try: return await self.app(request_scope,bounded_receive,bounded_send)
+            except MultiPartException:
+                if not exceeded: raise
+                if not replied:
+                    replied=True
+                    await response(request_scope,receive,send)
+        if upload:
+            if self.upload_slots.locked():
+                return await JSONResponse({'detail':'이 API의 업로드가 진행 중입니다. 잠시 후 다시 시도해 주세요.'},status_code=429,headers={'Retry-After':'2'})(request_scope,receive,send)
+            async with self.upload_slots: return await invoke()
+        return await invoke()

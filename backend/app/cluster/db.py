@@ -48,10 +48,17 @@ def migrate():
     with connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(74213177)")
         conn.execute(SCHEMA)
+        # Expand the v1 status constraint before new workers can publish cancellation.
+        if not conn.execute('SELECT version FROM prism_schema WHERE version=2').fetchone():
+            conn.execute("ALTER TABLE prism_jobs DROP CONSTRAINT IF EXISTS prism_jobs_status_check")
+            conn.execute("ALTER TABLE prism_jobs ADD CONSTRAINT prism_jobs_status_check CHECK(status IN ('queued','running','succeeded','failed','cancelled'))")
+            conn.execute('INSERT INTO prism_schema VALUES (2)')
+        from . import sharing
+        sharing.migrate(conn)
 
 
 def ready():
-    with connection() as conn: return conn.execute('SELECT version FROM prism_schema WHERE version=1').fetchone() is not None
+    with connection() as conn: return conn.execute('SELECT version FROM prism_schema WHERE version=2').fetchone() is not None
 
 
 if __name__=='__main__':

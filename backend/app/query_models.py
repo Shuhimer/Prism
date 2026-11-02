@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 class CrossFilter(BaseModel):
     column: str
     operator: Literal['in', 'range']
-    values: list[str] = Field(default_factory=list, max_length=200)
+    values: list[str | None] = Field(default_factory=list, max_length=200)
     lower: float | None = None
     upper: float | None = None
     upper_inclusive: bool = True

@@ -10,7 +10,7 @@ ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', '
 from .query_models import CrossFilter
 
 
-def value_condition(column: str, value: str):
+def value_condition(column: str, value: str | None):
     return {'column': column, 'operator': 'in', 'values': [value]}
 
 
@@ -36,3 +36,19 @@ class ChartConfig(BaseModel):
     filter_op: Literal['contains', 'eq', 'gt', 'lt'] = 'contains'
     filter_value: str = ''
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+
+
+def display_categories(result):
+    """Render labels only after typed selection predicates have been constructed.
+
+    If a NULL is visible, JSON-quote string labels so no literal string can
+    collide with the NULL label. The predicates retain their original values.
+    """
+    import json
+    rows = result.get('data', [])
+    for key in ('label', 'group'):
+        if any(isinstance(row, dict) and key in row and row[key] is None for row in rows):
+            for row in rows:
+                if isinstance(row, dict) and key in row:
+                    row[key] = '(결측)' if row[key] is None else json.dumps(row[key], ensure_ascii=False)
+    return result

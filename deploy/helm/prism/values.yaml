@@ -16,6 +16,8 @@ runtime:
   s3AddressingStyle: auto
   awsRegion: us-east-1
   maxWorkspaceJobs: 20
+  maxGlobalJobs: 1000
+  maxRequestBytes: '16777216'
   maxUploadBytes: '5368709120'
   cacheBytes: '8589934592'
   jobLeaseSeconds: 90

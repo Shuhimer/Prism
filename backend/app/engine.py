@@ -40,7 +40,7 @@ def finite(column: str) -> str:
 
 
 def category(column: str) -> str:
-    return f"COALESCE(CAST({ident(column)} AS VARCHAR), '(결측)')"
+    return f"CAST({ident(column)} AS VARCHAR)"
 
 
 def where(filters, columns) -> str:
@@ -50,8 +50,11 @@ def where(filters, columns) -> str:
         if condition.column not in names:
             raise HTTPException(422, f'필터 열이 없습니다: {condition.column}')
         if condition.operator == 'in':
-            label = category(condition.column) if '(결측)' in condition.values else f'CAST({ident(condition.column)} AS VARCHAR)'
-            clauses.append(f'{label} IN ({",".join(literal(v) for v in condition.values)})')
+            label = category(condition.column)
+            values = [v for v in condition.values if v is not None]
+            terms = [f'{label} IN ({",".join(literal(v) for v in values)})'] if values else []
+            if None in condition.values: terms.append(f'{ident(condition.column)} IS NULL')
+            clauses.append('(' + ' OR '.join(terms) + ')')
         else:
             dtype = columns[condition.column] if isinstance(columns, dict) else 'DOUBLE'
             if not numeric(dtype): raise HTTPException(422, '범위 필터는 수치형 열에만 적용할 수 있습니다.')

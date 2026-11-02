@@ -4,14 +4,47 @@ import { api, csvText, download, downloadJSON, number, post, waitJob } from './a
 import { methods } from './catalog';
 import { chartOption, ChartView } from './ChartView';
 import { Empty, Loading, SelectField, Table } from './components';
-import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job } from './types';
+import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job, AnalysisRun, AnalysisRunInfo, Widget } from './types';
 
-export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null) => void; initialMethod?: AnalysisMethod }) {
+export function Analysis({ dataset, mining, onResult, initialMethod, onSave, canSave = true, shared = false }: { dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null) => void; initialMethod?: AnalysisMethod; onSave: (widget: Widget) => void; canSave?: boolean; shared?: boolean }) {
   const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'exact', sample_size: 50000 });
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tableIndex, setTableIndex] = useState('0');
+  const [runId, setRunId] = useState('');
+  const [history, setHistory] = useState<AnalysisRunInfo[]>([]);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [view, setView] = useState<'summary' | 'plot' | 'table'>('summary');
+  const [historyVersion, setHistoryVersion] = useState(0);
+  useEffect(() => { setHistoryOffset(0); }, [dataset?.id]);
+  useEffect(() => {
+    if (!dataset) return;
+    const controller = new AbortController();
+    api<AnalysisRunInfo[]>(`/analysis-runs?dataset_id=${encodeURIComponent(dataset.id)}&limit=20&offset=${historyOffset}`, { signal: controller.signal }).then(setHistory).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [dataset?.id, historyOffset, historyVersion]);
+  async function restore(id: string) {
+    if (!id) return;
+    setError('');
+    const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
+    try {
+      const run = await api<AnalysisRun>(`/analysis-runs/${id}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setConfig(run.result.parameters); setResult(run.result); onResult(run.result); setRunId(run.id); setTableIndex('0');
+    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '결과를 불러오지 못했습니다.'); }
+  }
+  function saveResult() {
+    if (!dataset || !result || !runId) return;
+    const methodLabel = methods.find(m => m.method === result.method)?.label || result.method;
+    onSave({ id: crypto.randomUUID(), kind: 'analysis', datasetId: dataset.id, runId, view, tableIndex: +tableIndex, wide: view !== 'summary',
+      config: { kind: result.plot?.kind || 'bar', title: `${methodLabel} · ${view === 'summary' ? '요약' : view === 'plot' ? '그림' : result.tables[+tableIndex]?.title || '테이블'}`, x: result.parameters.features[0], y: result.parameters.features[1], color: '#6c5ce7', group: '', size: '', aggregation: 'sum', bins: 15, filter_column: '', filter_op: 'contains', filter_value: '' } });
+  }
+  async function cancel() {
+    if (!runId) return;
+    try { await api(`/jobs/${runId}/cancel`, { method: 'POST' }); pending.current?.abort(); setBusy(false); setError('분석 작업을 취소했습니다.'); }
+    catch (e) { setError(e instanceof Error ? e.message : '취소 실패'); }
+  }
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const numeric = dataset?.columns.filter(col => col.numeric) || [];
@@ -22,20 +55,21 @@ export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset
   async function execute() {
     if (!dataset || !config.features.length) return;
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
-    setBusy(true); setError(''); setResult(null); onResult(null);
+    setBusy(true); setError(''); setResult(null); onResult(null); setRunId('');
     try {
       const initial = await api<Job>(`/datasets/${dataset.id}/analysis?background=true`, { ...post(config), signal: controller.signal });
+      setRunId(initial.id);
       const job = await waitJob(initial, undefined, controller.signal);
       const value = job.result?.analysis;
       if (!value) throw new Error('분석 결과를 읽을 수 없습니다.');
       if (controller.signal.aborted) return;
-      setResult(value); onResult(value); setTableIndex('0');
+      setResult(value); onResult(value); setTableIndex('0'); setHistoryVersion(v => v + 1);
     } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : '분석 실패'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
   const method = methods.find(item => item.method === config.method)!;
   const selectedTable = result?.tables[+tableIndex];
-  return <div className="analysis-layout"><div className="analysis-main"><section className="panel"><div className="section-heading"><div><span className="step">01</span><h2>{mining ? '마이닝 알고리즘' : '통계 분석 방법'}</h2></div><span className="badge neutral">{mining ? 'MACHINE LEARNING' : 'STATISTICAL ANALYSIS'}</span></div><div className="method-grid">{methods.filter(item => item.mining === mining).map(item => <button className={`method-card ${config.method === item.method ? 'selected' : ''}`} key={item.method} disabled={busy} onClick={() => change('method', item.method)}><item.icon size={21} /><span><strong>{item.label}</strong><small>{item.desc}</small></span>{config.method === item.method && <Check size={15} />}</button>)}</div></section>
+  return <div className="analysis-layout"><div className="analysis-main"><section className="panel" style={{ padding: 18 }}><label className="field"><span>저장된 분석 실행</span><select aria-label="저장된 분석 실행" value="" disabled={busy} onChange={e => restore(e.target.value)}><option value="">실행 결과를 선택해 복원하세요</option>{history.map(run => <option key={run.id} value={run.id}>{methods.find(m => m.method === run.method)?.label || run.method} · {new Date(run.created_at).toLocaleString()}</option>)}</select></label><div className="button-row"><button className="text-button" disabled={historyOffset === 0 || busy} onClick={() => setHistoryOffset(v => Math.max(0, v - 20))}>이전</button><button className="text-button" disabled={history.length < 20 || busy} onClick={() => setHistoryOffset(v => v + 20)}>다음</button></div>{result && runId && <div className="button-row"><select aria-label="대시보드 결과 종류" value={view} onChange={e => setView(e.target.value as typeof view)}><option value="summary">지표 · 요약</option>{result.plot && <option value="plot">결과 그림</option>}{result.tables.length > 0 && <option value="table">선택한 결과 테이블</option>}</select><button className="button primary" disabled={!canSave || (view === 'plot' && !result.plot)} onClick={saveResult}>대시보드에 추가</button><span className="small-note">저장된 실행의 스냅샷 · 필터 변경 시 재학습하지 않음</span></div>}</section><section className="panel"><div className="section-heading"><div><span className="step">01</span><h2>{mining ? '마이닝 알고리즘' : '통계 분석 방법'}</h2></div><span className="badge neutral">{mining ? 'MACHINE LEARNING' : 'STATISTICAL ANALYSIS'}</span></div><div className="method-grid">{methods.filter(item => item.mining === mining).map(item => <button className={`method-card ${config.method === item.method ? 'selected' : ''}`} key={item.method} disabled={busy} onClick={() => change('method', item.method)}><item.icon size={21} /><span><strong>{item.label}</strong><small>{item.desc}</small></span>{config.method === item.method && <Check size={15} />}</button>)}</div></section>
       <section className="panel analysis-results"><div className="section-heading"><div><FlaskConical size={18} /><h2>분석 결과</h2>{result && <span className="badge">완료</span>}</div>{result && <button className="text-button" onClick={() => downloadJSON(result, `${config.method}-result.json`)}>JSON 내보내기 <ArrowRight size={13} /></button>}</div>
         {busy ? <Loading text="선택한 변수로 분석을 실행하고 있습니다…" /> : error ? <div className="inline-error" role="alert"><Info size={22} /><h3>분석 조건을 확인해 주세요</h3><p>{error}</p></div> : !result ? <Empty title="데이터에서 새로운 인사이트를 발견하세요">분석 방법과 변수를 선택하고 분석 실행을 누르세요.</Empty> : <><div className="analysis-meta"><span><b>{number(result.source_rows)}</b> 전체 행</span><span><b>{number(result.used_rows)}</b> 사용 행</span><span><b>{number(result.dropped_rows)}</b> 제외 행</span></div>{result.metrics.length > 0 && <div className="analysis-metrics">{result.metrics.map(metric => <div key={metric.label}><span>{metric.label}</span><strong>{number(metric.value)}</strong></div>)}</div>}{option && <ChartView option={option} />}<div className="analysis-notes">{result.notes.map(note => <p key={note}><Info size={13} />{note}</p>)}</div></>}
       </section>
@@ -49,7 +83,7 @@ export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset
         {config.method === 'dbscan' && <><label className="field"><span>이웃 거리 (eps)</span><input type="number" min="0.01" max="20" step=".1" value={config.eps} onChange={event => change('eps', +event.target.value)} /></label><label className="field"><span>최소 이웃 수</span><input type="number" min="2" max="100" value={config.min_samples} onChange={event => change('min_samples', +event.target.value)} /></label><p className="small-note">10,000행 이하에서 실행할 수 있습니다.</p></>}
         {config.method === 'isolation_forest' && <label className="field"><span>예상 이상치 비율</span><input type="number" min="0.001" max="0.5" step="0.01" value={config.contamination} onChange={event => change('contamination', +event.target.value)} /></label>}
         {mining && <div className="tip"><Info size={15} /><p>변수를 표준화하고 결측 행을 제외합니다. 결과에는 사용 행 수와 모델 매개변수를 표시합니다.</p></div>}
-      </div><div className="save-chart"><button className="button primary full" onClick={execute} disabled={busy || !dataset || !config.features.length}><Play size={15} />{busy ? '분석 중…' : '분석 실행'}</button></div>
+      </div><div className="save-chart"><button className="button primary full" onClick={execute} disabled={busy || !dataset || !config.features.length}><Play size={15} />{busy ? '분석 중…' : '분석 실행'}</button>{busy && shared && <button className="button full" disabled={!runId} onClick={cancel}>작업 취소</button>}</div>
     </aside>
   </div>;
 }

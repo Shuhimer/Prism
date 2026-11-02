@@ -3,7 +3,7 @@ import math
 import numpy as np
 from fastapi import HTTPException
 from . import engine as e, storage
-from .charts import ChartConfig, range_condition, selection, value_condition
+from .charts import ChartConfig, range_condition, selection, value_condition, display_categories
 
 
 def context(identifier, config):
@@ -82,7 +82,7 @@ def prepare(identifier: str, config: ChartConfig):
             stats=stats[:60]
             if not stats: raise HTTPException(422,'유효한 수치가 없습니다.')
             values=','.join('('+','.join(e.literal(row[key]) for key in ['label','q1','med','q3'])+')' for row in stats)
-            join=f'FROM ({base}) b JOIN (VALUES {values}) s(label,q1,med,q3) ON b.label=s.label'
+            join=f'FROM ({base}) b JOIN (VALUES {values}) s(label,q1,med,q3) ON b.label IS NOT DISTINCT FROM s.label'
             whiskers=e.rows(connection,f'SELECT b.label,min(CASE WHEN v>=q1-1.5*(q3-q1) THEN v END) AS lo,max(CASE WHEN v<=q3+1.5*(q3-q1) THEN v END) AS hi {join} GROUP BY b.label')
             limits={row['label']:row for row in whiskers}
             outliers=e.rows(connection,f'SELECT b.label,v {join} WHERE v<q1-1.5*(q3-q1) OR v>q3+1.5*(q3-q1) QUALIFY row_number() OVER (PARTITION BY b.label ORDER BY v)<=50')
@@ -110,4 +110,4 @@ def prepare(identifier: str, config: ChartConfig):
             result.update(data=data[:limit],truncated=len(data)>limit,note=f'전체 행을 서버 집계 · 분류 이름순 최대 {limit}개 조합 표시')
             result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),value_condition(config.x,row['label']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
         if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
-        return result
+        return display_categories(result)

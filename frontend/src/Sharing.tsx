@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { api } from './api';
+
+type Policy = { visibility: 'restricted' | 'workspace'; owner: string; members: { subject: string; role: 'viewer' | 'editor' }[]; url: string };
+
+/** Requires a saved server board. The URL is authenticated, never a bearer grant. */
+export function Sharing({ boardId, onChanged }: { boardId: string; onChanged?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [subject, setSubject] = useState('');
+  const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setOpen(false); setPolicy(null); setError(''); }, [boardId]);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    api<Policy>(`/dashboards/${encodeURIComponent(boardId)}/sharing`, { signal: controller.signal }).then(setPolicy).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [open, boardId]);
+  async function change(path: string, method: string, body: unknown) {
+    setBusy(true); setError('');
+    try {
+      setPolicy(await api<Policy>(`/dashboards/${encodeURIComponent(boardId)}/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+      onChanged?.();
+    } catch (e) { setError(e instanceof Error ? e.message : '공유 설정을 저장하지 못했습니다.'); }
+    finally { setBusy(false); }
+  }
+  async function copy() {
+    if (!policy) return;
+    try { await navigator.clipboard.writeText(new URL(policy.url, window.location.origin).href); setCopied(true); }
+    catch { setError('주소를 복사하지 못했습니다. 아래 주소를 직접 복사해 주세요.'); }
+  }
+  return <div className="dropdown">
+    <button className="button" onClick={() => setOpen(!open)} aria-expanded={open}>공유 설정</button>
+    {open && <section className="panel" aria-label="대시보드 공유 설정" style={{ position: 'absolute', right: 0, zIndex: 30, width: 360, maxWidth: '90vw', padding: 20 }}>
+      <h3>대시보드 공유</h3>
+      <p className="small-note">같은 워크스페이스에 로그인한 사용자를 계정 ID로 초대합니다. 링크만으로 접근 권한이 생기지 않습니다. 데이터셋은 기존 워크스페이스 공유 정책을 따릅니다.</p>
+      {error && <p role="alert">{error}</p>}
+      {policy && <>
+        <label className="field"><span>공유 범위</span><select value={policy.visibility} disabled={busy} onChange={e => change('sharing', 'PUT', { visibility: e.target.value })}>
+          <option value="restricted">소유자와 초대된 사용자</option><option value="workspace">워크스페이스 모두 편집 가능</option>
+        </select></label>
+        {policy.visibility === 'workspace' && <p className="small-note">초대를 삭제해도 워크스페이스 기본 편집 권한은 남습니다. 완전히 회수하려면 공유 범위를 초대된 사용자로 바꾸세요.</p>}
+        <p className="small-note">소유자: {policy.owner}</p>
+        <form onSubmit={e => { e.preventDefault(); void change('members', 'PUT', { subject: subject.trim(), role }); }}>
+          <label className="field"><span>계정 ID (로그인 subject)</span><input required maxLength={200} value={subject} onChange={e => setSubject(e.target.value)} /></label>
+          <label className="field"><span>권한</span><select value={role} onChange={e => setRole(e.target.value as 'viewer' | 'editor')}><option value="viewer">보기만</option><option value="editor">편집</option></select></label>
+          <button className="button" disabled={busy || !subject.trim()}>초대 / 권한 변경</button>
+        </form>
+        <ul>{policy.members.map(member => <li key={member.subject}>{member.subject} · {member.role === 'viewer' ? '보기만' : '편집'} <button className="text-button" disabled={busy} onClick={() => change('members', 'DELETE', { subject: member.subject })}>초대 회수</button></li>)}</ul>
+        <label className="field"><span>로그인이 필요한 보드 주소</span><input readOnly value={new URL(policy.url, window.location.origin).href} onFocus={e => e.target.select()} /></label>
+        <button className="button" onClick={copy}>{copied ? '주소 복사 완료' : '주소 복사'}</button>
+      </>}
+      <button className="text-button" onClick={() => setOpen(false)}>닫기</button>
+    </section>}
+  </div>;
+}

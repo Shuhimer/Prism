@@ -20,6 +20,23 @@ def result_base(profile, request):
 
 
 def run(identifier, request: AnalysisConfig):
+    import hashlib
+    import json
+    import importlib.metadata
+    result = _run(identifier, request)
+    definition = storage.definition(identifier)
+    result['dataset_id'] = identifier
+    result['provenance'] = {
+        'schema_version': 1,
+        'definition_sha256': hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest(),
+        'seed': 42,
+        'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
+        'snapshot': True,
+    }
+    return result
+
+
+def _run(identifier, request: AnalysisConfig):
     profile=storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
     features=list(dict.fromkeys(request.features or numeric[:8]))
@@ -117,7 +134,14 @@ def regression(connection,source,profile,request):
     summary=e.rows(connection,f'SELECT {",".join(terms)} FROM ({train})')[0]
     if not summary['vy']: raise HTTPException(422,'목표 변수에 변동이 없습니다.')
     matrix=np.array([[summary[f'c{i}_{j}'] for j in range(len(values))] for i in range(len(values))],dtype=float)
-    coefficients=np.linalg.pinv(matrix)@np.array([summary[f'cy{i}'] for i in range(len(values))])
+    # Normalize before solving: raw covariance can erase valid small-unit
+    # directions through the SVD cutoff (e.g. currency vs. proportions).
+    scales=np.sqrt(np.maximum(np.diag(matrix),0))
+    active=scales>0
+    coefficients=np.zeros(len(values))
+    correlation=matrix[np.ix_(active,active)]/np.outer(scales[active],scales[active])
+    rhs=np.array([summary[f'cy{i}'] for i in range(len(values))])[active]/scales[active]
+    coefficients[active]=(np.linalg.pinv(correlation,hermitian=True)@rhs)/scales[active]
     intercept=summary['my']-sum(summary[f'm{i}']*coefficient for i,coefficient in enumerate(coefficients))
     prediction=e.literal(float(intercept))+'+'+'+'.join(f'({e.literal(float(coefficient))}*{x})' for coefficient,x in zip(coefficients,values))
     score=e.rows(connection,f'SELECT avg(pow({target}-({prediction}),2)) AS mse,var_pop({target}) AS variance FROM ({test})')[0]

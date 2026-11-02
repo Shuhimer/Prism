@@ -182,3 +182,31 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 - 기존 health/dataset/chart/analysis/export API도 제공합니다. `POST /api/analyze`만 초기 예제 호환을 위해 5MiB·50,000행 제한을 유지합니다.
 
 local 모드는 개인 개발용이며 인증 없이 동작합니다. 다중 사용자 배포에는 cluster 모드와 OIDC 인증 프록시를 사용하세요. 실제 운영 Kubernetes에는 아직 배포하지 않았습니다.
+
+
+## 서비스 검토 후 개선 (2026-11-02)
+
+통계·ML 결과 화면의 **저장된 분석 실행**에서 완료 결과를 다시 열고, 지표/요약·그림·선택 테이블을 현재 대시보드에 추가할 수 있습니다. 위젯은 실행 ID를 참조하는 스냅샷이며 차트 연동 필터로 재학습하지 않습니다. 실행 결과에는 데이터셋 ID, 정의 fingerprint, seed, DuckDB/NumPy/scikit-learn 버전을 기록합니다. cluster에서는 PostgreSQL, local에서는 기존 SQLite job 결과를 사용하므로 화면 이동·새로고침 뒤에도 복원할 수 있습니다. 전체 행 예측 데이터셋 및 학습 모델 artifact의 재사용/새 데이터 추론은 아직 제공하지 않습니다.
+
+새 cluster 대시보드는 소유자 전용으로 생성됩니다. **공유 설정**에서 같은 워크스페이스의 계정 ID(JWT subject)를 viewer/editor로 초대하거나 회수할 수 있습니다. `?board=<id>` 주소는 로그인과 보드 권한이 필요합니다. 기존 보드는 workspace 공동 편집을 유지하며 소유자가 초대 전용으로 전환할 수 있습니다. 데이터셋·분석 실행의 접근 범위는 기존 workspace 공유 정책입니다. 보드 viewer는 조회할 수 있고 편집은 UI와 서버 PUT 모두에서 차단됩니다.
+
+공유 범위가 workspace일 때는 미초대 멤버의 기본 편집 권한이 있으므로 완전한 회수는 초대 전용 범위에서 사용하세요.
+
+자동 저장은 일시 오류를 최대 3회 재시도합니다. 충돌 시 초안을 유지하고 **초안 보존 후 서버본 불러오기**로 서버 버전과 별도의 복구 초안을 함께 보관합니다. 통계 분석 화면과 데이터 모델링의 최근 서버 작업 목록에서 cluster 작업을 취소할 수 있습니다. 화면에서 사라진 차트/query 요청은 브라우저 대기열에서 제거하며 이미 접수된 작업도 best-effort 취소합니다. 탭당 interactive 작업은 최대 4개, 상태 polling은 0.7~3초로 조절됩니다.
+
+취소는 DB 상태와 fencing을 먼저 적용하므로 취소된 작업이 결과를 공개할 수 없습니다. 실행 중 Celery prefork child는 heartbeat 확인 시 최대 약 5초 내 중단을 시도합니다(저장소 장애 시 lease 예산 적용). 물리적 중단에는 임시파일/미참조 S3 객체가 남을 수 있어 운영 GC가 필요합니다. 완료와 취소가 경합해 이미 완료된 경우에는 완료 결과를 유지합니다.
+
+업로드는 multipart 파싱 이전 총 수신 byte와 Content-Length를 제한하며 chunked 요청에도 적용합니다. `/api/datasets`는 파일 제한+1MiB multipart envelope, legacy `/api/analyze`는 5MiB+1MiB입니다. 실제 파일 한도는 기존 ingest 단계에서도 검사합니다. 기타 요청은 `PRISM_MAX_REQUEST_BYTES`(기본16MiB), 전체 활성 큐는 `PRISM_GLOBAL_MAX_JOBS`(기본1000), workspace 활성 큐는 기존20개입니다. Helm의 `runtime.maxRequestBytes`, `runtime.maxGlobalJobs`로 조절합니다. slow-upload timeout과 ingress 정책은 운영 환경에서도 별도로 설정해야 합니다.
+
+회귀는 표준화 공분산으로 계산하여 설명변수 단위 차이로 계수가 사라지는 문제를 수정했습니다. 차트 범주 NULL과 실제 문자열 `(결측)`도 분리합니다. cross-filter `values`는 문자열 또는 JSON null을 받으며 `null`만 결측값을 선택합니다. NULL이 표시되는 차트에서는 문자열 라벨을 따옴표로 구분합니다.
+
+배포 전에 `python -m app.cluster.db` 또는 Helm migration hook을 실행해야 합니다. v1→v2 migration은 cancelled 상태를 추가하고 보드 ACL 테이블과 기존 보드 소유자/범위를 준비합니다. 새 위젯을 이해하지 못하는 이전 프런트로 롤백하면 분석 위젯을 표시할 수 없으므로 API/worker/frontend를 함께 배포하세요.
+
+```bash
+.venv/bin/python -m pytest backend/tests -q
+cd frontend
+npm test
+npm run build
+```
+
+실제 cluster 검증은 기존 절차에 `PRISM_BROWSER_TESTS=1`을 추가하면 설치된 Chromium/Playwright로 분석 위젯 복원과 공유 UI까지 검사합니다. [서비스 검토와 잔여 개선 상태](docs/service-review.md)를 참고하세요. 공개 bearer 링크·워크스페이스 간 공유, 모델 artifact/전체 행 결과 저장, tenant 공정 스케줄링·결과 캐시·자동 GC·운영 HA/복원 훈련은 후속 범위입니다.

@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+
+async function load() {
+  const source = await readFile(new URL('../src/api.ts', import.meta.url), 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  return import(`data:text/javascript;base64,${Buffer.from(js + `\n//${Math.random()}`).toString('base64')}`);
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers });
+
+test('interactive queue caps in-flight work at four and removes abandoned requests', async () => {
+  const { api } = await load();
+  const pending = [];
+  const called = [];
+  globalThis.fetch = async url => { called.push(url); return new Promise(resolve => pending.push(() => resolve(json({ ok: true })))); };
+  const controllers = Array.from({ length: 6 }, () => new AbortController());
+  const requests = controllers.map((controller, i) => api(`/datasets/${i}/chart`, { signal: controller.signal }));
+  const aborted = assert.rejects(requests[4], { name: 'AbortError' });
+  await tick();
+  assert.equal(called.length, 4);
+  controllers[4].abort();
+  await aborted;
+  pending.shift()();
+  await tick();
+  assert.equal(called.length, 5);
+  assert.ok(called.includes('/api/datasets/5/chart'));
+  assert.ok(!called.includes('/api/datasets/4/chart'));
+  pending.splice(0).forEach(resolve => resolve());
+  await Promise.all(requests.filter((_, i) => i !== 4));
+});
+
+test('abandoned submitted chart is cancelled on server and releases its slot', async () => {
+  const { api } = await load();
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, init?.method]);
+    return url.endsWith('/cancel') ? json({ status: 'cancelled' }) : json({ id: 'job1', status: 'running' }, 202);
+  };
+  const controller = new AbortController();
+  const pending = api('/datasets/a/chart', { signal: controller.signal });
+  const rejected = assert.rejects(pending, { name: 'AbortError' });
+  await tick();
+  controller.abort();
+  await rejected;
+  assert.ok(calls.some(([url, method]) => url === '/api/jobs/job1/cancel' && method === 'POST'));
+});
+
+test('cancelled is terminal and HTTP errors expose status', async () => {
+  const { api, waitJob, ApiError } = await load();
+  await assert.rejects(waitJob({ id: 'x', status: 'cancelled' }), /취소/);
+  globalThis.fetch = async () => json({ detail: 'conflict' }, 409);
+  await assert.rejects(api('/dashboards/x'), error => error instanceof ApiError && error.status === 409);
+});
+
+test('429 receives bounded retry and eventually succeeds', async () => {
+  const { api } = await load();
+  let count = 0;
+  globalThis.fetch = async () => ++count === 1 ? json({ detail: 'busy' }, 429, { 'Retry-After': '.001' }) : json({ ok: true });
+  assert.deepEqual(await api('/datasets/a/chart'), { ok: true });
+  assert.equal(count, 2);
+});

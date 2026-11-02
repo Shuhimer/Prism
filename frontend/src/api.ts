@@ -1,18 +1,80 @@
 import type { Job } from './types';
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); this.name = 'ApiError'; }
+}
+const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query)(?:\?|$)/.test(url);
+const abortError = () => new DOMException('Aborted', 'AbortError');
+function delay(ms: number, signal?: AbortSignal | null) {
+  signal?.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); reject(abortError()); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, ms);
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+}
+type Waiting = { start: () => void; cancel: () => void };
+let active = 0;
+const waiting: Waiting[] = [];
+function acquire(signal?: AbortSignal | null): Promise<() => void> {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const entry: Waiting = {
+      start: () => {
+        signal?.removeEventListener('abort', entry.cancel);
+        active++;
+        let released = false;
+        resolve(() => {
+          if (released) return;
+          released = true; active--;
+          waiting.shift()?.start();
+        });
+      },
+      cancel: () => {
+        const index = waiting.indexOf(entry);
+        if (index >= 0) waiting.splice(index, 1);
+        signal?.removeEventListener('abort', entry.cancel);
+        reject(abortError());
+      },
+    };
+    if (active < 4) entry.start();
+    else { waiting.push(entry); signal?.addEventListener('abort', entry.cancel, { once: true }); }
+  });
+}
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${url}`, init);
+  const release = interactive(url) ? await acquire(init?.signal) : undefined;
+  try { return await request<T>(url, init); }
+  finally { release?.(); }
+}
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  for (let attempt = 0; ; attempt++) {
+    init?.signal?.throwIfAborted();
+    response = await fetch(`/api${url}`, init);
+    if (response.status !== 429 || attempt >= 4) break;
+    const retry = Number(response.headers.get('Retry-After'));
+    await response.body?.cancel();
+    await delay(Math.min(10000, Math.max(500, (Number.isFinite(retry) && retry > 0 ? retry : 2 ** attempt) * 1000)), init?.signal);
+  }
   if (!response.ok) {
     let message = `요청을 처리하지 못했습니다 (${response.status}). API 서버를 확인해 주세요.`;
     try {
       const payload = await response.json();
       if (typeof payload.detail === 'string') message = payload.detail;
     } catch { /* Keep a readable message for non-JSON proxy errors. */ }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   const value = await response.json();
   const expectsJob = url.includes('background=true') || url.split('?')[0] === '/imports';
   if (response.status === 202 && !expectsJob) {
-    const job = await waitJob(value as Job, undefined, init?.signal || undefined);
+    let job: Job;
+    try { job = await waitJob(value as Job, undefined, init?.signal || undefined); }
+    catch (error) {
+      // Disposable reads can be abandoned; durable uploads/analyses keep running.
+      if (interactive(url) && init?.signal?.aborted) {
+        void fetch(`/api/jobs/${(value as Job).id}/cancel`, { method: 'POST', keepalive: true }).catch(() => {});
+      }
+      throw error;
+    }
     if (job.result?.dataset_id) return api<T>(`/datasets/${job.result.dataset_id}`, { signal: init?.signal });
     return (job.result?.value ?? job.result?.analysis ?? job.result) as T;
   }
@@ -42,16 +104,16 @@ export function csvText(rows: Record<string, unknown>[], columns: string[]) {
 
 export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signal?: AbortSignal): Promise<Job> {
   let job = initial;
-  while (job.status !== 'succeeded' && job.status !== 'failed') {
+  let interval = 700;
+  while (!['succeeded', 'failed', 'cancelled'].includes(job.status)) {
     signal?.throwIfAborted(); onStatus?.(job);
-    await new Promise<void>((resolve, reject) => {
-      const abort = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); reject(new DOMException('Aborted', 'AbortError')); };
-      const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, 700);
-      signal?.addEventListener('abort', abort, { once: true });
-    });
-    job = await api<Job>(`/jobs/${job.id}`, { signal });
+    await delay(interval, signal);
+    const next = await api<Job>(`/jobs/${job.id}`, { signal });
+    interval = next.status === job.status ? Math.min(3000, interval * 1.4) : 700;
+    job = next;
   }
   if (job.status === 'failed') throw new Error(job.error || '서버 작업을 완료하지 못했습니다.');
+  if ((job.status as string) === 'cancelled') throw new ApiError('작업이 취소되었습니다.', 409);
   return job;
 }
 

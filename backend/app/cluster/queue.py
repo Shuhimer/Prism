@@ -19,6 +19,7 @@ app.conf.update(task_serializer='json',accept_content=['json'],result_serializer
 def execute(identifier):
     import logging
     import threading
+    import time
     from uuid import uuid5,NAMESPACE_URL
     from fastapi import HTTPException
     from . import repository,operations,blobs
@@ -29,12 +30,28 @@ def execute(identifier):
     row=repository.claim(identifier)
     if not row: return
     stop=threading.Event()
+    managed_child=not execute.request.called_directly and not execute.request.is_eager
     def renew():
-        interval=max(1,int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))//3)
+        lease=int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))
+        interval=max(1,min(5,lease//3))
+        confirmed=time.monotonic()
         while not stop.wait(interval):
+            lost=False
             try:
-                if not repository.heartbeat(identifier,row['attempt']): return
-            except Exception: logging.getLogger(__name__).warning('Job heartbeat unavailable')
+                lost=not repository.heartbeat(identifier,row['attempt'])
+                if not lost: confirmed=time.monotonic()
+            except Exception:
+                logging.getLogger(__name__).warning('Job heartbeat unavailable')
+                lost=time.monotonic()-confirmed>=lease
+            if lost:
+                logging.getLogger(__name__).warning('Stopping execution after cancellation or lease loss: %s',identifier)
+                # This is the Celery prefork task child, never its supervisor or an
+                # eager/direct caller. Exiting also interrupts native computation.
+                # A redelivered message cannot claim a cancelled job; fencing
+                # prevents a stale attempt from publishing anything meanwhile.
+                if managed_child:
+                    os._exit(0)
+                return
     thread=threading.Thread(target=renew,daemon=True);thread.start()
     with scope(row['actor'],row['workspace'],Attempt(identifier,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+identifier).hex)):
         working=Path(os.environ['DATA_VIZ_DATA_DIR'])/'work'/identifier/str(row['attempt'])

@@ -3,7 +3,7 @@ import math
 import numpy as np
 from fastapi import HTTPException
 from . import engine as sql, storage, polars_engine as p
-from .charts import range_condition, selection, value_condition
+from .charts import range_condition, selection, value_condition, display_categories
 pl=p.pl
 
 
@@ -94,7 +94,7 @@ def prepare(identifier,config):
             stats=p.rows(base.group_by('label').agg(pl.col('v').quantile(.25,interpolation='linear').alias('q1'),pl.col('v').median().alias('med'),pl.col('v').quantile(.75,interpolation='linear').alias('q3'),pl.len().alias('count')).sort('label').limit(61))
             result['truncated']=len(stats)>60;stats=stats[:60]
             if not stats: raise HTTPException(422,'유효한 수치가 없습니다.')
-            joined=base.join(pl.DataFrame(stats).lazy(),on='label',how='inner')
+            joined=base.join(pl.DataFrame(stats, schema_overrides={'label':pl.String}).lazy(),on='label',how='inner',nulls_equal=True)
             lower=pl.col('q1')-1.5*(pl.col('q3')-pl.col('q1'));upper=pl.col('q3')+1.5*(pl.col('q3')-pl.col('q1'))
             limits=p.rows(joined.group_by('label').agg(pl.when(pl.col('v')>=lower).then(pl.col('v')).min().alias('lo'),pl.when(pl.col('v')<=upper).then(pl.col('v')).max().alias('hi')))
             limits={row['label']:row for row in limits}
@@ -106,7 +106,7 @@ def prepare(identifier,config):
             result['note']='Polars · 정확 Tukey 1.5×IQR · 최대 60그룹, 이상치 그룹당 50개'
     if result.get('source_rows')==0: return empty(result,config)
     if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
-    return result
+    return display_categories(result)
 
 
 def empty(result,config):

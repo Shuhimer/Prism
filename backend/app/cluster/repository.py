@@ -29,6 +29,8 @@ def submit(kind,payload,key=None):
     if key is not None and (not key or len(key)>200): raise HTTPException(422,'Idempotency-Key를 확인해 주세요.')
     who=identity();digest=fingerprint(kind,payload)
     with db.connection() as conn:
+        # One admission lock bounds the shared infrastructure across all workspaces.
+        conn.execute('SELECT pg_advisory_xact_lock(74213178)')
         conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(who.workspace,))
         if key:
             existing=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND idempotency_key=%s',(who.workspace,key)).fetchone()
@@ -36,7 +38,9 @@ def submit(kind,payload,key=None):
                 if existing['request_hash']!=digest: raise HTTPException(409,'같은 Idempotency-Key에 다른 요청을 사용할 수 없습니다.')
                 return public(existing)
         count=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE workspace=%s AND status IN ('queued','running')",(who.workspace,)).fetchone()['n']
-        if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.')
+        if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.',headers={'Retry-After':'2'})
+        total=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status IN ('queued','running')").fetchone()['n']
+        if total>=int(os.environ.get('PRISM_GLOBAL_MAX_JOBS','1000')): raise HTTPException(429,'전체 작업 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.',headers={'Retry-After':'5'})
         identifier=uuid4().hex
         row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
         conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
@@ -58,6 +62,18 @@ def get(identifier,raw=False):
 def list_jobs():
     with db.connection() as conn: rows=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s ORDER BY created_at DESC LIMIT 20',(identity().workspace,)).fetchall()
     return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in rows]
+
+
+def cancel(identifier):
+    """Cancellation wins atomically against finish; terminal results are immutable."""
+    with db.connection() as conn:
+        row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s FOR UPDATE',(identity().workspace,identifier)).fetchone()
+        if not row: raise HTTPException(404,'작업이 없습니다.')
+        if row['status'] in {'queued','running'}:
+            row=conn.execute("UPDATE prism_jobs SET status='cancelled',lease_until=NULL,error=NULL,updated_at=now() WHERE id=%s RETURNING *",(identifier,)).fetchone()
+            conn.execute('DELETE FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL',(identifier,))
+            conn.execute('DELETE FROM prism_datasets WHERE workspace=%s AND origin_job=%s AND NOT published',(identity().workspace,identifier))
+        return public(row)
 
 
 def claim(identifier):
@@ -145,20 +161,24 @@ def datasets():
 
 
 def dashboards():
+    from . import sharing
     with db.connection() as conn: rows=conn.execute('SELECT id,name,widgets,revision FROM prism_dashboards WHERE workspace=%s ORDER BY updated_at',(identity().workspace,)).fetchall()
-    return rows
+    return sharing.filter_boards(rows)
 
 
 def save_dashboard(identifier,name,widgets,revision=None):
     # References are validated under the caller's workspace, including on another API pod.
     for widget in widgets: dataset_row(widget['datasetId'])
+    from . import sharing
     with db.connection() as conn:
+        if revision is not None: sharing.require(conn,identifier,'edit',lock=True)
         if revision is None:
             row=conn.execute('INSERT INTO prism_dashboards(workspace,id,name,widgets,actor) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id,name,widgets,revision',(identity().workspace,identifier,name,Jsonb(widgets),identity().subject)).fetchone()
         else:
             row=conn.execute('UPDATE prism_dashboards SET name=%s,widgets=%s,revision=revision+1,actor=%s,updated_at=now() WHERE workspace=%s AND id=%s AND revision=%s RETURNING id,name,widgets,revision',(name,Jsonb(widgets),identity().subject,identity().workspace,identifier,revision)).fetchone()
         if not row: raise HTTPException(409,'다른 사용자가 대시보드를 변경했습니다. 서버 버전을 확인해 주세요.')
-        return row
+        if revision is None: sharing.created(conn,identifier)
+        return sharing.decorate(conn,row)
 
 
 def default_dashboard():

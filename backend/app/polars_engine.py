@@ -49,13 +49,15 @@ def finite(column):
     return pl.when(value.is_finite()).then(value).otherwise(None)
 
 
-def category(column): return pl.col(column).cast(pl.String,strict=False).fill_null('(결측)')
+def category(column): return pl.col(column).cast(pl.String,strict=False)
 
 
 def apply_filters(frame,conditions,columns):
     for condition in conditions:
         if condition.column not in columns: raise HTTPException(422,f'필터 열이 없습니다: {condition.column}')
-        if condition.operator=='in': predicate=category(condition.column).is_in(condition.values)
+        if condition.operator=='in':
+            predicate=category(condition.column).is_in([v for v in condition.values if v is not None])
+            if None in condition.values: predicate=predicate.fill_null(False) | pl.col(condition.column).is_null()
         else:
             if not sql.numeric(columns[condition.column]): raise HTTPException(422,'수치형 열의 범위가 필요합니다.')
             value=pl.col(condition.column);predicate=finite(condition.column).is_not_null()

@@ -35,13 +35,13 @@ function defaults(dataset: Dataset): ChartConfig {
 }
 
 function App() {
-  const [page, setPage] = useState<Page>('builder');
+  const [page, setPage] = useState<Page>(new URLSearchParams(window.location.search).has('board') ? 'dashboard' : 'builder');
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [config, setConfig] = useState<ChartConfig>(initialChart);
-  const { boards, setBoards, mode, syncError, syncState } = useBoards();
-  const [boardId, setBoardId] = useState(() => boards[0].id);
+  const { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards } = useBoards();
+  const [boardId, setBoardId] = useState(() => new URLSearchParams(window.location.search).get('board') || boards[0].id);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -56,7 +56,14 @@ function App() {
   const pendingConfig = useRef<ChartConfig | null>(null);
   const requestVersion = useRef(0);
   const board = boards.find(item => item.id === boardId) || boards[0];
-  useEffect(() => { if (!boards.some(item => item.id === boardId)) setBoardId(boards[0].id); }, [boards, boardId]);
+  useEffect(() => {
+    if (mode === 'loading') return;
+    if (!boards.some(item => item.id === boardId)) { if (new URLSearchParams(window.location.search).get('board') === boardId) setError('이 대시보드에 접근할 수 없거나 삭제되었습니다.'); setBoardId(boards[0].id); }
+  }, [boards, boardId, mode]);
+  useEffect(() => {
+    if (mode === 'loading' || page !== 'dashboard') return;
+    const url = new URL(window.location.href); url.searchParams.set('board', boardId); window.history.replaceState(null, '', url);
+  }, [boardId, page, mode]);
   const meta = descriptions[page];
   const go = (next: Page) => { setPage(next); setMobileMenu(false); setShowExport(false); };
   useEffect(() => {
@@ -95,10 +102,10 @@ function App() {
     catch (error) { setError(error instanceof Error ? error.message : '샘플 불러오기 실패'); }
     finally { setBusy(false); }
   }
-  const updateBoard = (value: Board) => setBoards(previous => previous.map(item => item.id === value.id ? value : item));
+  const updateBoard = (value: Board) => setBoards(previous => previous.map(item => item.id === value.id && item.role !== 'viewer' ? value : item));
   function createBoard() { const value = { id: crypto.randomUUID(), name: `새 대시보드 ${boards.length + 1}`, widgets: [] }; setBoards([...boards, value]); setBoardId(value.id); go('dashboard'); }
   function saveChart() {
-    if (!dataset) return;
+    if (!dataset || board.role === 'viewer') return;
     const value: Widget = { id: editing || crypto.randomUUID(), datasetId: dataset.id, config: { ...config }, wide: false };
     const exists = board.widgets.find(widget => widget.id === editing);
     updateBoard({ ...board, widgets: exists ? board.widgets.map(widget => widget.id === editing ? { ...value, wide: widget.wide } : widget) : [...board.widgets, value] });
@@ -134,11 +141,11 @@ function App() {
         {page === 'dashboard' && <><span className="menu-label">현재 대시보드</span><button disabled={!board.widgets.length} onClick={exportBoardPNG}>대시보드 PNG</button><button onClick={() => { downloadJSON({ version: 1, ...board }, `${board.name}.json`); setShowExport(false); }}>대시보드 설정 JSON</button><button disabled={!board.widgets.length} onClick={() => { setShowExport(false); window.print(); }}>인쇄 / PDF 저장</button></>}
         {['statistics', 'mining'].includes(page) && <><span className="menu-label">분석 결과</span><button disabled={!result} onClick={() => { downloadJSON(result, 'analysis-result.json'); setShowExport(false); }}>전체 결과 JSON</button></>}
       </div></>}</div></div></div>
-      {syncError && <div className="error-banner" role="alert">{syncError}</div>}
+      {syncError && <div className="error-banner" role="alert"><span>{syncError}</span><button className="button" onClick={retrySync}>저장 재시도</button><button className="button" onClick={reloadBoards}>초안 보존 후 서버본 불러오기</button></div>}
       {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label="오류 닫기"><X size={15} /></button></div>}
       {busy && <div className="busy-banner" role="status"><span className="pulse-dot" />데이터를 불러오고 있습니다…</div>}
       <div className="overview"><div className="overview-source"><span className="overview-icon"><Database size={20} /></span><div><span className="tiny-label">ACTIVE DATASET</span><strong title={dataset?.name}>{dataset?.name || '데이터를 선택하세요'}</strong><span className="dataset-status">{dataset ? <><span className="status-dot" />분석 준비 완료</> : 'CSV · Parquet · JSON · Excel'}</span></div></div><div className="overview-stat"><span>전체 행 <Table2 size={13} /></span><strong>{dataset ? number(dataset.rows) : '—'}<small>rows</small></strong></div><div className="overview-stat"><span>변수 <ColumnsIcon /></span><strong>{dataset?.columns.length ?? '—'}<small>columns</small></strong></div><div className="overview-stat"><span>데이터 완전성 <CheckCircle2 size={13} /></span><strong>{dataset ? `${completeness.toFixed(1)}%` : '—'}<small className="green">{dataset ? `${number(missing)} missing` : '결측값 기준'}</small></strong></div></div>
-      {page === 'modeler' ? <Modeler shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(`${value.name}을 차트 빌더에서 열었습니다.`); }} /> : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">YOUR NEXT DISCOVERY STARTS HERE</span><h2>첫 번째 데이터를 불러오세요</h2><p>파일을 올리고, 시각화하고, 분석하세요.<br />CSV · JSON · Parquet · Excel을 지원합니다.</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />데이터 업로드</button><button className="button" disabled={busy || mode === 'loading'} onClick={demo}><Sparkles size={16} />샘플로 시작하기</button></div><small>파일 업로드 최대 5 GiB · 대용량은 서버 가져오기 권장</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} onSave={saveChart} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : page === 'dashboard' ? <Dashboard shared={mode === 'cluster'} board={board} update={updateBoard} edit={editWidget} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : page === 'statistics' || page === 'mining' ? <Analysis key={`${page}-${dataset?.id}`} dataset={dataset} mining={page === 'mining'} onResult={setResult} /> : <section className="panel"><div className="section-heading"><div><h2>데이터 탐색</h2><span className="badge neutral">{dataset?.columns.length} COLUMNS</span></div><div className="segmented"><button className={dataTab === 'preview' ? 'active' : ''} onClick={() => setDataTab('preview')}>데이터</button><button className={dataTab === 'schema' ? 'active' : ''} onClick={() => setDataTab('schema')}>열 정보</button><button className={dataTab === 'summary' ? 'active' : ''} onClick={() => setDataTab('summary')}>기초 통계</button></div></div>{dataset && (dataTab === 'preview' ? <Table columns={dataset.columns.map(col => col.name)} rows={dataset.preview} /> : dataTab === 'schema' ? <Table columns={['열 이름', '자료형', '고유값', '결측값', '유형']} rows={dataset.columns.map(col => ({ '열 이름': col.name, '자료형': col.dtype, '고유값': col.unique_approximate ? `${number(col.unique)} (근사)` : col.unique, '결측값': col.missing, '유형': col.numeric ? '수치형' : '범주 / 문자열' }))} /> : <Table columns={['column', 'count', 'mean', 'min', 'max']} rows={dataset.summary} />)}<div className="chart-caption">미리보기는 처음 100행입니다. 통계와 내보내기는 전체 데이터를 사용합니다.</div></section>}
+      {page === 'modeler' ? <Modeler shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(`${value.name}을 차트 빌더에서 열었습니다.`); }} /> : page === 'dashboard' ? <Dashboard shared={mode === 'cluster'} board={board} update={updateBoard} edit={editWidget} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">YOUR NEXT DISCOVERY STARTS HERE</span><h2>첫 번째 데이터를 불러오세요</h2><p>파일을 올리고, 시각화하고, 분석하세요.<br />CSV · JSON · Parquet · Excel을 지원합니다.</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />데이터 업로드</button><button className="button" disabled={busy || mode === 'loading'} onClick={demo}><Sparkles size={16} />샘플로 시작하기</button></div><small>파일 업로드 최대 5 GiB · 대용량은 서버 가져오기 권장</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} onSave={saveChart} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : page === 'statistics' || page === 'mining' ? <Analysis key={`${page}-${dataset?.id}`} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onSave={widget => { updateBoard({ ...board, widgets: [...board.widgets, widget] }); setNotice(`${widget.config.title} 결과를 ${board.name}에 추가했습니다.`); }} /> : <section className="panel"><div className="section-heading"><div><h2>데이터 탐색</h2><span className="badge neutral">{dataset?.columns.length} COLUMNS</span></div><div className="segmented"><button className={dataTab === 'preview' ? 'active' : ''} onClick={() => setDataTab('preview')}>데이터</button><button className={dataTab === 'schema' ? 'active' : ''} onClick={() => setDataTab('schema')}>열 정보</button><button className={dataTab === 'summary' ? 'active' : ''} onClick={() => setDataTab('summary')}>기초 통계</button></div></div>{dataset && (dataTab === 'preview' ? <Table columns={dataset.columns.map(col => col.name)} rows={dataset.preview} /> : dataTab === 'schema' ? <Table columns={['열 이름', '자료형', '고유값', '결측값', '유형']} rows={dataset.columns.map(col => ({ '열 이름': col.name, '자료형': col.dtype, '고유값': col.unique_approximate ? `${number(col.unique)} (근사)` : col.unique, '결측값': col.missing, '유형': col.numeric ? '수치형' : '범주 / 문자열' }))} /> : <Table columns={['column', 'count', 'mean', 'min', 'max']} rows={dataset.summary} />)}<div className="chart-caption">미리보기는 처음 100행입니다. 통계와 내보내기는 전체 데이터를 사용합니다.</div></section>}
       <footer><span><Hexagon size={12} />prism · Make sense of your data.</span><span>CSV · PARQUET · JSON · EXCEL</span></footer>
       </main>
     </div>

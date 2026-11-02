@@ -1,33 +1,81 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import type { Board } from './types';
+
 const key = 'prism.boards.v1';
 const blank = (): Board[] => [{ id: crypto.randomUUID(), name: '나의 첫 번째 대시보드', widgets: [] }];
+const content = (board: Board) => JSON.stringify({ name: board.name, widgets: board.widgets });
+const message = (error: unknown) => error instanceof Error ? error.message : '서버 저장 실패';
+const status = (error: unknown) => error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0;
+
 export function useBoards() {
   const [boards, setBoards] = useState<Board[]>(blank);
   const [mode, setMode] = useState('loading');
   const [syncError, setSyncError] = useState('');
   const [syncState, setSyncState] = useState('불러오는 중');
+  const [retryVersion, setRetryVersion] = useState(0);
   const revisions = useRef(new Map<string, number>());
   const saved = useRef(new Map<string, string>());
   const latest = useRef(boards); latest.current = boards;
   const saving = useRef(false), paused = useRef(false);
-  useEffect(() => {
-    let active = true;
-    (async () => {
+  const failures = useRef(0);
+  const loading = useRef(false);
+  const alive = useRef(true);
+
+  async function load(preserveDrafts: boolean) {
+    if (loading.current || saving.current) {
+      setSyncError('저장 또는 불러오기가 끝난 뒤 다시 시도해 주세요.');
+      return;
+    }
+    loading.current = true;
+    paused.current = true;
+    setSyncState('불러오는 중');
+    try {
       const capability = await api<{ mode: string }>('/capabilities');
       let initial: Board[];
       if (capability.mode === 'cluster') {
-        initial = await api<Board[]>('/dashboards');
-        for (const b of initial) { revisions.current.set(b.id, b.revision!); saved.current.set(b.id, JSON.stringify({ name: b.name, widgets: b.widgets })); }
+        const remote = await api<Board[]>('/dashboards');
+        // A conflict refresh must never silently replace unsaved work. Fork each
+        // dirty draft before adopting server revisions; the copies save as new boards.
+        const drafts = preserveDrafts ? latest.current.filter(b => b.role !== 'viewer' && saved.current.get(b.id) !== content(b)).map(b => ({
+          ...b, id: crypto.randomUUID(), name: `${b.name.slice(0, 108)} (복구 초안)`, revision: undefined, role: undefined, visibility: undefined,
+        })) : [];
+        revisions.current.clear(); saved.current.clear();
+        for (const b of remote) {
+          if (b.revision) revisions.current.set(b.id, b.revision);
+          saved.current.set(b.id, content(b));
+        }
+        initial = [...remote, ...drafts];
+        if (!initial.length) initial = blank();
+        setSyncError(drafts.length ? `저장되지 않은 변경 ${drafts.length}개를 별도 복구 초안으로 보존했습니다.` : '');
       } else {
         try { initial = JSON.parse(localStorage.getItem(key) || 'null'); } catch { initial = blank(); }
         if (!Array.isArray(initial) || !initial.length || initial.some(b => typeof b.id !== 'string' || typeof b.name !== 'string' || !Array.isArray(b.widgets))) initial = blank();
+        setSyncError('');
       }
-      if (active) { latest.current = initial; setBoards(initial); setMode(capability.mode); setSyncState(capability.mode === 'cluster' ? '서버 저장 완료' : '로컬 저장'); }
-    })().catch(error => { if (active) { setSyncError(error.message); setSyncState('저장소 연결 실패'); } });
-    return () => { active = false; };
+      if (alive.current) {
+        failures.current = 0; paused.current = false;
+        latest.current = initial; setBoards(initial); setMode(capability.mode);
+        setSyncState(capability.mode === 'cluster' ? '서버 버전 불러옴' : '로컬 저장');
+      }
+    } catch (error) {
+      if (alive.current) { setSyncError(`${message(error)} 다시 연결을 눌러 주세요. 현재 초안은 유지됩니다.`); setSyncState('저장소 연결 실패'); }
+    } finally { loading.current = false; }
+  }
+
+  useEffect(() => {
+    alive.current = true;
+    void load(false);
+    return () => { alive.current = false; };
   }, []);
+
+  function retrySync() {
+    if (mode === 'loading') { void load(false); return; }
+    failures.current = 0; paused.current = false;
+    setSyncError(''); setSyncState('저장 재시도'); setRetryVersion(n => n + 1);
+  }
+  async function reloadBoards() { await load(mode === 'cluster'); }
+
   useEffect(() => {
     if (mode === 'loading') return;
     if (mode === 'local') {
@@ -35,24 +83,45 @@ export function useBoards() {
       return;
     }
     if (paused.current) return;
+    const delay = failures.current ? Math.min(8000, 1000 * 2 ** (failures.current - 1)) : 400;
     const timer = setTimeout(async () => {
-      if (saving.current || paused.current) return;
+      if (saving.current || paused.current || loading.current) return;
       saving.current = true; setSyncState('서버 저장 중');
       try {
         while (true) {
-          const next = latest.current.find(b => saved.current.get(b.id) !== JSON.stringify({ name: b.name, widgets: b.widgets }));
+          const next = latest.current.find(b => b.role !== 'viewer' && saved.current.get(b.id) !== content(b));
           if (!next) break;
-          const content = { name: next.name, widgets: next.widgets };
-          const result = await api<Board>(`/dashboards/${next.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...content, revision: revisions.current.get(next.id) ?? null }) });
-          revisions.current.set(next.id, result.revision!); saved.current.set(next.id, JSON.stringify(content));
+          const snapshot = { name: next.name, widgets: next.widgets };
+          const result = await api<Board>(`/dashboards/${encodeURIComponent(next.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...snapshot, revision: revisions.current.get(next.id) ?? null }) });
+          if (!alive.current) return;
+          revisions.current.set(next.id, result.revision!);
+          saved.current.set(next.id, JSON.stringify(snapshot));
+          // Keep edits made during the request; only merge server-owned metadata.
+          // Metadata is excluded from content(), so this never triggers a save loop.
+          setBoards(current => {
+            const updated = current.map(b => b.id === next.id ? { ...b, revision: result.revision, role: result.role, visibility: result.visibility } : b);
+            latest.current = updated;
+            return updated;
+          });
+          failures.current = 0;
         }
-        setSyncState('서버 저장 완료');
+        setSyncState('서버 저장 완료'); setSyncError('');
       } catch (error) {
-        paused.current = true; setSyncState('저장 중단');
-        setSyncError(`${error instanceof Error ? error.message : '서버 저장 실패'} 현재 편집 내용은 화면에 남아 있습니다. 대시보드를 JSON으로 내보낸 후 새로고침해 서버 버전을 확인하세요.`);
+        if (!alive.current) return;
+        const code = status(error);
+        const transient = code === 0 || code === 408 || code === 429 || code >= 500;
+        failures.current += 1;
+        if (transient && failures.current <= 3) {
+          setSyncState('연결 복구 후 재시도');
+          setSyncError(`${message(error)} 자동 재시도 중 (${failures.current}/3). 현재 편집 내용은 유지됩니다.`);
+          setRetryVersion(n => n + 1);
+        } else {
+          paused.current = true; setSyncState('저장 중단');
+          setSyncError(`${message(error)} 현재 초안은 유지됩니다. 저장 재시도 또는 서버 버전 불러오기를 선택하세요. 서버 버전을 불러오면 미저장 변경은 별도 복구 초안으로 보존합니다.`);
+        }
       } finally { saving.current = false; }
-    }, 400);
+    }, delay);
     return () => clearTimeout(timer);
-  }, [boards, mode]);
-  return { boards, setBoards, mode, syncError, syncState };
+  }, [boards, mode, retryVersion]);
+  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards };
 }

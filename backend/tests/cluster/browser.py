@@ -7,6 +7,7 @@ TOKEN=os.environ['PRISM_TEST_TOKEN']
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     context=browser.new_context(viewport={'width':1600,'height':1100},accept_downloads=True)
+    context.grant_permissions(['clipboard-read','clipboard-write'],origin=BASE)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+TOKEN}))
     page=context.new_page();page.set_default_timeout(30000);errors=[]
     page.on('pageerror',lambda error:errors.append(str(error)))
@@ -32,9 +33,52 @@ with sync_playwright() as p:
     page.locator('nav').get_by_role('button',name='대시보드').click()
     expect(page.get_by_label('대시보드 이름',exact=True)).to_have_value('팀 공유 분석 대시보드')
     expect(page.locator('.dashboard-widget canvas')).to_have_count(2)
+    # Statistics become durable dashboard widgets, then restore without recomputation.
+    page.locator('nav').get_by_role('button',name='통계 분석',exact=True).click()
+    page.get_by_role('button',name='분석 실행',exact=True).click()
+    expect(page.locator('.analysis-results .badge')).to_have_text('완료')
+    expect(page.get_by_label('저장된 분석 실행').locator('option')).to_have_count(2)
+    run_id=page.get_by_label('저장된 분석 실행').locator('option').nth(1).get_attribute('value')
+    assert run_id
+    page.get_by_label('대시보드 결과 종류').select_option('summary')
+    with page.expect_response(lambda response: '/api/dashboards/' in response.url and response.request.method=='PUT') as save:
+        page.get_by_role('button',name='대시보드에 추가',exact=True).click()
+    assert save.value.status==200
+    page.locator('nav').get_by_role('button',name='대시보드').click()
+    expect(page.locator('.dashboard-widget')).to_have_count(3)
+    expect(page.locator('.dashboard-widget').nth(2)).to_contain_text('기술 통계 · 요약')
+    expect(page.locator('.dashboard-widget').nth(2)).to_contain_text('분석 스냅샷')
+    expect(page.locator('.dashboard-widget').nth(2).locator('table')).to_have_count(1)
+    original_url=page.url
+    page.reload(wait_until='networkidle')
+    expect(page.locator('.dashboard-widget')).to_have_count(3)
+    expect(page.locator('.dashboard-widget').nth(2)).to_contain_text('240행 사용')
+    page.locator('nav').get_by_role('button',name='통계 분석',exact=True).click()
+    expect(page.get_by_label('저장된 분석 실행').locator('option')).to_have_count(2)
+    with page.expect_response(lambda response: response.url.endswith('/api/analysis-runs/'+run_id)) as restored:
+        page.get_by_label('저장된 분석 실행').select_option(run_id)
+    assert restored.value.status==200
+    expect(page.locator('.analysis-results .badge')).to_have_text('완료')
+    expect(page.get_by_label('분석 결과 테이블')).to_have_value('0')
+    page.locator('nav').get_by_role('button',name='대시보드').click()
+    # Newly saved boards expose owner sharing controls and an authenticated URL.
+    with page.expect_response(lambda response: '/api/dashboards/' in response.url and response.request.method=='PUT') as created:
+        page.locator('.board-toolbar').get_by_role('button',name='새 대시보드',exact=True).click()
+    assert created.value.status==200
+    expect(page.get_by_role('button',name='공유 설정',exact=True)).to_be_visible()
+    page.get_by_role('button',name='공유 설정',exact=True).click()
+    sharing=page.get_by_role('region',name='대시보드 공유 설정',exact=True)
+    expect(sharing.get_by_role('combobox',name='공유 범위',exact=True)).to_have_value('restricted')
+    share_url=sharing.get_by_role('textbox',name='로그인이 필요한 보드 주소',exact=True).input_value()
+    assert share_url.startswith(BASE+'/?board=')
+    sharing.get_by_role('button',name='주소 복사',exact=True).click()
+    expect(sharing.get_by_role('button',name='주소 복사 완료',exact=True)).to_be_visible()
+    sharing.get_by_role('button',name='닫기',exact=True).click()
+    page.goto(original_url,wait_until='networkidle')
+    expect(page.locator('.dashboard-widget')).to_have_count(3)
     # Another user edits the same revision; the browser must preserve its draft.
     headers={'Authorization':'Bearer '+TOKEN}
-    board=page.request.get(BASE+'/api/dashboards',headers=headers).json()[0]
+    board=next(board for board in page.request.get(BASE+'/api/dashboards',headers=headers).json() if board['name']=='팀 공유 분석 대시보드')
     response=page.request.put(BASE+'/api/dashboards/'+board['id'],headers=headers,data={**board,'name':'다른 사용자의 변경'})
     assert response.status==200
     page.get_by_label('대시보드 이름',exact=True).fill('충돌 후 보존되는 내 편집')
@@ -53,5 +97,5 @@ with sync_playwright() as p:
     expect(page.locator('.modeler-preview .badge')).to_contain_text('생성 완료')
     expect(page.locator('.modeler-preview')).to_contain_text('2행')
     assert not errors,errors
-    print('Cluster browser: async charts, crossfilter, shared save/reload, stale revision draft and export passed.')
+    print('Cluster browser: async charts, crossfilter, analysis run/widget restore, owner sharing URL, stale revision draft and export passed.')
     browser.close()
