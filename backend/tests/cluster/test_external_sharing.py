@@ -41,11 +41,13 @@ def test_external_widget_scope_filters_polling_and_revocation(cluster):
         dataset_id = uploaded['result']['dataset_id']
         analysis = wait(owner, owner.post(f'/api/datasets/{dataset_id}/analysis', json={'method': 'descriptive', 'features': ['value', 'second']}))
         run_id = analysis['id']
-        board_id, chart_id, analysis_id = uuid4().hex, uuid4().hex, uuid4().hex
+        board_id, chart_id, analysis_id, table_id = uuid4().hex, uuid4().hex, uuid4().hex, uuid4().hex
         path = '/api/dashboards/' + board_id
         widgets = [
             {'id': chart_id, 'datasetId': dataset_id, 'wide': False, 'config': {'kind': 'bar', 'x': 'category', 'y': 'value', 'title': 'Allowed chart', 'filter_column': 'category', 'filter_op': 'eq', 'filter_value': 'A'}},
             {'id': analysis_id, 'kind': 'analysis', 'datasetId': dataset_id, 'runId': run_id, 'view': 'table', 'tableIndex': 0, 'wide': True, 'config': {'kind': 'bar', 'title': 'Selected statistics', 'x': 'value', 'y': 'second'}},
+            {'id': table_id, 'kind': 'table', 'datasetId': dataset_id, 'tableColumns': ['category', 'value'], 'config': {'title':'Selected rows'}, 'placed': True},
+            {'id': uuid4().hex, 'kind': 'text', 'content': 'Draft note', 'placed': False},
         ]
         created = owner.put(path, json={'name': 'External view', 'widgets': widgets})
         assert created.status_code == 200, created.text
@@ -60,11 +62,12 @@ def test_external_widget_scope_filters_polling_and_revocation(cluster):
         assert shared.status_code == 200, shared.text
         board = shared.json()
         assert board['role'] == 'viewer' and board['shared'] is True
-        assert board['id'] == grant['id'] and len(board['widgets']) == 2
+        assert board['id'] == grant['id'] and len(board['widgets']) == 3
         serialized = json.dumps(board)
         assert dataset_id not in serialized and run_id not in serialized and source_workspace not in serialized
         assert 's1' not in serialized and 'runId' not in serialized
-        assert board['widgets'][0]['datasetId'] == board['widgets'][1]['datasetId']
+        assert board['widgets'][0]['datasetId'] == board['widgets'][1]['datasetId'] == board['widgets'][2]['datasetId']
+        assert 'Draft note' not in serialized
         assert guest.get('/api/shared-dashboards').json() == [board]
         for raw_path in (f'/api/datasets/{dataset_id}', f'/api/datasets/{dataset_id}/export', f'/api/jobs/{run_id}', f'/api/analysis-runs/{run_id}'):
             assert guest.get(raw_path).status_code == 404, raw_path
@@ -79,6 +82,13 @@ def test_external_widget_scope_filters_polling_and_revocation(cluster):
         # A recipient filter may narrow, but never remove the saved source filter.
         filtered = wait(guest, guest.post(chart_path, json={'cross_filters': [{'column': 'category', 'operator': 'in', 'values': ['B']}]}), shared=True)
         assert filtered['result']['value']['empty'] is True
+        table_path = share_path + '/widgets/' + table_id + '/table'
+        assert guest.post(table_path, json={'columns':['secret']}).status_code == 422
+        assert guest.post(table_path, json={'filters':[{'column':'secret','operator':'in','values':['s1']}]}).status_code == 422
+        table_result = wait(guest, guest.post(table_path, json={'filters':[{'column':'category','operator':'in','values':['A']}],'limit':20}), shared=True)['result']['value']
+        assert table_result['columns'] == ['category', 'value']
+        assert table_result['total_rows'] == 2 and len(table_result['rows']) == 2
+        assert all(set(row) == {'category', 'value'} for row in table_result['rows'])
         selected = guest.get(share_path + '/widgets/' + analysis_id + '/analysis')
         assert selected.status_code == 200, selected.text
         result = selected.json()['result']

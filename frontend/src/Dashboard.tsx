@@ -4,13 +4,15 @@ import ReactMarkdown from 'react-markdown';
 import './canvas.css';
 import { CanvasBoard } from './CanvasBoard';
 import { Builder } from './Builder';
+import { TableDialog, TableWidget } from './DashboardTable';
+import { ObjectShelf } from './ObjectShelf';
 import { api, number, post } from './api';
 import { chartOption, ChartView } from './ChartView';
 import { AnalysisWidget } from './AnalysisWidget';
 import { Sharing } from './Sharing';
 import { Empty, Loading } from './components';
 import { initialChart, uuid } from './types';
-import type { Board, ChartConfig, ChartResult, ChartSelection, CrossFilter, Dataset, Widget } from './types';
+import type { Board, ChartConfig, ChartResult, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } from './types';
 
 type ActiveSelection = { widgetId: string; datasetId: string; signature: string; selection: ChartSelection };
 const sameSelection = (a: ChartSelection, b: ChartSelection) => JSON.stringify(a.conditions) === JSON.stringify(b.conditions);
@@ -77,18 +79,20 @@ function ContentDialog({ widget, save, close }: { widget: Widget; save: (content
   return <div className="canvas-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div className="canvas-dialog content-dialog" role="dialog" aria-modal="true" aria-label="캔버스 객체 편집"><div className="canvas-dialog-heading"><h2>{widget.kind === 'background' ? '배경 이미지' : widget.kind === 'markdown' ? 'Markdown 편집' : widget.kind === 'image' ? '이미지 편집' : '텍스트 편집'}</h2><button className="icon-button" onClick={close} aria-label="닫기"><X size={18} /></button></div>{image ? <><label className="field"><span>HTTPS 이미지 주소</span><input value={content.startsWith('data:') ? '' : content} onChange={event => setContent(event.target.value)} placeholder="https://example.org/image.png" /></label><label className="field"><span>이미지 파일 · 최대 512 KiB</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => void choose(event.target.files?.[0])} /></label>{content && <img className="content-image-preview" src={content} alt="이미지 미리보기" />}</> : <label className="field"><span>{widget.kind === 'markdown' ? 'Markdown' : '텍스트'}</span><textarea rows={12} value={content} maxLength={20000} onChange={event => setContent(event.target.value)} placeholder={widget.kind === 'markdown' ? '# 제목\n내용을 입력하세요.' : '설명을 입력하세요.'} /></label>}{error && <p role="alert" className="modeler-error">{error}</p>}<div className="button-row"><button className="button" onClick={close}>취소</button><button className="button primary" disabled={image && !content} onClick={() => save(content)}>저장</button></div></div></div>;
 }
 
-export function Dashboard({ board, update, add, create, shared = false }: { shared?: boolean; board: Board; update: (board: Board) => void; add: () => void; create: () => void }) {
+export function Dashboard({ board, datasets, update, add, create, shared = false }: { shared?: boolean; board: Board; datasets: DatasetInfo[]; update: (board: Board) => void; add: () => void; create: () => void }) {
   const editable = board.role !== 'viewer';
   const [linking, setLinking] = useState(true);
   const [editing, setEditing] = useState<Widget | null>(null);
-  useEffect(() => { setEditing(null); }, [board.id]);
+  const [addingTable, setAddingTable] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
+  useEffect(() => { setEditing(null); setAddingTable(false); }, [board.id]);
   const [state, setState] = useState<{ boardId: string; selections: ActiveSelection[] }>({ boardId: board.id, selections: [] });
   useEffect(() => { setState({ boardId: board.id, selections: [] }); }, [board.id]);
-  const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => board.widgets.some(widget => widget.id === item.widgetId && widget.datasetId === item.datasetId && JSON.stringify(widget.config) === item.signature)), [board, linking, state]);
+  const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && widget.datasetId === item.datasetId && JSON.stringify(widget.config) === item.signature)), [board, linking, state]);
   const clear = () => setState({ boardId: board.id, selections: [] });
   function select(widget: Widget, selection: ChartSelection | null, toggle = true) {
     setState(previous => {
-      const selections = previous.boardId === board.id ? previous.selections.filter(item => board.widgets.some(widget => widget.id === item.widgetId && JSON.stringify(widget.config) === item.signature)) : [];
+      const selections = previous.boardId === board.id ? previous.selections.filter(item => board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && JSON.stringify(widget.config) === item.signature)) : [];
       const existing = selections.find(item => item.widgetId === widget.id);
       const remaining = selections.filter(item => item.widgetId !== widget.id);
       const deselect = selection === null || (toggle && existing && sameSelection(existing.selection, selection));
@@ -96,26 +100,44 @@ export function Dashboard({ board, update, add, create, shared = false }: { shar
     });
   }
   const changeWidget = (id: string, fn: (widget: Widget) => Widget) => update({ ...board, widgets: board.widgets.map(widget => widget.id === id ? fn(widget) : widget) });
+  const placed = board.widgets.filter(widget => widget.placed !== false);
+  const unplaced = board.widgets.filter(widget => widget.placed === false);
+  function place(id: string, x?: number, y?: number) {
+    const target = board.widgets.find(widget => widget.id === id);
+    if (!target) return;
+    const previous = target.layout;
+    const count = placed.length;
+    const layout = { x: Math.round(x ?? 40 + count * 24), y: Math.round(y ?? 40 + count * 24), w: previous?.w ?? (target.kind === 'background' ? 1320 : target.kind === 'table' ? 760 : target.wide ? 1200 : target.kind === 'image' ? 440 : 640), h: previous?.h ?? (target.kind === 'background' ? 900 : target.kind === 'table' ? 430 : 410), z: target.placed === false ? target.kind === 'background' ? -1 : Math.max(0, ...placed.map(item => item.layout?.z ?? board.widgets.indexOf(item) + 1)) + 1 : previous?.z ?? board.widgets.indexOf(target) + 1 };
+    changeWidget(id, widget => ({ ...widget, placed: true, layout }));
+    setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }));
+  }
+  function saveTable(datasetId: string, title: string, columns: string[], current?: Widget) {
+    if (current) changeWidget(current.id, widget => ({ ...widget, datasetId, config: { ...widget.config, title }, tableColumns: columns }));
+    else update({ ...board, widgets: [...board.widgets, { id: uuid(), kind: 'table', datasetId, config: { ...initialChart, title }, tableColumns: columns, wide: false, placed: false }] });
+    setEditing(null); setAddingTable(false);
+  }
   function addContent(kind: 'text' | 'markdown' | 'image' | 'background') {
     if (!editable) return;
     if (kind === 'background') { const current = board.widgets.find(item => item.kind === 'background'); if (current) { setEditing(current); return; } }
     const index = board.widgets.length;
-    const item: Widget = { id: uuid(), kind, datasetId: '', config: { ...initialChart, title: kind }, wide: false, content: kind === 'text' ? '새 텍스트' : kind === 'markdown' ? '# 새 Markdown' : '',
+    const item: Widget = { id: uuid(), kind, datasetId: '', config: { ...initialChart, title: kind }, wide: false, placed: false, content: kind === 'text' ? '새 텍스트' : kind === 'markdown' ? '# 새 Markdown' : '',
       layout: { x: kind === 'background' ? 0 : 40 + (index % 2) * 660, y: kind === 'background' ? 0 : 40 + Math.floor(index / 2) * 430,
         w: kind === 'background' ? 1320 : kind === 'image' ? 440 : 400, h: kind === 'background' ? 900 : 260, z: kind === 'background' ? -1 : index + 1 } };
     update({ ...board, widgets: [...board.widgets, item] }); setEditing(item);
   }
   return <>
-    <div className="board-toolbar"><label className="board-name"><LayoutDashboard size={19} /><input aria-label="대시보드 이름" readOnly={!editable} value={board.name} maxLength={80} onChange={event => update({ ...board, name: event.target.value })} /></label><div className="button-row">{shared && board.role === 'owner' && <Sharing boardId={board.id} />}<span className="muted">{shared ? '서버에 자동 저장' : '브라우저에 자동 저장'} · {board.widgets.length}개 객체</span><button className={`button ${linking ? 'link-enabled' : ''}`} aria-pressed={linking} onClick={() => { clear(); setLinking(!linking); }}><Link2 size={15} />차트 연동 {linking ? 'ON' : 'OFF'}</button><button className="button" onClick={create}><Plus size={15} />새 대시보드</button><button className="button primary" disabled={!editable} onClick={add}><Plus size={15} />차트 만들기</button></div></div>
-    {editable && <div className="canvas-addbar"><span>캔버스 객체</span><button className="button" onClick={() => addContent('text')}>텍스트</button><button className="button" onClick={() => addContent('markdown')}>Markdown</button><button className="button" onClick={() => addContent('image')}>이미지</button><button className="button" onClick={() => addContent('background')}>배경 이미지</button><small>드래그로 이동 · 모서리에서 크기 조절 · 근처 객체에 맞춤</small></div>}
+    <div className="board-toolbar"><label className="board-name"><LayoutDashboard size={19} /><input aria-label="대시보드 이름" readOnly={!editable} value={board.name} maxLength={80} onChange={event => update({ ...board, name: event.target.value })} /></label><div className="button-row">{shared && board.role === 'owner' && <Sharing boardId={board.id} />}<span className="muted">{shared ? '서버에 자동 저장' : '브라우저에 자동 저장'} · {placed.length}개 배치 · {unplaced.length}개 미배치</span><button className={`button ${linking ? 'link-enabled' : ''}`} aria-pressed={linking} onClick={() => { clear(); setLinking(!linking); }}><Link2 size={15} />객체 연동 {linking ? 'ON' : 'OFF'}</button><button className="button" onClick={create}><Plus size={15} />새 대시보드</button><button className="button primary" disabled={!editable} onClick={add}><Plus size={15} />차트 만들기</button></div></div>
+    {editable && <div className="canvas-addbar"><span>캔버스 객체</span><button className="button" disabled={!datasets.length} onClick={() => setAddingTable(true)}>테이블</button><button className="button" onClick={() => addContent('text')}>텍스트</button><button className="button" onClick={() => addContent('markdown')}>Markdown</button><button className="button" onClick={() => addContent('image')}>이미지</button><button className="button" onClick={() => addContent('background')}>배경 이미지</button><small>드래그로 이동 · 모서리에서 크기 조절 · 근처 객체에 맞춤</small></div>}
+    <ObjectShelf widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} />
     <div id="dashboard-export" className="dashboard-export"><div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {new Date().toLocaleDateString('ko-KR')}</p></div>
-      {board.widgets.length > 0 && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label="대시보드 연동 필터"><div className="link-description"><Link2 size={16} /><span>{linking ? '항목을 클릭하면 같은 데이터셋의 다른 차트가 함께 바뀝니다.' : '차트 연동이 꺼져 있습니다.'}</span>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />전체 초기화</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : linking && <p className="link-hint">같은 항목을 다시 클릭하면 해제 · 여러 차트의 조건은 AND로 결합 · 산점도는 <Scan size={12} /> 버튼으로 범위 선택</p>}</section>}
-      {board.widgets.length === 0 && <p className="canvas-empty-hint">차트 또는 캔버스 객체를 추가해 시작하세요.</p>}
-      <CanvasBoard board={board} update={update} editable={editable} renderWidget={widget => ['text', 'markdown', 'image', 'background'].includes(widget.kind || '') ? <div className={`canvas-content-widget ${widget.kind}`}>
+      {placed.length > 0 && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label="대시보드 연동 필터"><div className="link-description"><Link2 size={16} /><span>{linking ? '항목을 클릭하면 같은 데이터셋의 차트와 테이블이 함께 바뀝니다.' : '차트 연동이 꺼져 있습니다.'}</span>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />전체 초기화</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : linking && <p className="link-hint">같은 항목을 다시 클릭하면 해제 · 여러 차트의 조건은 AND로 결합 · 산점도는 <Scan size={12} /> 버튼으로 범위 선택</p>}</section>}
+      {placed.length === 0 && <p className="canvas-empty-hint">미배치 객체를 캔버스로 끌거나 배치 버튼을 눌러 시작하세요.</p>}
+      <CanvasBoard board={board} update={update} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} focusRequest={focusRequest} renderWidget={widget => ['text', 'markdown', 'image', 'background'].includes(widget.kind || '') ? <div className={`canvas-content-widget ${widget.kind}`}>
         {widget.kind === 'text' ? <p>{widget.content}</p> : widget.kind === 'markdown' ? <ReactMarkdown>{widget.content || ''}</ReactMarkdown> : widget.content ? <img src={widget.content} alt={widget.kind === 'background' ? '대시보드 배경' : '대시보드 이미지'} /> : <span>이미지를 설정해 주세요.</span>}
         {editable && <div className="canvas-content-actions" data-export-ignore="true"><button className="icon-button" onClick={() => setEditing(widget)} aria-label="객체 편집"><Pencil size={14} /></button><button className="icon-button danger" onClick={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} aria-label="객체 삭제"><Trash2 size={14} /></button></div>}
-      </div> : <WidgetCard editable={editable} widget={widget} linking={linking} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />} />
+      </div> : widget.kind === 'table' ? <TableWidget widget={widget} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} linking={linking} editable={editable} onSelect={selection => select(widget, selection, false)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} /> : <WidgetCard editable={editable} widget={widget} linking={linking} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />} />
     </div>
-    {editing && (editing.kind === undefined || editing.kind === 'chart' ? <ChartDialog key={editing.id} widget={editing} board={board} close={() => setEditing(null)} save={config => { changeWidget(editing.id, item => ({ ...item, config })); setEditing(null); }} /> : <ContentDialog key={editing.id} widget={editing} close={() => setEditing(null)} save={content => { if (['image','background'].includes(editing.kind || '') && !/^https:\/\/[^\s]+$/.test(content) && !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(content)) return; changeWidget(editing.id, item => ({ ...item, content })); setEditing(null); }} />)}
+    {addingTable && <TableDialog datasets={datasets} close={() => setAddingTable(false)} save={(datasetId, title, columns) => saveTable(datasetId, title, columns)} />}
+    {editing && (editing.kind === 'table' ? <TableDialog key={editing.id} datasets={datasets} widget={editing} close={() => setEditing(null)} save={(datasetId, title, columns) => saveTable(datasetId, title, columns, editing)} /> : editing.kind === undefined || editing.kind === 'chart' ? <ChartDialog key={editing.id} widget={editing} board={board} close={() => setEditing(null)} save={config => { changeWidget(editing.id, item => ({ ...item, config })); setEditing(null); }} /> : <ContentDialog key={editing.id} widget={editing} close={() => setEditing(null)} save={content => { if (['image','background'].includes(editing.kind || '') && !/^https:\/\/[^\s]+$/.test(content) && !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(content)) return; changeWidget(editing.id, item => ({ ...item, content })); setEditing(null); }} />)}
   </>;
 }

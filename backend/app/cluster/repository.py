@@ -187,7 +187,7 @@ def dashboards():
 def save_dashboard(identifier,name,widgets,revision=None):
     # References are validated under the caller's workspace, including on another API pod.
     for widget in widgets:
-        if widget.get('kind', 'chart') in {'chart', 'analysis'}: dataset_row(widget['datasetId'])
+        if widget.get('kind', 'chart') in {'chart', 'analysis', 'table'}: dataset_row(widget['datasetId'])
     from . import sharing
     with db.connection() as conn:
         if revision is not None: sharing.require(conn,identifier,'edit',lock=True)

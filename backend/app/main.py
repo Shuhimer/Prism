@@ -270,9 +270,19 @@ def put_dashboard(identifier: str, body: BoardBody):
     if len(json.dumps(body.widgets, ensure_ascii=False)) > 4*1024*1024:
         raise HTTPException(413, '대시보드 저장 크기 4 MiB를 초과했습니다.')
     for widget in body.widgets:
+        if 'placed' in widget and type(widget['placed']) is not bool: raise HTTPException(422, '객체 배치 상태를 확인해 주세요.')
         validate_canvas_layout(widget)
         if validate_canvas_widget(widget): continue
         if not isinstance(widget.get('datasetId'),str) or not isinstance(widget.get('id'),str): raise HTTPException(422,'차트의 데이터셋과 ID를 확인해 주세요.')
+        if widget.get('kind') == 'table':
+            columns = widget.get('tableColumns')
+            if not isinstance(columns, list) or not 1 <= len(columns) <= 12 or any(not isinstance(name, str) or not name for name in columns) or len(set(columns)) != len(columns):
+                raise HTTPException(422, '표에 표시할 열을 1~12개 선택해 주세요.')
+            available = {column['name'] for column in storage.get(widget['datasetId'])['columns']}
+            if any(name not in available for name in columns): raise HTTPException(422, '표시할 열이 데이터셋에 없습니다.')
+            title = widget.get('config', {}).get('title') if isinstance(widget.get('config'), dict) else None
+            if not isinstance(title, str) or not 1 <= len(title) <= 120: raise HTTPException(422, '표 제목을 확인해 주세요.')
+            continue
         if widget.get('kind') == 'analysis':
             if not isinstance(widget.get('runId'), str) or not widget['runId']:
                 raise HTTPException(422, '저장된 분석 실행을 선택해 주세요.')

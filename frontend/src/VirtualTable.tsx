@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { number } from './api';
 import type { Cell } from './types';
 import { axisWindow, itemPosition } from './virtualGrid';
@@ -17,11 +17,13 @@ export type TableProps = {
   onViewportChange?: (viewport: TableViewport) => void;
   label?: string;
   loading?: boolean;
+  onCellClick?: (column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) => void;
+  selectedCells?: { column: string; values: (string | null)[] };
 };
 const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ columns, rows, totalRows = rows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = '데이터 표', loading = false }: TableProps) {
+export function VirtualTable({ columns, rows, totalRows = rows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = '데이터 표', loading = false, onCellClick, selectedCells }: TableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const anchor = useRef<{ physical: number; logical: number } | null>(null);
@@ -96,7 +98,9 @@ export function VirtualTable({ columns, rows, totalRows = rows.length, totalColu
               const column = columns[columnIndex - columnOffset];
               const value = row && column !== undefined ? row[column] : undefined;
               const pending = !row || column === undefined || !Object.hasOwn(row, column);
-              return <td key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} title={pending ? '불러오는 중' : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
+              const selectable = !!onCellClick && !pending && column !== undefined;
+              const chosen = selectable && selectedCells?.column === column && selectedCells.values.some(item => item === (value === null ? null : String(value)));
+              return <td key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={selectable ? 0 : undefined} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? '불러오는 중' : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
             })}
           </tr>;
         })}

@@ -13,7 +13,7 @@ from . import db, repository
 from .context import identity, scope
 from .sharing import cluster_only
 from ..charts import ChartConfig
-from ..query_models import CrossFilter
+from ..query_models import CrossFilter, TableQuery
 
 router = APIRouter(prefix='/api/shared-dashboards', tags=['shared-dashboard-views'])
 
@@ -32,7 +32,7 @@ def access(conn, grant_id, lock=False):
 
 def widget_from(board, widget_id, kind=None):
     widget = next((w for w in board['widgets'] if w.get('id') == widget_id), None)
-    if not widget or (kind is not None and widget.get('kind', 'chart') != kind):
+    if not widget or widget.get('placed') is False or (kind is not None and widget.get('kind', 'chart') != kind):
         raise HTTPException(404, '공유 위젯이 없습니다.')
     return widget
 
@@ -40,10 +40,18 @@ def widget_from(board, widget_id, kind=None):
 def sanitized(board):
     widgets = []
     for original in board['widgets']:
+        if original.get('placed') is False:
+            continue
         # Only fields required for rendering; never copy arbitrary widget JSON.
         widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide', 'layout') if key in original}
         if original.get('kind') in {'text', 'markdown', 'image', 'background'}:
             widget['content'] = original['content']
+            widgets.append(widget)
+            continue
+        if original.get('kind') == 'table':
+            widget['config'] = {'title': original['config']['title']}
+            widget['tableColumns'] = copy.deepcopy(original['tableColumns'])
+            widget['datasetId'] = hashlib.sha256((board['grant_id'] + ':' + original['datasetId']).encode()).hexdigest()
             widgets.append(widget)
             continue
         config = ChartConfig(**original.get('config', {})).model_dump()
@@ -86,10 +94,21 @@ class ChartBody(BaseModel):
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
+class TableBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=100, ge=1, le=1000)
+
+
 
 def selectable_columns(widgets, dataset_id):
     permitted = {}
     for sibling in widgets:
+        if sibling.get('placed') is False: continue
+        if sibling.get('kind') == 'table' and sibling.get('datasetId') == dataset_id:
+            for column in sibling.get('tableColumns', []): permitted.setdefault(column, set()).add('in')
+            continue
         if sibling.get('kind', 'chart') != 'chart' or sibling.get('datasetId') != dataset_id:
             continue
         config = sibling.get('config', {})
@@ -142,12 +161,31 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         return JSONResponse(scoped_job(job, grant_id), status_code=202)
 
 
+@router.post('/{grant_id}/widgets/{widget_id}/table')
+def table(grant_id: str, widget_id: str, body: TableBody):
+    cluster_only()
+    with db.connection() as conn:
+        board = access(conn, grant_id, lock=True)
+        widget = widget_from(board, widget_id, 'table')
+        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
+            raise HTTPException(422, '공유 대시보드에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
+        spec = TableQuery(columns=widget['tableColumns'], filters=body.filters, offset=body.offset, limit=body.limit)
+        with scope(board['owner_subject'], board['workspace']):
+            job = repository.submit('query', {'identifier': widget['datasetId'], 'spec': spec.model_dump(),
+                'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
+        conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))
+        return JSONResponse(scoped_job(job, grant_id), status_code=202)
+
+
 def authorized_job(conn, grant_id, job_id):
     board = access(conn, grant_id, lock=True)
     link = conn.execute('SELECT widget_id,revision FROM prism_shared_jobs WHERE grant_id=%s AND job_id=%s', (grant_id, job_id)).fetchone()
     if not link or link['revision'] != board['revision']:
         raise HTTPException(404, '공유 차트가 변경되었습니다. 대시보드를 다시 열어 주세요.')
-    widget_from(board, link['widget_id'], 'chart')
+    widget = widget_from(board, link['widget_id'])
+    if widget.get('kind', 'chart') not in {'chart', 'table'}:
+        raise HTTPException(404, '공유 조회 위젯이 없습니다.')
     return board
 
 
