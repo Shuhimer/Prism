@@ -41,7 +41,11 @@ def sanitized(board):
     widgets = []
     for original in board['widgets']:
         # Only fields required for rendering; never copy arbitrary widget JSON.
-        widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide') if key in original}
+        widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide', 'layout') if key in original}
+        if original.get('kind') in {'text', 'markdown', 'image', 'background'}:
+            widget['content'] = original['content']
+            widgets.append(widget)
+            continue
         config = ChartConfig(**original.get('config', {})).model_dump()
         # The recipient may see presentation/axes but server-owned filters stay on
         # the server. This also prevents an implementation detail from looking editable.
