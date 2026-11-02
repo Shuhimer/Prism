@@ -22,3 +22,18 @@ export type AnalysisRunInfo = { id: string; created_at: string; dataset_id: stri
 export type AnalysisResult = { model_id?: string; output_dataset_id?: string; source_snapshot_dataset_id?: string; dataset_id?: string; provenance?: { schema_version: number; definition_sha256: string; seed: number; versions: Record<string, string>; snapshot: boolean }; parameters: AnalysisConfig; method: AnalysisMethod; source_rows: number; used_rows: number; dropped_rows: number; tables: ResultTable[]; metrics: { label: string; value: number | null }[]; plot: ChartResult | null; notes: string[] };
 export const initialChart: ChartConfig = { kind: 'bar', title: '카테고리별 매출', x: '', y: '', group: '', size: '', aggregation: 'sum', bins: 15, color: '#6c5ce7', filter_column: '', filter_op: 'contains', filter_value: '' };
 export type Job = { poll_url?: string; cancel_url?: string; id: string; kind: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; created_at: string; updated_at: string; result: { dataset_id?: string; analysis?: AnalysisResult; value?: unknown; download_url?: string; filename?: string } | null; error: string | null };
+
+
+/** Secure UUID v4, including HTTP contexts that omit Crypto.randomUUID. */
+export function uuid(): string {
+  const secure = globalThis.crypto;
+  if (typeof secure?.randomUUID === 'function') return secure.randomUUID();
+  if (typeof secure?.getRandomValues !== 'function') {
+    throw new Error('안전한 ID를 생성할 수 없습니다. 암호학적 난수를 지원하는 브라우저를 사용해 주세요.');
+  }
+  const bytes = secure.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}

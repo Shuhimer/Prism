@@ -233,3 +233,26 @@ cluster API와 모든 worker에 동일한 **`PRISM_MODEL_SIGNING_KEY`(32바이�
 
 
 초기 예제 호환 `/api/analyze`는 여전히 5MiB·50,000행의 빠른 분석 경로이며, 열 수 단독 제한 대신 파싱 후 2,000,000셀·128MiB 예산으로 과도한 압축 입력 확장을 거절합니다. 큰 표는 일반 `/api/datasets` 업로드/import를 사용하세요.
+
+## 라이트·다크 테마
+
+오른쪽 위 해/달 버튼으로 라이트·다크 테마를 전환합니다. 선택은 이 브라우저에 저장되며 새로고침 뒤에도 유지됩니다. 옆의 모니터 버튼은 저장된 선택을 해제하고 운영체제의 테마를 따릅니다. 첫 방문도 시스템 설정을 사용하며 초기 화면이 그려지기 전에 적용합니다. 버튼은 Tab으로 이동하고 Enter/Space로 사용할 수 있습니다.
+
+텍스트·보조글자·입력 경계·포커스·상태·표·모달과 차트 축/범례/tooltip을 함께 변경합니다. 사용자가 지정한 차트 데이터 색은 유지하며 PNG/SVG와 대시보드 PNG 배경은 현재 테마를 따릅니다. 핵심 semantic token 조합은 일반 텍스트4.5:1·UI 경계/포커스3:1 이상의 대비를 자동 검사합니다. 임의의 사용자 데이터 색 전체에 대한 접근성 인증을 의미하지는 않습니다.
+
+UUID 생성은 `crypto.randomUUID()`를 우선 사용하고, 해당 API가 없는 HTTP 환경에서는 `crypto.getRandomValues()`로 UUID v4를 생성합니다. 보드·위젯·모델링 필터가 같은 helper를 사용하며 `Math.random()`으로 대체하지 않습니다. 보안 난수 API 자체를 제공하지 않는 브라우저는 명시적으로 오류를 반환합니다.
+
+## 큰 산점도·버블의 WebGL 렌더링
+
+산점도·버블 차트의 **차트 렌더러**에서 자동/WebGL/Canvas를 선택할 수 있습니다. 자동은1,000점 이상에서 WebGL을 검토하고, SwiftShader·llvmpipe 등 소프트웨어 구현으로 확인되면 Canvas를 사용합니다. 명시 WebGL은 작은 산점도에도 적용할 수 있습니다. 다른 차트 유형은 기존 Canvas를 사용합니다. 실제 활성 렌더러를 선택 옆에 표시하며 선호 설정은 브라우저에 저장됩니다.
+
+WebGL은 점을 그리고 ECharts는 축·tooltip·hit-testing을 유지합니다. 선택 강조·범위 브러시 중에는 Canvas로 전환하고 해제 후 다시 선택한 경로를 사용합니다. 지원되지 않거나 컨텍스트를 잃으면 Canvas로 복원합니다. hover 때 전체 GPU buffer를 재생성하지 않고 두 점의 크기만 갱신합니다. PNG/SVG는 원본 옵션을 별도 Canvas/SVG renderer로 그려 모든 표시 대상 점과 현재 테마 배경을 보존합니다. 서버는 여전히 최대5,000점의 결정적 표본을 반환하며 원본 전체를 브라우저로 보내지 않습니다.
+
+[동일 조건 초기 렌더 측정](docs/benchmarks/chart-render.json)은 실제 Chromium **SwiftShader**에서 각각 새chart/context를5회 생성했습니다(900×500,DPR1,animation off; process/shader cache는 남을 수 있음).
+
+| 점 수 | Canvas median / p95 | WebGL median / p95 |
+| --- | --- | --- |
+| 100 | 6.9 / 63.0ms | 19.6 / 29.8ms |
+| 5,000 | 195.9 / 211.5ms | 232.0 / 248.9ms |
+
+이 환경에서는 WebGL 속도 향상을 입증하지 못했으며 자동 모드는 실제 Canvas를 선택했습니다. WebGL 렌더 경로와 정확 동작을 구현·검증한 것이며 물리 GPU의 성능 향상은 미검증입니다. 작은 표본의 p95는5회 중 최댓값이고 사용자 응답 SLA가 아닙니다. 실제 대상 기기에서 비교 후 선택하세요. Chromium/Playwright가 설치된 개발 환경에서는 `node tools/chart_render_benchmark.mjs --report /tmp/prism-chart-render.json`으로 재현할 수 있습니다.

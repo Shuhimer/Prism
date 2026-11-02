@@ -1,3 +1,4 @@
+import { uuid } from './types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, FlaskConical, Info, Play, Sparkles } from 'lucide-react';
 import { api, csvText, download, downloadJSON, number, post, waitJob } from './api';
@@ -37,7 +38,7 @@ export function Analysis({ dataset, mining, onResult, initialMethod, onSave, can
   function saveResult() {
     if (!dataset || !result || !runId) return;
     const methodLabel = methods.find(m => m.method === result.method)?.label || result.method;
-    onSave({ id: crypto.randomUUID(), kind: 'analysis', datasetId: dataset.id, runId, view, tableIndex: +tableIndex, wide: view !== 'summary',
+    onSave({ id: uuid(), kind: 'analysis', datasetId: dataset.id, runId, view, tableIndex: +tableIndex, wide: view !== 'summary',
       config: { kind: result.plot?.kind || 'bar', title: `${methodLabel} · ${view === 'summary' ? '요약' : view === 'plot' ? '그림' : result.tables[+tableIndex]?.title || '테이블'}`, x: result.parameters.features[0], y: result.parameters.features[1], color: '#6c5ce7', group: '', size: '', aggregation: 'sum', bins: 15, filter_column: '', filter_op: 'contains', filter_value: '' } });
   }
   async function cancel() {

@@ -1,9 +1,10 @@
+import { uuid } from './types';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import type { Board } from './types';
 
 const key = 'prism.boards.v1';
-const blank = (): Board[] => [{ id: crypto.randomUUID(), name: '나의 첫 번째 대시보드', widgets: [] }];
+const blank = (): Board[] => [{ id: uuid(), name: '나의 첫 번째 대시보드', widgets: [] }];
 const content = (board: Board) => JSON.stringify({ name: board.name, widgets: board.widgets });
 const message = (error: unknown) => error instanceof Error ? error.message : '서버 저장 실패';
 const status = (error: unknown) => error && typeof error === 'object' && 'status' in error ? Number(error.status) : 0;
@@ -39,7 +40,7 @@ export function useBoards() {
         // A conflict refresh must never silently replace unsaved work. Fork each
         // dirty draft before adopting server revisions; the copies save as new boards.
         const drafts = preserveDrafts ? latest.current.filter(b => b.role !== 'viewer' && saved.current.get(b.id) !== content(b)).map(b => ({
-          ...b, id: crypto.randomUUID(), name: `${b.name.slice(0, 108)} (복구 초안)`, revision: undefined, role: undefined, visibility: undefined,
+          ...b, id: uuid(), name: `${b.name.slice(0, 108)} (복구 초안)`, revision: undefined, role: undefined, visibility: undefined,
         })) : [];
         revisions.current.clear(); saved.current.clear();
         for (const b of remote) {

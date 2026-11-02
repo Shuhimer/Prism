@@ -1,0 +1,46 @@
+/* Semantic colors are measured in tests/themeContrast.test.mjs. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f3f5fa;
+  --surface: #ffffff;
+  --surface-muted: #edf0f7;
+  --text: #22283a;
+  --text-muted: #505a70;
+  --border: #747e93;
+  --focus: #4932a8;
+  --accent: #5639b7;
+  --accent-hover: #41268f;
+  --on-accent: #ffffff;
+  --accent-subtle: #eae3fc;
+  --danger: #a91c38;
+  --danger-subtle: #fce8ed;
+  --success: #126344;
+  --success-subtle: #e2f3e9;
+  --warning: #754800;
+  --warning-subtle: #fff0d3;
+  --overlay: #10182799;
+  --shadow: #17203826;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101622;
+  --surface: #182232;
+  --surface-muted: #222e42;
+  --text: #f0f3fa;
+  --text-muted: #bdc9dd;
+  --border: #899ab5;
+  --focus: #d1c2ff;
+  --accent: #c2afff;
+  --accent-hover: #d3c5ff;
+  --on-accent: #1b1230;
+  --accent-subtle: #33274f;
+  --danger: #ffabc0;
+  --danger-subtle: #43232f;
+  --success: #8de1b9;
+  --success-subtle: #163c30;
+  --warning: #ffd38f;
+  --warning-subtle: #43331e;
+  --overlay: #02050bcc;
+  --shadow: #00000066;
+}

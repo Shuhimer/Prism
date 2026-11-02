@@ -1,13 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent } from 'echarts/components';
+import { GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartConfig, ChartResult, ChartSelection } from './types';
+import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuScatter';
 import { download } from './api';
+import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
-echarts.use([BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, CanvasRenderer, SVGRenderer]);
+echarts.use([BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
 const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf', '#9b79d2'];
 type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[] };
@@ -85,14 +87,23 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
   onRangeSelect?: (bounds: [[number, number], [number, number]] | null) => void;
   selection?: ChartSelection | null; rangeSelection?: boolean;
 }) {
+  const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' ? saved : 'auto'; } catch { return 'auto'; } });
+  const [activeRenderer, setActiveRenderer] = useState<'canvas' | 'webgl'>('canvas');
+  const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
+  const scatter = (Array.isArray(option.series) ? option.series : [option.series]).every(series => series?.type === 'scatter');
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | null>(null);
+  const gpu = useRef<GpuScatter | null>(null);
+  const previousOption = useRef<EChartsOption | null>(null);
+  const interacting = useRef(false);
+  interacting.current = Boolean(selection || rangeSelection);
   const callbacks = useRef({ onReady, onSelect, onRangeSelect });
   callbacks.current = { onReady, onSelect, onRangeSelect };
   useEffect(() => {
     if (!container.current) return;
     const chart = echarts.init(container.current, undefined, { renderer: 'canvas' });
     instance.current = chart;
+    gpu.current = new GpuScatter(chart, container.current, setActiveRenderer);
     callbacks.current.onReady?.(chart);
     chart.on('click', event => {
       const candidate = (event as { data?: { linkedSelection?: ChartSelection } }).data?.linkedSelection;
@@ -106,14 +117,21 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
         callbacks.current.onRangeSelect?.(bounds.map(axis => [...axis].sort((a, b) => a - b)) as [[number, number], [number, number]]);
       }
     });
-    const observer = new ResizeObserver(() => chart.resize());
+    const observer = new ResizeObserver(() => { gpu.current?.invalidate(); chart.resize(); });
     observer.observe(container.current);
-    return () => { observer.disconnect(); callbacks.current.onReady?.(null); chart.dispose(); instance.current = null; };
+    const updateTheme = () => { if (!chart.isDisposed()) { const themed = themedChartOption(originalChartOption(chart), readChartTheme()); chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed); } };
+    const themeObserver = new MutationObserver(updateTheme);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('prism-theme-change', updateTheme);
+    return () => { themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null); gpu.current?.dispose(); gpu.current = null; chart.dispose(); instance.current = null; };
   }, []);
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
-    chart.setOption(option, { notMerge: true });
+    const source = previousOption.current === option ? originalChartOption(chart) : option;
+    previousOption.current = option;
+    const themed = themedChartOption(source, readChartTheme());
+    chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed, { notMerge: true });
     if (onRangeSelect) {
       chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? 'rect' : false, brushMode: 'single' } });
       chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
@@ -124,8 +142,8 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
         if (datum.linkedSelection && selectionMatches(datum.linkedSelection, selection)) chart.dispatchAction({ type: 'highlight', seriesIndex, dataIndex });
       }));
     }
-  }, [option, selection, rangeSelection, !!onRangeSelect]);
-  return <div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} role="img" aria-label={onSelect ? '항목을 클릭하면 다른 차트가 필터링되는 시각화' : '데이터 시각화 차트'} />;
+  }, [option, selection, rangeSelection, !!onRangeSelect, rendererMode]);
+  return <>{scatter && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>차트 렌더러 <select aria-label="차트 렌더러" value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">자동</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? 'WebGL 활성' : 'Canvas 활성'}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} style={{ position: 'relative' }} title="자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다." role="img" aria-label={onSelect ? '항목을 클릭하면 다른 차트가 필터링되는 시각화' : '데이터 시각화 차트'} /></>;
 }
 
 function selectionMatches(candidate: ChartSelection, selected: ChartSelection) {
@@ -141,13 +159,15 @@ function selectionMatches(candidate: ChartSelection, selected: ChartSelection) {
 
 export function exportImage(chart: ChartInstance | null, name: string, type: 'png' | 'svg') {
   if (!chart) return;
-  if (type === 'png') {
-    const link = document.createElement('a');
-    link.href = chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
-    link.download = `${name}.png`; link.click();
-  } else {
-    const renderer = echarts.init(null, undefined, { renderer: 'svg', ssr: true, width: 1200, height: 650 });
-    try { renderer.setOption(chart.getOption()); download(renderer.renderToSVGString(), `${name}.svg`, 'image/svg+xml'); }
-    finally { renderer.dispose(); }
-  }
+  const theme = readChartTheme();
+  const option = themedChartOption(originalChartOption(chart), theme);
+  const renderer = echarts.init(type === 'svg' ? null : document.createElement('div'), undefined, { renderer: type === 'svg' ? 'svg' : 'canvas', ssr: type === 'svg', width: chart.getWidth(), height: chart.getHeight() });
+  try {
+    renderer.setOption({ ...option, animation: false });
+    if (type === 'png') {
+      const link = document.createElement('a');
+      link.href = renderer.getDataURL(chartExportOptions(theme));
+      link.download = `${name}.png`; link.click();
+    } else download(renderer.renderToSVGString(), `${name}.svg`, 'image/svg+xml');
+  } finally { renderer.dispose(); }
 }

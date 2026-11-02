@@ -26,7 +26,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_label('대시보드 이름', exact=True)).to_have_value('외부 공유 브라우저')
     expect(page.get_by_label('대시보드 이름', exact=True)).to_have_attribute('readonly', '')
     expect(page.locator('.dashboard-widget')).to_have_count(2)
-    expect(page.locator('.dashboard-widget canvas')).to_have_count(2)
+    expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     expect(page.locator('.dataset-list .dataset-item')).to_have_count(0)
     for label in ('차트 편집', '차트 삭제', '차트 너비 변경', '차트 앞으로 이동', '차트 뒤로 이동'):
         expect(page.get_by_role('button', name=label, exact=True)).to_have_count(0)
@@ -36,7 +36,7 @@ with sync_playwright() as playwright:
     page.locator('.dashboard-widget').first.get_by_role('combobox').select_option('0')
     expect(page.locator('.dashboard-widget').nth(1).locator('.chart-caption')).to_contain_text('2 / 4행')
     page.reload(wait_until='networkidle')
-    expect(page.locator('.dashboard-widget canvas')).to_have_count(2)
+    expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     expect(page.locator('.dashboard-widget').nth(1).locator('.chart-caption')).to_contain_text('4 / 4행')
     revoked = page.request.delete(BASE + '/api/dashboards/' + BOARD + '/guests/' + GRANT, headers={'Authorization': 'Bearer ' + OWNER_TOKEN})
     assert revoked.status == 200

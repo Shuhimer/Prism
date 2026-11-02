@@ -91,3 +91,34 @@ R6 보존 범위는 미참조 현재 객체와 terminal delivered outbox다. 사
 
 
 최신 runtime image `sha256:32624ade80f8c61065c5ee59e6421452b433d26e14e1ebf1770ddab08313a6c2` build 및 non-root/read-only API·worker·dispatcher smoke 통과. 기존 차트·서명 모델·240행 재추론에 추가하여 **1,001열CSV수집→전체schema1,001/preview100→마지막열c1000=1000 조회**를 실제 컨테이너에서 검증했다. 테스트 컨테이너·disposable 인프라는 종료했다. 고정 열상한 제거와 모든 표의2D가상화 후속 요청은 이 범위에서 완료했다.
+
+## 라이트·다크 테마와 대비 개선 (2026-11-02)
+
+사용자 가독성 요청에 따라 고정 CSS 색을 semantic token으로 전환했다. 라이트/다크 토글·시스템 설정 복귀·브라우저 저장복원·초기 paint 전 bootstrap을 추가했고, 보조텍스트·입력/disabled/경계/focus·가상표 sticky·상태/모달/공유/운영 UI에 적용했다. ECharts의 축·범례·tooltip·grid·radar·visualMap·레이블을 현재 테마에 맞추면서 사용자 데이터 색과 선택/zoom 상태는 유지한다. 차트 PNG/SVG 및 대시보드 PNG 배경도 현재 테마를 사용한다.
+
+핵심 token 조합의 실측 최솟값: 라이트 텍스트 **5.56:1**, 경계/포커스 **3.28:1**; 다크 텍스트 **7.04:1**, 경계/포커스 **4.76:1**. 자동시험은 텍스트4.5:1·UI3:1을 요구한다. 임의 사용자 색·모든 브라우저/보조기술의 WCAG 적합성 인증은 아니다.
+
+프런트 테스트 파일5개(API queue·가상grid·초기테마·대비·차트/내보내기 계약)와 TypeScript/Vite build 통과. 실제 Chromium에서 시스템dark 최초적용,Space키토글/포커스,선택저장/새로고침,system 변경반영,표·모달·차트와 PNG배경 픽셀을 확인했다. 기존 분석위젯/공유/모델흐름·wide표 browser 회귀도 통과했다. API/worker 구현 변경은 없어 백엔드전체나runtime image를 반복빌드하지 않았다. 기존 JS 번들 크기 경고는 남는다.
+
+요청한 스크린샷: `/workspace/artifacts/prism-theme-light.png`, `/workspace/artifacts/prism-theme-dark.png`. 두 화면과 다크 모달 이미지를 직접 확인했으며 모달·차트PNG 비교 이미지도 같은 artifacts 디렉터리에 저장했다.
+
+
+최종 CSS 반영 후 테마/외부 viewer 브라우저2건도 통과(21.31초). 앞선 테마·기존workflow·wide표3건과 합쳐 서로 다른4개 browser 시나리오를 검증했다. 요청한 스크린샷은 최종 빌드로 갱신했고 disposable 테스트 인프라를 종료했다.
+
+## HTTP UUID 호환성과 WebGL 후속
+
+UUID는 `frontend/src/types.ts`의 `uuid()`로 통합했다. native 함수가 있으면 receiver를 유지해 `crypto.randomUUID()`를 호출하고, 없으면 `getRandomValues`16바이트에 v4 version/variant bit를 설정한다. 모든 frontend 생성 호출을 helper로 교체했고 native/fallback/bit형식/1,000개중복없음/금지경로 단위5건을 통과했다. 중복 시험은 표본 검증이며 수학적 무충돌 보장이 아니다. HTTP localhost 브라우저에서 native함수를 제거하고 실제getRandomValues를 유지한 시험은 보드·차트·분석위젯 저장복원·필터/Pivot 생성까지1건 통과(15.44초). 실제 insecure origin 전체를 시험했다고 주장하지 않는다.
+
+WebGL은 ECharts6과공식peer범위가맞지않는echarts-gl(^5.1.2)을강제설치하지않고, 큰scatter/bubble의점rasterization만WebGL overlay로분리하는경로를 구현했다. 최종 검증은 아래 기록을 따른다. 서버의최대5,000점 bounded표본계약은유지하며전체원본행을브라우저로보내지않는다.
+
+WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter/bubble 점만 GPU overlay로 그린다. automatic threshold1,000점, softwareGL 식별 시Canvas, 명시WebGL/Canvas선택과활성상태를제공한다. context lazy생성·명시해제,지원실패/contextloss Canvas복원,선택/brush중Canvas전환,theme·legend·zoom보존을적용했다. hover는geometry전체계산/업로드없이이전/현재점크기각4바이트만bufferSubData로갱신한다. 다른차트유형은GPU라고표시하지않고서버scatter최대5,000점계약도유지했다.
+
+동일조건[독립초기화벤치](benchmarks/chart-render.json):900×500/DPR1/animationoff,매회새DOM·chart·context,100/5,000점각Canvas/WebGL5회·순서교대.100점Canvas median6.9/p9563.0ms vsWebGL19.6/29.8ms;5,000점Canvas195.9/211.5ms vsWebGL232.0/248.9ms.UNMASKED renderer는SwiftShader로확인했고auto는Canvas를선택했다. process/shader cache가남을수있고p95는작은5회표본의최대값이다. 초기의coldGPU/warmCanvas단일수치는비교근거에서제외했다. **물리GPU속도향상은미검증**이며현재software환경에서는가속효과를주장하지않는다.
+
+실제WebGL shader의비투명pixel,원본점이포함된PNG/SVG,light/dark,강제contextloss·미지원fallback,자동software회피·명시선택,실제scatter/bubble click→crossfilter→reset 및Canvasbrush→범위filter→reset을검증했다. hover 중전체buffer업로드0/부분업로드발생도계측했다. UUID·테마변경은함께유지한다.
+
+
+최종 통합: frontend 테스트 파일 **7개**(UUID·GPU·테마·대비·chart export·queue·virtual grid)와 TypeScript/Vite build 통과. 최종 GPU 렌더/지원불가·context loss, GPU 대시보드 선택/brush, UUID fallback, 테마 브라우저 **4건**이 함께 통과했다. 기존 workflow/외부 viewer의 canvas 개수 검증은 새 aria-hidden GPU overlay를 제외한 주 Canvas만 세도록 갱신했다. 표시값·필터·권한 검증은 유지한다.
+
+
+기존 workflow와 외부 viewer 브라우저도 **2건 통과(37.18초)**하여 최종 서로 다른 6개 시나리오를 확인했다. 모든 disposable 테스트 서비스는 종료했다. UUID 호환성과 WebGL 렌더 경로/안전한 Canvas 선택은 완료했으며, 물리 GPU에서의 속도 개선 인수는 해당 기기에서 별도 측정해야 한다.

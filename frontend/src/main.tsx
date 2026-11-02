@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle';
 import { DatasetTable } from './DatasetTable';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,7 +11,7 @@ import { Dashboard } from './Dashboard';
 import { Modeler } from './Modeler';
 import { exportImage, type ChartInstance } from './ChartView';
 import { Empty, Loading, Table } from './components';
-import { initialChart, type AnalysisResult, type Board, type ChartConfig, type Dataset, type DatasetInfo, type Widget, type Job } from './types';
+import { uuid, initialChart, type AnalysisResult, type Board, type ChartConfig, type Dataset, type DatasetInfo, type Widget, type Job } from './types';
 import './style.css';
 import { uploadFile } from './DirectUpload';
 import { useBoards } from './useBoards';
@@ -104,10 +105,10 @@ function App() {
     finally { setBusy(false); }
   }
   const updateBoard = (value: Board) => setBoards(previous => previous.map(item => item.id === value.id && item.role !== 'viewer' ? value : item));
-  function createBoard() { const value = { id: crypto.randomUUID(), name: `새 대시보드 ${boards.length + 1}`, widgets: [] }; setBoards([...boards, value]); setBoardId(value.id); go('dashboard'); }
+  function createBoard() { const value = { id: uuid(), name: `새 대시보드 ${boards.length + 1}`, widgets: [] }; setBoards([...boards, value]); setBoardId(value.id); go('dashboard'); }
   function saveChart() {
     if (!dataset || board.role === 'viewer') return;
-    const value: Widget = { id: editing || crypto.randomUUID(), datasetId: dataset.id, config: { ...config }, wide: false };
+    const value: Widget = { id: editing || uuid(), datasetId: dataset.id, config: { ...config }, wide: false };
     const exists = board.widgets.find(widget => widget.id === editing);
     updateBoard({ ...board, widgets: exists ? board.widgets.map(widget => widget.id === editing ? { ...value, wide: widget.wide } : widget) : [...board.widgets, value] });
     setEditing(null); setNotice(`“${config.title}” 차트를 ${board.name}에 저장했습니다.`);
@@ -118,7 +119,7 @@ function App() {
     if (!node) return;
     setShowExport(false); setNotice('대시보드 이미지를 생성하고 있습니다…');
     try {
-      const uri = await toPng(node, { pixelRatio: 2, backgroundColor: '#f6f7fb', skipFonts: true, filter: node => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true') });
+      const uri = await toPng(node, { pixelRatio: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || getComputedStyle(document.body).backgroundColor, skipFonts: true, filter: node => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true') });
       const a = document.createElement('a'); a.download = `${board.name}.png`; a.href = uri; a.click(); setNotice('대시보드 PNG를 내보냈습니다.');
     } catch { setNotice('이미지를 내보내지 못했습니다. 차트 로딩이 끝난 후 다시 시도해 주세요.'); }
   }
@@ -135,7 +136,7 @@ function App() {
       <div className="nav-label board-label">DASHBOARDS<button className="icon-button" onClick={createBoard} disabled={mode === 'loading'} aria-label="새 대시보드"><Plus size={14} /></button></div><div className="board-list">{boards.map(item => <button key={item.id} className={page === 'dashboard' && item.id === boardId ? 'selected' : ''} onClick={() => { setBoardId(item.id); go('dashboard'); }}><LayoutDashboard size={14} /><span>{item.shared ? '↗ ' : ''}{item.name || '제목 없는 대시보드'}</span><small>{item.widgets.length}</small></button>)}</div>
       <div className="sidebar-bottom"><div className="local-info"><span className="status-dot" /><span>{mode === 'cluster' ? '서버에 저장되는 워크스페이스' : '이 기기에 저장되는 워크스페이스'}</span></div><button onClick={() => setShowHelp(true)}><CircleHelp size={17} />시작 가이드<ArrowRight size={14} /></button><div className="profile"><span className="avatar">ME</span><div><strong>내 분석 공간</strong><small>Prism Workspace</small></div><span className="version">v0.4</span></div></div>
     </aside>
-    <div className="workspace-body"><header className="topbar"><div className="breadcrumbs"><button className="icon-button mobile-toggle" aria-label="메뉴 열기" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={20} /></button><FolderOpen size={16} /><span>워크스페이스</span><ChevronRight size={13} /><strong>{navigation.find(item => item.page === page)?.label}</strong></div><div className="top-actions"><span className="private-label"><span className="status-dot" />{syncState}</span><button className="icon-button help-button" aria-label="사용 가이드" onClick={() => setShowHelp(true)}><CircleHelp size={18} /></button><span className="avatar small">ME</span></div></header>
+    <div className="workspace-body"><header className="topbar"><div className="breadcrumbs"><button className="icon-button mobile-toggle" aria-label="메뉴 열기" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={20} /></button><FolderOpen size={16} /><span>워크스페이스</span><ChevronRight size={13} /><strong>{navigation.find(item => item.page === page)?.label}</strong></div><div className="top-actions"><ThemeToggle /><span className="private-label"><span className="status-dot" />{syncState}</span><button className="icon-button help-button" aria-label="사용 가이드" onClick={() => setShowHelp(true)}><CircleHelp size={18} /></button><span className="avatar small">ME</span></div></header>
       <div className="top-tabs">{navigation.filter(item => item.page !== 'data').map(item => <button key={item.page} className={page === item.page ? 'active' : ''} onClick={() => go(item.page)}><item.icon size={14} />{item.label}{item.page === 'builder' && <span className="tiny-badge">16</span>}</button>)}</div>
       <main><div className="page-heading"><div><span className="eyebrow">{meta.eyebrow}</span><h1>{meta.title}</h1><p>{meta.text}</p></div><div className="page-actions"><button className="button" onClick={demo} disabled={busy || mode === 'loading'}><Sparkles size={15} />샘플 데이터</button><div className="dropdown"><button className="button dark" onClick={() => setShowExport(!showExport)} aria-expanded={showExport}><ArrowDownToLine size={16} />내보내기<ChevronDown size={13} /></button>{showExport && <><button className="menu-backdrop" aria-label="내보내기 메뉴 닫기" onClick={() => setShowExport(false)} /><div className="dropdown-menu export-menu"><span className="menu-label">원본 데이터 · 전체 행</span>{['csv', 'json', 'parquet', 'xlsx'].map(format => <button key={format} disabled={!dataset} onClick={() => { if (dataset) { setShowExport(false); setNotice('데이터 내보내기 처리 중…'); exportDataset(dataset.id, format, mode === 'cluster').then(() => setNotice('내보내기가 준비되었습니다.')).catch(error => setError(error.message)); } }}><FileSpreadsheet size={14} />{format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase()}</button>)}
         {page === 'builder' && <><span className="menu-label">현재 차트</span><button disabled={!chart.current} onClick={() => { exportImage(chart.current, config.title, 'png'); setShowExport(false); }}>PNG 이미지</button><button disabled={!chart.current} onClick={() => { exportImage(chart.current, config.title, 'svg'); setShowExport(false); }}>SVG 벡터 이미지</button><button onClick={() => { downloadJSON({ datasetId: selectedId, config }, 'chart-config.json'); setShowExport(false); }}>차트 설정 JSON</button></>}

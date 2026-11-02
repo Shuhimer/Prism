@@ -24,7 +24,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='대시보드에 추가',exact=True).click()
     page.locator('nav').get_by_role('button',name='대시보드').click()
     expect(page.locator('.dashboard-widget')).to_have_count(2)
-    expect(page.locator('.dashboard-widget canvas')).to_have_count(2)
+    expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     page.get_by_label('대시보드 이름',exact=True).fill('팀 공유 분석 대시보드')
     expect(page.locator('.private-label')).to_contain_text('서버 저장 완료')
     page.wait_for_timeout(1000)
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     page.reload(wait_until='networkidle')
     page.locator('nav').get_by_role('button',name='대시보드').click()
     expect(page.get_by_label('대시보드 이름',exact=True)).to_have_value('팀 공유 분석 대시보드')
-    expect(page.locator('.dashboard-widget canvas')).to_have_count(2)
+    expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     # Statistics become durable dashboard widgets, then restore without recomputation.
     page.locator('nav').get_by_role('button',name='통계 분석',exact=True).click()
     page.get_by_role('button',name='분석 실행',exact=True).click()
