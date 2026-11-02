@@ -47,3 +47,13 @@ test('application colors use semantic tokens and disabled controls retain opacit
   assert.doesNotMatch(styles, /\.widget-tools\{[^}]*opacity:\.\d/);
   assert.match(styles, /\.theme-controls \.icon-button\[aria-pressed="true"\]/);
 });
+
+test('dark structural backgrounds are neutral charcoal, distinct from each other', () => {
+  const p = palette('dark');
+  for (const name of ['--canvas', '--surface', '--surface-muted', '--chrome', '--divider']) {
+    const channels = [1, 3, 5].map(offset => p[name].slice(offset, offset + 2));
+    assert.equal(new Set(channels).size, 1, `${name} must have no blue color cast`);
+  }
+  assert.ok(luminance(p['--canvas']) < luminance(p['--surface']));
+  assert.ok(luminance(p['--surface']) < luminance(p['--surface-muted']));
+});

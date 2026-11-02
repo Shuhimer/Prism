@@ -2,3 +2,5 @@
 .agent-model-choice{margin:0}.agent-model-choice>span{font-size:11px}.agent-model-choice select{width:100%;min-width:0}.agent-attachments{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.agent-attachments>div{position:relative}.agent-attachments img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}.agent-attachments>div>button{position:absolute;right:0;top:0;background:var(--surface)}.agent-model-note{font-size:10px;color:var(--text-muted)}
 
 .agent-prompts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.agent-prompts>span{width:100%;font-size:11px;color:var(--text-muted)}.agent-prompts>button{border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:var(--canvas);color:var(--text);font:inherit;font-size:12px;text-align:left;line-height:1.5;cursor:pointer}.agent-prompts>button:hover{border-color:var(--accent);color:var(--accent)}.agent-prompts>button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.agent-panel,.agent-context,.agent-proposal,.agent-turn{border-color:var(--divider)}

@@ -49,3 +49,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus)!important;box-
 .virtual-table tbody tr:hover td{background:var(--surface-muted)}
 .modal-backdrop{background:var(--overlay)}
 ::selection{color:var(--on-accent);background:var(--accent)}
+
+/* Quiet structural separators; controls retain the higher-contrast border token. */
+.sidebar,.topbar{background:var(--chrome);border-color:var(--divider)}
+.panel{border-color:var(--divider)}

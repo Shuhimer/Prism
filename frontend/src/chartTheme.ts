@@ -1,10 +1,10 @@
 import type { EChartsOption } from 'echarts';
 
-export type ChartTheme = { surface: string; mutedSurface: string; text: string; muted: string; border: string; accent: string };
+export type ChartTheme = { surface: string; mutedSurface: string; text: string; muted: string; border: string; accent: string; grid?: string };
 export function readChartTheme(): ChartTheme {
   const style = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
   const token = (name: string, fallback: string) => style?.getPropertyValue(name).trim() || fallback;
-  return { surface: token('--surface', '#ffffff'), mutedSurface: token('--surface-muted', '#f5f6fa'), text: token('--text', '#32354d'), muted: token('--text-muted', '#737b91'), border: token('--border', '#e7eaf1'), accent: token('--accent', '#6c5ce7') };
+  return { surface: token('--surface', '#ffffff'), mutedSurface: token('--surface-muted', '#f5f6fa'), text: token('--text', '#32354d'), muted: token('--text-muted', '#737b91'), border: token('--border', '#e7eaf1'), accent: token('--accent', '#075fb8'), grid: token('--divider', '#d5d5d5') };
 }
 
 // Only presentation nodes are copied: callbacks, data, selections and user colors remain intact.
@@ -19,11 +19,11 @@ export function themedChartOption(source: EChartsOption, theme: ChartTheme): ECh
   for (const key of ['xAxis', 'yAxis', 'angleAxis', 'radiusAxis']) if (option[key]) option[key] = components(option[key], item => ({ ...item,
     nameTextStyle: { ...item.nameTextStyle, color: theme.muted }, axisLabel: { ...item.axisLabel, color: theme.muted },
     axisLine: { ...item.axisLine, lineStyle: { ...item.axisLine?.lineStyle, color: theme.border } }, axisTick: { ...item.axisTick, lineStyle: { ...item.axisTick?.lineStyle, color: theme.border } },
-    splitLine: { ...item.splitLine, lineStyle: { ...item.splitLine?.lineStyle, color: theme.border } }, splitArea: { ...item.splitArea, areaStyle: { ...item.splitArea?.areaStyle, color: [theme.surface, theme.mutedSurface] } },
+    splitLine: { ...item.splitLine, lineStyle: { ...item.splitLine?.lineStyle, color: theme.grid || theme.border } }, splitArea: { ...item.splitArea, areaStyle: { ...item.splitArea?.areaStyle, color: [theme.surface, theme.mutedSurface] } },
   }));
   if (option.grid) option.grid = components(option.grid, item => ({ ...item, backgroundColor: theme.surface, borderColor: theme.border }));
   if (option.legend) option.legend = components(option.legend, item => ({ ...item, textStyle: { ...item.textStyle, color: theme.text }, inactiveColor: theme.muted, pageTextStyle: { ...item.pageTextStyle, color: theme.text }, pageIconColor: theme.text, pageIconInactiveColor: theme.border }));
-  if (option.radar) option.radar = components(option.radar, item => ({ ...item, axisName: { ...item.axisName, color: theme.muted }, axisLine: { ...item.axisLine, lineStyle: { ...item.axisLine?.lineStyle, color: theme.border } }, splitLine: { ...item.splitLine, lineStyle: { ...item.splitLine?.lineStyle, color: theme.border } }, splitArea: { ...item.splitArea, areaStyle: { ...item.splitArea?.areaStyle, color: [theme.surface, theme.mutedSurface] } } }));
+  if (option.radar) option.radar = components(option.radar, item => ({ ...item, axisName: { ...item.axisName, color: theme.muted }, axisLine: { ...item.axisLine, lineStyle: { ...item.axisLine?.lineStyle, color: theme.border } }, splitLine: { ...item.splitLine, lineStyle: { ...item.splitLine?.lineStyle, color: theme.grid || theme.border } }, splitArea: { ...item.splitArea, areaStyle: { ...item.splitArea?.areaStyle, color: [theme.surface, theme.mutedSurface] } } }));
   if (option.visualMap) option.visualMap = components(option.visualMap, item => ({ ...item, textStyle: { ...item.textStyle, color: theme.text }, borderColor: theme.border, backgroundColor: theme.surface }));
   if (option.dataZoom) option.dataZoom = components(option.dataZoom, item => ({ ...item, backgroundColor: theme.mutedSurface, borderColor: theme.border, textStyle: { ...item.textStyle, color: theme.text }, dataBackground: { ...item.dataBackground, lineStyle: { ...item.dataBackground?.lineStyle, color: theme.muted }, areaStyle: { ...item.dataBackground?.areaStyle, color: theme.border } }, handleStyle: { ...item.handleStyle, color: theme.surface, borderColor: theme.muted }, moveHandleStyle: { ...item.moveHandleStyle, color: theme.muted } }));
   if (option.title) option.title = components(option.title, item => ({ ...item, textStyle: { ...item.textStyle, color: theme.text }, subtextStyle: { ...item.subtextStyle, color: theme.muted } }));

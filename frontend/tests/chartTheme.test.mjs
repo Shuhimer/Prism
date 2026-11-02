@@ -44,3 +44,9 @@ test('PNG export and SVG option use the current chart surface for both themes', 
     assert.equal(chartExportOptions(theme).pixelRatio, 2);
   }
 });
+
+test('decorative chart grids use quiet separators while axes retain control contrast', () => {
+  const result = themedChartOption({xAxis: {type: 'value'}, yAxis: {type: 'value'}}, {...dark, grid: '#3a3a3a'});
+  assert.equal(result.yAxis.splitLine.lineStyle.color, '#3a3a3a');
+  assert.equal(result.yAxis.axisLine.lineStyle.color, dark.border);
+});
