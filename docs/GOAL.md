@@ -138,3 +138,11 @@ WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter
 ## 단변량·다변량·회귀·변화 분석 확장
 
 [분석 계약과 이론 근거](research/advanced-analysis.md)에 따라 18개를 추가해 총 33개 방법을 제공한다. 일표본/대응 t, Wilcoxon, Brown–Forsythe, Friedman, Hotelling T², Kendall, Ridge/Lasso/Elastic Net/Huber/분위수/Random Forest/Histogram Gradient Boosting/SVR/PLS 회귀, 회고적 CUSUM/Pettitt를 구현했다. 목표·집단·순서·기준 평균·규제·분위수 설정과 방법 검색을 연결했다. 기존 실행 결과 저장/대시보드/내보내기 경로를 사용한다. 추가 모델의 재사용 추론 직렬화·다중 변화점·온라인 경보·교차검증은 이번 완료 범위가 아니다. 전체 비클러스터 회귀 252건 및 frontend 31건/build 통과 후, 독립 Ridge pipeline/시간순 변화 경계 검증 2건을 추가했다.
+
+## 선택 UI 정리와 넓은 스키마 검색
+
+차트·분석·마이닝은 공통 MethodPicker로 선택 요약을 기본 표시하고 펼쳤을 때 목적별 그룹, 분류, 검색, 검색 건수·빈 상태를 제공한다. 선택 후 목록을 닫고 요약에 키보드 포커스를 복원한다. 긴 목록은 높이를 제한하고 모바일에서는 한 열로 표시한다. 트리/PLS 설정에 불필요했던 규제 입력을 숨겼다.
+
+차트 축·그룹·필터, 분석 목표·집단·순서 열, 조인 키·피벗 열의 SelectField에는 이름 검색을 제공하고 검색 결과 밖의 현재 선택을 유지한다. 분석 피처와 피벗 행 기준은 FeatureSelector로 검색·선택만 보기·선택 칩 해제·선택 수 제한을 공유한다. 분석 데이터 자체의 컬럼 제한을 추가하지 않았다.
+
+frontend 테스트 8개 파일와 TypeScript/Vite build 통과. `python tools/ux_selector_smoke.py`(Vite localhost:5173 필요)는 실제 Chromium에서 공통 컴포넌트에 350컬럼을 공급해 검색·선택 보존·해제·빈 결과·키보드 펼침/포커스 복원·light/dark·390px 화면 폭을 검증한다. 전체 앱 end-to-end나 백엔드 재시험을 의미하지 않는다. 컴포넌트 미리보기는 `/workspace/artifacts/prism-selectors-light.png`, `prism-selectors-dark.png`에 저장했다.

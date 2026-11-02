@@ -1,11 +1,12 @@
+import { MethodPicker } from './MethodPicker';
+import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './DatasetTable';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
 import { ChartView, chartOption, exportImage, type ChartInstance } from './ChartView';
-import { chartCatalog } from './catalog';
 import { Empty, Loading, SelectField } from './components';
-import type { Board, ChartConfig, ChartResult, Dataset } from './types';
+import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 
 export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
   const [result, setResult] = useState<ChartResult | null>(null);
@@ -31,13 +32,14 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   return <div className="builder-layout">
     <div className="builder-main">
       <section className="panel chart-selector"><div className="section-heading"><div><span className="step">01</span><h2>시각화 유형</h2><span className="muted">데이터에 맞는 차트를 선택하세요</span></div><span className="badge neutral">16 TYPES</span></div>
-        <div className="chart-types">{chartCatalog.map(item => <button key={item.kind} className={`chart-type ${config.kind === item.kind ? 'selected' : ''}`} onClick={() => {
+        <MethodPicker title="차트 유형" items={chartPickerItems} value={config.kind} onChange={id => {
+          const kind = id as ChartKind;
           const numeric = dataset?.columns.filter(c => c.numeric) || [];
-          const scatter = ['scatter', 'bubble'].includes(item.kind);
+          const scatter = ['scatter', 'bubble'].includes(kind);
           const category = dataset?.columns.find(c => !c.numeric && c.unique <= 30)?.name || dataset?.columns.find(c => !c.numeric)?.name || config.x;
           const nextX = scatter ? dataset?.columns.some(c => c.name === config.x && (c.numeric || temporal(c.dtype))) ? config.x : numeric.find(c => c.name !== config.y)?.name || numeric[0]?.name || '' : numeric.some(c => c.name === config.x) ? category : config.x;
-          setConfig({ ...config, kind: item.kind, x: nextX, title: `${item.label} · ${config.y || '새 차트'}` });
-        }} aria-pressed={config.kind === item.kind} title={item.en}><item.icon size={22} strokeWidth={1.7} /><span>{item.label}</span>{config.kind === item.kind && <Check className="type-check" size={11} />}</button>)}</div>
+          setConfig({ ...config, kind: kind, x: nextX, title: `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || '새 차트'}` });
+        }} />
       </section>
       <section className="panel chart-preview"><div className="preview-heading"><div><div className="tiny-label">CHART PREVIEW</div><h2>{config.title || '제목 없는 차트'}</h2></div><div className="preview-actions"><span className="badge"><span className="status-dot" />LIVE</span><div className="dropdown"><button className="icon-button" aria-label="차트 이미지 내보내기" onClick={() => setImageMenu(!imageMenu)} disabled={!result}><ArrowDownToLine size={17} /><ChevronDown size={12} /></button>{imageMenu && <div className="dropdown-menu"><button onClick={() => { exportImage(chart, config.title, 'png'); setImageMenu(false); }}>PNG 이미지</button><button onClick={() => { exportImage(chart, config.title, 'svg'); setImageMenu(false); }}>SVG 벡터 이미지</button></div>}</div></div></div>
         {!dataset ? <Empty title="데이터를 불러와 시작하세요">왼쪽에서 파일을 업로드하거나 샘플 데이터를 선택하세요.</Empty> : loading ? <Loading text="전체 데이터로 차트를 계산하고 있습니다…" /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>데이터 매핑을 확인해 주세요</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
