@@ -32,6 +32,19 @@ spec:
           command: [python, -c, "import os; os.makedirs('/scratch/tmp', exist_ok=True)"]
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           volumeMounts: [{name: scratch, mountPath: /scratch}]
+        {{- if and $root.Values.runtime.jdbcDriverObjects (or (eq $role "api") (hasPrefix "worker" $role)) }}
+        - name: jdbc-drivers
+          image: {{ include "prism.image" $root }}
+          command: [python, -m, app.cluster.jdbc_drivers]
+          envFrom:
+            - configMapRef: {name: {{ include "prism.name" $root }}}
+            - secretRef: {name: {{ $root.Values.runtime.existingSecret }}}
+          env:
+            - name: PRISM_JDBC_DRIVER_OBJECTS
+              value: {{ toJson $root.Values.runtime.jdbcDriverObjects | quote }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: jdbc-drivers, mountPath: /app/jdbc-drivers}]
+        {{- end }}
       containers:
         - name: {{ $role }}
           image: {{ include "prism.image" $root }}
@@ -63,9 +76,17 @@ spec:
             - {name: DATA_VIZ_MODE, value: cluster}
           resources: {{ toYaml $settings.resources | nindent 12 }}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
-          volumeMounts: [{name: scratch, mountPath: /scratch}]
+          volumeMounts:
+            - {name: scratch, mountPath: /scratch}
+            {{- if and $root.Values.runtime.jdbcDriverObjects (or (eq $role "api") (hasPrefix "worker" $role)) }}
+            - {name: jdbc-drivers, mountPath: /app/jdbc-drivers, readOnly: true}
+            {{- end }}
       volumes:
         - name: scratch
           emptyDir:
             sizeLimit: {{ default "1Gi" $settings.scratchSize }}
+        {{- if and $root.Values.runtime.jdbcDriverObjects (or (eq $role "api") (hasPrefix "worker" $role)) }}
+        - name: jdbc-drivers
+          emptyDir: {sizeLimit: 1Gi}
+        {{- end }}
 {{- end }}

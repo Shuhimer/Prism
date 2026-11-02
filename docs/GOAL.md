@@ -149,4 +149,4 @@ frontend 테스트 8개 파일와 TypeScript/Vite build 통과. `python tools/ux
 
 ## 관리형 외부 데이터 연결
 
-[연결 방식 조사와 설정·제약](research/connectors.md)을 바탕으로 관리자 등록 PostgreSQL 테이블과 외부 S3 객체를 기존 데이터셋 스냅샷으로 가져오는 API/모델러 UI를 추가했다. 기존 S3 inbox·서버 파일·브라우저 업로드와 별개로 등록 연결 목록을 제공한다. SQL은 허용 테이블만 읽기 전용 서버 커서로 배치 Parquet 변환하고, S3는 버킷/prefix 안의 단일 파일을 ETag/가능한 VersionId 기준으로 읽는다. 클러스터에는 기존 batch 작업 큐와 워크스페이스 허용 목록을 적용한다. 브라우저에는 DSN·버킷·endpoint가 반환되지 않는다. 자동 동기화·다른 DBMS/오브젝트 저장소 고유 API는 미구현이다. backend 259건, frontend 31건/build 통과. 실제 외부 PostgreSQL과 IAM/S3 서비스를 붙인 통합 검증은 별도 인프라에서 진행해야 한다.
+[저장 트렌드·10개 연결 경로·10개 SQL DB·관리자 JDBC 등록](research/connectors.md)에 따라 관리자 설정의 허용 테이블/객체를 기존 데이터셋 스냅샷으로 가져온다. 기본 연결 제한 시간 60초를 사용자별 요청에서 변경할 수 있다. SQLite·DuckDB·H2 JDBC 실제 스냅샷을 검증했으며, 원격 DB/IAM 자격증명과 JDBC 벤더 드라이버는 운영 환경의 별도 통합 시험이 필요하다. 원본 데이터 실시간 동기화·Iceberg/Delta 트랜잭션 메타데이터 해석은 제공하지 않는다.

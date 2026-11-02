@@ -88,3 +88,106 @@ def test_sql_connector_streams_bounded_batches_into_dataset(client,monkeypatch):
     result=connectors.import_postgres({'connection':'warehouse','table':'public.facts','name':'SQL facts'})
     assert result['rows']==2
     assert client.get(f'/api/datasets/{result["id"]}').json()['rows']==2
+
+@pytest.mark.parametrize('kind,url',[
+    ('mysql','mysql+pymysql://user:password@localhost/db'),
+    ('mariadb','mysql+pymysql://user:password@localhost/db'),
+    ('oracle','oracle+oracledb://user:password@localhost:1521/?service_name=demo'),
+    ('sqlserver','mssql+pyodbc://user:password@localhost/db?driver=FreeTDS'),
+    ('sqlite','sqlite:///file:/tmp/demo?mode=ro&uri=true'),
+    ('duckdb','duckdb:////tmp/demo.duckdb'),
+    ('clickhouse','clickhousedb://user:password@localhost/db'),
+    ('trino','trino://user@localhost:8080/db/schema'),
+    ('snowflake','snowflake://user:password@account/db/schema'),
+])
+def test_dialect_driver_initializes_without_connecting(kind,url):
+    from sqlalchemy import create_engine
+    assert url.startswith(connectors.DIALECTS[kind]+'://')
+    engine=create_engine(url)
+    engine.dispose()
+
+@pytest.mark.parametrize('kind', ['sqlite','duckdb'])
+def test_sqlite_and_duckdb_real_snapshot(tmp_path,monkeypatch,client,kind):
+    from sqlalchemy import create_engine,text
+    source=tmp_path/(kind+'.db')
+    uri=('sqlite:///'+str(source)) if kind=='sqlite' else ('duckdb:///'+str(source))
+    engine=create_engine(uri)
+    with engine.begin() as conn:
+        conn.execute(text('CREATE TABLE facts (id INTEGER, value FLOAT, label VARCHAR(20))'))
+        conn.execute(text("INSERT INTO facts VALUES (1, 3.5, 'a'), (2, 5.5, 'b')"))
+    engine.dispose()
+    if kind=='sqlite':uri='sqlite:///file:'+str(source)+'?mode=ro&uri=true'
+    monkeypatch.setenv('PRISM_TEST_SOURCE_DSN',uri)
+    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'source':{'kind':kind,'dsn_env':'PRISM_TEST_SOURCE_DSN','tables':['main.facts']}}))
+    result=connectors.import_relational({'connection':'source','table':'main.facts','name':'facts'})
+    assert result['rows']==2
+    assert client.get(f'/api/datasets/{result["id"]}').json()['rows']==2
+
+
+def test_timeout_validation_and_jdbc_catalog(client,monkeypatch):
+    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'driver':{'kind':'jdbc','driver_class':'org.example.Driver','jar':'driver.jar','jdbc_url_env':'PRISM_URL','username_env':'PRISM_USER','password_env':'PRISM_PASSWORD','tables':['analytics.events']}}))
+    assert client.get('/api/connectors').json()==[{'name':'driver','kind':'jdbc','tables':['analytics.events']}]
+    assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.private','name':'x'}).status_code==403
+    assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.events','name':'x','timeout_seconds':0}).status_code==422
+    assert connectors.SqlImport(connection='driver',table='analytics.events',name='x').timeout_seconds==60
+
+
+def test_https_object_allowlist_and_timeout(client,monkeypatch):
+    from contextlib import contextmanager
+    payload=b'key,value\na,1\nb,2\n'
+    @contextmanager
+    def response():
+        class Result:
+            status_code=200
+            def iter_content(self,size):return iter([payload])
+        yield Result()
+    def get(url,stream,timeout,allow_redirects):
+        assert url=='https://data.example/exports/curated/facts.csv'
+        assert (stream,timeout,allow_redirects)==(True,17,False)
+        return response()
+    import requests
+    monkeypatch.setattr(requests,'get',get)
+    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'web':{'kind':'https','base_url':'https://data.example/exports','prefix':'curated/'}}))
+    result=connectors.import_object({'connection':'web','key':'facts.csv','name':'HTTPS facts','timeout_seconds':17})
+    assert result['rows']==2
+    with pytest.raises(HTTPException):connectors.import_object({'connection':'web','key':'../private.csv','name':'x'})
+    with pytest.raises(HTTPException):connectors.import_object({'connection':'web','key':'%2e%2e/private.csv','name':'x'})
+
+
+def test_all_connector_kinds_are_catalogued_without_secret_fields(client,monkeypatch):
+    kinds=['postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','jdbc','s3','gcs','azure','https','sftp']
+    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({kind:{'kind':kind,'dsn_env':'PRISM_SECRET','tables':['public.facts'],'bucket':'private'} for kind in kinds}))
+    result=client.get('/api/connectors')
+    assert result.status_code==200
+    assert {item['kind'] for item in result.json()}==set(kinds)
+    assert 'private' not in result.text and 'PRISM_SECRET' not in result.text
+
+@pytest.mark.parametrize('kind,function',[
+    ('connector_sql','import_relational'),('connector_object','import_object'),('connector_jdbc','import_jdbc'),
+])
+def test_cluster_dispatch_routes_new_connectors_without_credentials(kind,function,monkeypatch):
+    from app.cluster import operations,repository
+    assert kind in repository.KINDS
+    received=[]
+    monkeypatch.setattr(connectors,function,lambda spec:received.append(spec) or {'id':'dataset-123'})
+    result=operations.execute(kind,{'spec':{'connection':'allowed','name':'facts','timeout_seconds':60}})
+    assert result=={'dataset_id':'dataset-123'}
+    assert received[0]['timeout_seconds']==60
+
+
+def test_jdbc_driver_startup_checks_content_hash(tmp_path,monkeypatch):
+    import hashlib
+    from app.cluster import jdbc_drivers
+    payload=b'example JDBC JAR bytes'
+    expected=hashlib.sha256(payload).hexdigest()
+    class Bucket:
+        def head_object(self,**kwargs):return {'ContentLength':len(payload)}
+        def get_object(self,**kwargs):return {'Body':io.BytesIO(payload)}
+    monkeypatch.setattr(jdbc_drivers.boto3,'client',lambda *args,**kwargs:Bucket())
+    monkeypatch.setenv('PRISM_S3_BUCKET','drivers')
+    monkeypatch.setenv('PRISM_JDBC_DRIVER_DIR',str(tmp_path))
+    monkeypatch.setenv('PRISM_JDBC_DRIVER_OBJECTS',json.dumps([{'key':'approved/test.jar','sha256':expected}]))
+    jdbc_drivers.prepare()
+    assert (tmp_path/'test.jar').read_bytes()==payload
+    monkeypatch.setenv('PRISM_JDBC_DRIVER_OBJECTS',json.dumps([{'key':'approved/test.jar','sha256':'0'*64}]))
+    with pytest.raises(RuntimeError):jdbc_drivers.prepare()

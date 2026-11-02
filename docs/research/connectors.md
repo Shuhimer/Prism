@@ -1,43 +1,69 @@
-# 데이터셋 연결 방식 조사와 구현 범위
+# 데이터 저장·연결 방식 조사와 지원 현황
 
-현재 서비스는 브라우저 업로드(CSV/JSON/Parquet/Excel), 서버 파일·Parquet 디렉터리, 워크스페이스 S3 inbox, 직접 S3 multipart 업로드를 지원한다. 외부 데이터 위치에서 가져온 결과도 기존의 차트·Join·Pivot·통계·마이닝·대시보드에서 사용하려면, 같은 데이터셋 등록·프로파일·스냅샷 경로를 거쳐야 한다.
+조사일: 2026-11-02. [Apache Iceberg](https://iceberg.apache.org/), [Delta Lake](https://docs.delta.io/index.html), [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html), [Google Cloud Storage](https://cloud.google.com/storage/docs/introduction), [Azure Blob](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction), [PostgreSQL COPY](https://www.postgresql.org/docs/current/sql-copy.html), [Snowflake 데이터 적재](https://docs.snowflake.com/en/user-guide/data-load-overview) 공식 문서를 확인했다. 최근 방식은 객체 저장소·Parquet와 개방형 테이블 포맷, SQL 웨어하우스, 읽기 전용 연합 조회, 스냅샷/변경 데이터 캡처가 함께 사용된다. 이번 구현은 원본의 **불변 데이터셋 스냅샷**을 만들어 기존 차트·Join·분석·대시보드에 연결한다. Iceberg/Delta의 트랜잭션 메타데이터나 CDC는 아직 해석하지 않는다.
 
-| 방식 | 일반적인 원본 | 이번 구현 상태 |
+## 사용할 수 있는 10개 연결 경로
+
+| 경로 | 지원 형태 |
+|---|---|
+| 1. 브라우저 파일 업로드 | CSV·JSON·Parquet·Excel, 기존 직접 S3 multipart 업로드 포함 |
+| 2. 서버 파일 | 관리된 가져오기 경로, 분할 Parquet 디렉터리 포함 |
+| 3. 워크스페이스 S3 inbox | 기존 내부 S3 객체 가져오기 |
+| 4. 외부 Amazon S3 / S3 호환 | 관리자가 허용한 버킷·접두사, 단일 파일 |
+| 5. Google Cloud Storage | ADC/workload identity와 허용 버킷·접두사 |
+| 6. Azure Blob Storage | 관리자가 주입한 연결 문자열과 허용 컨테이너·접두사 |
+| 7. HTTPS 파일 | 관리자가 등록한 HTTPS 기준 URL 아래 단일 파일; 리다이렉트 금지 |
+| 8. SFTP 파일 | 서버가 검증한 SSH host key, 관리자 계정·루트 경로 |
+| 9. SQL 데이터베이스·웨어하우스 | 아래 10종을 허용 테이블에서 가져오기 |
+| 10. 관리자 커스텀 JDBC | 승인된 JAR·드라이버 클래스·허용 테이블 |
+
+위 10개는 사용자에게 보이는 **연결 경로** 기준이다. S3 inbox와 외부 S3는 같은 프로토콜이지만 다른 권한·UI 경로다. SQL 구현은 DB API/SQLAlchemy가 반영한 결과를 Parquet로 구체화한다. 웨어하우스 쿼리 푸시다운이나 실시간 동기화를 뜻하지 않는다.
+
+## SQL 데이터베이스 10종
+
+| DB | 드라이버/URL 시작 | 이번 검증 |
 |---|---|---|
-| 관계형 SQL | PostgreSQL, MySQL, SQL Server, Oracle, SQLite | **PostgreSQL 읽기 전용 테이블 스냅샷** 추가. 서버가 등록한 스키마.테이블만 선택 가능. 다른 DBMS 드라이버·유형 매핑은 후속 범위. |
-| 객체 저장소 | Amazon S3, S3 호환 서비스, GCS, Azure Blob | **관리자가 등록한 S3 버킷·prefix** 추가. S3 호환 endpoint는 서버 설정에서 지정 가능. GCS/Azure 고유 API는 후속 범위. |
-| 파일·레이크 | CSV, Parquet, JSON, Excel, 분할 Parquet | 기존 업로드·서버 가져오기·S3 inbox 경로 사용. |
-| 데이터 웨어하우스 | BigQuery, Snowflake, Redshift, Databricks | 드라이버·과금·권한·스냅샷 일관성 설계 필요. 이번 구현에 포함되지 않음. |
-| 스트림/API | Kafka, REST, Webhook | 이벤트 스키마·체크포인트·중복 제거 필요. 이번 구현에 포함되지 않음. |
+| PostgreSQL | psycopg 3 DSN | 서버 커서·읽기 전용 트랜잭션 코드/모의 적재 경로 시험 |
+| MySQL | `mysql+pymysql://` | 드라이버 초기화·허용 경로 시험 |
+| MariaDB | `mysql+pymysql://` | 드라이버 초기화·허용 경로 시험 |
+| Oracle | `oracle+oracledb://` | Thin 드라이버 초기화·허용 경로 시험 |
+| SQL Server | `mssql+pyodbc://` | 드라이버 초기화·허용 경로 시험. 컨테이너의 FreeTDS ODBC 설치 필요 |
+| SQLite | `sqlite:///` | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
+| DuckDB | `duckdb:///` | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
+| ClickHouse | `clickhousedb://` | 드라이버 초기화·허용 경로 시험 |
+| Trino | `trino://` | 드라이버 초기화·허용 경로 시험 |
+| Snowflake | `snowflake://` | SQLAlchemy 2.0 호환 드라이버 초기화·허용 경로 시험 |
 
-확인한 근거: [PostgreSQL 테이블 표현식](https://www.postgresql.org/docs/current/queries-table-expressions.html), [Amazon S3 버전 관리](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html). 객체의 ETag/VersionId와 조회 시점의 SQL 트랜잭션은 읽기 일관성 확인에 사용한다. 이 문서가 모든 벤더의 커넥터 동작을 보장한다는 뜻은 아니다.
+나머지 7개 원격 DB는 실제 계정·서비스 연결 검증이 남아 있다. 각 DB별 서버 커서/스트리밍 효율은 드라이버마다 다르므로 1억 행 성능 보증으로 해석할 수 없다. SQL Server FreeTDS의 TLS·인증은 배포 환경에서 시험해야 한다.
 
-## 서버 설정
+## 관리자 등록과 권한
 
-`PRISM_EXTERNAL_CONNECTORS`는 비밀 값이 없는 JSON 설정이다. 예:
+서버의 `PRISM_EXTERNAL_CONNECTORS` JSON에 허용 연결을 등록한다. 자격증명은 별도 `PRISM_` 환경변수나 클라우드 workload identity로 주입한다. 연결 목록 API는 비밀·버킷·접두사·URL을 반환하지 않는다. 클러스터 모드에서는 각 연결의 `workspaces`에 현재 워크스페이스가 포함돼야 목록에 표시되고 실행된다. API와 작업 worker에 동일한 설정·비밀과 파일 권한이 필요하다.
 
 ```json
 {
-  "warehouse": {
-    "kind": "postgres",
-    "dsn_env": "PRISM_WAREHOUSE_DSN",
-    "tables": ["analytics.facts", "analytics.dimensions"],
-    "workspaces": ["workspace-id"]
-  },
-  "lake": {
-    "kind": "s3",
-    "bucket": "analytics-lake",
-    "prefix": "curated/",
-    "region": "ap-northeast-2",
-    "workspaces": ["workspace-id"]
-  }
+  "warehouse": {"kind":"mysql","dsn_env":"PRISM_MYSQL_DSN","tables":["analytics.facts"],"workspaces":["workspace-id"]},
+  "events": {"kind":"s3","bucket":"analytics-lake","prefix":"curated/","workspaces":["workspace-id"]},
+  "archive": {"kind":"gcs","bucket":"archive-data","prefix":"exports/","workspaces":["workspace-id"]},
+  "partner": {"kind":"https","base_url":"https://files.example.org/exports","prefix":"approved/","workspaces":["workspace-id"]},
+  "legacy": {"kind":"jdbc","jar":"vendor-driver.jar","driver_class":"org.example.Driver","jdbc_url_env":"PRISM_LEGACY_URL","username_env":"PRISM_LEGACY_USER","password_env":"PRISM_LEGACY_PASSWORD","tables":["PUBLIC.FACTS"],"workspaces":["workspace-id"]}
 }
 ```
 
-PostgreSQL DSN은 별도 서버 비밀 환경변수 `PRISM_WAREHOUSE_DSN`으로 주입한다. SQL 연결에는 `SELECT`만 부여한 계정을 사용한다. API는 DSN·버킷·접두사·endpoint를 반환하지 않는다. 클러스터 모드에서는 설정된 `workspaces`에 포함된 워크스페이스만 연결을 볼 수 있고 사용할 수 있다. API pod와 작업 worker에 동일한 연결 설정과 자격증명/IAM 정책이 필요하다. S3는 pod의 AWS SDK 자격증명(예: workload identity)을 사용한다. S3 호환 저장소는 서버가 지정한 `endpoint_url`만 사용하며 사용자는 URL을 전달할 수 없다.
+JDBC는 관리자가 `PRISM_JDBC_DRIVER_DIR`에 JAR를 읽기 전용으로 배치하고 `python tools/register_jdbc_connector.py --help`로 비밀 값 없는 등록 manifest를 만든다. 배포 담당자가 그 manifest를 `PRISM_EXTERNAL_CONNECTORS` 설정으로 반영한다. JAR 실행 코드는 프로세스 안에서 실행되므로 신뢰하는 벤더 드라이버만 등록해야 한다. 일반 사용자는 JAR·URL·드라이버 클래스·자격증명을 API로 전달하거나 수정할 수 없다. H2 JDBC JAR로 실제 2행 스냅샷 생성 시험을 통과했다. 여러 커스텀 JAR의 JVM 클래스 로더 상호작용은 배포별 시험이 필요하다.
 
-사용자는 데이터 모델의 **PostgreSQL** 또는 **외부 S3** 탭에서 등록된 연결을 선택한다. SQL은 허용된 테이블에서 읽기 전용 서버 커서로 최대 8,192행/10만 셀씩 가져온다. JSON/배열/사용자 정의 등 지원하지 않는 열은 명시적으로 거절한다. PostgreSQL NUMERIC은 현재 Float64로 변환되므로 정확한 금융 소수 연산이 필요한 데이터에는 이 경로를 사용하지 않아야 한다. S3는 허용된 prefix 아래 단일 CSV/JSON/Parquet/Excel 객체만 가져온다. 객체 HEAD의 크기·ETag·가능한 VersionId를 기준으로 읽으며 가져오는 중 변경되면 실패한다.
+## 제한 시간·스냅샷 계약
 
-두 방식 모두 임시 파일을 정리하고 불변 Parquet 스냅샷을 기존 등록 경로로 넣는다. 연결을 다시 실행하면 새 데이터셋이 만들어진다. 자동 동기화·변경 데이터 캡처·원본 DB 쿼리 푸시다운은 제공하지 않는다. 기본 한도는 결과 1억 행, 스냅샷/객체 5GiB, SQL 문장 10분이며 `PRISM_CONNECTOR_MAX_ROWS`, `PRISM_CONNECTOR_MAX_BYTES`, `PRISM_CONNECTOR_QUERY_MS`로 조정한다. pod 임시 저장소와 작업 시간 제한도 이 값에 맞춰 배치해야 한다.
+모든 외부 연결 요청은 `timeout_seconds` 기본 **60초**, 허용 범위 **1~3,600초**이며 모델러에서 바꿀 수 있다. PostgreSQL은 접속과 SQL 문장, JDBC는 로그인과 JDBC Statement, S3/GCS/Azure/HTTPS/SFTP 및 다른 SQL 드라이버는 각 SDK/드라이버가 지원하는 접속·읽기 제한에 적용한다. 일부 드라이버는 전체 적재 작업 시간을 이 값으로 제한하지 않는다. 클러스터 작업 자체는 별도 `PRISM_TASK_TIME_LIMIT`가 상한이다.
 
-API: `GET /api/connectors`, `POST /api/connectors/postgres` (`connection`, `table`, `name`), `POST /api/connectors/s3` (`connection`, `key`, `name`). 두 POST는 백그라운드 작업을 반환한다. 클러스터에서는 기존 배치 큐·워크스페이스 인증·작업 상태를 사용한다.
+SQL은 관리자가 허용한 `스키마.테이블`에서만 읽고 식별자를 인용한다. 임의 SQL은 받지 않는다. PostgreSQL은 읽기 전용 트랜잭션과 서버 커서, JDBC는 읽기 전용 힌트와 Statement fetch size를 사용한다. 다른 원격 DB는 최소 SELECT 권한의 계정을 별도로 제공해야 한다. SQL/객체 결과는 임시 파일에 쓰고 기존 데이터셋 등록 경로에 넣은 뒤 정리한다. S3는 ETag/VersionId, GCS는 generation, Azure는 ETag로 객체 변경을 감지한다. SFTP는 크기·수정시간을 앞뒤로 확인한다. HTTPS는 리다이렉트를 막고 5GiB 읽기 한도를 적용한다. 원본 데이터가 변경되면 새 가져오기 작업으로 새 데이터셋을 만든다.
+
+기본 상한은 1억 행, 객체·스냅샷 5GiB이다. `PRISM_CONNECTOR_MAX_ROWS`, `PRISM_CONNECTOR_MAX_BYTES`로 조정할 수 있다. 열은 앱 차원 고정 개수 제한 없이 처리하나 행 배치의 셀 수를 제한한다. PostgreSQL NUMERIC/다른 SQL DECIMAL/JDBC DECIMAL은 Float64로 변환하므로 정확한 금액 소수 연산에 이 경로를 그대로 사용하지 않는다. JSON·배열·바이너리 등 평면 스칼라가 아닌 열은 거절한다. 사용자에게는 실행 결과의 데이터셋 ID만 반환하며 기존 차트·Join·통계·마이닝·대시보드에 연결된다.
+
+API: `GET /api/connectors`; `POST /api/connectors/postgres`, `/sql`, `/jdbc`, `/s3`, `/object`. POST는 기존 로컬/클러스터 작업 상태를 반환한다. 원본 credential 회전, JDBC manifest 갱신, workload identity/IAM 부여는 운영 배포 관리 영역이다.
+
+### Kubernetes에서 JDBC 드라이버 배포
+
+Helm `runtime.jdbcDriverObjects`에 신뢰하는 JAR의 S3 객체 키와 SHA-256을 적는다. 예: `[{key: approved/vendor-driver.jar, sha256: <64자 소문자 해시>}]`. API·worker pod의 init container가 `PRISM_S3_BUCKET`에서 JAR를 받아 해시를 확인하고 `/app/jdbc-drivers` 읽기 전용 경로로 전달한다. 크기 256 MiB를 넘는 JAR는 거절한다. 드라이버는 쿠버네티스 Secret에 바이너리로 넣지 않는다. 배포 예시는 `deploy/helm/prism/values.yaml`을 참조한다. 등록 도구 `tools/register_jdbc_connector.py`의 manifest와 `runtime.existingSecret`의 URL/사용자/비밀번호 환경변수를 배포 담당자가 동기화해야 한다.
+
+JDBC 재현 테스트: 신뢰하는 H2 JAR가 준비된 경우 `PYTHONPATH=backend .venv/bin/python tools/jdbc_h2_smoke.py --jar <JAR 경로>`를 실행한다. 실제 JDBC 연결, 2행 조회, Parquet 데이터셋 등록을 확인한다. 이 검증은 임의 벤더 JDBC 드라이버의 호환성을 보증하지 않는다.

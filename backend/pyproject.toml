@@ -23,6 +23,19 @@ dependencies = [
   "boto3>=1.35,<2",
   "PyJWT[crypto]>=2.10,<3",
   "filelock>=3.16,<4",
+  "sqlalchemy>=2.0,<2.1",
+  "pymysql>=1.1,<2",
+  "oracledb>=3,<4",
+  "pyodbc>=5,<6",
+  "duckdb-engine>=0.17,<1",
+  "clickhouse-connect>=0.8,<1",
+  "trino[sqlalchemy]>=0.330,<1",
+  "snowflake-sqlalchemy>=1.7,<2",
+  "google-cloud-storage>=2.19,<4",
+  "azure-storage-blob>=12.23,<13",
+  "paramiko>=3.5,<5",
+  "requests>=2.32,<3",
+  "JPype1>=1.5,<2",
 ]
 
 [project.optional-dependencies]

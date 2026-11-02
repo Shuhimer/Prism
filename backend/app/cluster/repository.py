@@ -10,7 +10,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3'}
+KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc'}
 
 
 class LostLease(Exception): pass
