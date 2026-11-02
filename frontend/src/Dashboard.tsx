@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Filter, LayoutDashboard, Link2, MousePointer2, Pencil, Plus, RotateCcw, Scan, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import './canvas.css';
+import { useDialogFocus } from './useDialogFocus';
+import { canvasBounds, nextPlacement } from './canvasLayout';
 import { CanvasBoard } from './CanvasBoard';
 import { Builder } from './Builder';
 import { TableDialog, TableWidget } from './DashboardTable';
@@ -24,6 +26,7 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
   const [data, setData] = useState<ChartResult | null>(null);
   const [error, setError] = useState('');
   const [rangeSelection, setRangeSelection] = useState(false);
+  const [retry, setRetry] = useState(0);
   const filterKey = JSON.stringify(filters);
   useEffect(() => {
     if (widget.kind === 'analysis') return;
@@ -31,9 +34,9 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
     setData(null); setError('');
     const timer = setTimeout(() => api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? { cross_filters: JSON.parse(filterKey) } : { ...widget.config, cross_filters: JSON.parse(filterKey) }), signal: controller.signal }).then(setData).catch(error => { if (!controller.signal.aborted) setError(error.message); }), 150);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [widget.sharedBoardId, widget.id, widget.kind, widget.datasetId, widget.config, filterKey]);
+  }, [widget.sharedBoardId, widget.id, widget.kind, widget.datasetId, widget.config, filterKey, retry]);
   useEffect(() => { if (!linking) setRangeSelection(false); }, [linking]);
-  const option = useMemo(() => data && !data.empty ? chartOption(widget.config, data, linking) : null, [data, widget.config, linking]);
+  const option = useMemo(() => data && !data.empty ? chartOption(widget.config, data, linking, true) : null, [data, widget.config, linking]);
   const scatter = widget.kind !== 'analysis' && ['scatter', 'bubble'].includes(widget.config.kind);
   const selections = data?.selections || [];
   const selectedIndex = selected ? selections.findIndex(item => sameSelection(item, selected)) : -1;
@@ -51,21 +54,23 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
       {linking && scatter && <button className={`icon-button ${rangeSelection ? 'range-active' : ''}`} onClick={() => setRangeSelection(!rangeSelection)} aria-pressed={rangeSelection} aria-label="산점도 범위 선택" title="사각형을 드래그해 범위를 선택하세요"><Scan size={15} /></button>}
       {editable && <>{widget.kind !== 'analysis' && <button className="icon-button" onClick={onEdit} aria-label="차트 편집"><Pencil size={14} /></button>}<button className="icon-button danger" onClick={onRemove} aria-label="차트 삭제"><Trash2 size={14} /></button></>}
     </div></div>
-    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} /> : error ? <div className="inline-error" role="alert"><p>{error}</p>{editable && <button className="text-button" onClick={onEdit}>차트 다시 설정 <ArrowUpRight size={13} /></button>}</div> : data?.empty ? <div className="linked-empty" role="status"><Filter size={24} /><h3>조건에 맞는 데이터가 없습니다</h3><p>상단의 선택 조건을 해제하거나 다른 항목을 선택해 주세요.</p></div> : option ? <ChartView option={option} onSelect={linking ? choice => onSelect(choice) : undefined} onRangeSelect={linking && scatter ? selectRange : undefined} rangeSelection={rangeSelection} selection={selected} /> : <Loading />}
+    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} /> : error ? <div className="inline-error" role="alert"><p>{error}</p><button className="text-button" onClick={() => setRetry(value => value + 1)}>다시 시도</button>{editable && <button className="text-button" onClick={onEdit}>차트 다시 설정 <ArrowUpRight size={13} /></button>}</div> : data?.empty ? <div className="linked-empty" role="status"><Filter size={24} /><h3>조건에 맞는 데이터가 없습니다</h3><p>상단의 선택 조건을 해제하거나 다른 항목을 선택해 주세요.</p></div> : option ? <ChartView option={option} onSelect={linking ? choice => onSelect(choice) : undefined} onRangeSelect={linking && scatter ? selectRange : undefined} rangeSelection={rangeSelection} selection={selected} /> : <Loading />}
     {canSelect && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? '축 항목 선택' : '항목 선택'}</span><select aria-label={`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(event.target.value === '' ? null : selections[+event.target.value], false)}><option value="">선택 없음 · 전체 항목</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
     <div className="chart-caption"><span>{data ? `${number(data.source_rows)} / ${number(data.total_rows ?? data.source_rows)}행 · ${data.note}` : widget.kind === 'analysis' ? '저장된 실행 결과 · 연동 필터와 독립적' : '차트 계산 중…'}{data?.truncated ? ' · 일부 결과 표시' : ''}</span>{selected ? <span className="badge selection-badge">선택 시작 차트</span> : filters.length > 0 ? <span className="badge">연동 필터 적용</span> : null}</div>
   </section>;
 }
 
 function ChartDialog({ widget, board, save, close }: { widget: Widget; board: Board; save: (config: ChartConfig) => void; close: () => void }) {
+  const dialog = useDialogFocus(close);
   const [config, setConfig] = useState(widget.config);
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [error, setError] = useState('');
   useEffect(() => { const controller = new AbortController(); api<Dataset>(`/datasets/${widget.datasetId}`, { signal: controller.signal }).then(setDataset).catch(cause => { if (!controller.signal.aborted) setError(cause.message); }); return () => controller.abort(); }, [widget.datasetId]);
-  return <div className="canvas-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div className="canvas-dialog chart-dialog" role="dialog" aria-modal="true" aria-label="차트 편집"><div className="canvas-dialog-heading"><h2>차트 바로 편집</h2><button className="icon-button" onClick={close} aria-label="닫기"><X size={18} /></button></div>{error ? <p role="alert">{error}</p> : <Builder dataset={dataset} config={config} setConfig={setConfig} onSave={() => save(config)} boards={[board]} boardId={board.id} setBoardId={() => {}} editing onChart={() => {}} />}</div></div>;
+  return <div className="canvas-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div ref={dialog} tabIndex={-1} className="canvas-dialog chart-dialog" role="dialog" aria-modal="true" aria-label="차트 편집"><div className="canvas-dialog-heading"><h2>차트 바로 편집</h2><button className="icon-button" onClick={close} aria-label="닫기"><X size={18} /></button></div>{error ? <p role="alert">{error}</p> : <Builder dataset={dataset} config={config} setConfig={setConfig} onSave={() => save(config)} boards={[board]} boardId={board.id} setBoardId={() => {}} editing onChart={() => {}} />}</div></div>;
 }
 
 function ContentDialog({ widget, save, close }: { widget: Widget; save: (content: string) => void; close: () => void }) {
+  const dialog = useDialogFocus(close);
   const [content, setContent] = useState(widget.content || '');
   const [error, setError] = useState('');
   const image = widget.kind === 'image' || widget.kind === 'background';
@@ -76,7 +81,7 @@ function ContentDialog({ widget, save, close }: { widget: Widget; save: (content
     reader.onload = () => { if (typeof reader.result === 'string') { setContent(reader.result); setError(''); } };
     reader.readAsDataURL(file);
   }
-  return <div className="canvas-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div className="canvas-dialog content-dialog" role="dialog" aria-modal="true" aria-label="캔버스 객체 편집"><div className="canvas-dialog-heading"><h2>{widget.kind === 'background' ? '배경 이미지' : widget.kind === 'markdown' ? 'Markdown 편집' : widget.kind === 'image' ? '이미지 편집' : '텍스트 편집'}</h2><button className="icon-button" onClick={close} aria-label="닫기"><X size={18} /></button></div>{image ? <><label className="field"><span>HTTPS 이미지 주소</span><input value={content.startsWith('data:') ? '' : content} onChange={event => setContent(event.target.value)} placeholder="https://example.org/image.png" /></label><label className="field"><span>이미지 파일 · 최대 512 KiB</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => void choose(event.target.files?.[0])} /></label>{content && <img className="content-image-preview" src={content} alt="이미지 미리보기" />}</> : <label className="field"><span>{widget.kind === 'markdown' ? 'Markdown' : '텍스트'}</span><textarea rows={12} value={content} maxLength={20000} onChange={event => setContent(event.target.value)} placeholder={widget.kind === 'markdown' ? '# 제목\n내용을 입력하세요.' : '설명을 입력하세요.'} /></label>}{error && <p role="alert" className="modeler-error">{error}</p>}<div className="button-row"><button className="button" onClick={close}>취소</button><button className="button primary" disabled={image && !content} onClick={() => save(content)}>저장</button></div></div></div>;
+  return <div className="canvas-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div ref={dialog} tabIndex={-1} className="canvas-dialog content-dialog" role="dialog" aria-modal="true" aria-label="캔버스 객체 편집"><div className="canvas-dialog-heading"><h2>{widget.kind === 'background' ? '배경 이미지' : widget.kind === 'markdown' ? 'Markdown 편집' : widget.kind === 'image' ? '이미지 편집' : '텍스트 편집'}</h2><button className="icon-button" onClick={close} aria-label="닫기"><X size={18} /></button></div>{image ? <><label className="field"><span>HTTPS 이미지 주소</span><input value={content.startsWith('data:') ? '' : content} onChange={event => setContent(event.target.value)} placeholder="https://example.org/image.png" /></label><label className="field"><span>이미지 파일 · 최대 512 KiB</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => void choose(event.target.files?.[0])} /></label>{content && <img className="content-image-preview" src={content} alt="이미지 미리보기" />}</> : <label className="field"><span>{widget.kind === 'markdown' ? 'Markdown' : '텍스트'}</span><textarea rows={12} value={content} maxLength={20000} onChange={event => setContent(event.target.value)} placeholder={widget.kind === 'markdown' ? '# 제목\n내용을 입력하세요.' : '설명을 입력하세요.'} /></label>}{error && <p role="alert" className="modeler-error">{error}</p>}<div className="button-row"><button className="button" onClick={close}>취소</button><button className="button primary" disabled={image && !content} onClick={() => save(content)}>저장</button></div></div></div>;
 }
 
 export function Dashboard({ board, datasets, update, add, create, shared = false, presenting = false, onPresentingChange }: { presenting?: boolean; onPresentingChange: (value: boolean) => void; shared?: boolean; board: Board; datasets: DatasetInfo[]; update: (board: Board) => void; add: () => void; create: () => void }) {
@@ -122,8 +127,8 @@ export function Dashboard({ board, datasets, update, add, create, shared = false
     const target = board.widgets.find(widget => widget.id === id);
     if (!target) return;
     const previous = target.layout;
-    const count = placed.length;
-    const layout = { x: Math.round(x ?? 40 + count * 24), y: Math.round(y ?? 40 + count * 24), w: previous?.w ?? (target.kind === 'background' ? 1320 : target.kind === 'table' ? 760 : target.wide ? 1200 : target.kind === 'image' ? 440 : 640), h: previous?.h ?? (target.kind === 'background' ? 900 : target.kind === 'table' ? 430 : 410), z: target.placed === false ? target.kind === 'background' ? -1 : Math.max(0, ...placed.map(item => item.layout?.z ?? board.widgets.indexOf(item) + 1)) + 1 : previous?.z ?? board.widgets.indexOf(target) + 1 };
+    const position = target.kind === 'background' ? canvasBounds(board.widgets.filter(item => item.kind !== 'background'), 0) : nextPlacement(board.widgets);
+    const layout = { x: Math.round(x ?? position.x), y: Math.round(y ?? position.y), w: previous?.w ?? (target.kind === 'background' ? 1320 : target.kind === 'table' ? 760 : target.wide ? 1200 : target.kind === 'image' ? 440 : 640), h: previous?.h ?? (target.kind === 'background' ? 900 : target.kind === 'table' ? 430 : 410), z: target.placed === false ? target.kind === 'background' ? -1 : Math.max(0, ...placed.map(item => item.layout?.z ?? board.widgets.indexOf(item) + 1)) + 1 : previous?.z ?? board.widgets.indexOf(target) + 1 };
     changeWidget(id, widget => ({ ...widget, placed: true, layout }));
     setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }));
   }

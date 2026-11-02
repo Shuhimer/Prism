@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect, canvasBounds, fitCanvas } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { snapRect, widgetRect, canvasBounds, fitCanvas, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -57,4 +57,15 @@ test('empty board and tiny viewports produce finite fit values', () => {
   const bounds = canvasBounds([]);
   const view = fitCanvas(bounds, 0, 0);
   assert.ok(view.zoom > 0 && Number.isFinite(view.pan.x) && Number.isFinite(view.pan.y));
+});
+
+
+test('automatic placement stays below negative coordinates and ignores shelf and background', () => {
+  assert.deepEqual(nextPlacement([]), { x: 24, y: 24 });
+  assert.deepEqual(nextPlacement([
+    { layout: { x: -300, y: -400, w: 640, h: 200, z: 1 } },
+    { layout: { x: 40, y: 20, w: 640, h: 300, z: 2 } },
+    { placed: false, layout: { x: -9999, y: 9999, w: 640, h: 400, z: 3 } },
+    { kind: 'background', layout: { x: -9999, y: 9999, w: 640, h: 400, z: -1 } },
+  ]), { x: -300, y: 336 });
 });

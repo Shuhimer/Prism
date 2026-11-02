@@ -1,0 +1,27 @@
+import { useEffect, useRef } from 'react';
+
+/** Shared keyboard behavior for dashboard editors; restore the exact invoking control. */
+export function useDialogFocus(close: () => void) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const element = dialog.current;
+    if (!element) return;
+    const controls = () => [...element.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a[href], [tabindex]' )].filter(item => !item.matches(':disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
+    (controls()[0] || element).focus();
+    function keydown(event: KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
+      if (event.key !== 'Tab') return;
+      const items = controls();
+      const first = items[0], last = items.at(-1);
+      if (!first) { event.preventDefault(); element?.focus(); return; }
+      if (event.shiftKey && (document.activeElement === first || !element?.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !element?.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+    }
+    element.addEventListener('keydown', keydown);
+    return () => { element.removeEventListener('keydown', keydown); if (previous?.isConnected) previous.focus(); };
+  }, []);
+  return dialog;
+}

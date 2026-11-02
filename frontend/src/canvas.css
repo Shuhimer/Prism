@@ -25,3 +25,16 @@
 @media print{.report-heading,.shelf-toggle-row{display:none!important}.presenting main{padding:0}.canvas-stage,.report-workspace .canvas-stage,.presenting .canvas-stage{height:var(--print-height)!important;min-height:0!important;overflow:visible!important;background:none}.canvas-world{position:absolute!important;transform:var(--print-transform)!important}.canvas-item.selected{outline:0}.canvas-background{border:0}.canvas-shell{overflow:visible!important}.dashboard-links .filter-chips button{border-color:var(--border)}}
 .presenting .dashboard-table-widget td,.presenting .dashboard-table-widget th{font-size:13px}.presenting .dashboard-table-widget .tiny-label{font-size:11px;letter-spacing:0}.exporting .virtual-table-navigation{display:none}.exporting .dashboard-links .text-button,.exporting .dashboard-links .filter-chip>svg{display:none}
 @media print{.virtual-table-navigation{display:none!important}}
+/* Precision editing shares the same button and focus hierarchy as object dialogs. */
+.canvas-geometry{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-muted);font-size:12px}
+.canvas-geometry label{display:flex;align-items:center;gap:6px;color:var(--text-muted)}
+.canvas-geometry input{width:80px;min-height:32px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);padding:4px 8px;font:inherit}
+.canvas-geometry .button{min-height:32px}.shelf-empty{grid-column:1/-1;padding:18px;display:flex;align-items:center;justify-content:center;gap:16px;color:var(--text-muted);font-size:13px}
+.canvas-shell :is(button,input,select,[tabindex]):focus-visible,.canvas-dialog :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.presenting .canvas-content-widget.markdown{font-size:14px;line-height:1.55;padding:16px 20px}
+.presenting .canvas-content-widget.markdown h1{font-size:30px;line-height:1.2;margin:5px 0;color:var(--accent)}
+.presenting .canvas-content-widget.markdown h2{font-size:16px;margin:0 0 8px}.presenting .canvas-content-widget.markdown p{margin:4px 0}
+.presenting .widget-heading{padding:14px 16px 8px}.presenting .chart-caption{font-size:11px}
+@media print{.canvas-geometry{display:none!important}}
+.presenting .dashboard-widget .chart-caption{font-size:11px;padding:7px 16px;min-height:30px;line-height:1.4}
+.presenting .dashboard-widget .widget-selector{margin:0 16px 8px;font-size:12px}.presenting .dashboard-widget .widget-selector>span{font-size:11px}.presenting .dashboard-widget .widget-selector select{font-size:12px;padding:4px 6px}

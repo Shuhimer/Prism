@@ -45,3 +45,9 @@ export function fitCanvas(bounds: { x: number; y: number; w: number; h: number }
   const zoom = Math.min(1, Math.max(1, width) / bounds.w, Math.max(1, height) / bounds.h);
   return { zoom, pan: { x: (width - bounds.w * zoom) / 2 - bounds.x * zoom, y: (height - bounds.h * zoom) / 2 - bounds.y * zoom } };
 }
+
+/** Place below existing content without overlapping it; background is decorative. */
+export function nextPlacement(widgets: Widget[]) {
+  const rectangles = widgets.flatMap((widget, index) => widget.placed === false || widget.kind === 'background' ? [] : [widgetRect(widget, index)]);
+  return rectangles.length ? { x: Math.min(...rectangles.map(rect => rect.x)), y: Math.max(...rectangles.map(rect => rect.y + rect.h)) + 16 } : { x: 24, y: 24 };
+}

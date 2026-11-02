@@ -14,7 +14,7 @@ export type ChartInstance = ReturnType<typeof echarts.init>;
 const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf', '#9b79d2'];
 type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[] };
 
-export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'>>, payload: ChartResult, interactive = false): EChartsOption {
+export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'>>, payload: ChartResult, interactive = false, compact = false): EChartsOption {
   config = { ...config, x: payload.x_label || config.x, y: payload.y_label || config.y };
   const data = payload.data as Datum[];
   const axisType = payload.x_axis_type || (['scatter', 'bubble'].includes(config.kind) ? 'value' : 'category');
@@ -81,6 +81,16 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const base: number[] = [], values: number[] = [];
     for (const row of data) { const value = row.value ?? 0; base.push(value >= 0 ? total : total + value); values.push(Math.abs(value)); total += value; }
     option.series = [{ type: 'bar', stack: 'total', silent: true, itemStyle: { color: 'transparent' }, data: base }, { type: 'bar', name: config.y, stack: 'total', data: values.map((value, i) => ({ value, linkedSelection: payload.selections?.[i], itemStyle: { color: (data[i].value ?? 0) < 0 ? '#e67b9e' : color } })), barMaxWidth: 55 }];
+  }
+  if (compact) {
+    option.textStyle = { ...option.textStyle, fontSize: 12 };
+    if (['bar', 'line', 'area', 'histogram'].includes(config.kind)) {
+      option.grid = { top: 18, right: 24, bottom: 30, left: 60 };
+      option.yAxis = { ...option.yAxis as object, splitNumber: 3 };
+    }
+    if (config.kind === 'donut' || config.kind === 'pie') {
+      option.series = [{ ...(option.series as object[])[0], label: { show: false }, center: ['50%', '42%'], radius: config.kind === 'donut' ? ['42%', '68%'] : '68%' }];
+    }
   }
   return option;
 }
