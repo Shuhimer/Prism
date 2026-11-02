@@ -1,0 +1,48 @@
+[
+  {
+    "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda35g.htm",
+    "error": "HTTPError"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html",
+    "title": "mannwhitneyu &#8212; SciPy v1.18.0 Manual",
+    "bytes": 57185,
+    "sha256": "874400669a9b53c025ee54623558dd7c4c731e521a9e7dcf07032fd03a5d8f2d",
+    "accessed": "2026-11-02"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kruskal.html",
+    "title": "kruskal &#8212; SciPy v1.18.0 Manual",
+    "bytes": 35313,
+    "sha256": "3716659a789752bfba04e4f5ce08c1e0292b666bc5b083d62764fb65a0a933e1",
+    "accessed": "2026-11-02"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html",
+    "title": "shapiro &#8212; SciPy v1.18.0 Manual",
+    "bytes": 35070,
+    "sha256": "b01d67d85c8cba367ca1d381c5504b25094d9a8fb719a3532b4267d7e2be4fbe",
+    "accessed": "2026-11-02"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/outlier_detection.html",
+    "title": "2.7. Novelty and Outlier Detection &#8212; scikit-learn 1.9.1 documentation",
+    "bytes": 79533,
+    "sha256": "310cf68b93b0f8ca04e520418be50877b837ea945a346013953750528ce122ca",
+    "accessed": "2026-11-02"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html",
+    "title": "ecdf &#8212; SciPy v1.18.0 Manual",
+    "bytes": 39364,
+    "sha256": "0eaf7437f2ea885161bba5c1910d2d74ebc6eca3fc6f18acee1e080b4bf45917",
+    "accessed": "2026-11-02"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.probplot.html",
+    "title": "probplot &#8212; SciPy v1.18.0 Manual",
+    "bytes": 42500,
+    "sha256": "0d542b2214f4ca9fa0444e4c60fb6a2bca84ab22ff68572bed190bfa53f8cd8f",
+    "accessed": "2026-11-02"
+  }
+]

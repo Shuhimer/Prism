@@ -20,7 +20,7 @@ from .ingestion import records
 
 class AnalysisConfig(BaseModel):
     persist_model: bool = False
-    method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest']
+    method: Literal['descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof']
     features: list[str] = Field(default_factory=list, max_length=30)
     target: str = ''
     group: str = ''
@@ -60,6 +60,9 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
     result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
               'dropped_rows': len(frame) - len(complete), 'tables': [], 'metrics': [], 'plot': None,
               'notes': ['결측값·무한대가 있는 행은 모델 분석에서 제외합니다. 탐색적 분석 결과이며 인과관계를 의미하지 않습니다.']}
+    if request.method in {'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof'}:
+        from .exploratory import run
+        return clean(run(frame, request, features, result))
     if request.method == 'descriptive':
         description = data.describe().T.reset_index(names='column')
         description['missing'] = data.isna().sum().values

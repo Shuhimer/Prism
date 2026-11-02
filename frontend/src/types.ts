@@ -11,10 +11,10 @@ export type ChartConfig = {
 };
 export type CrossFilter = { column: string; operator: 'in' | 'range'; values?: (string | null)[]; lower?: number | null; upper?: number | null; upper_inclusive?: boolean };
 export type ChartSelection = { label: string; conditions: CrossFilter[]; bounds?: [[number, number], [number, number]] };
-export type ChartResult = { x_axis_type?: 'category' | 'value' | 'time'; kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
+export type ChartResult = { step?: 'end'; x_label?: string; y_label?: string; x_axis_type?: 'category' | 'value' | 'time'; kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
 export type Widget = { sharedBoardId?: string; kind?: 'chart' | 'analysis'; runId?: string; view?: 'summary' | 'plot' | 'table'; tableIndex?: number; id: string; datasetId: string; config: ChartConfig; wide: boolean };
 export type Board = { shared?: boolean; role?: 'owner' | 'editor' | 'viewer'; visibility?: 'restricted' | 'workspace'; id: string; name: string; widgets: Widget[]; revision?: number };
-export type AnalysisMethod = 'descriptive' | 'correlation' | 'ttest' | 'anova' | 'regression' | 'kmeans' | 'dbscan' | 'pca' | 'isolation_forest';
+export type AnalysisMethod = 'descriptive' | 'correlation' | 'ttest' | 'anova' | 'regression' | 'kmeans' | 'dbscan' | 'pca' | 'isolation_forest' | 'ecdf' | 'qq' | 'normality' | 'mannwhitney' | 'kruskal' | 'lof';
 export type AnalysisConfig = { persist_model?: boolean; method: AnalysisMethod; features: string[]; target: string; group: string; k: number; eps: number; min_samples: number; contamination: number; correlation: 'pearson' | 'spearman'; execution_mode?: 'exact' | 'sample'; sample_size?: number };
 export type ResultTable = { title: string; columns: string[]; rows: Record<string, Cell>[] };
 export type AnalysisRun = { id: string; created_at: string; result: AnalysisResult };

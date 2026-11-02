@@ -47,7 +47,7 @@ def _run(identifier, request: AnalysisConfig):
     if not features or any(col not in numeric for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
     request=request.model_copy(update={'features':features})
     source=e.source(identifier)
-    extras=([request.target] if request.method=='regression' else [])+([request.group] if request.method in {'ttest','anova'} else [])
+    extras=([request.target] if request.method=='regression' else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]

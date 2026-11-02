@@ -130,3 +130,7 @@ WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter
 두 엔진은 epoch milliseconds 좌표와 범위 필터를 공유한다. 시간대가 있는 값은 동일한 UTC 순간을 나타내며, 시간대 없는 날짜·시간은 UTC로 해석한다. 축·툴팁·대시보드 선택 표시와 내보내기도 UTC 기준이다. 결측 시간은 좌표에서 제외하지만 source_rows에는 포함한다. 날짜처럼 보이는 VARCHAR나 숫자 epoch를 임의로 날짜로 추측하지 않는다. 해당 입력은 원본에서 DATE/TIMESTAMP로 변환해야 한다. CSV 자동 날짜 추론은 기존 importer를 사용한다. 날짜별/월별 리샘플링은 추가하지 않았으며 기존 동일 X값 집계·출력 제한은 유지한다.
 
 검증: Polars/DuckDB 비클러스터 회귀 각각 190건 통과 후, 시간대·소수 밀리초 선택 사례를 추가한 시간축 회귀 각각 16건 통과. frontend 8개 테스트 파일(시간축 7개 사례 포함) 및 build 통과. ECharts SVG 실제 좌표 변환으로 1일/8일 간격이 1:8인지 확인했다. Chromium의 Asia/Seoul 환경에서도 UTC tooltip, 시간 좌표 비율, SwiftShader WebGL 실제 픽셀 출력을 확인했다. 재현은 Vite dev server 실행 후 `python tools/temporal_chart_smoke.py`; 물리 GPU 성능 시험은 아니다.
+
+## 조사 기반 분석 확장
+
+[공식 자료 조사와 기능 비교](research/analysis-capabilities.md)를 바탕으로 ECDF·정규 확률/Q-Q 그림, Shapiro–Wilk, Mann–Whitney U·Kruskal–Wallis, LOF를 추가했다. 분석 설정에서 가정·해석 한계·공식 문서를 확인할 수 있고 기존 저장 실행/대시보드 결과 위젯/export를 재사용한다. 전체/표본과 알고리즘별 상한을 명시하며 새로운 방법이 1억 행 전체에 분산 실행된다고 주장하지 않는다. 백엔드 비클러스터 205건 회귀 통과, 신규 방법 14건에 기준 계산/API 경로/상한 검증을 포함했다.

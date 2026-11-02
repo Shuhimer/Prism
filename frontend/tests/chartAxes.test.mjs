@@ -37,3 +37,11 @@ test('numeric and categorical lines remain distinct without invented smoothing',
     assert.deepEqual(option.series[0].data[0].value, type === 'value' ? [10, 3] : 3);
   }
 });
+
+test('ECDF preserves step semantics and analytical axis labels', () => {
+  const option = chartOption({ kind: 'line', x: 'wrong', y: 'wrong' }, { kind:'line', x_axis_type:'value', step:'end', x_label:'observation', y_label:'cumulative probability', data:[{x:1,value:.5},{x:3,value:1}] });
+  assert.equal(option.series[0].step,'end');
+  assert.equal(option.series[0].name,'cumulative probability');
+  assert.equal(option.xAxis.name,'observation');
+  assert.deepEqual(option.series[0].data.map(point=>point.value),[[1,.5],[3,1]]);
+});

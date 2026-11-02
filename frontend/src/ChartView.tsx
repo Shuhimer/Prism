@@ -15,6 +15,7 @@ const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf
 type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[] };
 
 export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'>>, payload: ChartResult, interactive = false): EChartsOption {
+  config = { ...config, x: payload.x_label || config.x, y: payload.y_label || config.y };
   const data = payload.data as Datum[];
   const axisType = payload.x_axis_type || (['scatter', 'bubble'].includes(config.kind) ? 'value' : 'category');
   const continuous = axisType !== 'category';
@@ -33,7 +34,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
   if (['bar', 'line', 'area', 'horizontal', 'histogram'].includes(config.kind)) {
     const horizontal = config.kind === 'horizontal';
     if (horizontal) { option.yAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : undefined, ...(continuous ? {} : { data: data.map(row => row.label) }), axisTick: { show: false }, axisLine: { lineStyle: { color: '#e7eaf1' } }, axisLabel: { width: 100, overflow: 'truncate' } }; option.xAxis = { type: 'value', splitLine: { lineStyle: { color: '#eff0f6' } } }; option.grid = { left: 120, right: 35, top: 20, bottom: 40 }; }
-    option.series = [{ type: config.kind === 'line' || config.kind === 'area' ? 'line' : 'bar', name: config.y, data: data.map((row, index) => item(continuous ? (horizontal ? [row.value, row.x] : [row.x, row.value]) : row.value, index)), smooth: false, symbolSize: 6, barMaxWidth: 56, itemStyle: { borderRadius: config.kind === 'histogram' ? 0 : [5, 5, 0, 0] }, ...(config.kind === 'area' ? { areaStyle: { opacity: .13 } } : {}) }];
+    option.series = [{ type: config.kind === 'line' || config.kind === 'area' ? 'line' : 'bar', name: config.y, data: data.map((row, index) => item(continuous ? (horizontal ? [row.value, row.x] : [row.x, row.value]) : row.value, index)), smooth: false, step: payload.step, symbolSize: 6, barMaxWidth: 56, itemStyle: { borderRadius: config.kind === 'histogram' ? 0 : [5, 5, 0, 0] }, ...(config.kind === 'area' ? { areaStyle: { opacity: .13 } } : {}) }];
   } else if (config.kind === 'stacked') {
     const labels = [...new Set(data.map(row => row.label))];
     const groups = [...new Set(data.map(row => row.group))];

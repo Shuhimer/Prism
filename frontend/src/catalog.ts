@@ -11,6 +11,12 @@ export const chartCatalog = [
   { kind: 'treemap', label: '트리맵', en: 'Treemap', icon: LayoutGrid }, { kind: 'waterfall', label: '폭포', en: 'Waterfall', icon: ChartWaterfall },
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
 export const methods = [
+  { method: 'ecdf', label: '누적분포 (ECDF)', desc: '구간 설정 없이 관측값의 누적 비율 비교', icon: ChartSpline, mining: false },
+  { method: 'qq', label: '정규 Q-Q 그림', desc: '이론 정규 분위수와 관측 분위수 비교', icon: ScatterChart, mining: false },
+  { method: 'normality', label: '정규성 검정', desc: 'Shapiro–Wilk · 3~5,000개 유효 관측', icon: TestTubeDiagonal, mining: false },
+  { method: 'mannwhitney', label: 'Mann–Whitney U', desc: '두 독립 집단의 순위 기반 분포 비교', icon: TestTubeDiagonal, mining: false },
+  { method: 'kruskal', label: 'Kruskal–Wallis', desc: '여러 독립 집단의 순위 기반 비교', icon: Split, mining: false },
+  { method: 'lof', label: 'Local Outlier Factor', desc: '주변 관측의 밀도와 비교한 국소 이상치', icon: ScanSearch, mining: true },
   { method: 'descriptive', label: '기술 통계', desc: '분포, 사분위수, 왜도와 결측값', icon: Sigma, mining: false },
   { method: 'correlation', label: '상관 분석', desc: 'Pearson · Spearman 상관관계', icon: GitCompareArrows, mining: false },
   { method: 'ttest', label: 'Welch t 검정', desc: '두 독립 집단의 평균 비교', icon: TestTubeDiagonal, mining: false },
