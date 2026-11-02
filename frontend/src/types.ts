@@ -9,7 +9,9 @@ export type ChartConfig = {
   aggregation: 'sum' | 'mean' | 'count' | 'median' | 'min' | 'max'; bins: number; color: string;
   filter_column: string; filter_op: 'contains' | 'eq' | 'gt' | 'lt'; filter_value: string;
 };
-export type ChartResult = { kind: ChartKind; source_rows: number; data: unknown[]; labels?: string[]; note?: string; truncated?: boolean };
+export type CrossFilter = { column: string; operator: 'in' | 'range'; values?: string[]; lower?: number | null; upper?: number | null; upper_inclusive?: boolean };
+export type ChartSelection = { label: string; conditions: CrossFilter[]; bounds?: [[number, number], [number, number]] };
+export type ChartResult = { kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
 export type Widget = { id: string; datasetId: string; config: ChartConfig; wide: boolean };
 export type Board = { id: string; name: string; widgets: Widget[] };
 export type AnalysisMethod = 'descriptive' | 'correlation' | 'ttest' | 'anova' | 'regression' | 'kmeans' | 'dbscan' | 'pca' | 'isolation_forest';
