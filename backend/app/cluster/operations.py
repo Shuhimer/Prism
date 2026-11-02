@@ -4,9 +4,12 @@ from fastapi import HTTPException
 
 def execute(kind,payload):
     from .. import storage,execution,relational,imports,exports
-    from ..query_models import JoinSpec,PivotSpec,TableQuery
+    from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind in {'agent_chat','agent_metadata','agent_insight'}:
+        from ..agent import dispatch
+        return {'value':dispatch(kind,payload)}
     if kind=='upload': result=imports.ingest(payload['filename'],blobs.local(payload['input_object']),False)
     elif kind in {'connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table'}:
         from .. import connectors, lake_connectors
@@ -22,7 +25,7 @@ def execute(kind,payload):
     elif kind=='analysis':
         from ..analysis import AnalysisConfig
         from .. import sql_analysis
-        return {'analysis':sql_analysis.run(payload['identifier'],AnalysisConfig(**payload['spec']))}
+        return {'analysis':sql_analysis.run(payload['identifier'],AnalysisConfig(**payload['spec']),filters=[CrossFilter(**f) for f in payload.get('filters',[])])}
     elif kind=='predict':
         from .. import models
         result=models.predict(payload['model_id'],payload['identifier'])

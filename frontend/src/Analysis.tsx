@@ -14,8 +14,9 @@ import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job, Anal
 const regressions = ['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'];
 const changes = ['cusum','pettitt'];
 
-export function Analysis({ dataset, mining, onResult, initialMethod, onSave, canSave = true, shared = false, onOpenDataset }: { dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null) => void; initialMethod?: AnalysisMethod; onSave: (widget: Widget) => void; canSave?: boolean; shared?: boolean; onOpenDataset: (id: string) => Promise<void> }) {
+export function Analysis({ dataset, mining, onResult, initialMethod, onSave, canSave = true, shared = false, onOpenDataset, onConfig }: { onConfig?:(config:AnalysisConfig) => void; dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null) => void; initialMethod?: AnalysisMethod; onSave: (widget: Widget) => void; canSave?: boolean; shared?: boolean; onOpenDataset: (id: string) => Promise<void> }) {
   const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'exact', sample_size: 50000, persist_model: true });
+  useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +56,7 @@ export function Analysis({ dataset, mining, onResult, initialMethod, onSave, can
   }
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const numeric = dataset?.columns.filter(col => col.numeric) || [];
   useEffect(() => { setConfig(previous => ({ ...previous, features: dataset?.columns.filter(col => col.numeric).slice(0, 3).map(col => col.name) || [], target: dataset?.columns.filter(col => col.numeric).at(-1)?.name || '', group: dataset?.columns.find(col => !col.numeric && col.unique >= 2 && col.unique <= 20)?.name || '' })); setResult(null); onResult(null); }, [dataset?.id]);
   useEffect(() => { setConfig(previous => ({ ...previous, method: mining ? 'kmeans' : 'descriptive' })); setResult(null); onResult(null); }, [mining]);

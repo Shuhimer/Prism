@@ -5,6 +5,7 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -112,9 +113,10 @@ def where(filters, columns) -> str:
 
 
 @contextmanager
-def session():
+def session(timeout_seconds=None):
+    deadline = time.monotonic() + timeout_seconds if timeout_seconds is not None else None
     from . import storage
-    if not SLOTS.acquire(timeout=120):
+    if not SLOTS.acquire(timeout=min(120, timeout_seconds) if timeout_seconds is not None else 120):
         raise HTTPException(503, '쿼리 실행 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.')
     connection = None
     timeout = threading.Event()
@@ -132,7 +134,7 @@ def session():
         def interrupt():
             timeout.set()
             connection.interrupt()
-        timer = threading.Timer(float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), interrupt)
+        timer = threading.Timer(min(float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), max(.001, deadline-time.monotonic())) if deadline is not None else float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), interrupt)
         timer.daemon = True
         timer.start()
         yield connection

@@ -22,12 +22,14 @@ def submit(kind, function, *args):
         with storage.connect() as connection: connection.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',(identifier,kind,'queued',now(),now(),None,None))
     except BaseException:
         PENDING.release();raise
+    from .cluster.context import identity, scope
+    who = identity()
     def work():
-        with storage.use_catalog(path):
+        with storage.use_catalog(path), scope(who.subject, who.workspace):
             try:
                 with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=? WHERE id=?',('running',now(),identifier))
                 result=function(*args)
-                with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'analysis':result} if kind=='analysis' else {'dataset_id':result['id']},allow_nan=False),identifier))
+                with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') else {'dataset_id':result['id']},allow_nan=False),identifier))
             except BaseException as exc:
                 message=exc.detail if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 파일 형식과 서버 자원을 확인해 주세요.'
                 with storage.connect() as connection: connection.execute('UPDATE jobs SET status=?,updated_at=?,error=? WHERE id=?',('failed',now(),str(message),identifier))

@@ -2,7 +2,7 @@ import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); this.name = 'ApiError'; }
 }
-const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table)(?:\?|$)/.test(url);
+const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat';
 const abortError = () => new DOMException('Aborted', 'AbortError');
 function delay(ms: number, signal?: AbortSignal | null) {
   signal?.throwIfAborted();

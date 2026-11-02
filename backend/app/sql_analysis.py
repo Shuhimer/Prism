@@ -7,8 +7,10 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.decomposition import IncrementalPCA
 from sklearn.metrics import silhouette_score
 from fastapi import HTTPException
+from pydantic import ValidationError
 from . import engine as e, storage
 from .analysis import AnalysisConfig, clean, run as run_frame
+from .query_models import CrossFilter
 
 
 def table(title, rows, columns=None):
@@ -19,11 +21,17 @@ def result_base(profile, request):
     return {'method':request.method,'parameters':request.model_dump(),'source_rows':profile['rows'],'used_rows':profile['rows'],'dropped_rows':0,'tables':[],'metrics':[],'plot':None,'notes':[],'engine':'duckdb','sampled':False}
 
 
-def run(identifier, request: AnalysisConfig):
+def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None = None):
     import hashlib
     import json
     import importlib.metadata
-    result = _run(identifier, request)
+    try:
+        filters = [CrossFilter.model_validate(item.model_dump() if isinstance(item, CrossFilter) else item) for item in (filters or [])]
+    except ValidationError as exc:
+        raise HTTPException(422, '분석 필터의 열, 연산자와 값을 확인해 주세요.') from exc
+    if filters and request.persist_model:
+        raise HTTPException(422, '필터가 적용된 분석의 모델 저장은 지원하지 않습니다. persist_model을 해제해 주세요.')
+    result = _run(identifier, request, filters)
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
     result['provenance'] = {
@@ -33,6 +41,15 @@ def run(identifier, request: AnalysisConfig):
         'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
         'snapshot': True,
     }
+    if filters:
+        result['filters'] = [item.model_dump() for item in filters]
+        result['population_rows'] = result['source_rows']
+        result['provenance']['scope'] = {
+            'filters': result['filters'],
+            'dataset_rows': storage.get(identifier)['rows'],
+            'population_rows': result['source_rows'],
+        }
+        result['notes'].insert(0, f'활성 필터 범위 {result["source_rows"]:,}행에 대한 분석입니다.')
     if request.persist_model:
         from . import models
         result.update(models.train(identifier, request))
@@ -40,7 +57,7 @@ def run(identifier, request: AnalysisConfig):
     return result
 
 
-def _run(identifier, request: AnalysisConfig):
+def _run(identifier, request: AnalysisConfig, filters=None):
     profile=storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
     features=list(dict.fromkeys(request.features or numeric[:8]))
@@ -53,8 +70,15 @@ def _run(identifier, request: AnalysisConfig):
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]
-    result=result_base(profile,request)
     with e.session() as connection:
+        if filters:
+            columns = {col['name']: col['dtype'] for col in profile['columns']}
+            source = f'SELECT * FROM ({source}) WHERE {e.where(filters, columns)}'
+            count = e.rows(connection, f'SELECT count(*) AS n FROM ({source})')[0]['n']
+            profile = {**profile, 'rows': count}
+            if not count and (request.execution_mode == 'sample' or request.method not in {'descriptive', 'correlation'}):
+                raise HTTPException(422, '필터 범위에 분석할 행이 없습니다.')
+        result=result_base(profile,request)
         if request.execution_mode=='sample':
             connection.execute('SET threads=1')
             sampled=f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'

@@ -1,0 +1,345 @@
+"""Workspace/personal provider registry. Credentials leave storage only for execution.
+
+Direct HTTPS connections pin a freshly validated public DNS address while retaining
+TLS hostname verification. Trusted deployment proxies keep their normal routing;
+proxy administrators must enforce the same destination policy at their resolver.
+
+Operations: PRISM_AI_ENCRYPTION_KEY is a Fernet key shared by API and workers;
+provision it through the deployment secret store and retain it across restarts.
+Changing it without re-encrypting rows prevents credential decryption. No key is
+created on disk. PRISM_AI_ADMIN_SUBJECTS is a JSON list of authenticated subjects;
+local mode is administrative. PRISM_AI_ALLOWED_HOSTS is an administrator JSON
+list (or comma-separated list) of exact hosts permitted to resolve privately.
+PostgreSQL metadata is created by cluster.db migration ai-models-v1; local mode
+uses the existing SQLite catalog. The supported vision result records a bounded
+known-color image heuristic, not a claim about general vision accuracy.
+"""
+import ipaddress
+import json
+import os
+import socket
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from threading import BoundedSemaphore
+from datetime import datetime, timezone
+from uuid import uuid4
+from urllib3.util import Timeout
+from urllib.parse import urlsplit
+
+import requests
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+from . import storage
+from .cluster.context import enabled, identity
+
+router = APIRouter(prefix='/api/ai-models', tags=['ai-models'])
+_dns_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix='provider-dns')
+_dns_slots = BoundedSemaphore(4)
+TABLE = '''CREATE TABLE IF NOT EXISTS prism_ai_models (
+ id TEXT PRIMARY KEY, workspace TEXT NOT NULL, owner_subject TEXT NOT NULL,
+ scope TEXT NOT NULL, settings TEXT NOT NULL, credential TEXT NOT NULL,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'''
+
+
+def migrate(conn):
+    conn.execute(TABLE)
+    conn.execute('CREATE INDEX IF NOT EXISTS prism_ai_models_workspace ON prism_ai_models(workspace,owner_subject)')
+
+
+class ModelSettings(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    name: str = Field(min_length=1, max_length=120)
+    scope: Literal['workspace', 'personal'] = 'personal'
+    base_url: str = Field(min_length=1, max_length=2048)
+    model: str = Field(min_length=1, max_length=200)
+    api_key: str | None = Field(default=None, max_length=8192, repr=False)
+    timeout_seconds: int = Field(default=60, ge=1, le=3600)
+    tags: list[Literal['general', 'analysis', 'fast']] = Field(default_factory=lambda: ['general'], max_length=3)
+    priority: int = Field(default=0, ge=-1000, le=1000)
+    text_only: bool = False
+    token_parameter: Literal['max_tokens', 'max_completion_tokens'] = 'max_tokens'
+
+
+def is_admin():
+    if not enabled():
+        return True
+    try:
+        subjects = json.loads(os.environ.get('PRISM_AI_ADMIN_SUBJECTS', '[]'))
+        return isinstance(subjects, list) and identity().subject in subjects
+    except (ValueError, TypeError):
+        return False
+
+
+def _fernet():
+    try:
+        return Fernet(os.environ['PRISM_AI_ENCRYPTION_KEY'].encode())
+    except (KeyError, ValueError):
+        raise HTTPException(503, 'Configure PRISM_AI_ENCRYPTION_KEY before storing provider credentials.') from None
+
+
+def _encrypt(secret):
+    return _fernet().encrypt(secret.encode()).decode() if secret else ''
+
+
+def _decrypt(ciphertext):
+    if not ciphertext:
+        return ''
+    try:
+        return _fernet().decrypt(ciphertext.encode()).decode()
+    except InvalidToken:
+        raise HTTPException(503, 'Provider credentials cannot be decrypted with the configured key.') from None
+
+
+def _rows():
+    who = identity()
+    args = (who.workspace, who.subject)
+    where = " WHERE workspace={p} AND (scope='workspace' OR owner_subject={p})"
+    if enabled():
+        from .cluster.db import connection
+        with connection() as conn:
+            return list(conn.execute('SELECT * FROM prism_ai_models' + where.format(p='%s'), args).fetchall())
+    with storage.connect() as conn:
+        conn.execute(TABLE)
+        cursor = conn.execute('SELECT * FROM prism_ai_models' + where.format(p='?'), args)
+        return [dict(zip([c[0] for c in cursor.description], row)) for row in cursor.fetchall()]
+
+
+def _row(identifier):
+    row = next((row for row in _rows() if row['id'] == identifier), None)
+    if row is None:
+        raise HTTPException(404, 'AI model configuration not found.')
+    return row
+
+
+def _public(row):
+    return dict(json.loads(row['settings']), id=row['id'], scope=row['scope'],
+                has_api_key=bool(row['credential']), created_at=row['created_at'], updated_at=row['updated_at'],
+                can_edit=(row['scope'] == 'personal' or is_admin()))
+
+
+def _write(row):
+    columns = ['id', 'workspace', 'owner_subject', 'scope', 'settings', 'credential', 'created_at', 'updated_at']
+    values = tuple(row[c] for c in columns)
+    sql = 'INSERT INTO prism_ai_models (' + ','.join(columns) + ') VALUES ({marks}) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,credential=excluded.credential,scope=excluded.scope,updated_at=excluded.updated_at'
+    if enabled():
+        from .cluster.db import connection
+        with connection() as conn:
+            conn.execute(sql.format(marks=','.join(['%s'] * len(columns))), values)
+    else:
+        with storage.connect() as conn:
+            conn.execute(TABLE)
+            conn.execute(sql.format(marks=','.join(['?'] * len(columns))), values)
+
+
+def _allowed_hosts():
+    raw = os.environ.get('PRISM_AI_ALLOWED_HOSTS', '')
+    try:
+        parsed = json.loads(raw)
+        return {str(v).lower() for v in parsed} if isinstance(parsed, list) else set()
+    except ValueError:
+        return {v.strip().lower() for v in raw.split(',') if v.strip()}
+
+
+def validate_url(url):
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+            raise ValueError()
+        host = parsed.hostname.lower()
+        port = parsed.port or 443
+        if not _dns_slots.acquire(timeout=0.1):
+            raise ValueError()
+        try:
+            pending = _dns_pool.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
+        except Exception:
+            _dns_slots.release()
+            raise
+        pending.add_done_callback(lambda _: _dns_slots.release())
+        addresses = list({item[4][0] for item in pending.result(timeout=3)})
+        if not addresses or (host not in _allowed_hosts() and any(not ipaddress.ip_address(address).is_global for address in addresses)):
+            raise ValueError()
+        return host, port, addresses
+    except (ValueError, OSError, FutureTimeout):
+        raise HTTPException(422, 'Provider URL must use HTTPS and resolve to an allowed public destination.') from None
+
+
+class _PinnedHTTPSConnection(__import__('urllib3').connection.HTTPSConnection):
+    def _new_conn(self):
+        from urllib3.util.connection import create_connection
+        host, port, addresses = validate_url('https://' + ('[' + self.host + ']' if ':' in self.host else self.host) + ':' + str(self.port))
+        return create_connection((addresses[0], port), self.timeout, source_address=self.source_address, socket_options=self.socket_options)
+
+
+class _PinnedHTTPSPool(__import__('urllib3').connectionpool.HTTPSConnectionPool):
+    ConnectionCls = _PinnedHTTPSConnection
+
+
+class _SafeAdapter(requests.adapters.HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = dict(self.poolmanager.pool_classes_by_scheme, https=_PinnedHTTPSPool)
+
+
+def provider_post(config, payload, deadline=None):
+    """Bounded, redirect-free JSON provider call, also usable by the agent."""
+    deadline = deadline or time.monotonic() + config['timeout_seconds']
+    url = config['base_url'].rstrip('/') + '/chat/completions'
+    validate_url(url)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError('Provider deadline expired')
+    with requests.Session() as session:
+        session.mount('https://', _SafeAdapter(max_retries=0))
+        with session.post(url, json=payload, headers={'Authorization': 'Bearer ' + config.get('api_key', '')}, timeout=Timeout(total=remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
+            if 300 <= response.status_code < 400:
+                raise HTTPException(422, 'Provider redirects are disabled.')
+            body = bytearray()
+            response.raw.decode_content = True
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('Provider deadline expired')
+                # read1 performs at most one socket read; refresh its timeout so
+                # slow streaming cannot extend the total request deadline.
+                try:
+                    response.raw._fp.fp.raw._sock.settimeout(remaining)
+                except AttributeError:
+                    raise ValueError('Provider transport cannot enforce a total deadline') from None
+                chunk = response.raw.read1(4096)
+                if not chunk:
+                    break
+                body.extend(chunk)
+                if len(body) > 512_000:
+                    raise ValueError('Provider response exceeds limit')
+                if response.raw.length_remaining == 0 or response.raw.closed:
+                    break
+            if response.status_code >= 400:
+                # Do not propagate provider bodies; they may echo credentials.
+                raise ProviderFailure(response.status_code, bytes(body).lower())
+            return json.loads(body)
+
+
+class ProviderFailure(Exception):
+    def __init__(self, status, body):
+        super().__init__('Provider rejected request')
+        self.status = status
+        self.vision_rejected = status in (400, 404, 415, 422) and any(term in body for term in (b'not support image', b'unsupported image', b'does not support image', b'image_url is not supported', b'only text', b'vision is not supported'))
+
+
+# Known 64x64 red PNG; never fetch an arbitrary external probe image.
+_PROBE_IMAGE = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAb0lEQVR4nO3PAQkAAAyEwO9feoshgnABdLep8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3IPanc8OLDQitxAAAAAElFTkSuQmCC'
+
+
+def probe(config):
+    status, evidence = 'unknown', 'Provider vision capability could not be verified.'
+    try:
+        result = provider_post(config, {'model': config['model'], 'messages': [{'role': 'user', 'content': [
+            {'type': 'text', 'text': 'What is the dominant color of this image? Reply with one color word.'},
+            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + _PROBE_IMAGE}}]}], config.get('token_parameter', 'max_tokens'): 16},
+            deadline=time.monotonic() + min(55, config['timeout_seconds']))
+        answer = result['choices'][0]['message']['content']
+        if isinstance(answer, str) and answer.lower().strip().strip('.!`\"\'') == 'red':
+            status, evidence = 'supported', 'Image input was accepted and the known color was identified; this heuristic does not prove general vision quality.'
+        else:
+            evidence = 'Image request returned an unverified answer.'
+    except ProviderFailure as exc:
+        if exc.vision_rejected:
+            status, evidence = 'unsupported', 'Provider explicitly rejected image input.'
+        else:
+            evidence = 'Provider rejected the probe; vision support remains unverified.'
+    except Exception:
+        # Deliberately fixed evidence: exception messages can contain provider keys.
+        pass
+    return {'vision_status': status, 'vision_evidence': evidence, 'vision_checked_at': datetime.now(timezone.utc).isoformat()}
+
+
+def _editable(row):
+    if row['scope'] == 'workspace' and not is_admin():
+        raise HTTPException(403, 'Workspace model changes require an administrator.')
+
+
+@router.get('')
+def list_models():
+    return {'models': [_public(row) for row in _rows()], 'is_admin': is_admin(), 'can_manage_workspace': is_admin()}
+
+
+def _save(settings, old=None):
+    if old:
+        _editable(old)
+    if settings.scope == 'workspace' and not is_admin():
+        raise HTTPException(403, 'Workspace model changes require an administrator.')
+    validate_url(settings.base_url)
+    data = settings.model_dump(exclude={'api_key', 'scope'})
+    credential = old['credential'] if old and settings.api_key is None else _encrypt(settings.api_key or '')
+    # Probe only with ephemeral plaintext. No plaintext appears in stored settings.
+    config = dict(data, api_key=_decrypt(credential))
+    data.update(probe(config))
+    now = datetime.now(timezone.utc).isoformat()
+    row = {'id': old['id'] if old else str(uuid4()), 'workspace': identity().workspace,
+           'owner_subject': old['owner_subject'] if old else identity().subject, 'scope': settings.scope,
+           'settings': json.dumps(data), 'credential': credential,
+           'created_at': old['created_at'] if old else now, 'updated_at': now}
+    _write(row)
+    return _public(row)
+
+
+@router.post('', status_code=201)
+def create_model(settings: ModelSettings):
+    return _save(settings)
+
+
+@router.put('/{identifier}')
+def update_model(identifier: str, settings: ModelSettings):
+    return _save(settings, _row(identifier))
+
+
+@router.delete('/{identifier}')
+def delete_model(identifier: str):
+    row = _row(identifier)
+    _editable(row)
+    if enabled():
+        from .cluster.db import connection
+        with connection() as conn:
+            conn.execute('DELETE FROM prism_ai_models WHERE id=%s AND workspace=%s', (identifier, identity().workspace))
+    else:
+        with storage.connect() as conn:
+            conn.execute('DELETE FROM prism_ai_models WHERE id=? AND workspace=?', (identifier, identity().workspace))
+    return {'deleted': True}
+
+
+@router.post('/{identifier}/probe')
+def reprobe_model(identifier: str):
+    row = _row(identifier)
+    _editable(row)
+    data = json.loads(row['settings'])
+    data.update(probe(dict(data, api_key=_decrypt(row['credential']))))
+    row = dict(row, settings=json.dumps(data), updated_at=datetime.now(timezone.utc).isoformat())
+    _write(row)
+    return _public(row)
+
+
+def resolve_model(model_id=None, has_images=False, task='general', message='', allow_personal=True):
+    rows = _rows()
+    if not allow_personal:
+        rows = [row for row in rows if row['scope'] == 'workspace']
+    if model_id:
+        rows = [row for row in rows if row['id'] == model_id]
+        if not rows:
+            raise HTTPException(404, 'AI model configuration not found.')
+    elif not rows:
+        return None
+    candidates = []
+    tag = 'analysis' if task in ('analysis', 'insight') or any(word in message.lower() for word in ('analy', '통계', '분석', 'trend', 'correlation')) else 'fast' if task == 'metadata' or any(word in message.lower() for word in ('quick', 'fast', '간단', '빠르')) else 'general'
+    for row in rows:
+        public = _public(row)
+        if has_images and (public.get('text_only') or public.get('vision_status') != 'supported'):
+            continue
+        candidates.append((row, public))
+    if not candidates:
+        raise HTTPException(422, 'No verified vision model is available for these images.' if has_images else 'No model configuration is available.')
+    candidates.sort(key=lambda pair: (-int(tag in pair[1].get('tags', [])), -pair[1].get('priority', 0), -int(pair[0]['scope'] == 'personal'), pair[0]['id']))
+    row, public = candidates[0]
+    validate_url(public['base_url'])
+    return {**public, 'api_key': _decrypt(row['credential']), 'rationale': ('Explicit model selection' if model_id else 'Automatic routing: ' + tag) + ('; verified image support' if has_images else '')}

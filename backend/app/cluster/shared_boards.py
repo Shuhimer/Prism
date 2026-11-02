@@ -48,6 +48,13 @@ def sanitized(board):
             widget['content'] = original['content']
             widgets.append(widget)
             continue
+        if original.get('kind') == 'agent':
+            widget['config'] = {'title': original['config']['title']}
+            widget['agentColumns'] = copy.deepcopy(original.get('agentColumns', []))
+            widget['agentPrompt'] = original.get('agentPrompt', '')
+            widget['datasetId'] = hashlib.sha256((board['grant_id'] + ':' + original['datasetId']).encode()).hexdigest()
+            widgets.append(widget)
+            continue
         if original.get('kind') == 'table':
             widget['config'] = {'title': original['config']['title']}
             widget['tableColumns'] = copy.deepcopy(original['tableColumns'])
@@ -134,6 +141,9 @@ def scoped_job(job, grant_id):
     # each recipient reaches them only through this grant and persisted widget.
     allowed = {k: job[k] for k in ('id', 'kind', 'status', 'created_at', 'updated_at', 'error')}
     allowed['result'] = {'value': job['result']['value']} if job.get('result') and 'value' in job['result'] else None
+    if job.get('kind') == 'agent_insight' and allowed['result']:
+        allowed['result'] = copy.deepcopy(allowed['result'])
+        allowed['result']['value'].get('metadata', {}).pop('dataset_id', None)
     allowed['poll_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}'
     allowed['cancel_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}/cancel'
     return allowed
@@ -184,7 +194,7 @@ def authorized_job(conn, grant_id, job_id):
     if not link or link['revision'] != board['revision']:
         raise HTTPException(404, '공유 차트가 변경되었습니다. 대시보드를 다시 열어 주세요.')
     widget = widget_from(board, link['widget_id'])
-    if widget.get('kind', 'chart') not in {'chart', 'table'}:
+    if widget.get('kind', 'chart') not in {'chart', 'table', 'agent'}:
         raise HTTPException(404, '공유 조회 위젯이 없습니다.')
     return board
 
@@ -236,3 +246,27 @@ def analysis(grant_id: str, widget_id: str):
             if not result['metrics'] and source.get('tables'):
                 result['tables'] = [source['tables'][0]]
         return {'id': widget_id, 'created_at': job['created_at'], 'result': result}
+
+
+class InsightBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+
+
+@router.post('/{grant_id}/widgets/{widget_id}/agent-insight')
+def agent_insight(grant_id: str, widget_id: str, body: InsightBody):
+    from ..agent import InsightRequest, require_enabled
+    cluster_only()
+    with db.connection() as conn:
+        board = access(conn, grant_id, lock=True)
+        widget = widget_from(board, widget_id, 'agent')
+        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
+            raise HTTPException(422, '공유 대시보드에 표시된 열로만 필터를 적용할 수 있습니다.')
+        spec = InsightRequest(columns=widget['agentColumns'], prompt=widget.get('agentPrompt', 'Explain the selected statistics and current filters.'), filters=body.filters)
+        with scope(board['owner_subject'], board['workspace']):
+            require_enabled(task='insight', allow_personal=False)
+            job = repository.submit('agent_insight', {'identifier': widget['datasetId'], 'spec': spec.model_dump(),
+                'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
+        conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))
+        return JSONResponse(scoped_job(job, grant_id), status_code=202)

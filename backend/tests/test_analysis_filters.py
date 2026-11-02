@@ -1,0 +1,129 @@
+"""Analysis must execute on the selected SQL population, including sampling."""
+import hashlib
+import json
+
+import pandas as pd
+import pytest
+from fastapi import HTTPException
+
+from app import relational, sql_analysis, storage
+from app.analysis import AnalysisConfig
+from app.query_models import CrossFilter, JoinSpec, PivotSpec
+
+
+@pytest.fixture(autouse=True)
+def catalog(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'catalog.sqlite3')
+
+
+def selection(column='group', values=None):
+    return CrossFilter(column=column, operator='in', values=values or ['A'])
+
+
+def describe(identifier, filters=None):
+    return sql_analysis.run(identifier, AnalysisConfig(method='descriptive', features=['x']), filters)
+
+
+def test_descriptive_scope_missing_values_and_provenance(monkeypatch):
+    source = storage.save('scope', pd.DataFrame({'x': [1., 3., None, 100.], 'group': ['A', 'A', 'A', 'B']}))
+    monkeypatch.setattr(storage, 'load', lambda *_: pytest.fail('No full dataframe load'))
+    full = describe(source['id'])
+    value = describe(source['id'], [selection()])
+    row = value['tables'][0]['rows'][0]
+    assert (row['count'], row['mean'], row['50%'], row['missing']) == (2, 2, 2, 1)
+    assert row['std'] == pytest.approx(2 ** .5)
+    assert value['source_rows'] == value['used_rows'] == value['population_rows'] == 3
+    assert value['dropped_rows'] == 0
+    assert value['dataset_id'] == source['id']
+    assert value['parameters'] == full['parameters']
+    assert full['source_rows'] == 4
+    assert full['tables'][0]['rows'][0]['mean'] == pytest.approx(104 / 3)
+    definition = storage.definition(source['id'])
+    assert value['provenance']['definition_sha256'] == hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest()
+    assert value['provenance']['scope'] == {'filters': [selection().model_dump()], 'dataset_rows': 4, 'population_rows': 3}
+
+
+def test_regression_filters_before_training_and_counts_missing():
+    source = storage.save('regression', pd.DataFrame({
+        'x': list(range(1, 13)) + [None] + list(range(1, 13)),
+        'y': [2 * x + 7 for x in range(1, 13)] + [9] + [-8 * x for x in range(1, 13)],
+        'group': ['A'] * 13 + ['B'] * 12,
+    }))
+    value = sql_analysis.run(source['id'], AnalysisConfig(method='regression', features=['x'], target='y'), [selection()])
+    coefficients = {row['feature']: row['coefficient'] for row in value['tables'][0]['rows']}
+    assert coefficients == pytest.approx({'절편': 7, 'x': 2})
+    assert (value['source_rows'], value['used_rows'], value['dropped_rows']) == (13, 12, 1)
+    assert value['metrics'][0]['value'] == pytest.approx(1)
+
+
+def test_sampling_selects_only_filtered_population():
+    source = storage.save('sample', pd.DataFrame({'x': list(range(10)) + [1000] * 100, 'group': ['A'] * 10 + ['B'] * 100}))
+    config = AnalysisConfig(method='descriptive', features=['x'], execution_mode='sample', sample_size=5)
+    value = sql_analysis.run(source['id'], config, [selection()])
+    assert value['sampled'] is True
+    assert value['sample_rows'] == value['used_rows'] == 5
+    assert value['source_rows'] == value['population_rows'] == 10
+    assert value['tables'][0]['rows'][0]['max'] <= 9
+    assert value['tables'] == sql_analysis.run(source['id'], config, [selection()])['tables']
+
+
+def test_null_category_and_temporal_range_have_table_semantics():
+    source = storage.save('dates', pd.DataFrame({'x': [1, 3, 100], 'group': [None, None, '(결측)'], 'day': pd.date_range('2026-01-01', periods=3)}))
+    filters = [selection(values=[None]), CrossFilter(column='day', operator='range', lower=pd.Timestamp('2026-01-02').timestamp() * 1000, upper=pd.Timestamp('2026-01-03').timestamp() * 1000, upper_inclusive=False)]
+    value = describe(source['id'], filters)
+    assert value['source_rows'] == 1
+    assert value['tables'][0]['rows'][0]['mean'] == 3
+
+
+@pytest.mark.parametrize('condition', [
+    {'column': 'missing', 'operator': 'in', 'values': ['A']},
+    {'column': 'group', 'operator': 'range', 'lower': 1},
+    {'column': 'x', 'operator': 'sql', 'values': ['A']},
+    {'column': 'x', 'operator': 'range', 'lower': float('inf')},
+])
+def test_invalid_filters_are_rejected(condition):
+    source = storage.save('invalid', pd.DataFrame({'x': [1, 2], 'group': ['A', 'B']}))
+    with pytest.raises(HTTPException) as error:
+        describe(source['id'], [condition])
+    assert error.value.status_code == 422
+
+
+def test_empty_scope_and_filtered_model_persistence_are_explicit(monkeypatch):
+    source = storage.save('empty', pd.DataFrame({'x': [1, 2], 'group': ['A', 'B']}))
+    filters = [selection(values=['absent'])]
+    value = describe(source['id'], filters)
+    assert value['source_rows'] == value['population_rows'] == 0
+    assert value['tables'][0]['rows'][0]['count'] == 0
+    assert value['tables'][0]['rows'][0]['mean'] is None
+    for config in [AnalysisConfig(method='pca', features=['x']), AnalysisConfig(method='descriptive', features=['x'], execution_mode='sample')]:
+        with pytest.raises(HTTPException, match='필터 범위') as error:
+            sql_analysis.run(source['id'], config, filters)
+        assert error.value.status_code == 422
+    from app import models
+    monkeypatch.setattr(models, 'train', lambda *_: pytest.fail('Must not train an unfiltered model'))
+    with pytest.raises(HTTPException, match='persist_model') as error:
+        sql_analysis.run(source['id'], AnalysisConfig(method='pca', features=['x'], persist_model=True), [selection()])
+    assert error.value.status_code == 422
+
+
+def test_join_and_pivot_scopes_apply_to_virtual_output():
+    left = storage.save('left', pd.DataFrame({'key': [1, 2, 3], 'x': [10, 20, 30]}))
+    right = storage.save('right', pd.DataFrame({'key': [1, 2, 3], 'group': ['A', 'B', 'A']}))
+    joined = relational.create_join(JoinSpec(left_id=left['id'], right_id=right['id'], keys=[{'left': 'key', 'right': 'key'}]))
+    value = describe(joined['id'], [selection()])
+    assert value['source_rows'] == 2
+    assert value['tables'][0]['rows'][0]['mean'] == 20
+    pivot = relational.create_pivot(joined['id'], PivotSpec(rows=['group'], column='key', value='x', values=['1', '2', '3']))
+    value = sql_analysis.run(pivot['id'], AnalysisConfig(method='descriptive', features=['1']), [selection()])
+    assert value['source_rows'] == 1
+    assert value['tables'][0]['rows'][0]['mean'] == 10
+
+
+def test_small_filtered_scope_uses_bounded_exact_path_for_large_dataset():
+    source = storage.save('large', pd.DataFrame({'x': range(100_001), 'group': ['A'] * 10 + ['B'] * 99_991}))
+    config = AnalysisConfig(method='ecdf', features=['x'])
+    value = sql_analysis.run(source['id'], config, [selection()])
+    assert value['source_rows'] == value['used_rows'] == 10
+    assert value['sampled'] is False
+    with pytest.raises(HTTPException, match='100,000'):
+        sql_analysis.run(source['id'], config)

@@ -4,6 +4,14 @@ React·TypeScript·ECharts 프런트엔드와 FastAPI 백엔드로 구성한 데
 
 멀티 데이터셋 Join → 필터 기반 가상 Pivot → 16종 차트 → 연동 대시보드 → 통계·마이닝 → 스트리밍 내보내기를 제공합니다. 원본 전체를 브라우저나 pandas DataFrame으로 보내지 않습니다.
 
+## AI 분석 에이전트
+
+상단 **AI 에이전트**에서 자연어로 차트·대시보드 생성/수정, 연동 필터 적용, 통계·마이닝 분석을 요청할 수 있습니다. 차트의 질문 버튼은 해당 차트의 설정과 필터를 대화 맥락으로 사용합니다. 변경 제안은 적용 버튼으로 반영하며, 분석은 실제 서버 작업으로 실행되어 결과를 대시보드에 보낼 수 있습니다. **AI 인사이트** 캔버스 객체는 현재 필터에 맞춰 통계 기반 설명을 갱신합니다.
+
+모든 내부 기능은 OpenAI 호환 function tools를 지원하는 **텍스트 모델만으로 동작**합니다. 모델 관리에서 개인/공용 모델, timeout(기본 60초), 용도 태그·우선순위를 설정하고 자동 또는 직접 선택합니다. 멀티모달 모델도 텍스트 질의에 사용할 수 있으며, 이미지 첨부 시에는 지원 검사에 통과한 모델만 사용합니다. 화면 맥락은 텍스트로 전달합니다.
+
+모델 키는 서버에서 암호화해 저장합니다. 등록부 사용 전 서버의 `PRISM_AI_ENCRYPTION_KEY`와 cluster 관리자 subject 설정 및 DB migration이 필요합니다. 외부 공유 대시보드는 저장된 AI 인사이트만 조회하며 개인 모델 자격증명을 사용하지 않습니다. 자세한 설정은 [AI 운영 안내](docs/ai-agent-operations.md), 도구·권한 구조와 의사코드는 [AI 아키텍처](docs/ai-agent-architecture.md)를 참고하세요.
+
 ## Kubernetes·다중 사용자
 
 **Celery + RabbitMQ / PostgreSQL / S3** 기반으로 API·대화형 worker·배치 worker·outbox dispatcher를 분리했습니다. JWT workspace 격리, 서버 대시보드 저장과 revision 충돌 검사, lease·fencing 기반 장애 복구를 제공합니다. API HPA와 선택적 worker KEDA 설정을 담은 Helm chart는 `deploy/helm/prism`에 있습니다. [구성·배포·테스트 안내](docs/cluster.md)를 참고하세요.

@@ -31,6 +31,9 @@ async def lifespan(app):
 
 app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=lifespan)
 app.add_middleware(WorkspaceMiddleware)
+from . import agent, ai_models
+app.include_router(agent.router)
+app.include_router(ai_models.router)
 from . import analysis_runs
 app.include_router(analysis_runs.router)
 from .cluster import sharing, control, shared_boards, uploads, metrics
@@ -274,6 +277,13 @@ def put_dashboard(identifier: str, body: BoardBody):
         validate_canvas_layout(widget)
         if validate_canvas_widget(widget): continue
         if not isinstance(widget.get('datasetId'),str) or not isinstance(widget.get('id'),str): raise HTTPException(422,'차트의 데이터셋과 ID를 확인해 주세요.')
+        if widget.get('kind') == 'agent':
+            try: agent.InsightRequest(columns=widget.get('agentColumns', []), prompt=widget.get('agentPrompt', 'Explain the selected statistics and current filters.'))
+            except ValueError as exc: raise HTTPException(422, 'AI 위젯 열과 프롬프트를 확인해 주세요.') from exc
+            agent.validate_columns(widget['datasetId'], widget.get('agentColumns', []))
+            title = widget.get('config', {}).get('title') if isinstance(widget.get('config'), dict) else None
+            if not isinstance(title, str) or not 1 <= len(title) <= 120: raise HTTPException(422, 'AI 위젯 제목을 확인해 주세요.')
+            continue
         if widget.get('kind') == 'table':
             columns = widget.get('tableColumns')
             if not isinstance(columns, list) or not 1 <= len(columns) <= 12 or any(not isinstance(name, str) or not name for name in columns) or len(set(columns)) != len(columns):

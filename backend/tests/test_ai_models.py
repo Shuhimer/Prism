@@ -1,0 +1,145 @@
+import json
+import time
+from unittest.mock import Mock
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi import HTTPException
+from app import ai_models as ai
+from app import storage
+from app.cluster.context import scope
+
+
+@pytest.fixture(autouse=True)
+def setup(tmp_path, monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_MODE', 'local')
+    monkeypatch.setenv('PRISM_AI_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    monkeypatch.setattr(ai, 'validate_url', lambda url: ('models.example', 443, ['8.8.8.8']))
+    monkeypatch.setattr(ai, 'probe', lambda config: {'vision_status':'unknown', 'vision_evidence':'unverified', 'vision_checked_at':'now'})
+    with storage.use_catalog(tmp_path / 'test.sqlite'):
+        yield
+
+
+def make(**kwargs):
+    return ai.create_model(ai.ModelSettings(name='Provider', model='sample', base_url='https://models.example/v1', api_key='super-secret-provider-key', **kwargs))
+
+
+def test_ciphertext_redaction_and_decrypt():
+    result = make()
+    assert result['has_api_key']
+    assert 'super-secret' not in json.dumps(ai.list_models())
+    with storage.connect() as conn:
+        row = conn.execute('SELECT credential,settings FROM prism_ai_models').fetchone()
+    assert 'super-secret' not in ''.join(row)
+    assert ai.resolve_model()['api_key'] == 'super-secret-provider-key'
+    updated = ai.update_model(result['id'], ai.ModelSettings(name='Renamed', model='sample', base_url='https://models.example/v1'))
+    assert updated['has_api_key']
+    assert ai.resolve_model()['api_key'] == 'super-secret-provider-key'
+
+
+def test_subject_and_workspace_isolation():
+    with scope('alice', 'workspace-a'):
+        personal = make()
+        shared = make(scope='workspace')
+    with scope('bob', 'workspace-a'):
+        assert [item['id'] for item in ai.list_models()['models']] == [shared['id']]
+        with pytest.raises(HTTPException) as error:
+            ai.resolve_model(personal['id'])
+        assert error.value.status_code == 404
+    with scope('alice', 'workspace-b'):
+        assert ai.list_models()['models'] == []
+
+
+def test_admin_is_server_setting(monkeypatch):
+    monkeypatch.setattr(ai, 'enabled', lambda: True)
+    monkeypatch.setenv('PRISM_AI_ADMIN_SUBJECTS', '["admin"]')
+    with scope('user', 'w'):
+        assert not ai.is_admin()
+        with pytest.raises(HTTPException) as error:
+            ai.create_model(ai.ModelSettings(name='x', model='x', base_url='https://models.example', scope='workspace'))
+        assert error.value.status_code == 403
+    with scope('admin', 'w'):
+        assert ai.is_admin()
+
+
+def test_missing_encryption_key_does_not_store(monkeypatch):
+    monkeypatch.delenv('PRISM_AI_ENCRYPTION_KEY')
+    with pytest.raises(HTTPException) as error:
+        make()
+    assert error.value.status_code == 503
+    assert ai.list_models()['models'] == []
+
+
+def test_routing_and_vision(monkeypatch):
+    text = make(tags=['analysis'], priority=50)
+    monkeypatch.setattr(ai, 'probe', lambda config: {'vision_status':'supported', 'vision_evidence':'verified', 'vision_checked_at':'now'})
+    vision = make(tags=['general'], priority=10)
+    assert ai.resolve_model(task='analysis')['id'] == text['id']
+    assert ai.resolve_model(has_images=True)['id'] == vision['id']
+    assert ai.resolve_model(vision['id'])['id'] == vision['id']
+    with pytest.raises(HTTPException):
+        ai.resolve_model(text['id'], has_images=True)
+    ai.update_model(vision['id'], ai.ModelSettings(name='text mode', model='sample', base_url='https://models.example', text_only=True))
+    with pytest.raises(HTTPException):
+        ai.resolve_model(has_images=True)
+
+
+def test_insights_exclude_personal():
+    make()
+    assert ai.resolve_model(task='insight') is not None
+    assert ai.resolve_model(task='insight', allow_personal=False) is None
+    shared = make(scope='workspace')
+    assert ai.resolve_model(task='insight', allow_personal=False)['id'] == shared['id']
+
+
+def test_probe_supported_unknown_and_explicit_rejection(monkeypatch):
+    original = __import__('importlib').reload(ai).probe
+    monkeypatch.setattr(ai, 'provider_post', lambda *a, **kw: {'choices':[{'message':{'content':'red'}}]})
+    config = {'model':'x', 'timeout_seconds':60}
+    assert original(config)['vision_status'] == 'supported'
+    def timeout(*a, **kw):
+        raise TimeoutError('super-secret')
+    monkeypatch.setattr(ai, 'provider_post', timeout)
+    result = original(config)
+    assert result['vision_status'] == 'unknown'
+    assert 'super-secret' not in json.dumps(result)
+    def unsupported(*a, **kw):
+        raise ai.ProviderFailure(400, b'model does not support image input')
+    monkeypatch.setattr(ai, 'provider_post', unsupported)
+    assert original(config)['vision_status'] == 'unsupported'
+
+
+@pytest.mark.parametrize('url,address', [('http://example.com','8.8.8.8'),('https://user:key@example.com','8.8.8.8'),('https://example.com','127.0.0.1'),('https://example.com','169.254.169.254'),('https://example.com','10.0.0.1'),('https://example.com','::1')])
+def test_ssrf(monkeypatch, url, address):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setattr(ai.socket, 'getaddrinfo', lambda *a, **kw: [(2,1,6,'',(address,443))])
+    monkeypatch.delenv('PRISM_AI_ALLOWED_HOSTS', raising=False)
+    with pytest.raises(HTTPException):
+        ai.validate_url(url)
+
+
+def test_private_host_requires_server_allowlist(monkeypatch):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setattr(ai.socket, 'getaddrinfo', lambda *a, **kw: [(2,1,6,'',('10.0.0.1',443))])
+    monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS', '["models.internal"]')
+    assert ai.validate_url('https://models.internal/v1')[2] == ['10.0.0.1']
+
+
+def test_expired_call_does_not_connect(monkeypatch):
+    with pytest.raises(TimeoutError):
+        ai.provider_post({'base_url':'https://models.example', 'timeout_seconds':60}, {}, deadline=time.monotonic()-1)
+
+
+def test_model_specific_token_parameter(monkeypatch):
+    captured = []
+    def provider(config, payload, **kwargs):
+        captured.append(payload)
+        return {'choices': [{'message': {'content': 'red'}}]}
+    from importlib import reload
+    actual_probe = reload(ai).probe
+    monkeypatch.setattr(ai, 'provider_post', provider)
+    assert actual_probe({'model': 'x', 'timeout_seconds': 60, 'token_parameter': 'max_completion_tokens'})['vision_status'] == 'supported'
+    assert captured[0]['max_completion_tokens'] == 16
+    assert 'max_tokens' not in captured[0]

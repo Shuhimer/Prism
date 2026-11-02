@@ -10,7 +10,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table'}
+KINDS={'agent_chat','agent_metadata','agent_insight','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table'}
 
 
 class LostLease(Exception): pass
@@ -187,7 +187,7 @@ def dashboards():
 def save_dashboard(identifier,name,widgets,revision=None):
     # References are validated under the caller's workspace, including on another API pod.
     for widget in widgets:
-        if widget.get('kind', 'chart') in {'chart', 'analysis', 'table'}: dataset_row(widget['datasetId'])
+        if widget.get('kind', 'chart') in {'chart', 'analysis', 'table', 'agent'}: dataset_row(widget['datasetId'])
     from . import sharing
     with db.connection() as conn:
         if revision is not None: sharing.require(conn,identifier,'edit',lock=True)
