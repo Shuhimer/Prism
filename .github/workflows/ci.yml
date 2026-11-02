@@ -12,6 +12,12 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        engine: [polars, duckdb]
+    env:
+      DATA_VIZ_EXECUTION_ENGINE: ${{ matrix.engine }}
+      POLARS_MAX_THREADS: '2'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

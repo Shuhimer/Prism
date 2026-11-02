@@ -1,20 +1,26 @@
 """Local-first visual analysis workspace API."""
-import io
-import json
-from urllib.parse import quote
+from contextlib import asynccontextmanager
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import storage
-from .analysis import AnalysisConfig, run
-from .charts import ChartConfig, prepare
+from . import storage, imports, jobs, relational, sql_analysis, exports, execution
+from .query_models import JoinSpec, PivotSpec, TableQuery, ImportSpec
+from .analysis import AnalysisConfig
+from .charts import ChartConfig
 from .ingestion import profile, read_upload
 
-app = FastAPI(title='Prism · Data Workspace API', version='0.2.0')
+@asynccontextmanager
+async def lifespan(app):
+    jobs.recover_interrupted()
+    yield
+
+
+app = FastAPI(title='Prism · Data Workspace API', version='0.3.0',lifespan=lifespan)
 # Keep the starter endpoint's original upload limit and response contract.
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -36,9 +42,13 @@ def datasets():
 
 
 @app.post('/api/datasets')
-async def upload_dataset(file: UploadFile):
-    filename, frame = await read_upload(file)
-    return await run_in_threadpool(storage.save, filename, frame)
+async def upload_dataset(file: UploadFile, background: bool = False):
+    filename, path = await imports.spool(file)
+    if background:
+        try: return JSONResponse(jobs.submit('upload', imports.ingest, filename, path, True),status_code=202)
+        except BaseException:
+            path.unlink(missing_ok=True);raise
+    return await run_in_threadpool(imports.ingest, filename, path, True)
 
 
 @app.post('/api/demo')
@@ -55,51 +65,65 @@ def demo():
 
 @app.get('/api/datasets/{identifier}')
 def dataset(identifier: str):
-    name, created, frame = storage.load(identifier)
-    return {'id': identifier, 'name': name, 'created_at': created, **profile(frame)}
+    return storage.get(identifier)
 
 
 @app.post('/api/datasets/{identifier}/chart')
 def chart(identifier: str, config: ChartConfig):
-    _, _, frame = storage.load(identifier)
-    return prepare(frame, config)
+    return execution.chart(identifier, config)
 
 
 @app.post('/api/datasets/{identifier}/analysis')
-def analysis(identifier: str, config: AnalysisConfig):
-    _, _, frame = storage.load(identifier)
+def analysis(identifier: str, config: AnalysisConfig, background: bool = False):
+    if background: return JSONResponse(jobs.submit('analysis',sql_analysis.run,identifier,config),status_code=202)
     try:
-        return run(frame, config)
-    except (ValueError, np.linalg.LinAlgError) as exc:
-        raise HTTPException(422, '선택한 데이터로 분석을 계산할 수 없습니다. 변수의 변동, 유효 행 수와 매개변수를 확인해 주세요.') from exc
+        return sql_analysis.run(identifier,config)
+    except (ValueError,np.linalg.LinAlgError) as exc:
+        raise HTTPException(422,'선택한 변수와 유효 행 수로 분석을 계산할 수 없습니다.') from exc
 
 
 @app.get('/api/datasets/{identifier}/export')
 def export_data(identifier: str, format: str = 'csv'):
-    name, _, frame = storage.load(identifier)
-    out = io.BytesIO()
-    if format == 'csv':
-        # Neutralize spreadsheet formulas when exporting uploaded text.
-        safe = frame.copy()
-        for col in safe.select_dtypes(include=['object', 'string']):
-            safe[col] = safe[col].map(lambda value: "'" + value if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@', '\t', '\r')) else value)
-        content = safe.to_csv(index=False).encode('utf-8-sig')
-        mime = 'text/csv; charset=utf-8'
-    elif format == 'json':
-        content = frame.to_json(orient='records', force_ascii=False, date_format='iso').encode()
-        mime = 'application/json'
-    elif format == 'parquet':
-        frame.to_parquet(out, index=False)
-        content, mime = out.getvalue(), 'application/vnd.apache.parquet'
-    elif format == 'xlsx':
-        with pd.ExcelWriter(out, engine='openpyxl') as writer:
-            frame.to_excel(writer, index=False, sheet_name='Data')
-            for row in writer.sheets['Data'].iter_rows():
-                for cell in row:
-                    if cell.data_type == 'f':
-                        cell.data_type = 's'
-        content, mime = out.getvalue(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    else:
-        raise HTTPException(422, '지원하는 내보내기 형식: csv, json, parquet, xlsx')
-    filename = quote(f'{name.rsplit(".", 1)[0]}.{format}')
-    return Response(content, media_type=mime, headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
+    path,name=exports.export(identifier,format)
+    mime={'csv':'text/csv; charset=utf-8','json':'application/json','parquet':'application/vnd.apache.parquet','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}[format]
+    return FileResponse(path,media_type=mime,filename=name,background=BackgroundTask(path.unlink,missing_ok=True))
+
+
+@app.post('/api/datasets/join')
+def join_datasets(spec: JoinSpec, background: bool = False):
+    if background: return JSONResponse(jobs.submit('join',relational.create_join,spec),status_code=202)
+    return relational.create_join(spec)
+
+
+@app.post('/api/datasets/{identifier}/pivot')
+def pivot_dataset(identifier: str, spec: PivotSpec, background: bool = False):
+    if background: return JSONResponse(jobs.submit('pivot',relational.create_pivot,identifier,spec),status_code=202)
+    return relational.create_pivot(identifier,spec)
+
+
+@app.post('/api/datasets/{identifier}/query')
+def query_dataset(identifier: str, spec: TableQuery):
+    return execution.query(identifier,spec)
+
+
+@app.get('/api/datasets/{identifier}/definition')
+def dataset_definition(identifier: str):
+    definition=storage.definition(identifier)
+    # File locations are server-owned implementation details.
+    return {key:value for key,value in definition.items() if key not in {'path','external_files'}}
+
+
+@app.post('/api/imports')
+def import_server_file(spec: ImportSpec):
+    path=imports.resolve_import(spec.path)
+    return JSONResponse(jobs.submit('import',imports.ingest,spec.name or path.name,path),status_code=202)
+
+
+@app.get('/api/jobs/{identifier}')
+def get_job(identifier: str):
+    return jobs.get(identifier)
+
+
+@app.get('/api/jobs')
+def list_jobs():
+    return jobs.list_jobs()

@@ -1,3 +1,4 @@
+import type { Job } from './types';
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${url}`, init);
   if (!response.ok) {
@@ -30,4 +31,19 @@ export function csvText(rows: Record<string, unknown>[], columns: string[]) {
     return `"${text.replaceAll('"', '""')}"`;
   };
   return '\uFEFF' + [columns.map(cell).join(','), ...rows.map(row => columns.map(col => cell(row[col])).join(','))].join('\r\n');
+}
+
+export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signal?: AbortSignal): Promise<Job> {
+  let job = initial;
+  while (job.status !== 'succeeded' && job.status !== 'failed') {
+    signal?.throwIfAborted(); onStatus?.(job);
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); reject(new DOMException('Aborted', 'AbortError')); };
+      const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, 700);
+      signal?.addEventListener('abort', abort, { once: true });
+    });
+    job = await api<Job>(`/jobs/${job.id}`, { signal });
+  }
+  if (job.status === 'failed') throw new Error(job.error || '서버 작업을 완료하지 못했습니다.');
+  return job;
 }

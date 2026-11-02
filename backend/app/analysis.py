@@ -28,6 +28,8 @@ class AnalysisConfig(BaseModel):
     min_samples: int = Field(default=5, ge=2, le=100)
     contamination: float = Field(default=.05, gt=0, le=.5)
     correlation: Literal['pearson', 'spearman'] = 'pearson'
+    execution_mode: Literal['exact', 'sample'] = 'exact'
+    sample_size: int = Field(default=50000, ge=5, le=100000)
 
 
 def table(title: str, frame: pd.DataFrame):

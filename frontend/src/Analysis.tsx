@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, FlaskConical, Info, Play, Sparkles } from 'lucide-react';
-import { api, csvText, download, downloadJSON, number, post } from './api';
+import { api, csvText, download, downloadJSON, number, post, waitJob } from './api';
 import { methods } from './catalog';
 import { chartOption, ChartView } from './ChartView';
 import { Empty, Loading, SelectField, Table } from './components';
-import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset } from './types';
+import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job } from './types';
 
 export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null) => void; initialMethod?: AnalysisMethod }) {
-  const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson' });
+  const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'exact', sample_size: 50000 });
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +24,10 @@ export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
     setBusy(true); setError(''); setResult(null); onResult(null);
     try {
-      const value = await api<AnalysisResult>(`/datasets/${dataset.id}/analysis`, { ...post(config), signal: controller.signal });
+      const initial = await api<Job>(`/datasets/${dataset.id}/analysis?background=true`, { ...post(config), signal: controller.signal });
+      const job = await waitJob(initial, undefined, controller.signal);
+      const value = job.result?.analysis;
+      if (!value) throw new Error('분석 결과를 읽을 수 없습니다.');
       if (controller.signal.aborted) return;
       setResult(value); onResult(value); setTableIndex('0');
     } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : '분석 실패'); }
@@ -39,7 +42,7 @@ export function Analysis({ dataset, mining, onResult, initialMethod }: { dataset
       {result && result.tables.length > 0 && <section className="panel"><div className="section-heading"><div><h2>결과 테이블</h2><select aria-label="분석 결과 테이블" value={tableIndex} onChange={event => setTableIndex(event.target.value)}>{result.tables.map((table, index) => <option key={index} value={index}>{table.title}</option>)}</select></div>{selectedTable && <button className="text-button" onClick={() => download(csvText(selectedTable.rows, selectedTable.columns), `${config.method}-${tableIndex}.csv`, 'text/csv')}>선택 테이블 CSV 내보내기 <ArrowRight size={13} /></button>}</div>{selectedTable && <Table columns={selectedTable.columns} rows={selectedTable.rows} />}</section>}
     </div>
     <aside className="config-panel panel"><div className="config-title"><Sparkles size={17} /><h2>분석 설정</h2></div><div className="config-section"><span className="config-label">{method.label}</span><p className="small-note">{method.desc}</p><span className="config-label">수치형 변수 선택 ({config.features.length})</span><div className="feature-list">{numeric.map(col => <label key={col.name}><input type="checkbox" checked={config.features.includes(col.name)} disabled={busy || (config.features.length >= 30 && !config.features.includes(col.name))} onChange={event => change('features', event.target.checked ? [...config.features, col.name] : config.features.filter(name => name !== col.name))} /><span># {col.name}</span></label>)}</div></div>
-      <div className="config-section">{['ttest', 'anova'].includes(config.method) && <><SelectField label="집단 구분 열" value={config.group} onChange={value => change('group', value)} options={(dataset?.columns || []).filter(col => !col.numeric).map(col => ({ value: col.name, label: `${col.name} (${col.unique}집단)` }))} /><p className="small-note">첫 번째로 선택된 수치형 변수를 검정합니다. t 검정은 정확히 두 집단이 필요합니다.</p></>}
+      <div className="config-section"><SelectField label="처리 범위" value={config.execution_mode || 'exact'} onChange={value => change('execution_mode', value as 'exact' | 'sample')} options={[{ value: 'exact', label: '전체 데이터 · 백엔드 처리' }, { value: 'sample', label: '명시적 표본 · 모델 학습' }]} />{config.execution_mode === 'sample' && <label className="field"><span>표본 행 수 (최대 100,000)</span><input type="number" min="5" max="100000" value={config.sample_size || 50000} onChange={event => change('sample_size', +event.target.value)} /></label>}{dataset && dataset.rows > 100000 && <p className="small-note">대용량 K-Means/PCA는 배치 스트리밍을 사용합니다. DBSCAN·Isolation Forest·Spearman은 표본 모드를 선택하세요.</p>}{['ttest', 'anova'].includes(config.method) && <><SelectField label="집단 구분 열" value={config.group} onChange={value => change('group', value)} options={(dataset?.columns || []).filter(col => !col.numeric).map(col => ({ value: col.name, label: `${col.name} (${col.unique}집단)` }))} /><p className="small-note">첫 번째로 선택된 수치형 변수를 검정합니다. t 검정은 정확히 두 집단이 필요합니다.</p></>}
         {config.method === 'regression' && <><SelectField label="목표 변수 (Y)" value={config.target} onChange={value => { setConfig({ ...config, target: value, features: config.features.filter(col => col !== value) }); setResult(null); onResult(null); }} options={numeric.map(col => ({ value: col.name, label: col.name }))} /><p className="small-note">설명 변수에서 목표 변수를 해제해 주세요. 20행 이상이면 25% 홀드아웃으로 평가합니다.</p></>}
         {config.method === 'correlation' && <SelectField label="상관계수" value={config.correlation} onChange={value => change('correlation', value as 'pearson' | 'spearman')} options={[{ value: 'pearson', label: 'Pearson · 선형 상관' }, { value: 'spearman', label: 'Spearman · 순위 상관' }]} />}
         {config.method === 'kmeans' && <label className="field"><span>군집 수 (K)</span><input type="number" min="2" max="12" value={config.k} onChange={event => change('k', +event.target.value)} /></label>}

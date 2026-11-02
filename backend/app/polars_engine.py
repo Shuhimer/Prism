@@ -1,0 +1,149 @@
+"""Parquet-native lazy plans. Materialize bounded results, never source tables."""
+import math
+import os
+os.environ.setdefault('POLARS_MAX_THREADS',os.environ.get('DATA_VIZ_QUERY_THREADS','2'))
+import polars as pl
+from fastapi import HTTPException
+from . import engine as sql, storage
+from .query_models import CrossFilter
+
+SLOTS=sql.SLOTS
+
+
+def collect(frame):
+    if not SLOTS.acquire(timeout=120): raise HTTPException(503,'Polars 쿼리 대기열이 가득 찼습니다.')
+    try:
+        # Polars background=True calls collect_concurrently and bypasses its
+        # streaming engine. Keep native streaming synchronous inside the backend
+        # worker/thread, and use the persistent job API for asynchronous work.
+        return frame.collect(engine='streaming')
+    except pl.exceptions.PolarsError as exc:
+        raise HTTPException(422,'Polars 처리에 실패했습니다. 키 자료형·스키마와 서버 자원을 확인해 주세요.') from exc
+    finally: SLOTS.release()
+
+
+def clean(value):
+    if isinstance(value,float): return value if math.isfinite(value) else None
+    if isinstance(value,dict): return {key:clean(item) for key,item in value.items()}
+    if isinstance(value,(list,tuple)): return [clean(item) for item in value]
+    if isinstance(value,bytes): return value.hex()
+    if hasattr(value,'isoformat'): return value.isoformat()
+    if type(value).__name__=='Decimal': return float(value)
+    return value
+
+
+def rows(frame): return clean(collect(frame).to_dicts())
+
+
+def dtype_name(dtype):
+    mapping={pl.Int8:'TINYINT',pl.Int16:'SMALLINT',pl.Int32:'INTEGER',pl.Int64:'BIGINT',pl.UInt8:'UTINYINT',pl.UInt16:'USMALLINT',pl.UInt32:'UINTEGER',pl.UInt64:'UBIGINT',pl.Float32:'FLOAT',pl.Float64:'DOUBLE',pl.String:'VARCHAR',pl.Boolean:'BOOLEAN',pl.Date:'DATE',pl.Null:'NULL'}
+    if dtype in mapping: return mapping[dtype]
+    if dtype==pl.Categorical or isinstance(dtype,pl.Enum): return 'VARCHAR'
+    if isinstance(dtype,pl.Datetime): return 'TIMESTAMP'
+    if isinstance(dtype,pl.Decimal): return f'DECIMAL({dtype.precision},{dtype.scale})'
+    return str(dtype)
+
+
+def finite(column):
+    value=pl.col(column).cast(pl.Float64,strict=False)
+    return pl.when(value.is_finite()).then(value).otherwise(None)
+
+
+def category(column): return pl.col(column).cast(pl.String,strict=False).fill_null('(결측)')
+
+
+def apply_filters(frame,conditions,columns):
+    for condition in conditions:
+        if condition.column not in columns: raise HTTPException(422,f'필터 열이 없습니다: {condition.column}')
+        if condition.operator=='in': predicate=category(condition.column).is_in(condition.values)
+        else:
+            if not sql.numeric(columns[condition.column]): raise HTTPException(422,'수치형 열의 범위가 필요합니다.')
+            value=pl.col(condition.column);predicate=finite(condition.column).is_not_null()
+            if condition.lower is not None: predicate=predicate & (value>=condition.lower)
+            if condition.upper is not None: predicate=predicate & (value<=condition.upper if condition.upper_inclusive else value<condition.upper)
+        frame=frame.filter(predicate)
+    return frame
+
+
+def source(identifier,seen=None):
+    seen=set() if seen is None else set(seen)
+    if identifier in seen or len(seen)>=12: raise HTTPException(422,'순환 또는 과도하게 깊은 데이터 정의입니다.')
+    seen.add(identifier);definition=storage.definition(identifier)
+    if definition['kind']=='file':
+        if 'external_files' in definition:
+            from .imports import checked_paths
+            return pl.scan_parquet(checked_paths(definition),hive_partitioning=definition.get('hive_partitioning',False))
+        path=(storage.catalog_path().parent/definition['path']).resolve()
+        if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file(): raise HTTPException(404,'Parquet 파일이 없습니다.')
+        return pl.scan_parquet(path)
+    if definition['kind']=='join':
+        left,right=source(definition['left_id'],seen),source(definition['right_id'],seen)
+        left_keys=[key['left'] for key in definition['keys']];right_keys=[key['right'] for key in definition['keys']]
+        left_schema,right_schema=left.collect_schema(),right.collect_schema()
+        left_info=storage.get(definition['left_id']);right_info=storage.get(definition['right_id'])
+        left_null={col['name'] for col in left_info['columns'] if col['missing']==left_info['rows']}
+        right_null={col['name'] for col in right_info['columns'] if col['missing']==right_info['rows']}
+        for a,b in zip(left_keys,right_keys):
+            if left_schema[a]==right_schema[b]: continue
+            target=None
+            if a in left_null: target=right_schema[b]
+            elif b in right_null: target=left_schema[a]
+            elif left_schema[a].is_numeric() and right_schema[b].is_numeric():
+                target=pl.Float64 if left_schema[a].is_float() or right_schema[b].is_float() or isinstance(left_schema[a],pl.Decimal) or isinstance(right_schema[b],pl.Decimal) else pl.Int64
+            elif dtype_name(left_schema[a])==dtype_name(right_schema[b])=='VARCHAR': target=pl.String
+            if target is not None:
+                left=left.with_columns(pl.col(a).cast(target));right=right.with_columns(pl.col(b).cast(target))
+        right=right.rename(definition['right_columns'])
+        right_keys=[definition['right_columns'][key] for key in right_keys]
+        return left.join(right,left_on=left_keys,right_on=right_keys,how=definition['how'],coalesce=False,nulls_equal=False).select(definition['left_columns']+list(definition['right_columns'].values()))
+    if definition['kind']=='pivot':
+        parent=source(definition['source_id'],seen)
+        parent=apply_filters(parent,[CrossFilter(**value) for value in definition['filters']],definition['source_columns'])
+        measure=finite(definition['value']) if sql.numeric(definition['source_columns'][definition['value']]) else pl.col(definition['value'])
+        expressions=[]
+        for key in definition['values']:
+            value=pl.when(pl.col(definition['column']).cast(pl.String)==key).then(measure).otherwise(None)
+            aggregate={'sum':value.sum,'mean':value.mean,'count':value.count,'median':value.median,'min':value.min,'max':value.max}[definition['aggregation']]()
+            if definition['aggregation']!='count': aggregate=pl.when(value.count()>0).then(aggregate).otherwise(None)
+            expressions.append(aggregate.alias(key))
+        return parent.group_by(definition['rows']).agg(expressions)
+    raise HTTPException(422,'지원하지 않는 데이터 정의입니다.')
+
+
+def profile(identifier):
+    frame=source(identifier);schema=frame.collect_schema()
+    if not 1<=len(schema)<=256 or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 1~256열의 표를 준비해 주세요.')
+    count=int(collect(frame.select(pl.len())).item())
+    approximate=count>100000
+    terms=[]
+    for index,(name,dtype) in enumerate(schema.items()):
+        value=pl.col(name)
+        terms.extend([value.null_count().alias(f'm{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'u{index}')])
+        if dtype.is_numeric():
+            value=finite(name)
+            terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}')])
+    stats=rows(frame.select(terms))[0]
+    columns=[];summary=[]
+    for index,(name,dtype) in enumerate(schema.items()):
+        columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
+        if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
+    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.limit(100)),'engine':'polars','profile_cached':True}
+
+
+def unsafe_reason(identifier,seen=None):
+    """Use the spilling engine for large join build sides or huge pivot states."""
+    seen=set() if seen is None else set(seen)
+    if identifier in seen: return '복잡한 관계 정의'
+    seen.add(identifier);definition=storage.definition(identifier)
+    if definition['kind']=='join':
+        right=storage.get(definition['right_id']);left=storage.get(definition['left_id'])
+        if min(left['rows'],right['rows'])>1_000_000 or (definition['how']=='left' and right['rows']>1_000_000): return '큰 join build-side의 디스크 spill'
+        return unsafe_reason(definition['left_id'],seen) or unsafe_reason(definition['right_id'],seen)
+    if definition['kind']=='pivot':
+        parent=storage.get(definition['source_id']);cardinality=1
+        for column in parent['columns']:
+            if column['name'] in definition['rows']: cardinality*=max(1,column['unique'])
+        if cardinality>200000: return '큰 pivot group-state의 디스크 spill'
+        if definition['aggregation']=='median' and storage.get(definition['source_id'])['rows']>100000: return '정확한 대용량 중앙값의 spill 가능한 실행'
+        return unsafe_reason(definition['source_id'],seen)
+    return None

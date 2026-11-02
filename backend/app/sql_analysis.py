@@ -1,0 +1,183 @@
+"""Native aggregate statistics and bounded/streaming model execution."""
+import math
+import numpy as np
+import pandas as pd
+from scipy import stats
+from sklearn.cluster import MiniBatchKMeans
+from sklearn.decomposition import IncrementalPCA
+from sklearn.metrics import silhouette_score
+from fastapi import HTTPException
+from . import engine as e, storage
+from .analysis import AnalysisConfig, clean, run as run_frame
+
+
+def table(title, rows, columns=None):
+    return {'title':title,'columns':columns or (list(rows[0]) if rows else []),'rows':rows[:1000]}
+
+
+def result_base(profile, request):
+    return {'method':request.method,'parameters':request.model_dump(),'source_rows':profile['rows'],'used_rows':profile['rows'],'dropped_rows':0,'tables':[],'metrics':[],'plot':None,'notes':[],'engine':'duckdb','sampled':False}
+
+
+def run(identifier, request: AnalysisConfig):
+    profile=storage.get(identifier)
+    numeric=[col['name'] for col in profile['columns'] if col['numeric']]
+    features=list(dict.fromkeys(request.features or numeric[:8]))
+    if not features or any(col not in numeric for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
+    request=request.model_copy(update={'features':features})
+    source=e.source(identifier)
+    extras=([request.target] if request.method=='regression' else [])+([request.group] if request.method in {'ttest','anova'} else [])
+    names=list(dict.fromkeys(features+[name for name in extras if name]))
+    available={col['name'] for col in profile['columns']}
+    names=[name for name in names if name in available]
+    result=result_base(profile,request)
+    with e.session() as connection:
+        if request.execution_mode=='sample':
+            connection.execute('SET threads=1')
+            sampled=f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'
+            frame=connection.execute(sampled).fetchdf()
+            value=run_frame(frame,request)
+            value.update({'sampled':True,'sample_rows':len(frame),'population_rows':profile['rows'],'source_rows':profile['rows'],'engine':'duckdb'})
+            value['notes'].insert(0,f'명시적 표본 분석: 전체 {profile["rows"]:,}행 중 {len(frame):,}행. 제외 행 수는 표본 내 결측 행입니다. 전체 데이터의 정확한 모델 결과가 아닙니다.')
+            return clean(value)
+        if request.method=='descriptive':
+            quantile='approx_quantile' if profile['rows']>100000 else 'quantile_cont'
+            terms=[]
+            for i,col in enumerate(features):
+                v=e.finite(col)
+                for key,expr in {'count':f'count({v})','mean':f'avg({v})','std':f'stddev_samp({v})','min':f'min({v})','25':f'{quantile}({v},0.25)','50':f'{quantile}({v},0.5)','75':f'{quantile}({v},0.75)','max':f'max({v})','skewness':f'skewness({v})'}.items(): terms.append(f'{expr} AS {key if not key.isdigit() else "q"+key}_{i}')
+            record=e.rows(connection,f'SELECT {",".join(terms)} FROM ({source})')[0]
+            rows=[]
+            for i,col in enumerate(features):
+                row={'column':col}
+                for key in ['count','mean','std','min','25','50','75','max','skewness']: row[key+'%' if key.isdigit() else key]=record[f'{key if not key.isdigit() else "q"+key}_{i}']
+                row['missing']=profile['rows']-row['count'];rows.append(row)
+            result['tables']=[table('기술 통계',rows)]
+            result['notes']=['전체 데이터의 서버 집계 · 표준편차 ddof=1 · 결측/무한대 제외', '100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.' if quantile=='approx_quantile' else '정확한 사분위수']
+            result['approximate_quantiles']=quantile=='approx_quantile'
+            return clean(result)
+        if request.method=='correlation' and request.correlation=='pearson':
+            if len(features)<2: raise HTTPException(422,'수치형 열을 2개 이상 선택해 주세요.')
+            record=e.rows(connection,'SELECT '+','.join(f'CASE WHEN count(CASE WHEN {e.finite(a)} IS NOT NULL AND {e.finite(b)} IS NOT NULL THEN 1 END)>=3 THEN corr({e.finite(a)},{e.finite(b)}) END AS c{i}_{j}' for i,a in enumerate(features) for j,b in enumerate(features) if j>=i)+f' FROM ({source})')[0]
+            rows=[];plot=[]
+            for i,col in enumerate(features):
+                row={'column':col}
+                for j,other in enumerate(features):
+                    value=record[f'c{min(i,j)}_{max(i,j)}'];row[other]=value;plot.append([j,i,value])
+                rows.append(row)
+            result['tables']=[table('상관계수',rows)]
+            result['plot']={'kind':'heatmap','labels':features,'data':plot}
+            result['notes']=['전체 행의 열 쌍별 유효 관측값 · Pearson 상관계수 · 유효 쌍 3개 미만 또는 상수 변수는 null']
+            return clean(result)
+        if request.method in {'ttest','anova'}:
+            if request.group not in {col['name'] for col in profile['columns']} or request.group in numeric: raise HTTPException(422,'범주형 집단 구분 열을 선택해 주세요.')
+            v=e.finite(features[0]);g=e.ident(request.group)
+            rows=e.rows(connection,f'SELECT CAST({g} AS VARCHAR) AS "group",count({v}) AS count,avg({v}) AS mean,stddev_samp({v}) AS std FROM ({source}) WHERE {g} IS NOT NULL GROUP BY {g} ORDER BY {g} LIMIT 21')
+            if request.method=='ttest' and len(rows)!=2: raise HTTPException(422,'Welch t 검정에는 정확히 두 집단이 필요합니다.')
+            if not 2<=len(rows)<=20 or any(row['count']<2 for row in rows): raise HTTPException(422,'2~20집단이며 집단별 유효 관측값이 2개 이상이어야 합니다.')
+            if all(not row['std'] for row in rows): raise HTTPException(422,'집단 내 변동이 없습니다.')
+            n=sum(row['count'] for row in rows)
+            if request.method=='ttest':
+                test=stats.ttest_ind_from_stats(rows[0]['mean'],rows[0]['std'],rows[0]['count'],rows[1]['mean'],rows[1]['std'],rows[1]['count'],equal_var=False)
+                statistic,p=float(test.statistic),float(test.pvalue)
+            else:
+                mean=sum(row['mean']*row['count'] for row in rows)/n
+                between=sum(row['count']*(row['mean']-mean)**2 for row in rows)
+                within=sum((row['count']-1)*row['std']**2 for row in rows)
+                statistic=(between/(len(rows)-1))/(within/(n-len(rows)));p=stats.f.sf(statistic,len(rows)-1,n-len(rows))
+            result.update(used_rows=n,dropped_rows=profile['rows']-n,tables=[table('집단별 요약',rows)],metrics=[{'label':'검정 통계량','value':statistic},{'label':'p-value','value':p}],notes=['전체 데이터에서 집단별 충분통계량으로 계산 · 첫 번째 선택 변수 사용 · 독립성·표본 추출·분포 가정은 사용자가 검토해야 합니다.'])
+            return clean(result)
+        if request.method=='regression': return regression(connection,source,profile,request)
+        if profile['rows']>100000:
+            if request.method in {'kmeans','pca'}: return incremental(connection,source,profile,request)
+            raise HTTPException(422,'이 알고리즘의 전체 데이터 학습은 100,000행 이하에서 지원합니다. 명시적인 표본 모드를 선택해 주세요. 대규모 K-Means/PCA는 배치 스트리밍을 지원합니다.')
+        # Only bounded training data is converted to a dataframe.
+        frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) LIMIT 100001').fetchdf()
+        if len(frame)>100000: raise HTTPException(422,'학습 한도를 초과했습니다. 표본 모드를 사용해 주세요.')
+        return {**run_frame(frame,request),'engine':'duckdb','sampled':False}
+
+
+def regression(connection,source,profile,request):
+    names={col['name'] for col in profile['columns'] if col['numeric']}
+    if request.target not in names or request.target in request.features: raise HTTPException(422,'설명 변수와 다른 수치형 목표 변수를 선택해 주세요.')
+    features=request.features
+    values=[e.finite(col) for col in features];target=e.finite(request.target)
+    valid=' AND '.join(f'{value} IS NOT NULL' for value in values+[target])
+    base=f'SELECT * FROM ({source}) WHERE {valid}'
+    split=f'hash({",".join(values+[target])})%4'
+    counts=e.rows(connection,f'SELECT count(*) AS n,count(*) FILTER (WHERE {split}<>0) AS train,count(*) FILTER (WHERE {split}=0) AS test FROM ({base})')[0]
+    if counts['n']<max(5,len(features)+2): raise HTTPException(422,'회귀 분석에 사용할 유효 데이터가 부족합니다.')
+    holdout=counts['n']>=20 and counts['train']>=len(features)+2 and counts['test']>=2
+    train=f'SELECT * FROM ({base})'+(f' WHERE {split}<>0' if holdout else '')
+    test=f'SELECT * FROM ({base})'+(f' WHERE {split}=0' if holdout else '')
+    terms=[f'avg({target}) AS my',f'var_pop({target}) AS vy']
+    for i,x in enumerate(values):
+        terms += [f'avg({x}) AS m{i}',f'covar_pop({x},{target}) AS cy{i}']
+        terms += [f'covar_pop({x},{y}) AS c{i}_{j}' for j,y in enumerate(values)]
+    summary=e.rows(connection,f'SELECT {",".join(terms)} FROM ({train})')[0]
+    if not summary['vy']: raise HTTPException(422,'목표 변수에 변동이 없습니다.')
+    matrix=np.array([[summary[f'c{i}_{j}'] for j in range(len(values))] for i in range(len(values))],dtype=float)
+    coefficients=np.linalg.pinv(matrix)@np.array([summary[f'cy{i}'] for i in range(len(values))])
+    intercept=summary['my']-sum(summary[f'm{i}']*coefficient for i,coefficient in enumerate(coefficients))
+    prediction=e.literal(float(intercept))+'+'+'+'.join(f'({e.literal(float(coefficient))}*{x})' for coefficient,x in zip(coefficients,values))
+    score=e.rows(connection,f'SELECT avg(pow({target}-({prediction}),2)) AS mse,var_pop({target}) AS variance FROM ({test})')[0]
+    points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
+    result=result_base(profile,request)
+    result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', '결정적 hash 홀드아웃 약 25% 평가' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
+    return clean(result)
+
+
+def incremental(connection,source,profile,request):
+    features=request.features
+    if len(features)<2: raise HTTPException(422,'두 개 이상의 수치형 변수를 선택해 주세요.')
+    values=[e.finite(col) for col in features]
+    valid=' AND '.join(f'{value} IS NOT NULL' for value in values)
+    base=f'SELECT {",".join(f"{v} AS {e.ident(col)}" for v,col in zip(values,features))} FROM ({source}) WHERE {valid}'
+    terms=['count(*) AS n']+[f'avg({e.ident(col)}) AS m{i},stddev_pop({e.ident(col)}) AS s{i}' for i,col in enumerate(features)]
+    summary=e.rows(connection,f'SELECT {",".join(terms)} FROM ({base})')[0]
+    if summary['n']<max(5,request.k if request.method=='kmeans' else 5): raise HTTPException(422,'유효한 학습 행이 부족합니다.')
+    means=np.array([summary[f'm{i}'] for i in range(len(features))]);scales=np.array([summary[f's{i}'] or 1 for i in range(len(features))])
+    if all(not summary[f's{i}'] for i in range(len(features))): raise HTTPException(422,'변수에 변동이 없습니다.')
+    model=MiniBatchKMeans(n_clusters=request.k,random_state=42,batch_size=8192,n_init=3) if request.method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
+    def batches():
+        reader=connection.execute(base).fetch_record_batch(rows_per_batch=8192)
+        for batch in reader:
+            raw=np.column_stack([batch.column(i).to_numpy(zero_copy_only=False) for i in range(len(features))])
+            yield raw,(raw-means)/scales
+    pending=None
+    trained_rows=0
+    minimum=request.k if request.method=='kmeans' else 2
+    for raw,scaled in batches():
+        if pending is None: pending=scaled
+        elif len(scaled)<minimum: pending=np.concatenate([pending,scaled])
+        else:
+            model.partial_fit(pending);trained_rows+=len(pending);pending=scaled
+    if pending is not None:
+        model.partial_fit(pending);trained_rows+=len(pending)
+    row_name='source_row'
+    while row_name in features: row_name='_'+row_name
+    cluster_name='analysis_cluster'
+    while cluster_name in features or cluster_name==row_name: cluster_name='_'+cluster_name
+    groups={};output=[];points=[];inertia=0.;ordinal=0
+    for raw,scaled in batches():
+        if request.method=='kmeans':
+            labels=model.predict(scaled)
+            inertia+=float(((scaled-model.cluster_centers_[labels])**2).sum())
+            for key,value in zip(*np.unique(labels,return_counts=True)): groups[int(key)]=groups.get(int(key),0)+int(value)
+            for i in range(min(len(raw),max(0,1000-len(output)))): output.append({row_name:ordinal+i+1,**dict(zip(features,map(float,raw[i]))),cluster_name:int(labels[i])})
+            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(raw[i,0]),'y':float(raw[i,1]),'group':str(labels[i]),'size':1})
+        else:
+            projected=model.transform(scaled)
+            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(projected[i,0]),'y':float(projected[i,1]),'group':'PCA','size':1})
+        ordinal+=len(raw)
+    result=result_base(profile,request)
+    result.update(training_rows=trained_rows,used_rows=summary['n'],dropped_rows=profile['rows']-summary['n'],plot={'kind':'scatter','data':points},notes=[f'전체 유효 행을 8,192행 배치로 처리 · 전체 데이터의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · {row_name}는 유효 행 처리 순서입니다.'])
+    if request.method=='kmeans':
+        result['algorithm']='MiniBatchKMeans';result['notes'].append('대용량에서는 MiniBatchKMeans를 사용합니다. 전체 Lloyd K-Means와 동일한 중심을 보장하지 않습니다.')
+        result['metrics']=[{'label':'군집 수','value':len(groups)},{'label':'Inertia','value':inertia}]
+        result['tables']=[table('군집별 행 수',[{'group':key,'count':value} for key,value in sorted(groups.items())]),table('행별 결과 (처음 1,000개 유효 행)',output)]
+    else:
+        result['algorithm']='IncrementalPCA';result['notes'].append('IncrementalPCA는 배치 근사이며 전체 SVD PCA와 동일한 성분을 보장하지 않습니다.')
+        result['metrics']=[{'label':'PC1 설명 분산','value':float(model.explained_variance_ratio_[0])},{'label':'PC2 설명 분산','value':float(model.explained_variance_ratio_[1])}]
+        result['tables']=[table('성분 가중치',[{'feature':name,'PC1':float(model.components_[0,i]),'PC2':float(model.components_[1,i])} for i,name in enumerate(features)])]
+    return clean(result)

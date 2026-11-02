@@ -1,18 +1,15 @@
 # Prism · 데이터 분석 워크스페이스
 
-React + TypeScript + Apache ECharts와 FastAPI + pandas + SciPy + scikit-learn으로 구현한 로컬 분석 서비스입니다. 파일 업로드 → 차트 구성 → 대시보드 → 통계·마이닝 분석 → 결과 내보내기를 제공합니다.
+React·TypeScript·ECharts 프런트엔드와 Python 백엔드로 구성한 개인 로컬 분석 서비스입니다. **Parquet의 기본 조회·필터·집계는 Polars LazyFrame의 streaming 엔진**을 사용합니다. 디스크 spill이 필요한 관계 검증·고카디널리티 처리와 일부 통계/학습 배치는 DuckDB가 보조합니다.
 
-## 실행
+멀티 데이터셋 Join → 필터 기반 가상 Pivot → 16종 차트 → 연동 대시보드 → 통계·마이닝 → 스트리밍 내보내기를 제공합니다. 원본 전체를 브라우저나 pandas DataFrame으로 보내지 않습니다.
 
-Python 3.12와 Node.js 22 이상을 사용합니다. 프로젝트 루트에서:
+## 시작
+
+Python 3.12와 Node.js 22 이상을 사용합니다. 프로젝트 루트에서 설치하고, 두 터미널에서 API와 웹을 각각 실행합니다.
 
 ```bash
 make setup
-```
-
-두 터미널에서 각각 실행합니다.
-
-```bash
 make api
 ```
 
@@ -22,7 +19,7 @@ make web
 
 웹: http://localhost:5173 · API 문서: http://127.0.0.1:8000/docs
 
-Make가 없다면 다음과 같이 설치하고 실행하세요.
+Make가 없다면:
 
 ```bash
 python -m venv .venv
@@ -31,125 +28,153 @@ python -m pip install -r backend/requirements-dev.lock
 python -m pip install --no-deps -e ./backend
 cd frontend
 npm ci
+npm run dev
 ```
 
-API는 프로젝트 루트에서 `.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`, 웹은 `frontend`에서 `npm run dev`로 실행합니다. Windows는 `.venv\Scripts\Activate.ps1`로 활성화한 뒤 `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`을 사용합니다. Python 잠금 목록은 Linux 기준이므로 Windows에서는 `python -m pip install -e './backend[dev]'`로 의존성을 해결하세요.
+별도 터미널의 프로젝트 루트에서 `.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`으로 API를 시작합니다. Windows는 `.venv\Scripts\Activate.ps1`로 활성화 후 `python -m uvicorn ...`을 사용하세요. Python 잠금 목록은 Linux 기준이므로 Windows에서는 `python -m pip install -e './backend[dev]'`로 의존성을 해결할 수 있습니다.
 
-Vite가 `/api` 요청을 FastAPI에 전달합니다. `npm run preview`는 빌드 결과 확인용이며 API 프록시는 제공하지 않습니다.
+Vite가 `/api`를 FastAPI로 전달합니다. `npm run preview`에는 API 프록시가 없습니다.
 
-## 사용 흐름
+## 데이터 입력과 저장
 
-1. 상단의 **샘플 데이터** 또는 좌측의 **데이터 불러오기**로 시작합니다.
-2. **데이터 탐색**에서 미리보기, 자료형, 고유값, 결측값, 기초 통계를 확인합니다.
-3. **차트 빌더**에서 유형·X/Y축·그룹·집계·필터·제목·색상을 설정합니다.
-4. 저장할 대시보드를 선택하고 **대시보드에 추가**를 누릅니다.
-5. **대시보드**에서 이름을 수정하고 차트를 편집·삭제하거나 위/아래 이동, 절반/전체 너비로 배치합니다. 여러 대시보드를 만들 수 있습니다.
-6. **통계 분석 / 데이터 마이닝**에서 방법, 수치형 변수, 매개변수를 선택해 실행합니다.
-7. 메인 화면의 **내보내기**에서 데이터·이미지·설정·결과를 다운로드합니다.
-
-## 대시보드 차트 연동
-
-대시보드의 **차트 연동 ON** 상태에서 차트 항목을 선택하면 **같은 데이터셋 ID**를 사용하는 다른 차트를 전체 원본 데이터에서 다시 계산합니다. 이름이나 열 구조가 같아도 다른 데이터셋에는 적용하지 않습니다.
-
-- 막대·선·영역·누적 막대·원형·도넛·퍼널·트리맵·폭포 차트의 항목 클릭은 해당 분류를 선택합니다. 누적 막대는 분류와 그룹을 함께 선택합니다.
-- 상자그림은 그룹 선택, 이상치 클릭은 해당 그룹과 수치를 선택합니다. 그룹 없는 전체 상자그림은 선택을 만들지 않습니다.
-- 히스토그램 구간은 반올림되지 않은 실제 경계로 필터링하며, 마지막 구간만 상한을 포함합니다.
-- 산점도·버블의 점 클릭은 X/Y 수치가 같은 관측값을 선택합니다. 차트 우측 상단의 **범위 선택** 버튼을 활성화하고 사각형을 드래그하면 해당 X/Y 범위에 들어오는 전체 행을 사용합니다. 렌더링 표본으로 계산하지 않습니다.
-- 차트 아래 **항목 선택** 드롭다운으로도 선택·해제할 수 있습니다. 레이더는 이 드롭다운으로 분류를 선택합니다. 상관 히트맵은 다른 차트의 필터를 받아 상관계수를 다시 계산하며, 셀 클릭으로 행 필터를 만들지는 않습니다.
-
-같은 항목을 다시 클릭하면 선택이 해제됩니다. 여러 차트에서 만든 조건은 AND로 결합합니다. 선택을 시작한 차트는 자기 조건을 제외한 다른 차트들의 조건만 적용하므로 다른 항목을 계속 선택할 수 있습니다. 차트에 미리 지정한 필터는 유지됩니다.
-
-상단 조건 칩의 **×**로 개별 해제하거나 **전체 초기화**, **차트 연동 OFF**로 모두 해제합니다. 결과가 0행인 차트는 오류 대신 빈 결과를 표시합니다. 연동 선택은 일시적이며 대시보드 전환·페이지 새로고침 시 초기화되고, 저장된 차트 설정과 원본 데이터는 바꾸지 않습니다. PNG·PDF에는 현재 선택 조건과 시각화 결과가 포함되지만, 원본 데이터 내보내기는 기존대로 전체 행을 제공합니다.
-
-## 데이터 형식
-
-| 형식 | 입력 | 출력 |
+| 형식 | 입력 방식 | 내보내기 |
 | --- | --- | --- |
-| CSV | UTF-8 또는 UTF-8 BOM, 첫 행 헤더 | UTF-8 BOM CSV |
-| JSON | 중첩 없는 레코드 객체 배열 | 레코드 객체 배열 |
-| Parquet | 중첩 없는 일반 표 | Parquet |
-| Excel | `.xlsx` / `.xls` 첫 번째 시트 | `.xlsx` |
+| CSV | UTF-8, 헤더 포함, 스트리밍 Parquet 변환 | UTF-8 BOM CSV |
+| JSON | 중첩 없는 객체 배열, 백엔드 스트리밍 변환 | 객체 배열, 10,000행 배치 |
+| JSONL/NDJSON | 한 줄당 객체, Polars scan | JSON / 기타 형식 |
+| Parquet | 업로드 또는 서버 파일/분할 디렉터리 | Parquet streaming sink |
+| Excel | `.xlsx` / `.xls` 첫 시트, bounded 2-pass 자료형 탐색 | `.xlsx`, write-only 행 스트림 |
 
-파일은 최대 **20 MiB, 50,000행, 100열**입니다. Parquet는 압축 해제 크기가 128 MiB 이하인 파일만 허용합니다. 행·열 제한 초과 시 자동으로 일부만 가져오지 않고 오류를 표시합니다. JSON 객체/배열이 중첩된 셀은 지원하지 않습니다. 문자열을 담는 object 열은 저장 호환성을 위해 문자열 자료형으로 정규화합니다.
+기존 50,000행 제한은 일반 데이터 경로에서 제거했습니다. 브라우저 업로드 기본 한도는 **5 GiB, 256열**이며, 더 큰 파일은 서버 가져오기를 사용하세요. Excel 자체의 시트 한도(헤더 포함 1,048,576행)는 그대로 적용됩니다. 중첩 list/struct/map 열은 지원하지 않습니다. CSV/JSONL은 초기 20,480행으로 자료형을 추론하므로 이후 값의 형식이 달라지면 오류를 반환합니다.
 
-파일과 프로필은 서버의 `backend/.local/workspace.sqlite3`에 저장됩니다. `DATA_VIZ_DATA_DIR` 환경변수로 저장 디렉터리를 지정할 수 있습니다. 데이터 디렉터리는 Git에서 제외됩니다. 대시보드 이름·차트 설정·배치는 현재 브라우저의 localStorage에 자동 저장되며, 데이터셋은 ID로 참조합니다. 같은 데이터 서버와 같은 브라우저를 사용하면 새로고침 후 복원됩니다. 브라우저 저장소 삭제나 다른 브라우저 간 동기화는 지원하지 않습니다.
+업로드는 1 MiB씩 디스크에 기록하고 백그라운드 작업으로 처리합니다. 브라우저에는 스키마, 프로필, 처음 100행만 전달합니다. `POST /query`도 요청당 최대 1,000행입니다. pandas는 작은 데모 생성과 명시적으로 제한된 모델 학습 경로에서만 사용합니다.
 
-## 차트 16종
+SQLite는 데이터 원본 BLOB 저장소가 아니라 **메타데이터·정의·작업 상태 저장소**입니다. 업로드 데이터는 `backend/.local/files/`의 Parquet로 보관합니다. 기존 BLOB 카탈로그는 원래 데이터셋 ID를 유지하며 파일 저장으로 자동 마이그레이션합니다.
 
-막대, 선, 영역, 가로 막대, 누적 막대, 산점도(scatter), 버블, 히스토그램, 상자그림(box), 원형, 도넛, 상관 히트맵, 레이더, 퍼널, 트리맵, 폭포 차트를 지원합니다.
+### 서버의 대용량 Parquet 가져오기
 
-- X/Y축과 그룹, 버블 크기, 히스토그램 구간 수, 차트 색상을 선택할 수 있습니다.
-- 집계는 합계·평균·유효 수치 개수·중앙값·최소·최대를 지원합니다.
-- 필터는 문자열 포함·일치·숫자 초과·숫자 미만을 지원합니다.
-- 필터와 집계는 **전체 데이터**를 사용합니다. 표 미리보기는 처음 100행입니다.
-- 일반 차트는 분류 이름순 최대 200개 조합, 산점도·버블은 최대 5,000개 재현 가능한 표본, 상자그림은 최대 60그룹과 그룹별 이상치 최대 50개를 표시합니다. 제한이 적용되면 화면에 안내합니다.
-- 레이더는 앞의 최대 20개 분류, 상관 히트맵은 앞의 최대 20개 수치형 열을 사용합니다.
-- 상자그림은 1.5×IQR Tukey 수염입니다. 파이·도넛·퍼널·트리맵·레이더는 음수 집계 결과를 거부합니다.
+```bash
+mkdir -p data/inbox
+# 대용량 파일 또는 partitioned/region=A/*.parquet 등을 data/inbox 아래에 배치
+```
 
-## 통계·마이닝
+**데이터 모델링 → 서버 가져오기**에서 `facts.parquet` 또는 `partitioned` 같은 상대 경로를 지정합니다. `DATA_VIZ_IMPORT_ROOT`로 허용된 가져오기 디렉터리를 바꿀 수 있습니다.
 
-| 방법 | 동작 |
+서버 Parquet는 복사·재인코딩 없이 **파일 스냅샷 참조**로 등록합니다. 분할 디렉터리는 Hive 파티션 열을 읽습니다. 등록 후 원본 파일의 크기·mtime이 달라지거나 파일이 사라지면 `409`로 알려주며, 변경된 데이터를 과거 모델에 조용히 반영하지 않습니다. 이 경우 다시 가져와 새 데이터셋을 사용하세요. 디렉터리 밖 경로와 symlink 탈출은 차단합니다. CSV/JSON/Excel은 정규화된 Parquet로 복사합니다.
+
+## 데이터 모델링: Join과 가상 Pivot
+
+### 멀티 데이터셋 Join
+
+**데이터 모델링 → Join**에서 두 데이터셋, 1~8개 연결 키, join 종류와 키 관계를 선택합니다.
+
+- `LEFT`, `INNER`, `RIGHT`, `FULL` 지원. 기존 join 결과를 다시 연결해 여러 데이터셋을 조합할 수 있습니다.
+- 기본은 `many_to_one`: 오른쪽 키가 중복되면 행 증가를 막기 위해 거부합니다.
+- `one_to_one`은 양쪽, `one_to_many`는 왼쪽 키의 유일성을 검사합니다.
+- 다대다 확장은 `many_to_many`를 사용자가 명시해야 합니다. 결과 크기는 입력 행 수보다 훨씬 커질 수 있습니다.
+- NULL 키끼리는 연결하지 않습니다. 이름이 겹치는 오른쪽 열에는 충돌이 없어질 때까지 `right__`를 붙입니다.
+- 클라이언트 raw SQL을 받지 않습니다. 열 이름과 조건 값은 검증·인용합니다.
+
+Join은 결과 행 전체를 저장하지 않는 선언형 데이터셋입니다. 스키마·행 수·프로필을 계산해 캐시하고, 차트 요청 시 projection/predicate pushdown이 가능한 lazy plan을 실행합니다. 최초 프로필 생성에도 실제 계산 시간이 필요합니다.
+
+### Long / unpivot 데이터의 가상 Pivot
+
+예를 들어 `day, metric, value, region` 형태의 데이터를 입력한 뒤:
+
+1. **행 기준**: `day`
+2. **피벗 열**: `metric`
+3. **집계 값**: `value`, 집계 `sum`
+4. **선택 값**: 한 줄에 `sales`, `cost` (비우면 최대 50개 자동 탐색)
+5. **집계 전 필터**: `region IN ['R1']`, 수치 범위 등
+
+결과는 `day, sales, cost` 스키마의 가상 데이터셋입니다. 필터를 먼저 적용한 뒤 집계하며, 같은 day/metric의 중복 값도 집계합니다. 값이 없는 조합은 sum/mean 등에서 NULL, count에서 0입니다. 행 차원 최대 8개, 피벗 값 최대 50개를 지원합니다.
+
+합계·평균·count·중앙값·최소·최대와 여러 IN/수치 범위 필터를 지원합니다. 한 IN 안의 값은 OR, 서로 다른 조건은 AND입니다. 생성 결과를 차트 빌더에서 열고 일반 데이터셋처럼 대시보드에 저장·연동할 수 있습니다.
+
+## 차트와 대시보드
+
+막대, 선, 영역, 가로 막대, 누적 막대, scatter, bubble, histogram, box, 원형, donut, 상관 heatmap, radar, funnel, treemap, waterfall의 16종입니다. 축·그룹·크기·집계·제목·색상·필터를 설정할 수 있습니다.
+
+데이터 필터와 집계는 백엔드에서 전체 데이터에 적용합니다. 시각화 결과는 일반 차트 200개 조합, radar 20개, scatter/bubble 최대 5,000개 결정적 표본, box 최대 60그룹·그룹별 이상치 50개로 제한합니다. 100,000행 초과 box는 전체 행을 사용한 t-digest **근사 분위수**임을 표시합니다. 원형 계열에는 음수 집계를 허용하지 않습니다.
+
+대시보드는 여러 개 생성할 수 있고 차트 순서·너비·이름·설정을 편집할 수 있습니다. 대시보드 정의는 브라우저 localStorage, 데이터와 관계 정의는 백엔드에 저장합니다.
+
+**차트 연동 ON**에서 항목 클릭은 같은 데이터셋 ID의 다른 차트를 다시 필터링합니다. Scatter/bubble의 범위 선택은 X/Y 범위에 해당하는 전체 원본 행을 사용하며, 화면에 그린 표본으로 계산하지 않습니다. Histogram은 실제 구간 경계를 사용합니다. 같은 항목 재클릭, 조건 칩 ×, 전체 초기화, 연동 OFF로 해제할 수 있습니다.
+
+선택을 시작한 차트는 자기 선택 조건을 제외한 다른 조건을 적용해 맥락을 유지합니다. 서로 다른 원본 데이터셋을 자동으로 연결하지는 않으며, 함께 연동할 차트는 **동일한 join/pivot 결과 데이터셋**을 사용하세요. 연동 상태는 일시적이며 저장된 정의와 원본은 바꾸지 않습니다. Heatmap은 연동 필터를 수신해 계수를 재계산하며 셀 클릭으로 행 필터를 만들지는 않습니다. Radar는 항목 선택 드롭다운을 사용합니다.
+
+## 통계·마이닝과 대용량 처리 범위
+
+| 방법 | 대용량 실행 방식 |
 | --- | --- |
-| 기술 통계 | count, mean, 표본 std, 사분위수, 최솟값·최댓값, 결측값, 왜도 |
-| 상관 분석 | Pearson / Spearman, 열 쌍별 유효값, 최소 3개 관측 |
-| Welch t 검정 | 정확히 2개 독립 집단, 첫 번째 선택 변수 |
-| 일원 ANOVA | 2~20개 집단, 첫 번째 선택 변수 |
-| 선형 회귀 | 다중 설명 변수, 회귀 계수, R²·RMSE, 실제값/예측값 산점도 |
-| K-Means | 표준화, 군집 수 설정, inertia·silhouette, 행별 군집 |
-| DBSCAN | 표준화, eps·min_samples, 군집·노이즈, 최대 10,000행 |
-| PCA | 표준화, 2개 주성분, 설명 분산 비율·변수 가중치 |
-| Isolation Forest | 표준화, 이상치 비율 설정, 행별 정상/이상치 판정 |
+| 기술 통계 | 서버 충분통계 집계. 100,000행 초과 사분위수는 t-digest 근사라고 표시 |
+| Pearson | 전체 유효 열 쌍을 서버 집계, 쌍별 최소 3개 관측 |
+| Welch t 검정 / ANOVA | 집단별 count·mean·std 충분통계로 계산. 2~20집단 |
+| 선형 회귀 | 전체 유효 행의 평균·공분산으로 OLS, hash 기반 홀드아웃 평가 |
+| K-Means | 100,000행 이하는 기존 KMeans. 그 이상은 8,192행 배치 MiniBatchKMeans |
+| PCA | 100,000행 이하는 기존 PCA. 그 이상은 8,192행 배치 IncrementalPCA |
+| DBSCAN / Isolation Forest / Spearman | 전체 학습은 100,000행 이하. 그 이상은 **명시적 표본 모드** 필요 |
 
-모델은 선택 변수에 결측값·무한대가 있는 행을 제외하고 사용/제외 행 수를 표시합니다. 회귀는 20행 이상일 때 재현 가능한 25% 홀드아웃으로 평가하며, 그 미만은 학습 데이터 평가임을 명시합니다. 마이닝은 `StandardScaler`를 적용합니다. 검정의 표본 추출·독립성·분포 가정과 모델 해석은 사용자가 검토해야 하며 인과관계를 보장하지 않습니다.
+DBSCAN은 모델 특성상 전체/표본 입력 모두 최대 10,000개 유효 행입니다. 표본 모드는 전체 결과인 것처럼 표시하지 않으며 원본 행 수·표본 행 수·표본 내 결측 제외 수를 별도로 반환합니다. MiniBatchKMeans와 IncrementalPCA도 원래의 전체 Lloyd/SVD 알고리즘과 동일하다고 주장하지 않습니다.
 
-결과 표는 최대 1,000행, 결과 산점도는 최대 5,000행입니다. 모델 계산은 유효한 전체 행을 사용합니다. 분석 JSON에는 방법, 실행 매개변수, 사용 행 수, 표, 지표, 해석 주의사항을 포함합니다. 한 번에 최대 30개 변수를 선택할 수 있습니다.
+통계 및 모델 batch reader는 DuckDB/Arrow를 보조로 사용하고 수치 학습은 SciPy/scikit-learn에서 수행합니다. Python으로 변환하는 행은 작은 모델에서 최대 100,000행, 대용량 모델에서는 배치당 8,192행입니다. 마지막 1행짜리 배치도 버리지 않는 회귀 테스트를 포함합니다. 결과 표 최대 1,000행, 결과 그림 최대 5,000행이며 사용/제외 행 수·매개변수·실행 방법을 기록합니다.
 
-## 내보내기
+## 내보내기와 백그라운드 작업
 
-- 데이터: 전체 행의 CSV, JSON, Parquet, Excel.
-- 현재 차트: PNG(2배 해상도), SVG, 설정 JSON.
-- 대시보드: PNG(현재 배치), 인쇄/PDF, 설정 JSON.
-- 분석: 전체 결과 JSON, 선택한 결과 테이블 CSV.
+- 데이터: 전체 행의 CSV/JSON/Parquet/Excel. 파일 sink 또는 10,000행 배치로 디스크에 쓰고 FileResponse로 전송합니다.
+- 차트: PNG/SVG/설정 JSON.
+- 대시보드: 현재 연동 상태의 PNG/PDF, 설정 JSON. 설정 JSON에는 원본 데이터가 포함되지 않습니다.
+- 분석: 전체 결과 JSON, 선택 테이블 CSV.
 
-대시보드 JSON은 데이터 ID와 차트 설정만 포함합니다. 데이터 파일을 함께 보관하려면 별도로 내보내세요. 설정 JSON 재가져오기는 아직 제공하지 않습니다. CSV/Excel 출력에서는 업로드된 문자열이 스프레드시트 수식으로 실행되지 않도록 처리합니다.
+Excel 한도를 넘는 데이터는 오류를 표시하고 CSV/Parquet 사용을 안내합니다. CSV/Excel의 업로드 문자열이 수식으로 실행되지 않도록 처리합니다. `backend/.local/exports/`의 전송용 파일은 정상 전송 완료 후 삭제합니다.
 
-## API
+업로드·서버 가져오기·Join·Pivot·분석에는 작업 API를 사용합니다. 상태는 queued/running/succeeded/failed이며 화면을 이동해도 백엔드 작업은 계속됩니다. **최근 서버 작업**에서 결과 데이터셋을 다시 열 수 있습니다. 로컬 큐는 동시 2개, 대기 포함 최대 8개이며 단일 API 프로세스를 기준으로 합니다. 작업 상태는 SQLite에 보관하지만 프로세스 재시작 후 계산을 재개하지는 않고 중단 상태로 표시합니다. 분산 작업 큐는 포함하지 않습니다.
 
-| 경로 | 기능 |
-| --- | --- |
-| `GET /api/health` | 상태 확인 |
-| `GET /api/datasets` | 데이터 목록 |
-| `POST /api/datasets` | multipart `file` 업로드 |
-| `GET /api/datasets/{id}` | 데이터 프로필·미리보기 |
-| `POST /api/datasets/{id}/chart` | 전체 데이터 기반 차트 계산 |
-| `POST /api/datasets/{id}/analysis` | 통계·마이닝 실행 |
-| `GET /api/datasets/{id}/export?format=csv` | csv / json / parquet / xlsx 다운로드 |
-| `POST /api/demo` | 240행의 재현 가능한 비즈니스 샘플 생성 |
-| `POST /api/analyze` | 초기 예제 호환 프로필 API, 파일 최대 5 MiB |
+## 엔진과 자원 설정
 
-요청 스키마와 매개변수는 API 문서에서 확인할 수 있습니다.
+| 환경변수 | 기본값 | 의미 |
+| --- | --- | --- |
+| `DATA_VIZ_DATA_DIR` | `backend/.local` | 카탈로그·업로드 Parquet·작업 상태 |
+| `DATA_VIZ_IMPORT_ROOT` | `data/inbox` | 서버 파일 가져오기 허용 디렉터리 |
+| `DATA_VIZ_EXECUTION_ENGINE` | `polars` | 기본 조회/차트 엔진. `duckdb`로 비교 가능 |
+| `DATA_VIZ_QUERY_THREADS` | `2` | DuckDB/기본 Polars 스레드 수 |
+| `POLARS_MAX_THREADS` | 위 값 | Polars import 전 설정 필요 |
+| `DATA_VIZ_QUERY_MEMORY` | `256MB` | **DuckDB에 적용되는** 메모리 한도 |
+| `DATA_VIZ_QUERY_TIMEOUT` | `120` | DuckDB native query timeout |
+| `DATA_VIZ_MAX_UPLOAD_BYTES` | `5368709120` | 업로드 크기 한도 |
 
-## 검증·구조
+모든 엔진의 수집/쿼리는 공유 gate로 동시 2개를 제한합니다. DuckDB는 쿼리별 임시 디렉터리와 최대 8GiB spill 공간을 사용합니다. Polars는 native streaming으로 실행하며 DuckDB와 같은 hard memory limit/즉시 취소 API를 제공하는 것으로 취급하지 않습니다. Polars의 background collect는 streaming을 우회하므로 사용하지 않습니다. 백그라운드 작업은 애플리케이션 큐에서 실행합니다.
+
+큰 join build side, 큰 pivot group state, 200,000개 초과 추정 그룹, 대용량 box/중앙값은 spill 가능한 DuckDB 경로를 보조로 선택하고 응답에 실제 `engine`과 `fallback_reason`을 기록합니다. 자원이 모자라면 무한히 메모리를 늘리는 대신 오류를 반환합니다. 데이터 분포·열 수·다대다 확장·동시 사용자 수에 무관하게 모든 1억 행 쿼리가 성공하거나 같은 지연 시간을 낸다는 보장은 아닙니다.
+
+## 테스트와 실제 1억+ 행 검증
 
 ```bash
 make check
+DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 .venv/bin/python -m pip check
 ```
 
-GitHub Actions는 main 푸시와 Pull Request에서 Python 3.12 API 테스트와 Node.js 22 TypeScript 검사·빌드를 실행합니다. 현재 GitHub 연결 권한 문제로 원격 푸시·CI 실행은 보류되어 있습니다.
+테스트에는 두 엔진의 join/pivot 결과, 복합 키·NULL·중복 키·join 종류, 필터→집계 순서, SQL 형태 문자열, partitioned Parquet, 외부 파일 변경 감지, 기존 BLOB 마이그레이션, 미리보기 제한, 배치 학습 마지막 행, 명시적 샘플링, 파일 입출력과 차트 연동을 포함합니다.
 
-```text
-backend/app/ingestion.py  파일 읽기·검증·프로필
-backend/app/storage.py    SQLite 데이터셋 저장
-backend/app/charts.py     필터·집계·16종 차트 데이터 계산
-backend/app/analysis.py   통계·마이닝 알고리즘
-backend/app/main.py       HTTP API·데이터 내보내기
-backend/tests/            기존 API·파일 형식·차트·모델·export 검증
-frontend/src/Builder.tsx  차트 구성 패널
-frontend/src/Dashboard.tsx  대시보드 배치·편집
-frontend/src/Analysis.tsx 분석 설정·결과
-frontend/src/ChartView.tsx ECharts 렌더링·PNG/SVG 출력
-frontend/src/main.tsx     메뉴·데이터 선택·저장·내보내기
+실제 Parquet **100,000,001행**을 생성해 count·필터·join·가상 pivot·차트 합계를 독립적인 계산식과 비교하고 프로세스 RSS peak를 2GiB 미만으로 검증하는 스크립트입니다. 전체 1억 행 pandas DataFrame이나 range 쿼리만으로 대체한 테스트가 아닙니다.
+
+```bash
+.venv/bin/python backend/benchmarks/large_scale.py --engine polars --rows 100000001 --report /tmp/prism-polars.json
+.venv/bin/python backend/benchmarks/large_scale.py --engine duckdb --rows 100000001 --report /tmp/prism-duckdb.json
 ```
 
-개인 로컬 개발용입니다. 공개 배포·다중 사용자 인증·접근 권한·서버 간 동기화는 아직 포함하지 않습니다. 서비스 운영 시 인증, 프록시 업로드 제한, 작업 큐, 데이터 보존·삭제 정책과 모니터링 구성이 필요합니다.
+기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](docs/scale-validation.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. GitHub 쓰기 권한 문제로 원격 CI 실행은 아직 확인하지 않았습니다.
+
+## 주요 API
+
+- `POST /api/datasets?background=true`: multipart 파일 업로드 → job.
+- `POST /api/imports`: 관리된 서버 상대 경로 → job.
+- `POST /api/datasets/join?background=true`: 연결 키·종류·관계 지정.
+- `POST /api/datasets/{id}/pivot?background=true`: 행 차원·열·값·집계·필터.
+- `POST /api/datasets/{id}/query`: projection·filters·limit(최대 1,000)·offset(최대 1,000,000).
+- `GET /api/datasets/{id}/definition`: 파일 경로를 제외한 모델 정의.
+- `GET /api/jobs`, `GET /api/jobs/{id}`: 최근 작업 및 결과.
+- 기존 health/dataset/chart/analysis/export API도 제공합니다. `POST /api/analyze`만 초기 예제 호환을 위해 5MiB·50,000행 제한을 유지합니다.
+
+현재는 인증·다중 사용자 권한·서버 간 대시보드 동기화가 없는 개인 로컬 서비스입니다. 공개 배포하지 않았습니다.

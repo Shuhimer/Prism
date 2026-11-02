@@ -1,0 +1,114 @@
+"""LazyFrame chart plans: filtering and grouping happen before bounded collection."""
+import math
+import numpy as np
+from fastapi import HTTPException
+from . import engine as sql, storage, polars_engine as p
+from .charts import range_condition, selection, value_condition
+pl=p.pl
+
+
+def context(identifier,config):
+    profile=storage.get(identifier);columns={col['name']:col['dtype'] for col in profile['columns']}
+    frame=p.apply_filters(p.source(identifier),config.cross_filters,columns)
+    if config.filter_column and config.filter_value:
+        if config.filter_column not in columns: raise HTTPException(422,'필터 열을 확인해 주세요.')
+        value=pl.col(config.filter_column)
+        if config.filter_op in {'gt','lt'}:
+            try: number=float(config.filter_value)
+            except ValueError: raise HTTPException(422,'비교 필터에는 숫자를 입력해 주세요.') from None
+            if not math.isfinite(number): raise HTTPException(422,'유한한 비교 값이 필요합니다.')
+            if not sql.numeric(columns[config.filter_column]): value=value.cast(pl.Float64,strict=False)
+            frame=frame.filter(value>number if config.filter_op=='gt' else value<number)
+        elif config.filter_op=='eq': frame=frame.filter(value.cast(pl.String)==config.filter_value)
+        else: frame=frame.filter(value.cast(pl.String).str.to_lowercase().str.contains(config.filter_value.lower(),literal=True))
+    return profile,columns,frame
+
+
+def prepare(identifier,config):
+    profile,columns,frame=context(identifier,config)
+    result={'kind':config.kind,'total_rows':profile['rows'],'truncated':False,'selections':[],'note':'','engine':'polars'}
+    numeric=[name for name,dtype in columns.items() if sql.numeric(dtype)]
+    special=config.kind in {'scatter','bubble','histogram','box','heatmap'}
+    count_category=config.aggregation=='count' and not special and config.y in columns
+    if config.kind!='heatmap' and config.y not in numeric and not count_category: raise HTTPException(422,'Y 값에는 수치형 열을 선택해 주세요.')
+    if not special:
+        if config.x not in columns: raise HTTPException(422,'X축 열을 선택해 주세요.')
+        keys=[p.category(config.x).alias('label')];names=['label']
+        if config.kind=='stacked':
+            if config.group not in columns: raise HTTPException(422,'누적 막대의 그룹 열을 선택해 주세요.')
+            keys.append(p.category(config.group).alias('group'));names.append('group')
+        measure=p.finite(config.y) if config.y in numeric else pl.col(config.y)
+        prepared=frame.select(*keys,measure.alias('__measure'))
+        value=pl.col('__measure')
+        aggregate={'sum':value.sum,'mean':value.mean,'count':value.count,'median':value.median,'min':value.min,'max':value.max}[config.aggregation]()
+        grouped=prepared.group_by(names).agg(aggregate.alias('value'),pl.len().alias('__rows'))
+        grouped=grouped.with_columns(pl.col('__rows').sum().alias('__source_rows'),(pl.col('value')<0).any().alias('__negative'))
+        limit=20 if config.kind=='radar' else 200
+        data=p.rows(grouped.sort(names).limit(limit+1))
+        count=data[0]['__source_rows'] if data else 0
+        if config.kind in {'pie','donut','treemap','funnel','radar'} and data and data[0]['__negative']: raise HTTPException(422,'이 차트에는 음수 집계 결과를 사용할 수 없습니다.')
+        for row in data:
+            for key in ['__rows','__source_rows','__negative']: row.pop(key,None)
+        result.update(source_rows=count,data=data[:limit],truncated=len(data)>limit,note=f'Polars streaming · 전체 행 집계 · 분류 이름순 최대 {limit}개 조합')
+        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),value_condition(config.x,row['label']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
+    else:
+        count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or (config.filter_column and config.filter_value) else profile['rows']
+        result['source_rows']=count
+        if count==0: return empty(result,config)
+        if config.kind=='heatmap':
+            labels=numeric[:20]
+            if len(labels)<2: raise HTTPException(422,'상관 히트맵에는 수치형 열이 2개 이상 필요합니다.')
+            expr=[pl.corr(p.finite(a),p.finite(b)).alias(f'c{i}_{j}') for i,a in enumerate(labels) for j,b in enumerate(labels) if j>=i]
+            correlations=p.rows(frame.select(expr))[0]
+            data=[]
+            for i in range(len(labels)):
+                for j in range(len(labels)):
+                    value=correlations[f'c{min(i,j)}_{max(i,j)}'];data.append([i,j,None if value is None else round(value,4)])
+            return {**result,'labels':labels,'data':data,'truncated':len(numeric)>20,'note':'Polars · 전체 행 Pearson 상관계수 · 최대 20개 수치형 열'}
+        measure=p.finite(config.y)
+        if config.kind in {'scatter','bubble'}:
+            if config.x not in numeric: raise HTTPException(422,'산점도의 X축에는 수치형 열을 선택해 주세요.')
+            points=frame.select(p.finite(config.x).alias('x'),measure.alias('y'),(p.finite(config.size).abs() if config.size in numeric else pl.lit(1)).alias('size'),(p.category(config.group) if config.group in columns else pl.lit('전체')).alias('group')).filter(pl.col('x').is_not_null() & pl.col('y').is_not_null())
+            data=p.rows(points.limit(5001))
+            if len(data)>5000:
+                data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(5000,by='__hash').drop('__row','__hash'))
+                result['truncated']=True
+            result.update(data=data,note='Polars streaming · 유효한 수치 쌍 · 최대 5,000개 결정적 hash 표본')
+            result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
+        elif config.kind=='histogram':
+            bounds=p.rows(frame.select(measure.min().alias('lo'),measure.max().alias('hi')))[0]
+            low,high=bounds['lo'],bounds['hi']
+            if low is None: raise HTTPException(422,'유효한 수치가 없습니다.')
+            if low==high: low-=.5;high+=.5
+            edges=np.linspace(low,high,config.bins+1)
+            bucket=pl.lit(config.bins-1)
+            for i in reversed(range(config.bins-1)): bucket=pl.when(pl.col('v')<float(edges[i+1])).then(pl.lit(i)).otherwise(bucket)
+            data=p.rows(frame.select(measure.alias('v')).filter(pl.col('v').is_not_null()).with_columns(bucket.alias('bucket')).group_by('bucket').agg(pl.len().alias('count')))
+            counts={row['bucket']:row['count'] for row in data}
+            result['data']=[{'label':f'{edges[i]:.3g}–{edges[i+1]:.3g}','value':counts.get(i,0)} for i in range(config.bins)]
+            result['selections']=[selection(f'{config.y}: {edges[i]:.6g}–{edges[i+1]:.6g}',range_condition(config.y,edges[i],edges[i+1],i==config.bins-1)) for i in range(config.bins)]
+            result['note']='Polars streaming · 전체 유효 수치의 구간별 빈도'
+        else:
+            label=p.category(config.x) if config.x in columns else pl.lit('전체')
+            base=frame.select(label.alias('label'),measure.alias('v')).filter(pl.col('v').is_not_null())
+            stats=p.rows(base.group_by('label').agg(pl.col('v').quantile(.25,interpolation='linear').alias('q1'),pl.col('v').median().alias('med'),pl.col('v').quantile(.75,interpolation='linear').alias('q3'),pl.len().alias('count')).sort('label').limit(61))
+            result['truncated']=len(stats)>60;stats=stats[:60]
+            if not stats: raise HTTPException(422,'유효한 수치가 없습니다.')
+            joined=base.join(pl.DataFrame(stats).lazy(),on='label',how='inner')
+            lower=pl.col('q1')-1.5*(pl.col('q3')-pl.col('q1'));upper=pl.col('q3')+1.5*(pl.col('q3')-pl.col('q1'))
+            limits=p.rows(joined.group_by('label').agg(pl.when(pl.col('v')>=lower).then(pl.col('v')).min().alias('lo'),pl.when(pl.col('v')<=upper).then(pl.col('v')).max().alias('hi')))
+            limits={row['label']:row for row in limits}
+            outliers=p.rows(joined.filter((pl.col('v')<lower)|(pl.col('v')>upper)).select('label','v').sort('label','v').group_by('label',maintain_order=True).head(50))
+            by_group={}
+            for row in outliers: by_group.setdefault(row['label'],[]).append(row['v'])
+            result['data']=[{'label':row['label'],'values':[limits[row['label']]['lo'],row['q1'],row['med'],row['q3'],limits[row['label']]['hi']],'count':row['count'],'outliers':by_group.get(row['label'],[])} for row in stats]
+            if config.x in columns: result['selections']=[selection(f'{config.x}: {row["label"]}',value_condition(config.x,row['label'])) for row in stats]
+            result['note']='Polars · 정확 Tukey 1.5×IQR · 최대 60그룹, 이상치 그룹당 50개'
+    if result.get('source_rows')==0: return empty(result,config)
+    if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
+    return result
+
+
+def empty(result,config):
+    if config.cross_filters: return {**result,'data':[],'selections':[],'empty':True,'note':'선택한 조건에 맞는 데이터가 없습니다.'}
+    raise HTTPException(422,'필터 조건에 맞는 데이터가 없습니다.')

@@ -1,0 +1,155 @@
+"""Bounded DuckDB sessions over immutable Parquet and declarative views."""
+import math
+import os
+import re
+import shutil
+import tempfile
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+import duckdb
+from fastapi import HTTPException
+
+SLOTS = threading.BoundedSemaphore(2)
+
+
+def ident(value: str) -> str:
+    if not value or '\x00' in value:
+        raise HTTPException(422, '유효한 열 이름이 필요합니다.')
+    return '"' + value.replace('"', '""') + '"'
+
+
+def literal(value) -> str:
+    if value is None: return 'NULL'
+    if isinstance(value, bool): return 'TRUE' if value else 'FALSE'
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value): raise HTTPException(422, '유한한 수치가 필요합니다.')
+        return repr(value)
+    text = str(value)
+    if '\x00' in text: raise HTTPException(422, 'NUL 문자는 사용할 수 없습니다.')
+    return "'" + text.replace("'", "''") + "'"
+
+
+def numeric(dtype: str) -> bool:
+    return any(dtype.upper().startswith(prefix) for prefix in ['TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT','UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','FLOAT','DOUBLE','DECIMAL'])
+
+
+def finite(column: str) -> str:
+    return f'CASE WHEN isfinite(TRY_CAST({ident(column)} AS DOUBLE)) THEN TRY_CAST({ident(column)} AS DOUBLE) END'
+
+
+def category(column: str) -> str:
+    return f"COALESCE(CAST({ident(column)} AS VARCHAR), '(결측)')"
+
+
+def where(filters, columns) -> str:
+    names = set(columns)
+    clauses = []
+    for condition in filters:
+        if condition.column not in names:
+            raise HTTPException(422, f'필터 열이 없습니다: {condition.column}')
+        if condition.operator == 'in':
+            label = category(condition.column) if '(결측)' in condition.values else f'CAST({ident(condition.column)} AS VARCHAR)'
+            clauses.append(f'{label} IN ({",".join(literal(v) for v in condition.values)})')
+        else:
+            dtype = columns[condition.column] if isinstance(columns, dict) else 'DOUBLE'
+            if not numeric(dtype): raise HTTPException(422, '범위 필터는 수치형 열에만 적용할 수 있습니다.')
+            col = ident(condition.column)
+            clauses.append(f'isfinite(TRY_CAST({col} AS DOUBLE))')
+            if condition.lower is not None: clauses.append(f'{col} >= {literal(condition.lower)}')
+            if condition.upper is not None: clauses.append(f'{col} {"<=" if condition.upper_inclusive else "<"} {literal(condition.upper)}')
+    return ' AND '.join(clauses) or 'TRUE'
+
+
+@contextmanager
+def session():
+    from . import storage
+    if not SLOTS.acquire(timeout=120):
+        raise HTTPException(503, '쿼리 실행 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.')
+    connection = None
+    timeout = threading.Event()
+    timer = None
+    folder = None
+    try:
+        root = storage.catalog_path().parent / 'query-tmp'
+        root.mkdir(parents=True, exist_ok=True)
+        folder = tempfile.mkdtemp(prefix='query-', dir=root)
+        memory = os.environ.get('DATA_VIZ_QUERY_MEMORY', '256MB')
+        if not re.fullmatch(r'[1-9]\d*(MB|GB)', memory): raise HTTPException(500, '쿼리 메모리 설정이 잘못되었습니다.')
+        connection = duckdb.connect(config={'memory_limit':memory,'threads':max(1,min(4,int(os.environ.get('DATA_VIZ_QUERY_THREADS','2')))),'temp_directory':folder,'preserve_insertion_order':False})
+        connection.execute("SET max_temp_directory_size='8GiB'")
+        connection.execute('SET enable_progress_bar=false')
+        def interrupt():
+            timeout.set()
+            connection.interrupt()
+        timer = threading.Timer(float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), interrupt)
+        timer.daemon = True
+        timer.start()
+        yield connection
+    except duckdb.InterruptException as exc:
+        raise HTTPException(408, '쿼리 제한 시간을 초과했습니다. 필터 또는 집계 범위를 줄여 주세요.') from exc
+    except duckdb.OutOfMemoryException as exc:
+        raise HTTPException(507, '설정한 쿼리 메모리·임시 디스크 한도를 초과했습니다.') from exc
+    except duckdb.Error as exc:
+        raise HTTPException(422, '데이터 쿼리를 실행할 수 없습니다. 열의 자료형과 입력 형식을 확인해 주세요.') from exc
+    finally:
+        if timer: timer.cancel()
+        if connection: connection.close()
+        if folder: shutil.rmtree(folder, ignore_errors=True)
+        SLOTS.release()
+
+
+def rows(connection, sql: str):
+    cursor = connection.execute(sql)
+    columns = [item[0] for item in cursor.description]
+    def clean(value):
+        if isinstance(value, float) and not math.isfinite(value): return None
+        if hasattr(value, 'isoformat'): return value.isoformat()
+        if isinstance(value, (list, tuple)): return [clean(item) for item in value]
+        if type(value).__name__ == 'Decimal': return float(value)
+        return value
+    return [dict(zip(columns, map(clean, record))) for record in cursor.fetchall()]
+
+
+def schema(connection, source: str):
+    return {row[0]:row[1] for row in connection.execute(f'DESCRIBE SELECT * FROM ({source})').fetchall()}
+
+
+def source(identifier: str, seen=None) -> str:
+    from . import storage
+    seen = set() if seen is None else set(seen)
+    if identifier in seen or len(seen) >= 12:
+        raise HTTPException(422, '순환 참조 또는 너무 깊은 데이터 연결입니다.')
+    seen.add(identifier)
+    definition = storage.definition(identifier)
+    kind = definition['kind']
+    if kind == 'file':
+        if 'external_files' in definition:
+            from .imports import checked_paths
+            files=checked_paths(definition)
+            return f'SELECT * FROM read_parquet([{",".join(literal(path) for path in files)}],hive_partitioning={str(definition.get("hive_partitioning",False)).lower()},union_by_name=true)'
+        path = (storage.catalog_path().parent / definition['path']).resolve()
+        if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file():
+            raise HTTPException(404, '데이터 파일이 없습니다.')
+        return f'SELECT * FROM read_parquet({literal(path)})'
+    if kind == 'join':
+        left = source(definition['left_id'], seen)
+        right = source(definition['right_id'], seen)
+        select = [f'l.{ident(name)} AS {ident(name)}' for name in definition['left_columns']]
+        select += [f'r.{ident(original)} AS {ident(alias)}' for original,alias in definition['right_columns'].items()]
+        on = ' AND '.join(f'l.{ident(key["left"])} = r.{ident(key["right"])}' for key in definition['keys'])
+        how = {'inner':'INNER','left':'LEFT','right':'RIGHT','full':'FULL'}[definition['how']]
+        return f'SELECT {",".join(select)} FROM ({left}) l {how} JOIN ({right}) r ON {on}'
+    if kind == 'pivot':
+        parent = source(definition['source_id'], seen)
+        columns = definition['source_columns']
+        from .query_models import CrossFilter
+        conditions = [CrossFilter(**item) for item in definition['filters']]
+        clause = where(conditions, columns)
+        keys = [ident(col) for col in definition['rows']]
+        measure = finite(definition['value']) if numeric(columns[definition['value']]) else ident(definition['value'])
+        aggregate = {'sum':'sum','mean':'avg','count':'count','median':'median','min':'min','max':'max'}[definition['aggregation']]
+        measures = [f'{aggregate}(CASE WHEN CAST({ident(definition["column"])} AS VARCHAR)={literal(value)} THEN {measure} END) AS {ident(value)}' for value in definition['values']]
+        return f'SELECT {",".join(keys+measures)} FROM ({parent}) WHERE {clause} GROUP BY {",".join(keys)}'
+    raise HTTPException(422, '지원하지 않는 데이터 정의입니다.')

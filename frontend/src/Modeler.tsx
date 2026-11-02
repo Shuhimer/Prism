@@ -1,0 +1,103 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Database, Filter, GitMerge, Layers3, LoaderCircle, Plus, RefreshCw, Table2, Trash2 } from 'lucide-react';
+import { api, number, post, waitJob } from './api';
+import { Empty, SelectField, Table } from './components';
+import type { CrossFilter, Dataset, DatasetInfo, Job } from './types';
+
+type FilterInput = { id: string; column: string; operator: 'in' | 'range'; values: string; lower: string; upper: string };
+const lines = (text: string) => text.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+
+export function Modeler({ datasets, selectedId, onCreated, refreshDatasets }: { datasets: DatasetInfo[]; selectedId: string; onCreated: (dataset: Dataset) => Promise<void>; refreshDatasets: () => Promise<void> }) {
+  const [tab, setTab] = useState<'join' | 'pivot' | 'import'>('join');
+  const [sourceId, setSourceId] = useState(selectedId || datasets[0]?.id || '');
+  const [rightId, setRightId] = useState(datasets.find(item => item.id !== selectedId)?.id || '');
+  const [left, setLeft] = useState<Dataset | null>(null);
+  const [right, setRight] = useState<Dataset | null>(null);
+  const [keys, setKeys] = useState([{ left: '', right: '' }]);
+  const [how, setHow] = useState('left');
+  const [relationship, setRelationship] = useState('many_to_one');
+  const [name, setName] = useState('새 데이터 모델');
+  const [rowKeys, setRowKeys] = useState<string[]>([]);
+  const [pivotColumn, setPivotColumn] = useState('');
+  const [measure, setMeasure] = useState('');
+  const [aggregation, setAggregation] = useState('sum');
+  const [pivotValues, setPivotValues] = useState('');
+  const [filters, setFilters] = useState<FilterInput[]>([]);
+  const [importPath, setImportPath] = useState('');
+  const [result, setResult] = useState<Dataset | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLeft(null); setFilters([]); setRowKeys([]); setResult(null);
+    if (sourceId) api<Dataset>(`/datasets/${sourceId}`, { signal: controller.signal }).then(value => {
+      setLeft(value);
+      const key = value.columns.find(col => /^(metric|variable|measure|항목)$/i.test(col.name))?.name || value.columns.find(col => !col.numeric)?.name || value.columns[0]?.name || '';
+      setPivotColumn(key); setMeasure(value.columns.find(col => /^(value|amount|값)$/i.test(col.name) && col.numeric)?.name || value.columns.find(col => col.numeric)?.name || '');
+      setRowKeys(value.columns.filter(col => !col.numeric && col.name !== key).slice(0, 1).map(col => col.name));
+    }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [sourceId]);
+  useEffect(() => {
+    const controller = new AbortController(); setRight(null);
+    if (rightId && tab === 'join') api<Dataset>(`/datasets/${rightId}`, { signal: controller.signal }).then(setRight).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [rightId, tab]);
+  useEffect(() => {
+    if (left && right) {
+      const common = left.columns.find(col => right.columns.some(item => item.name === col.name));
+      setKeys([{ left: common?.name || left.columns[0]?.name || '', right: common?.name || right.columns[0]?.name || '' }]);
+    }
+  }, [left, right]);
+  const refreshJobs = () => api<Job[]>('/jobs').then(setJobs).catch(error => setError(error.message));
+  useEffect(() => { void refreshJobs(); }, []);
+  const options = datasets.map(item => ({ value: item.id, label: `${item.name} · ${number(item.rows)}행` }));
+  const columns = (dataset: Dataset | null) => (dataset?.columns || []).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : 'Aa '}${col.name}` }));
+  async function submit() {
+    const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
+    setBusy(true); setError(''); setResult(null);
+    try {
+      let endpoint = ''; let body: unknown;
+      if (tab === 'join') {
+        if (!sourceId || !rightId || keys.some(key => !key.left || !key.right)) throw new Error('두 데이터셋과 연결 키를 선택해 주세요.');
+        endpoint = '/datasets/join?background=true'; body = { name, left_id: sourceId, right_id: rightId, how, relationship, keys };
+      } else if (tab === 'pivot') {
+        if (!sourceId || !rowKeys.length || !pivotColumn || !measure) throw new Error('행 기준, 피벗 열, 집계할 값 열을 선택해 주세요.');
+        const conditions: CrossFilter[] = filters.map(filter => {
+          if (!filter.column) throw new Error('필터 열을 선택해 주세요.');
+          if (filter.operator === 'in') {
+            const values = lines(filter.values); if (!values.length) throw new Error('필터 값을 한 줄에 하나씩 입력해 주세요.');
+            return { column: filter.column, operator: 'in', values };
+          }
+          const lower = filter.lower === '' ? undefined : Number(filter.lower), upper = filter.upper === '' ? undefined : Number(filter.upper);
+          if ((lower === undefined && upper === undefined) || (lower !== undefined && !Number.isFinite(lower)) || (upper !== undefined && !Number.isFinite(upper))) throw new Error('유효한 숫자 범위를 입력해 주세요.');
+          return { column: filter.column, operator: 'range', lower, upper };
+        });
+        endpoint = `/datasets/${sourceId}/pivot?background=true`; body = { name, rows: rowKeys, column: pivotColumn, value: measure, aggregation, values: lines(pivotValues), filters: conditions };
+      } else {
+        if (!importPath.trim()) throw new Error('서버 가져오기 경로를 입력해 주세요.');
+        endpoint = '/imports'; body = { path: importPath.trim(), name };
+      }
+      const initial = await api<Job>(endpoint, { ...post(body), signal: controller.signal });
+      const job = await waitJob(initial, value => setStatus(value.status === 'queued' ? '서버 작업 대기 중…' : '서버에서 처리 중… 이 화면을 떠나도 작업은 계속됩니다.'), controller.signal);
+      if (controller.signal.aborted || !job.result?.dataset_id) return;
+      const dataset = await api<Dataset>(`/datasets/${job.result.dataset_id}`, { signal: controller.signal });
+      setResult(dataset); await Promise.all([refreshJobs(), refreshDatasets()]);
+    } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : '모델 생성 실패'); }
+    finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+  return <div className="modeler"><section className="panel"><div className="section-heading"><div><Layers3 size={18} /><h2>백엔드 데이터 모델</h2><span className="badge neutral">SERVER-SIDE · PARQUET</span></div><div className="segmented">{([['join', 'Join'], ['pivot', '가상 Pivot'], ['import', '서버 가져오기']] as const).map(([value, label]) => <button key={value} disabled={busy} className={tab === value ? 'active' : ''} onClick={() => { setTab(value); setError(''); setResult(null); }}>{label}</button>)}</div></div>
+    <div className="modeler-body"><div className="modeler-settings"><label className="field"><span>결과 데이터셋 이름</span><input value={name} onChange={event => setName(event.target.value)} maxLength={120} disabled={busy} /></label>
+      {tab !== 'import' && <SelectField label={tab === 'join' ? '왼쪽 데이터셋' : '원본 데이터셋 (long / unpivot)'} value={sourceId} onChange={setSourceId} options={options} disabled={busy} />}
+      {tab === 'join' && <><SelectField label="오른쪽 데이터셋" value={rightId} onChange={setRightId} options={options} disabled={busy} /><div className="modeler-key-label"><span>연결 키 · 복합 키 지원</span><button className="text-button" disabled={busy || keys.length >= 8} onClick={() => setKeys([...keys, { left: '', right: '' }])}><Plus size={13} />키 추가</button></div>{keys.map((key, index) => <div className="join-key" key={index}><SelectField label={`왼쪽 키 ${index + 1}`} value={key.left} onChange={value => setKeys(keys.map((key, i) => i === index ? { ...key, left: value } : key))} options={columns(left)} disabled={busy} /><GitMerge size={16} /><SelectField label={`오른쪽 키 ${index + 1}`} value={key.right} onChange={value => setKeys(keys.map((key, i) => i === index ? { ...key, right: value } : key))} options={columns(right)} disabled={busy} />{keys.length > 1 && <button className="icon-button" disabled={busy} aria-label={`연결 키 ${index + 1} 삭제`} onClick={() => setKeys(keys.filter((_, i) => i !== index))}><Trash2 size={14} /></button>}</div>)}<div className="modeler-grid"><SelectField label="Join 방식" value={how} onChange={setHow} options={[['left', 'LEFT · 왼쪽 유지'], ['inner', 'INNER · 일치 행'], ['right', 'RIGHT · 오른쪽 유지'], ['full', 'FULL · 전체 유지']].map(([value, label]) => ({ value, label }))} disabled={busy} /><SelectField label="키 관계 검사" value={relationship} onChange={setRelationship} options={[['many_to_one', '다대일 (권장)'], ['one_to_one', '일대일'], ['one_to_many', '일대다'], ['many_to_many', '다대다 · 행 증가 허용']].map(([value, label]) => ({ value, label }))} disabled={busy} /></div><div className="tip"><GitMerge size={17} /><p>중복된 키를 검사해 의도하지 않은 행 증가를 막습니다. 이름이 겹치는 오른쪽 열에는 right__ 접두어를 붙입니다. NULL 키는 서로 연결하지 않습니다.</p></div></>}
+      {tab === 'pivot' && <><div className="modeler-grid"><SelectField label="피벗 열 (측정 항목 이름)" value={pivotColumn} onChange={value => { setPivotColumn(value); setRowKeys(rowKeys.filter(key => key !== value)); }} options={columns(left)} disabled={busy} /><SelectField label="집계할 값 열" value={measure} onChange={setMeasure} options={columns(left).filter(col => aggregation === 'count' || left?.columns.find(item => item.name === col.value)?.numeric)} disabled={busy} /></div><span className="config-label">행 기준 · 최대 8개</span><div className="dimension-options">{left?.columns.filter(col => col.name !== pivotColumn).map(col => <label key={col.name}><input type="checkbox" checked={rowKeys.includes(col.name)} disabled={busy || (rowKeys.length >= 8 && !rowKeys.includes(col.name))} onChange={event => setRowKeys(event.target.checked ? [...rowKeys, col.name] : rowKeys.filter(key => key !== col.name))} />{col.name}</label>)}</div><div className="modeler-grid"><SelectField label="집계 방식" value={aggregation} onChange={setAggregation} options={[['sum', '합계'], ['mean', '평균'], ['count', '유효값 개수'], ['median', '중앙값'], ['min', '최소'], ['max', '최대']].map(([value, label]) => ({ value, label }))} disabled={busy} /><label className="field"><span>피벗 값 · 한 줄에 하나 (최대 50개)</span><textarea value={pivotValues} onChange={event => setPivotValues(event.target.value)} placeholder={'비우면 자동 탐색\n예: sales\ncost'} disabled={busy} /></label></div><div className="modeler-key-label"><span><Filter size={13} /> 집계 전 필터</span><button className="text-button" disabled={busy || filters.length >= 10} onClick={() => setFilters([...filters, { id: crypto.randomUUID(), column: '', operator: 'in', values: '', lower: '', upper: '' }])}><Plus size={13} />필터 추가</button></div>{filters.map((filter, index) => { const change = (value: Partial<FilterInput>) => setFilters(filters.map(item => item.id === filter.id ? { ...item, ...value } : item)); return <div className="pivot-filter" key={filter.id}><div className="modeler-grid"><SelectField label={`필터 ${index + 1} 열`} value={filter.column} onChange={column => change({ column })} options={columns(left)} disabled={busy} /><SelectField label={`필터 ${index + 1} 조건`} value={filter.operator} onChange={operator => change({ operator: operator as 'in' | 'range' })} options={[{ value: 'in', label: '항목 포함 · OR' }, { value: 'range', label: '수치 범위' }]} disabled={busy} /></div>{filter.operator === 'in' ? <label className="field"><span>선택 값 · 한 줄에 하나</span><textarea value={filter.values} onChange={event => change({ values: event.target.value })} disabled={busy} /></label> : <div className="modeler-grid"><label className="field"><span>최솟값 (포함)</span><input type="number" value={filter.lower} onChange={event => change({ lower: event.target.value })} disabled={busy} /></label><label className="field"><span>최댓값 (포함)</span><input type="number" value={filter.upper} onChange={event => change({ upper: event.target.value })} disabled={busy} /></label></div>}<button className="text-button" disabled={busy} onClick={() => setFilters(filters.filter(item => item.id !== filter.id))}><Trash2 size={12} />필터 삭제</button></div>; })}<div className="tip"><Table2 size={17} /><p>원본 long 데이터를 필터링한 뒤 행 기준별로 집계합니다. 가상 pivot 결과를 차트와 대시보드의 일반 데이터셋처럼 사용할 수 있습니다. 원본 전체를 브라우저로 보내지 않습니다.</p></div></>}
+      {tab === 'import' && <><label className="field"><span>서버 가져오기 경로 (상대 경로)</span><input value={importPath} onChange={event => setImportPath(event.target.value)} placeholder="sales/2026 또는 facts.parquet" disabled={busy} /></label><div className="tip"><Database size={17} /><p>관리된 가져오기 디렉터리의 CSV·JSON·Parquet·Excel 파일, 또는 분할 Parquet 디렉터리를 지정하세요. Hive 파티션 열을 함께 가져옵니다. 대용량 파일은 브라우저 업로드보다 서버 가져오기를 권장합니다. Parquet는 복사 없이 등록하며, 원본 파일이 변경되면 다시 등록해야 합니다.</p></div></>}
+      {error && <p className="modeler-error" role="alert">{error}</p>}{busy && <p className="modeler-progress" role="status"><LoaderCircle size={15} className="spin" />{status || '서버 작업을 시작하고 있습니다…'}</p>}<button className="button primary full" onClick={submit} disabled={busy || !name.trim()}>{busy ? <LoaderCircle className="spin" size={16} /> : <Plus size={16} />}{tab === 'join' ? '가상 Join 생성' : tab === 'pivot' ? '가상 Pivot 생성' : '서버 파일 가져오기'}</button>
+    </div><div className="modeler-preview">{result ? <><span className="badge">생성 완료 · {result.kind}</span><h2>{result.name}</h2><p>{number(result.rows)}행 · {result.columns.length}열 · 미리보기 100행</p><Table columns={result.columns.map(col => col.name)} rows={result.preview} /><button className="button primary" onClick={() => onCreated(result)}>차트 빌더에서 열기 <ArrowRight size={15} /></button></> : <Empty title={tab === 'join' ? '데이터를 연결해 새로운 관점을 만드세요' : tab === 'pivot' ? '필터 기반의 가상 집계 테이블' : '대용량 데이터를 백엔드로 가져오세요'}>데이터 처리·필터·Join·집계는 백엔드에서 실행합니다. 이 화면에는 스키마와 제한된 결과만 표시합니다.</Empty>}</div></div></section>
+    <section className="panel modeler-jobs"><div className="section-heading"><div><h2>최근 서버 작업</h2><span className="muted">이 화면을 떠나도 작업은 계속됩니다.</span></div><button className="text-button" onClick={refreshJobs}><RefreshCw size={13} />새로고침</button></div>{jobs.length === 0 ? <p className="small-note">아직 작업이 없습니다.</p> : jobs.map(job => <div className="job-row" key={job.id}><span>{job.kind}</span><span className={`badge ${job.status === 'failed' ? 'warning' : ''}`}>{job.status}</span><small>{new Date(job.created_at).toLocaleString('ko-KR')}</small>{job.error && <span className="modeler-error">{job.error}</span>}{job.result?.dataset_id && <button className="text-button" onClick={async () => { try { await onCreated(await api<Dataset>(`/datasets/${job.result?.dataset_id}`)); } catch (error) { setError(error instanceof Error ? error.message : '데이터 열기 실패'); } }}>데이터 열기 <ArrowRight size={12} /></button>}</div>)}</section>
+  </div>;
+}

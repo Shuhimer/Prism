@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "execution_engine": "duckdb",
+  "rows": 100000001,
+  "duckdb_version": "1.5.6",
+  "query_memory": "256MB",
+  "query_threads": 2,
+  "timings_seconds": {
+    "write_real_parquet": 12.193,
+    "register_and_profile": 8.396,
+    "virtual_join_and_profile": 13.801,
+    "filtered_join_chart_full_scan": 2.834,
+    "virtual_pivot_and_profile": 6.4,
+    "bounded_pivot_query": 2.427,
+    "pivot_chart": 2.119
+  },
+  "parquet_bytes": 107635840,
+  "matched_rows": 80000000,
+  "filtered_sum": 4040000000.0,
+  "pivot_revenue_sum": 2020000000.0,
+  "pivot_cost_sum": 2020000000.0,
+  "join_rows": 100000001,
+  "pivot_rows": 10,
+  "preview_rows": 100,
+  "peak_rss_mib": 230.35,
+  "query_plan": "┌───────────────────────────┐\n│       HASH_GROUP_BY       │\n│    ────────────────────   │\n│         Groups: #0        │\n│    Aggregates: sum(#1)    │\n│                           │\n│      ~18,126,924 rows     │\n└─────────────┬─────────────┘\n┌─────────────┴─────────────┐\n│         PROJECTION        │\n│    ────────────────────   │\n│          segment          │\n│           value           │\n│                           │\n│      ~20,000,000 rows     │\n└─────────────┬─────────────┘\n┌─────────────┴─────────────┐\n│         HASH_JOIN         │\n│    ────────────────────   │\n│      Join Type: LEFT      │\n│                           │\n│        Conditions:        ├──────────────┐\n│ customer_id = customer_id │              │\n│                           │              │\n│      ~20,000,000 rows     │              │\n└─────────────┬─────────────┘              │\n┌─────────────┴─────────────┐┌─────────────┴─────────────┐\n│        READ_PARQUET       ││        READ_PARQUET       │\n│    ────────────────────   ││    ────────────────────   │\n│         Function:         ││         Function:         │\n│        READ_PARQUET       ││        READ_PARQUET       │\n│                           ││                           │\n│        Projections:       ││        Projections:       │\n│        customer_id        ││        customer_id        │\n│           value           ││          segment          │\n│                           ││                           │\n│          Filters:         ││          Filters:         │\n│    customer_id>=100 AND   ││    customer_id>=100 AND   │\n│      customer_id<=899     ││      customer_id<=899     │\n│                           ││                           │\n│      ~20,000,000 rows     ││         ~200 rows         │\n└───────────────────────────┘└───────────────────────────┘\n",
+  "environment": {
+    "date": "2026-11-02",
+    "cpu_quota": 4,
+    "available_memory_gib": 16,
+    "filesystem_cache": "not cleared",
+    "measurements": 1
+  }
+}

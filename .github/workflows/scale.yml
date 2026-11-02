@@ -1,0 +1,40 @@
+name: Parquet scale benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: Actual Parquet rows to generate and verify
+        required: true
+        default: '100000001'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [polars, duckdb]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.lock
+      - run: |
+          python -m pip install -r backend/requirements-dev.lock
+          python -m pip install --no-deps -e ./backend
+      - name: Run correctness and process-memory assertions
+        env:
+          BENCHMARK_ROWS: ${{ inputs.rows }}
+          BENCHMARK_ENGINE: ${{ matrix.engine }}
+          POLARS_MAX_THREADS: '2'
+          DATA_VIZ_QUERY_THREADS: '2'
+        run: python backend/benchmarks/large_scale.py --rows "$BENCHMARK_ROWS" --engine "$BENCHMARK_ENGINE" --report "benchmark-${BENCHMARK_ENGINE}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ matrix.engine }}
+          path: benchmark-*.json
