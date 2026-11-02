@@ -49,7 +49,7 @@ Vite가 `/api`를 FastAPI로 전달합니다. `npm run preview`에는 API 프록
 | Parquet | 업로드 또는 서버 파일/분할 디렉터리 | Parquet streaming sink |
 | Excel | `.xlsx` / `.xls` 첫 시트, bounded 2-pass 자료형 탐색 | `.xlsx`, write-only 행 스트림 |
 
-기존 50,000행 제한은 일반 데이터 경로에서 제거했습니다. 브라우저 업로드 기본 한도는 **5 GiB, 256열**이며, 더 큰 파일은 서버 가져오기를 사용하세요. Excel 자체의 시트 한도(헤더 포함 1,048,576행)는 그대로 적용됩니다. 중첩 list/struct/map 열은 지원하지 않습니다. CSV/JSONL은 초기 20,480행으로 자료형을 추론하므로 이후 값의 형식이 달라지면 오류를 반환합니다.
+기존 50,000행 제한은 일반 데이터 경로에서 제거했습니다. 브라우저 업로드 기본 한도는 **5 GiB**이며, 더 큰 파일은 서버 가져오기를 사용하세요. 업로드의 고정 256열 제한은 없으며, 포맷 자체의 열 한도와 서버 자원 제한은 적용됩니다. Excel 자체의 시트 한도(헤더 포함 1,048,576행)는 그대로 적용됩니다. 중첩 list/struct/map 열은 지원하지 않습니다. CSV/JSONL은 최대 초기 20,480행(넓은 표는 약 200,000셀 예산에 맞춰 축소)으로 자료형을 추론하므로 이후 값의 형식이 달라지면 오류를 반환합니다.
 
 업로드는 1 MiB씩 디스크에 기록하고 백그라운드 작업으로 처리합니다. 브라우저에는 스키마, 프로필, 처음 100행만 전달합니다. `POST /query`도 요청당 최대 1,000행입니다. pandas는 작은 데모 생성과 명시적으로 제한된 모델 학습 경로에서만 사용합니다.
 
@@ -220,3 +220,16 @@ cluster API와 모든 worker에 동일한 **`PRISM_MODEL_SIGNING_KEY`(32바이�
 
 
 운영 대상 연결 전에는 [운영 배포 준비](docs/production-readiness.md)의 production values 예제와 `tools/production_preflight.py`를 사용하세요. 기본은 네트워크를 사용하지 않는 offline 점검이며, `--live`는 Secret 값을 출력하지 않고 TLS/JWKS·인증 경계·S3 설정·PostgreSQL을 읽기 전용으로 확인합니다. 실제 운영 계정/클러스터 인수는 아직 blocked입니다.
+
+## 넓은 표와 화면 영역 조회
+
+업로드/import의 고정 256열 제한은 제거했습니다. 데이터셋 schema와 열 통계는 전체 열을 유지하고, 프로필 집계는 32열씩 나누어 실행합니다. 초기 `preview`는 최대 100열·100행·10,000셀이며 `preview_columns`, `total_columns`, `preview_truncated_columns`가 범위를 설명합니다. Excel 변환과 모델 결과 배치는 열이 많을수록 행 batch를 줄입니다.
+
+모든 표는 가로·세로 양축 가상화를 사용하여 화면과 overscan 영역만 DOM에 둡니다. 데이터 탐색·차트 빌더·모델링 원본 표는 그 영역의 행과 열만 서버에서 가져옵니다. 분석 결과 CSV와 원본 내보내기는 화면에 렌더링된 셀만 내보내지 않고 기존 전체 결과 범위를 유지합니다. 브라우저 scroll-height 제한은 물리적 높이 cap과 논리 행 위치 매핑으로 처리합니다.
+
+`POST /api/datasets/{id}/query`는 명시 `columns` projection 또는 `column_offset`/`column_limit`(기본100, 최대1000)을 받습니다. 행 `offset`의 기존100만행 상한은 없으며 `limit`은 최대1000행, 응답은 최대10,000셀 예산으로 실제 행 수를 줄입니다. 실제 `limit`, `requested_limit`, `total_rows`, `total_columns`, `has_more_columns`를 확인하세요. 한 번에10,000열보다 많은 projection은 여러 column window로 나눠 요청합니다. 입력 데이터 자체의 열 수를 제한하는 규칙은 아닙니다.
+
+고정 열 제한 제거가 모든 폭과 데이터 크기에 대한 무제한 처리 보장은 아닙니다. schema/summary 전송은 O(열수), 프로필은 전체 데이터를 열 batch별로 읽으며, 큰 문자열 한 셀의 바이트 수는 cell budget으로 제한되지 않습니다. 큰 offset 탐색에는 scan 비용이 들고, Join/Pivot의 수평 페이지 정합성을 위한 전체 열 정렬에는 메모리·spill·시간이 필요합니다. 입력 포맷 자체의 한도, 기존 파일 크기·worker 메모리·timeout 및 ML feature/pivot category 목적상한은 유지합니다.
+
+
+초기 예제 호환 `/api/analyze`는 여전히 5MiB·50,000행의 빠른 분석 경로이며, 열 수 단독 제한 대신 파싱 후 2,000,000셀·128MiB 예산으로 과도한 압축 입력 확장을 거절합니다. 큰 표는 일반 `/api/datasets` 업로드/import를 사용하세요.

@@ -117,22 +117,24 @@ def source(identifier,seen=None):
 
 def profile(identifier):
     frame=source(identifier);schema=frame.collect_schema()
-    if not 1<=len(schema)<=256 or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 1~256열의 표를 준비해 주세요.')
+    if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
     count=int(collect(frame.select(pl.len())).item())
     approximate=count>100000
-    terms=[]
-    for index,(name,dtype) in enumerate(schema.items()):
-        value=pl.col(name)
-        terms.extend([value.null_count().alias(f'm{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'u{index}')])
-        if dtype.is_numeric():
-            value=finite(name)
-            terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}')])
-    stats=rows(frame.select(terms))[0]
-    columns=[];summary=[]
-    for index,(name,dtype) in enumerate(schema.items()):
-        columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-        if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
-    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.limit(100)),'engine':'polars','profile_cached':True}
+    columns=[];summary=[];items=list(schema.items())
+    for start in range(0,len(items),sql.PROFILE_BATCH_COLUMNS):
+        chunk=items[start:start+sql.PROFILE_BATCH_COLUMNS];terms=[]
+        for index,(name,dtype) in enumerate(chunk):
+            value=pl.col(name)
+            terms.extend([value.null_count().alias(f'm{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'u{index}')])
+            if dtype.is_numeric():
+                value=finite(name)
+                terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}')])
+        stats=rows(frame.select(terms))[0]
+        for index,(name,dtype) in enumerate(chunk):
+            columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
+            if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
+    selected,limit,preview_meta=sql.preview_window(schema)
+    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit)),**preview_meta,'engine':'polars','profile_cached':True}
 
 
 def unsafe_reason(identifier,seen=None):

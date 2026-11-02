@@ -14,6 +14,43 @@ from fastapi import HTTPException
 SLOTS = threading.BoundedSemaphore(2)
 
 
+# A viewport budget bounds responses, not the width of accepted source tables.
+PROFILE_BATCH_COLUMNS = 32
+PREVIEW_COLUMNS = 100
+PREVIEW_CELLS = 10_000
+
+
+def preview_window(names):
+    names = list(names)
+    selected = names[:PREVIEW_COLUMNS]
+    limit = min(100, max(1, PREVIEW_CELLS // max(1, len(selected))))
+    return selected, limit, {
+        'preview_columns': selected, 'total_columns': len(names),
+        'preview_column_offset': 0, 'preview_column_limit': len(selected),
+        'preview_truncated_columns': len(selected) < len(names),
+    }
+
+
+def query_window(columns, spec):
+    names = list(columns)
+    if spec.columns:
+        selected = list(spec.columns)
+        if len(set(selected)) != len(selected) or any(name not in columns for name in selected):
+            raise HTTPException(422, '조회할 열을 확인해 주세요.')
+        offset = 0
+        more = False
+    else:
+        offset = spec.column_offset
+        selected = names[offset:offset + spec.column_limit]
+        more = offset + len(selected) < len(names)
+    if len(selected) > PREVIEW_CELLS:
+        raise HTTPException(422, '한 화면의 셀 예산을 초과했습니다. 조회할 열을 나눠 요청해 주세요.')
+    limit = min(spec.limit, max(1, PREVIEW_CELLS // max(1, len(selected))))
+    return selected, limit, {'total_columns':len(names), 'column_offset':offset,
+        'column_limit':len(selected), 'has_more_columns':more,
+        'requested_limit':spec.limit, 'cell_budget':PREVIEW_CELLS}
+
+
 def ident(value: str) -> str:
     if not value or '\x00' in value:
         raise HTTPException(422, '유효한 열 이름이 필요합니다.')

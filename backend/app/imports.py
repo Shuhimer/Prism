@@ -44,7 +44,7 @@ def reader(path):
     if suffix=='.parquet': return f'read_parquet({engine.literal(path)})'
     if suffix=='.csv': return f'read_csv({engine.literal(path)},header=true,auto_detect=true,sample_size=20480,strict_mode=true)'
     if suffix in {'.json','.jsonl','.ndjson'}:
-        return f'read_json({engine.literal(path)},format={engine.literal("array" if suffix==".json" else "newline_delimited")},maximum_object_size=33554432)'
+        return f'read_json({engine.literal(path)},format={engine.literal("array" if suffix==".json" else "newline_delimited")},maximum_object_size=33554432,map_inference_threshold=-1)'
     raise HTTPException(422,'지원하지 않는 파일 형식입니다.')
 
 
@@ -62,7 +62,7 @@ def excel_to_parquet(source, destination):
             workbook=xlrd.open_workbook(source,on_demand=True)
             def iterate(): return ([cell.value for cell in row] for row in workbook.sheet_by_index(0).get_rows())
         iterator=iterate();header=next(iterator,None)
-        if not header or len(header)>256: raise HTTPException(422,'Excel 헤더를 확인해 주세요. 최대 256열입니다.')
+        if not header: raise HTTPException(422,'Excel 헤더를 확인해 주세요.')
         names=[str(value) if value is not None else f'column_{index+1}' for index,value in enumerate(header)]
         if len(set(names))!=len(names): raise HTTPException(422,'Excel 열 이름이 중복됩니다.')
         types=[set() for _ in names];count=0
@@ -78,7 +78,8 @@ def excel_to_parquet(source, destination):
         schema=pa.schema([pa.field(name,arrow[kind]) for name,kind in zip(names,kinds)])
         writer=pq.ParquetWriter(destination,schema)
         iterator=iterate();next(iterator,None);batch=[]
-        def write(records): writer.write_table(pa.Table.from_pylist(records,schema=schema),row_group_size=10000)
+        batch_rows=max(1,min(10000,100000//len(names)))
+        def write(records): writer.write_table(pa.Table.from_pylist(records,schema=schema),row_group_size=batch_rows)
         for row in iterator:
             if not any(value is not None for value in row): continue
             record={}
@@ -91,7 +92,7 @@ def excel_to_parquet(source, destination):
                     else: value=bool(value)
                 record[name]=value
             batch.append(record)
-            if len(batch)>=10000: write(batch);batch=[]
+            if len(batch)>=batch_rows: write(batch);batch=[]
         if batch: write(batch)
     except HTTPException: raise
     except Exception as exc: raise HTTPException(422,'Excel 파일을 읽을 수 없습니다. 첫 시트의 헤더와 자료형을 확인해 주세요.') from exc
@@ -100,6 +101,22 @@ def excel_to_parquet(source, destination):
         if workbook:
             if hasattr(workbook,'close'): workbook.close()
             elif hasattr(workbook,'release_resources'): workbook.release_resources()
+
+
+def inference_rows(path):
+    """Keep wide schema inference proportional to a cell budget, not rows alone."""
+    import csv
+    import json
+    try:
+        with path.open(encoding='utf-8-sig',newline='') as stream:
+            if path.suffix.lower()=='.csv': width=len(next(csv.reader(stream),[]))
+            else:
+                first=stream.readline(32*1024**2+1)
+                if len(first)>32*1024**2: raise HTTPException(413,'JSON 레코드 크기가 입력 예산을 초과했습니다.')
+                value=json.loads(first);width=len(value) if isinstance(value,dict) else 1
+        return max(1,min(20480,200000//max(1,width)))
+    except HTTPException: raise
+    except (ValueError,UnicodeError): return 1000
 
 
 def ingest(name, path, remove=False):
@@ -115,22 +132,24 @@ def ingest(name, path, remove=False):
         elif path.suffix.lower()=='.parquet':
             from . import polars_engine as p
             schema=p.pl.scan_parquet(path).collect_schema()
-            if not 1<=len(schema)<=256 or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 1~256열의 표를 준비해 주세요.')
+            if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
             shutil.copyfile(path,staging)
         elif path.suffix.lower() in {'.csv','.jsonl','.ndjson'}:
             from . import polars_engine as p
-            frame=p.pl.scan_csv(path,infer_schema_length=20480,try_parse_dates=True,low_memory=True) if path.suffix.lower()=='.csv' else p.pl.scan_ndjson(path,infer_schema_length=20480,low_memory=True)
+            inference=inference_rows(path)
+            frame=p.pl.scan_csv(path,infer_schema_length=inference,try_parse_dates=True,low_memory=True) if path.suffix.lower()=='.csv' else p.pl.scan_ndjson(path,infer_schema_length=inference,low_memory=True)
             schema=frame.collect_schema()
-            if not 1<=len(schema)<=256 or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 1~256열의 표를 준비해 주세요.')
+            if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
             if not p.SLOTS.acquire(timeout=120): raise HTTPException(503,'입력 변환 대기열이 가득 찼습니다.')
-            try: frame.sink_parquet(staging,compression='zstd',row_group_size=122880,engine='streaming')
+            try: frame.sink_parquet(staging,compression='zstd',row_group_size=max(1,min(122880,262144//len(schema))),engine='streaming')
             finally: p.SLOTS.release()
         else:
             with engine.session() as connection:
                 relation=reader(path)
                 columns=engine.schema(connection,f'SELECT * FROM {relation}')
-                if not columns or len(columns)>256 or any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()): raise HTTPException(422,'중첩 없는 1~256열의 표를 준비해 주세요.')
-                connection.execute(f'COPY (SELECT * FROM {relation}) TO {engine.literal(staging)} (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 122880)')
+                if not columns or any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                row_group=max(2048,min(122880,262144//len(columns)))
+                connection.execute(f"COPY (SELECT * FROM {relation}) TO {engine.literal(staging)} (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE {row_group}, ROW_GROUP_SIZE_BYTES '8MB')")
         staging.replace(destination)
         return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier)
     except BaseException as exc:

@@ -55,9 +55,19 @@ def create_pivot(identifier, spec: PivotSpec):
 
 def table_query(identifier, spec: TableQuery):
     columns=describe(identifier)
-    selected=spec.columns or list(columns)
-    if len(set(selected))!=len(selected) or any(col not in columns for col in selected): raise HTTPException(422,'조회할 열을 확인해 주세요.')
+    selected,limit,window=engine.query_window(columns,spec)
     clause=engine.where(spec.filters,columns)
+    definition=storage.definition(identifier)
+    row_order='snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
+    if not selected:
+        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':storage.get(identifier)['rows'] if not spec.filters else None}
     with engine.session() as connection:
-        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({engine.source(identifier)}) WHERE {clause} LIMIT {spec.limit+1} OFFSET {spec.offset}')
-    return {'columns':selected,'rows':data[:spec.limit],'returned_rows':min(len(data),spec.limit),'has_more':len(data)>spec.limit,'limit':spec.limit,'offset':spec.offset}
+        # Physical file snapshots have a stable scan order with one reader.
+        # Virtual relations need an explicit order over the complete source row,
+        # not only the currently visible columns, to keep horizontal pages aligned.
+        connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
+        source=engine.source(identifier)
+        ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} ASC NULLS LAST' for c in columns)
+        total_rows=storage.get(identifier)['rows'] if not spec.filters else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
+        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}')
+    return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}

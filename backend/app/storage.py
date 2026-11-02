@@ -77,27 +77,34 @@ def profile_source(sql):
     from . import engine
     with engine.session() as connection:
         columns = engine.schema(connection,sql)
-        if not 1 <= len(columns) <= 256: raise HTTPException(422, '데이터는 1~256열이어야 합니다.')
+        if not columns: raise HTTPException(422, '데이터에 열이 없습니다.')
         if any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()):
             raise HTTPException(422, '중첩된 데이터 열은 지원하지 않습니다.')
         row_count = int(connection.execute(f'SELECT count(*) FROM ({sql})').fetchone()[0])
-        terms=[]
         approximate = row_count > 100_000
-        for index,(name,dtype) in enumerate(columns.items()):
-            col=engine.ident(name)
-            distinct=f'approx_count_distinct({col})' if approximate else f'count(DISTINCT {col})'
-            terms += [f'count(*)-count({col}) AS m{index}',f'{distinct} AS u{index}']
-            if engine.numeric(dtype):
-                val=engine.finite(name)
-                terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}']
-        stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
         result_columns=[]; summary=[]
-        for index,(name,dtype) in enumerate(columns.items()):
-            is_numeric=engine.numeric(dtype)
-            result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-            if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
-        preview=engine.rows(connection,f'SELECT * FROM ({sql}) LIMIT 100')
-    return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,'engine':'duckdb','profile_cached':True}
+        items=list(columns.items())
+        # Each plan contains at most 32 columns' aggregates. Wide schemas remain
+        # valid without building an unbounded SQL expression or aggregate state.
+        for start in range(0,len(items),engine.PROFILE_BATCH_COLUMNS):
+            chunk=items[start:start+engine.PROFILE_BATCH_COLUMNS]
+            terms=[]
+            for index,(name,dtype) in enumerate(chunk):
+                col=engine.ident(name)
+                distinct=f'approx_count_distinct({col})' if approximate else f'count(DISTINCT {col})'
+                terms += [f'count(*)-count({col}) AS m{index}',f'{distinct} AS u{index}']
+                if engine.numeric(dtype):
+                    val=engine.finite(name)
+                    terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}']
+            stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
+            for index,(name,dtype) in enumerate(chunk):
+                is_numeric=engine.numeric(dtype)
+                result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
+                if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
+        selected,limit,preview_meta=engine.preview_window(columns)
+        connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
+        preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}')
+    return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,**preview_meta,'engine':'duckdb','profile_cached':True}
 
 
 def register(name, definition, identifier=None, *, result_key=None):

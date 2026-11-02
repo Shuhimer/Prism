@@ -1,9 +1,10 @@
+import { DatasetTable } from './DatasetTable';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
 import { ChartView, chartOption, exportImage, type ChartInstance } from './ChartView';
 import { chartCatalog } from './catalog';
-import { Empty, Loading, SelectField, Table } from './components';
+import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartResult, Dataset } from './types';
 
 export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
@@ -41,7 +42,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
         {!dataset ? <Empty title="데이터를 불러와 시작하세요">왼쪽에서 파일을 업로드하거나 샘플 데이터를 선택하세요.</Empty> : loading ? <Loading text="전체 데이터로 차트를 계산하고 있습니다…" /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>데이터 매핑을 확인해 주세요</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
         <div className="chart-caption"><span>{result ? `${number(result.source_rows)}행 기준 · ${result.note}` : '오른쪽 패널에서 축과 집계를 설정하세요.'}</span>{result?.truncated && <span className="badge warning">일부 결과 표시</span>}</div>
       </section>
-      <section className="panel data-preview"><div className="section-heading"><div><h2>데이터 미리보기</h2><span className="muted">처음 100행 / 전체 {number(dataset?.rows)}행</span></div><button className="text-button" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? '접기' : '펼치기'} <ChevronDown size={13} /></button></div>{tableVisible && dataset && <Table columns={dataset.columns.map(c => c.name)} rows={dataset.preview} />}</section>
+      <section className="panel data-preview"><div className="section-heading"><div><h2>데이터 미리보기</h2><span className="muted">화면 영역 조회 / 전체 {number(dataset?.rows)}행</span></div><button className="text-button" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? '접기' : '펼치기'} <ChevronDown size={13} /></button></div>{tableVisible && dataset && <DatasetTable key={dataset.id} dataset={dataset} />}</section>
     </div>
     <aside className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>차트 설정</h2></div>
       <div className="config-section"><span className="config-label">기본 설정</span><label className="field"><span>차트 제목</span><input value={config.title} maxLength={120} onChange={event => change('title', event.target.value)} /></label><div className="source-pill"><span className="status-dot" /><span>{dataset?.name || '데이터 선택 필요'}</span></div></div>

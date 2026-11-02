@@ -70,3 +70,24 @@ R6 보존 범위는 미참조 현재 객체와 terminal delivered outbox다. 사
 운영 계정·Secret bindings·Kubernetes context가 없어 공개 배포나 실제 운영 접속은 하지 않았다. [운영 준비 문서](production-readiness.md)에 필요한 입력과 수용 증거표를 구체화했다. production Helm values 예제와 read-only preflight를 추가했고, secret/connection string/SDK 예외 비노출·offline 무접속·TLS 실패·CORS·live read-only 경로의 **8개 테스트**를 통과했다. 현재 빈 운영설정에서 offline preflight는 예상대로 exit2(blocked)를 반환한다. production values의 Helm lint/template 통과, CI에도 해당 예제 검증을 추가했다.
 
 이 후속 변경은 애플리케이션/runtime image 코드를 바꾸지 않아 기존 이미지 smoke를 반복하지 않았다. 실제 live preflight·운영 수용표는 여전히 blocked이며 credentials/context가 제공되면 배포망에서 실행할 수 있다. 후속 변경의 원격 CI는 다음 push 결과로 별도 확인한다.
+
+## 넓은 데이터와 표 viewport 후속
+
+사용자 요청으로 고정 256열 업로드 제한을 제거하고 모든 표에 행·열 2차원 가상화를 적용한다. 원본 데이터 표(탐색·빌더·모델링)는 서버에 보이는 직사각형과 overscan만 요청하고, 분석 결과·schema·summary는 이미 확보한 결과의 visible cell만 DOM에 둔다. 데이터셋 schema/summary 계약은 유지한다.
+
+자원 계약: 프로필 집계는 열 batch로 나누고 초기 preview는 bounded cell budget과 column window를 적용한다. 표 query의 명시 projection은 유지하고 page cell budget을 적용한다. 열수 제한 제거는 입력 포맷 제한·서버 메모리/시간·전체 schema의 O(열수) 비용까지 없앤다는 의미가 아니다. ML feature 수, isolation forest sample 수, pivot category 수 등 알고리즘 목적의 제한은 별개로 유지한다.
+
+완료 검증: 300/1,000개 이상 열의 CSV/Parquet/JSON/Excel 수집·조회, wide join/pivot, 두 엔진 회귀, 브라우저 양방향 스크롤·visible DOM 상한·서버 projection/page 크기·끝부분 값 정확성, frontend build를 확인한다. 결과 수치는 완료 시 추가한다.
+
+
+구현과 기능 검증: Polars **175 passed (34.56초)**, DuckDB **175 passed (34.30초)**. 신규 wide suite29건에는 CSV/JSON/Parquet/XLSX 각각300·1,001열의 두 엔진 수집/조회,602열join·선택pivot,106,497행 paging 무누락,전체metadata/끝열/셀예산,legacy 확장보호,wide 모델 결과를 포함한다. 프런트 API queue/가상좌표 테스트 파일2개(가상좌표 세부5개),TypeScript/Vite build 통과. 기존101열거절 테스트는 전체101열metadata·100열preview 계약으로 갱신했다.
+
+실제 Chromium 시험은1,000열×200행 CSV를 클러스터로 업로드하고 요청별≤32행/≤20열 projection,DOM상한·가로세로sticky·끝셀199999를 검증했다. 별도 synthetic metadata/query 시험은100,000,001행의8Mpx cap·12345679행 직접이동·ArrowDown 인접행·마지막행 접근을 확인했다. 후자는 브라우저 좌표/가상화 검증이며 실제1억행 쿼리 성능 실측이 아니다. 행 이동은 논리 anchor를 사용하여 물리scrollTop 반올림이 중간행 접근을 막지 않게 했다.
+
+초기preview10,000셀과페이지10,000셀은 바이트 한도가 아니다. 단일큰문자열·전체schema/summary 크기,전체통계scan,virtual정렬/spill 비용은 남는다. legacy 빠른분석만 별도2백만셀/128MiB 확장예산을 적용한다. UI가상화로 서버모든열계산이 무제한안전해진다고 주장하지 않는다.
+
+
+실제 PG/RabbitMQ/S3·API/worker 통합은 **45건 첫 통과 + wide브라우저 1건 대기시간 교정 후 재실행 통과(13.36초)**, 총46건을 검증했다. 기본 Playwright expect5초가 다른 시험/이미지 빌드와 겹쳐 조회완료 전에 끝난 경우를 기존브라우저와 같은30초로 조정했다. 실제 값·DOM·요청크기 검증은 유지했다. 신규 시험 때문에 기존 공유/분석위젯/모델·취소/복원 검증을 생략하지 않았다.
+
+
+최신 runtime image `sha256:32624ade80f8c61065c5ee59e6421452b433d26e14e1ebf1770ddab08313a6c2` build 및 non-root/read-only API·worker·dispatcher smoke 통과. 기존 차트·서명 모델·240행 재추론에 추가하여 **1,001열CSV수집→전체schema1,001/preview100→마지막열c1000=1000 조회**를 실제 컨테이너에서 검증했다. 테스트 컨테이너·disposable 인프라는 종료했다. 고정 열상한 제거와 모든 표의2D가상화 후속 요청은 이 범위에서 완료했다.

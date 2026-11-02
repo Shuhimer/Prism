@@ -49,13 +49,19 @@ def main(image):
             assert client.get('/api/models/'+run['model_id']).status_code==200
             predicted=wait(client.post('/api/models/'+run['model_id']+'/predict',json={'dataset_id':dataset}))['dataset_id']
             assert client.get('/api/datasets/'+predicted).json()['rows']==240
+            wide_csv=(','.join(f'c{i}' for i in range(1001))+'\n'+','.join(str(i) for i in range(1001))+'\n').encode()
+            wide_id=wait(client.post('/api/datasets',files={'file':('wide.csv',wide_csv)}))['dataset_id']
+            wide=client.get('/api/datasets/'+wide_id).json()
+            assert len(wide['columns'])==1001 and len(wide['preview'][0])==100
+            window=wait(client.post('/api/datasets/'+wide_id+'/query',json={'columns':['c1000'],'limit':1}))['value']
+            assert window['rows']==[{'c1000':1000}]
             assert client.get('/').status_code==200
         docker('exec','prism-image-worker','python','-c',"from app.cluster.queue import marker; assert marker().exists()")
         docker('exec','prism-image-api','python','-m','pip','check')
         identifier=docker('image','inspect','--format','{{.Id}}',image)
-        result={'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240,'signed_model_and_inference_rows':240}
+        result={'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240,'signed_model_and_inference_rows':240,'wide_ingest_columns':1001}
         (STATE/'image-smoke.json').write_text(json.dumps(result,indent=2)+'\n')
-        print('Image smoke passed: non-root read-only API / worker / dispatcher, PostgreSQL, RabbitMQ, S3, async chart, signed model and inference.')
+        print('Image smoke passed: non-root read-only API / worker / dispatcher, PostgreSQL, RabbitMQ, S3, async chart, signed model, inference and 1001-column ingest.')
     finally:
         for name in names:
             try:

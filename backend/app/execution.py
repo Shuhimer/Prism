@@ -42,11 +42,14 @@ def query(identifier,spec):
         from . import polars_engine as p
         from .relational import describe
         if not p.unsafe_reason(identifier):
-            from fastapi import HTTPException
-            columns=describe(identifier);selected=spec.columns or list(columns)
-            if len(set(selected))!=len(selected) or any(col not in columns for col in selected): raise HTTPException(422,'조회할 열을 확인해 주세요.')
-            frame=p.apply_filters(p.source(identifier),spec.filters,columns).select(selected).slice(spec.offset,spec.limit+1)
-            data=p.rows(frame)
-            return {'columns':selected,'rows':data[:spec.limit],'returned_rows':min(len(data),spec.limit),'has_more':len(data)>spec.limit,'limit':spec.limit,'offset':spec.offset,'engine':'polars'}
+            columns=describe(identifier)
+            selected,limit,window=engine.query_window(columns,spec)
+            kind=storage.definition(identifier)['kind']
+            row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
+            frame=p.apply_filters(p.source(identifier),spec.filters,columns)
+            total_rows=storage.get(identifier)['rows'] if not spec.filters else int(p.collect(frame.select(p.pl.len())).item())
+            if kind!='file': frame=frame.sort(list(columns),nulls_last=True,maintain_order=True)
+            data=p.rows(frame.select(selected).slice(spec.offset,limit+1)) if selected else []
+            return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
     from .relational import table_query
     return {**table_query(identifier,spec),'engine':'duckdb'}

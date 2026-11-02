@@ -215,13 +215,15 @@ def snapshot(identifier, prefix):
     column='__prism_row_id'
     names={c['name'] for c in profile['columns']}
     while column in names: column='_'+column
-    if len(names)>=256: raise HTTPException(422, '행 ID와 예측 결과를 추가하려면 입력 열 수를 줄여 주세요.')
     folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)
     path=folder/(uuid4().hex+'.parquet')
     try:
         with e.session() as conn:
             conn.execute('SET threads=1');conn.execute('SET preserve_insertion_order=true')
-            conn.execute(f'COPY (SELECT row_number() OVER ()::BIGINT AS {e.ident(column)},* FROM ({e.source(identifier)})) TO {e.literal(path)} (FORMAT PARQUET,COMPRESSION ZSTD)')
+            batch_rows=max(1,min(8192,262144//(len(names)+1)))
+            reader=conn.execute(f'SELECT row_number() OVER ()::BIGINT AS {e.ident(column)},* FROM ({e.source(identifier)})').fetch_record_batch(rows_per_batch=batch_rows)
+            with pq.ParquetWriter(path,reader.schema,compression='zstd') as writer:
+                for batch in reader: writer.write_batch(batch,row_group_size=batch_rows)
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -230,7 +232,11 @@ def snapshot(identifier, prefix):
 
 def batches(path,columns=None):
     file=pq.ParquetFile(path)
-    yield from file.iter_batches(batch_size=8192,columns=columns)
+    width=len(columns) if columns else len(file.schema_arrow)
+    # Wide output snapshots use smaller batches, while model feature-only passes
+    # preserve the existing 8,192-row incremental-learning semantics.
+    size=min(8192,max(1,262144//max(1,width)))
+    yield from file.iter_batches(batch_size=size,columns=columns)
 
 
 def numeric_batch(batch,features):
@@ -369,7 +375,6 @@ def infer(artifact,data):
 def write_output(path,artifact,row_id,dbscan_labels=None):
     output=path.with_name(uuid4().hex+'.parquet');writer=None;ordinal=0
     source_names=pq.ParquetFile(path).schema_arrow.names
-    if len(source_names)+4>256: raise HTTPException(422,'예측 결과를 추가할 열 공간이 부족합니다.')
     def safe_name(name):
         candidate='analysis_'+name
         while candidate in source_names: candidate='_'+candidate

@@ -49,7 +49,11 @@ def test_large_upload():
 def test_dimensions_and_preview_limit():
     assert upload(b"value\n" + b"1\n" * 50_001).status_code == 422
     wide = (",".join(f"c{i}" for i in range(101)) + "\n" + ",".join("1" for _ in range(101))).encode()
-    assert upload(wide).status_code == 422
+    wide_response = upload(wide)
+    assert wide_response.status_code == 200
+    assert len(wide_response.json()["columns"]) == 101
+    assert len(wide_response.json()["preview"][0]) == 100
+    assert wide_response.json()["preview_truncated_columns"] is True
     response = upload(b"value\n" + b"1\n" * 101)
     assert response.json()["rows"] == 101
     assert len(response.json()["preview"]) == 100

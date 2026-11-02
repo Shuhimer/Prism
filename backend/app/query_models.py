@@ -50,10 +50,12 @@ class PivotSpec(BaseModel):
 
 
 class TableQuery(BaseModel):
-    columns: list[str] = Field(default_factory=list, max_length=256)
+    columns: list[str] = Field(default_factory=list)
+    column_offset: int = Field(default=0, ge=0)
+    column_limit: int = Field(default=100, ge=1, le=1000)
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
     limit: int = Field(default=100, ge=1, le=1000)
-    offset: int = Field(default=0, ge=0, le=1_000_000)
+    offset: int = Field(default=0, ge=0)
 
 
 class ImportSpec(BaseModel):
