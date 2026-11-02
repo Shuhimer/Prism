@@ -1,0 +1,71 @@
+{{- $root := . -}}
+{{- $components := dict "api" .Values.api "dispatcher" .Values.dispatcher "worker-interactive" .Values.workers.interactive "worker-batch" .Values.workers.batch -}}
+{{- range $role, $settings := $components }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "prism.name" $root }}-{{ $role }}
+  labels: {app.kubernetes.io/instance: {{ $root.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+spec:
+  {{- if not (or (and (eq $role "api") $root.Values.api.hpa.enabled) (and (hasPrefix "worker" $role) $root.Values.keda.enabled)) }}
+  replicas: {{ $settings.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $root.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ $root.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+      annotations:
+        checksum/config: {{ include (print $root.Template.BasePath "/config.yaml") $root | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "prism.sa" $root }}
+      automountServiceAccountToken: false
+      imagePullSecrets: {{ toYaml $root.Values.imagePullSecrets | nindent 8 }}
+      terminationGracePeriodSeconds: {{ if hasPrefix "worker" $role }}{{ add $root.Values.runtime.taskTimeLimit 60 }}{{ else }}60{{ end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: scratch
+          image: {{ include "prism.image" $root }}
+          command: [python, -c, "import os; os.makedirs('/scratch/tmp', exist_ok=True)"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: scratch, mountPath: /scratch}]
+      containers:
+        - name: {{ $role }}
+          image: {{ include "prism.image" $root }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          {{- if eq $role "api" }}
+          command: [python, -m, uvicorn, app.main:app, --host, '0.0.0.0', --port, '8000', --proxy-headers, --forwarded-allow-ips, '']
+          ports: [{name: http, containerPort: 8000}]
+          startupProbe: {httpGet: {path: /api/health, port: http}, failureThreshold: 30, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /api/ready, port: http}, periodSeconds: 10, timeoutSeconds: 10}
+          livenessProbe: {httpGet: {path: /api/health, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+          {{- else if eq $role "dispatcher" }}
+          command: [python, -m, app.cluster.dispatcher]
+          {{- else }}
+          command: [celery, -A, app.cluster.queue:app, worker, --loglevel=INFO, --concurrency=1, --queues, {{ $settings.queue | quote }}, --hostname, '{{ $role }}@%h']
+          startupProbe:
+            exec:
+              command: [python, -c, "import os,pathlib,sys; sys.exit(not (pathlib.Path(os.environ['DATA_VIZ_DATA_DIR'])/'.worker-ready').exists())"]
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [python, -c, "import os,pathlib,sys; sys.exit(not (pathlib.Path(os.environ['DATA_VIZ_DATA_DIR'])/'.worker-ready').exists())"]
+            periodSeconds: 10
+          {{- end }}
+          envFrom:
+            - configMapRef: {name: {{ include "prism.name" $root }}}
+            - secretRef: {name: {{ $root.Values.runtime.existingSecret }}}
+          env:
+            - {name: DATA_VIZ_MODE, value: cluster}
+          resources: {{ toYaml $settings.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: scratch, mountPath: /scratch}]
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: {{ default "1Gi" $settings.scratchSize }}
+{{- end }}

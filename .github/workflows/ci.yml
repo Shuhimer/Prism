@@ -48,3 +48,37 @@ jobs:
       - run: npm ci
       - name: Type check and build
         run: npm run build
+
+  cluster:
+    runs-on: ubuntu-latest
+    env:
+      POLARS_MAX_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r backend/requirements-dev.lock
+          .venv/bin/python -m pip install --no-deps -e ./backend
+      - name: Start disposable PostgreSQL, RabbitMQ and S3
+        run: .venv/bin/python tools/cluster_infra.py up
+      - name: Test two APIs, two workers and dispatcher failover
+        run: PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
+      - name: Build runtime image
+        run: docker build -t prism:ci .
+      - name: Smoke test built containers as non-root
+        run: .venv/bin/python tools/image_smoke.py --image prism:ci
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.17.3
+      - name: Validate deployment chart
+        run: |
+          helm lint deploy/helm/prism
+          helm template check deploy/helm/prism --set keda.enabled=true --set ingress.enabled=true > /tmp/prism.yaml
+      - name: Remove disposable services
+        if: always()
+        run: .venv/bin/python tools/cluster_infra.py down

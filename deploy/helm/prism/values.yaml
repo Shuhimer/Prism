@@ -1,0 +1,72 @@
+image:
+  repository: ghcr.io/shuhimer/data-viz-service
+  tag: '0.4.0'
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+runtime:
+  existingSecret: prism-runtime
+  publicOrigin: https://prism.example.com
+  jwtIssuer: https://identity.example.com
+  jwtAudience: prism
+  jwksUrl: https://identity.example.com/.well-known/jwks.json
+  workspaceClaim: workspace
+  s3Bucket: prism
+  s3Endpoint: ''
+  s3PublicEndpoint: ''
+  s3AddressingStyle: auto
+  awsRegion: us-east-1
+  maxWorkspaceJobs: 20
+  maxUploadBytes: '5368709120'
+  cacheBytes: '8589934592'
+  jobLeaseSeconds: 90
+  taskTimeLimit: 3600
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+api:
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 1Gi}
+    limits: {cpu: '2', memory: 2Gi, ephemeral-storage: 8Gi}
+  scratchSize: 8Gi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPU: 70
+workers:
+  interactive:
+    replicas: 2
+    queue: prism.interactive
+    resources:
+      requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
+      limits: {cpu: '2', memory: 4Gi, ephemeral-storage: 24Gi}
+    scratchSize: 24Gi
+    maxReplicas: 12
+    queueLength: 2
+  batch:
+    replicas: 2
+    queue: prism.batch
+    resources:
+      requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
+      limits: {cpu: '2', memory: 4Gi, ephemeral-storage: 24Gi}
+    scratchSize: 24Gi
+    maxReplicas: 12
+    queueLength: 1
+keda:
+  enabled: false
+  # Install KEDA separately. AMQP monitoring uses PRISM_BROKER_URL from the runtime Secret.
+  pollingInterval: 15
+  cooldownPeriod: 300
+dispatcher:
+  replicas: 2
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: '1', memory: 512Mi}
+ingress:
+  enabled: false
+  className: nginx
+  host: prism.example.com
+  annotations: {}
+  tls: []

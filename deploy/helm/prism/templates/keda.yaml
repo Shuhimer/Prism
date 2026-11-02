@@ -1,0 +1,24 @@
+{{- if .Values.keda.enabled }}
+{{- $root := . }}
+{{- range $role,$settings := .Values.workers }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "prism.name" $root }}-worker-{{ $role }}
+spec:
+  scaleTargetRef: {name: {{ include "prism.name" $root }}-worker-{{ $role }}}
+  minReplicaCount: {{ $settings.replicas }}
+  maxReplicaCount: {{ $settings.maxReplicas }}
+  pollingInterval: {{ $root.Values.keda.pollingInterval }}
+  cooldownPeriod: {{ $root.Values.keda.cooldownPeriod }}
+  triggers:
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        hostFromEnv: PRISM_BROKER_URL
+        queueName: {{ $settings.queue }}
+        mode: QueueLength
+        value: {{ $settings.queueLength | quote }}
+{{- end }}
+{{- end }}

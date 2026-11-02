@@ -1,0 +1,6 @@
+apiVersion: v2
+name: prism
+description: Stateless analytics API, Celery workers and transactional outbox dispatcher
+version: 0.4.0
+appVersion: '0.4.0'
+type: application

@@ -125,6 +125,9 @@ def source(identifier: str, seen=None) -> str:
     definition = storage.definition(identifier)
     kind = definition['kind']
     if kind == 'file':
+        if 'object' in definition:
+            from .cluster.blobs import local
+            return f'SELECT * FROM read_parquet({literal(local(definition["object"]))})'
         if 'external_files' in definition:
             from .imports import checked_paths
             files=checked_paths(definition)

@@ -28,6 +28,8 @@ def use_catalog(path):
 
 
 def connect():
+    from .cluster.context import enabled
+    if enabled(): raise RuntimeError("SQLite metadata is disabled in cluster mode")
     path = catalog_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=30)
@@ -43,6 +45,10 @@ def connect():
 
 
 def definition(identifier):
+    from .cluster.context import enabled
+    if enabled():
+        from .cluster.repository import dataset_row
+        return dataset_row(identifier)["definition"]
     with connect() as connection:
         row = connection.execute('SELECT definition, content FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404, '데이터셋이 없습니다.')
@@ -95,6 +101,27 @@ def profile_source(sql):
 
 
 def register(name, definition, identifier=None):
+    from .cluster.context import enabled,attempt
+    if enabled():
+        from .cluster import repository,blobs
+        job=attempt()
+        if not job: raise RuntimeError('Cluster datasets must be created by workers')
+        identifier=job.result_id
+        definition=dict(definition)
+        if definition['kind']=='file' and 'path' in definition:
+            path=catalog_path().parent/definition.pop('path')
+            try: definition['object']=blobs.put(path)
+            finally: path.unlink(missing_ok=True)
+        repository.dataset_pending(identifier,name,definition)
+        try:
+            from . import execution
+            data=execution.profile(identifier)
+            if data['rows']==0: raise HTTPException(422,'데이터 행이 없습니다.')
+            repository.dataset_profile(identifier,data)
+            return {'id':identifier,'name':name,'kind':definition['kind'],**data}
+        except BaseException:
+            repository.dataset_discard(identifier)
+            raise
     identifier=identifier or uuid4().hex
     created=datetime.now(timezone.utc).isoformat()
     with connect() as connection:
@@ -125,6 +152,11 @@ def save(name, frame):
 
 
 def get(identifier):
+    from .cluster.context import enabled
+    if enabled():
+        from .cluster.repository import dataset_row
+        row=dataset_row(identifier)
+        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {})}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
@@ -139,6 +171,10 @@ def get(identifier):
 
 
 def list_datasets():
+    from .cluster.context import enabled
+    if enabled():
+        from .cluster.repository import datasets
+        return datasets()
     with connect() as connection:
         rows=connection.execute('SELECT id,name,created_at,rows,columns,definition FROM datasets WHERE profile_json IS NOT NULL OR definition IS NULL ORDER BY created_at DESC').fetchall()
     return [{'id':r[0],'name':r[1],'created_at':r[2],'rows':r[3],'column_count':r[4],'kind':json.loads(r[5])['kind'] if r[5] else 'file'} for r in rows]

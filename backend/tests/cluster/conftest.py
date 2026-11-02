@@ -1,0 +1,81 @@
+"""Opt-in real infrastructure tests; no mocks replace PostgreSQL, RabbitMQ or S3."""
+import importlib.util
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+import pytest
+
+ROOT=Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture(scope='session')
+def cluster(tmp_path_factory):
+    if os.environ.get('PRISM_RUN_CLUSTER_TESTS')!='1': pytest.skip('Set PRISM_RUN_CLUSTER_TESTS=1 and start tools/cluster_infra.py up')
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    import jwt,httpx
+    directory=tmp_path_factory.mktemp('cluster')
+    config=json.loads((ROOT/'.cluster-local/env.json').read_text())
+    key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    public=directory/'public.pem';public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+    config['PRISM_JWT_PUBLIC_KEY_FILE']=str(public)
+    if (ROOT/'frontend/dist').exists(): config['PRISM_STATIC_DIR']=str(ROOT/'frontend/dist')
+    previous={k:os.environ.get(k) for k in config}
+    os.environ.update(config)
+    from app.cluster import db,blobs
+    for _ in range(120):
+        try:
+            db.migrate()
+            try: blobs.client().head_bucket(Bucket=blobs.bucket())
+            except Exception: blobs.client().create_bucket(Bucket=blobs.bucket())
+            break
+        except Exception:
+            time.sleep(.5)
+    else: raise RuntimeError('Local cluster dependencies did not become ready')
+    processes=[];logs=[]
+    def spawn(name,args,extra=None):
+        log=(directory/(name+'.log')).open('wb');logs.append(log)
+        scratch=directory/name;scratch.mkdir(exist_ok=True)
+        env={**os.environ,'DATA_VIZ_DATA_DIR':str(scratch),**(extra or {})}
+        process=subprocess.Popen([sys.executable,*args],cwd=ROOT/'backend',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+        processes.append(process);return process
+    def kill(process):
+        if process.poll() is None:
+            os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=10)
+    def worker(name,delay='0',queues='prism.interactive,prism.batch'):
+        return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
+    api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'])
+    api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'])
+    workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
+    dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'])
+    dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'])
+    def token(workspace,subject='user'):
+        return jwt.encode({'sub':subject,'workspace':workspace,'iss':config['PRISM_JWT_ISSUER'],'aud':config['PRISM_JWT_AUDIENCE'],'exp':int(time.time())+600},key,algorithm='RS256')
+    def client(workspace,port=18080): return httpx.Client(base_url=f'http://127.0.0.1:{port}',headers={'Authorization':'Bearer '+token(workspace)},timeout=20,trust_env=False)
+    for port in (18080,18081):
+        for _ in range(120):
+            try:
+                if httpx.get(f'http://127.0.0.1:{port}/api/ready',trust_env=False).status_code==200: break
+            except httpx.HTTPError: pass
+            time.sleep(.25)
+        else: raise RuntimeError('API startup failed: inspect '+str(directory))
+    spec=importlib.util.spec_from_file_location('infra',ROOT/'tools/cluster_infra.py');infra=importlib.util.module_from_spec(spec);spec.loader.exec_module(infra)
+    harness={'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra}
+    try: yield harness
+    finally:
+        for process in processes:
+            if process.poll() is None: os.killpg(process.pid,signal.SIGTERM)
+        deadline=time.monotonic()+10
+        for process in processes:
+            try: process.wait(timeout=max(.1,deadline-time.monotonic()))
+            except subprocess.TimeoutExpired: kill(process)
+        for log in logs: log.close()
+        db.pool().close();db.pool.cache_clear();blobs.client.cache_clear()
+        for k,v in previous.items():
+            if v is None: os.environ.pop(k,None)
+            else: os.environ[k]=v

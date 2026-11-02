@@ -103,7 +103,8 @@ def excel_to_parquet(source, destination):
 
 
 def ingest(name, path, remove=False):
-    if not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
+    from .cluster.context import enabled
+    if not enabled() and not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
         return register_snapshot(name,path)
     identifier=uuid4().hex
     folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)

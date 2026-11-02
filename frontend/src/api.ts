@@ -9,7 +9,14 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
     } catch { /* Keep a readable message for non-JSON proxy errors. */ }
     throw new Error(message);
   }
-  return response.json();
+  const value = await response.json();
+  const expectsJob = url.includes('background=true') || url.split('?')[0] === '/imports';
+  if (response.status === 202 && !expectsJob) {
+    const job = await waitJob(value as Job, undefined, init?.signal || undefined);
+    if (job.result?.dataset_id) return api<T>(`/datasets/${job.result.dataset_id}`, { signal: init?.signal });
+    return (job.result?.value ?? job.result?.analysis ?? job.result) as T;
+  }
+  return value;
 }
 export function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -46,4 +53,21 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
   }
   if (job.status === 'failed') throw new Error(job.error || '서버 작업을 완료하지 못했습니다.');
   return job;
+}
+
+
+export async function exportDataset(id: string, format: string, shared = false) {
+  if (!shared) {
+    const a = document.createElement('a'); a.href = `/api/datasets/${id}/export?format=${format}`; a.download = ''; a.click();
+    return;
+  }
+  const response = await fetch(`/api/datasets/${id}/export?format=${format}`);
+  if (!response.ok) throw new Error('데이터 내보내기를 시작하지 못했습니다.');
+  if (response.status === 202) {
+    const job = await waitJob(await response.json());
+    if (!job.result?.download_url) throw new Error('내보내기 파일이 없습니다.');
+    const a = document.createElement('a'); a.href = job.result.download_url; a.click();
+  } else {
+    throw new Error('내보내기 작업 응답을 확인해 주세요.');
+  }
 }

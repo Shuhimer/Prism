@@ -1,0 +1,74 @@
+"""RabbitMQ quorum queues. PostgreSQL, rather than Celery's result backend, owns state."""
+import os
+from celery import Celery
+from kombu import Queue,Exchange
+
+if os.environ.get('DATA_VIZ_MODE')=='cluster' and not os.environ.get('PRISM_BROKER_URL'): raise RuntimeError('PRISM_BROKER_URL is required in cluster mode')
+
+app=Celery('prism',broker=os.environ.get('PRISM_BROKER_URL','amqp://guest:guest@localhost:5672//'))
+app.conf.update(task_serializer='json',accept_content=['json'],result_serializer='json',task_ignore_result=True,
+    task_acks_late=True,task_reject_on_worker_lost=True,worker_prefetch_multiplier=1,
+    worker_cancel_long_running_tasks_on_connection_loss=True,broker_connection_retry_on_startup=True,
+    broker_connection_timeout=5,broker_transport_options={'confirm_publish':True,'connect_timeout':5,'read_timeout':10,'write_timeout':10},task_publish_retry=False,
+    task_queues=tuple(Queue(name,exchange=Exchange(name,type='direct',durable=True),routing_key=name,durable=True,queue_arguments={'x-queue-type':'quorum'}) for name in ('prism.interactive','prism.batch')),
+    task_default_queue='prism.batch',worker_detect_quorum_queues=True,
+    task_time_limit=int(os.environ.get('PRISM_TASK_TIME_LIMIT','3600')),worker_max_tasks_per_child=20)
+
+
+@app.task(name='prism.execute',acks_late=True,reject_on_worker_lost=True)
+def execute(identifier):
+    import logging
+    import threading
+    from uuid import uuid5,NAMESPACE_URL
+    from fastapi import HTTPException
+    from . import repository,operations,blobs
+    from .. import storage
+    from pathlib import Path
+    import shutil
+    from .context import scope,Attempt
+    row=repository.claim(identifier)
+    if not row: return
+    stop=threading.Event()
+    def renew():
+        interval=max(1,int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))//3)
+        while not stop.wait(interval):
+            try:
+                if not repository.heartbeat(identifier,row['attempt']): return
+            except Exception: logging.getLogger(__name__).warning('Job heartbeat unavailable')
+    thread=threading.Thread(target=renew,daemon=True);thread.start()
+    with scope(row['actor'],row['workspace'],Attempt(identifier,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+identifier).hex)):
+        working=Path(os.environ['DATA_VIZ_DATA_DIR'])/'work'/identifier/str(row['attempt'])
+        try:
+            with storage.use_catalog(working/'workspace.sqlite3'),blobs.cache_scope(): result=operations.execute(row['kind'],row['payload'])
+            repository.finish(identifier,row['attempt'],result=result)
+        except repository.LostLease: logging.getLogger(__name__).warning('Discarded stale job attempt')
+        except Exception as exc:
+            try:
+                message=str(exc.detail) if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 서버 로그와 자원을 확인해 주세요.'
+                repository.finish(identifier,row['attempt'],error=message,retry=not isinstance(exc,HTTPException) or exc.status_code>=500)
+            except repository.LostLease: pass
+            logging.getLogger(__name__).exception('Job attempt failed')
+        finally:
+            stop.set();thread.join(timeout=5)
+            shutil.rmtree(working,ignore_errors=True)
+
+
+# A worker deployment becomes ready only after Celery has connected and started consumers.
+from celery import signals
+from pathlib import Path
+
+
+def marker(): return Path(os.environ.get('DATA_VIZ_DATA_DIR','/scratch/data'))/'.worker-ready'
+
+
+@signals.worker_init.connect
+def starting(**_): marker().unlink(missing_ok=True)
+
+
+@signals.worker_ready.connect
+def ready(**_):
+    path=marker();path.parent.mkdir(parents=True,exist_ok=True);path.write_text('ready')
+
+
+@signals.worker_shutting_down.connect
+def stopping(**_): marker().unlink(missing_ok=True)

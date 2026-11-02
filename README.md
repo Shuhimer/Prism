@@ -1,10 +1,14 @@
 # Prism · 데이터 분석 워크스페이스
 
-React·TypeScript·ECharts 프런트엔드와 Python 백엔드로 구성한 개인 로컬 분석 서비스입니다. **Parquet의 기본 조회·필터·집계는 Polars LazyFrame의 streaming 엔진**을 사용합니다. 디스크 spill이 필요한 관계 검증·고카디널리티 처리와 일부 통계/학습 배치는 DuckDB가 보조합니다.
+React·TypeScript·ECharts 프런트엔드와 FastAPI 백엔드로 구성한 데이터 분석 서비스입니다. 로컬 개발 모드와 다중 사용자 cluster 모드를 제공합니다. **Parquet의 기본 조회·필터·집계는 Polars LazyFrame의 streaming 엔진**을 사용합니다. 디스크 spill이 필요한 관계 검증·고카디널리티 처리와 일부 통계/학습 배치는 DuckDB가 보조합니다.
 
 멀티 데이터셋 Join → 필터 기반 가상 Pivot → 16종 차트 → 연동 대시보드 → 통계·마이닝 → 스트리밍 내보내기를 제공합니다. 원본 전체를 브라우저나 pandas DataFrame으로 보내지 않습니다.
 
-## 시작
+## Kubernetes·다중 사용자
+
+**Celery + RabbitMQ / PostgreSQL / S3** 기반으로 API·대화형 worker·배치 worker·outbox dispatcher를 분리했습니다. JWT workspace 격리, 서버 대시보드 저장과 revision 충돌 검사, lease·fencing 기반 장애 복구를 제공합니다. API HPA와 선택적 worker KEDA 설정을 담은 Helm chart는 `deploy/helm/prism`에 있습니다. [구성·배포·테스트 안내](docs/cluster.md)를 참고하세요.
+
+## 로컬 개발 시작
 
 Python 3.12와 Node.js 22 이상을 사용합니다. 프로젝트 루트에서 설치하고, 두 터미널에서 API와 웹을 각각 실행합니다.
 
@@ -49,7 +53,7 @@ Vite가 `/api`를 FastAPI로 전달합니다. `npm run preview`에는 API 프록
 
 업로드는 1 MiB씩 디스크에 기록하고 백그라운드 작업으로 처리합니다. 브라우저에는 스키마, 프로필, 처음 100행만 전달합니다. `POST /query`도 요청당 최대 1,000행입니다. pandas는 작은 데모 생성과 명시적으로 제한된 모델 학습 경로에서만 사용합니다.
 
-SQLite는 데이터 원본 BLOB 저장소가 아니라 **메타데이터·정의·작업 상태 저장소**입니다. 업로드 데이터는 `backend/.local/files/`의 Parquet로 보관합니다. 기존 BLOB 카탈로그는 원래 데이터셋 ID를 유지하며 파일 저장으로 자동 마이그레이션합니다.
+local 모드의 SQLite는 데이터 원본 BLOB 저장소가 아니라 **메타데이터·정의·작업 상태 저장소**입니다. 업로드 데이터는 `backend/.local/files/`의 Parquet로 보관합니다. 기존 BLOB 카탈로그는 원래 데이터셋 ID를 유지하며 파일 저장으로 자동 마이그레이션합니다.
 
 ### 서버의 대용량 Parquet 가져오기
 
@@ -97,7 +101,7 @@ Join은 결과 행 전체를 저장하지 않는 선언형 데이터셋입니다
 
 데이터 필터와 집계는 백엔드에서 전체 데이터에 적용합니다. 시각화 결과는 일반 차트 200개 조합, radar 20개, scatter/bubble 최대 5,000개 결정적 표본, box 최대 60그룹·그룹별 이상치 50개로 제한합니다. 100,000행 초과 box는 전체 행을 사용한 t-digest **근사 분위수**임을 표시합니다. 원형 계열에는 음수 집계를 허용하지 않습니다.
 
-대시보드는 여러 개 생성할 수 있고 차트 순서·너비·이름·설정을 편집할 수 있습니다. 대시보드 정의는 브라우저 localStorage, 데이터와 관계 정의는 백엔드에 저장합니다.
+대시보드는 여러 개 생성할 수 있고 차트 순서·너비·이름·설정을 편집할 수 있습니다. local 모드는 대시보드 정의를 브라우저 localStorage에, cluster 모드는 PostgreSQL에 저장합니다. 데이터와 관계 정의는 백엔드에 저장합니다.
 
 **차트 연동 ON**에서 항목 클릭은 같은 데이터셋 ID의 다른 차트를 다시 필터링합니다. Scatter/bubble의 범위 선택은 X/Y 범위에 해당하는 전체 원본 행을 사용하며, 화면에 그린 표본으로 계산하지 않습니다. Histogram은 실제 구간 경계를 사용합니다. 같은 항목 재클릭, 조건 칩 ×, 전체 초기화, 연동 OFF로 해제할 수 있습니다.
 
@@ -128,7 +132,7 @@ DBSCAN은 모델 특성상 전체/표본 입력 모두 최대 10,000개 유효 �
 
 Excel 한도를 넘는 데이터는 오류를 표시하고 CSV/Parquet 사용을 안내합니다. CSV/Excel의 업로드 문자열이 수식으로 실행되지 않도록 처리합니다. `backend/.local/exports/`의 전송용 파일은 정상 전송 완료 후 삭제합니다.
 
-업로드·서버 가져오기·Join·Pivot·분석에는 작업 API를 사용합니다. 상태는 queued/running/succeeded/failed이며 화면을 이동해도 백엔드 작업은 계속됩니다. **최근 서버 작업**에서 결과 데이터셋을 다시 열 수 있습니다. 로컬 큐는 동시 2개, 대기 포함 최대 8개이며 단일 API 프로세스를 기준으로 합니다. 작업 상태는 SQLite에 보관하지만 프로세스 재시작 후 계산을 재개하지는 않고 중단 상태로 표시합니다. 분산 작업 큐는 포함하지 않습니다.
+업로드·서버 가져오기·Join·Pivot·분석에는 작업 API를 사용합니다. 상태는 queued/running/succeeded/failed이며 화면을 이동해도 백엔드 작업은 계속됩니다. **최근 서버 작업**에서 결과 데이터셋을 다시 열 수 있습니다. 로컬 큐는 동시 2개, 대기 포함 최대 8개이며 단일 API 프로세스를 기준으로 합니다. 작업 상태는 SQLite에 보관하지만 프로세스 재시작 후 계산을 재개하지는 않고 중단 상태로 표시합니다. 이 단일 프로세스 큐는 local 모드에만 사용합니다. cluster 모드에서는 차트·query·export까지 Celery 작업으로 처리하고 PostgreSQL에 상태를 보관합니다.
 
 ## 엔진과 자원 설정
 
@@ -177,4 +181,4 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 - `GET /api/jobs`, `GET /api/jobs/{id}`: 최근 작업 및 결과.
 - 기존 health/dataset/chart/analysis/export API도 제공합니다. `POST /api/analyze`만 초기 예제 호환을 위해 5MiB·50,000행 제한을 유지합니다.
 
-현재는 인증·다중 사용자 권한·서버 간 대시보드 동기화가 없는 개인 로컬 서비스입니다. 공개 배포하지 않았습니다.
+local 모드는 개인 개발용이며 인증 없이 동작합니다. 다중 사용자 배포에는 cluster 모드와 OIDC 인증 프록시를 사용하세요. 실제 운영 Kubernetes에는 아직 배포하지 않았습니다.

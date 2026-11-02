@@ -1,0 +1,168 @@
+"""Durable jobs with outbox, leases, fencing, tenant quotas and optimistic boards."""
+import hashlib
+import json
+import os
+from uuid import uuid4,uuid5,NAMESPACE_URL
+from fastapi import HTTPException
+from psycopg.types.json import Jsonb
+from . import db
+from .context import identity,attempt
+
+INTERACTIVE={'chart','query'}
+KINDS={'upload','join','pivot','analysis','chart','query','export','demo','import'}
+
+
+class LostLease(Exception): pass
+
+
+def queue(kind): return 'prism.interactive' if kind in INTERACTIVE else 'prism.batch'
+
+
+def fingerprint(kind,payload):
+    logical=dict(payload)
+    if 'input_object' in logical: logical['input_object']={'sha256':logical['input_object'].get('sha256') or logical['input_object']['etag'],'size':logical['input_object']['size']}
+    return hashlib.sha256(json.dumps([kind,logical],sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
+def submit(kind,payload,key=None):
+    if kind not in KINDS: raise HTTPException(422,'지원하지 않는 작업입니다.')
+    if key is not None and (not key or len(key)>200): raise HTTPException(422,'Idempotency-Key를 확인해 주세요.')
+    who=identity();digest=fingerprint(kind,payload)
+    with db.connection() as conn:
+        conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(who.workspace,))
+        if key:
+            existing=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND idempotency_key=%s',(who.workspace,key)).fetchone()
+            if existing:
+                if existing['request_hash']!=digest: raise HTTPException(409,'같은 Idempotency-Key에 다른 요청을 사용할 수 없습니다.')
+                return public(existing)
+        count=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE workspace=%s AND status IN ('queued','running')",(who.workspace,)).fetchone()['n']
+        if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.')
+        identifier=uuid4().hex
+        row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
+        conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
+        return public(row)
+
+
+def public(row):
+    result=row['result']
+    if result and 'export' in result: result={'download_url':f'/api/jobs/{row["id"]}/download','filename':result['export']['filename']}
+    return {'id':row['id'],'kind':row['kind'],'status':row['status'],'attempt':row['attempt'],'created_at':row['created_at'].isoformat(),'updated_at':row['updated_at'].isoformat(),'result':result,'error':row['error']}
+
+
+def get(identifier,raw=False):
+    with db.connection() as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
+    if not row: raise HTTPException(404,'작업이 없습니다.')
+    return row if raw else public(row)
+
+
+def list_jobs():
+    with db.connection() as conn: rows=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s ORDER BY created_at DESC LIMIT 20',(identity().workspace,)).fetchall()
+    return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in rows]
+
+
+def claim(identifier):
+    lease=int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))
+    with db.connection() as conn:
+        return conn.execute("UPDATE prism_jobs SET status='running',attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s AND available_at<=now() AND attempt<max_attempts AND (status='queued' OR (status='running' AND lease_until<now())) RETURNING *",(lease,identifier)).fetchone()
+
+
+def heartbeat(identifier,fence):
+    with db.connection() as conn:
+        row=conn.execute("UPDATE prism_jobs SET lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s AND attempt=%s AND status='running' AND lease_until>now() RETURNING id",(int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90')),identifier,fence)).fetchone()
+        return row is not None
+
+
+def guard(conn):
+    current=attempt()
+    if not current: raise LostLease('Dataset writes require a leased worker job')
+    row=conn.execute("SELECT id FROM prism_jobs WHERE id=%s AND workspace=%s AND attempt=%s AND status='running' AND lease_until>now() FOR UPDATE",(current.job_id,identity().workspace,current.fence)).fetchone()
+    if not row: raise LostLease('The worker no longer owns this job')
+
+
+def finish(identifier,fence,result=None,error=None,retry=False):
+    current=attempt()
+    if not current or (current.job_id,current.fence)!=(identifier,fence): raise LostLease("Mismatched job attempt")
+    if result is not None and len(json.dumps(result,allow_nan=False).encode())>8*1024*1024: raise HTTPException(413,'작업 결과가 너무 큽니다. 파일 내보내기를 사용해 주세요.')
+    with db.connection() as conn:
+        guard(conn)
+        row=conn.execute('SELECT attempt,max_attempts,kind FROM prism_jobs WHERE id=%s',(identifier,)).fetchone()
+        if retry and row['attempt']<row['max_attempts']:
+            conn.execute("UPDATE prism_jobs SET status='queued',lease_until=NULL,available_at=now()+(%s*interval '1 second'),error=NULL,updated_at=now() WHERE id=%s",(min(60,2**row['attempt']),identifier))
+            conn.execute('INSERT INTO prism_outbox(job_id,queue,available_at) SELECT id,%s,available_at FROM prism_jobs WHERE id=%s',(queue(row['kind']),identifier))
+        else:
+            if error is None:
+                conn.execute('UPDATE prism_datasets SET published=TRUE WHERE workspace=%s AND origin_job=%s AND fence=%s AND profile IS NOT NULL',(identity().workspace,identifier,fence))
+            conn.execute('UPDATE prism_jobs SET status=%s,result=%s,error=%s,lease_until=NULL,updated_at=now() WHERE id=%s',('failed' if error else 'succeeded',Jsonb(result) if result is not None else None,error,identifier))
+
+
+def recover_expired():
+    with db.connection() as conn:
+        rows=conn.execute("SELECT id,kind,attempt,max_attempts FROM prism_jobs WHERE status='running' AND lease_until<now() FOR UPDATE SKIP LOCKED LIMIT 100").fetchall()
+        for row in rows:
+            failed=row['attempt']>=row['max_attempts']
+            conn.execute("UPDATE prism_jobs SET status=%s,error=%s,lease_until=NULL,available_at=now(),updated_at=now() WHERE id=%s",('failed' if failed else 'queued','워커 재시도 한도를 초과했습니다.' if failed else None,row['id']))
+            if not failed: conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(row['id'],queue(row['kind'])))
+        # Confirmed broker delivery can still be lost before claim (for example a DB
+        # outage inside a consumer). Re-publish old queued jobs; claim is idempotent.
+        waiting=conn.execute("SELECT j.id,j.kind FROM prism_jobs j WHERE j.status='queued' AND j.available_at<=now() AND j.updated_at<now()-interval '60 seconds' AND NOT EXISTS (SELECT 1 FROM prism_outbox o WHERE o.job_id=j.id AND o.delivered_at IS NULL) FOR UPDATE OF j SKIP LOCKED LIMIT 100").fetchall()
+        for job in waiting:
+            conn.execute('UPDATE prism_jobs SET updated_at=now() WHERE id=%s',(job['id'],))
+            conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(job['id'],queue(job['kind'])))
+        return len(rows)+len(waiting)
+
+
+def dataset_row(identifier):
+    current=attempt()
+    with db.connection() as conn:
+        row=conn.execute('SELECT * FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()
+    if not row: raise HTTPException(404,'데이터셋이 없습니다.')
+    return row
+
+
+def dataset_pending(identifier,name,definition):
+    with db.connection() as conn:
+        guard(conn);job=attempt();who=identity()
+        existing=conn.execute('SELECT origin_job FROM prism_datasets WHERE workspace=%s AND id=%s',(who.workspace,identifier)).fetchone()
+        if existing and existing['origin_job']!=job.job_id: raise HTTPException(409,'데이터셋 ID 충돌입니다.')
+        conn.execute('INSERT INTO prism_datasets(workspace,id,name,definition,actor,origin_job,fence) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(workspace,id) DO UPDATE SET name=excluded.name,definition=excluded.definition,profile=NULL,published=FALSE,fence=excluded.fence',(who.workspace,identifier,name,Jsonb(definition),who.subject,job.job_id,job.fence))
+
+
+def dataset_profile(identifier,profile):
+    with db.connection() as conn:
+        guard(conn)
+        conn.execute('UPDATE prism_datasets SET profile=%s WHERE workspace=%s AND id=%s AND origin_job=%s AND fence=%s',(Jsonb(profile),identity().workspace,identifier,attempt().job_id,attempt().fence))
+
+
+def dataset_discard(identifier):
+    with db.connection() as conn:
+        guard(conn)
+        conn.execute('DELETE FROM prism_datasets WHERE workspace=%s AND id=%s AND origin_job=%s AND fence=%s AND NOT published',(identity().workspace,identifier,attempt().job_id,attempt().fence))
+
+
+def datasets():
+    with db.connection() as conn: rows=conn.execute('SELECT id,name,created_at,definition,profile FROM prism_datasets WHERE workspace=%s AND published ORDER BY created_at DESC',(identity().workspace,)).fetchall()
+    return [{'id':row['id'],'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],'rows':row['profile']['rows'],'column_count':len(row['profile']['columns'])} for row in rows]
+
+
+def dashboards():
+    with db.connection() as conn: rows=conn.execute('SELECT id,name,widgets,revision FROM prism_dashboards WHERE workspace=%s ORDER BY updated_at',(identity().workspace,)).fetchall()
+    return rows
+
+
+def save_dashboard(identifier,name,widgets,revision=None):
+    # References are validated under the caller's workspace, including on another API pod.
+    for widget in widgets: dataset_row(widget['datasetId'])
+    with db.connection() as conn:
+        if revision is None:
+            row=conn.execute('INSERT INTO prism_dashboards(workspace,id,name,widgets,actor) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id,name,widgets,revision',(identity().workspace,identifier,name,Jsonb(widgets),identity().subject)).fetchone()
+        else:
+            row=conn.execute('UPDATE prism_dashboards SET name=%s,widgets=%s,revision=revision+1,actor=%s,updated_at=now() WHERE workspace=%s AND id=%s AND revision=%s RETURNING id,name,widgets,revision',(name,Jsonb(widgets),identity().subject,identity().workspace,identifier,revision)).fetchone()
+        if not row: raise HTTPException(409,'다른 사용자가 대시보드를 변경했습니다. 서버 버전을 확인해 주세요.')
+        return row
+
+
+def default_dashboard():
+    identifier=uuid5(NAMESPACE_URL,'prism-default:'+identity().workspace).hex
+    with db.connection() as conn:
+        conn.execute('INSERT INTO prism_dashboards(workspace,id,name,widgets,actor) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING',(identity().workspace,identifier,'나의 첫 번째 대시보드',Jsonb([]),identity().subject))
+    return dashboards()

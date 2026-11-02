@@ -70,6 +70,9 @@ def source(identifier,seen=None):
     if identifier in seen or len(seen)>=12: raise HTTPException(422,'순환 또는 과도하게 깊은 데이터 정의입니다.')
     seen.add(identifier);definition=storage.definition(identifier)
     if definition['kind']=='file':
+        if 'object' in definition:
+            from .cluster.blobs import local
+            return pl.scan_parquet(local(definition['object']))
         if 'external_files' in definition:
             from .imports import checked_paths
             return pl.scan_parquet(checked_paths(definition),hive_partitioning=definition.get('hive_partitioning',False))

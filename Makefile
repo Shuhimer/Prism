@@ -28,3 +28,13 @@ build:
 	cd frontend && npm run build
 
 check: test build
+
+.PHONY: cluster-up cluster-test cluster-down
+cluster-up:
+	$(VENV_PYTHON) tools/cluster_infra.py up
+
+cluster-test:
+	PRISM_RUN_CLUSTER_TESTS=1 $(VENV_PYTHON) -m pytest backend/tests/cluster -v
+
+cluster-down:
+	$(VENV_PYTHON) tools/cluster_infra.py down

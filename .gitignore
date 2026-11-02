@@ -12,3 +12,5 @@ data/uploads/
 backend/.local/
 
 data/inbox/
+.cluster-local/
+.tools/

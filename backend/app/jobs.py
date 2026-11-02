@@ -37,6 +37,10 @@ def submit(kind, function, *args):
 
 
 def get(identifier):
+    from .cluster.context import enabled
+    if enabled():
+        from .cluster.repository import get
+        return get(identifier)
     with storage.connect() as connection: row=connection.execute('SELECT id,kind,status,created_at,updated_at,result,error FROM jobs WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'작업이 없습니다.')
     result=dict(zip(['id','kind','status','created_at','updated_at','result','error'],row))
@@ -45,6 +49,10 @@ def get(identifier):
 
 
 def list_jobs():
+    from .cluster.context import enabled
+    if enabled():
+        from .cluster.repository import list_jobs
+        return list_jobs()
     with storage.connect() as connection:
         records=connection.execute('SELECT id,kind,status,created_at,updated_at,result,error FROM jobs ORDER BY created_at DESC LIMIT 20').fetchall()
     result=[]
@@ -57,6 +65,8 @@ def list_jobs():
 
 
 def recover_interrupted():
+    from .cluster.context import enabled
+    if enabled(): return
     # This local queue is designed for one API process. It does not pretend to
     # resume a native query after its process has exited.
     with storage.connect() as connection:

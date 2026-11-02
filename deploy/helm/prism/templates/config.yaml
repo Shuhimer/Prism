@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "prism.name" . }}
+data:
+  DATA_VIZ_MODE: cluster
+  DATA_VIZ_EXECUTION_ENGINE: polars
+  DATA_VIZ_DATA_DIR: /scratch/data
+  PRISM_STATIC_DIR: /app/frontend/dist
+  TMPDIR: /scratch/tmp
+  HOME: /scratch
+  POLARS_MAX_THREADS: '2'
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  PRISM_PUBLIC_ORIGIN: {{ .Values.runtime.publicOrigin | quote }}
+  PRISM_JWT_ISSUER: {{ .Values.runtime.jwtIssuer | quote }}
+  PRISM_JWT_AUDIENCE: {{ .Values.runtime.jwtAudience | quote }}
+  PRISM_JWKS_URL: {{ .Values.runtime.jwksUrl | quote }}
+  PRISM_JWT_WORKSPACE_CLAIM: {{ .Values.runtime.workspaceClaim | quote }}
+  PRISM_S3_BUCKET: {{ .Values.runtime.s3Bucket | quote }}
+  PRISM_S3_ENDPOINT: {{ .Values.runtime.s3Endpoint | quote }}
+  PRISM_S3_PUBLIC_ENDPOINT: {{ .Values.runtime.s3PublicEndpoint | quote }}
+  PRISM_S3_ADDRESSING_STYLE: {{ .Values.runtime.s3AddressingStyle | quote }}
+  AWS_DEFAULT_REGION: {{ .Values.runtime.awsRegion | quote }}
+  PRISM_WORKSPACE_MAX_JOBS: {{ .Values.runtime.maxWorkspaceJobs | quote }}
+  DATA_VIZ_MAX_UPLOAD_BYTES: {{ .Values.runtime.maxUploadBytes | quote }}
+  PRISM_CACHE_BYTES: {{ .Values.runtime.cacheBytes | quote }}
+  PRISM_JOB_LEASE_SECONDS: {{ .Values.runtime.jobLeaseSeconds | quote }}
+  PRISM_TASK_TIME_LIMIT: {{ .Values.runtime.taskTimeLimit | quote }}

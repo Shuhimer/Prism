@@ -1,0 +1,58 @@
+"""PostgreSQL metadata. Schema initialization is a separate deployment Job."""
+import os
+from contextlib import contextmanager
+from functools import lru_cache
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+
+@lru_cache(maxsize=4)
+def pool():
+    url=os.environ['PRISM_DATABASE_URL']
+    return ConnectionPool(url,min_size=0,max_size=int(os.environ.get('PRISM_DB_POOL_SIZE','4')),timeout=10,kwargs={'row_factory':dict_row,'connect_timeout':5,'application_name':'prism'},open=True)
+
+
+@contextmanager
+def connection():
+    with pool().connection() as conn:
+        with conn.transaction(): yield conn
+
+
+SCHEMA='''
+CREATE TABLE IF NOT EXISTS prism_schema(version INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS prism_jobs (
+ id TEXT PRIMARY KEY,workspace TEXT NOT NULL,actor TEXT NOT NULL,kind TEXT NOT NULL,payload JSONB NOT NULL,
+ request_hash TEXT NOT NULL,idempotency_key TEXT,status TEXT NOT NULL DEFAULT 'queued',attempt INTEGER NOT NULL DEFAULT 0,
+ max_attempts INTEGER NOT NULL DEFAULT 3,lease_until TIMESTAMPTZ,available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),result JSONB,error TEXT,
+ UNIQUE(workspace,idempotency_key),CHECK(status IN ('queued','running','succeeded','failed')));
+CREATE INDEX IF NOT EXISTS prism_jobs_workspace ON prism_jobs(workspace,created_at DESC);
+CREATE INDEX IF NOT EXISTS prism_jobs_leases ON prism_jobs(status,lease_until);
+CREATE TABLE IF NOT EXISTS prism_outbox (
+ id BIGSERIAL PRIMARY KEY,job_id TEXT NOT NULL REFERENCES prism_jobs(id),queue TEXT NOT NULL,
+ delivered_at TIMESTAMPTZ,available_at TIMESTAMPTZ NOT NULL DEFAULT now(),attempts INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS prism_outbox_pending ON prism_outbox(available_at) WHERE delivered_at IS NULL;
+CREATE TABLE IF NOT EXISTS prism_datasets (
+ workspace TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ definition JSONB NOT NULL,profile JSONB,published BOOLEAN NOT NULL DEFAULT FALSE,actor TEXT NOT NULL,
+ origin_job TEXT NOT NULL REFERENCES prism_jobs(id),fence INTEGER NOT NULL,PRIMARY KEY(workspace,id));
+CREATE INDEX IF NOT EXISTS prism_datasets_workspace ON prism_datasets(workspace,created_at DESC) WHERE published;
+CREATE TABLE IF NOT EXISTS prism_dashboards (
+ workspace TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,widgets JSONB NOT NULL DEFAULT '[]',revision INTEGER NOT NULL DEFAULT 1,
+ actor TEXT NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(workspace,id));
+INSERT INTO prism_schema VALUES (1) ON CONFLICT DO NOTHING;
+'''
+
+
+def migrate():
+    with connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(74213177)")
+        conn.execute(SCHEMA)
+
+
+def ready():
+    with connection() as conn: return conn.execute('SELECT version FROM prism_schema WHERE version=1').fetchone() is not None
+
+
+if __name__=='__main__':
+    migrate();print('PostgreSQL schema is ready.')

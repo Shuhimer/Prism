@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-bookworm-slim AS web
+WORKDIR /build
+COPY frontend/package*.json ./
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+WORKDIR /app
+COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
+RUN --mount=type=secret,id=build_ca,required=false \
+    if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
+    pip install --no-cache-dir -r requirements-runtime.lock
+COPY backend/app /app/app
+COPY --from=web /build/dist /app/frontend/dist
+RUN groupadd --gid 10001 prism && useradd --uid 10001 --gid 10001 --home-dir /scratch --shell /usr/sbin/nologin prism \
+    && chmod -R a+rX /app && mkdir -p /scratch/tmp && chown -R 10001:10001 /scratch
+ENV HOME=/scratch TMPDIR=/scratch/tmp DATA_VIZ_DATA_DIR=/scratch/data PRISM_STATIC_DIR=/app/frontend/dist
+USER 10001:10001
+EXPOSE 8000
+CMD ["python","-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
