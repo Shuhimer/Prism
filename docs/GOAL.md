@@ -61,3 +61,12 @@ R6 보존 범위는 미참조 현재 객체와 terminal delivered outbox다. 사
 
 
 최신 runtime image를 재빌드하고 실제 non-root/read-only API·worker·dispatcher 컨테이너를 실행했다. 공통 signing Secret으로 240행 demo→async chart→KMeans artifact 저장/조회→전체 240행 재추론을 통과했다. image: `sha256:284f17839673c87dc464ff2b3c3290753b6b8fc5576b82a5c3f5c6d06abba1c1`. `pip check`와 worker readiness marker도 확인했다. Helm KEDA/ingress 렌더링의 Kubernetes 기본 리소스 11개를 kubeconform으로 검증했고 KEDA CRD 2개는 schema 부재로 제외했다. smoke 컨테이너와 disposable 인프라는 종료했다.
+
+
+## 운영 준비 후속 (2026-11-02)
+
+사용자의 “계속 진행” 승인으로 저장소 완료 후 운영 준비를 진행했다. 최신 기준 커밋 `43a0e8a`의 실제 push CI [#41386248974](https://github.com/Shuhimer/data-viz-service/actions/runs/41386248974)가 completed/success임을 GitHub에서 확인했다. 과거 커밋의 실패는 현재 HEAD 실패로 취급하지 않는다.
+
+운영 계정·Secret bindings·Kubernetes context가 없어 공개 배포나 실제 운영 접속은 하지 않았다. [운영 준비 문서](production-readiness.md)에 필요한 입력과 수용 증거표를 구체화했다. production Helm values 예제와 read-only preflight를 추가했고, secret/connection string/SDK 예외 비노출·offline 무접속·TLS 실패·CORS·live read-only 경로의 **8개 테스트**를 통과했다. 현재 빈 운영설정에서 offline preflight는 예상대로 exit2(blocked)를 반환한다. production values의 Helm lint/template 통과, CI에도 해당 예제 검증을 추가했다.
+
+이 후속 변경은 애플리케이션/runtime image 코드를 바꾸지 않아 기존 이미지 smoke를 반복하지 않았다. 실제 live preflight·운영 수용표는 여전히 blocked이며 credentials/context가 제공되면 배포망에서 실행할 수 있다. 후속 변경의 원격 CI는 다음 push 결과로 별도 확인한다.

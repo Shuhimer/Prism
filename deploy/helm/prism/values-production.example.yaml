@@ -1,0 +1,54 @@
+# Example only: replace all example domains, image tag and infrastructure settings.
+# Never place credentials here. This file does not deploy external dependencies.
+image:
+  repository: ghcr.io/shuhimer/data-viz-service
+  tag: REPLACE_WITH_RELEASE_SHA
+  pullPolicy: IfNotPresent
+runtime:
+  existingSecret: prism-runtime
+  publicOrigin: https://analytics.example.com
+  jwtIssuer: https://identity.example.com
+  jwtAudience: prism-production
+  jwksUrl: https://identity.example.com/.well-known/jwks.json
+  workspaceClaim: workspace
+  s3Bucket: REPLACE_WITH_PRIVATE_VERSIONED_BUCKET
+  awsRegion: us-east-1
+  # Empty endpoints use AWS SDK region resolution. For compatible providers,
+  # configure HTTPS private endpoint and browser-accessible public endpoint.
+  s3Endpoint: ''
+  s3PublicEndpoint: ''
+  directUploadEnabled: false # enable only after bucket CORS/browser acceptance
+  jobLeaseSeconds: 90
+  interactiveTimeLimit: 120
+  taskTimeLimit: 3600
+  maxWorkspaceJobs: 20
+  maxGlobalJobs: 1000
+serviceAccount:
+  create: true
+  annotations: {} # configure your provider's workload identity; no static keys
+api:
+  replicas: 2
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+workers:
+  interactive:
+    replicas: 2
+  batch:
+    replicas: 2
+dispatcher:
+  replicas: 2
+keda:
+  enabled: false # install/validate CRDs and broker authentication before enabling
+ingress:
+  enabled: true
+  className: nginx
+  host: analytics.example.com
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: '5121m'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '130'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '130'
+  tls:
+    - secretName: prism-ingress-tls
+      hosts: [analytics.example.com]

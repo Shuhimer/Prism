@@ -80,6 +80,8 @@ jobs:
       - name: Validate deployment chart
         run: |
           helm lint deploy/helm/prism
+          helm lint deploy/helm/prism -f deploy/helm/prism/values-production.example.yaml
+          helm template production deploy/helm/prism -f deploy/helm/prism/values-production.example.yaml > /tmp/prism-production.yaml
           helm template check deploy/helm/prism --set keda.enabled=true --set ingress.enabled=true > /tmp/prism.yaml
       - name: Remove disposable services
         if: always()

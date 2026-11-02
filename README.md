@@ -217,3 +217,6 @@ npm run build
 cluster interactive 결과는 workspace·snapshot·계산 조건·공유 범위별 TTL 캐시(기본 60초)와 single-flight를 사용합니다. workspace별 interactive/batch 실행 한도는 각각 기본 1이며 round-robin dispatch로 한 workspace의 연속 점유를 줄입니다. 공유 실행은 다른 구독자 보호를 위해 개별 취소를 거절하며 interactive hard timeout은 기본 120초입니다. 이는 production SLA 보장이 아닙니다.
 
 cluster API와 모든 worker에 동일한 **`PRISM_MODEL_SIGNING_KEY`(32바이트 이상)** Secret이 필요합니다. 누락 시 시작을 거절합니다. Helm `runtime.existingSecret`에 다른 cluster credentials와 함께 넣고 Git에 저장하지 마세요. 로컬 모드는 데이터 디렉터리에 권한 0600의 키를 원자적으로 생성합니다. 백업은 키를 포함하지 않으므로 별도 보관·동일 키 복원이 필요합니다.
+
+
+운영 대상 연결 전에는 [운영 배포 준비](docs/production-readiness.md)의 production values 예제와 `tools/production_preflight.py`를 사용하세요. 기본은 네트워크를 사용하지 않는 offline 점검이며, `--live`는 Secret 값을 출력하지 않고 TLS/JWKS·인증 경계·S3 설정·PostgreSQL을 읽기 전용으로 확인합니다. 실제 운영 계정/클러스터 인수는 아직 blocked입니다.
