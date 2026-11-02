@@ -25,7 +25,8 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
     return () => { controller.abort(); clearTimeout(timer); };
   }, [dataset?.id, config]);
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result]);
-  const choices = (numeric = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : 'Aa '}${col.name}` }));
+  const temporal = (dtype: string) => /^(DATE$|TIMESTAMP)/i.test(dtype);
+  const choices = (numeric = false, allowTime = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? '시간 ' : 'Aa '}${col.name}` }));
   const noX = ['histogram', 'heatmap'].includes(config.kind);
   return <div className="builder-layout">
     <div className="builder-main">
@@ -34,7 +35,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
           const numeric = dataset?.columns.filter(c => c.numeric) || [];
           const scatter = ['scatter', 'bubble'].includes(item.kind);
           const category = dataset?.columns.find(c => !c.numeric && c.unique <= 30)?.name || dataset?.columns.find(c => !c.numeric)?.name || config.x;
-          const nextX = scatter ? numeric.some(c => c.name === config.x) ? config.x : numeric.find(c => c.name !== config.y)?.name || numeric[0]?.name || '' : numeric.some(c => c.name === config.x) ? category : config.x;
+          const nextX = scatter ? dataset?.columns.some(c => c.name === config.x && (c.numeric || temporal(c.dtype))) ? config.x : numeric.find(c => c.name !== config.y)?.name || numeric[0]?.name || '' : numeric.some(c => c.name === config.x) ? category : config.x;
           setConfig({ ...config, kind: item.kind, x: nextX, title: `${item.label} · ${config.y || '새 차트'}` });
         }} aria-pressed={config.kind === item.kind} title={item.en}><item.icon size={22} strokeWidth={1.7} /><span>{item.label}</span>{config.kind === item.kind && <Check className="type-check" size={11} />}</button>)}</div>
       </section>
@@ -47,12 +48,13 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
     <aside className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>차트 설정</h2></div>
       <div className="config-section"><span className="config-label">기본 설정</span><label className="field"><span>차트 제목</span><input value={config.title} maxLength={120} onChange={event => change('title', event.target.value)} /></label><div className="source-pill"><span className="status-dot" /><span>{dataset?.name || '데이터 선택 필요'}</span></div></div>
       <div className="config-section"><span className="config-label"><SlidersHorizontal size={13} /> 데이터 매핑</span>
-        {!noX && <SelectField label={config.kind === 'box' ? '그룹 (X축, 선택)' : 'X축 · 분류 / 설명 변수'} value={config.x} onChange={value => change('x', value)} options={choices(['scatter', 'bubble'].includes(config.kind))} empty={config.kind === 'box' ? '전체 데이터' : '열을 선택하세요'} />}
+        {!noX && <SelectField label={config.kind === 'box' ? '그룹 (X축, 선택)' : 'X축 · 분류 / 수치 / 시간 변수'} value={config.x} onChange={value => change('x', value)} options={choices(['scatter', 'bubble'].includes(config.kind), true)} empty={config.kind === 'box' ? '전체 데이터' : '열을 선택하세요'} />}
         {config.kind !== 'heatmap' && <SelectField label="Y축 · 수치 변수" value={config.y} onChange={value => change('y', value)} options={choices(config.aggregation !== 'count' || ['scatter', 'bubble', 'histogram', 'box'].includes(config.kind))} />}
         {['stacked', 'scatter', 'bubble'].includes(config.kind) && <SelectField label="색상 그룹" value={config.group} onChange={value => change('group', value)} options={choices()} empty="그룹 없음" />}
         {config.kind === 'bubble' && <SelectField label="버블 크기" value={config.size} onChange={value => change('size', value)} options={choices(true)} empty="동일 크기" />}
         {!['scatter', 'bubble', 'histogram', 'box', 'heatmap'].includes(config.kind) && <SelectField label="집계 방식" value={config.aggregation} onChange={value => change('aggregation', value as ChartConfig['aggregation'])} options={[['sum', '합계 · SUM'], ['mean', '평균 · MEAN'], ['count', '유효값 개수 · COUNT'], ['median', '중앙값 · MEDIAN'], ['min', '최솟값 · MIN'], ['max', '최댓값 · MAX']].map(([value, label]) => ({ value, label }))} />}
         {config.kind === 'histogram' && <label className="field"><span>구간 수 <b>{config.bins}</b></span><input type="range" min="5" max="60" value={config.bins} onChange={e => change('bins', +e.target.value)} /></label>}
+        {dataset?.columns.some(col => col.name === config.x && temporal(col.dtype)) && <p className="small-note">날짜·시간 축은 UTC 기준으로 표시합니다. 선·영역·산점도·막대 차트는 실제 시간 간격을 반영합니다. 문자열 열은 원본에서 날짜·시간 타입으로 변환해 주세요.</p>}
         {config.kind === 'heatmap' && <p className="small-note">최대 20개 수치형 열의 Pearson 상관계수를 표시합니다.</p>}
       </div>
       <div className="config-section"><span className="config-label"><Filter size={13} /> 데이터 필터</span><SelectField label="필터 열" value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty="필터 없음" />{config.filter_column && <><SelectField label="조건" value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: '문자열 포함' }, { value: 'eq', label: '같음' }, { value: 'gt', label: '숫자 초과 (>)' }, { value: 'lt', label: '숫자 미만 (<)' }]} /><label className="field"><span>기준값</span><input value={config.filter_value} placeholder="비어 있으면 전체 데이터" onChange={e => change('filter_value', e.target.value)} /></label></>}</div>

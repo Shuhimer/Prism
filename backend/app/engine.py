@@ -72,6 +72,15 @@ def numeric(dtype: str) -> bool:
     return any(dtype.upper().startswith(prefix) for prefix in ['TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT','UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','FLOAT','DOUBLE','DECIMAL'])
 
 
+def temporal(dtype: str) -> bool:
+    return dtype.upper() == 'DATE' or dtype.upper().startswith('TIMESTAMP')
+
+
+def coordinate(column: str, dtype: str) -> str:
+    # Epoch milliseconds are shared by both engines, ECharts and range filters.
+    return f'epoch({ident(column)}) * 1000.0' if temporal(dtype) else finite(column)
+
+
 def finite(column: str) -> str:
     return f'CASE WHEN isfinite(TRY_CAST({ident(column)} AS DOUBLE)) THEN TRY_CAST({ident(column)} AS DOUBLE) END'
 
@@ -94,8 +103,8 @@ def where(filters, columns) -> str:
             clauses.append('(' + ' OR '.join(terms) + ')')
         else:
             dtype = columns[condition.column] if isinstance(columns, dict) else 'DOUBLE'
-            if not numeric(dtype): raise HTTPException(422, '범위 필터는 수치형 열에만 적용할 수 있습니다.')
-            col = ident(condition.column)
+            if not (numeric(dtype) or temporal(dtype)): raise HTTPException(422, '범위 필터는 수치형 또는 날짜·시간 열에 적용할 수 있습니다.')
+            col = coordinate(condition.column, dtype)
             clauses.append(f'isfinite(TRY_CAST({col} AS DOUBLE))')
             if condition.lower is not None: clauses.append(f'{col} >= {literal(condition.lower)}')
             if condition.upper is not None: clauses.append(f'{col} {"<=" if condition.upper_inclusive else "<"} {literal(condition.upper)}')

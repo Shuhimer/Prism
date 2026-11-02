@@ -38,6 +38,37 @@ class ChartConfig(BaseModel):
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
+def axis_type(config, columns):
+    from . import engine
+    dtype = columns.get(config.x, '')
+    if config.kind in {'scatter', 'bubble', 'line', 'area', 'bar', 'horizontal'}:
+        if engine.temporal(dtype): return 'time'
+        if engine.numeric(dtype) and config.kind in {'scatter', 'bubble', 'line', 'area'}: return 'value'
+    return 'category'
+
+
+def axis_selection(config, value, kind):
+    return range_condition(config.x, value, value) if kind != 'category' else value_condition(config.x, value)
+
+
+def finish_axes(result, config):
+    from datetime import datetime, timezone
+    kind = result['x_axis_type']
+    if kind != 'category':
+        for row in result.get('data', []):
+            if 'label' in row:
+                row['x'] = row['label']
+                row['label'] = (datetime.fromtimestamp(row['x'] / 1000, timezone.utc).isoformat().replace('+00:00', 'Z')
+                                if kind == 'time' else str(row['x']))
+        result['note'] = result['note'].replace('분류 이름순', 'X축 오름차순').replace('수치 쌍', '좌표 쌍')
+        if kind == 'time':
+            result['note'] += ' · 시간축 UTC · 결측 시간 제외'
+            for row, choice in zip(result.get('data', []), result.get('selections', [])):
+                instant = datetime.fromtimestamp(row['x'] / 1000, timezone.utc).isoformat().replace('+00:00', 'Z')
+                choice['label'] = f'{config.x}: {instant}'
+    return display_categories(result)
+
+
 def display_categories(result):
     """Render labels only after typed selection predicates have been constructed.
 

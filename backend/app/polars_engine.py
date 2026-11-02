@@ -49,6 +49,11 @@ def finite(column):
     return pl.when(value.is_finite()).then(value).otherwise(None)
 
 
+def coordinate(column, dtype):
+    # Float microseconds retain sub-millisecond ordering; naive timestamps mean UTC.
+    return pl.col(column).cast(pl.Datetime('us')).dt.epoch('us') / 1000.0 if sql.temporal(dtype) else finite(column)
+
+
 def category(column): return pl.col(column).cast(pl.String,strict=False)
 
 
@@ -59,8 +64,9 @@ def apply_filters(frame,conditions,columns):
             predicate=category(condition.column).is_in([v for v in condition.values if v is not None])
             if None in condition.values: predicate=predicate.fill_null(False) | pl.col(condition.column).is_null()
         else:
-            if not sql.numeric(columns[condition.column]): raise HTTPException(422,'수치형 열의 범위가 필요합니다.')
-            value=pl.col(condition.column);predicate=finite(condition.column).is_not_null()
+            dtype=columns[condition.column]
+            if not (sql.numeric(dtype) or sql.temporal(dtype)): raise HTTPException(422,'수치형 또는 날짜·시간 열의 범위가 필요합니다.')
+            value=coordinate(condition.column,dtype);predicate=value.is_not_null()
             if condition.lower is not None: predicate=predicate & (value>=condition.lower)
             if condition.upper is not None: predicate=predicate & (value<=condition.upper if condition.upper_inclusive else value<condition.upper)
         frame=frame.filter(predicate)

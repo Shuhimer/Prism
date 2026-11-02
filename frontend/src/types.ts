@@ -11,7 +11,7 @@ export type ChartConfig = {
 };
 export type CrossFilter = { column: string; operator: 'in' | 'range'; values?: (string | null)[]; lower?: number | null; upper?: number | null; upper_inclusive?: boolean };
 export type ChartSelection = { label: string; conditions: CrossFilter[]; bounds?: [[number, number], [number, number]] };
-export type ChartResult = { kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
+export type ChartResult = { x_axis_type?: 'category' | 'value' | 'time'; kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
 export type Widget = { sharedBoardId?: string; kind?: 'chart' | 'analysis'; runId?: string; view?: 'summary' | 'plot' | 'table'; tableIndex?: number; id: string; datasetId: string; config: ChartConfig; wide: boolean };
 export type Board = { shared?: boolean; role?: 'owner' | 'editor' | 'viewer'; visibility?: 'restricted' | 'workspace'; id: string; name: string; widgets: Widget[]; revision?: number };
 export type AnalysisMethod = 'descriptive' | 'correlation' | 'ttest' | 'anova' | 'regression' | 'kmeans' | 'dbscan' | 'pca' | 'isolation_forest';

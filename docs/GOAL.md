@@ -122,3 +122,11 @@ WebGL 후속 구현: ECharts6의 축/tooltip/hit-testing을 유지하며 scatter
 
 
 기존 workflow와 외부 viewer 브라우저도 **2건 통과(37.18초)**하여 최종 서로 다른 6개 시나리오를 확인했다. 모든 disposable 테스트 서비스는 종료했다. UUID 호환성과 WebGL 렌더 경로/안전한 Canvas 선택은 완료했으며, 물리 GPU에서의 속도 개선 인수는 해당 기기에서 별도 측정해야 한다.
+
+## 시간·수치 축 의미 개선
+
+차트 응답의 `x_axis_type` 계약을 추가했다. DATE/TIMESTAMP(시간대 포함)는 산점도·버블·선·영역·세로/가로 막대에서 연속 시간축을 사용한다. 숫자형 선·영역 차트는 숫자 순서와 실제 간격을 반영한다. 박스·누적 막대·파이 등 범주 비교 차트는 범주 의미를 유지한다. 선의 기본 곡선 보간도 제거했다.
+
+두 엔진은 epoch milliseconds 좌표와 범위 필터를 공유한다. 시간대가 있는 값은 동일한 UTC 순간을 나타내며, 시간대 없는 날짜·시간은 UTC로 해석한다. 축·툴팁·대시보드 선택 표시와 내보내기도 UTC 기준이다. 결측 시간은 좌표에서 제외하지만 source_rows에는 포함한다. 날짜처럼 보이는 VARCHAR나 숫자 epoch를 임의로 날짜로 추측하지 않는다. 해당 입력은 원본에서 DATE/TIMESTAMP로 변환해야 한다. CSV 자동 날짜 추론은 기존 importer를 사용한다. 날짜별/월별 리샘플링은 추가하지 않았으며 기존 동일 X값 집계·출력 제한은 유지한다.
+
+검증: Polars/DuckDB 비클러스터 회귀 각각 190건 통과 후, 시간대·소수 밀리초 선택 사례를 추가한 시간축 회귀 각각 16건 통과. frontend 8개 테스트 파일(시간축 7개 사례 포함) 및 build 통과. ECharts SVG 실제 좌표 변환으로 1일/8일 간격이 1:8인지 확인했다. Chromium의 Asia/Seoul 환경에서도 UTC tooltip, 시간 좌표 비율, SwiftShader WebGL 실제 픽셀 출력을 확인했다. 재현은 Vite dev server 실행 후 `python tools/temporal_chart_smoke.py`; 물리 GPU 성능 시험은 아니다.

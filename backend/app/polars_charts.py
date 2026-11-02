@@ -3,7 +3,7 @@ import math
 import numpy as np
 from fastapi import HTTPException
 from . import engine as sql, storage, polars_engine as p
-from .charts import range_condition, selection, value_condition, display_categories
+from .charts import range_condition, selection, value_condition, display_categories, axis_type, axis_selection, finish_axes
 pl=p.pl
 
 
@@ -27,13 +27,16 @@ def context(identifier,config):
 def prepare(identifier,config):
     profile,columns,frame=context(identifier,config)
     result={'kind':config.kind,'total_rows':profile['rows'],'truncated':False,'selections':[],'note':'','engine':'polars'}
+    result['x_axis_type']=axis_type(config,columns)
     numeric=[name for name,dtype in columns.items() if sql.numeric(dtype)]
     special=config.kind in {'scatter','bubble','histogram','box','heatmap'}
     count_category=config.aggregation=='count' and not special and config.y in columns
     if config.kind!='heatmap' and config.y not in numeric and not count_category: raise HTTPException(422,'Y 값에는 수치형 열을 선택해 주세요.')
     if not special:
         if config.x not in columns: raise HTTPException(422,'X축 열을 선택해 주세요.')
-        keys=[p.category(config.x).alias('label')];names=['label']
+        continuous=result['x_axis_type']!='category'
+        key=p.coordinate(config.x,columns[config.x]) if continuous else p.category(config.x)
+        keys=[key.alias('label')];names=['label']
         if config.kind=='stacked':
             if config.group not in columns: raise HTTPException(422,'누적 막대의 그룹 열을 선택해 주세요.')
             keys.append(p.category(config.group).alias('group'));names.append('group')
@@ -44,13 +47,14 @@ def prepare(identifier,config):
         grouped=prepared.group_by(names).agg(aggregate.alias('value'),pl.len().alias('__rows'))
         grouped=grouped.with_columns(pl.col('__rows').sum().alias('__source_rows'),(pl.col('value')<0).any().alias('__negative'))
         limit=20 if config.kind=='radar' else 200
+        if continuous: grouped=grouped.filter(pl.col('label').is_not_null())
         data=p.rows(grouped.sort(names).limit(limit+1))
         count=data[0]['__source_rows'] if data else 0
         if config.kind in {'pie','donut','treemap','funnel','radar'} and data and data[0]['__negative']: raise HTTPException(422,'이 차트에는 음수 집계 결과를 사용할 수 없습니다.')
         for row in data:
             for key in ['__rows','__source_rows','__negative']: row.pop(key,None)
         result.update(source_rows=count,data=data[:limit],truncated=len(data)>limit,note=f'Polars streaming · 전체 행 집계 · 분류 이름순 최대 {limit}개 조합')
-        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),value_condition(config.x,row['label']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
+        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
     else:
         count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or (config.filter_column and config.filter_value) else profile['rows']
         result['source_rows']=count
@@ -67,8 +71,8 @@ def prepare(identifier,config):
             return {**result,'labels':labels,'data':data,'truncated':len(numeric)>20,'note':'Polars · 전체 행 Pearson 상관계수 · 최대 20개 수치형 열'}
         measure=p.finite(config.y)
         if config.kind in {'scatter','bubble'}:
-            if config.x not in numeric: raise HTTPException(422,'산점도의 X축에는 수치형 열을 선택해 주세요.')
-            points=frame.select(p.finite(config.x).alias('x'),measure.alias('y'),(p.finite(config.size).abs() if config.size in numeric else pl.lit(1)).alias('size'),(p.category(config.group) if config.group in columns else pl.lit('전체')).alias('group')).filter(pl.col('x').is_not_null() & pl.col('y').is_not_null())
+            if config.x not in columns or not (sql.numeric(columns[config.x]) or sql.temporal(columns[config.x])): raise HTTPException(422,'산점도의 X축에는 수치형 또는 날짜·시간 열을 선택해 주세요.')
+            points=frame.select(p.coordinate(config.x,columns[config.x]).alias('x'),measure.alias('y'),(p.finite(config.size).abs() if config.size in numeric else pl.lit(1)).alias('size'),(p.category(config.group) if config.group in columns else pl.lit('전체')).alias('group')).filter(pl.col('x').is_not_null() & pl.col('y').is_not_null())
             data=p.rows(points.limit(5001))
             if len(data)>5000:
                 data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(5000,by='__hash').drop('__row','__hash'))
@@ -102,11 +106,11 @@ def prepare(identifier,config):
             by_group={}
             for row in outliers: by_group.setdefault(row['label'],[]).append(row['v'])
             result['data']=[{'label':row['label'],'values':[limits[row['label']]['lo'],row['q1'],row['med'],row['q3'],limits[row['label']]['hi']],'count':row['count'],'outliers':by_group.get(row['label'],[])} for row in stats]
-            if config.x in columns: result['selections']=[selection(f'{config.x}: {row["label"]}',value_condition(config.x,row['label'])) for row in stats]
+            if config.x in columns: result['selections']=[selection(f'{config.x}: {row["label"]}',axis_selection(config,row['label'],result['x_axis_type'])) for row in stats]
             result['note']='Polars · 정확 Tukey 1.5×IQR · 최대 60그룹, 이상치 그룹당 50개'
     if result.get('source_rows')==0: return empty(result,config)
     if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
-    return display_categories(result)
+    return finish_axes(result,config)
 
 
 def empty(result,config):
