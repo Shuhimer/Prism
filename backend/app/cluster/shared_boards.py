@@ -53,6 +53,7 @@ def sanitized(board):
             widget['config'] = {'title': original['config']['title']}
             widget['agentColumns'] = copy.deepcopy(original.get('agentColumns', []))
             widget['agentPrompt'] = original.get('agentPrompt', '')
+            widget['insightSaved'] = bool(original.get('insightRunId'))
             widget['datasetId'] = hashlib.sha256((board['grant_id'] + ':' + original['datasetId']).encode()).hexdigest()
             widgets.append(widget)
             continue
@@ -142,9 +143,15 @@ def scoped_job(job, grant_id):
     # each recipient reaches them only through this grant and persisted widget.
     allowed = {k: job[k] for k in ('id', 'kind', 'status', 'created_at', 'updated_at', 'error')}
     allowed['result'] = {'value': job['result']['value']} if job.get('result') and 'value' in job['result'] else None
-    if job.get('kind') == 'agent_insight' and allowed['result']:
+    if allowed['result']:
         allowed['result'] = copy.deepcopy(allowed['result'])
-        allowed['result']['value'].get('metadata', {}).pop('dataset_id', None)
+        if job.get('kind') == 'agent_insight':
+            allowed['result']['value'] = public_insight(allowed['result']['value'])
+        else:
+            allowed['result']['value'].pop('provenance', None)
+            from ..result_basis import public
+            if 'basis' in allowed['result']['value']:
+                allowed['result']['value']['basis'] = public(allowed['result']['value']['basis'])
     allowed['poll_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}'
     allowed['cancel_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}/cancel'
     return allowed
@@ -233,7 +240,8 @@ def analysis(grant_id: str, widget_id: str):
             raise HTTPException(404, '공유 분석 결과가 없습니다.')
         view = widget.get('view', 'summary')
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
-        result.update(metrics=[], tables=[], plot=None, notes=[])
+        from ..result_basis import public
+        result.update(metrics=[], tables=[], plot=None, notes=source.get('notes', []), basis=public(source.get('basis')))
         if view == 'plot':
             result['plot'] = source.get('plot')
         elif view == 'table':
@@ -271,3 +279,25 @@ def agent_insight(grant_id: str, widget_id: str, body: InsightBody):
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
         conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))
         return JSONResponse(scoped_job(job, grant_id), status_code=202)
+
+
+@router.get('/{grant_id}/widgets/{widget_id}/saved-insight')
+def saved_insight(grant_id: str, widget_id: str):
+    from .. import agent
+    cluster_only()
+    with db.connection() as conn:
+        board=access(conn,grant_id,lock=True)
+        widget=widget_from(board,widget_id,'agent')
+        if not widget.get('insightRunId'): raise HTTPException(404,'No saved explanation.')
+        with scope(board['owner_subject'],board['workspace']):
+            value=agent.saved_insight(widget['insightRunId'])
+        if value.get('scope',{}).get('dataset_id') != widget['datasetId']: raise HTTPException(404,'Explanation scope mismatch.')
+        return public_insight(value)
+
+
+def public_insight(value):
+    from ..result_basis import public
+    result={k:copy.deepcopy(value[k]) for k in ('text','model','generated_at') if k in value}
+    result['basis']=public(value.get('basis'))
+    result['metadata']={k:copy.deepcopy(v) for k,v in value.get('metadata',{}).items() if k in {'source_rows','rows','total_columns','matched_columns','offset','has_more','filters','columns','approximation','scope'}}
+    return result

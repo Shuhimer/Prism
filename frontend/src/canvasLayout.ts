@@ -51,3 +51,9 @@ export function nextPlacement(widgets: Widget[]) {
   const rectangles = widgets.flatMap((widget, index) => widget.placed === false || widget.kind === 'background' ? [] : [widgetRect(widget, index)]);
   return rectangles.length ? { x: Math.min(...rectangles.map(rect => rect.x)), y: Math.max(...rectangles.map(rect => rect.y + rect.h)) + 16 } : { x: 24, y: 24 };
 }
+
+/** Report default: width determines scale; height scrolls without shrinking text. */
+export function fitCanvasWidth(bounds: {x:number;y:number;w:number;h:number}, width:number) {
+  const zoom=Math.max(1,width)/Math.max(1,bounds.w);
+  return {zoom,pan:{x:-bounds.x*zoom,y:-bounds.y*zoom}};
+}

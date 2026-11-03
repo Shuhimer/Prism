@@ -56,7 +56,11 @@ def execute(identifier):
     with scope(row['actor'],row['workspace'],Attempt(identifier,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+identifier).hex)):
         working=Path(os.environ['DATA_VIZ_DATA_DIR'])/'work'/identifier/str(row['attempt'])
         try:
+            started=time.monotonic()
+            from datetime import datetime,timezone
+            elapsed_since_submission=max(0,(datetime.now(timezone.utc)-row['created_at']).total_seconds()*1000) if row.get('created_at') else None
             with storage.use_catalog(working/'workspace.sqlite3'),blobs.cache_scope(): result=operations.execute(row['kind'],row['payload'])
+            result['measurements']={'submission_to_attempt_ms':round(elapsed_since_submission,3) if elapsed_since_submission is not None else None,'worker_execute_ms':round((time.monotonic()-started)*1000,3),'attempt':row['attempt']}
             repository.finish(identifier,row['attempt'],result=result)
         except repository.LostLease: logging.getLogger(__name__).warning('Discarded stale job attempt')
         except Exception as exc:

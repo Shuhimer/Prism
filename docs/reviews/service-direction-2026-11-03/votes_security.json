@@ -1,0 +1,25 @@
+{
+  "role": "security",
+  "round": 10,
+  "top6": ["F00", "F02", "F01", "F10", "F04", "F08"],
+  "pilot_order": "depends_on_evidence",
+  "votes": [
+    {"id":"F00","position":"support","phase":"now","condition":"clean 설치·pip check·선언/lock 일관성과 cluster readiness 원인별 진단·전체 CI 복구. runtime/운영 장애는 추정하지 않음"},
+    {"id":"F01","position":"support","phase":"now","condition":"현재 차트/고정 준비 입력/고정 기술통계의 작은 명세와 실제 캡처 일치·미기록 유지·공개 투영. AI/예측 전체 확장은 별도"},
+    {"id":"F02","position":"support","phase":"now","condition":"정확한 보드·미배치 항목·기존 예약 진입과 현재 수정권·충돌·포커스 검증. 메일 실전송은 분리"},
+    {"id":"F03","position":"conditional","phase":"later","condition":"개인 조건 저장/복원은 버전·소유권·열 삭제 거부·필터 보존 후. 예약 연결과 drill-through는 후속"},
+    {"id":"F04","position":"conditional","phase":"next","condition":"직접 부모 변경 표시·기존 준비 화면·새 출력 생성과 이전 출력 보존. 자동 교체/재귀 재실행/선택 게시는 별도 권한·revision 인수 후"},
+    {"id":"F05","position":"conditional","phase":"later","condition":"실제 소비 입력·판정·캡처 일치와 정책/마감 계약 후. unknown SMTP 자동 재발송 금지·발송 직전 권한 재검사"},
+    {"id":"F06","position":"conditional","phase":"next","condition":"필요한 분석/준비의 단위·관측단위 선언자/revision/미확인 편집만. 전사 KPI·품질 엔진·자동 인증은 보류"},
+    {"id":"F07","position":"conditional","phase":"next","condition":"두 실행 조건 차이와 Welch 평균차 CI의 수학/집단 방향 인수·두 결과 현재 읽기권. 전면 검정 계획·자동 개선 판정 제외"},
+    {"id":"F08","position":"conditional","phase":"next","condition":"독립 관측·공통 유효/평가 행·train-only 변환·고정 OLS/Ridge/학습 평균과 부분실패/분할보존. 자동 승자·재학습·예측 게시 제외"},
+    {"id":"F09","position":"conditional","phase":"next","condition":"한 위젯 수동 생성/저장/재열람·근거·현재 읽기/전송 분리·읽기 호출 0. A/B 필수 아님; 자동 생성·공급자 우회·금액 보증 제외"},
+    {"id":"F10","position":"support","phase":"now","condition":"기존 JWT/계정/보드/guest 검사 유지·공개 필드 투영·상세/합성/새 반출 현재 검사·채널 action 판정. 내부 차등 접근 업무는 ACL/RLS/CLS 또는 동등 격리 선행; 전사 DLP 별도"},
+    {"id":"F11","position":"support","phase":"next","condition":"기존 작업/결과 복귀·권한 재검사·발송 ID 연결만 변경 기능에 포함. 범용 운영 콘솔·조사 상태 머신 제외"},
+    {"id":"F12","position":"support","phase":"now","condition":"선택 기능의 실행 수·대기/실행·대표 자원·취소 회수 관찰을 기존 한도 내 수행. 범용 예산 엔진·일반 SLA 확대 제외"},
+    {"id":"F13","position":"support","phase":"now","condition":"변경 계약의 허용/거절·회수·핵심 브라우저·12언어/RTL 회귀와 보증표. 현재 F00 복구와 운영 실계정 인수 분리"},
+    {"id":"F14","position":"defer","phase":"later","condition":"실제 전체 추출 병목·삭제/중복/늦은 도착·원천 격리·철회/캐시·원본 부하 예산 증거가 필요하며 현재 기본 방향으로 채택하지 않음"}
+  ],
+  "dissent": "A/B 수요 우위와 F09/F07 투자 순서는 미측정이다. 전면 dataset ACL/RLS/CLS를 동질 권한 A/B에 강제하지 않으나 차등 접근 업무에는 격리를 출시 전 요구한다.",
+  "changed_position": "원격 CI 실패 증거로 F00을 최우선 추가. 초기 광범위 데이터 정책을 공개 투영·현재 검사·채널 action으로 축소. AI/UX 의견을 받아 이미 요청한 허용 가역 작업의 중복 승인을 반대하며 저장 설명 무호출을 좁은 Next로 상향."
+}

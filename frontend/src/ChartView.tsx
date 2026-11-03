@@ -1,3 +1,4 @@
+import { recordMeasurement } from './measurements';
 import { useLocale, t } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
@@ -147,7 +148,12 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
     const source = previousOption.current === option ? originalChartOption(chart) : option;
     previousOption.current = option;
     const themed = themedChartOption(source, readChartTheme());
+    const started=performance.now();
     chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed, { notMerge: true });
+    recordMeasurement('chart_option_submission',performance.now()-started);
+    const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
+    // Next-frame latency includes scheduling; it is not GPU completion time.
+    void painted;
     if (onRangeSelect) {
       chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? 'rect' : false, brushMode: 'single' } });
       chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });

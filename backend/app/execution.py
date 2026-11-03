@@ -1,3 +1,4 @@
+from .measurements import measured
 """Explicit execution policy, with transparent spill-engine fallback."""
 import os
 from . import engine, storage
@@ -38,7 +39,7 @@ def _chart(identifier,config):
 
 
 @storage.pinned_entry
-def query(identifier,spec):
+def _query(identifier,spec):
     if backend()=='polars':
         from . import polars_engine as p
         from .relational import describe
@@ -57,7 +58,19 @@ def query(identifier,spec):
 
 
 @storage.pinned_entry
+@measured
 def chart(identifier,config):
     result=_chart(identifier,config)
     result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
+    from .result_basis import capture
+    result['basis'] = capture(identifier,'current_query',config.model_dump(),result)
+    return result
+
+
+@storage.pinned_entry
+@measured
+def query(identifier,spec):
+    from .result_basis import capture
+    result = _query(identifier,spec)
+    result['basis'] = capture(identifier,'current_query',spec.model_dump(),result)
     return result

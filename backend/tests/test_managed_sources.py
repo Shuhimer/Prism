@@ -240,3 +240,20 @@ def test_old_managed_versions_prune_after_grace_but_keep_current_and_history(sou
         remaining={r[0] for r in conn.execute('SELECT id FROM datasets')}
     assert versions[0] not in remaining and set(versions[1:])<=remaining
     assert storage.get(identifier)['version_id']==versions[-1]
+
+
+def test_preparation_direct_parent_change_is_explicit_and_output_is_preserved(source):
+    from app import preparation,dataset_context
+    state=create();identifier=state['id']
+    assert refresh(identifier)['status']=='succeeded'
+    first=m.detail(identifier)['current_version_id']
+    spec=preparation.Recipe(name='prepared',expected_version=first,steps=[{'kind':'calculate','output':'double_value','expression':'col("value") * 2'}])
+    output=preparation.run(identifier,spec.model_dump())
+    assert dataset_context.input_status(output['id'])['inputs'][0]['status']=='unchanged'
+    with sqlite3.connect(source) as conn:conn.execute('UPDATE facts SET value=100')
+    assert refresh(identifier)['status']=='succeeded'
+    assert dataset_context.input_status(output['id'])['inputs'][0]['status']=='changed'
+    assert query(output['id'])[0]['double_value']==4
+    spec=spec.model_copy(update={'expected_version':m.detail(identifier)['current_version_id']})
+    newer=preparation.run(identifier,spec.model_dump())
+    assert newer['id']!=output['id'] and query(newer['id'])[0]['double_value']==200

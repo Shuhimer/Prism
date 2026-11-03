@@ -50,3 +50,5 @@
 .shelf-card-actions .shelf-grip{margin-right:auto}
 .shelf-card-actions .text-button{font-size:11px;min-height:28px}
 .shelf-card-actions .icon-button{min-width:28px;min-height:28px}
+
+.presenting .canvas-width-fit .canvas-stage{touch-action:pan-y;cursor:default;min-height:350px}.presenting .canvas-width-fit .canvas-stage:active{cursor:default}

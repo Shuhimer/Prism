@@ -1,3 +1,4 @@
+import { recordMeasurement } from './measurements';
 import { locale, t, tr, translateMessage } from './i18n';
 import type { Job } from './types';
 export class ApiError extends Error {
@@ -42,9 +43,15 @@ function acquire(signal?: AbortSignal | null): Promise<() => void> {
   });
 }
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const waitingSince=performance.now();
   const release = interactive(url) ? await acquire(init?.signal) : undefined;
-  try { return await request<T>(url, init); }
-  finally { release?.(); }
+  recordMeasurement('client_queue',performance.now()-waitingSince);
+  const started=performance.now();
+  try { const value=await request<T>(url, init);
+    const metrics=(value as {measurements?:Record<string,number>})?.measurements;
+    if(metrics?.compute_ms!=null)recordMeasurement('server_compute',metrics.compute_ms);
+    return value; }
+  finally { recordMeasurement('request_and_job_wait',performance.now()-started);release?.(); }
 }
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -116,6 +123,10 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
   }
   if (job.status === 'failed') throw new Error(job.error || t("서버 작업을 완료하지 못했습니다."));
   if ((job.status as string) === 'cancelled') throw new ApiError(t("작업이 취소되었습니다."), 409);
+  const timings=job.result?.measurements;
+  if(timings?.worker_queue_ms!=null)recordMeasurement('server_worker_queue',timings.worker_queue_ms);
+  if(timings?.submission_to_attempt_ms!=null)recordMeasurement('server_submission_to_attempt',timings.submission_to_attempt_ms);
+  if(timings?.worker_execute_ms!=null)recordMeasurement('server_worker_execute',timings.worker_execute_ms);
   return job;
 }
 

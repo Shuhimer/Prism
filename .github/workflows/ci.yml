@@ -30,6 +30,7 @@ jobs:
           python -m pip install -r backend/requirements-dev.lock
           python -m pip install --no-deps -e ./backend
           python -m pip check
+          python tools/check_dependency_locks.py
       - name: Test API
         run: python -m pytest backend/tests -q
 
@@ -50,6 +51,8 @@ jobs:
         run: npm test
       - name: Type check and build
         run: npm run build
+      - name: Localization contracts
+        run: node ../scripts/check-locales.mjs
 
   cluster:
     runs-on: ubuntu-latest
@@ -66,6 +69,17 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -r backend/requirements-dev.lock
           .venv/bin/python -m pip install --no-deps -e ./backend
+      - name: Verify dependency integrity
+        run: .venv/bin/python -m pip check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build UI for browser acceptance
+        run: npm ci --prefix frontend && npm run build --prefix frontend
+      - name: Result to dashboard and saved AI browser acceptance
+        run: .venv/bin/python tools/improvement_acceptance.py
       - name: Start disposable PostgreSQL, RabbitMQ and S3
         run: .venv/bin/python tools/cluster_infra.py up
       - name: Test two APIs, two workers and dispatcher failover

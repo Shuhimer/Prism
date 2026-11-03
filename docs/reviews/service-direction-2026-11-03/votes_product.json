@@ -1,0 +1,25 @@
+{
+  "role": "product",
+  "round": 10,
+  "top6": ["F00", "F02", "F01", "F04", "F08", "F09"],
+  "pilot_order": "depends_on_evidence",
+  "votes": [
+    {"id":"F00","position":"support","phase":"now","condition":"선언·dev/runtime lock 일관성, clean install pip check, 단계별 cluster readiness 진단과 전체 CI 복구. runtime 장애나 readiness 단일 원인을 추정하지 않음"},
+    {"id":"F01","position":"support","phase":"now","condition":"현재 계산·고정 입력·고정 실행의 별도 의미, 실제 캡처 입력 연결, 미기록/unknown 유지와 공개 투영에 한정"},
+    {"id":"F02","position":"support","phase":"now","condition":"정확한 보드/미배치 항목으로 이동·배치·현재 보드 예약 진입과 포커스 회귀. 메일 실전송과 새 gate 제외"},
+    {"id":"F03","position":"defer","phase":"later","condition":"개인 저장 조회의 반복 수요와 버전 필터·열 변경·권한 복원 계약 확인 후. drill-through와 상대 날짜 예약은 별도"},
+    {"id":"F04","position":"conditional","phase":"now","condition":"직접 부모 변경 표시·기존 준비로 연결·명시적 새 출력 생성과 이전 출력 유지. 자동 이관·선택 게시·전체 DAG 제외"},
+    {"id":"F05","position":"defer","phase":"later","condition":"실제 소비 입력/판정/캡처 동일성, 마감 행동과 지원 밖 의존성 의미 인수 및 반복 발송 수요 후 재검토. SMTP unknown 자동 재발송 금지"},
+    {"id":"F06","position":"conditional","phase":"next","condition":"필요한 준비·분석 경로의 단위/관측단위 선언자·revision·미확인 편집만. 전사 KPI·품질 엔진과 자동 의미 인증 제외"},
+    {"id":"F07","position":"conditional","phase":"next","condition":"두 실행의 조건 차이 표시와 Welch 평균차 CI·집단 방향의 수치 검증. 전면 검정계획·자동 개선 판정 제외"},
+    {"id":"F08","position":"conditional","phase":"next","condition":"독립 관측·고정 OLS/Ridge/train 평균의 공통 유효·평가 행, train-only 준비·분할 보존과 수학 reference 인수. 모델 게시·자동 승자·재학습 제외"},
+    {"id":"F09","position":"conditional","phase":"next","condition":"한 위젯 수동 생성·저장·재열람, 현재 읽기/전송 action 분리, 재열람·언어 전환 공급자 호출 0과 제한된 호출 예산. 가격 라우터·금액 보증 제외"},
+    {"id":"F10","position":"support","phase":"now","condition":"기존 workspace/보드 경계 유지와 새 필드 투영·현재 읽기/반출 검사에 한정. 전면 RLS는 별도이며 실제 차등 접근 업무 공개에는 필요한 격리 선행"},
+    {"id":"F11","position":"conditional","phase":"now","condition":"A의 기존 작업/입력/상태/결과 복귀와 기존 발송 ID 연결. 범용 운영 콘솔·조사 메모 상태 머신 제외"},
+    {"id":"F12","position":"support","phase":"now","condition":"변경 실행의 실제 대기/실행/완료·대표 RSS·취소 회수 관측을 인수에 포함. 일반 SLA·정교한 통합 예산 엔진 제외"},
+    {"id":"F13","position":"support","phase":"now","condition":"변경별 계약·브라우저·구 결과·권한·12언어/RTL/접근성 회귀와 정확한 지원 보증표. F00 복구 및 별도 운영 인수와 구분"},
+    {"id":"F14","position":"defer","phase":"later","condition":"전체 추출의 실제 병목, 변경/삭제 패턴, 원본 일관성·부하·취소·재처리 계약 증거 후 모드별 제한 실험. CDC 기본 도입 반대"}
+  ],
+  "dissent": "A/B 수요 우위와 F03 저장 조회·F09 저장 설명·F07 비교의 상대 업무 가치는 미검증이다. A 수동 보고를 기본 실행안으로 두되 실제 회귀 선택 오류 비용이 높으면 B를 선행한다. 두 파일럿 동시 납품과 A 완료의 B 선행조건 강제에 반대한다.",
+  "changed_position": "과거 예약 부재 진단을 현재 managed source/report delivery 실사로 폐기했다. data/statistics/ml 의견으로 보고 중심 범위를 독립 준비·비교까지 수정했고, AI의 무호출 인수로 F09를 좁은 Next로 올렸다. 현재 SHA 원격 CI 실패 확인으로 F00을 모든 확장 앞에 추가했다. 반복 확인 대신 이미 요청한 허용 범위의 가역 분석은 자동 진행하도록 수정했다."
+}

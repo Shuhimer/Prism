@@ -77,3 +77,14 @@ test('429 receives bounded retry and eventually succeeds', async () => {
   assert.deepEqual(await api('/datasets/a/chart'), { ok: true });
   assert.equal(count, 2);
 });
+
+test('completed jobs preserve server queue and execution diagnostics',async()=>{
+ const {waitJob}=await load();
+ const {measurementsURL}=await import('./i18n-loader.mjs');
+ const {readMeasurements}=await import(measurementsURL);
+ await waitJob({id:'timed',status:'succeeded',result:{measurements:{worker_queue_ms:12,worker_execute_ms:34,submission_to_attempt_ms:56}}});
+ const rows=readMeasurements();
+ assert.ok(rows.some(r=>r.phase==='server_worker_queue'&&r.milliseconds===12));
+ assert.ok(rows.some(r=>r.phase==='server_worker_execute'&&r.milliseconds===34));
+ assert.ok(rows.some(r=>r.phase==='server_submission_to_attempt'&&r.milliseconds===56));
+});

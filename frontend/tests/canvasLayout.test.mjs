@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect, canvasBounds, fitCanvas, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -68,4 +68,12 @@ test('automatic placement stays below negative coordinates and ignores shelf and
     { placed: false, layout: { x: -9999, y: 9999, w: 640, h: 400, z: 3 } },
     { kind: 'background', layout: { x: -9999, y: 9999, w: 640, h: 400, z: -1 } },
   ]), { x: -300, y: 336 });
+});
+
+// Width fit must not depend on a tall report's height or center it horizontally.
+test('report width fit fills the viewport and preserves negative coordinates',()=>{
+ const short=fitCanvasWidth({x:-100,y:-40,w:1500,h:800},1200);
+ const tall=fitCanvasWidth({x:-100,y:-40,w:1500,h:8000},1200);
+ assert.deepEqual(short,tall);assert.equal(tall.zoom,.8);assert.equal(tall.pan.x,80);assert.equal(tall.pan.y,32);
+ assert.equal(fitCanvasWidth({x:0,y:0,w:400,h:300},1200).zoom,3);
 });

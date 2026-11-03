@@ -388,7 +388,8 @@ def provider(messages, tools, deadline):
     if token_parameter not in {'max_completion_tokens', 'max_tokens'}: raise HTTPException(503, 'AI 토큰 설정을 확인해 주세요.')
     payload = {'model': config['model'], 'messages': messages, token_parameter: 2200}
     if tools: payload.update(tools=tools, tool_choice='auto')
-    from . import ai_models
+    from . import ai_models, ai_usage
+    admission = ai_usage.reserve()
     try:
         if config.get('id'):
             value = ai_models.provider_post(config, payload, deadline=deadline)
@@ -421,6 +422,9 @@ def provider(messages, tools, deadline):
                 value = json.loads(b''.join(chunks))
         message = value['choices'][0]['message']
         if not isinstance(message, dict) or (message.get('content') is not None and not isinstance(message['content'], str)): raise ValueError('Invalid message')
+        usage = value.get('usage') or {}
+        message['_usage'] = {k:v for k,v in usage.items() if k in {'prompt_tokens','completion_tokens','total_tokens'} and isinstance(v,int) and v>=0}
+        message['_admission'] = admission
         return message
     except (requests.Timeout, TimeoutError, TransportTimeout): raise HTTPException(504, 'AI 응답 시간이 초과되었습니다.') from None
     except (requests.RequestException, TransportError, ValueError, KeyError, IndexError, TypeError, ai_models.ProviderFailure, HTTPException):
@@ -519,7 +523,9 @@ def _insight(identifier, request, config):
     response = provider([{'role': 'system', 'content': SYSTEM + ' Explain only this aggregate metadata. Do not request tools.'},
                          {'role': 'user', 'content': json.dumps({'prompt': request.prompt, 'metadata': {k: v for k, v in stats.items() if k != 'dataset_id'}}, ensure_ascii=False)}], [], deadline)
     if response.get('tool_calls'): raise HTTPException(502, 'AI 설명 응답이 올바르지 않습니다.')
-    return {'text': safe_text(response.get('content') or ''), 'metadata': stats, 'model': config['model'], 'generated_at': datetime.now(timezone.utc).isoformat(), 'model_id': config.get('id'), 'model_rationale': config.get('rationale', '')}
+    from .result_basis import capture
+    basis = capture(identifier,'fixed_ai',request.model_dump(),{'source_rows':stats.get('source_rows'),'used_rows':stats.get('rows'),'dropped_rows':stats.get('source_rows',0)-stats.get('rows',0)})
+    return {'basis':basis,'scope':{'dataset_id':identifier,'columns':request.columns,'prompt':request.prompt,'filters':[f.model_dump() for f in request.filters]},'usage':response.get('_usage'), 'admission':response.get('_admission'), 'text': safe_text(response.get('content') or ''), 'metadata': stats, 'model': config['model'], 'generated_at': datetime.now(timezone.utc).isoformat(), 'model_id': config.get('id'), 'model_rationale': config.get('rationale', '')}
 
 
 def dispatch(kind, payload):
@@ -564,3 +570,36 @@ def post_insight(identifier: str, body: InsightRequest):
     require_enabled(task='insight', message=body.prompt)
     validate_columns(identifier, body.columns)
     return enqueue('agent_insight', {'identifier': identifier, 'spec': body.model_dump()})
+
+
+def saved_insight(identifier):
+    from . import jobs
+    job=jobs.get(identifier)
+    value=(job.get('result') or {}).get('value')
+    if job['kind']!='agent_insight' or job['status']!='succeeded' or not value:
+        raise HTTPException(404,'Saved explanation is unavailable.')
+    storage.get(value.get('scope',{}).get('dataset_id') or value.get('metadata',{}).get('dataset_id',''))
+    return value
+
+
+@router.get('/api/agent-insights/{identifier}')
+def read_insight(identifier:str):
+    return saved_insight(identifier)
+
+
+def validate_saved_references(conn, widgets):
+    """Recheck existence inside the same asset lock as board save and retention."""
+    from . import accounts
+    for widget in widgets:
+        if widget.get('kind')!='agent' or not widget.get('insightRunId'):continue
+        table='prism_jobs' if enabled() else 'jobs'
+        query=f'SELECT kind,status,result FROM {table} WHERE id=?'
+        args=(widget['insightRunId'],)
+        if enabled():
+            from .cluster.context import identity
+            query+=' AND workspace=?';args+=(identity().workspace,)
+        row=accounts.execute(conn,query,args).fetchone()
+        if not row or row['kind']!='agent_insight' or row['status']!='succeeded':raise HTTPException(409,'Saved explanation expired. Generate again before saving.')
+        result=json.loads(row['result']) if isinstance(row['result'],str) else row['result']
+        if ((result or {}).get('value') or {}).get('scope',{}).get('dataset_id')!=widget['datasetId']:
+            raise HTTPException(422,'Explanation dataset mismatch.')

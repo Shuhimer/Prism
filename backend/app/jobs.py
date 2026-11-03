@@ -1,4 +1,5 @@
 """Bounded local queue with durable states and atomic managed-source publication."""
+import time
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -53,11 +54,14 @@ def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
     from .cluster.context import identity, scope
     who=identity()
     if kind=='managed_refresh': args[0]['job_id']=identifier
+    admitted_at=time.monotonic()
     def work():
         with storage.use_catalog(path),scope(who.subject,who.workspace),storage.pin_scope(pins):
             try:
                 with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=? WHERE id=?',('running',now(),identifier))
+                started=time.monotonic()
                 result=function(*args)
+                timing={'worker_queue_ms':round((started-admitted_at)*1000,3),'worker_execute_ms':round((time.monotonic()-started)*1000,3)}
                 if kind=='managed_refresh':
                     from . import managed_sources
                     with managed_sources.connection() as conn:
@@ -65,6 +69,7 @@ def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
                         conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'dataset_id':result['id'],'version_id':result['version_id']}),identifier))
                 else:
                     payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind in {'prepare_preview','report_delivery'} else {'dataset_id':result['id']}
+                    payload['measurements']=timing
                     with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps(payload,allow_nan=False),identifier))
             except BaseException as exc:
                 message=str(exc.detail)[:500] if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 파일 형식과 서버 자원을 확인해 주세요.'

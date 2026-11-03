@@ -1,3 +1,5 @@
+import { ResultBasisView } from './ResultBasis';
+import type { ResultBasis } from './types';
 import { t, tr, tx } from './i18n';
 import { useDatasetVersion } from './DatasetVersions';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
@@ -10,7 +12,7 @@ import { cellSelection } from './tableSelection';
 import { SelectField } from './components';
 import type { Cell, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } from './types';
 
-type QueryResult = { rows: Record<string, Cell>[]; total_rows: number; columns: string[] };
+type QueryResult = { basis?:ResultBasis; rows: Record<string, Cell>[]; total_rows: number; columns: string[] };
 
 export function TableWidget({ widget, filters, selected, linking, editable, onSelect, onEdit, onRemove }: {
   widget: Widget; filters: CrossFilter[]; selected: ChartSelection | null; linking: boolean; editable: boolean;
@@ -19,22 +21,23 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
   const dataVersion = useDatasetVersion(widget.datasetId);
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
   const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 20, columnStart: 0, columnEnd: 6 });
-  const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number } | null>(null);
+  const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number;basis?:ResultBasis } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const filterKey = JSON.stringify(filters);
+  useEffect(()=>{setPage(null);},[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,dataVersion]);
   const changeViewport = useCallback((next: TableViewport) => setViewport(previous => Object.keys(next).every(key => next[key as keyof TableViewport] === previous[key as keyof TableViewport]) ? previous : next), []);
   useEffect(() => {
     const controller = new AbortController();
     const names = columns.slice(viewport.columnStart, viewport.columnEnd);
     if (!names.length) return;
-    setLoading(true); setError(''); setPage(null);
+    setLoading(true); setError('');
     const timer = setTimeout(() => {
       const endpoint = widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/table` : `/datasets/${widget.datasetId}/query`;
       void api<QueryResult>(endpoint, { ...post(widget.sharedBoardId ? { filters: JSON.parse(filterKey), offset: viewport.rowStart, limit: Math.max(1, Math.min(1000, viewport.rowEnd - viewport.rowStart)) } :
         { columns: names, filters: JSON.parse(filterKey), offset: viewport.rowStart, limit: Math.max(1, Math.min(1000, viewport.rowEnd - viewport.rowStart)) }), signal: controller.signal }).then(result => {
-        if (!controller.signal.aborted) setPage({ rows: result.rows, offset: viewport.rowStart, total: result.total_rows });
+        if (!controller.signal.aborted) setPage({ rows: result.rows, offset: viewport.rowStart, total: result.total_rows, basis:result.basis });
       }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : t("표를 조회하지 못했습니다.")); })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 120);
@@ -48,6 +51,7 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
   }
   return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id}>
     <div className="widget-heading"><div><span className="tiny-label">{tx("데이터 표 · {0}행",[number(page?.total)])}</span><h3>{widget.config.title}</h3></div><div className="widget-tools" data-export-ignore="true">{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</div></div>
+    {page&&<ResultBasisView basis={page.basis}/>}
     <VirtualTable columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
     <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(n => n + 1)}>{t("다시 시도")}</button></> : <><Filter size={12} /> {linking ? t("셀 클릭으로 다른 차트 필터 · Ctrl/⌘ 클릭으로 값 여러 개 선택") : t("위젯 연동을 켜면 셀을 선택할 수 있습니다.")}{filters.length > 0 ? t(" · 연동 필터 적용") : ''}</>}</div>
   </section>;

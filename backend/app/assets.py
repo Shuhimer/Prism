@@ -66,6 +66,8 @@ def local_boards():
 
 def save_local(identifier,name,widgets,revision):
     with accounts.connection(write=True) as conn:
+        from .agent import validate_saved_references
+        validate_saved_references(conn,widgets)
         if hidden(conn,'dashboard',identifier):raise HTTPException(410,'휴지통에 있는 대시보드입니다.')
         old=execute(conn,'SELECT * FROM prism_local_dashboards WHERE workspace=? AND id=?',(identity().workspace,identifier)).fetchone()
         if old:

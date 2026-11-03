@@ -1,3 +1,4 @@
+from .measurements import measured
 """Native aggregate statistics and bounded/streaming model execution."""
 import math
 import numpy as np
@@ -22,6 +23,7 @@ def result_base(profile, request):
 
 
 @storage.pinned_entry
+@measured
 def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None = None):
     import hashlib
     import json
@@ -53,6 +55,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
             'population_rows': result['source_rows'],
         }
         result['notes'].insert(0, f'활성 필터 범위 {result["source_rows"]:,}행에 대한 분석입니다.')
+    from .result_basis import capture
+    result['basis'] = capture(identifier, 'fixed_analysis', {**request.model_dump(), 'filters': [f.model_dump() for f in filters]}, result)
     if request.persist_model:
         from . import models
         result.update(models.train(identifier, request))
@@ -69,7 +73,7 @@ def _run(identifier, request: AnalysisConfig, filters=None):
     source=e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
-    extras=([request.target] if request.method in REGRESSIONS or request.method=='regression' else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
+    extras=([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]
@@ -136,6 +140,9 @@ def _run(identifier, request: AnalysisConfig, filters=None):
                 within=sum((row['count']-1)*row['std']**2 for row in rows)
                 statistic=(between/(len(rows)-1))/(within/(n-len(rows)));p=stats.f.sf(statistic,len(rows)-1,n-len(rows))
             result.update(used_rows=n,dropped_rows=profile['rows']-n,tables=[table('집단별 요약',rows)],metrics=[{'label':'검정 통계량','value':statistic},{'label':'p-value','value':p}],notes=['전체 데이터에서 집단별 충분통계량으로 계산 · 첫 번째 선택 변수 사용 · 독립성·표본 추출·분포 가정은 사용자가 검토해야 합니다.'])
+            if request.method=='ttest':
+                from .analysis_compare import welch_effect
+                result['tables'].append(welch_effect(rows))
             return clean(result)
         if request.method=='regression': return regression(connection,source,profile,request)
         if profile['rows']>100000:

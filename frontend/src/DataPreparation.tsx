@@ -12,6 +12,7 @@ import type { AgentTurn } from './AgentPanel';
 import { PreparationAgent } from './PreparationAgent';
 import type { AgentProposal } from './agentContext';
 import { PreparationGraph, type OutputState } from './PreparationGraph';
+import { InputStatus } from './DatasetContext';
 import { pathTo, canConnect } from './preparationGraph';
 import './preparation.css';
 
@@ -167,6 +168,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     <div className="prepare-heading"><div><h2>{t("데이터 전처리")}</h2><p>{t("여러 데이터셋을 결합하고 전처리 경로를 분기해 여러 결과 데이터셋을 만듭니다. 원본은 보존되며 결과는 차트·Join·분석·대시보드에서 사용할 수 있습니다.")}</p></div></div>
     <div className="prepare-source"><SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/></div>
     {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
+    <InputStatus datasetId={sourceId} version={version}/>
     {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("원본에서 이 전처리 설정 다시 사용")}</button></div>}
     <PreparationGraph items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,x,y}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
     <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source||!nodes.length} onClick={()=>setAgentOpen(true)}>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('source')}><Plus size={15}/>{t("데이터셋 소스 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('join')}>{t("Join 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('concat')}>{t("Concat 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('gui')}><Plus size={15}/>{t("GUI 노드 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('python')}><Plus size={15}/>{t("Python 노드 추가")}</button><button className="button" disabled={busy||!selected||nodes.length>=40} onClick={()=>addNode('gui',true)}>{t("같은 입력에서 분기")}</button></div><button className="button danger" disabled={busy||!selected} onClick={deleteNode}><Trash2 size={15}/>{t("선택 노드 삭제")}</button></div>

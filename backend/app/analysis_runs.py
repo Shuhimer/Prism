@@ -43,6 +43,12 @@ def list_runs(dataset_id: str | None = None, limit: int = Query(20, ge=1, le=100
              'method':row['analysis']['method'], 'parameters':row['analysis']['parameters']} for row in authorized]
 
 
+@router.get('/compare/pair')
+def compare_runs(left: str, right: str):
+    from .analysis_compare import compare
+    return compare(get(left), get(right))
+
+
 @router.get('/{identifier}')
 def read_run(identifier: str):
     return get(identifier)

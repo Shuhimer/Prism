@@ -67,3 +67,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus)!important;box-
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 
 .overview,.overview-stat{border-color:var(--divider)}
+
+.journey-action{position:fixed;bottom:80px;right:24px;z-index:100;display:flex;gap:8px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.result-basis{font-size:12px;padding:6px 12px;color:var(--text-secondary)}
+.result-basis summary{cursor:pointer}.result-basis dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.result-basis dd{margin:0;overflow-wrap:anywhere}

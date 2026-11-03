@@ -1,0 +1,39 @@
+"""Start disposable local API and deterministic text provider for browser CI. Sends no mail."""
+import json,os,subprocess,sys,tempfile,threading,time
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+import httpx
+ROOT=Path(__file__).resolve().parents[1]
+calls=0
+class Provider(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def do_GET(self):self.reply({'calls':calls})
+    def do_POST(self):
+        global calls
+        self.rfile.read(int(self.headers['Content-Length']));calls+=1
+        self.reply({'choices':[{'message':{'role':'assistant','content':'Saved synthetic explanation with recorded aggregate evidence.'}}],'usage':{'prompt_tokens':100,'completion_tokens':15,'total_tokens':115}})
+    def reply(self,value):
+        body=json.dumps(value).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+
+with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
+    provider=ThreadingHTTPServer(('127.0.0.1',0),Provider)
+    thread=threading.Thread(target=provider.serve_forever,daemon=True);thread.start()
+    url='http://127.0.0.1:18088';provider_url=f'http://127.0.0.1:{provider.server_port}'
+    env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'PRISM_AI_API_KEY':'synthetic-ci-key','PRISM_AI_BASE_URL':provider_url,'PRISM_AI_MODEL':'synthetic-text-model','POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
+    with (Path(directory)/'api.log').open('w') as log:
+        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18088'],env=env,stdout=log,stderr=log)
+        try:
+            with httpx.Client(trust_env=False) as client:
+                for _ in range(100):
+                    if process.poll() is not None:raise RuntimeError('Disposable API exited during startup')
+                    try:
+                        if client.get(url+'/api/ready').status_code==200:break
+                    except httpx.HTTPError:pass
+                    time.sleep(.1)
+                else:raise RuntimeError('Disposable API startup timed out')
+            subprocess.run([sys.executable,str(ROOT/'tools/improvement_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+        finally:
+            process.terminate()
+            try:process.wait(timeout=10)
+            except subprocess.TimeoutExpired:process.kill();process.wait()
+            provider.shutdown();provider.server_close();thread.join(timeout=2)

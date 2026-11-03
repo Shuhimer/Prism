@@ -36,8 +36,8 @@ def connection(write=False):
             yield conn
     else:
         with storage.connect() as conn:
-            from . import activity,assets,report_delivery,localization
-            conn.row_factory=sqlite3.Row;conn.executescript(SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA)
+            from . import activity,assets,report_delivery,localization,dataset_context,ai_usage
+            conn.row_factory=sqlite3.Row;conn.executescript(SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA)
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 

@@ -89,6 +89,9 @@ def collect(*,apply=False,limit=1000,instant=None,scheduled=False,admin=False):
     if not 1<=limit<=10000:raise ValueError('Batch size must be 1–10000')
     instant=instant or now()
     with accounts.connection(write=apply) as conn:
+        if apply:
+            from . import assets
+            assets.lock(conn)
         if admin:accounts.require_admin_in(conn)
         policy=policy_in(conn)
         if scheduled and policy['last_cleanup_at'] and policy['last_cleanup_at']>(instant-timedelta(hours=1)).isoformat():return {'skipped':True}
@@ -165,6 +168,9 @@ def retain_jobs(conn,names,cutoff,limit,apply):
             result=json.loads(row['result']) if row['result'] else {}
             if result.get('dataset_id') and execute(conn,'SELECT 1 FROM datasets WHERE id=?',(result['dataset_id'],)).fetchone():protected=True
         if 'prism_report_deliveries' in names and execute(conn,'SELECT 1 FROM prism_report_deliveries WHERE job_id=? LIMIT 1',(identifier,)).fetchone():protected=True
+        if row['kind']=='agent_insight':
+            from . import assets
+            if assets.references(conn,identifier):protected=True
         if protected:continue
         report['eligible']+=1
         if apply:

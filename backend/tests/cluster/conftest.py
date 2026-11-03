@@ -12,6 +12,9 @@ import pytest
 
 ROOT=Path(__file__).resolve().parents[3]
 
+class ClusterHarness(dict):
+    def __repr__(self): return '<disposable cluster harness; configuration redacted>'
+
 
 @pytest.fixture(scope='session')
 def cluster(tmp_path_factory):
@@ -31,15 +34,30 @@ def cluster(tmp_path_factory):
     previous={k:os.environ.get(k) for k in config}
     os.environ.update(config)
     from app.cluster import db,blobs
+    stage = "postgres migration"
+    last_error = "unknown"
     for _ in range(120):
         try:
+            stage = "postgres migration"
             db.migrate()
+            stage = "S3 bucket"
             try: blobs.client().head_bucket(Bucket=blobs.bucket())
-            except Exception: blobs.client().create_bucket(Bucket=blobs.bucket())
+            except Exception as exc:
+                from botocore.exceptions import ClientError
+                if not isinstance(exc, ClientError) or str(exc.response.get("Error", {}).get("Code")) not in {"404", "NoSuchBucket", "NotFound"}:
+                    raise
+                blobs.client().create_bucket(Bucket=blobs.bucket())
             break
-        except Exception:
+        except (ImportError, ValueError, TypeError):
+            raise
+        except Exception as exc:
+            import psycopg
+            if isinstance(exc, psycopg.ProgrammingError):
+                raise RuntimeError(f'Permanent readiness failure at {stage}: {type(exc).__name__}') from None
+            # Exception text can contain connection strings. Report only stage/type.
+            last_error = type(exc).__name__
             time.sleep(.5)
-    else: raise RuntimeError('Local cluster dependencies did not become ready')
+    else: raise RuntimeError(f'Local cluster readiness failed at {stage}: {last_error}')
     processes=[];logs=[]
     def spawn(name,args,extra=None):
         log=(directory/(name+'.log')).open('wb');logs.append(log)
@@ -68,7 +86,7 @@ def cluster(tmp_path_factory):
             time.sleep(.25)
         else: raise RuntimeError('API startup failed: inspect '+str(directory))
     spec=importlib.util.spec_from_file_location('infra',ROOT/'tools/cluster_infra.py');infra=importlib.util.module_from_spec(spec);spec.loader.exec_module(infra)
-    harness={'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra}
+    harness=ClusterHarness({'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra})
     try: yield harness
     finally:
         for process in processes:

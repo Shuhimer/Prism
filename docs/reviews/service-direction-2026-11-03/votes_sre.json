@@ -1,0 +1,107 @@
+{
+  "role": "sre",
+  "round": 10,
+  "top6": [
+    "F00",
+    "F02",
+    "F01",
+    "F04",
+    "F11",
+    "F08"
+  ],
+  "pilot_order": "depends_on_evidence",
+  "votes": [
+    {
+      "id": "F00",
+      "position": "support",
+      "phase": "now",
+      "condition": "clean dev/runtime 설치·pip check·lock 일관성과 readiness 원인별 진단, 전체 CI 복구. 원인 미확정 readiness를 패키지 누락과 혼동하지 않는다."
+    },
+    {
+      "id": "F01",
+      "position": "support",
+      "phase": "now",
+      "condition": "한 준비 출력·현재 차트·고정 기술통계의 계산 방식/입력 성질/미기록과 실제 캡처 참조, 공개 투영을 인수한다."
+    },
+    {
+      "id": "F02",
+      "position": "support",
+      "phase": "now",
+      "condition": "저장→정확한 보드/미배치 항목→배치와 현재 보드 예약 진입·포커스 연결. 실메일·새 렌더러는 제외."
+    },
+    {
+      "id": "F03",
+      "position": "defer",
+      "phase": "later",
+      "condition": "개인 필터 복원·열 변경·권한·날짜 경계 계약과 반복 소비 수요 후. 예약·drill-through는 별도."
+    },
+    {
+      "id": "F04",
+      "position": "support",
+      "phase": "now",
+      "condition": "직접 부모 변경 표시와 기존 준비 화면에서 새 출력 생성까지. 자동 이관·게시 교체·재귀 갱신은 제외."
+    },
+    {
+      "id": "F05",
+      "position": "defer",
+      "phase": "later",
+      "condition": "실제 입력/판정/캡처 일치, 마감·미충족 행동·SMTP unknown 불변식과 반복 발송 필요 근거 이후."
+    },
+    {
+      "id": "F06",
+      "position": "conditional",
+      "phase": "next",
+      "condition": "필요한 준비/분석 경로의 단위·관측단위 사용자 선언과 미확인 상태만. 전사 KPI·품질 플랫폼·전면 의무화는 보류."
+    },
+    {
+      "id": "F07",
+      "position": "conditional",
+      "phase": "next",
+      "condition": "Welch 평균차 CI와 두 실행 조건 대조의 좁은 범위. 집단 방향·관측단위·reference와 미기록 제한 필수. 자동 승자·전면 계획은 제외."
+    },
+    {
+      "id": "F08",
+      "position": "conditional",
+      "phase": "next",
+      "condition": "독립 자료·고정 OLS/Ridge/train 평균의 동일 유효/평가 행·train-only 변환, 원 분할 재시도·부분 실패·만료 처리 인수. 게시·재학습은 제외."
+    },
+    {
+      "id": "F09",
+      "position": "conditional",
+      "phase": "next",
+      "condition": "한 위젯 수동 생성·저장·읽기 무호출, 현재 읽기/재생성 권한과 호출 상한·usage unknown. A/B 필수 아님; 라우터·자동 재생성 제외."
+    },
+    {
+      "id": "F10",
+      "position": "support",
+      "phase": "now",
+      "condition": "채택 기능의 서버 공개 허용목록·현재 접근검사·안전한 오류. 전면 ACL/RLS/CLS는 실제 차등 접근 업무의 공개 선행조건으로 별도 확대."
+    },
+    {
+      "id": "F11",
+      "position": "support",
+      "phase": "now",
+      "condition": "동일 작업 ID·입력·상태·결과·기존 발송 ID의 맥락 복귀. 새 운영 콘솔·담당자/메모 상태 머신은 제외."
+    },
+    {
+      "id": "F12",
+      "position": "support",
+      "phase": "now",
+      "condition": "변경 실행의 시간·실제 작업 수·대표 RSS/취소 회수·원본 관찰과 기존 한도. 정밀 예산 플랫폼·전체 부하 행렬은 후속."
+    },
+    {
+      "id": "F13",
+      "position": "support",
+      "phase": "now",
+      "condition": "변경 계약·핵심 브라우저·구 결과 호환·locale/접근성 회귀와 실/mock 보증 구분. F00 복구와 확대를 분리."
+    },
+    {
+      "id": "F14",
+      "position": "defer",
+      "phase": "later",
+      "condition": "실제 전체 추출 병목·변경/삭제·재처리·원천 일관성·원본 예산·복구 계약 후 제한 실험. CDC/Direct Query 기본 채택 안 함."
+    }
+  ],
+  "dissent": "전체 성능 행렬·새 운영 플랫폼을 F00/A/B 선행으로 강제하지 않는다. F05보다 작업 복귀 F11을 먼저 둔다. A/B와 F06/F09 순위는 실제 수요·오류·호출량 증거로 변경 가능하다.",
+  "changed_position": "R1 포괄 운영 화면을 delivery 반박으로 맥락 복귀로 축소. 최신 CI 실패로 F00을 최우선 승격. R9 여섯째 묶음 F05를 최종 개별 top6에서 F11로 대체. ml의 평가자료 만료·원 분할 재시도 계약을 수용."
+}

@@ -223,6 +223,8 @@ def save_dashboard(identifier,name,widgets,revision=None):
     from .. import assets
     with db.connection() as conn:
         assets.lock(conn)
+        from ..agent import validate_saved_references
+        validate_saved_references(conn,widgets)
         if assets.hidden(conn,'dashboard',identifier):raise HTTPException(410,'휴지통에 있는 대시보드입니다.')
         for widget in widgets:
             if widget.get('kind', 'chart') in {'chart', 'analysis', 'table', 'agent'}: dataset_row(widget['datasetId'])

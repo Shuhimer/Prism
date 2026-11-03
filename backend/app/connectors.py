@@ -58,6 +58,7 @@ def catalog():
             from .cluster.context import identity
             if identity().workspace not in entry.get('workspaces',[]): continue
         if entry['kind'] not in {'s3','gcs','azure','https','sftp'}: item['tables']=entry.get('tables',[])
+        item['capabilities']={'read_mode':'materialized_snapshot','refresh':'full_extract' if entry['kind'] in SQL_KINDS|{'postgres','jdbc'} else 'new_snapshot','default_timeout_seconds':60,'timeout_max_seconds':3600,'source_as_of':'unknown','cancellation':'driver_dependent','precision':'schema_dependent','remote_deployment_verified':False}
         value.append(item)
     return value
 

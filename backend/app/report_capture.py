@@ -46,6 +46,10 @@ def capture(board,theme='light',language=None,timezone=None):
                         elif parts[4]=='query':result=execution.query(identifier,TableQuery(**body))
                         elif parts[4]=='agent-insight':result=agent.insight(identifier,body)
                         else:raise ValueError('Unsupported report data route')
+                    elif path.startswith('/api/agent-insights/'):
+                        identifier=path.rsplit('/',1)[-1]
+                        if not any(w.get('insightRunId')==identifier for w in widgets):raise ValueError('Unbound explanation')
+                        result=agent.saved_insight(identifier)
                     elif path.startswith('/api/analysis-runs/'):
                         identifier=path.rsplit('/',1)[-1]
                         if not any(w.get('runId')==identifier for w in widgets):raise ValueError('Unbound analysis')

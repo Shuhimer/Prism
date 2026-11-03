@@ -6,21 +6,27 @@ RUN --mount=type=secret,id=build_ca,required=false \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 COPY frontend/ ./
 RUN npm run build
+# Bundle application files before copying them once into the large runtime layer.
+COPY backend/app /bundle/app
+COPY frontend/src/locales /bundle/locales
+RUN mkdir -p /bundle/frontend && cp -a /build/dist /bundle/frontend/dist && chmod -R a+rX /bundle
 
 FROM python:3.12-slim-bookworm
-# SQL Server uses the FreeTDS ODBC driver; all other SQL drivers are Python wheels.
-RUN apt-get update && apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
+# Keep installation and non-root setup in one layer. This also bounds vfs CI disk copies.
 RUN --mount=type=secret,id=build_ca,required=false \
+    set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk; \
+    rm -rf /var/lib/apt/lists/*; \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
-    pip install --no-cache-dir -r requirements-runtime.lock
-COPY backend/app /app/app
-COPY frontend/src/locales /app/locales
-COPY --from=web /build/dist /app/frontend/dist
-RUN groupadd --gid 10001 prism && useradd --uid 10001 --gid 10001 --home-dir /scratch --shell /usr/sbin/nologin prism \
-    && chmod -R a+rX /app && mkdir -p /scratch/tmp && chown -R 10001:10001 /scratch
+    pip install --no-cache-dir -r requirements-runtime.lock; \
+    groupadd --gid 10001 prism; \
+    useradd --uid 10001 --gid 10001 --home-dir /scratch --shell /usr/sbin/nologin prism; \
+    mkdir -p /scratch/tmp; chown -R 10001:10001 /scratch
+COPY --from=web /bundle/ /app/
 ENV HOME=/scratch TMPDIR=/scratch/tmp DATA_VIZ_DATA_DIR=/scratch/data PRISM_STATIC_DIR=/app/frontend/dist
 USER 10001:10001
 EXPOSE 8000

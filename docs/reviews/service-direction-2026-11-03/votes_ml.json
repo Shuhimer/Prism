@@ -1,0 +1,25 @@
+{
+  "role": "ml",
+  "round": 10,
+  "top6": ["F00", "F02", "F01", "F04", "F08", "F07"],
+  "pilot_order": "depends_on_evidence",
+  "votes": [
+    {"id":"F00","position":"support","phase":"now","condition":"선언/dev/runtime lock의 깨끗한 설치·pip check와 전체 CI 복구. cluster readiness 원인을 별도 진단하며 운영 장애·알고리즘 실패로 확대하지 않음"},
+    {"id":"F01","position":"support","phase":"now","condition":"계산 방식/입력 고정 분리, 실제 입력·필터·생성시각·미기록과 필수 한계. 현재 차트/고정 기술통계의 작은 범위 및 서버 공개 투영"},
+    {"id":"F02","position":"support","phase":"now","condition":"정확한 보드·미배치 항목 배치와 포커스 연결. 현재 보드 예약 진입은 별도 인수하고 메일 실전송·새 gate 제외"},
+    {"id":"F03","position":"conditional","phase":"later","condition":"개인 저장 조회만 필터 버전·열 변경·현재 권한 검증 후. 예약 조건 전달·drill-through·상대 날짜는 별도 계약"},
+    {"id":"F04","position":"support","phase":"now","condition":"직접 부모 입력 변경 표시·기존 준비 화면 연결·새 출력 생성까지. 자동 연쇄/교체/선택 게시는 반복 수요와 revision·현재 권한·보존 인수 후"},
+    {"id":"F05","position":"conditional","phase":"later","condition":"실제 소비 입력·판정/캡처 동일성·마감·보류/이전본 의미 인수 후. source_as_of unknown 대체 금지, SMTP unknown 자동 재발송 금지"},
+    {"id":"F06","position":"conditional","phase":"next","condition":"필요한 준비/B 경로의 단위·관측단위 선언자/revision/미확인만. 전사 KPI·품질 엔진·자동 인증은 유보"},
+    {"id":"F07","position":"conditional","phase":"next","condition":"두 실행 조건 대조와 Welch 평균차 CI의 좁은 독립 범위. 집단 방향·관측단위·수학 reference, 미기록 비교 제한. 전면 검정계획·자동 유의성 판정 제외"},
+    {"id":"F08","position":"conditional","phase":"next","condition":"독립 관측·고정 OLS/Ridge/train 평균의 공통 평가 B. 실제 행 일치·train-only 준비·수학 reference·부분 실패/분할 보존 필수. 모델 재사용 확대/예측 게시/시간·그룹/튜닝·자동승격은 별도 후속"},
+    {"id":"F09","position":"conditional","phase":"next","condition":"한 위젯 생성/저장/재열람과 근거 연결, 현재 읽기권·전송 action 분리·읽기/언어변경 호출 0 인수. A/B 필수 아님, 금액보증·자동 라우팅 제외"},
+    {"id":"F10","position":"support","phase":"now","condition":"변경 응답 공개 허용목록·현재 상세/합성 비교/반출 검사. 기존 JWT/보드ACL 유지. 실제 차등 접근 요구 업무는 격리를 공개 선행조건으로 확대"},
+    {"id":"F11","position":"support","phase":"now","condition":"변경 작업의 입력·상태·동일 결과 복귀와 부분 실패/만료 이유. 범용 운영 콘솔·조사 상태 머신 제외"},
+    {"id":"F12","position":"support","phase":"now","condition":"변경 실행의 공통 준비/후보/평가/전체 시간·RSS·임시디스크·취소 회수와 제한 경합 측정. 새 SLA·정교한 예산 플랫폼은 별도"},
+    {"id":"F13","position":"support","phase":"now","condition":"각 변경의 실제 행/수학/누출·권한·구 결과·브라우저·12언어/RTL 회귀와 지원 보증 구분. F00 현재 CI 복구와 장기 확대 구분"},
+    {"id":"F14","position":"defer","phase":"later","condition":"전체 추출 병목·변경/삭제/늦은 도착·원본 격리·취소/예산 증거 전 보류. B와 작은 공통 명세의 선행조건 아님"}
+  ],
+  "dissent": "실제 수요와 선택 오류 비용이 없어 A/B 우열은 미확정. B를 A 전체 출시나 보고 gate 이후로 영구 종속시키는 방향에는 반대. F09와 F07의 투자 순서도 호출량·분석 수요 증거로 재평가",
+  "changed_position": "계산 방식과 고정 입력 분리, 재시도/만료 보존을 수용하고 새 원격 CI 실패로 F00을 최우선으로 수정. B는 비교 전용으로 축소하고 모델 보관 확대·게시와 분리. F09 호출 없는 저장 읽기는 독립 Next로 수용"
+}

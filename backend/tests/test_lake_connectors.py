@@ -25,7 +25,7 @@ def test_delta_real_snapshot(client, tmp_path, monkeypatch):
     location = tmp_path/'delta'
     write_deltalake(location, pa.table({'id':[1,2], 'value':[2.5,3.5]}))
     _configure(monkeypatch, 'lake', {'kind':'delta','tables':['facts'],'tables_map':{'facts':str(location)}})
-    assert client.get('/api/connectors').json() == [{'name':'lake','kind':'delta','tables':['facts']}]
+    assert [{k:v for k,v in item.items() if k!='capabilities'} for item in client.get('/api/connectors').json()] == [{'name':'lake','kind':'delta','tables':['facts']}]
     with pytest.raises(HTTPException) as blocked:
         lake_connectors.import_table({'connection':'lake','table':'secret','name':'bad','timeout_seconds':60})
     assert blocked.value.status_code == 403

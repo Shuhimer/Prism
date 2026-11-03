@@ -43,6 +43,9 @@ app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=life
 app.add_middleware(WorkspaceMiddleware)
 from . import agent, ai_models
 from . import accounts,activity,assets,report_delivery,localization
+from . import dataset_context,job_context
+app.include_router(dataset_context.router)
+app.include_router(job_context.router)
 app.include_router(accounts.router)
 app.include_router(activity.router)
 app.include_router(assets.router)
@@ -303,6 +306,9 @@ def put_dashboard(identifier: str, body: BoardBody):
             try: agent.InsightRequest(columns=widget.get('agentColumns', []), prompt=widget.get('agentPrompt', 'Explain the selected statistics and current filters.'))
             except ValueError as exc: raise HTTPException(422, 'AI 위젯 열과 프롬프트를 확인해 주세요.') from exc
             agent.validate_columns(widget['datasetId'], widget.get('agentColumns', []))
+            if widget.get('insightRunId'):
+                saved = agent.saved_insight(widget['insightRunId'])
+                if saved.get('scope',{}).get('dataset_id') != widget['datasetId']: raise HTTPException(422,'Explanation dataset mismatch.')
             title = widget.get('config', {}).get('title') if isinstance(widget.get('config'), dict) else None
             if not isinstance(title, str) or not 1 <= len(title) <= 120: raise HTTPException(422, 'AI 위젯 제목을 확인해 주세요.')
             continue
