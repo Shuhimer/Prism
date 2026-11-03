@@ -36,14 +36,14 @@
 ## 검증 기록
 
 - 깨끗한 Python 환경에서 설치 및 `pip check` 성공. `tools/check_dependency_locks.py` 성공.
-- backend 전체 Polars 430건 통과 후 추가 계약 검증, DuckDB 431건 통과. 선택 실행이 필요한 테스트는 별도 통합 검증과 구분한다.
+- 원격 backend 전체 Polars·DuckDB 각각 431건 통과(기본 실행에서 52건 제외). 선택 실행이 필요한 테스트는 별도 통합 검증과 구분한다.
 - 실제 PostgreSQL/RabbitMQ/S3 및 두 API/worker 클러스터 52건 통과. 추가 저장 AI 공개/회수 시험을 포함한 2건도 통과했다(하나는 위 검증과 중복).
 - 새 계약·보존 정책 선택 시험 16건 통과. 실제 Chromium 보고 캡처를 포함한 보고서 시험 9건 통과.
 - frontend 16개 테스트 파일 통과, TypeScript/Vite 빌드 성공, 12개 언어 카탈로그 검사 성공. 신규 번역이 없는 언어는 영어를 사용한다.
 - `tools/improvement_acceptance.py`: 독립된 임시 API와 결정적 로컬 텍스트 공급자로 실행. 차트 보내기·위젯 포커스·배치·현재 보드 예약·저장 AI 무호출·가로폭 맞춤/좁은 화면/테마를 검증했다.
 - 비루트·read-only API/worker/dispatcher 이미지의 실제 DB/broker/S3, 비동기 차트, 서명 모델·추론, 1,001컬럼 업로드 smoke 통과. 로컬 이미지 검증 뒤 추가한 UI 변경은 브라우저/빌드 및 최종 원격 CI에서 검증한다.
 - Helm 기본/production 예제 lint 및 template 성공. 운영 클러스터에는 배포하지 않았다.
-- 원격 CI는 이 변경 커밋을 push한 뒤 별도로 확인한다. 과거 기준 커밋의 실패 기록은 역사적 증거로 보존한다.
+- 첫 원격 CI에서 두 엔진·프런트엔드·브라우저·다중 API/worker 시험은 통과했다. 이미지 smoke의 일괄 8 GiB 공간 검사에서 중단되어 Docker 저장 방식별 검사(vfs 8 GiB, 공유 레이어 2 GiB)와 빌드 후 캐시 정리를 적용했다. 최종 상태는 GitHub Actions에서 확인한다. 과거 실패 기록은 역사적 증거로 보존한다.
 
 ## 정확한 범위와 한계
 

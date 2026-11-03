@@ -86,6 +86,11 @@ jobs:
         run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
       - name: Build runtime image
         run: docker build -t prism:ci .
+      - name: Release build caches before container smoke
+        run: |
+          docker builder prune --all --force
+          .venv/bin/python -m pip cache purge
+          df -h .
       - name: Smoke test built containers as non-root
         run: .venv/bin/python tools/image_smoke.py --image prism:ci
       - uses: azure/setup-helm@v4.3.0

@@ -10,7 +10,14 @@ from cluster_infra import docker,ROOT,STATE
 
 def main(image):
     import shutil
-    if shutil.disk_usage(ROOT).free<8*1024**3: raise RuntimeError('Image smoke requires at least 8 GiB free disk (vfs Docker copies image files per container). Remove unused build images/cache first.')
+    info=json.loads(docker('info','--format','{{json .}}'))
+    driver=info['Driver']
+    docker_root=Path(info['DockerRootDir'])
+    # vfs duplicates image contents; overlay/snapshot drivers share immutable layers.
+    required_gib=8 if driver=='vfs' else 2
+    free=shutil.disk_usage(docker_root if docker_root.exists() else ROOT).free
+    if free<required_gib*1024**3:
+        raise RuntimeError(f'Image smoke requires {required_gib} GiB free disk for Docker {driver}; {free/1024**3:.1f} GiB available. Remove unused build cache first.')
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     public=STATE/'image-public.pem';public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo));public.chmod(0o644)
     config=json.loads((STATE/'env.json').read_text())
