@@ -1,4 +1,4 @@
-.PHONY: help setup api web test build check
+.PHONY: help setup api web test build check frontend-test
 
 PYTHON ?= python3
 VENV_PYTHON := .venv/bin/python
@@ -7,7 +7,7 @@ help:
 	@echo "make setup  - Install locked development dependencies"
 	@echo "make api    - Start FastAPI on http://127.0.0.1:8000"
 	@echo "make web    - Start React on http://localhost:5173"
-	@echo "make check  - Run API tests and build the frontend"
+	@echo "make check  - Run backend/frontend tests and build the frontend"
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -21,13 +21,15 @@ api:
 web:
 	cd frontend && npm run dev
 
-test:
-	$(VENV_PYTHON) -m pytest backend/tests -q
+test: test-backend
 
 build:
 	cd frontend && npm run build
 
-check: test build
+frontend-test:
+	cd frontend && npm test
+
+check: docs-check test frontend-test build
 
 .PHONY: cluster-up cluster-test cluster-down
 cluster-up:
@@ -38,3 +40,21 @@ cluster-test:
 
 cluster-down:
 	$(VENV_PYTHON) tools/cluster_infra.py down
+
+# Examples: make test-backend MODULE=data; make test-frontend MODULE=tables
+MODULE ?= all
+TEST_ARGS ?= -q
+.PHONY: test-backend test-frontend test-modules
+test-backend:
+	$(VENV_PYTHON) tools/test_modules.py backend $(MODULE) $(TEST_ARGS)
+
+test-frontend:
+	$(VENV_PYTHON) tools/test_modules.py frontend $(MODULE)
+
+test-modules:
+	$(VENV_PYTHON) tools/test_modules.py backend --list
+	$(VENV_PYTHON) tools/test_modules.py frontend --list
+
+.PHONY: docs-check
+docs-check:
+	$(VENV_PYTHON) tools/check_docs.py

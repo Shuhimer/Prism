@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, FlaskConical, Info, Play, Sparkles } from 'lucide-react';
 import { api, csvText, download, downloadJSON, number, post, waitJob } from './api';
 import { methods } from './catalog';
-import { chartOption, ChartView } from './ChartView';
+import { chartOption, ChartView } from './features/charts/ChartView';
 import { Empty, Loading, SelectField, Table } from './components';
 import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job, AnalysisRun, AnalysisRunInfo, Widget } from './types';
 

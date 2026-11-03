@@ -121,12 +121,12 @@ Helm은 배치 워커에만 공유 PVC와 Kubernetes API 토큰을 제공하고 
 
 ## 검증
 
-- `backend/tests/test_preparation.py`: 단계 순서·원본 보존·수식 차단·형 변환 실패·표본/전체 차이·350컬럼 미리보기·HTTP 작업 흐름·Kubernetes Job 계약.
+- `backend/tests/data/test_preparation.py`: 단계 순서·원본 보존·수식 차단·형 변환 실패·표본/전체 차이·350컬럼 미리보기·HTTP 작업 흐름·Kubernetes Job 계약.
 - `PRISM_RUN_PYTHON_CONTAINER_TESTS=1`: 실제 Docker에서 GUI → Python → GUI 혼합 흐름과 실패 시 중간 결과 정리, pandas/Polars 결과, 원본 쓰기 차단, non-root·소켓/환경변수 차단·네트워크 차단, timeout/코드 실패 시 미게시 검사.
 - `backend/tests/cluster/test_preparation_cluster.py`: 실제 PostgreSQL/S3에서 원본 갱신 중 제출 버전 유지, 원자적 게시, 두 번째 소스 갱신의 버전 고정과 권한 회수, workspace 격리.
 - `scripts/preparation-qa.py`: 실제 로컬 API에서 304컬럼 입력 + 두 번째 데이터셋 → GUI/Join/Concat/분기 → 4개 출력(80/80/160/40행)을 검증한다. 노드 이동·미리보기·전체 실행·설정 다운로드·양 테마·모바일도 검사한다.
 
-- `backend/tests/test_preparation_agent.py`: 메타데이터 도구 → GUI/Python 초안, 실행 없는 적용 계약, SQL 소스 그룹·권한·비밀 제외를 검사한다. 외부 모델 응답은 모의 응답을 사용한다.
+- `backend/tests/ai/test_preparation_agent.py`: 메타데이터 도구 → GUI/Python 초안, 실행 없는 적용 계약, SQL 소스 그룹·권한·비밀 제외를 검사한다. 외부 모델 응답은 모의 응답을 사용한다.
 - 브라우저 Agent 검증은 결정적 모의 응답으로 코드 채우기·오래된 제안 차단·대화 유지·적용 시 미실행을 확인한다. 실제 외부 모델의 응답 품질·연결 검증은 별도이다.
 
 Kubernetes 실행은 Job 계약 검사와 Helm 렌더링으로 검증한다. 실제 운영 클러스터의 이미지 pull·RWX 동작·NetworkPolicy 강제·장애 복구 인수는 별도이다.

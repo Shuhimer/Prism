@@ -63,7 +63,7 @@ def create_pivot(identifier, spec: PivotSpec):
 def table_query(identifier, spec: TableQuery):
     columns=describe(identifier)
     selected,limit,window=engine.query_window(columns,spec)
-    from . import table_operations
+    from .features.tables import operations as table_operations
     clause=table_operations.sql_where(spec,columns)
     definition=storage.definition(identifier)
     row_order='user_sorted' if spec.sort else 'snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'

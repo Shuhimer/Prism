@@ -2,7 +2,7 @@
 
 **판단:** `4fc7183`은 반복 보고의 기반까지 갖춘 분석 워크스페이스다. 기능 개수보다 “오늘 업무에 써도 되는 숫자를, 같은 조건으로, 제시간에 전달하는가”를 다음 제품 기준으로 삼는다. 실제 사용률·고객 업무·지원 문의 자료는 없으므로 시장 적합성과 투자 효과는 **미검증**이다.
 
-**확인됨 — 과거 공백의 해소.** `docs/bi-product-review.md`의 예약 갱신·안정 논리 ID 부재는 현재 사실이 아니다. `backend/app/managed_sources.py`의 `create`, `submit_refresh`, `tick`과 `frontend/src/ManagedSourcePanel.tsx`는 수동/예약 전체 갱신, 동일 ID, 실패 이력과 재시도를 제공한다. `backend/tests/test_managed_sources.py`는 이전 스냅샷 보존, 스키마 변경 승격 거부, 분석 입력 고정까지 검사한다. 보고 구독 역시 `backend/app/report_delivery.py`의 `Schedule`, `tick`, `run`과 `frontend/src/ReportSettings.tsx`로 구현되어 있다. 시간대·언어·SMTP·발송 이력·불확실한 발송의 자동 재전송 방지가 있다. 보고 구독을 처음부터 만들자는 제안은 폐기한다.
+**확인됨 — 과거 공백의 해소.** `docs/bi-product-review.md`의 예약 갱신·안정 논리 ID 부재는 현재 사실이 아니다. `backend/app/managed_sources.py`의 `create`, `submit_refresh`, `tick`과 `frontend/src/ManagedSourcePanel.tsx`는 수동/예약 전체 갱신, 동일 ID, 실패 이력과 재시도를 제공한다. `backend/tests/data/test_managed_sources.py`는 이전 스냅샷 보존, 스키마 변경 승격 거부, 분석 입력 고정까지 검사한다. 보고 구독 역시 `backend/app/report_delivery.py`의 `Schedule`, `tick`, `run`과 `frontend/src/ReportSettings.tsx`로 구현되어 있다. 시간대·언어·SMTP·발송 이력·불확실한 발송의 자동 재전송 방지가 있다. 보고 구독을 처음부터 만들자는 제안은 폐기한다.
 
 **확인됨 — 연결되지 않은 업무 계약.** 발송 예약은 시각 기준이며 `Schedule`에 성공 갱신 의존성이나 최대 허용 데이터 나이 조건이 없다. `run`은 마지막 성공 데이터를 사용하는 안내를 붙여 전송한다. `backend/app/report_capture.py:capture`는 데이터 버전을 고정하지만 반환 freshness는 상태와 마지막 성공 시각이다. “갱신 성공 후 발송”과 “마감 이전 데이터면 보류”는 별도 제품 기능이다. 원본 시점은 managed source에서 unknown일 수 있으므로 마지막 성공 시각을 원본 최신성으로 판매할 수 없다.
 

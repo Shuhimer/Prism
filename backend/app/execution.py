@@ -48,7 +48,7 @@ def _query(identifier,spec):
             selected,limit,window=engine.query_window(columns,spec)
             kind=storage.definition(identifier)['kind']
             row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
-            from . import table_operations
+            from .features.tables import operations as table_operations
             frame=table_operations.polars_filter(p.source(identifier),spec,columns)
             total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
             if spec.sort or kind!='file':

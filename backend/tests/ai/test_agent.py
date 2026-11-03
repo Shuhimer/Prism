@@ -1,0 +1,385 @@
+from ..support.agent import dataset, configured
+import json
+import time
+import pandas as pd
+import pytest
+from fastapi import HTTPException
+from app import agent, storage
+from app.cluster import operations, repository, shared_boards
+
+
+
+
+
+
+def request(dataset):
+    return {'message': 'Analyze', 'context': {'page': 'dataset', 'dataset_id': dataset, 'text': 'Current dataset'}}
+
+
+def test_metadata_exact_filtered_and_no_rows(dataset):
+    result = agent.metadata(dataset, {'columns': ['x']})
+    col = result['columns'][0]
+    assert (col['mean'], col['median'], col['std'], col['missing'], col['unique']) == (2, 2, 1, 1, 3)
+    assert col['median_approximate'] is False
+    assert 'private row' not in json.dumps(result)
+    filtered = agent.metadata(dataset, {'columns': ['x'], 'filters': [{'column': 'group', 'operator': 'in', 'values': ['a']}]})
+    assert filtered['rows'] == 2
+    assert filtered['columns'][0]['mean'] == 1.5
+    empty = agent.metadata(dataset, {'columns': ['x'], 'filters': [{'column': 'group', 'operator': 'in', 'values': ['no']}]})
+    assert empty['rows'] == 0 and empty['columns'][0]['median'] is None
+
+
+def test_metadata_wide_pagination_and_validation(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'workspace.sqlite3')
+    identifier = storage.save('wide', pd.DataFrame({f'c{i}': [i] for i in range(305)}))['id']
+    result = agent.metadata(identifier, {'offset': 300, 'limit': 10})
+    assert len(result['columns']) == 5 and result['total_columns'] == 305
+    assert agent.metadata(identifier, {'search': 'c304'})['columns'][0]['name'] == 'c304'
+    with pytest.raises(HTTPException): agent.metadata(identifier, {'columns': ['invented']})
+    with pytest.raises(HTTPException): agent.metadata(identifier, {'filters': [{'column': 'invented', 'operator': 'in', 'values': ['a']}]})
+
+
+def test_metadata_sample_scope(dataset, monkeypatch):
+    real = storage.get
+    def fake(identifier):
+        value = real(identifier); value['rows'] = 100001; return value
+    monkeypatch.setattr(storage, 'get', fake)
+    result = agent.metadata(dataset, {'columns': ['x']})
+    assert result['columns'][0]['median_approximate']
+    assert '10000' in result['approximation']['median']
+
+
+def test_workspace_authorization_before_source(dataset, monkeypatch):
+    from app.cluster.context import scope
+    with storage.use_catalog(storage.catalog_path().parent / 'other' / 'workspace.sqlite3'), scope('other', 'other'):
+        with pytest.raises(HTTPException) as error: agent.metadata(dataset, {})
+        assert error.value.status_code == 404
+
+
+def tool(name, arguments, identifier='call1'):
+    return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(arguments)}}
+
+
+def test_typed_loop_proposal_and_rejected_tools(dataset, configured, monkeypatch):
+    replies = iter([
+        {'tool_calls': [tool('dataset_metadata', {'dataset_id': dataset, 'columns': ['x']}), tool('execute_sql', {'sql': 'select *'}), tool('dataset_metadata', {'dataset_id': dataset, 'columns': ['invented']})]},
+        {'tool_calls': [tool('propose_visualization', {'type': 'chart', 'title': 'Average', 'reason': 'Compare groups', 'dataset_id': dataset, 'charts': [{'x': 'group', 'y': 'x', 'aggregation': 'mean'}]})]},
+        {'content': 'The average is 2.'}])
+    captured = []
+    def fake(messages, tools, deadline):
+        captured.append(json.dumps(messages)); return next(replies)
+    monkeypatch.setattr(agent, 'provider', fake)
+    value = agent.chat(request(dataset))
+    assert len(value['proposals']) == 1
+    assert len([t for t in value['tools'] if t['summary'].startswith('Rejected')]) == 2
+    assert 'private row' not in ''.join(captured)
+
+
+def test_proposal_rejects_hallucinated_columns(dataset):
+    with pytest.raises(HTTPException):
+        agent.validate_proposal({'type': 'chart', 'title': 'bad', 'reason': '', 'dataset_id': dataset, 'charts': [{'x': 'invented', 'y': 'x'}]})
+
+
+def test_provider_wire_and_no_secret_response(configured, monkeypatch):
+    seen = {}
+    class Response:
+        status_code = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def iter_content(self, chunk_size): yield b'{"choices":[{"message":{"role":"assistant","content":"ok"}}]}'
+    def post(url, **kwargs): seen.update(url=url, **kwargs); return Response()
+    monkeypatch.setattr(agent.requests, 'post', post)
+    assert agent.provider([{'role': 'user', 'content': 'Hello'}], [], time.monotonic() + 20)['content'] == 'ok'
+    assert seen['url'] == 'https://provider.invalid/v1/chat/completions'
+    assert seen['headers']['Authorization'] == 'Bearer secret-key'
+    assert seen['json']['messages'][0]['role'] == 'user'
+    assert agent.safe_text('secret-key https://provider.invalid/v1') == '[redacted] [redacted]'
+    assert set(agent.settings()) == {'enabled', 'model', 'timeout_seconds'}
+
+
+@pytest.mark.parametrize('mode', ['timeout', 'invalid', 'status'])
+def test_provider_errors_sanitized(configured, monkeypatch, mode):
+    class Response:
+        status_code = 500 if mode == 'status' else 200
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def iter_content(self, size): yield b'invalid secret-key'
+    def post(*args, **kwargs):
+        if mode == 'timeout': raise agent.requests.Timeout('secret-key')
+        return Response()
+    monkeypatch.setattr(agent.requests, 'post', post)
+    with pytest.raises(HTTPException) as error: agent.provider([], [], time.monotonic() + 1)
+    assert 'secret-key' not in str(error.value.detail)
+    assert error.value.status_code == (504 if mode == 'timeout' else 502)
+
+
+def test_malformed_tool_response_and_loop_limit(dataset, configured, monkeypatch):
+    monkeypatch.setattr(agent, 'provider', lambda *args: {'tool_calls': [None]})
+    with pytest.raises(HTTPException) as error: agent.chat(request(dataset))
+    assert error.value.status_code == 502
+    monkeypatch.setattr(agent, 'provider', lambda *args: {'tool_calls': [tool('describe_screen', {})]})
+    result = agent.chat(request(dataset))
+    assert len(result['tools']) == 6 and '한도' in result['message']
+
+
+def test_insight_filters_and_dispatch(dataset, configured, monkeypatch):
+    seen = []
+    def fake(messages, tools, deadline): seen.append(messages); return {'content': 'Filtered mean 1.5'}
+    monkeypatch.setattr(agent, 'provider', fake)
+    value = operations.execute('agent_insight', {'identifier': dataset, 'spec': {'columns': ['x'], 'prompt': 'Explain', 'filters': [{'column': 'group', 'operator': 'in', 'values': ['a']}]}})['value']
+    assert value['metadata']['rows'] == 2
+    assert value['metadata']['columns'][0]['mean'] == 1.5
+    assert 'private row' not in json.dumps(seen)
+    assert 'agent_insight' in repository.KINDS
+
+
+def test_shared_sanitizer_and_job_redaction():
+    board = {'grant_id': 'grant', 'id': 'owner', 'name': 'board', 'revision': 3, 'widgets': [{'id': 'a', 'kind': 'agent', 'datasetId': 'secret-dataset', 'config': {'title': 'Insight'}, 'agentColumns': ['x'], 'agentPrompt': 'Explain'}]}
+    sanitized = shared_boards.sanitized(board)
+    assert 'secret-dataset' not in json.dumps(sanitized)
+    job = dict(id='job', kind='agent_insight', status='succeeded', created_at='', updated_at='', error=None, result={'value': {'metadata': {'dataset_id': 'secret-dataset', 'rows': 4}, 'text': 'ok'}})
+    result = shared_boards.scoped_job(job, 'grant')
+    assert 'dataset_id' not in result['result']['value']['metadata']
+    assert job['result']['value']['metadata']['dataset_id'] == 'secret-dataset'
+    assert result['poll_url'] == '/shared-dashboards/grant/jobs/job'
+
+
+def test_disabled_and_local_job(dataset, monkeypatch):
+    monkeypatch.delenv('PRISM_AI_API_KEY', raising=False)
+    assert not agent.settings()['enabled']
+    with pytest.raises(HTTPException) as error: agent.chat(request(dataset))
+    assert error.value.status_code == 503
+    response = agent.post_metadata(dataset, agent.MetadataRequest(columns=['x']))
+    job = json.loads(response.body)
+    for _ in range(100):
+        value = agent.jobs.get(job['id'])
+        if value['status'] in {'succeeded', 'failed'}: break
+        time.sleep(.01)
+    assert value['status'] == 'succeeded'
+    assert value['result']['value']['rows'] == 4
+
+
+def test_category_counts_and_filter_proposals(dataset):
+    result = agent.category_counts(agent.CategoryTool(dataset_id=dataset, column='group'))
+    assert result['counts'] == [{'value': 'a', 'count': 2}, {'value': 'b', 'count': 2}]
+    context = agent.ScreenContext(page='dataset', dataset_id=dataset)
+    proposal = {'type': 'set_filters', 'title': 'Only a', 'reason': 'Requested', 'dataset_id': dataset,
+                'filters': [{'column': 'group', 'operator': 'in', 'values': ['a']}], 'charts': []}
+    assert agent.validate_proposal(proposal, context)['filters'][0]['column'] == 'group'
+    proposal['filters'][0]['column'] = 'missing'
+    with pytest.raises(HTTPException): agent.validate_proposal(proposal, context)
+
+
+def test_analysis_tool_dispatch_is_async_and_preserves_filters(dataset, configured, monkeypatch):
+    seen = []
+    monkeypatch.setattr(agent.jobs, 'submit', lambda kind, fn, *args: seen.append((kind, args)) or {'id': 'child', 'kind': kind, 'status': 'queued'})
+    filters = [{'column': 'group', 'operator': 'in', 'values': ['a']}]
+    replies = iter([{'tool_calls': [tool('run_analysis', {'dataset_id': dataset, 'config': {'method': 'descriptive', 'features': ['x']}, 'filters': filters})]}, {'content': 'Analysis queued.'}])
+    monkeypatch.setattr(agent, 'provider', lambda *args: next(replies))
+    value = request(dataset); value['context']['filters'] = filters
+    result = agent.chat(value)
+    assert result['analysis_jobs'][0]['id'] == 'child'
+    assert seen[0][0] == 'analysis'
+    assert seen[0][1][-1][0].column == 'group'
+
+
+def test_update_proposal_target_and_revision(dataset):
+    context = agent.ScreenContext(page='dashboard', dataset_id=dataset, board_id='board', board={'id': 'board', 'name': 'Board', 'revision': 2, 'widgets': [{'id': 'widget', 'datasetId': dataset, 'kind': 'chart'}]})
+    proposal = {'type': 'update_chart', 'title': 'New', 'reason': '', 'dataset_id': dataset, 'board_id': 'board', 'widget_id': 'widget', 'revision': 2, 'charts': [{'x': 'group', 'y': 'x'}]}
+    assert agent.validate_proposal(proposal, context)['widget_id'] == 'widget'
+    proposal['revision'] = 1
+    with pytest.raises(ValueError): agent.validate_proposal(proposal, context)
+
+
+def test_shared_insight_restricted_columns_and_revision(monkeypatch, configured):
+    from contextlib import contextmanager
+    board = {'grant_id': 'grant', 'workspace': 'owner-space', 'owner_subject': 'owner', 'revision': 2, 'widgets': [
+        {'id': 'ai', 'kind': 'agent', 'datasetId': 'dataset', 'agentColumns': ['x'], 'agentPrompt': 'Persisted prompt'},
+        {'id': 'chart', 'datasetId': 'dataset', 'config': {'kind': 'bar', 'x': 'category', 'y': 'hidden'}}]}
+    class Connection:
+        def execute(self, sql, args=()): return self
+        def fetchone(self): return {'widget_id': 'ai', 'revision': 1}
+    @contextmanager
+    def connection(): yield Connection()
+    monkeypatch.setattr(shared_boards, 'cluster_only', lambda: None)
+    monkeypatch.setattr(shared_boards.db, 'connection', connection)
+    monkeypatch.setattr(shared_boards, 'access', lambda *args, **kwargs: board)
+    with pytest.raises(HTTPException) as error:
+        shared_boards.agent_insight('grant', 'ai', shared_boards.InsightBody(filters=[{'column': 'hidden', 'operator': 'range', 'lower': 0}]))
+    assert error.value.status_code == 422
+    with pytest.raises(HTTPException) as error: shared_boards.authorized_job(Connection(), 'grant', 'job')
+    assert error.value.status_code == 404
+    with pytest.raises(Exception): shared_boards.InsightBody.model_validate({'columns': ['hidden'], 'prompt': 'Override'})
+
+
+def test_metadata_join_and_pivot(dataset):
+    from app import relational
+    from app.query_models import JoinSpec, PivotSpec
+    right = storage.save('labels', pd.DataFrame({'group': ['a', 'b'], 'rank': [10, 20]}))['id']
+    joined = relational.create_join(JoinSpec(left_id=dataset, right_id=right, keys=[{'left': 'group', 'right': 'group'}]))['id']
+    assert agent.metadata(joined, {'columns': ['x']})['columns'][0]['median'] == 2
+    pivot = relational.create_pivot(dataset, PivotSpec(rows=['secret'], column='group', value='x', values=['a', 'b']))['id']
+    value = agent.metadata(pivot, {'columns': ['a']})
+    assert value['rows'] == 1
+    assert value['columns'][0]['max'] == 3
+
+
+def test_older_provider_token_parameter(configured, monkeypatch):
+    seen = []
+    class Response:
+        status_code = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def iter_content(self, size): yield b'{"choices":[{"message":{"content":"ok"}}]}'
+    monkeypatch.setenv('PRISM_AI_TOKEN_PARAMETER', 'max_tokens')
+    monkeypatch.setattr(agent.requests, 'post', lambda *args, **kwargs: seen.append(kwargs['json']) or Response())
+    agent.provider([], [], time.monotonic() + 2)
+    assert seen[0]['max_tokens'] == 2200 and 'max_completion_tokens' not in seen[0]
+
+
+def test_builder_update_and_image_validation(dataset):
+    context = agent.ScreenContext(page='builder', dataset_id=dataset, chart={'x': 'group', 'y': 'x'})
+    assert agent.validate_proposal({'type': 'update_chart', 'title': 'Mean', 'reason': '', 'dataset_id': dataset, 'charts': [{'x': 'group', 'y': 'x', 'aggregation': 'mean'}]}, context)['type'] == 'update_chart'
+    from pydantic import ValidationError
+    for images in [['https://private.invalid/x.png'], ['data:image/png;base64,bm90LXBuZw=='], ['data:image/png;base64,!!!!']]:
+        with pytest.raises(ValidationError): agent.ChatRequest.model_validate({**request(dataset), 'images': images})
+
+
+def test_verified_image_payload_and_model_rationale(dataset, configured, monkeypatch):
+    from app import ai_models
+    import base64
+    image = 'data:image/png;base64,' + base64.b64encode(b'\x89PNG\r\n\x1a\nimage').decode()
+    selected = {'id': 'vision', 'model': 'vision-model', 'api_key': 'private-registry-key', 'base_url': 'https://vision.invalid/v1', 'timeout_seconds': 60, 'rationale': 'Verified vision routing'}
+    seen = []
+    monkeypatch.setattr(ai_models, 'resolve_model', lambda **kwargs: seen.append(kwargs) or selected)
+    def fake(config, payload, deadline):
+        assert config['api_key'] == 'private-registry-key'
+        seen.append(payload)
+        return {'choices': [{'message': {'content': 'private-registry-key answer'}}]}
+    monkeypatch.setattr(ai_models, 'provider_post', fake)
+    reply = agent.chat({**request(dataset), 'model_id': 'vision', 'images': [image]})
+    assert seen[0]['has_images'] is True
+    assert seen[1]['messages'][-1]['content'][1]['image_url']['url'] == image
+    assert all(image not in m['content'] for m in seen[1]['messages'][:-1])
+    assert reply['model_id'] == 'vision' and reply['model_rationale'] == 'Verified vision routing'
+    assert 'private-registry-key' not in reply['message']
+    assert agent._ACTIVE_MODEL.get() is None
+
+
+def test_text_model_does_not_silently_drop_images(dataset, configured, monkeypatch):
+    from app import ai_models
+    import base64
+    monkeypatch.setattr(ai_models, 'resolve_model', lambda **kwargs: None)
+    image = 'data:image/png;base64,' + base64.b64encode(b'\x89PNG\r\n\x1a\nimage').decode()
+    with pytest.raises(HTTPException) as error: agent.chat({**request(dataset), 'images': [image]})
+    assert error.value.status_code == 422
+
+
+def test_shared_insight_resolves_model_in_owner_scope(monkeypatch):
+    from contextlib import contextmanager
+    from app.cluster.context import identity, scope
+    board = {'grant_id': 'grant', 'workspace': 'owner-space', 'owner_subject': 'owner', 'revision': 2, 'widgets': [
+        {'id': 'ai', 'kind': 'agent', 'datasetId': 'dataset', 'agentColumns': ['x'], 'agentPrompt': 'Persisted prompt'}]}
+    class Connection:
+        def execute(self, *args): pass
+    @contextmanager
+    def connection(): yield Connection()
+    seen = []
+    monkeypatch.setattr(shared_boards, 'cluster_only', lambda: None)
+    monkeypatch.setattr(shared_boards.db, 'connection', connection)
+    monkeypatch.setattr(shared_boards, 'access', lambda *args, **kwargs: board)
+    monkeypatch.setattr(agent, 'require_enabled', lambda **kwargs: seen.append((identity().workspace, identity().subject, kwargs)))
+    monkeypatch.setattr(shared_boards.repository, 'submit', lambda *args, **kwargs: dict(id='job', kind='agent_insight', status='queued', created_at='', updated_at='', error=None, result=None))
+    with scope('guest', 'recipient-space'):
+        response = shared_boards.agent_insight('grant', 'ai', shared_boards.InsightBody())
+        assert identity().workspace == 'recipient-space'
+    assert response.status_code == 202
+    assert seen == [('owner-space', 'owner', {'task': 'insight', 'allow_personal': False})]
+
+
+def test_private_and_shared_insight_model_policy(dataset, configured, monkeypatch):
+    from app import ai_models
+    policies = []
+    monkeypatch.setattr(ai_models, 'resolve_model', lambda **kwargs: policies.append(kwargs['allow_personal']) or None)
+    monkeypatch.setattr(agent, 'provider', lambda *args: {'content': 'Computed insight'})
+    payload = {'identifier': dataset, 'spec': {'columns': ['x'], 'prompt': 'Explain'}}
+    assert agent.dispatch('agent_insight', payload)['text'] == 'Computed insight'
+    assert agent.dispatch('agent_insight', {**payload, 'shared_scope': 'grant:widget:revision'})['text'] == 'Computed insight'
+    assert policies == [True, False]
+
+
+def test_dashboard_widget_updates_validate_existing_dataset_layout(dataset):
+    from pydantic import ValidationError
+    other = storage.save('other', pd.DataFrame({'axis': ['one'], 'measure': [10]}))['id']
+    context = agent.ScreenContext(page='dashboard', dataset_id=dataset, board_id='board', board={'id': 'board', 'name': 'Board', 'revision': 2, 'widgets': [
+        {'id': 'first', 'kind': 'chart', 'datasetId': dataset}, {'id': 'second', 'kind': 'chart', 'datasetId': other}, {'id': 'note', 'kind': 'text'}]})
+    proposal = {'type': 'update_dashboard', 'title': 'Layout update', 'reason': '', 'dataset_id': dataset, 'board_id': 'board', 'revision': 2, 'charts': [], 'widget_updates': [
+        {'widget_id': 'second', 'config': {'x': 'axis', 'y': 'measure'}, 'layout': {'x': 20, 'y': 40, 'w': 640, 'h': 410, 'z': 1}}, {'widget_id': 'note', 'placed': False}]}
+    value = agent.validate_proposal(proposal, context)
+    assert value['widget_updates'][0]['config']['y'] == 'measure'
+    assert value['widget_updates'][1]['placed'] is False
+    proposal['widget_updates'][0]['config']['y'] = 'x'
+    with pytest.raises(HTTPException): agent.validate_proposal(proposal, context)
+    proposal['widget_updates'] = [{'widget_id': 'missing'}]
+    with pytest.raises(ValueError): agent.validate_proposal(proposal, context)
+    proposal['widget_updates'] = [{'widget_id': 'note', 'config': {'x': 'group', 'y': 'x'}}]
+    with pytest.raises(ValueError): agent.validate_proposal(proposal, context)
+    proposal['widget_updates'] = [{'widget_id': 'note', 'layout': {'x': 0, 'y': 0, 'w': 1, 'h': 100, 'z': 0}}]
+    with pytest.raises(ValidationError): agent.validate_proposal(proposal, context)
+
+
+def test_analysis_result_only_returns_aggregates_and_authorizes(dataset, monkeypatch):
+    base = {'id': 'analysis', 'kind': 'analysis', 'status': 'succeeded', 'error': None, 'result': {'analysis': {'method': 'regression', 'dataset_id': dataset, 'metrics': [{'label': 'R2', 'value': .8}], 'notes': ['Aggregate result'], 'plot': {'data': [{'raw': 'secret-individual'}]}, 'tables': [{'title': 'Coefficients', 'columns': ['feature', 'coefficient'], 'rows': [{'feature': 'x', 'coefficient': 2}]}]}}}
+    monkeypatch.setattr(agent.jobs, 'get', lambda identifier: base)
+    value = agent.analysis_result(agent.AnalysisResultTool(job_id='analysis'))
+    assert value['tables'][0]['rows'][0]['coefficient'] == 2
+    assert 'secret-individual' not in json.dumps(value)
+    base['result']['analysis']['method'] = 'qq'
+    base['result']['analysis']['tables'][0]['rows'] = [{'raw': 'individual observation'}]
+    assert agent.analysis_result(agent.AnalysisResultTool(job_id='analysis'))['tables'] == []
+    def denied(identifier): raise HTTPException(404, 'Missing scoped job')
+    monkeypatch.setattr(agent.jobs, 'get', denied)
+    with pytest.raises(HTTPException): agent.analysis_result(agent.AnalysisResultTool(job_id='other-workspace'))
+
+
+def test_cluster_child_analysis_idempotency_survives_parent_retry(dataset, monkeypatch):
+    from app.cluster.context import Attempt, scope
+    seen = []
+    real_validate = agent.validate_columns
+    profile, columns = real_validate(dataset, ['x'])
+    monkeypatch.setattr(agent, 'enabled', lambda: True)
+    monkeypatch.setattr(agent, 'validate_columns', lambda *args: (profile, columns))
+    def submit(kind, payload, key=None):
+        seen.append((kind, payload, key))
+        return {'id': key or 'direct', 'kind': kind, 'status': 'queued'}
+    monkeypatch.setattr(repository, 'submit', submit)
+    args = agent.AnalysisTool(dataset_id=dataset, config={'method': 'descriptive', 'features': ['x']})
+    with scope('owner', 'workspace', Attempt('parent-job', 1, 'result-one')):
+        first = agent.submit_analysis(args)
+    with scope('owner', 'workspace', Attempt('parent-job', 2, 'result-two')):
+        second = agent.submit_analysis(args)
+        different = agent.submit_analysis(args.model_copy(update={'config': args.config.model_copy(update={'method': 'normality'})}))
+    with scope('owner', 'workspace'):
+        agent.submit_analysis(args)
+    assert first['id'] == second['id']
+    assert different['id'] != first['id']
+    assert seen[0][2].startswith('agent-analysis:parent-job:')
+    assert seen[-1][2] is None
+
+
+def test_provider_secret_error_context_is_suppressed_in_logs(configured, monkeypatch, caplog):
+    import logging
+    import traceback
+    def fail(*args, **kwargs): raise agent.requests.Timeout('secret-key https://provider.invalid/v1')
+    monkeypatch.setattr(agent.requests, 'post', fail)
+    with caplog.at_level(logging.ERROR):
+        try:
+            agent.provider([], [], time.monotonic() + 2)
+        except HTTPException as error:
+            assert error.__suppress_context__
+            formatted = ''.join(traceback.format_exception(error))
+            logging.getLogger('provider-test').exception('Job attempt failed')
+    assert 'secret-key' not in formatted
+    assert 'provider.invalid' not in formatted
+    assert 'secret-key' not in caplog.text
+    assert 'provider.invalid' not in caplog.text

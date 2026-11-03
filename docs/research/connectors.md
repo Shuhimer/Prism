@@ -1,5 +1,8 @@
 # 데이터 저장·연결 방식 조사와 지원 현황
 
+> **시점 기록:** 아래 검토·설계·측정 수치와 당시 미구현 항목은 작성 시점의 근거를 보존한다. 현재 기능·운영 계약은 [현행 문서 목록](../README.md)을 기준으로 확인한다.
+
+
 조사일: 2026-11-02. [Apache Iceberg](https://iceberg.apache.org/), [Delta Lake](https://docs.delta.io/index.html), [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html), [Google Cloud Storage](https://cloud.google.com/storage/docs/introduction), [Azure Blob](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction), [PostgreSQL COPY](https://www.postgresql.org/docs/current/sql-copy.html), [Snowflake 데이터 적재](https://docs.snowflake.com/en/user-guide/data-load-overview) 공식 문서를 확인했다. 최근 방식은 객체 저장소·Parquet와 개방형 테이블 포맷, SQL 웨어하우스, 읽기 전용 연합 조회, 스냅샷/변경 데이터 캡처가 함께 사용된다. 이번 구현은 원본의 **불변 데이터셋 스냅샷**을 만들어 기존 차트·Join·분석·대시보드에 연결한다. Iceberg/Delta의 현재 버전 메타데이터를 읽지만 CDC는 제공하지 않는다.
 
 ## 사용할 수 있는 10개 연결 경로

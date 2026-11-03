@@ -17,7 +17,7 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 3. **Control tools**: 데이터 목록, 메타데이터, 현재 화면 설명, 차트 추천/설정 검증, 대시보드 초안 작성, 지원 기능 안내. 결과는 검증된 차트/대시보드 제안으로 반환하며 UI의 적용 버튼으로 기존 작성·저장 경로에 반영한다. 모델이 직접 공유 권한이나 데이터 삭제를 변경하지 않는다.
 4. **Text screen context**: DOM 전체나 스크린샷 대신 페이지, 선택 데이터셋, 차트 설정, 대시보드 제목·객체 종류/배치, 활성 필터, 분석 방법을 구조화하고 사람이 읽는 텍스트로 직렬화한다. 화면에 표시되지 않은 데이터 행, 토큰, 연결정보는 제외한다. UI에서 실제 전달 맥락을 확인할 수 있다.
 5. **Agent panel**: 일관된 오른쪽 패널, 질문/응답/실행 도구와 제안 표시, 로딩·오류·취소/재시도. 등록 완료 시 추천 진입점을 제공하고 사용자가 켠 자동 추천은 등록한 데이터에 대해 실행한다. 화면 변화는 이후 질문에 최신 상태로 반영한다.
-6. **AI insight canvas widget**: `kind: 'agent'`, datasetId, 선택 columns, prompt. 같은 데이터셋의 활성 교차 필터를 받아 debounce 후 worker에서 통계와 설명을 생성한다. 요청 취소/세대 확인으로 늦은 응답이 새 필터 설명을 덮지 않게 한다. 필터 범위·관측 행수·근사 여부·생성 시점을 표시하고 생성 중/빈 결과/실패를 구분한다. Markdown은 기존 안전한 렌더링 사용. 숫자는 도구 근거로만 설명, 인과관계/유의성은 통계 검정 없이 단정하지 않는다.
+6. **AI insight canvas widget**: `kind: 'agent'`, datasetId, 선택 columns, prompt. 같은 데이터셋의 활성 교차 필터를 사용하며, 사용자의 명시적 생성/재생성 요청에서 worker가 통계와 설명을 생성·저장한다. 재열람은 저장 결과를 읽고 필터 변경은 조건 변경을 표시한다. 요청 취소/세대 확인으로 늦은 응답이 새 필터 설명을 덮지 않게 한다. 필터 범위·관측 행수·근사 여부·생성 시점을 표시하고 생성 중/빈 결과/실패를 구분한다. Markdown은 기존 안전한 렌더링 사용. 숫자는 도구 근거로만 설명, 인과관계/유의성은 통계 검정 없이 단정하지 않는다.
 7. **Isolation**: 기존 workspace identity와 jobs scope를 사용한다. cluster에서 모델 호출·통계는 API pod가 아닌 worker에서 처리한다. 외부 공유 위젯은 persisted prompt/columns만 사용하고 grant/revision을 매 조회·poll에 재검증한다. 수신자가 원본 dataset ID, 임의 컬럼/프롬프트를 지정할 수 없다.
 
 ## API 계약 (구현 에이전트 공통)
@@ -73,17 +73,20 @@ metadata(dataset, columns, filters):
   return json_finite_values_only()
 
 on_widget_filters_changed(filters):
-  abort_previous_wait(); clear_or_mark_previous_text_stale()
-  debounce:
-    reply = insight_job(persisted_columns, prompt, filters)
-    if request_generation_is_current: render(reply)
+  abort_previous_wait()
+  compare_saved_basis_and_mark_stale(filters)
+
+on_generate_clicked(filters):
+  authorize_edit_and_current_inputs()
+  reserve_workspace_hourly_call_budget()
+  enqueue_insight_and_save_run(filters)
 
 shared_insight(grant, widget, filters):
   access = authorize_grant_and_revision()
   widget = load_persisted_agent_widget(access)
-  validate_filters_against_shared_selectable_columns()
-  enqueue_in_owner_scope(widget.columns, widget.prompt, filters)
-  return_scoped_poll_url_rechecking_grant_and_revision()
+  saved = authorize_saved_run_and_current_dataset_access(widget)
+  return_sanitized_saved_explanation_with_basis(saved, filters)
+
 ```
 
 ## 자연어 생성·수정·분석 실행 확장
@@ -120,10 +123,12 @@ on_analysis_job_finished(job):
 - 실제 호환 API request/response 형식은 fake HTTP provider로 검증한다. 키 미설정·timeout·invalid JSON·잘못된 도구·반복 상한·허구 컬럼·교차 workspace를 테스트한다.
 - 메타데이터: 알려진 작은 데이터의 mean/median/std/distinct/null, 필터, 빈 데이터, 넓은 스키마, 근사 표시, join/pivot 경로 테스트.
 - 제안 적용과 분석 객체는 기존 viewer 권한, 저장 검증, 외부 공유 sanitizer/poll의 범위를 지킨다.
-- 브라우저로 채팅 → 제안 → 차트/대시보드 적용 → 필터 변경 → AI 객체 갱신 흐름과 양 테마를 검증한다.
+- 브라우저로 채팅 → 제안 → 차트/대시보드 적용 → 필터 변경 표시 → 명시적 AI 객체 재생성 흐름과 양 테마를 검증한다.
 - 실제 외부 모델 키가 없으면 라이브 모델 검증 완료라고 표기하지 않는다. 샘플 설명을 실 모델 결과처럼 표시하지 않는다.
 
-## 구현 검증 기록
+## 초기 구현 시점 검증 기록
+
+아래 수치와 브라우저 시나리오는 초기 구현 당시 기록이다. 현재 저장 설명 계약은 [구현 상태](implementation-12.md), 재현 명령은 [개발 안내](development.md)를 따른다.
 
 - 백엔드 전체 회귀 검사: **366 passed, 35 skipped**. 생략 항목은 별도 인프라를 요구하는 기존 cluster 검사다.
 - 프런트엔드: **11개 테스트 파일 통과**, TypeScript/Vite production build 통과. 기존 대형 번들 경고는 남아 있다.
@@ -131,4 +136,4 @@ on_analysis_job_finished(job):
 - Chromium 모의 API 검사: 차트 범위 질문, 대시보드 부분 수정, 자연어 연동 필터와 AI 설명 갱신, 늦은 응답 무시, 분석 결과 표시/대시보드 전송/후속 작업 ID, viewer 변경 차단, 외부 공유의 필터 전용 요청, 모델 선택·설정·이미지 첨부·대화 유지. 런타임 오류 0개.
 - 모델 설정 UI 별도 검사: 개인/공용 관리 권한, 생성/수정/삭제/재검사, 오류 시 입력 유지, 빈 키 수정 시 기존 키 유지, timeout 120초 저장, text_only/token_parameter 설정, 키 표시·브라우저 저장 방지, 키보드 조작.
 
-브라우저 재현: `scripts/agent-qa.py`. 통신 통합 검사: `backend/tests/test_agent_http_integration.py`. 운영 설정: [AI 운영 안내](ai-agent-operations.md).
+브라우저 재현: `scripts/agent-qa.py`. 통신 통합 검사: `backend/tests/ai/test_agent_http_integration.py`. 운영 설정: [AI 운영 안내](ai-agent-operations.md).

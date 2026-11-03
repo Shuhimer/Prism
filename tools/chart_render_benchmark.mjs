@@ -11,7 +11,7 @@ import * as echarts from '${root}/frontend/node_modules/echarts/core';
 import { ScatterChart } from '${root}/frontend/node_modules/echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent } from '${root}/frontend/node_modules/echarts/components';
 import { CanvasRenderer } from '${root}/frontend/node_modules/echarts/renderers';
-import { GpuScatter } from '${root}/frontend/src/GpuScatter';
+import { GpuScatter } from '${root}/frontend/src/features/charts/GpuScatter';
 echarts.use([ScatterChart,GridComponent,TooltipComponent,LegendComponent,CanvasRenderer]);
 window.runTrial=(mode,count)=>new Promise((resolve,reject)=>{
  const host=document.createElement('div');Object.assign(host.style,{width:'900px',height:'500px',position:'relative'});document.body.appendChild(host);

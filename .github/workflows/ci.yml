@@ -31,8 +31,10 @@ jobs:
           python -m pip install --no-deps -e ./backend
           python -m pip check
           python tools/check_dependency_locks.py
+      - name: Documentation links
+        run: python tools/check_docs.py
       - name: Test API
-        run: python -m pytest backend/tests -q
+        run: python tools/test_modules.py backend all -q
 
   frontend:
     runs-on: ubuntu-latest
@@ -47,7 +49,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Interactive API queue tests
+      - name: Frontend module tests
         run: npm test
       - name: Type check and build
         run: npm run build

@@ -11,7 +11,7 @@
 
 **판단:** `4fc7183`은 반복 보고의 기반까지 갖춘 분석 워크스페이스다. 기능 개수보다 “오늘 업무에 써도 되는 숫자를, 같은 조건으로, 제시간에 전달하는가”를 다음 제품 기준으로 삼는다. 실제 사용률·고객 업무·지원 문의 자료는 없으므로 시장 적합성과 투자 효과는 **미검증**이다.
 
-**확인됨 — 과거 공백의 해소.** `docs/bi-product-review.md`의 예약 갱신·안정 논리 ID 부재는 현재 사실이 아니다. `backend/app/managed_sources.py`의 `create`, `submit_refresh`, `tick`과 `frontend/src/ManagedSourcePanel.tsx`는 수동/예약 전체 갱신, 동일 ID, 실패 이력과 재시도를 제공한다. `backend/tests/test_managed_sources.py`는 이전 스냅샷 보존, 스키마 변경 승격 거부, 분석 입력 고정까지 검사한다. 보고 구독 역시 `backend/app/report_delivery.py`의 `Schedule`, `tick`, `run`과 `frontend/src/ReportSettings.tsx`로 구현되어 있다. 시간대·언어·SMTP·발송 이력·불확실한 발송의 자동 재전송 방지가 있다. 보고 구독을 처음부터 만들자는 제안은 폐기한다.
+**확인됨 — 과거 공백의 해소.** `docs/bi-product-review.md`의 예약 갱신·안정 논리 ID 부재는 현재 사실이 아니다. `backend/app/managed_sources.py`의 `create`, `submit_refresh`, `tick`과 `frontend/src/ManagedSourcePanel.tsx`는 수동/예약 전체 갱신, 동일 ID, 실패 이력과 재시도를 제공한다. `backend/tests/data/test_managed_sources.py`는 이전 스냅샷 보존, 스키마 변경 승격 거부, 분석 입력 고정까지 검사한다. 보고 구독 역시 `backend/app/report_delivery.py`의 `Schedule`, `tick`, `run`과 `frontend/src/ReportSettings.tsx`로 구현되어 있다. 시간대·언어·SMTP·발송 이력·불확실한 발송의 자동 재전송 방지가 있다. 보고 구독을 처음부터 만들자는 제안은 폐기한다.
 
 **확인됨 — 연결되지 않은 업무 계약.** 발송 예약은 시각 기준이며 `Schedule`에 성공 갱신 의존성이나 최대 허용 데이터 나이 조건이 없다. `run`은 마지막 성공 데이터를 사용하는 안내를 붙여 전송한다. `backend/app/report_capture.py:capture`는 데이터 버전을 고정하지만 반환 freshness는 상태와 마지막 성공 시각이다. “갱신 성공 후 발송”과 “마감 이전 데이터면 보류”는 별도 제품 기능이다. 원본 시점은 managed source에서 unknown일 수 있으므로 마지막 성공 시각을 원본 최신성으로 판매할 수 없다.
 
@@ -121,7 +121,7 @@
 
 **확인됨:** 변화탐지는 유일한 순서 열을 강제하고 표본 모드를 거부한다. Pettitt는 동률·자기상관 미보정 근사 p-value, CUSUM은 임계값 없는 회고적 후보임을 명시한다. 이를 운영 경보나 계절성 제거된 변화로 해석하면 안 된다. 반복 분석의 검정군·다중검정 보정은 안내 문구만 확인된다(`frontend/src/analysisGuide.ts`). Welch/ANOVA에 효과크기·차이 CI를 붙이고 검정군을 명시하는 기능이 유용하다. 자동 가정검정 통과를 타당성 보증으로 삼지는 말아야 한다.
 
-**추론:** `Analysis.tsx`와 `AnalysisWidget.tsx`는 메트릭·주의사항을 표시하고 저장 위젯에 실행 시점을 붙여 오해 방지 기반을 갖췄다. 다음 개선은 알고리즘 수보다 표본·관측단위·평가분할·효과와 불확실성을 결과/대시보드에 일관되게 유지하는 것이다. `backend/tests/test_advanced_analysis.py`에 SciPy 대조·정렬 불변성·홀드아웃 검증이 존재한다. 이번 라운드는 코드 정적 검토이며 테스트 실행 및 실제 사용자의 해석 정확도는 **미검증**이다.
+**추론:** `Analysis.tsx`와 `AnalysisWidget.tsx`는 메트릭·주의사항을 표시하고 저장 위젯에 실행 시점을 붙여 오해 방지 기반을 갖췄다. 다음 개선은 알고리즘 수보다 표본·관측단위·평가분할·효과와 불확실성을 결과/대시보드에 일관되게 유지하는 것이다. `backend/tests/analytics/test_advanced_analysis.py`에 SciPy 대조·정렬 불변성·홀드아웃 검증이 존재한다. 이번 라운드는 코드 정적 검토이며 테스트 실행 및 실제 사용자의 해석 정확도는 **미검증**이다.
 
 
 ---
@@ -136,7 +136,7 @@
 
 **확인됨 — 평가를 동일 조건에서 비교하기 어렵다.** `sql_analysis.py::regression`은 설명변수와 목표값의 hash로 약 25%를 분할하고, 추가 회귀는 행 단위 무작위 분할을 쓴다. 같은 데이터·알고리즘 비교에도 평가 행이 달라질 수 있다. 시간·집단 분할, 교차검증, 공통 기준모델·비교표는 조사 경로에서 확인하지 못했다. `sql_analysis.py::run`은 저장 모델을 별도 전체 유효 행으로 재학습한다고 명시한다. 따라서 화면 평가와 보관 모델의 출력은 서로 다른 학습 범위임을 유지해야 한다. `advanced_analysis.py::change`의 CUSUM/Pettitt는 회고적 단일 변화 후보이며 모델 입력 drift·성능 감시가 아니다.
 
-**추론/제안:** 알고리즘 추가보다 동일 입력 버전·분할 ID·특징 계약·평가 지표를 묶은 실행 기록과 비교 가능한 회귀 파일럿을 우선한다. 실제 예측 품질 향상 폭은 미검증이다. `backend/tests/test_models.py`에는 행 보존·변조 거부·sklearn 추론 동등성 테스트가 존재한다. 이번 라운드는 코드 읽기만 수행했고 테스트와 운영 재현은 실행하지 않았다.
+**추론/제안:** 알고리즘 추가보다 동일 입력 버전·분할 ID·특징 계약·평가 지표를 묶은 실행 기록과 비교 가능한 회귀 파일럿을 우선한다. 실제 예측 품질 향상 폭은 미검증이다. `backend/tests/analytics/test_models.py`에는 행 보존·변조 거부·sklearn 추론 동등성 테스트가 존재한다. 이번 라운드는 코드 읽기만 수행했고 테스트와 운영 재현은 실행하지 않았다.
 
 
 ---
@@ -147,13 +147,13 @@
 
 **확인됨.** 기준 HEAD는 `4fc7183`이다. `backend/app/agent.py::metadata`는 필터·물리 버전·결측·근사 여부를 포함하는 집계만 반환하며 열 선택은 최대 32개다. `category_counts`는 최대 20개 범주 값을 반환하므로 “원본 행 없음”과 “값 자체가 외부에 전달되지 않음”은 구분해야 한다. `TOOLS`는 임의 SQL/코드 실행을 허용하지 않고 Pydantic 스키마와 소스 접근을 검증한다. `SYSTEM`은 데이터명·화면·이력·도구 출력을 비신뢰 입력으로 선언하고 수치 날조와 근거 없는 인과 해석을 금지한다.
 
-**확인됨.** 차트·필터 제안은 `validate_proposal`에서 실제 열·수정 대상·리비전을 검증하고, `frontend/src/agentContext.ts::assertProposalCurrent`의 화면 지문 검사 및 `AgentPanel.tsx`의 명시적 적용 버튼을 거친다. 전처리 `preparation_agent.py::validate_proposal`은 DAG 구조·소스·원본 버전을 검증하며 Python과 GUI 식은 미검증이라고 표시한다. SQL은 동일 DB 근거를 확인한 조회 초안으로 제공한다. `DataPreparation.tsx::applyAgent`도 현재 DAG와 비교하고 적용 후 미리보기를 안내한다. 이 기반은 유지할 가치가 있다.
+**확인됨.** 차트·필터 제안은 `validate_proposal`에서 실제 열·수정 대상·리비전을 검증하고, `frontend/src/features/ai/agentContext.ts::assertProposalCurrent`의 화면 지문 검사 및 `AgentPanel.tsx`의 명시적 적용 버튼을 거친다. 전처리 `preparation_agent.py::validate_proposal`은 DAG 구조·소스·원본 버전을 검증하며 Python과 GUI 식은 미검증이라고 표시한다. SQL은 동일 DB 근거를 확인한 조회 초안으로 제공한다. `DataPreparation.tsx::applyAgent`도 현재 DAG와 비교하고 적용 후 미리보기를 안내한다. 이 기반은 유지할 가치가 있다.
 
 **확인됨.** 모든 행동이 제안인 것은 아니다. 일반 채팅의 `run_analysis`는 별도 적용 없이 실제 분석을 최대 3개 제출한다. 추천 전에 `dataset_metadata`를 호출하라는 요구도 프롬프트일 뿐 서버 선행조건은 아니다. 채팅 도구 추적은 “검증 완료” 수준이어서 답변 수치와 통계 항목을 직접 연결하지 못한다. 위젯 `AgentWidget.tsx`에는 근거 JSON·근사 표시·350ms 지연·오래된 응답 배제가 있다. `ai_models.py::resolve_model`은 태그·우선순위·개인/공용 범위와 검증된 이미지 지원으로 선택하며 비용을 최적화하는 라우터는 아니다.
 
 **추론·개선 방향.** 우선 답변/제안에 버전·필터·사용 통계의 구조화된 근거를 붙이고 근거 없는 수치 제안을 거절하자. 분석 실행은 예상 범위와 취소 의미를 보여 주는 실행 확인을 분리하자. 현재 AI 경로에는 6회 대화 루프·12회 도구·응답당 2,200토큰·시간 제한이 있으나 공급자 사용량 집계와 사용자별 금액 예산은 확인되지 않았다. 위젯 재생성에도 예산·재사용 정책이 필요하다. 프롬프트 공격의 실행 경계는 타입 검증으로 줄지만 오도된 설명까지 막는지는 **미검증**이다.
 
-**검증 범위.** `backend/tests/test_agent.py`, `test_preparation_agent.py`, `test_ai_models.py`와 `frontend/tests/agentPrompts.test.mjs`의 존재 및 일부 테스트 본문을 확인했다. 이번 라운드에는 테스트·실모델 호출·비용 측정을 실행하지 않았다. 앱 코드는 변경하지 않았다.
+**검증 범위.** `backend/tests/ai/test_agent.py`, `test_preparation_agent.py`, `test_ai_models.py`와 `frontend/tests/agentPrompts.test.mjs`의 존재 및 일부 테스트 본문을 확인했다. 이번 라운드에는 테스트·실모델 호출·비용 측정을 실행하지 않았다. 앱 코드는 변경하지 않았다.
 
 
 ---

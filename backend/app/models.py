@@ -4,6 +4,7 @@ No Python objects are deserialized. Fitted parameters are allowlisted, validated
 HMAC authenticated and interpreted by bounded NumPy operations. A materialized
 snapshot gives every source row a stable identifier, including invalid rows.
 """
+from contextlib import contextmanager
 import hashlib
 import hmac
 import importlib.metadata
@@ -116,10 +117,11 @@ def checked_artifact(value):
     return value
 
 
+@contextmanager
 def local_conn():
-    conn = storage.connect()
-    conn.execute('CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY,name TEXT,artifact TEXT,digest TEXT,signature TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)')
-    return conn
+    with storage.connect() as conn:
+        conn.execute('CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY,name TEXT,artifact TEXT,digest TEXT,signature TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)')
+        yield conn
 
 
 def save_artifact(identifier, name, artifact):

@@ -48,7 +48,7 @@
 
 검증 범위: `test_connectors.py`는 PostgreSQL mock batch, SQLite/DuckDB 실제 복제, 드라이버 초기화, 객체 allowlist를 구분한다. 원격 DB별 동시 변경·취소·삭제·schema drift·장시간 부하 통합 검증은 이 파일에서 확인되지 않았다. `test_cache_scheduling.py`에는 cache scope/정의변경/공정 dispatch 사례가 있지만 live 데이터 갱신 검증은 아니다.
 
-실행 확인: 이번 라운드의 `pytest backend/tests/test_connectors.py -q`는 80초 이상 결과를 내지 않아 중단했다. 통과를 주장하지 않으며 위 테스트 설명은 테스트 코드의 검증 범위다. 기존 미추적 `backend/benchmarks/browser_render_benchmark.py`는 수정하지 않았다.
+실행 확인: 이번 라운드의 `pytest backend/tests/data/test_connectors.py -q`는 80초 이상 결과를 내지 않아 중단했다. 통과를 주장하지 않으며 위 테스트 설명은 테스트 코드의 검증 범위다. 기존 미추적 `backend/benchmarks/browser_render_benchmark.py`는 수정하지 않았다.
 
 
 ---
@@ -86,7 +86,7 @@
 
 2. **P0 live 전환의 시점 계약을 먼저 정해야 한다.** 현재 `backend/app/storage.py`의 immutable Parquet, `backend/app/models.py`의 입력 materialization·안정 행 ID, `backend/app/analysis_runs.py`의 재계산 없는 실행 복원은 좋은 기반이다. 그러나 `backend/app/sql_analysis.py:35` provenance는 definition 해시와 seed·일부 라이브러리 버전, `snapshot=True`만 기록한다. 현 extract에는 타당하지만 이를 live provider에도 그대로 적용하면 잘못된 보증이다. source revision/read timestamp, 추출 시작·완료 시각, 파생 lineage closure, 실행 SQL/지표 버전, freshness/오류 상태가 필요하다. 대시보드 위젯별 요청은 원자적 동일 시점 읽기를 보장하지 않는다. **규모 M~L, 재현성 위험 높음; snapshot 3.5/5, live 0.5/5**.
 
-3. **P1 교차 필터는 같은 dataset ID에서만 작동하며 시간은 UTC 좌표 수준이다.** `frontend/src/Dashboard.tsx:166`는 datasetId 일치로 필터를 전달하고 저장 분석은 필터와 독립적이라고 명시한다. 잘못된 이름 기반 전파를 하지 않는 강점이 있으나, 고객/지역/달력의 공통 차원 매핑이 없어 원천/파생 데이터셋 간 의미 연동은 없다. `backend/app/charts.py:55`와 `sql_charts.py`는 UTC epoch 및 원시 timestamp 그룹을 지원하지만 업무 timezone별 day/week/month/fiscal calendar, grain, DST, 빈 기간 채우기, 비교기간 정의는 없다. `backend/tests/test_temporal_charts.py`는 시간대·submillisecond 선택 정확도를 검증하지만 달력 의미를 검증하지는 않는다. **규모 L, 기간별 KPI 왜곡 위험 높음; 필터 2.5/5, 달력 1/5**.
+3. **P1 교차 필터는 같은 dataset ID에서만 작동하며 시간은 UTC 좌표 수준이다.** `frontend/src/Dashboard.tsx:166`는 datasetId 일치로 필터를 전달하고 저장 분석은 필터와 독립적이라고 명시한다. 잘못된 이름 기반 전파를 하지 않는 강점이 있으나, 고객/지역/달력의 공통 차원 매핑이 없어 원천/파생 데이터셋 간 의미 연동은 없다. `backend/app/charts.py:55`와 `sql_charts.py`는 UTC epoch 및 원시 timestamp 그룹을 지원하지만 업무 timezone별 day/week/month/fiscal calendar, grain, DST, 빈 기간 채우기, 비교기간 정의는 없다. `backend/tests/dashboard/test_temporal_charts.py`는 시간대·submillisecond 선택 정확도를 검증하지만 달력 의미를 검증하지는 않는다. **규모 L, 기간별 KPI 왜곡 위험 높음; 필터 2.5/5, 달력 1/5**.
 
 4. **P1 평가·불확실성은 탐색 수준이다.** `backend/app/sql_analysis.py`는 reservoir seed=42, 정확/근사 사분위수 표시, Welch 및 충분통계량 OLS를 구현한다. `advanced_analysis.py`는 train-only 표준화와 무작위 분할의 시계열/그룹 한계를 명시해 데이터 누출을 경계한다. 그러나 chronological/group holdout, 효과크기·신뢰구간·다중검정 조정·예측구간은 없다. OLS hash 분할과 다른 회귀의 random split 때문에 엔진/경로 간 R²도 직접 비교하면 안 된다. 먼저 평가 split 정책과 evaluation ID를 결과에 구조화하고 시계열·반복 고객 데이터에서 누출 검증을 추가해야 한다. **규모 M~L, 예측 신뢰 과장 위험 중~높음; 통계·ML 3/5**.
 

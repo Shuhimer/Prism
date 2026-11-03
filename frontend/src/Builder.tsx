@@ -2,11 +2,11 @@ import { useLocale, t, tr, tx } from './i18n';
 import { useDatasetVersion } from './DatasetVersions';
 import { MethodPicker } from './MethodPicker';
 import { chartPickerItems } from './pickerCatalog';
-import { DatasetTable } from './DatasetTable';
+import { DatasetTable } from './features/tables/DatasetTable';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
-import { ChartView, chartOption, exportImage, type ChartInstance } from './ChartView';
+import { ChartView, chartOption, exportImage, type ChartInstance } from './features/charts/ChartView';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 

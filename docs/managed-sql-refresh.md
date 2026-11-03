@@ -56,7 +56,7 @@
 
 요청 경로는 `POST /api/managed-sources/{id}/release-admission`이다. 확인 없이 해제하면 기존 SQL과 새 SQL이 동시에 실행될 수 있다. 해제 후 수동 갱신을 실행하고 갱신 이력을 확인한다. 생성·예약 변경·갱신 시작·게시·실패·복구는 감사 테이블에 기록한다.
 
-버전 자동 보존 기간과 정리 정책, 증분 갱신, 원본 변경 로그 기반 복제는 후속 과제이다. 이번 기능만으로 1억 행 전체 추출의 비용이나 준 실시간 SLA를 보장하지 않는다.
+이전 버전은 자산 보존 정책의 최근 N건으로 관리하고 참조 검사 후 정리한다. [보존·복구 정책](operations-retention-reporting.md)을 참고한다. 증분 갱신과 원본 변경 로그 기반 복제는 후속 과제이다. 이번 기능만으로 1억 행 전체 추출의 비용이나 준 실시간 SLA를 보장하지 않는다.
 
 ## 검증 범위
 
@@ -64,7 +64,7 @@
 
 검증은 로컬의 실제 SQLite SQL 원본과 클러스터의 실제 PostgreSQL 메타데이터·S3 호환 저장소를 사용한다. 클러스터 회귀검사는 RabbitMQ, 두 API와 여러 워커·dispatcher도 실행한다. 신규 테스트 파일은 다음과 같다.
 
-- `backend/tests/test_managed_sources.py`: 동일 ID 갱신, 이전 버전 보존, 스키마 실패, 분석·Pivot 버전 고정, 권한 회수, 예약, 실제 HTTP 생성·갱신·작업 조회.
+- `backend/tests/data/test_managed_sources.py`: 동일 ID 갱신, 이전 버전 보존, 스키마 실패, 분석·Pivot 버전 고정, 권한 회수, 예약, 실제 HTTP 생성·갱신·작업 조회.
 - `backend/tests/cluster/test_managed_sources_cluster.py`: 원자적 게시, 캐시 버전 분리, workspace 격리, 취소·오래된 워커의 게시 차단, 예약 해제, 동시 제출과 예약 변경 경합.
 - `frontend/tests/managedSources.test.mjs`, `frontend/tests/api.test.mjs`: 버전별 재조회 기준, 상태 표시, 비동기 작업 응답 계약.
 - `frontend/tests/managed_refresh_browser.py`: 합성 API 응답을 사용한 Chromium UI 검사. 차트 2개·테이블·AI 위젯의 버전 변경 반영, 실패 시 이전 화면 보존, 숨겨진 탭의 polling 중단, 예약 설정, 라이트·다크·모바일 배치를 검사한다. 실제 원격 DB나 유료 모델의 E2E 검증으로 해석하지 않는다.

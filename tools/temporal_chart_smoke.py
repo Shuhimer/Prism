@@ -10,8 +10,8 @@ with sync_playwright() as p:
     page.goto(args.url)
     page.wait_for_timeout(1000)
     result=page.evaluate('''async () => {
-      const {chartOption} = await import('/src/ChartView.tsx');
-      const {GpuScatter} = await import('/src/GpuScatter.ts');
+      const {chartOption} = await import('/src/features/charts/ChartView.tsx');
+      const {GpuScatter} = await import('/src/features/charts/GpuScatter.ts');
       const echarts = await import('/node_modules/.vite/deps/echarts_core.js');
       const host = document.createElement('div'); host.style.cssText='position:relative;width:900px;height:500px;background:white';document.body.replaceChildren(host);
       const start=Date.UTC(2025,0,1), times=[start,start+86400000,start+9*86400000];

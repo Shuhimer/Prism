@@ -8,7 +8,7 @@ import type { ManagedSource } from './managedSources';
 import { useDatasetVersion } from './DatasetVersions';
 import { FeatureSelector } from './FeatureSelector';
 import { uuid } from './types';
-import { DatasetTable } from './DatasetTable';
+import { DatasetTable } from './features/tables/DatasetTable';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Database, Filter, GitMerge, Layers3, LoaderCircle, Plus, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import { api, number, post, waitJob } from './api';

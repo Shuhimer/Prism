@@ -6,21 +6,19 @@ import contextvars
 import hashlib
 import json
 import os
-import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from .infrastructure.persistence.sqlite import ensure_schema
 from . import storage
 from .cluster.context import identity, enabled, attempt, scope
 
 router = APIRouter(prefix='/api/managed-sources', tags=['managed-sources'])
 STRICT = contextvars.ContextVar('managed_sql_strict', default=False)
 REGISTER_SOURCE = contextvars.ContextVar('managed_register_source', default=None)
-_schemas=set()
-_schema_lock=threading.Lock()
 ERROR = 'SQL 전체 갱신을 완료하지 못했습니다. 연결 권한·자료형·스키마와 서버 상태를 확인해 주세요.'
 
 
@@ -39,8 +37,7 @@ def migrate(conn):
       event TEXT NOT NULL,job_id TEXT,created_at TEXT NOT NULL);''')
 
 
-def local_migrate(conn):
-    conn.executescript('''CREATE TABLE IF NOT EXISTS prism_managed_sources (
+LOCAL_SCHEMA = '''CREATE TABLE IF NOT EXISTS prism_managed_sources (
       workspace TEXT NOT NULL,id TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(workspace,id));
       CREATE TABLE IF NOT EXISTS prism_managed_versions (
       workspace TEXT NOT NULL,version_id TEXT NOT NULL,source_id TEXT NOT NULL,PRIMARY KEY(workspace,version_id));
@@ -48,7 +45,12 @@ def local_migrate(conn):
       resource TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,job_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS prism_source_audit (
       id TEXT PRIMARY KEY,workspace TEXT NOT NULL,source_id TEXT NOT NULL,actor TEXT NOT NULL,
-      event TEXT NOT NULL,job_id TEXT,created_at TEXT NOT NULL);''')
+      event TEXT NOT NULL,job_id TEXT,created_at TEXT NOT NULL);'''
+
+
+def local_migrate(conn):
+    from . import assets
+    ensure_schema(conn, 'managed_sources', LOCAL_SCHEMA + assets.SCHEMA)
 
 
 @contextmanager
@@ -62,13 +64,7 @@ def connection(conn=None, readonly=False):
         import sqlite3
         with storage.connect() as handle:
             handle.row_factory = sqlite3.Row
-            catalog=str(storage.catalog_path().resolve())
-            with _schema_lock:
-                if catalog not in _schemas:
-                    local_migrate(handle)
-                    from . import assets
-                    handle.executescript(assets.SCHEMA)
-                    _schemas.add(catalog)
+            local_migrate(handle)
             if not readonly: handle.execute('BEGIN IMMEDIATE')
             yield handle
 

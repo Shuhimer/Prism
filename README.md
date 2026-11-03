@@ -1,5 +1,7 @@
 # Prism · 데이터 분석 워크스페이스
 
+**문서:** [현행 문서와 과거 검토 기록](docs/README.md) · [소스 구조·모듈별 테스트](docs/development.md)
+
 **설치 시작:** [최소 설치부터 Kubernetes·데이터 연결·선택 기능·운영 복구까지](docs/install/README.md). 로컬 실행과 다중 사용자 운영에 필요한 구성요소를 구분하고 설정 예제를 제공합니다.
 
 등록한 데이터는 **데이터 모델링 → 전처리**에서 여러 소스를 연결하고 Join·Concat·GUI 변환·격리 Python 노드를 DAG로 구성해 여러 결과 데이터셋으로 저장할 수 있습니다. [사용 방법과 Python 실행 환경 설정](docs/data-preparation.md)을 참고하세요.
@@ -182,7 +184,7 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 .venv/bin/python backend/benchmarks/large_scale.py --engine duckdb --rows 100000001 --report /tmp/prism-duckdb.json
 ```
 
-기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](docs/scale-validation.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. GitHub 쓰기 권한 문제로 원격 CI 실행은 아직 확인하지 않았습니다.
+기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](docs/scale-validation.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. 원격 CI는 `.github/workflows/ci.yml`에서 두 엔진·프런트엔드·실제 cluster 경로를 검사합니다. 최신 실행 결과는 GitHub Actions에서 해당 커밋 기준으로 확인하세요.
 
 ## 주요 API
 
@@ -222,7 +224,7 @@ local 모드는 개인 개발용이며 인증 없이 동작합니다. 다중 사
 
 회귀는 표준화 공분산으로 계산하여 설명변수 단위 차이로 계수가 사라지는 문제를 수정했습니다. 차트 범주 NULL과 실제 문자열 `(결측)`도 분리합니다. cross-filter `values`는 문자열 또는 JSON null을 받으며 `null`만 결측값을 선택합니다. NULL이 표시되는 차트에서는 문자열 라벨을 따옴표로 구분합니다.
 
-배포 전에 `python -m app.cluster.db` 또는 Helm migration hook을 실행해야 합니다. v1→v3 ordered migration은 cancelled 상태·보드 ACL backfill·외부 공유·캐시·스케줄링·업로드·모델 테이블을 준비하고 적용 ledger를 기록합니다. 새 위젯을 이해하지 못하는 이전 프런트로 롤백하면 분석 위젯을 표시할 수 없으므로 API/worker/frontend를 함께 배포하세요.
+배포 전에 `python -m app.cluster.db` 또는 Helm migration hook을 실행해야 합니다. 순서형 migration은 작업·보드 ACL·공유·캐시·스케줄링·모델·계정·보존 정책·의미 메타데이터·AI 사용량 등 현재 릴리스의 테이블을 준비하고 적용 ledger를 기록합니다. 새 위젯을 이해하지 못하는 이전 프런트로 롤백하면 분석 위젯을 표시할 수 없으므로 API/worker/frontend를 함께 배포하세요.
 
 ```bash
 .venv/bin/python -m pytest backend/tests -q
@@ -241,7 +243,7 @@ cluster interactive 결과는 workspace·snapshot·계산 조건·공유 범위�
 cluster API와 모든 worker에 동일한 **`PRISM_MODEL_SIGNING_KEY`(32바이트 이상)** Secret이 필요합니다. 누락 시 시작을 거절합니다. Helm `runtime.existingSecret`에 다른 cluster credentials와 함께 넣고 Git에 저장하지 마세요. 로컬 모드는 데이터 디렉터리에 권한 0600의 키를 원자적으로 생성합니다. 백업은 키를 포함하지 않으므로 별도 보관·동일 키 복원이 필요합니다.
 
 
-운영 대상 연결 전에는 [운영 배포 준비](docs/production-readiness.md)의 production values 예제와 `tools/production_preflight.py`를 사용하세요. 기본은 네트워크를 사용하지 않는 offline 점검이며, `--live`는 Secret 값을 출력하지 않고 TLS/JWKS·인증 경계·S3 설정·PostgreSQL을 읽기 전용으로 확인합니다. 실제 운영 계정/클러스터 인수는 아직 blocked입니다.
+운영 대상 연결 전에는 [운영 배포 준비](docs/production-readiness.md)의 production values 예제와 `tools/production_preflight.py`를 사용하세요. 기본은 네트워크를 사용하지 않는 offline 점검이며, `--live`는 Secret 값을 출력하지 않고 TLS/JWKS·인증 경계·S3 설정·PostgreSQL을 읽기 전용으로 확인합니다. 실제 운영 계정/클러스터 인수는 배포 환경에서 별도로 수행해야 합니다.
 
 ## 넓은 표와 화면 영역 조회
 

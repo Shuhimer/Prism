@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+from .infrastructure.persistence.sqlite import connection as sqlite_connection
 
 import pandas as pd
 from fastapi import HTTPException
@@ -70,22 +71,23 @@ def use_catalog(path):
     finally: _catalog.reset(token)
 
 
+@contextmanager
 def connect():
     from .cluster.context import enabled
     if enabled(): raise RuntimeError("SQLite metadata is disabled in cluster mode")
     path = catalog_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path, timeout=30)
-    connection.execute('CREATE TABLE IF NOT EXISTS datasets (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, rows INTEGER, columns INTEGER, content BLOB NOT NULL, definition TEXT, profile_json TEXT)')
-    existing = {row[1] for row in connection.execute('PRAGMA table_info(datasets)')}
-    for column in ['definition','profile_json']:
-        if column not in existing:
-            try: connection.execute(f'ALTER TABLE datasets ADD COLUMN {column} TEXT')
-            except sqlite3.OperationalError as exc:
-                if 'duplicate column' not in str(exc): raise
-    connection.execute('CREATE TABLE IF NOT EXISTS job_dataset_pins (job_id TEXT PRIMARY KEY,pins TEXT NOT NULL)')
-    connection.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, result TEXT, error TEXT)')
-    return connection
+    with sqlite_connection(path) as connection:
+        connection.execute('CREATE TABLE IF NOT EXISTS datasets (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, rows INTEGER, columns INTEGER, content BLOB NOT NULL, definition TEXT, profile_json TEXT)')
+        existing = {row[1] for row in connection.execute('PRAGMA table_info(datasets)')}
+        for column in ['definition','profile_json']:
+            if column not in existing:
+                try: connection.execute(f'ALTER TABLE datasets ADD COLUMN {column} TEXT')
+                except sqlite3.OperationalError as exc:
+                    if 'duplicate column' not in str(exc): raise
+        connection.execute('CREATE TABLE IF NOT EXISTS job_dataset_pins (job_id TEXT PRIMARY KEY,pins TEXT NOT NULL)')
+        connection.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, result TEXT, error TEXT)')
+        yield connection
 
 
 def definition(identifier):

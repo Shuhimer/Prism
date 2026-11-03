@@ -1,8 +1,8 @@
 import { sourceLabel, t, tr, tx } from './i18n';
 import { useId, useState, type ReactNode } from 'react';
 import { Database, LoaderCircle, Search } from 'lucide-react';
-export { VirtualTable as Table } from './VirtualTable';
-export type { TableViewport, TableProps } from './VirtualTable';
+export { VirtualTable as Table } from './features/tables/VirtualTable';
+export type { TableViewport, TableProps } from './features/tables/VirtualTable';
 export function SelectField({ label, value, onChange, options, empty = t("선택해 주세요"), disabled = false, searchable }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; empty?: string; disabled?: boolean; searchable?: boolean }) {
   const [query, setQuery] = useState('');
   const showSearch = searchable ?? (/컬럼|열|축|변수|그룹|크기|키/.test(sourceLabel(label)) || options.length > 12);

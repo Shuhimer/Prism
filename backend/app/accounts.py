@@ -8,6 +8,7 @@ import os
 import sqlite3
 from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,ConfigDict,Field,field_validator
+from .infrastructure.persistence.sqlite import ensure_schema
 from . import storage
 from .localization import UserLanguage
 from .cluster.context import enabled,identity
@@ -37,7 +38,8 @@ def connection(write=False):
     else:
         with storage.connect() as conn:
             from . import activity,assets,report_delivery,localization,dataset_context,ai_usage
-            conn.row_factory=sqlite3.Row;conn.executescript(SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA)
+            conn.row_factory=sqlite3.Row
+            ensure_schema(conn, 'accounts', SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA)
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 
