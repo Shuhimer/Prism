@@ -1,6 +1,6 @@
 # 소스 구조와 모듈별 검증
 
-[문서 목록](../README.md) · [설치](../install/README.md)
+[문서 목록](../README.md) · [설치](../install/README.md) · [데이터 처리·API 참고](data-reference.md)
 
 ## 역할과 의존 방향
 
