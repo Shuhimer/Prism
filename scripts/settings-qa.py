@@ -8,7 +8,7 @@ args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
- page=b.new_page(viewport={'width':1440,'height':1000})
+ page=b.new_page(locale='ko-KR',viewport={'width':1440,'height':1000})
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(args.url)

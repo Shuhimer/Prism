@@ -13,6 +13,7 @@ from cryptography.fernet import Fernet,InvalidToken
 from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,ConfigDict,Field,field_validator
 from . import accounts,assets,activity,jobs
+from .localization import Language
 from .cluster.context import identity,scope,enabled
 
 router=APIRouter(prefix='/api',tags=['scheduled-reports'])
@@ -54,7 +55,8 @@ class Schedule(BaseModel):
     frequency:Literal['interval','daily']='daily'
     interval_minutes:int=Field(default=1440,ge=5,le=10080)
     time_of_day:str=Field(default='09:00',pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
-    timezone:str='Asia/Seoul'
+    timezone:str='UTC'  # API callers without browser context use UTC; UI sends the resolved zone.
+    language:Language|None=None
     theme:Literal['light','dark']='light'
     enabled:bool=True
     revision:int|None=None
@@ -63,7 +65,9 @@ class Schedule(BaseModel):
     def valid_recipients(cls,values):return list(dict.fromkeys(address(v.strip()) for v in values))
     @field_validator('timezone')
     @classmethod
-    def valid_timezone(cls,value):return accounts.Preferences(timezone=value).timezone
+    def valid_timezone(cls,value):
+        from .localization import validate_timezone
+        return validate_timezone(value,inherit=False)
 
 def cipher():
     try:return Fernet(os.environ['PRISM_SMTP_ENCRYPTION_KEY'].encode())
@@ -192,14 +196,21 @@ def run(identifier):
     phase='rendering'
     try:
         from .report_capture import capture
-        image,freshness=capture(board,settings['theme'])
+        language=settings.get('language')
+        if not language:
+            profile=accounts.me();language=profile['preferences']['language']
+            if language=='default':language=profile['language_policy']['language']
+            if language=='system':language='en'
+        image,freshness=capture(board,settings['theme'],language,settings['timezone'])
         config=json.loads(smtp['settings']);password=cipher().decrypt(smtp['credential'].encode()).decode() if smtp['credential'] else ''
         accounts.assert_active()
         with accounts.connection() as conn:assets.board(conn,row['board_id'],'edit')
         message=EmailMessage();message['Subject']=settings['name'];message['From']=config['sender'];message['To']=', '.join(settings['recipients']);message['Message-ID']=f'<{identifier}@prism-report.local>'
-        text='대시보드: '+board['name']+'\n캡처 시각 (UTC): '+activity.stamp()+'\n대시보드 버전: '+str(board['revision'])+'\n\n'
-        for item in freshness:text+=f"{item['name']} · 상태 {item['status']} · 마지막 성공 {item['last_success_at'] or '없음'}\n"
-        text+='\n빌드 중이거나 실패한 데이터셋은 마지막 성공 데이터를 사용합니다. 표는 현재 화면 범위를 포함합니다.'
+        from .localization import translate
+        label=lambda key:translate(key,language)
+        text=label('대시보드')+': '+board['name']+'\n'+label('캡처 시각 (UTC)')+': '+activity.stamp()+'\n'+label('대시보드 버전')+': '+str(board['revision'])+'\n\n'
+        for item in freshness:text+=f"{item['name']} · {label('상태')} {item['status']} · {label('마지막 성공')} {item['last_success_at'] or label('없음')}\n"
+        text+='\n'+label('빌드 중이거나 실패한 데이터셋은 마지막 성공 데이터를 사용합니다. 표는 현재 화면 범위를 포함합니다.')
         message.set_content(text);message.add_attachment(image,maintype='image',subtype='png',filename='dashboard.png')
         # Persist the uncertainty boundary before network delivery; never automatically resend it.
         update_status(identifier,'sending');phase='sending'

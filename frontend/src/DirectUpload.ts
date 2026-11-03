@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { api } from './api';
 import type { Job } from './types';
 
@@ -18,7 +19,7 @@ export async function uploadFile(file: File, signal?: AbortSignal, onProgress?: 
       const signed = await api<{ url: string; size: number }>(`/uploads/${session.id}/parts/${number}`, { method: 'POST', signal });
       const body = file.slice((number - 1) * session.part_size, (number - 1) * session.part_size + signed.size);
       const response = await fetch(signed.url, { method: 'PUT', body, signal, credentials: 'omit' });
-      if (!response.ok) throw new Error(`직접 업로드 part ${number}에 실패했습니다 (${response.status}).`);
+      if (!response.ok) throw new Error(tr`직접 업로드 part ${number}에 실패했습니다 (${response.status}).`);
       uploaded += body.size; onProgress?.(uploaded, file.size);
     }
     return await api<Job>(`/uploads/${session.id}/complete?background=true`, { method: 'POST', signal });

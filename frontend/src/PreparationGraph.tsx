@@ -1,3 +1,4 @@
+import { useLocale, t, tx } from './i18n';
 import { useEffect, useMemo, useRef } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps } from '@xyflow/react';
 import { Code2, Database, SlidersHorizontal, Workflow } from 'lucide-react';
@@ -13,7 +14,7 @@ function CardNode({data,selected}:NodeProps<Card>){
     {data.kind!=='source'&&<Handle id="left" type="target" position={Position.Left} style={{top:data.kind==='join'||data.kind==='concat'?'30%':'50%'}} isConnectable={data.kind!=='output'}/>}
     {(data.kind==='join'||data.kind==='concat')&&<Handle id="right" type="target" position={Position.Left} style={{top:'75%'}}/>}
     <div className="dag-card-heading"><Icon size={17}/><strong>{data.title}</strong></div>
-    <span>{data.subtitle}</span>{data.status&&<small className={`dag-status ${data.status}`}>{({queued:'대기',running:'실행 중',succeeded:'완료',failed:'실패'} as Record<string,string>)[data.status]||data.status}</small>}
+    <span>{data.subtitle}</span>{data.status&&<small className={`dag-status ${data.status}`}>{({queued:t("대기"),running:t("실행 중"),succeeded:t("완료"),failed:t("실패")} as Record<string,string>)[data.status]||data.status}</small>}
     {data.kind!=='output'&&<Handle type="source" position={Position.Right}/>}
   </div>;
 }
@@ -24,18 +25,19 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   const fit=useRef(flow.fitView);fit.current=flow.fitView;
   const outputCount=items.filter(n=>n.output_name).length;
   useEffect(()=>{const timer=setTimeout(()=>void fit.current({padding:.2,duration:150}),100);return()=>clearTimeout(timer);},[items.length,outputCount]);
+  const language=useLocale();
   const nodes=useMemo<Card[]>(()=>[
-    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||'원본 데이터셋',subtitle:'원본 · 읽기 전용',kind:'source'}},
+    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||t("원본 데이터셋"),subtitle:t("원본 · 읽기 전용"),kind:'source'}},
     ...items.flatMap(n=>[
-      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?'원본 · 데이터셋':n.mode==='join'?'결합 · Join':n.mode==='concat'?'행 추가 · Concat':n.mode==='gui'?'변환 · GUI':'변환 · Python',kind:n.mode}},
-      ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:'출력 · 새 데이터셋',kind:'output',status:states[n.id]?.status}}]:[]),
-    ])], [items,active,sourceName,states]);
+      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?t("원본 · 데이터셋"):n.mode==='join'?t("결합 · Join"):n.mode==='concat'?t("행 추가 · Concat"):n.mode==='gui'?t("변환 · GUI"):t("변환 · Python"),kind:n.mode}},
+      ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:t("출력 · 새 데이터셋"),kind:'output',status:states[n.id]?.status}}]:[]),
+    ])], [items,active,sourceName,states,language]);
   const edges=items.flatMap(n=>[
-    ...inputs(n).map((parent,i)=>({id:`edge:${n.id}:${i}`,source:parent,target:n.id,targetHandle:i?'right':'left',label:n.mode==='join'||n.mode==='concat'?(i?'오른쪽':'왼쪽'):undefined,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}})),
+    ...inputs(n).map((parent,i)=>({id:`edge:${n.id}:${i}`,source:parent,target:n.id,targetHandle:i?'right':'left',label:n.mode==='join'||n.mode==='concat'?(i?t("오른쪽"):t("왼쪽")):undefined,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}})),
     ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
   ]);
-  return <section className="dag-panel" aria-label="전처리 DAG">
-    <header><div><Workflow size={18}/><strong>전처리 그래프</strong><span>{1+items.filter(n=>n.mode==='source').length}개 소스 · {items.filter(n=>n.mode!=='source').length}개 변환 · {items.filter(n=>n.output_name).length}개 출력</span></div><div className="button-row"><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>자동 정렬</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>전체 보기</button></div></header>
+  return <section className="dag-panel" aria-label={t("전처리 DAG")}>
+    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>{t("전체 보기")}</button></div></header>
     <div className="dag-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
@@ -44,7 +46,7 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
       defaultEdgeOptions={{style:{stroke:'var(--text-muted)',strokeWidth:1.5}}}>
       <Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
     </ReactFlow></div>
-    <p className="small-note">빈 공간을 드래그해 이동하고 휠로 확대합니다. 노드의 연결점을 이어 입력을 변경할 수 있습니다. 한 입력에서 여러 경로로 분기할 수 있으며 순환 연결은 차단됩니다.</p>
+    <p className="small-note">{t("빈 공간을 드래그해 이동하고 휠로 확대합니다. 노드의 연결점을 이어 입력을 변경할 수 있습니다. 한 입력에서 여러 경로로 분기할 수 있으며 순환 연결은 차단됩니다.")}</p>
   </section>;
 }
 export function PreparationGraph(props:Props){return <ReactFlowProvider><Graph {...props}/></ReactFlowProvider>;}

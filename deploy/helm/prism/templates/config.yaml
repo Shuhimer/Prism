@@ -4,6 +4,8 @@ metadata:
   name: {{ include "prism.name" . }}
 data:
   DATA_VIZ_MODE: cluster
+  PRISM_DEFAULT_TIMEZONE: {{ .Values.runtime.defaultTimezone | quote }}
+  PRISM_DEFAULT_LANGUAGE: {{ .Values.runtime.defaultLanguage | quote }}
   PRISM_WORKSPACE_ADMINS: {{ toJson .Values.runtime.workspaceAdmins | quote }}
   PRISM_PYTHON_PREP_BACKEND: {{ ternary "kubernetes" "disabled" .Values.pythonPreparation.enabled | quote }}
   PRISM_PYTHON_PREP_IMAGE: {{ .Values.pythonPreparation.image | quote }}

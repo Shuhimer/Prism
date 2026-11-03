@@ -1,3 +1,4 @@
+import { locale, t, tr, translateMessage } from './i18n';
 import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); this.name = 'ApiError'; }
@@ -56,12 +57,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     await delay(Math.min(10000, Math.max(500, (Number.isFinite(retry) && retry > 0 ? retry : 2 ** attempt) * 1000)), init?.signal);
   }
   if (!response.ok) {
-    let message = `요청을 처리하지 못했습니다 (${response.status}). API 서버를 확인해 주세요.`;
+    let message = tr`요청을 처리하지 못했습니다 (${response.status}). API 서버를 확인해 주세요.`;
     try {
       const payload = await response.json();
       if (typeof payload.detail === 'string') message = payload.detail;
     } catch { /* Keep a readable message for non-JSON proxy errors. */ }
-    throw new ApiError(message, response.status);
+    throw new ApiError(translateMessage(message), response.status);
   }
   const value = await response.json();
   const path = url.split('?')[0];
@@ -84,7 +85,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
-export const number = (value: unknown) => typeof value === 'number' ? value.toLocaleString('ko-KR', { maximumFractionDigits: 3 }) : value === null || value === undefined ? '—' : String(value);
+export const number = (value: unknown) => typeof value === 'number' ? value.toLocaleString(locale(), { maximumFractionDigits: 3 }) : value === null || value === undefined ? '—' : String(value);
 export function download(content: BlobPart, filename: string, mime = 'application/json') {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const anchor = document.createElement('a');
@@ -113,8 +114,8 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
     interval = next.status === job.status ? Math.min(3000, interval * 1.4) : 700;
     job = next;
   }
-  if (job.status === 'failed') throw new Error(job.error || '서버 작업을 완료하지 못했습니다.');
-  if ((job.status as string) === 'cancelled') throw new ApiError('작업이 취소되었습니다.', 409);
+  if (job.status === 'failed') throw new Error(job.error || t("서버 작업을 완료하지 못했습니다."));
+  if ((job.status as string) === 'cancelled') throw new ApiError(t("작업이 취소되었습니다."), 409);
   return job;
 }
 
@@ -125,12 +126,12 @@ export async function exportDataset(id: string, format: string, shared = false) 
     return;
   }
   const response = await fetch(`/api/datasets/${id}/export?format=${format}`);
-  if (!response.ok) throw new Error('데이터 내보내기를 시작하지 못했습니다.');
+  if (!response.ok) throw new Error(t("데이터 내보내기를 시작하지 못했습니다."));
   if (response.status === 202) {
     const job = await waitJob(await response.json());
-    if (!job.result?.download_url) throw new Error('내보내기 파일이 없습니다.');
+    if (!job.result?.download_url) throw new Error(t("내보내기 파일이 없습니다."));
     const a = document.createElement('a'); a.href = job.result.download_url; a.click();
   } else {
-    throw new Error('내보내기 작업 응답을 확인해 주세요.');
+    throw new Error(t("내보내기 작업 응답을 확인해 주세요."));
   }
 }

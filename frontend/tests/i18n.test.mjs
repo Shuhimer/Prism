@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {i18nURL} from './i18n-loader.mjs';
+const i=await import(i18nURL);
+globalThis.document={documentElement:{}};
+globalThis.window=new EventTarget();
+globalThis.localStorage={setItem(){},getItem(){return null;}};
+test('language inheritance, system variants and fallback',()=>{
+ assert.equal(i.resolveLanguage('default','ja',['de-DE']),'ja');
+ assert.equal(i.resolveLanguage('system','ja',['es-MX']),'es');
+ assert.equal(i.resolveLanguage('default','system',['xx','pt-BR']),'pt');
+ assert.equal(i.resolveLanguage('default','system',['xx']),'en');
+ assert.equal(i.matchLanguage('zh_TW'),'zh-CN');
+});
+test('timezone inheritance and DST are preserved',()=>{
+ assert.equal(i.resolveTimezone('default','Europe/Berlin','Asia/Seoul'),'Europe/Berlin');
+ assert.equal(i.resolveTimezone('system','Europe/Berlin','Asia/Seoul'),'Asia/Seoul');
+ assert.equal(i.resolveTimezone('UTC','Europe/Berlin','Asia/Seoul'),'UTC');
+ assert.equal(i.resolveTimezone('invalid','system','UTC'),'UTC');
+ const fmt=new Intl.DateTimeFormat('en',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'});
+ assert.equal(fmt.format(new Date('2026-01-01T12:00:00Z')),'07');
+ assert.equal(fmt.format(new Date('2026-07-01T12:00:00Z')),'08');
+});
+test('live labels and preferences change without changing user content',async()=>{
+ const original={label:'대시보드'};const labels=i.live(original);
+ await i.configureLanguage('en',{language:'system',timezone:'Europe/Berlin',revision:1});
+ assert.equal(labels.label,'Dashboard');assert.equal(original.label,'대시보드');assert.equal(i.timezone(),'Europe/Berlin');
+ assert.equal(document.documentElement.lang,'en');
+ assert.equal(i.t('__proto__'),'__proto__');
+ assert.ok(i.translateMessage('컬럼이 없습니다: 설정').endsWith('설정'));
+ assert.notEqual(i.translateMessage('컬럼이 없습니다: 설정'),'컬럼이 없습니다: 설정');
+ await i.configureLanguage('ko',{language:'system',revision:2},'Asia/Seoul');
+ assert.equal(labels.label,'대시보드');assert.equal(i.timezone(),'Asia/Seoul');
+ assert.deepEqual(i.tx('{0}개',[42]),[ '',42,'개']);
+});
+
+test('missing and untranslated UI labels fall back to English',()=>{
+ assert.equal(i.translateLabel('저장','ja',{}),'Save');
+ assert.equal(i.translateLabel('저장','ja',{'저장':'저장'}),'Save');
+ assert.equal(i.translateLabel('저장','ja',{'저장':'保存'}),'保存');
+ assert.equal(i.translateLabel('저장','ko',{}),'저장');
+ assert.equal(i.translateLabel('__proto__','de',{}),'__proto__');
+});

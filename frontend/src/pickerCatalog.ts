@@ -1,17 +1,18 @@
+import { live, t } from './i18n';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
-  bar:'값 비교', horizontal:'값 비교', stacked:'값 비교', radar:'값 비교', waterfall:'값 비교',
-  line:'추세', area:'추세', histogram:'분포', box:'분포', scatter:'관계', bubble:'관계', heatmap:'관계',
-  pie:'구성 비율', donut:'구성 비율', treemap:'구성 비율', funnel:'구성 비율',
+  get bar(){return t("값 비교");}, get horizontal(){return t("값 비교");}, get stacked(){return t("값 비교");}, get radar(){return t("값 비교");}, get waterfall(){return t("값 비교");},
+  get line(){return t("추세");}, get area(){return t("추세");}, get histogram(){return t("분포");}, get box(){return t("분포");}, get scatter(){return t("관계");}, get bubble(){return t("관계");}, get heatmap(){return t("관계");},
+  get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
 const analysisGroups: Record<AnalysisMethod, string> = {
-  descriptive:'분포 탐색', ecdf:'분포 탐색', qq:'분포 탐색', normality:'분포 탐색',
-  onesample_t:'평균·집단 비교', ttest:'평균·집단 비교', anova:'평균·집단 비교', mannwhitney:'평균·집단 비교', kruskal:'평균·집단 비교', levene:'평균·집단 비교', hotelling:'평균·집단 비교',
-  paired_t:'대응·반복측정', wilcoxon:'대응·반복측정', friedman:'대응·반복측정',
-  correlation:'변수 관계', kendall:'변수 관계',
-  regression:'회귀·예측', ridge:'회귀·예측', lasso:'회귀·예측', elasticnet:'회귀·예측', huber:'회귀·예측', quantile_regression:'회귀·예측', pls_regression:'회귀·예측', random_forest_regression:'회귀·예측', gradient_boosting_regression:'회귀·예측', svr:'회귀·예측',
-  kmeans:'군집·차원 축소', dbscan:'군집·차원 축소', pca:'군집·차원 축소', lof:'이상치 탐지', isolation_forest:'이상치 탐지', cusum:'변화 탐지', pettitt:'변화 탐지',
+  get descriptive(){return t("분포 탐색");}, get ecdf(){return t("분포 탐색");}, get qq(){return t("분포 탐색");}, get normality(){return t("분포 탐색");},
+  get onesample_t(){return t("평균·집단 비교");}, get ttest(){return t("평균·집단 비교");}, get anova(){return t("평균·집단 비교");}, get mannwhitney(){return t("평균·집단 비교");}, get kruskal(){return t("평균·집단 비교");}, get levene(){return t("평균·집단 비교");}, get hotelling(){return t("평균·집단 비교");},
+  get paired_t(){return t("대응·반복측정");}, get wilcoxon(){return t("대응·반복측정");}, get friedman(){return t("대응·반복측정");},
+  get correlation(){return t("변수 관계");}, get kendall(){return t("변수 관계");},
+  get regression(){return t("회귀·예측");}, get ridge(){return t("회귀·예측");}, get lasso(){return t("회귀·예측");}, get elasticnet(){return t("회귀·예측");}, get huber(){return t("회귀·예측");}, get quantile_regression(){return t("회귀·예측");}, get pls_regression(){return t("회귀·예측");}, get random_forest_regression(){return t("회귀·예측");}, get gradient_boosting_regression(){return t("회귀·예측");}, get svr(){return t("회귀·예측");},
+  get kmeans(){return t("군집·차원 축소");}, get dbscan(){return t("군집·차원 축소");}, get pca(){return t("군집·차원 축소");}, get lof(){return t("이상치 탐지");}, get isolation_forest(){return t("이상치 탐지");}, get cusum(){return t("변화 탐지");}, get pettitt(){return t("변화 탐지");},
 };
-export const chartPickerItems = chartCatalog.map(item => ({ id:item.kind, label:item.label, description:item.en, category:chartGroups[item.kind], icon:item.icon }));
+export const chartPickerItems = live(chartCatalog.map(item => ({ id:item.kind, label:item.label, description:item.en, category:chartGroups[item.kind], icon:item.icon })));
 export const analysisPickerItems = (mining: boolean) => methods.filter(item => item.mining === mining).map(item => ({ id:item.method, label:item.label, description:item.desc, category:analysisGroups[item.method], icon:item.icon }));

@@ -1,3 +1,4 @@
+import {resolveI18n} from './i18n-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -5,8 +6,8 @@ import ts from 'typescript';
 import * as echarts from 'echarts';
 const source = await readFile(new URL('../src/ChartView.tsx', import.meta.url), 'utf8');
 const isolated = source.slice(source.indexOf('const palette'), source.indexOf('export function ChartView'));
-const js = ts.transpileModule(isolated, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { chartOption } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const js = ts.transpileModule("import {t,tr,locale} from './i18n';\n"+isolated, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { chartOption } = await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const start = Date.UTC(2025, 0, 1);
 const times = [start, start + 86400000, start + 9 * 86400000];
 for (const kind of ['scatter', 'bubble', 'line', 'area', 'bar', 'horizontal']) {

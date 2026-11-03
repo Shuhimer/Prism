@@ -74,7 +74,7 @@ def route(route):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    page = browser.new_page(viewport=dict(width=1600,height=1000))
+    page = browser.new_page(locale='ko-KR',viewport=dict(width=1600,height=1000))
     page.route('**/api/**',route)
     page.add_init_script('localStorage.setItem("prism.boards.v1", '+json.dumps(json.dumps([board],ensure_ascii=False))+')')
     errors=[]
@@ -150,7 +150,7 @@ with sync_playwright() as p:
         assert page.get_by_role('dialog').count()==0
         assert button.evaluate('(e)=>e===document.activeElement')
     # Viewer has no geometry or editing controls; selection/filtering remains available.
-    viewer=browser.new_page(viewport=dict(width=1440,height=1000))
+    viewer=browser.new_page(locale='ko-KR',viewport=dict(width=1440,height=1000))
     viewer.route('**/api/**',route)
     viewer.route('**/api/dashboards',lambda r:r.fulfill(json=[dict(board,role='viewer')]))
     viewer.add_init_script('localStorage.setItem("prism.boards.v1", '+json.dumps(json.dumps([dict(board,role='viewer')],ensure_ascii=False))+')')

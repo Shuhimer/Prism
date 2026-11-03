@@ -1,3 +1,4 @@
+import { t, tr, tx } from './i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { number } from './api';
 import type { Cell } from './types';
@@ -6,6 +7,7 @@ import { axisWindow, itemPosition } from './virtualGrid';
 export type TableViewport = { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number };
 export type TableProps = {
   columns: string[];
+  translateHeaders?: boolean;
   rows: Record<string, Cell>[];
   /** Counts exclude the row-number column and header row. */
   totalRows?: number;
@@ -23,7 +25,7 @@ export type TableProps = {
 const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ columns, rows, totalRows = rows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = '데이터 표', loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ columns, rows, translateHeaders=false, totalRows = rows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const anchor = useRef<{ physical: number; logical: number } | null>(null);
@@ -80,14 +82,14 @@ export function VirtualTable({ columns, rows, totalRows = rows.length, totalColu
   const visibleColumns = Array.from({ length: Math.max(0, columnEnd - columnStart) }, (_, i) => columnStart + i);
   return <div className="virtual-table-container">
     {totalRows > 0 && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
-      <label><span>행 이동</span><input aria-label={`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
-      <button type="submit" className="text-button">행으로 이동</button><span className="small-note">총 {number(totalRows)}행 · 방향키 / Page Up·Down</span>
+      <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
+      <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
     </form>}
-    <div ref={scroller} className="table-scroll virtual-table" style={{ height }} onScroll={scroll} onKeyDown={keyboard} tabIndex={0} role="region" aria-label={`${label} 스크롤 영역`}>
+    <div ref={scroller} className="table-scroll virtual-table" style={{ height }} onScroll={scroll} onKeyDown={keyboard} tabIndex={0} role="region" aria-label={tr`${label} 스크롤 영역`}>
     <table role="grid" aria-label={label} aria-rowcount={totalRows + 1} aria-colcount={totalColumns + 1} aria-busy={loading} style={{ width: Math.max(INDEX, horizontal.extent), height: Math.max(HEADER, vertical.extent) }}>
       <thead role="rowgroup"><tr role="row" aria-rowindex={1}>
         <th role="columnheader" aria-colindex={1} className="virtual-index" style={{ width: INDEX }}>#</th>
-        {visibleColumns.map(index => <th key={index} role="columnheader" aria-colindex={index + 2} title={columns[index - columnOffset] || `열 ${index + 1}`} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>{columns[index - columnOffset] || `열 ${index + 1}`}</th>)}
+        {visibleColumns.map(index => <th key={index} role="columnheader" aria-colindex={index + 2} title={(translateHeaders?t(columns[index-columnOffset]):columns[index-columnOffset]) || tr`열 ${index + 1}`} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>{(translateHeaders?t(columns[index-columnOffset]):columns[index-columnOffset]) || tr`열 ${index + 1}`}</th>)}
       </tr></thead>
       <tbody role="rowgroup">
         {visibleRows.map(index => {
@@ -100,12 +102,12 @@ export function VirtualTable({ columns, rows, totalRows = rows.length, totalColu
               const pending = !row || column === undefined || !Object.hasOwn(row, column);
               const selectable = !!onCellClick && !pending && column !== undefined;
               const chosen = selectable && selectedCells?.column === column && selectedCells.values.some(item => item === (value === null ? null : String(value)));
-              return <td key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={selectable ? 0 : undefined} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? '불러오는 중' : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
+              return <td key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={selectable ? 0 : undefined} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
             })}
           </tr>;
         })}
       </tbody>
     </table>
-    {totalRows === 0 && <span className="virtual-table-empty">표시할 행이 없습니다.</span>}
+    {totalRows === 0 && <span className="virtual-table-empty">{t("표시할 행이 없습니다.")}</span>}
   </div></div>;
 }

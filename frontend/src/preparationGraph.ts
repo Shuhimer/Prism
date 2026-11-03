@@ -1,11 +1,12 @@
+import { t } from './i18n';
 export type LinkNode = {id:string;parent:string;right_parent?:string;mode?:string;x:number;y:number};
 export function inputs(node:LinkNode):string[]{return node.mode==='source'?[]:node.mode==='join'||node.mode==='concat'?[node.parent,node.right_parent||'source']:[node.parent];}
 export function pathTo<T extends LinkNode>(nodes:T[], target:string):T[] {
   const byId=new Map(nodes.map(n=>[n.id,n])),visiting=new Set<string>(),done=new Set<string>(),path:T[]=[];
   function visit(id:string){
     if(id==='source'||done.has(id))return;
-    if(visiting.has(id))throw new Error('순환 연결은 허용하지 않습니다.');
-    const node=byId.get(id);if(!node)throw new Error('입력 노드를 찾을 수 없습니다.');
+    if(visiting.has(id))throw new Error(t("순환 연결은 허용하지 않습니다."));
+    const node=byId.get(id);if(!node)throw new Error(t("입력 노드를 찾을 수 없습니다."));
     visiting.add(id);inputs(node).forEach(visit);visiting.delete(id);done.add(id);path.push(node);
   }
   visit(target);return path;

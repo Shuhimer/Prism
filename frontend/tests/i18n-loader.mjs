@@ -1,0 +1,10 @@
+import {readFileSync,readdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import ts from 'typescript';
+const require=createRequire(import.meta.url);
+const folder=new URL('../src/locales/',import.meta.url);
+const packs=Object.fromEntries(readdirSync(folder).filter(f=>f.endsWith('.json')).map(f=>['./locales/'+f,{default:JSON.parse(readFileSync(new URL(f,folder),'utf8'))}]));
+const source=readFileSync(new URL('../src/i18n.ts',import.meta.url),'utf8').replace("from 'react'",`from '${pathToFileURL(require.resolve('react')).href}'`).replace("import english from './locales/en.json';",`const english=${JSON.stringify(packs['./locales/en.json'].default)};`).replace(/import\.meta\.glob<.*?>\(\[[^;]+?\]\)/,`Object.fromEntries(Object.entries(${JSON.stringify(packs)}).map(([key,value])=>[key,async()=>value]))`);
+export const i18nURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
+export function resolveI18n(source){return source.replace(/from ['"]\.\/i18n['"]/g,`from '${i18nURL}'`);}

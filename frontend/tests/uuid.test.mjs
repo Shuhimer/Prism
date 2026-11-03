@@ -1,3 +1,4 @@
+import {resolveI18n} from './i18n-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/types.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { uuid } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { uuid } = await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
 function withCrypto(crypto, callback) {
   Object.defineProperty(globalThis, 'crypto', { value: crypto, configurable: true });

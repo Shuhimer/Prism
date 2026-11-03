@@ -1,3 +1,4 @@
+import { useLocale, t } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart } from 'echarts/charts';
@@ -49,7 +50,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     option.legend = { bottom: 0, type: 'scroll' };
     if (interactive) option.brush = { xAxisIndex: 0, yAxisIndex: 0, brushMode: 'single', transformable: true, removeOnClick: false, brushStyle: { borderColor: color, color: `${color}18` }, outOfBrush: { colorAlpha: .2 } };
     const maximum = Math.max(...data.map(row => Math.abs(row.size || 1)), 1);
-    option.series = [...new Set(data.map(row => row.group))].map(group => ({ type: 'scatter', name: group, dimensions: [{ name: config.x || 'X', type: axisType === 'time' ? 'time' : 'float' }, { name: config.y || 'Y', type: 'float' }, { name: config.size || '크기', type: 'float' }], encode: { x: 0, y: 1, tooltip: config.kind === 'bubble' ? [0, 1, 2] : [0, 1] }, data: data.flatMap((row, index) => row.group === group ? [item([row.x, row.y, row.size], index)] : []), symbolSize: config.kind === 'bubble' ? (value: number[]) => 8 + Math.sqrt(Math.abs(value[2] || 0) / maximum) * 34 : 8, itemStyle: { opacity: .72 } }));
+    option.series = [...new Set(data.map(row => row.group))].map(group => ({ type: 'scatter', name: group, dimensions: [{ name: config.x || 'X', type: axisType === 'time' ? 'time' : 'float' }, { name: config.y || 'Y', type: 'float' }, { name: config.size || t("크기"), type: 'float' }], encode: { x: 0, y: 1, tooltip: config.kind === 'bubble' ? [0, 1, 2] : [0, 1] }, data: data.flatMap((row, index) => row.group === group ? [item([row.x, row.y, row.size], index)] : []), symbolSize: config.kind === 'bubble' ? (value: number[]) => 8 + Math.sqrt(Math.abs(value[2] || 0) / maximum) * 34 : 8, itemStyle: { opacity: .72 } }));
   } else if (['pie', 'donut', 'funnel', 'treemap', 'radar'].includes(config.kind)) {
     delete option.xAxis; delete option.yAxis; delete option.grid;
     option.tooltip = { trigger: 'item', confine: true };
@@ -67,7 +68,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
       option.series = [{ type: 'radar', data: [{ value: top.map(item => item.value), name: config.y }], areaStyle: { opacity: .16 } }];
     }
   } else if (config.kind === 'box') {
-    option.series = [{ type: 'boxplot', data: data.map((row, index) => item(row.values, index)), itemStyle: { color: `${color}24`, borderColor: color } }, { type: 'scatter', name: '이상치', data: data.flatMap((row, i) => row.outliers.map(value => ({ value: [i, value], linkedSelection: payload.selections?.[i] ? { label: `${payload.selections[i].label} · ${config.y}=${value}`, conditions: [...payload.selections[i].conditions, { column: config.y, operator: 'range', lower: value, upper: value }] } : undefined }))), symbolSize: 5 }];
+    option.series = [{ type: 'boxplot', data: data.map((row, index) => item(row.values, index)), itemStyle: { color: `${color}24`, borderColor: color } }, { type: 'scatter', name: t("이상치"), data: data.flatMap((row, i) => row.outliers.map(value => ({ value: [i, value], linkedSelection: payload.selections?.[i] ? { label: `${payload.selections[i].label} · ${config.y}=${value}`, conditions: [...payload.selections[i].conditions, { column: config.y, operator: 'range', lower: value, upper: value }] } : undefined }))), symbolSize: 5 }];
   } else if (config.kind === 'heatmap') {
     const labels = payload.labels || [];
     option.xAxis = { type: 'category', data: labels, axisLabel: { rotate: 25, interval: 0 } };
@@ -101,6 +102,7 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
   onRangeSelect?: (bounds: [[number, number], [number, number]] | null) => void;
   selection?: ChartSelection | null; rangeSelection?: boolean;
 }) {
+  const language=useLocale();
   const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' ? saved : 'auto'; } catch { return 'auto'; } });
   const [activeRenderer, setActiveRenderer] = useState<'canvas' | 'webgl'>('canvas');
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
@@ -156,8 +158,8 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
         if (datum.linkedSelection && selectionMatches(datum.linkedSelection, selection)) chart.dispatchAction({ type: 'highlight', seriesIndex, dataIndex });
       }));
     }
-  }, [option, selection, rangeSelection, !!onRangeSelect, rendererMode]);
-  return <>{scatter && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>차트 렌더러 <select aria-label="차트 렌더러" value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">자동</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? 'WebGL 활성' : 'Canvas 활성'}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} style={{ position: 'relative' }} title="자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다." role="img" aria-label={onSelect ? '항목을 클릭하면 다른 차트가 필터링되는 시각화' : '데이터 시각화 차트'} /></>;
+  }, [language, option, selection, rangeSelection, !!onRangeSelect, rendererMode]);
+  return <>{scatter && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>{t("차트 렌더러")}<select aria-label={t("차트 렌더러")} value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">{t("자동")}</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? t("WebGL 활성") : t("Canvas 활성")}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} style={{ position: 'relative' }} title={t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다.")} role="img" aria-label={onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트")} /></>;
 }
 
 function selectionMatches(candidate: ChartSelection, selected: ChartSelection) {

@@ -42,11 +42,15 @@ async def lifespan(app):
 app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=lifespan)
 app.add_middleware(WorkspaceMiddleware)
 from . import agent, ai_models
-from . import accounts,activity,assets,report_delivery
+from . import accounts,activity,assets,report_delivery,localization
 app.include_router(accounts.router)
 app.include_router(activity.router)
 app.include_router(assets.router)
 app.include_router(report_delivery.router)
+app.include_router(localization.router)
+@app.get('/api/language')
+def workspace_language():
+    return accounts.language_policy()
 app.include_router(agent.router)
 app.include_router(ai_models.router)
 from . import analysis_runs

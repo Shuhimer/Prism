@@ -1,3 +1,4 @@
+import { t } from './i18n';
 export type ManagedSourceSummary = {
   id: string; name: string; connection: string; table: string;
   current_version_id: string | null;
@@ -18,10 +19,10 @@ export function datasetVersionKey(dataset?: { id: string; managed_source?: Manag
 }
 
 export function sourceStatus(source: ManagedSourceSummary): string {
-  if (source.status === 'queued') return '갱신 대기 중';
-  if (source.status === 'running') return '갱신 중';
-  if (source.status === 'failed') return source.current_version_id ? '갱신 실패 · 이전 반영본 유지' : '갱신 실패 · 반영된 데이터 없음';
-  if (!source.last_success_at) return '아직 반영된 데이터 없음';
-  if (source.freshness === 'stale') return '반영 지연';
-  return '마지막 반영본 · 원본 최신성 미확인';
+  if (source.status === 'queued') return t("갱신 대기 중");
+  if (source.status === 'running') return t("갱신 중");
+  if (source.status === 'failed') return source.current_version_id ? t("갱신 실패 · 이전 반영본 유지") : t("갱신 실패 · 반영된 데이터 없음");
+  if (!source.last_success_at) return t("아직 반영된 데이터 없음");
+  if (source.freshness === 'stale') return t("반영 지연");
+  return t("마지막 반영본 · 원본 최신성 미확인");
 }

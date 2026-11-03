@@ -113,7 +113,8 @@ def test_real_smtp_transport_and_single_send(client,monkeypatch):
     finally:server.shutdown();server.server_close();thread.join(timeout=2)
 
 
-def test_real_browser_capture(client,monkeypatch,tmp_path):
+@pytest.mark.parametrize('language',['en','ja','ar'])
+def test_real_browser_capture(client,monkeypatch,tmp_path,language):
     import os
     from pathlib import Path
     if os.environ.get('PRISM_RUN_BROWSER_TESTS')!='1':pytest.skip('Set PRISM_RUN_BROWSER_TESTS=1 with Chromium and built frontend')
@@ -125,6 +126,29 @@ def test_real_browser_capture(client,monkeypatch,tmp_path):
     widgets=[{'id':'chart','kind':'chart','datasetId':dataset,'config':{'kind':'bar','title':'Group totals','x':'group','y':'value','aggregation':'sum'},'placed':True,'layout':{'x':0,'y':0,'w':700,'h':400,'z':1}},
              {'id':'table','kind':'table','datasetId':dataset,'config':{'title':'Details'},'tableColumns':['group','value'],'placed':True,'layout':{'x':720,'y':0,'w':600,'h':400,'z':2}}]
     board={'id':'capture','name':'Report capture test','revision':1,'widgets':widgets}
-    png,freshness=report_capture.capture(board)
+    png,freshness=report_capture.capture(board,language=language,timezone='America/New_York')
     assert png.startswith(b'\x89PNG') and len(png)>10000 and freshness==[]
     (tmp_path/'capture.png').write_bytes(png)
+
+
+def test_report_preserves_saved_language_and_timezone_after_profile_change(client,monkeypatch):
+    smtp(client);saved=schedule(client)
+    body={k:v for k,v in saved.items() if k not in {'id','owner','next_due_at'}}
+    body.update(language='ja',timezone='America/New_York')
+    assert client.put('/api/report-schedules/schedule',json=body).status_code==200
+    profile=client.get('/api/me').json()
+    profile['preferences'].update(language='de',timezone='Europe/Berlin')
+    assert client.patch('/api/me',json={k:profile[k] for k in ['display_name','preferences','revision']}).status_code==200
+    from app import report_capture
+    captured=[]
+    monkeypatch.setattr(report_capture,'capture',lambda *args:captured.append(args) or (b'PNG',[]))
+    class SMTP:
+        def __init__(self,*a,**k):pass
+        def __enter__(self):return self
+        def __exit__(self,*a):pass
+        def starttls(self,**k):pass
+        def send_message(self,msg):return {}
+    monkeypatch.setattr(reports.smtplib,'SMTP',SMTP)
+    with accounts.connection(write=True) as conn:identifier=reports.enqueue(conn,reports.own(conn,'schedule'))
+    assert reports.run(identifier)['status']=='sent'
+    assert captured[0][2:]==('ja','America/New_York')

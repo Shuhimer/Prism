@@ -11,6 +11,8 @@ pythonPreparation:
   maxOutputBytes: '1073741824'
   runtimeClassName: '' # A sandbox runtime such as gVisor is recommended for untrusted tenants.
 runtime:
+  defaultTimezone: system # system or an IANA time zone, e.g. Asia/Seoul
+  defaultLanguage: system # system, ko, en, ja, zh-CN, de, es, fr, pt, ru, ar, hi, it
   workspaceAdmins: {} # Map workspace IDs to initial administrator subject IDs.
   existingSecret: prism-runtime
   aiBaseUrl: '' # OpenAI-compatible API root, e.g. https://provider.example/v1

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { ManagedSourceSummary } from './managedSources';
 export type Cell = string | number | boolean | null;
 export type Column = { name: string; dtype: string; numeric: boolean; missing: number; unique: number; unique_approximate?: boolean };
@@ -22,7 +23,7 @@ export type ResultTable = { title: string; columns: string[]; rows: Record<strin
 export type AnalysisRun = { id: string; created_at: string; result: AnalysisResult };
 export type AnalysisRunInfo = { id: string; created_at: string; dataset_id: string; method: AnalysisMethod; parameters: AnalysisConfig };
 export type AnalysisResult = { model_id?: string; output_dataset_id?: string; source_snapshot_dataset_id?: string; dataset_id?: string; provenance?: { schema_version: number; definition_sha256: string; seed: number; versions: Record<string, string>; snapshot: boolean }; parameters: AnalysisConfig; method: AnalysisMethod; source_rows: number; used_rows: number; dropped_rows: number; tables: ResultTable[]; metrics: { label: string; value: number | null }[]; plot: ChartResult | null; notes: string[] };
-export const initialChart: ChartConfig = { kind: 'bar', title: '카테고리별 매출', x: '', y: '', group: '', size: '', aggregation: 'sum', bins: 15, color: '#6c5ce7', filter_column: '', filter_op: 'contains', filter_value: '' };
+export const initialChart: ChartConfig = { kind: 'bar', get title(){return t("카테고리별 매출");}, x: '', y: '', group: '', size: '', aggregation: 'sum', bins: 15, color: '#6c5ce7', filter_column: '', filter_op: 'contains', filter_value: '' };
 export type Job = { poll_url?: string; cancel_url?: string; id: string; kind: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; created_at: string; updated_at: string; result: { dataset_id?: string; analysis?: AnalysisResult; value?: unknown; download_url?: string; filename?: string } | null; error: string | null };
 
 
@@ -31,7 +32,7 @@ export function uuid(): string {
   const secure = globalThis.crypto;
   if (typeof secure?.randomUUID === 'function') return secure.randomUUID();
   if (typeof secure?.getRandomValues !== 'function') {
-    throw new Error('안전한 ID를 생성할 수 없습니다. 암호학적 난수를 지원하는 브라우저를 사용해 주세요.');
+    throw new Error(t("안전한 ID를 생성할 수 없습니다. 암호학적 난수를 지원하는 브라우저를 사용해 주세요."));
   }
   const bytes = secure.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

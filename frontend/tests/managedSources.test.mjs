@@ -1,10 +1,11 @@
+import {resolveI18n} from './i18n-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../src/managedSources.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { datasetVersionKey, sourceStatus } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { datasetVersionKey, sourceStatus } = await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 
 test('only a published SQL version invalidates widgets; polling and failed attempts do not', () => {
   const before = { id: 'stable', managed_source: { current_version_id: 'v1', status: 'succeeded' } };

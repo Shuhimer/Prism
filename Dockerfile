@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM python:3.12-slim-bookworm
 # SQL Server uses the FreeTDS ODBC driver; all other SQL drivers are Python wheels.
-RUN apt-get update && apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless chromium fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
@@ -17,6 +17,7 @@ RUN --mount=type=secret,id=build_ca,required=false \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
     pip install --no-cache-dir -r requirements-runtime.lock
 COPY backend/app /app/app
+COPY frontend/src/locales /app/locales
 COPY --from=web /build/dist /app/frontend/dist
 RUN groupadd --gid 10001 prism && useradd --uid 10001 --gid 10001 --home-dir /scratch --shell /usr/sbin/nologin prism \
     && chmod -R a+rX /app && mkdir -p /scratch/tmp && chown -R 10001:10001 /scratch

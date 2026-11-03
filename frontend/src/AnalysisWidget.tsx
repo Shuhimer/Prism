@@ -1,3 +1,5 @@
+import { useLocale, translateMessage, t, tx } from './i18n';
+import { formatDate } from './preferences';
 import { useEffect, useMemo, useState } from 'react';
 import { api, number } from './api';
 import { ChartView, chartOption } from './ChartView';
@@ -13,15 +15,16 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
     return () => controller.abort();
   }, [widget.sharedBoardId, widget.id, widget.runId]);
   const result = run?.result;
-  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot) : null, [result, widget.config]);
+  const language=useLocale();
+  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot) : null, [result, widget.config,language]);
   if (error) return <p role="alert" className="inline-error">{error}</p>;
-  if (!result) return <Loading text="저장된 분석 결과를 불러옵니다…" />;
+  if (!result) return <Loading text={t("저장된 분석 결과를 불러옵니다…")} />;
   const table = result.tables[widget.tableIndex || 0];
   return <div style={{ padding: 18 }}>
-    <p className="small-note">분석 스냅샷 · {new Date(run!.created_at).toLocaleString()} · {number(result.used_rows)}행 사용</p>
+    <p className="small-note">{tx("분석 스냅샷 · {0} · {1}행 사용",[formatDate(run!.created_at),number(result.used_rows)])}</p>
     {widget.view === 'plot' && option ? <ChartView option={option} /> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} /> : <>
       <div className="analysis-metrics">{result.metrics.map(m => <div key={m.label}><span>{m.label}</span><strong>{number(m.value)}</strong></div>)}</div>
-      {result.notes.map(note => <p key={note} className="small-note">{note}</p>)}
+      {result.notes.map(note => <p key={note} className="small-note">{translateMessage(note)}</p>)}
       {!result.metrics.length && result.tables[0] && <Table columns={result.tables[0].columns} rows={result.tables[0].rows} />}
     </>}
   </div>;

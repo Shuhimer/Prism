@@ -3,13 +3,13 @@ from contextlib import contextmanager
 from datetime import datetime,timezone
 from typing import Literal
 from uuid import uuid4
-from zoneinfo import ZoneInfo,ZoneInfoNotFoundError
 import json
 import os
 import sqlite3
 from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,ConfigDict,Field,field_validator
 from . import storage
+from .localization import UserLanguage
 from .cluster.context import enabled,identity
 
 router=APIRouter(prefix='/api',tags=['accounts'])
@@ -36,23 +36,24 @@ def connection(write=False):
             yield conn
     else:
         with storage.connect() as conn:
-            from . import activity,assets,report_delivery
-            conn.row_factory=sqlite3.Row;conn.executescript(SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA)
+            from . import activity,assets,report_delivery,localization
+            conn.row_factory=sqlite3.Row;conn.executescript(SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA)
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 
 class Preferences(BaseModel):
     model_config=ConfigDict(extra='forbid')
+    language:UserLanguage='default'
     theme:Literal['system','light','dark']='system'
-    timezone:str=Field(default='Asia/Seoul',max_length=100)
+    timezone:str=Field(default='default',max_length=100)
     default_page:Literal['data','modeler','builder','dashboard','statistics','mining']='builder'
     auto_recommend:bool=False
     @field_validator('timezone')
     @classmethod
     def valid_timezone(cls,value):
-        try:ZoneInfo(value)
-        except (ZoneInfoNotFoundError,ValueError):raise ValueError('유효한 IANA 시간대를 선택하세요.') from None
-        return value
+        from .localization import validate_timezone
+        return validate_timezone(value)
+
 
 class ProfileUpdate(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -100,7 +101,7 @@ def audit(conn,target,action,detail):
     execute(conn,'INSERT INTO prism_account_audit VALUES (?,?,?,?,?,?,?)',(uuid4().hex,identity().workspace,identity().subject,target,action,json.dumps(detail,ensure_ascii=False),now()))
 
 def public(item):
-    return {**{k:item[k] for k in ('subject','display_name','role','status','revision','created_at','updated_at')},'preferences':json.loads(item['preferences']),'bootstrap_admin':bootstrap(item['subject'])}
+    return {**{k:item[k] for k in ('subject','display_name','role','status','revision','created_at','updated_at')},'preferences':Preferences(**json.loads(item['preferences'])).model_dump(),'bootstrap_admin':bootstrap(item['subject'])}
 
 
 def ensure_member():
@@ -140,7 +141,7 @@ def require_admin():
 @router.get('/me')
 def me():
     member=ensure_member()
-    return {**public(member),'workspace':identity().workspace,'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin'}
+    return {**public(member),'workspace':identity().workspace,'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy()}
 
 
 @router.patch('/me')
@@ -152,7 +153,7 @@ def update_me(spec:ProfileUpdate):
         if member['revision']!=spec.revision:raise HTTPException(409,'프로필이 다른 화면에서 변경되었습니다. 새로고침 후 다시 저장하세요.')
         execute(conn,'UPDATE prism_accounts SET display_name=?,preferences=?,revision=revision+1,updated_at=? WHERE workspace=? AND subject=?',(spec.display_name,spec.preferences.model_dump_json(),now(),identity().workspace,identity().subject))
         audit(conn,identity().subject,'profile.update',{'fields':['display_name','preferences']})
-        return {**public(row(conn)),'workspace':identity().workspace,'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin'}
+        return {**public(row(conn)),'workspace':identity().workspace,'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy(conn)}
 
 
 @router.get('/admin/accounts')
@@ -218,3 +219,9 @@ def configuration():
             'ai_credentials_ready':bool(os.environ.get('PRISM_AI_ENCRYPTION_KEY')),
             'authentication':'external' if enabled() else 'local',
             'connection_management':'deployment','jdbc_management':'deployment'}
+
+
+def language_policy(conn=None):
+    from . import localization
+    if conn is not None:return localization.settings(conn)
+    with connection() as handle:return localization.settings(handle)

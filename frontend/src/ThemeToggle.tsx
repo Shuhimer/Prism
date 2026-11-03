@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useEffect, useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 type Theme = 'light' | 'dark';
@@ -29,8 +30,8 @@ export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:The
     try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* session preference still works */ }
     setPreference(value); setTheme(apply(value)); onPreferenceChange?.(value);
   };
-  return <div className="theme-controls" role="group" aria-label="화면 테마">
-    <button className="icon-button" aria-label="다크 테마" aria-pressed={theme === 'dark'} title={theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'} onClick={() => choose(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</button>
-    <button className="icon-button" aria-label="시스템 테마 사용" aria-pressed={preference === null} title="시스템 테마 사용" onClick={() => choose(null)}><Monitor size={17} /></button>
+  return <div className="theme-controls" role="group" aria-label={t("화면 테마")}>
+    <button className="icon-button" aria-label={t("다크 테마")} aria-pressed={theme === 'dark'} title={theme === 'dark' ? t("라이트 테마로 전환") : t("다크 테마로 전환")} onClick={() => choose(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</button>
+    <button className="icon-button" aria-label={t("시스템 테마 사용")} aria-pressed={preference === null} title={t("시스템 테마 사용")} onClick={() => choose(null)}><Monitor size={17} /></button>
   </div>;
 }

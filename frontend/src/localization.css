@@ -1,0 +1,22 @@
+/* Application chrome follows the locale; analysis geometry and code retain their axes. */
+html[dir=rtl] .sidebar{border-right:0;border-left:1px solid var(--divider)}
+html[dir=rtl] .settings-body>nav{border-right:0;border-left:1px solid var(--divider)}
+html[dir=rtl] .settings-body>nav button{text-align:right}
+html[dir=rtl] .settings-identity dd{margin:0}
+html[dir=rtl] .sidebar .profile{text-align:right}
+html[dir=rtl] .canvas-stage,html[dir=rtl] .canvas-controls,html[dir=rtl] .virtual-table,html[dir=rtl] .react-flow,html[dir=rtl] .chart-canvas{direction:ltr}
+html[dir=rtl] .canvas-item .widget-heading,html[dir=rtl] .canvas-item .markdown-body{direction:rtl}
+pre,code,textarea.code-editor,input[type=email],input[type=url],input[type=number],input[type=time]{direction:ltr;text-align:left}
+.settings-dialog header h2,.settings-body>nav button,.button,.topbar .breadcrumbs strong{overflow-wrap:anywhere}
+.settings-body>nav button{flex-shrink:0;line-height:1.5}
+.top-actions,.page-actions,.settings-actions{flex-wrap:wrap}
+@media(max-width:700px){html[dir=rtl] .settings-body>nav{border-left:0}.top-actions .button{max-width:180px}}
+html[dir=rtl] .sidebar{inset:0 0 0 auto}
+html[dir=rtl] .workspace-body{margin-left:0;margin-right:238px}
+html[dir=rtl] .sidebar-bottom>button svg:last-child{margin-left:0;margin-right:auto}
+@media(max-width:1200px){html[dir=rtl] .workspace-body{margin-right:210px}}
+@media(max-width:950px){html[dir=rtl] .workspace-body{margin-right:190px}}
+@media(max-width:700px){html[dir=rtl] .workspace-body{margin-right:0}}
+html[dir=rtl] .presenting .workspace-body{margin-right:0}
+@media print{html[dir=rtl] .workspace-body{margin-right:0}}
+html[dir=rtl] .small-note{unicode-bidi:plaintext}

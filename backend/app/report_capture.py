@@ -11,7 +11,7 @@ from .query_models import TableQuery
 from .cluster.context import identity,scope
 
 
-def capture(board,theme='light'):
+def capture(board,theme='light',language=None,timezone=None):
     from playwright.sync_api import sync_playwright
     root=Path(os.environ.get('PRISM_STATIC_DIR','frontend/dist')).resolve()
     if not (root/'index.html').is_file():raise HTTPException(503,'보고서 렌더링용 프런트엔드 빌드가 없습니다.')
@@ -23,7 +23,7 @@ def capture(board,theme='light'):
     pins=storage.capture_pins({'identifiers':list(ids)})
     # capture_pins understands named references; explicitly freeze managed snapshots.
     pins.update({key:value['version_id'] for key,value in datasets.items() if value.get('version_id')})
-    profile=accounts.me();profile['preferences']={**profile['preferences'],'theme':theme,'auto_recommend':False}
+    profile=accounts.me();profile['preferences']={**profile['preferences'],'theme':theme,'auto_recommend':False,**({'language':language} if language else {}),**({'timezone':timezone} if timezone else {})}
     errors=[];requests=[]
     def serve(route):
         url=urlsplit(route.request.url);path=unquote(url.path)
@@ -34,6 +34,7 @@ def capture(board,theme='light'):
                     body=route.request.post_data_json or {} if route.request.method in {'POST','PUT','PATCH'} else {}
                     if path=='/api/capabilities':result={'mode':'cluster','shared_dashboards':True}
                     elif path=='/api/me':result=profile
+                    elif path=='/api/language':result=profile['language_policy']
                     elif path=='/api/dashboards':result=[{**board,'widgets':widgets,'role':'viewer'}]
                     elif path in {'/api/shared-dashboards','/api/ai-models','/api/jobs'}:result=[]
                     elif path=='/api/datasets':result=list(datasets.values())
@@ -64,7 +65,9 @@ def capture(board,theme='light'):
             page.add_init_script("window.__prismPendingReports=0;const originalFetch=window.fetch;window.fetch=(...args)=>{window.__prismPendingReports++;return originalFetch(...args).finally(()=>window.__prismPendingReports--);};")
             page.route('**/*',serve);page.on('pageerror',lambda _:errors.append('보고서 UI 렌더링 실패'))
             page.goto('http://prism-report.invalid/?board='+board['id'],wait_until='domcontentloaded',timeout=60000)
-            page.get_by_role('button',name='보고 보기',exact=True).click(timeout=15000)
+            if language or timezone:
+                page.wait_for_function("expected=>(!expected.language||document.documentElement.lang===expected.language)&&(!expected.timezone||localStorage.getItem('prism.timezone')===expected.timezone)",arg={'language':language,'timezone':timezone},timeout=15000)
+            page.locator('[data-report-action=present]').click(timeout=15000)
             page.wait_for_function("expected=>document.querySelectorAll('.chart-canvas').length>=expected && [...document.querySelectorAll('.chart-canvas')].every(e=>e.querySelector('canvas,svg')) && !document.querySelector('.loading') && window.__prismPendingReports===0",arg=sum(w.get('kind','chart')=='chart' for w in widgets),timeout=60000)
             page.evaluate('document.fonts.ready');page.wait_for_timeout(700)
             if errors or page.locator('.error-banner,.chart-error,.widget-error').count():raise HTTPException(422,'보고서 일부를 렌더링하지 못해 발송을 중단했습니다.')
