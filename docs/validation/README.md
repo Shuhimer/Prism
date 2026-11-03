@@ -29,3 +29,17 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 ## 문서와 배포 트리
 
 `python tools/check_docs.py`로 내부 파일 링크를 확인합니다. 신규 문서를 stage한 뒤 `git checkout-index --all --prefix=/tmp/prism-doc-check/`로 Git 추적 파일만 추출해 동일 검사를 수행하면 로컬 미추적 파일에 대한 의존도 확인할 수 있습니다. 이 작업은 의존성 신규 설치 검증과는 별개입니다.
+
+## 사용자 가이드 화면 재생성
+
+사용자 가이드의 `docs/images/guide/` 화면은 현재 앱 빌드와 임시 로컬 카탈로그에서 생성합니다. 운영 데이터·외부 모델·SMTP를 사용하지 않습니다.
+
+```bash
+npm run build --prefix frontend
+.venv/bin/python tools/capture_user_guide.py
+python tools/check_docs.py
+```
+
+Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089가 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다.
+
+화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.

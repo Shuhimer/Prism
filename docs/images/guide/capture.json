@@ -1,0 +1,12 @@
+{
+  "source_commit": "80d46abae0cdf420ab1016498307ea6acb7e5f5f",
+  "locale": "ko",
+  "theme": "light",
+  "viewport": [
+    1600,
+    1080
+  ],
+  "data": "synthetic 1440 rows; actual local API",
+  "annotations": "numbered DOM overlays for documentation only",
+  "page_errors": []
+}
