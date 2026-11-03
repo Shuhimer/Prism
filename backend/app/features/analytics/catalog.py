@@ -17,7 +17,7 @@ def category_for(method):
 
 def catalog():
     return {'categories':CATEGORIES,'history':{'id':'history','label':'Analysis history & comparison'},
-            'workflow':['data','modeler','analysis','builder','dashboard'],
+            'workflow':['data','modeler','builder','analysis','dashboard'],
             'navigation':{'analysis_page':'statistics','category_field':'analysis_category','legacy_pages':['statistics','mining']},
             'limits':['Analysis results are saved snapshots, not automatically refitted by dashboard filters.',
                       'Prediction simulation is available only when a saved run contains a supported predictor.']}
