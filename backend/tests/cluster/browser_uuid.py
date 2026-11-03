@@ -40,7 +40,8 @@ with sync_playwright() as p:
     assert chart_saved.value.status == 200
     first_widget = chart_saved.value.json()['widgets'][0]['id']
     assert UUID4.fullmatch(first_widget)
-    page.locator('nav').get_by_role('button', name='통계 분석', exact=True).click()
+    if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
+    page.locator('nav').get_by_role('button', name='기술통계·분포', exact=True).click()
     page.get_by_role('button', name='분석 실행', exact=True).click()
     expect(page.locator('.analysis-results .badge')).to_have_text('완료')
     with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method == 'PUT') as analysis_saved:
@@ -54,7 +55,7 @@ with sync_playwright() as p:
     page.reload(wait_until='networkidle')
     expect(page.locator('.dashboard-widget')).to_have_count(2)
     assert page.evaluate('typeof crypto.randomUUID') == 'undefined'
-    page.locator('nav').get_by_role('button', name='데이터 모델링', exact=True).click()
+    page.locator('nav').get_by_role('button', name='데이터 연결·준비', exact=True).click()
     page.get_by_role('button', name='가상 Pivot', exact=True).click()
     page.get_by_role('button', name='필터 추가', exact=True).click()
     expect(page.locator('.pivot-filter')).to_have_count(1)

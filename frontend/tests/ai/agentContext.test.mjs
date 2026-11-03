@@ -21,3 +21,17 @@ test('builder update guard checks the captured chart and selected dataset',()=>{
 test('dashboard patch updates only named fields, preserves unrelated widgets and rejects deleted targets',()=>{const patched=patchBoardWidgets(board,[{widget_id:'chart',placed:false,layout:{x:50,y:60,w:700,h:410,z:2}}]);assert.equal(patched[0].placed,false);assert.equal(patched[0].datasetId,'other');assert.deepEqual(patched[0].config,config);assert.equal(patched[1],board.widgets[1]);assert.throws(()=>patchBoardWidgets(board,[{widget_id:'deleted',placed:false}]));});
 
 test('board snapshot detects staged placement changes and null patches preserve fields',()=>{const original=boardFingerprint(boardSnapshot(board));const staged={...board,widgets:board.widgets.map((w,i)=>i ? w : {...w,placed:false})};assert.notEqual(original,boardFingerprint(boardSnapshot(staged)));const patched=patchBoardWidgets(staged,[{widget_id:'chart',config:null,layout:null,placed:null}]);assert.equal(patched[0].placed,false);assert.deepEqual(patched[0].layout,staged.widgets[0].layout);});
+
+test('analysis context carries category and navigation without stale config on other screens',()=>{
+ const analysisConfig={method:'ridge',features:['revenue']};
+ const context=screenContext({...input,page:'statistics',analysisConfig,analysisCategory:'prediction',navigationPath:['Analysis','Regression & classification']});
+ assert.equal(context.analysis_category,'prediction');
+ assert.equal(context.analysis_config.method,'ridge');
+ assert.deepEqual(context.navigation_path,['Analysis','Regression & classification']);
+ assert.equal(screenContext({...input,page:'builder',analysisConfig}).analysis_config,undefined);
+});
+
+test('dashboard filters are not silently applied to analysis or preparation screens',()=>{
+ const context=screenContext({...input,page:'statistics',filters:[{datasetId:'data',conditions:[{column:'region',operator:'in',values:['West']}]}]});
+ assert.deepEqual(context.filters,[]);
+});

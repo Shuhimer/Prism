@@ -53,3 +53,9 @@ Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브�
 `npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `docs/images/analytics/`를 갱신한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.
 
 두 변수 표면 검사는 `backend/tests/analytics/test_response_surface.py`에 있다. 다변량 선형 기준값, 나머지 변수 고정, 이진·다중분류의 선택 확률, 외삽, 상수 출력, 최대 격자, 잘못된 축·범위·해상도 및 저장 설정을 검사한다. `python tools/analytics_acceptance.py --surface`는 실제 UI에서 클래스 선택·범위 변경·히트맵·3D 회전·보드 저장 후 새로고침을 검증하고 `surface-*.png` 화면 3장을 생성한다.
+
+## 전체 작업 메뉴·AI 맥락 검증
+
+`backend/tests/analytics/test_catalog.py`는 모든 실행 방법이 정확히 한 분야에 속하는지와 HTTP 카탈로그를 검사한다. AI 도구 루프는 동일 카탈로그와 화면 분야를 전달하고 원본 행을 포함하지 않는지 확인한다. 프런트엔드 테스트는 다른 화면으로 이동할 때 대시보드 필터·분석 설정이 agent 맥락에 남지 않는지 확인한다.
+
+`python tools/analytics_acceptance.py --surface --navigation`은 목적별 방법 제한, 다른 화면에서 돌아왔을 때 분석 유지, 이력 복원과 분야 이동, agent 텍스트 맥락, 다크 테마, 모바일 메뉴, 표면 저장·복원을 실제 브라우저에서 검사한다. `python tools/improvement_acceptance.py`는 임시 서버와 모의 텍스트 모델을 사용해 여섯 화면의 1440/780/390px 배치·두 테마·전체 설정 탭·가상 표 필터·대시보드 작업을 검사한다. 외부 모델 제공자의 실제 서비스 검증을 의미하지 않는다.

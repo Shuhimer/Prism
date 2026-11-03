@@ -49,6 +49,12 @@ def compare_runs(left: str, right: str):
     return compare(get(left), get(right))
 
 
+@router.get('/catalog')
+def analysis_catalog():
+    from .features.analytics.catalog import catalog
+    return catalog()
+
+
 @router.get('/{identifier}')
 def read_run(identifier: str):
     return get(identifier)

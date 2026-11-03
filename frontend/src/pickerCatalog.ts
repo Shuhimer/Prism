@@ -23,4 +23,4 @@ const analysisGroups: Record<AnalysisMethod, string> = {
   get kmeans(){return t("군집·차원 축소");}, get dbscan(){return t("군집·차원 축소");}, get pca(){return t("군집·차원 축소");}, get lof(){return t("이상치 탐지");}, get isolation_forest(){return t("이상치 탐지");}, get cusum(){return t("변화 탐지");}, get pettitt(){return t("변화 탐지");},
 };
 export const chartPickerItems = live(chartCatalog.map(item => ({ id:item.kind, label:item.label, description:item.en, category:chartGroups[item.kind], icon:item.icon })));
-export const analysisPickerItems = (mining: boolean) => methods.filter(item => item.mining === mining).map(item => ({ id:item.method, label:item.label, description:item.desc, category:analysisGroups[item.method], icon:item.icon }));
+export const analysisPickerItems = (mining: boolean, allowed?: readonly string[]) => methods.filter(item => allowed ? allowed.includes(item.method) : item.mining === mining).map(item => ({ id:item.method, label:item.label, description:item.desc, category:analysisGroups[item.method], icon:item.icon }));

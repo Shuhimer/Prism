@@ -8,6 +8,7 @@ OUT=ROOT/'docs/images/analytics'
 URL='http://127.0.0.1:18090'
 OUT.mkdir(parents=True,exist_ok=True)
 SURFACE='--surface' in sys.argv
+NAVIGATION='--navigation' in sys.argv
 with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:
@@ -44,7 +45,8 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1760 if SURFACE else 1300})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
-                page.locator('.sidebar nav').get_by_role('button',name='데이터 마이닝',exact=True).click()
+                if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
+                page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True).click()
                 page.locator('.method-picker summary').click()
                 page.get_by_role('button',name='Logistic classification',exact=False).click()
                 page.get_by_label('Class target',exact=True).select_option('renewal')
@@ -55,6 +57,40 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.get_by_label('Maximum iterations',exact=True).fill('200')
                 page.get_by_role('button',name='분석 실행',exact=True).click()
                 page.get_by_role('heading',name='Prediction simulation',exact=True).wait_for(timeout=30000)
+                if NAVIGATION:
+                    # The same analysis survives navigation to another task screen.
+                    page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+                    page.locator('.workspace-context').get_by_role('button',name='분석',exact=True).click()
+                    expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
+                    page.locator('.sidebar nav').get_by_role('button',name='통계검정',exact=True).click()
+                    page.locator('.method-picker summary').click()
+                    expect(page.get_by_role('button',name='Logistic classification',exact=False)).to_have_count(0)
+                    page.locator('.method-picker summary').click()
+                    page.locator('.sidebar nav').get_by_role('button',name='분석 이력·비교',exact=True).click()
+                    page.get_by_role('button',name='분석 열기',exact=True).first.click()
+                    expect(page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True)).to_have_attribute('aria-current','page')
+                    expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
+                    page.get_by_role('button',name='AI 에이전트',exact=True).click()
+                    page.locator('.agent-context summary').click()
+                    context=json.loads(page.locator('.agent-context pre').inner_text())
+                    assert context['analysis_category']=='prediction'
+                    assert context['navigation_path']==['분석','회귀·분류']
+                    page.keyboard.press('Escape')
+                    page.screenshot(path=str(OUT/'navigation-analysis.png'))
+                    page.get_by_role('button',name='다크 테마',exact=True).click()
+                    expect(page.locator('html')).to_have_attribute('data-theme','dark')
+                    page.wait_for_timeout(300) # allow theme transitions to settle
+                    page.screenshot(path=str(OUT/'navigation-dark.png'))
+                    page.get_by_role('button',name='다크 테마',exact=True).click()
+                    page.set_viewport_size({'width':390,'height':844})
+                    page.get_by_role('button',name='메뉴 열기',exact=True).click()
+                    expect(page.locator('.sidebar.open')).to_be_visible()
+                    page.locator('.sidebar nav').get_by_role('button',name='분석 이력·비교',exact=True).click()
+                    expect(page.locator('.sidebar.open')).to_have_count(0)
+                    page.get_by_role('button',name='분석 열기',exact=True).first.click()
+                    expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
+                    page.set_viewport_size({'width':1600,'height':1760 if SURFACE else 1300})
+
                 if not SURFACE:page.screenshot(path=str(OUT/'classification.png'),full_page=True)
                 scenario=page.locator('section').filter(has=page.get_by_role('heading',name='Prediction simulation',exact=True))
                 scenario.get_by_label('usage',exact=True).fill('8')
@@ -76,8 +112,8 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(scenario.locator('.chart-canvas canvas').first).to_be_visible()
                     scenario.screenshot(path=str(OUT/'simulation.png'))
                 scenario.get_by_role('button',name='Save scenario to dashboard',exact=True).click()
-                page.get_by_role('button',name='Place in dashboard',exact=True).wait_for(timeout=30000)
-                page.get_by_role('button',name='Place in dashboard',exact=True).click()
+                page.get_by_role('button',name='대시보드에서 배치',exact=True).wait_for(timeout=30000)
+                page.get_by_role('button',name='대시보드에서 배치',exact=True).click()
                 card=page.locator('.shelf-card').filter(has_text='Saved scenario').first
                 with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method=='PUT' and r.status==200):
                     card.get_by_role('button',name='배치',exact=True).click()
@@ -94,9 +130,9 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(page.locator('.canvas-item').get_by_label('Rotation',exact=True)).to_have_value('55')
                 else:expect(page.locator('.canvas-item').get_by_text('scenario',exact=True)).to_be_visible(timeout=15000)
                 page.get_by_role('button',name='보고 보기',exact=True).click()
-                expect(page.locator('.chart-canvas')).to_have_count(3)
+                expect(page.locator('.chart-canvas:visible')).to_have_count(3)
                 expect(page.get_by_text('데이터를 준비하고 있습니다…',exact=True)).to_have_count(0)
-                for chart in page.locator('.chart-canvas').all():expect(chart.locator('canvas').first).to_be_visible()
+                for chart in page.locator('.chart-canvas:visible').all():expect(chart.locator('canvas').first).to_be_visible()
                 page.wait_for_timeout(700) # finish chart entrance animation before documentation capture
                 page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')))
                 assert not errors,errors

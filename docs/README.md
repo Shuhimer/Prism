@@ -4,6 +4,7 @@
 
 | 목적 | 문서 |
 | --- | --- |
+| 전체 메뉴·작업 이동·AI 맥락 | [작업 흐름과 메뉴](product/navigation.md) |
 | 데이터 탐색·차트·보고서 작성 | [화면으로 따라 하는 사용자 가이드](product/user-guide.md) |
 | 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md) |
 | 다중 소스·GUI·Python 준비 | [전처리 워크플로우](product/data-preparation.md) |

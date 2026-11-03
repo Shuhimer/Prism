@@ -383,3 +383,20 @@ def test_provider_secret_error_context_is_suppressed_in_logs(configured, monkeyp
     assert 'provider.invalid' not in formatted
     assert 'secret-key' not in caplog.text
     assert 'provider.invalid' not in caplog.text
+
+
+def test_agent_catalog_and_screen_use_same_navigation(dataset, configured, monkeypatch):
+    from app.features.analytics.catalog import catalog
+    replies=iter([{'tool_calls':[tool('analysis_catalog',{}),tool('describe_screen',{},'screen')]},{'content':'Choose a regression method.'}])
+    captured=[]
+    def fake(messages, tools, deadline):
+        captured.extend(json.loads(m['content']) for m in messages if m.get('role')=='tool')
+        return next(replies)
+    monkeypatch.setattr(agent,'provider',fake)
+    body=request(dataset)
+    body['context'].update(page='statistics',analysis_category='prediction',navigation_path=['Analysis','Regression & classification'])
+    reply=agent.chat(body)
+    assert all(t['summary']=='Completed validated tool' for t in reply['tools'])
+    assert catalog() in captured
+    assert any(item.get('analysis_category')=='prediction' for item in captured)
+    assert 'private row' not in json.dumps(captured)

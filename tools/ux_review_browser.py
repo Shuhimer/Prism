@@ -11,11 +11,12 @@ with sync_playwright() as pw:
     page.goto(args.url);page.wait_for_timeout(1200)
     def go(key):
         nav=page.locator('.sidebar nav').get_by_role('button',name=L(key),exact=True)
-        if not nav.is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
+        if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
+        if key in ['Descriptive statistics & distributions','Clustering & dimension reduction'] and page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
         nav.click();page.wait_for_timeout(450)
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':1050})
-        for key,name in [('차트 빌더','builder'),('통계 분석','statistics'),('데이터 마이닝','mining'),('데이터 탐색','data'),('데이터 모델링','modeler'),('대시보드','dashboard')]:
+        for key,name in [('차트 빌더','builder'),('Descriptive statistics & distributions','statistics'),('Clustering & dimension reduction','mining'),('데이터 탐색','data'),('데이터 연결·준비','modeler'),('대시보드','dashboard')]:
             go(key)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
             if width==1440:

@@ -1,0 +1,15 @@
+.analysis-navigation .nav-item{padding-block:7px;font-size:12px;gap:6px;min-height:36px}
+.analysis-navigation .nav-item small{margin-inline-start:auto;color:var(--text-muted);font-size:11px}
+.workspace-context{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;margin-bottom:12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-muted)}
+.workspace-context strong{color:var(--text);overflow-wrap:anywhere}
+.workspace-context [aria-current=step]{font-weight:700;color:var(--accent)}
+.history-run{display:flex;justify-content:space-between;align-items:center;padding:14px 0;gap:12px;border-bottom:1px solid var(--border)}
+.history-run small{display:block;color:var(--text-muted);margin-top:5px}
+.presenting .workspace-context{display:none}
+@media print{.workspace-context{display:none}}
+.analysis-navigation summary{cursor:pointer;font-size:12px;letter-spacing:0;padding:10px 12px;border-radius:6px;margin:8px 0}
+.analysis-navigation summary:hover{background:var(--surface-muted)}
+.analysis-navigation summary::after{content:'▸'}
+.analysis-navigation[open] summary::after{content:'▾'}
+.analysis-navigation summary:focus-visible{outline:3px solid var(--focus)}
+.analysis-navigation .nav-item span{text-align:start}

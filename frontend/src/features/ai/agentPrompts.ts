@@ -16,7 +16,7 @@ export function suggestedPrompts(context: ScreenContext, options: { enabled: boo
       prompts.push(t("이 차트의 설정과 데이터 특성을 바탕으로 해석 시 주의할 점을 설명해 주세요."));
       if (!options.readonly) prompts.push(t("이 차트에 더 적합한 차트 유형과 축 설정을 제안해 주세요."));
     } else if (context.page === 'statistics' || context.page === 'mining') {
-      prompts.push(context.page === 'mining' ? t("이 데이터에 적합한 마이닝 방법과 사용할 컬럼을 추천해 주세요.") : t("이 데이터에 적합한 통계 분석 방법과 사용할 컬럼을 추천해 주세요."));
+      prompts.push(t('Recommend a method and columns for the current analysis category, and explain its assumptions.'));
     } else {
       prompts.push(t("이 데이터의 주요 컬럼와 결측값 등 데이터 품질을 확인해 주세요."));
       if (!options.readonly) prompts.push(t("이 데이터에 적합한 차트와 축을 추천해 주세요."));

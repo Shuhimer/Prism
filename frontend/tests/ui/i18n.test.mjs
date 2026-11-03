@@ -41,3 +41,9 @@ test('missing and untranslated UI labels fall back to English',()=>{
  assert.equal(i.translateLabel('저장','ko',{}),'저장');
  assert.equal(i.translateLabel('__proto__','de',{}),'__proto__');
 });
+
+test('Korean catalog supports translated English navigation keys',async()=>{
+ assert.equal(i.translateLabel('Regression & classification','ko',{'Regression & classification':'회귀·분류'}),'회귀·분류');
+ await i.configureLanguage('ko',{language:'system',revision:3});
+ assert.equal(i.t('Regression & classification'),'회귀·분류');
+});

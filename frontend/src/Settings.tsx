@@ -59,7 +59,7 @@ export function Settings({profile,close,onSaved,openModels,initial='profile',rep
     {tab==='assets'&&profile.can_manage_accounts&&<AssetSettings/>}
     {['activity','retention'].includes(tab)&&profile.can_manage_accounts&&<ActivitySettings key={tab} retention={tab==='retention'}/>}
     {tab==='environment'&&profile.can_manage_accounts&&<><h3>{t("연결·실행 환경")}</h3><p className="small-note">{t("이 워크스페이스에 허용된 데이터 연결과 실행 환경입니다. 접속 주소·비밀번호는 표시하지 않습니다.")}</p>{loading?<p role="status">{t("환경을 확인하는 중…")}</p>:environment&&<><dl className="settings-identity"><dt>{t("격리 Python")}</dt><dd>{environment.python_enabled?t("사용 가능"):t("운영 설정 필요")}</dd><dt>{t("AI 인증정보 저장")}</dt><dd>{environment.ai_credentials_ready?t("암호화 키 설정됨"):t("운영 설정 필요")}</dd></dl>{environment.connections.length?environment.connections.map(item=><article className="audit-event" key={item.name}><strong>{item.name}</strong><span>{tx("{0} · 허용 테이블 {1}개",[item.kind.toUpperCase(),item.table_count])}</span></article>):<p>{t("등록된 데이터 연결이 없습니다.")}</p>}<p className="settings-note">{t("데이터 연결·JDBC 드라이버·Python 실행 이미지·로그인 인증 설정은 배포 관리자가 운영 설정으로 관리합니다. 공용 AI 모델은 AI 모델 설정에서 관리할 수 있습니다.")}</p></>}</>}
-    {tab==='operations'&&profile.can_manage_accounts&&(profile.mode==='cluster'?<Operations/>:<p className="settings-note">{t("클러스터 운영 상태는 서버 모드에서 제공합니다. 로컬 작업은 데이터 모델링의 작업 목록에서 확인하세요.")}</p>)}
+    {tab==='operations'&&profile.can_manage_accounts&&(profile.mode==='cluster'?<Operations/>:<p className="settings-note">{t("클러스터 운영 상태는 서버 모드에서 제공합니다. 로컬 작업은 데이터 연결·준비의 작업 목록에서 확인하세요.")}</p>)}
     {message&&<p className="settings-success" role="status">{message}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
     </div></div></section></div>;
 }

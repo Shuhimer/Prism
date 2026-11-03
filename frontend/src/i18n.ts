@@ -6,7 +6,7 @@ export const languages=[{value:'ko',label:'한국어'},{value:'en',label:'Englis
 export type Language=typeof languages[number]['value'];
 export type LanguageChoice=Language|'system'|'default';
 export type LanguagePolicy={language:Language|'system';revision:number;timezone?:string};
-const packs=import.meta.glob<{default:Record<string,string>}>(['./locales/*.json','!./locales/en.json','!./locales/ko.json']);
+const packs=import.meta.glob<{default:Record<string,string>}>(['./locales/*.json','!./locales/en.json']);
 const listeners=new Set<()=>void>();
 let current:Language='ko',dictionary:Record<string,string>={},choice:LanguageChoice='default',policy:LanguagePolicy={language:'system',revision:0},generation=0,userTimezone='default',currentTimezone='UTC';
 const cache=new Map<Language,Record<string,string>>([['en',fallback]]);
@@ -43,7 +43,7 @@ export async function initializeLanguage(){
  window.addEventListener('languagechange',()=>{void configureLanguage(choice,policy);});
 }
 export function translateLabel(key:string,language:Language,messages:Record<string,string>):string {
- if(language==='ko')return key;
+ if(language==='ko')return Object.hasOwn(messages,key)&&messages[key]?messages[key]:key;
  const translated=Object.hasOwn(messages,key)?messages[key]:undefined;
  return translated&&!/[가-힣]/.test(translated)?translated:Object.hasOwn(fallback,key)?fallback[key]:key;
 }
