@@ -228,20 +228,20 @@ def get(identifier):
     if enabled():
         from .cluster.repository import dataset_row
         row=dataset_row(identifier)
-        if row['definition']['kind'] in {'join','pivot'}: authorize_payload({'identifier':identifier})
-        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[])}
+        if row['definition']['kind'] in {'join','pivot'} or row['definition'].get('preparation'): authorize_payload({'identifier':identifier})
+        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
     item=definition(identifier)
-    if item['kind'] in {'join','pivot'}: authorize_payload({'identifier':identifier})
+    if item['kind'] in {'join','pivot'} or item.get('preparation'): authorize_payload({'identifier':identifier})
     if row[2]: profile=json.loads(row[2])
     else:
         from . import engine
         from . import execution
         profile=execution.profile(identifier)
         with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
-    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**profile,'pinned_dependencies':item.get('pinned_dependencies',[])}
+    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**profile,'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}
 
 
 def _list_datasets():
@@ -303,4 +303,5 @@ def authorize_payload(payload):
         item=definition(identifier)
         if item['kind']=='join': authorize(item['left_id']);authorize(item['right_id'])
         if item['kind']=='pivot': authorize(item['source_id'])
+        if item.get('preparation'): authorize(item['preparation']['source_version'])
     for identifier in identifiers: authorize(identifier)

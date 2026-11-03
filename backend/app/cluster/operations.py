@@ -13,6 +13,10 @@ def _execute(kind,payload):
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind in {'prepare','prepare_preview'}:
+        from .. import preparation
+        result=preparation.run(payload['identifier'],payload['spec'],kind=='prepare_preview')
+        return {'value':result} if kind=='prepare_preview' else {'dataset_id':result['id']}
     if kind=='managed_refresh':
         from .. import managed_sources
         value=managed_sources.run_refresh(payload)

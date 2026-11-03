@@ -4,6 +4,15 @@ metadata:
   name: {{ include "prism.name" . }}
 data:
   DATA_VIZ_MODE: cluster
+  PRISM_PYTHON_PREP_BACKEND: {{ ternary "kubernetes" "disabled" .Values.pythonPreparation.enabled | quote }}
+  PRISM_PYTHON_PREP_IMAGE: {{ .Values.pythonPreparation.image | quote }}
+  PRISM_PYTHON_PREP_ROOT: /python-preparation
+  PRISM_PYTHON_PREP_NAMESPACE: {{ .Release.Namespace | quote }}
+  PRISM_PYTHON_PREP_PVC: {{ .Values.pythonPreparation.existingClaim | quote }}
+  PRISM_PYTHON_PREP_MEMORY: {{ .Values.pythonPreparation.memory | quote }}
+  PRISM_PYTHON_PREP_MAX_BYTES: {{ .Values.pythonPreparation.maxOutputBytes | quote }}
+  PRISM_PYTHON_PREP_RUNTIME_CLASS: {{ .Values.pythonPreparation.runtimeClassName | quote }}
+  PRISM_PYTHON_PREP_IMAGE_PULL_SECRETS: {{ toJson .Values.imagePullSecrets | quote }}
   PRISM_AI_BASE_URL: {{ .Values.runtime.aiBaseUrl | default "" | quote }}
   PRISM_AI_MODEL: {{ .Values.runtime.aiModel | default "" | quote }}
   PRISM_AI_TIMEOUT_SECONDS: {{ .Values.runtime.aiTimeoutSeconds | default 60 | quote }}

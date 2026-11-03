@@ -20,7 +20,7 @@ def create_job(conn,identifier,kind):
 
 def dataset_references(kind,args):
     refs={}
-    if kind in {'analysis','pivot'} and args and isinstance(args[0],str): refs['identifier']=args[0]
+    if kind in {'analysis','pivot','prepare','prepare_preview'} and args and isinstance(args[0],str): refs['identifier']=args[0]
     if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
     if kind=='join' and args: refs['spec']=args[0].model_dump()
     if kind=='predict' and len(args)>1: refs['identifier']=args[1]
@@ -62,7 +62,7 @@ def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
                         if not managed_sources.finalize(conn,args[0],identifier,result=result): raise HTTPException(409,'오래된 작업 게시를 거부했습니다.')
                         conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'dataset_id':result['id'],'version_id':result['version_id']}),identifier))
                 else:
-                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') else {'dataset_id':result['id']}
+                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind=='prepare_preview' else {'dataset_id':result['id']}
                     with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps(payload,allow_nan=False),identifier))
             except BaseException as exc:
                 message=str(exc.detail)[:500] if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 파일 형식과 서버 자원을 확인해 주세요.'

@@ -57,6 +57,8 @@ app.include_router(models.router)
 app.include_router(connectors.router)
 from . import managed_sources
 app.include_router(managed_sources.router)
+from . import preparation
+app.include_router(preparation.router)
 
 
 def enqueue(kind,payload,key=None):

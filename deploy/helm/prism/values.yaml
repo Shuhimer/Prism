@@ -3,6 +3,13 @@ image:
   tag: '0.4.0'
   pullPolicy: IfNotPresent
 imagePullSecrets: []
+pythonPreparation:
+  enabled: false
+  image: '' # Build deploy/python-preparation/Dockerfile and use a trusted immutable tag/digest.
+  existingClaim: '' # Dedicated ReadWriteMany PVC, writable by uid/gid 10001; capacity/quota required.
+  memory: 2Gi
+  maxOutputBytes: '1073741824'
+  runtimeClassName: '' # A sandbox runtime such as gVisor is recommended for untrusted tenants.
 runtime:
   existingSecret: prism-runtime
   aiBaseUrl: '' # OpenAI-compatible API root, e.g. https://provider.example/v1

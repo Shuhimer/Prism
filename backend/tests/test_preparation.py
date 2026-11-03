@@ -1,0 +1,216 @@
+import json
+import os
+from pathlib import Path
+import time
+import pandas as pd
+import polars as pl
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from app import preparation as prep, storage, execution, jobs
+from app.query_models import TableQuery
+from app.main import app
+
+
+@pytest.fixture
+def source(tmp_path,monkeypatch):
+    monkeypatch.delenv('DATA_VIZ_MODE',raising=False)
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    return storage.save('원본',pd.DataFrame({'매출':[10.,20.,30.],'비용':[2.,0.,5.],'지역':[' SEOUL ','BUSAN','SEOUL'],'결측':[None,2.,3.]}))
+
+
+def recipe(source,steps,**kwargs):
+    return prep.Recipe(name='전처리 결과',expected_version=source['id'],steps=steps,**kwargs)
+
+
+def test_ordered_gui_materializes_new_dataset_and_keeps_original(source):
+    request=recipe(source,[{'kind':'calculate','output':'이익','expression':'col("매출") - col("비용")'},
+        {'kind':'calculate','output':'비율','expression':'col("매출") / col("비용")'},
+        {'kind':'trim','column':'지역'},{'kind':'replace','column':'지역','find':'SEOUL','replacement':'서울'},
+        {'kind':'fill_null','column':'결측','value':0}, {'kind':'rename','column':'이익','output':'순이익'}])
+    preview=prep.run(source['id'],request.model_dump(),True)
+    assert preview['rows'][0]['순이익']==8 and preview['rows'][1]['비율'] is None
+    result=prep.run(source['id'],request.model_dump())
+    assert result['id']!=source['id'] and result['rows']==3
+    rows=execution.query(result['id'],TableQuery())['rows']
+    assert rows[0]['지역']=='서울' and rows[0]['결측']==0
+    assert '순이익' not in storage.get(source['id'])['preview'][0]
+    lineage=storage.get(result['id'])['preparation']
+    assert lineage['source_version']==source['id'] and lineage['recipe']['steps'][0]['kind']=='calculate'
+
+
+@pytest.mark.parametrize('expression',['__import__("os").system("true")','col("매출").__class__','open("/etc/passwd")','[x for x in range(4)]','2 ** 10000000'])
+def test_formula_never_executes_python(source,expression):
+    with pytest.raises(HTTPException):prep.run(source['id'],recipe(source,[{'kind':'calculate','output':'x','expression':expression}]).model_dump(),True)
+
+
+def test_schema_collisions_bad_types_and_order_are_checked(source):
+    with pytest.raises(HTTPException):prep.run(source['id'],recipe(source,[{'kind':'calculate','output':'매출','expression':'1'}]).model_dump())
+    with pytest.raises(HTTPException):prep.run(source['id'],recipe(source,[{'kind':'replace','column':'매출','find':'1'}]).model_dump())
+    request=recipe(source,[{'kind':'calculate','output':'매출','expression':'col("매출") * 2','overwrite':True},
+                          {'kind':'filter','expression':'col("매출") >= 40'}, {'kind':'drop','column':'비용'}])
+    rows=prep.run(source['id'],request.model_dump(),True)['rows']
+    assert len(rows)==2 and rows[0]['매출']==40 and '비용' not in rows[0]
+    with pytest.raises(HTTPException):prep.run(source['id'],{**request.model_dump(),'expected_version':'outdated'})
+
+
+def test_preview_does_not_claim_full_data_success_or_create_dataset(tmp_path,source):
+    wide=storage.save('late error',pd.DataFrame({'number':['1']*1001+['invalid']}))
+    request=recipe(wide,[{'kind':'cast','column':'number','dtype':'integer'}])
+    count=len(storage.list_datasets())
+    preview=prep.run(wide['id'],request.model_dump(),True)
+    assert preview['sampled'] and len(preview['rows'])==100
+    assert len(storage.list_datasets())==count
+    with pytest.raises(HTTPException):prep.run(wide['id'],request.model_dump())
+    assert len(storage.list_datasets())==count
+
+
+def poll(client,job):
+    deadline=time.monotonic()+30
+    while time.monotonic()<deadline:
+        response=client.get('/api/jobs/'+job['id']);assert response.status_code==200,response.text
+        value=response.json()
+        if value['status'] in {'succeeded','failed'}:return value
+        time.sleep(.02)
+    raise AssertionError('job timeout')
+
+
+def test_http_preview_create_and_disabled_python_are_explicit(source,monkeypatch):
+    monkeypatch.setenv('PRISM_PYTHON_PREP_BACKEND','disabled')
+    request=recipe(source,[{'kind':'upper','column':'지역'}]).model_dump()
+    with TestClient(app) as client:
+        assert not client.get('/api/preparation/capabilities').json()['python']
+        response=client.post(f'/api/datasets/{source["id"]}/prepare?preview=true',json=request)
+        assert response.status_code==202,response.text
+        job=poll(client,response.json());assert job['status']=='succeeded',job
+        assert job['result']['value']['source_version']==source['id']
+        response=client.post(f'/api/datasets/{source["id"]}/prepare',json=request)
+        job=poll(client,response.json());assert job['status']=='succeeded',job
+        assert client.get('/api/datasets/'+job['result']['dataset_id']).json()['rows']==3
+        response=client.post(f'/api/datasets/{source["id"]}/prepare',json={**request,'mode':'python','code':'result = df'})
+        assert response.status_code==503
+
+
+@pytest.fixture
+def docker_source(source,monkeypatch):
+    if os.environ.get('PRISM_RUN_PYTHON_CONTAINER_TESTS')!='1':pytest.skip('Build prism-python-preparation:dev and enable explicit container tests')
+    monkeypatch.setenv('PRISM_PYTHON_PREP_BACKEND','docker')
+    monkeypatch.setenv('PRISM_PYTHON_PREP_IMAGE','prism-python-preparation:dev')
+    monkeypatch.setenv('PRISM_TEST_SERVER_SECRET','never-forward-this')
+    return source
+
+
+def test_real_python_container_polars_and_pandas(docker_source):
+    for code in ['result = df.with_columns((pl.col("매출") - pl.col("비용")).alias("이익"))',
+                 'data = pd.read_parquet("/input/source.parquet")\nresult = data.assign(이익=data["매출"] - data["비용"])']:
+        result=prep.run(docker_source['id'],recipe(docker_source,[],mode='python',code=code).model_dump())
+        assert execution.query(result['id'],TableQuery())['rows'][0]['이익']==8
+
+
+def test_python_container_has_no_server_secret_write_access_or_network(docker_source):
+    code='''import os, socket
+assert os.getuid() != 0
+assert 'PRISM_TEST_SERVER_SECRET' not in os.environ
+assert not os.path.exists('/var/run/docker.sock')
+try:
+    open('/input/source.parquet', 'wb')
+    raise AssertionError('source was writable')
+except OSError:
+    pass
+sock = socket.socket(); sock.settimeout(0.2)
+try:
+    sock.connect(('1.1.1.1',443))
+    raise AssertionError('network accessible')
+except OSError:
+    pass
+result = df
+'''
+    preview=prep.run(docker_source['id'],recipe(docker_source,[],mode='python',code=code).model_dump(),True)
+    assert len(preview['rows'])==3
+
+
+def test_python_timeout_and_failure_do_not_publish(docker_source):
+    count=len(storage.list_datasets())
+    for code in ['while True: pass','raise ValueError("bad code")','result = 42']:
+        with pytest.raises(HTTPException):prep.run(docker_source['id'],recipe(docker_source,[],mode='python',code=code,timeout_seconds=1).model_dump())
+    assert len(storage.list_datasets())==count
+
+
+def test_wide_preview_can_select_new_columns_without_a_schema_cap(source):
+    wide=storage.save('wide',pd.DataFrame({f'c{i}':[i,i+1] for i in range(350)}))
+    request=recipe(wide,[{'kind':'calculate','output':'new','expression':'col("c349") * 2'}])
+    preview=prep.run(wide['id'],request.model_dump(),True)
+    assert len(preview['schema'])==351 and preview['columns'][0]=='new'
+    selected=prep.run(wide['id'],{**request.model_dump(),'preview_columns':['c349','new']},True)
+    assert selected['columns']==['c349','new'] and selected['rows'][0]['new']==698
+
+
+def test_string_dates_and_boolean_casts_are_explicit(source):
+    data=storage.save('typed',pd.DataFrame({'day':['2026-01-01','2026-02-02'],'flag':['true','0']}))
+    result=prep.run(data['id'],recipe(data,[{'kind':'cast','column':'day','dtype':'date'},{'kind':'cast','column':'flag','dtype':'boolean'}]).model_dump(),True)
+    assert result['rows'][0]['day']=='2026-01-01'
+    assert [r['flag'] for r in result['rows']]==[True,False]
+
+
+def test_kubernetes_job_contract_omits_service_credentials(tmp_path,monkeypatch):
+    import requests
+    from app import python_preparation as runner
+    monkeypatch.setenv('PRISM_PYTHON_PREP_BACKEND','kubernetes')
+    monkeypatch.setenv('PRISM_PYTHON_PREP_IMAGE','trusted/image@sha256:test')
+    monkeypatch.setenv('PRISM_PYTHON_PREP_ROOT',str(tmp_path))
+    monkeypatch.setenv('PRISM_PYTHON_PREP_PVC','dedicated-preparation')
+    monkeypatch.setenv('KUBERNETES_SERVICE_HOST','kubernetes.example')
+    original=Path.read_text
+    monkeypatch.setattr(Path,'read_text',lambda self,*a,**kw:'synthetic-token' if str(self).endswith('serviceaccount/token') else original(self,*a,**kw))
+    captured={}
+    class Response:
+        def __init__(self,status,body):self.status_code=status;self.body=body
+        def json(self):return self.body
+    class Session:
+        def __init__(self):self.headers={}
+        def post(self,url,json,timeout):captured['job']=json;return Response(201,{})
+        def get(self,url,timeout):return Response(200,{'status':{'succeeded':1}})
+        def delete(self,url,json,timeout):captured['deleted']=True;return Response(200,{})
+        def close(self):pass
+    monkeypatch.setattr(requests,'Session',Session)
+    assert runner.kubernetes_job(tmp_path/'run-random',60)
+    job=captured['job'];pod=job['spec']['template']['spec'];container=pod['containers'][0]
+    assert job['spec']['activeDeadlineSeconds']==90 and job['spec']['backoffLimit']==0
+    assert pod['automountServiceAccountToken'] is False and pod['securityContext']['runAsNonRoot']
+    assert not container.get('envFrom') and not container.get('env')
+    assert container['securityContext']['readOnlyRootFilesystem']
+    assert container['volumeMounts'][0]['readOnly'] and container['volumeMounts'][0]['subPath']=='run-random/input'
+    assert 'memory' in container['resources']['limits'] and captured['deleted']
+
+
+def test_workflow_gui_order_and_failure_atomicity(source):
+    nodes=[{'name':'계산','steps':[{'kind':'calculate','output':'x','expression':'col("매출") * 2'}]},
+           {'name':'필터','steps':[{'kind':'filter','expression':'col("x") > 30'}]}]
+    spec=recipe(source,[],mode='workflow',nodes=nodes)
+    result=prep.run(source['id'],spec.model_dump())
+    assert result['rows']==2
+    assert storage.get(result['id'])['preparation']['recipe']['nodes'][1]['name']=='필터'
+    count=len(storage.list_datasets())
+    spec.nodes[1].steps[0].expression='col("missing") > 0'
+    with pytest.raises(HTTPException):prep.run(source['id'],spec.model_dump())
+    assert len(storage.list_datasets())==count
+    with pytest.raises(HTTPException):prep.run(source['id'],recipe(source,[],mode='workflow').model_dump())
+
+
+def test_workflow_mixed_python_and_gui_atomicity(docker_source):
+    nodes=[{'name':'계산','steps':[{'kind':'calculate','output':'x','expression':'col("매출") * 2'}]},
+           {'name':'Python','mode':'python','code':'result = df.with_columns((pl.col("x") + 1).alias("y"))'},
+           {'name':'마무리','steps':[{'kind':'filter','expression':'col("y") > 30'},{'kind':'drop','column':'x'}]}]
+    spec=recipe(docker_source,[],mode='workflow',nodes=nodes)
+    count=len(storage.list_datasets())
+    preview=prep.run(docker_source['id'],spec.model_dump(),True)
+    assert [r['y'] for r in preview['rows']]==[41,61]
+    assert len(storage.list_datasets())==count
+    result=prep.run(docker_source['id'],spec.model_dump())
+    assert result['rows']==2 and len(storage.list_datasets())==count+1
+    assert 'x' not in [c['name'] for c in result['columns']]
+    spec.nodes[2].steps[0].expression='col("missing") > 0'
+    with pytest.raises(HTTPException):prep.run(docker_source['id'],spec.model_dump())
+    assert len(storage.list_datasets())==count+1
+    staging=storage.catalog_path().parent/'python-preparation'
+    assert not list(staging.glob('run-*'))

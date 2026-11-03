@@ -22,7 +22,7 @@ spec:
         checksum/config: {{ include (print $root.Template.BasePath "/config.yaml") $root | sha256sum }}
     spec:
       serviceAccountName: {{ include "prism.sa" $root }}
-      automountServiceAccountToken: false
+      automountServiceAccountToken: {{ and $root.Values.pythonPreparation.enabled (eq $role "worker-batch") }}
       imagePullSecrets: {{ toYaml $root.Values.imagePullSecrets | nindent 8 }}
       terminationGracePeriodSeconds: {{ if hasPrefix "worker" $role }}{{ add $root.Values.runtime.taskTimeLimit 60 }}{{ else }}60{{ end }}
       securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
@@ -78,10 +78,18 @@ spec:
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           volumeMounts:
             - {name: scratch, mountPath: /scratch}
+            {{- if and $root.Values.pythonPreparation.enabled (eq $role "worker-batch") }}
+            - {name: python-preparation, mountPath: /python-preparation}
+            {{- end }}
             {{- if and $root.Values.runtime.jdbcDriverObjects (or (eq $role "api") (hasPrefix "worker" $role)) }}
             - {name: jdbc-drivers, mountPath: /app/jdbc-drivers, readOnly: true}
             {{- end }}
       volumes:
+        {{- if and $root.Values.pythonPreparation.enabled (eq $role "worker-batch") }}
+        - name: python-preparation
+          persistentVolumeClaim:
+            claimName: {{ required "pythonPreparation.existingClaim is required" $root.Values.pythonPreparation.existingClaim }}
+        {{- end }}
         - name: scratch
           emptyDir:
             sizeLimit: {{ default "1Gi" $settings.scratchSize }}
