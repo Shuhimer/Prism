@@ -303,5 +303,7 @@ def authorize_payload(payload):
         item=definition(identifier)
         if item['kind']=='join': authorize(item['left_id']);authorize(item['right_id'])
         if item['kind']=='pivot': authorize(item['source_id'])
-        if item.get('preparation'): authorize(item['preparation']['source_version'])
+        if item.get('preparation'):
+            authorize(item['preparation']['source_version'])
+            for version in item['preparation'].get('source_versions',[]): authorize(version)
     for identifier in identifiers: authorize(identifier)

@@ -21,6 +21,8 @@ def create_job(conn,identifier,kind):
 def dataset_references(kind,args):
     refs={}
     if kind in {'analysis','pivot','prepare','prepare_preview'} and args and isinstance(args[0],str): refs['identifier']=args[0]
+    if kind in {'prepare','prepare_preview'} and len(args)>1:
+        refs['sources']=[{'dataset_id':n['dataset_id']} for n in args[1].get('graph',[]) if n.get('mode')=='source' and n.get('dataset_id')]
     if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
     if kind=='join' and args: refs['spec']=args[0].model_dump()
     if kind=='predict' and len(args)>1: refs['identifier']=args[1]

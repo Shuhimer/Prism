@@ -214,3 +214,84 @@ def test_workflow_mixed_python_and_gui_atomicity(docker_source):
     assert len(storage.list_datasets())==count+1
     staging=storage.catalog_path().parent/'python-preparation'
     assert not list(staging.glob('run-*'))
+
+
+def dag(source,graph,target,**kwargs):
+    return prep.Recipe(name='DAG result',mode='dag',expected_version=source['id'],graph=graph,target=target,**kwargs)
+
+
+def test_dag_fanout_outputs_and_topology_validation(source):
+    graph=[{'id':'root','name':'공통','steps':[{'kind':'calculate','output':'x','expression':'col("매출") * 2'}]},
+           {'id':'low','parent':'root','steps':[{'kind':'filter','expression':'col("x") <= 40'}]},
+           {'id':'high','parent':'root','steps':[{'kind':'filter','expression':'col("x") > 40'}]}]
+    low=prep.run(source['id'],dag(source,graph,'low').model_dump())
+    high=prep.run(source['id'],dag(source,graph,'high').model_dump())
+    assert low['id']!=high['id'] and low['rows']==2 and high['rows']==1
+    assert storage.get(high['id'])['preparation']['recipe']['target']=='high'
+    from pydantic import ValidationError
+    for broken in [[*graph,graph[0]], [{**graph[0],'parent':'high'},*graph[1:]], [{**graph[0],'parent':'missing'},*graph[1:]]]:
+        with pytest.raises(ValidationError):dag(source,broken,'high')
+    with pytest.raises(ValidationError):dag(source,graph,'missing')
+
+
+def test_dag_join_concat_and_multiple_source_lineage(source):
+    right=storage.save('lookup',pd.DataFrame({'지역':[' SEOUL ','BUSAN','SEOUL'],'그룹':['A','B','A']}))
+    graph=[{'id':'lookup','mode':'source','dataset_id':right['id'],'source_version':right['id']},
+           {'id':'joined','mode':'join','right_parent':'lookup','left_keys':['지역'],'right_keys':['지역']},
+           {'id':'clean','parent':'joined','steps':[{'kind':'drop','column':'지역_right'}]},
+           {'id':'combined','mode':'concat','parent':'clean','right_parent':'clean'}]
+    result=prep.run(source['id'],dag(source,graph,'combined').model_dump())
+    assert result['rows']==6
+    assert '그룹' in [c['name'] for c in result['columns']]
+    info=storage.get(result['id'])
+    assert set(info['preparation']['source_versions'])=={source['id'],right['id']}
+    assert {d['version_id'] for d in info['pinned_dependencies']}=={source['id'],right['id']}
+    graph[0]['source_version']='stale'
+    with pytest.raises(HTTPException) as exc:prep.run(source['id'],dag(source,graph,'combined').model_dump())
+    assert exc.value.status_code==409
+
+
+def test_concat_aligns_names_and_union_nulls(source):
+    other=storage.save('other',pd.DataFrame({'비용':[9.],'매출':[90.],'추가':['new']}))
+    graph=[{'id':'other','mode':'source','dataset_id':other['id'],'source_version':other['id']},
+           {'id':'all','mode':'concat','right_parent':'other','concat_how':'union'}]
+    preview=prep.run(source['id'],dag(source,graph,'all').model_dump(),True)
+    assert len(preview['rows'])==4 and preview['rows'][-1]['매출']==90 and preview['rows'][-1]['지역'] is None
+    graph[1]['concat_how']='matching'
+    before=len(storage.list_datasets())
+    with pytest.raises(HTTPException):prep.run(source['id'],dag(source,graph,'all').model_dump())
+    assert len(storage.list_datasets())==before
+
+
+def test_dag_right_edge_cycle_and_join_cardinality_rejected(source):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):dag(source,[{'id':'a','mode':'join','right_parent':'b'},{'id':'b','parent':'a'}],'b')
+    right=storage.save('duplicates',pd.DataFrame({'지역':['BUSAN','BUSAN']}))
+    graph=[{'id':'other','mode':'source','dataset_id':right['id'],'source_version':right['id']},
+           {'id':'join','mode':'join','right_parent':'other','left_keys':['지역'],'right_keys':['지역']}]
+    with pytest.raises(HTTPException):prep.run(source['id'],dag(source,graph,'join').model_dump())
+    graph[1]['join_validation']='m:m'
+    result=prep.run(source['id'],dag(source,graph,'join').model_dump())
+    assert result['rows']==4
+
+
+def test_dag_http_jobs_authorize_all_sources(source):
+    other=storage.save('other',pd.DataFrame({'매출':[50.],'비용':[10.],'지역':['서울'],'결측':[0.]}))
+    graph=[{'id':'other','mode':'source','dataset_id':other['id'],'source_version':other['id']},
+           {'id':'concat','mode':'concat','right_parent':'other'}]
+    request=dag(source,graph,'concat').model_dump()
+    assert 'dataset_id' not in request['graph'][1]
+    refs=jobs.dataset_references('prepare',(source['id'],request))
+    assert refs['sources']==[{'dataset_id':other['id']}]
+    with TestClient(app) as client:
+        response=client.post(f'/api/datasets/{source["id"]}/prepare',json=request)
+        assert response.status_code==202,response.text
+        identifier=response.json()['id']
+        for _ in range(200):
+            response=client.get('/api/jobs/'+identifier)
+            assert response.status_code==200,response.text
+            job=response.json()
+            if job['status'] not in {'queued','running'}:break
+            time.sleep(.02)
+        assert job['status']=='succeeded',job
+        assert storage.get(job['result']['dataset_id'])['rows']==4

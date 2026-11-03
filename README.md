@@ -1,6 +1,6 @@
 # Prism · 데이터 분석 워크스페이스
 
-등록한 데이터는 **데이터 모델링 → 전처리**에서 GUI 계산·문자열 정리·형 변환 또는 격리된 pandas/Polars Python 코드로 처리하고 새 데이터셋으로 저장할 수 있습니다. [사용 방법과 Python 실행 환경 설정](docs/data-preparation.md)을 참고하세요.
+등록한 데이터는 **데이터 모델링 → 전처리**에서 여러 소스를 연결하고 Join·Concat·GUI 변환·격리 Python 노드를 DAG로 구성해 여러 결과 데이터셋으로 저장할 수 있습니다. [사용 방법과 Python 실행 환경 설정](docs/data-preparation.md)을 참고하세요.
 
 React·TypeScript·ECharts 프런트엔드와 FastAPI 백엔드로 구성한 데이터 분석 서비스입니다. 로컬 개발 모드와 다중 사용자 cluster 모드를 제공합니다. **Parquet의 기본 조회·필터·집계는 Polars LazyFrame의 streaming 엔진**을 사용합니다. 디스크 spill이 필요한 관계 검증·고카디널리티 처리와 일부 통계/학습 배치는 DuckDB가 보조합니다.
 

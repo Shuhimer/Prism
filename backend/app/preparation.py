@@ -9,7 +9,7 @@ from uuid import uuid4
 import polars as pl
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from . import storage, jobs, polars_engine as pe
 from .cluster.context import enabled
 
@@ -45,16 +45,65 @@ class Node(BaseModel):
     timeout_seconds: int = Field(default=60, ge=1, le=3600)
 
 
+class GraphNode(Node):
+    mode: Literal['gui','python','source','join','concat'] = 'gui'
+    id: str = Field(min_length=1, max_length=128, pattern=r'^[a-zA-Z0-9_-]+$')
+    right_parent: str = Field(default='source', max_length=128)
+    dataset_id: str = Field(default='', max_length=128, exclude_if=lambda value: not value)
+    source_version: str = Field(default='', max_length=128)
+    left_keys: list[str] = Field(default_factory=list, max_length=20)
+    right_keys: list[str] = Field(default_factory=list, max_length=20)
+    join_how: Literal['inner','left','right','full','semi','anti'] = 'left'
+    join_validation: Literal['1:1','1:m','m:1','m:m'] = 'm:1'
+    concat_how: Literal['matching','union'] = 'matching'
+    parent: str = Field(default='source', min_length=1, max_length=128)
+    output_name: str = Field(default='', max_length=120)
+    x: float = Field(default=0, ge=-100000, le=100000, allow_inf_nan=False)
+    y: float = Field(default=0, ge=-100000, le=100000, allow_inf_nan=False)
+
+
+def graph_path(graph, target):
+    lookup={node.id:node for node in graph}
+    if len(lookup)!=len(graph) or 'source' in lookup: raise ValueError('노드 ID가 중복되거나 예약된 ID입니다.')
+    def visit(current, seen, done, ordered):
+        if current=='source' or current in done: return
+        if current in seen: raise ValueError('순환 연결은 허용하지 않습니다.')
+        if current not in lookup: raise ValueError('연결된 입력 노드를 찾을 수 없습니다.')
+        node=lookup[current];seen.add(current)
+        if node.mode!='source':
+            visit(node.parent,seen,done,ordered)
+            if node.mode in {'join','concat'}: visit(node.right_parent,seen,done,ordered)
+        seen.remove(current);done.add(current);ordered.append(node)
+    done=set()
+    for node in graph: visit(node.id,set(),done,[])
+    if target not in lookup: raise ValueError('실행할 노드를 선택하세요.')
+    ordered=[];visit(target,set(),set(),ordered)
+    return ordered
+
+
 class Recipe(BaseModel):
     model_config = ConfigDict(extra='forbid')
     name: str = Field(min_length=1, max_length=120)
-    mode: Literal['gui','python','workflow'] = 'gui'
+    mode: Literal['gui','python','workflow','dag'] = 'gui'
+    graph: list[GraphNode] = Field(default_factory=list, max_length=40)
+    target: str = Field(default='', max_length=128)
     nodes: list[Node] = Field(default_factory=list, max_length=20)
     steps: list[Step] = Field(default_factory=list, max_length=50)
     code: str = Field(default='', max_length=32000)
     expected_version: str = Field(min_length=1, max_length=128)
     timeout_seconds: int = Field(default=60, ge=1, le=3600)
     preview_columns: list[str] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode='after')
+    def validate_graph(self):
+        if self.mode=='dag': graph_path(self.graph,self.target)
+        return self
+
+
+def execution_nodes(spec):
+    if spec.mode=='dag': return graph_path(spec.graph,spec.target)
+    if spec.mode=='workflow': return spec.nodes
+    return [Node(mode=spec.mode,steps=spec.steps,code=spec.code,timeout_seconds=spec.timeout_seconds)]
 
 
 def expression(text, names):
@@ -145,22 +194,56 @@ def validate_source(identifier, spec):
     return physical
 
 
+def validate_graph_sources(spec):
+    if spec.mode!='dag': return
+    for node in spec.graph:
+        if node.mode=='source':
+            if not node.dataset_id or not node.source_version: raise HTTPException(422,f'{node.name}: 소스 데이터셋을 선택하세요.')
+            storage.get(node.dataset_id)
+            if storage.resolve_identifier(node.dataset_id)!=node.source_version:
+                raise HTTPException(409,f'{node.name}: 소스 버전이 변경되었습니다. 소스 정보를 새로고침하세요.')
+
+
+def merge_frames(node,left,right):
+    if node.mode=='concat':
+        if node.concat_how=='matching':
+            names=left.collect_schema().names()
+            if set(names)!=set(right.collect_schema().names()): raise HTTPException(422,'Concat 컬럼이 다릅니다. 모든 컬럼 합집합 방식을 선택하거나 컬럼을 맞추세요.')
+            return pl.concat([left,right.select(names)],how='vertical_relaxed')
+        return pl.concat([left,right],how='diagonal_relaxed')
+    if not node.left_keys or len(node.left_keys)!=len(node.right_keys): raise HTTPException(422,'좌우 Join 키를 같은 개수로 지정하세요.')
+    if len(set(node.left_keys))!=len(node.left_keys) or len(set(node.right_keys))!=len(node.right_keys): raise HTTPException(422,'Join 키가 중복되었습니다.')
+    return left.join(right,left_on=node.left_keys,right_on=node.right_keys,how=node.join_how,
+                     validate=node.join_validation,suffix='_right',coalesce=False,nulls_equal=False)
+
+
 @storage.pinned_entry
 def run(identifier, request, preview=False):
     spec=Recipe.model_validate(request)
     physical=validate_source(identifier,spec)
+    validate_graph_sources(spec)
     try:
         with ExitStack() as stack:
             frame=pe.source(identifier)
             if preview: frame=frame.head(1000)
-            nodes=spec.nodes if spec.mode=='workflow' else [Node(mode=spec.mode,steps=spec.steps,code=spec.code,timeout_seconds=spec.timeout_seconds)]
+            frames={'source':frame}
+            nodes=execution_nodes(spec)
             if not nodes: raise HTTPException(422,'워크플로우에 노드를 하나 이상 추가하세요.')
             for index,node in enumerate(nodes):
                 try:
-                    if node.mode=='python':
+                    if spec.mode=='dag':
+                        if node.mode=='source':
+                            frame=pe.source(node.dataset_id)
+                            if preview: frame=frame.head(1000)
+                        else: frame=frames[node.parent]
+                    if node.mode in {'join','concat'}: frame=merge_frames(node,frame,frames[node.right_parent])
+                    elif node.mode=='python':
                         from .python_preparation import python_frame
                         frame=stack.enter_context(python_frame(frame,node,preview))
-                    else: frame=gui_plan(frame,node.steps)
+                    elif node.mode=='gui': frame=gui_plan(frame,node.steps)
+                    if spec.mode=='dag': frames[node.id]=frame
+                except pl.exceptions.PolarsError:
+                    raise HTTPException(422,f'노드 {index+1} ({node.name}): 컬럼·자료형·Join 키를 확인하세요.') from None
                 except HTTPException as exc:
                     raise HTTPException(exc.status_code,f'노드 {index+1} ({node.name}): {exc.detail}') from None
             return finish_frame(identifier,physical,spec,frame,preview)
@@ -198,17 +281,26 @@ def register_output(identifier,physical,spec,path):
     definition={'kind':'file','path':str(path.relative_to(storage.catalog_path().parent)),
                 'preparation':{'source_id':identifier,'source_version':physical,'recipe':recipe,'sha256':digest,'engine':'polars','polars_version':pl.__version__},
                 'pinned_dependencies':[{'dataset_id':identifier,'version_id':physical}]}
+    if spec.mode=='dag':
+        dependencies={identifier:physical}
+        for node in execution_nodes(spec):
+            if node.mode=='source': dependencies[node.dataset_id]=node.source_version
+        definition['pinned_dependencies']=[{'dataset_id':key,'version_id':value} for key,value in dependencies.items()]
+        definition['preparation']['source_versions']=list(dependencies.values())
     storage.authorize_payload({'identifier':identifier})
-    if spec.mode=='python' or any(n.mode=='python' for n in spec.nodes):
+    for dependency in definition['pinned_dependencies']: storage.authorize_payload({'identifier':dependency['version_id']})
+    if any(n.mode=='python' for n in execution_nodes(spec)):
         from .python_preparation import configuration
         definition['preparation']['runner_image']=configuration()['image']
     return storage.register(spec.name,definition)
 
 
 @router.post('/datasets/{identifier}/prepare')
+@storage.pinned_entry
 def submit(identifier: str, spec: Recipe, preview: bool=False, idempotency_key: str|None=Header(default=None)):
     validate_source(identifier,spec)
-    if spec.mode=='python' or any(n.mode=='python' for n in spec.nodes):
+    validate_graph_sources(spec)
+    if any(n.mode=='python' for n in execution_nodes(spec)):
         from .python_preparation import require_enabled
         require_enabled()
     kind='prepare_preview' if preview else 'prepare'

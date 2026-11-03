@@ -1,0 +1,50 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps } from '@xyflow/react';
+import { Code2, Database, SlidersHorizontal, Workflow } from 'lucide-react';
+import { canConnect, layoutGraph, inputs } from './preparationGraph';
+import '@xyflow/react/dist/style.css';
+
+type Item={id:string;name:string;mode:string;parent:string;right_parent:string;output_name:string;x:number;y:number};
+export type OutputState={status:string;error?:string;datasetId?:string;jobId?:string};
+type Card=Node<{title:string;subtitle:string;kind:string;status?:string},'preparation'>;
+function CardNode({data,selected}:NodeProps<Card>){
+  const Icon=data.kind==='source'||data.kind==='output'?Database:data.kind==='python'?Code2:data.kind==='join'||data.kind==='concat'?Workflow:SlidersHorizontal;
+  return <div className={`dag-card ${selected?'selected':''} ${data.kind}`}>
+    {data.kind!=='source'&&<Handle id="left" type="target" position={Position.Left} style={{top:data.kind==='join'||data.kind==='concat'?'30%':'50%'}} isConnectable={data.kind!=='output'}/>}
+    {(data.kind==='join'||data.kind==='concat')&&<Handle id="right" type="target" position={Position.Left} style={{top:'75%'}}/>}
+    <div className="dag-card-heading"><Icon size={17}/><strong>{data.title}</strong></div>
+    <span>{data.subtitle}</span>{data.status&&<small className={`dag-status ${data.status}`}>{({queued:'대기',running:'실행 중',succeeded:'완료',failed:'실패'} as Record<string,string>)[data.status]||data.status}</small>}
+    {data.kind!=='output'&&<Handle type="source" position={Position.Right}/>}
+  </div>;
+}
+const nodeTypes={preparation:CardNode};
+type Props={items:Item[];active:string;sourceName:string;busy:boolean;states:Record<string,OutputState>;onSelect:(id:string)=>void;onMove:(id:string,x:number,y:number)=>void;onConnect:(source:string,target:string,side?:'left'|'right')=>void;onLayout:(items:Item[])=>void};
+function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,onLayout}:Props){
+  const flow=useReactFlow();
+  const fit=useRef(flow.fitView);fit.current=flow.fitView;
+  const outputCount=items.filter(n=>n.output_name).length;
+  useEffect(()=>{const timer=setTimeout(()=>void fit.current({padding:.2,duration:150}),100);return()=>clearTimeout(timer);},[items.length,outputCount]);
+  const nodes=useMemo<Card[]>(()=>[
+    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||'원본 데이터셋',subtitle:'SOURCE · 읽기 전용',kind:'source'}},
+    ...items.flatMap(n=>[
+      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?'SOURCE · 데이터셋':n.mode==='join'?'MERGE · Join':n.mode==='concat'?'MERGE · Concat':n.mode==='gui'?'TRANSFORM · GUI':'TRANSFORM · Python',kind:n.mode}},
+      ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:'OUTPUT · 새 데이터셋',kind:'output',status:states[n.id]?.status}}]:[]),
+    ])], [items,active,sourceName,states]);
+  const edges=items.flatMap(n=>[
+    ...inputs(n).map((parent,i)=>({id:`edge:${n.id}:${i}`,source:parent,target:n.id,targetHandle:i?'right':'left',label:n.mode==='join'||n.mode==='concat'?(i?'오른쪽':'왼쪽'):undefined,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}})),
+    ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
+  ]);
+  return <section className="dag-panel" aria-label="전처리 DAG">
+    <header><div><Workflow size={18}/><strong>전처리 그래프</strong><span>{1+items.filter(n=>n.mode==='source').length}개 소스 · {items.filter(n=>n.mode!=='source').length}개 변환 · {items.filter(n=>n.output_name).length}개 출력</span></div><div className="button-row"><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>자동 정렬</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>전체 보기</button></div></header>
+    <div className="dag-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+      onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
+      onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
+      onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}
+      isValidConnection={c=>canConnect(items,c.source,c.target)}
+      defaultEdgeOptions={{style:{stroke:'var(--text-muted)',strokeWidth:1.5}}}>
+      <Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
+    </ReactFlow></div>
+    <p className="small-note">빈 공간을 드래그해 이동하고 휠로 확대합니다. 노드의 연결점을 이어 입력을 변경할 수 있습니다. 한 입력에서 여러 경로로 분기할 수 있으며 순환 연결은 차단됩니다.</p>
+  </section>;
+}
+export function PreparationGraph(props:Props){return <ReactFlowProvider><Graph {...props}/></ReactFlowProvider>;}

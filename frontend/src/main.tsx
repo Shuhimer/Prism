@@ -157,6 +157,7 @@ function App() {
   }
   async function applyProposal(proposal: AgentProposal, target: 'builder' | 'board') {
     if (board.role === 'viewer' || mode === 'loading') throw new Error('조회 권한에서는 제안을 적용할 수 없습니다.');
+    if(proposal.type==='preparation'||proposal.type==='sql_tuning')throw new Error('데이터 전처리 화면의 AI 전처리 추천에서 적용하세요.');
     assertProposalCurrent(proposal,{board,page,datasetId:selectedId,config});
     if (proposal.type === 'update_chart' && !proposal.board_id) {
       setConfig({...proposal.charts[0]});setNotice('빌더 차트를 수정했습니다.');return;

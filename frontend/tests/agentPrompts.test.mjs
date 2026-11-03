@@ -26,3 +26,8 @@ test('recently selected questions are not repeated', () => {
   assert.equal(prompts.length, 3);
   assert.deepEqual(suggestedPrompts(context, { ...options, recentQuestions: prompts }), []);
 });
+
+test('preparation prompts cover GUI, Python and SQL tuning',()=>{
+ const prompts=suggestedPrompts({page:'preparation',dataset_id:'d'},options);
+ assert.equal(prompts.length,3);assert.match(prompts[0],/GUI/);assert.match(prompts[1],/Python/);assert.match(prompts[2],/SQL/);
+});
