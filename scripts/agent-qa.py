@@ -1,6 +1,6 @@
 """Deterministic DEMO report + browser QA against mocked APIs (never production data).
-Run a frontend server first, then: python scripts/report-rich-qa.py --url http://127.0.0.1:5178
-Requires Python playwright and Chromium; generates docs/images/report-rich-{light,dark}.png.
+Run a frontend server first, then: python scripts/agent-qa.py --url http://127.0.0.1:5178
+Requires Python playwright and Chromium; generates AI chat/report example captures in docs/images/.
 """
 import base64
 import argparse

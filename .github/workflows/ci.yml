@@ -1,4 +1,4 @@
-name: Validate starter
+name: Validate Prism
 
 on:
   push:

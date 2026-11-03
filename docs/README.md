@@ -1,37 +1,24 @@
-# 문서 안내와 현행 기능 계약
+# Prism 문서
 
-문서는 **현행 사용·운영 안내**와 **특정 시점의 검토·측정 기록**으로 구분한다. 과거 검토에서 “없다” 또는 “미구현”이라고 한 항목을 현재 제품 상태로 해석하지 않는다. 테스트 건수와 성능 수치는 기록된 실행의 결과이며 이후 커밋의 결과로 자동 승계하지 않는다.
+처음 사용하는 분은 [제품 소개](../README.md)와 [설치 가이드](install/README.md)부터 시작하세요. 명령은 별도 표기가 없으면 저장소 루트에서 실행합니다.
 
-## 현행 안내
+| 목적 | 문서 |
+| --- | --- |
+| 데이터 탐색·차트·보고서 작성 | [사용 안내](product/user-guide.md) |
+| 다중 소스·GUI·Python 준비 | [전처리 워크플로우](product/data-preparation.md) |
+| 연결 지원과 최신성 | [커넥터 보장 범위](product/connector-guarantees.md), [SQL 스냅샷 갱신](product/sql-refresh.md) |
+| 결과 근거·조건 비교·저장 AI | [결과 계약](product/result-contracts.md) |
+| 계정·개인 설정 | [계정 관리](product/accounts.md), [언어·시간대](product/localization.md) |
+| 최소 설치·Kubernetes·선택 연동 | [단계별 설치](install/README.md) |
+| 운영·복구·업그레이드 | [운영 절차](operations/README.md), [운영 인수](operations/production-readiness.md) |
+| 이력·삭제·복구·예약 메일 | [보존·보고 정책](operations/retention-reporting.md) |
+| AI 모델 설정 | [AI 운영](operations/ai-agent.md) |
+| 구조·권한·처리 방식 | [클러스터](architecture/cluster.md), [AI 설계](architecture/ai-agent.md), [결정 기록](architecture/decisions/README.md) |
+| 개발·모듈별 테스트 | [개발 안내](development/README.md), [분석·연결 참고자료](development/references/README.md) |
+| 성능과 검증 한계 | [검증 안내](validation/README.md), [대용량 검증](validation/scale.md) |
 
-| 영역 | 문서 | 소스 기준 |
-| --- | --- | --- |
-| 설치·인프라·연동 | [설치 가이드](install/README.md) | Dockerfile, Helm, 환경변수·커넥터 |
-| 개발·계층·모듈 검사 | [개발 안내](development.md) | 기능 폴더, 공통 기반, 테스트 실행기 |
-| 릴리스 기능 계약 | [12개 개선 구현](implementation-12.md) | 결과 근거, 의미 메타데이터, 저장 AI, 작업 복귀 |
-| cluster 실행 | [cluster](cluster.md) | queue, dispatcher, repository, auth |
-| 데이터 연결 보장 | [커넥터 계약](connector-guarantees.md) | connectors, lake_connectors |
-| SQL 갱신 | [SQL 스냅샷](managed-sql-refresh.md) | managed_sources, assets |
-| GUI·Python 전처리 | [전처리](data-preparation.md) | preparation, python_preparation |
-| AI | [운영](ai-agent-operations.md), [설계](ai-agent-architecture.md), [UI 계약](../frontend/AI_AGENT.md) | agent, ai_models, ai_usage, AgentWidget |
-| 이력·보존·보고서 | [운영 정책](operations-retention-reporting.md) | activity, assets, report_delivery |
-| 언어·시간대 | [다국어](localization.md) | localization, i18n, preferences |
-| 관측·백업·복구 | [운영 절차](operations.md), [환경별 인수](production-readiness.md) | metrics, maintenance, backup_restore |
+## 문서 유지 규칙
 
-## 이번 대조에서 정리한 불일치
+기능 변경 시 소스와 해당 기능 안내·테스트를 함께 수정합니다. 설정에는 기본값·허용 범위·Secret 여부·적용 프로세스·재시작 조건을 기록합니다. 측정 결과는 실행 환경과 해당 시점의 증거이며 이후 커밋이나 운영 SLA로 자동 승계하지 않습니다.
 
-- AI 위젯은 필터 변경마다 자동 호출하지 않는다. 명시적으로 생성한 설명을 저장하고 재열람·외부 공유는 저장 결과를 읽는다.
-- SQL 이전 버전 보존·복구와 참조 기반 파일 정리는 구현되어 있다. Direct Query·CDC·증분 갱신은 별개다.
-- migration은 초기 v3에 고정되지 않는다. 현재 코드의 순서형 ledger가 기준이다.
-- GitHub CI 정의와 실제 실행 경로가 존재한다. 옛 인증 실패 기록을 현재 연결 상태로 표시하지 않는다.
-- 기본 cluster 경로에는 RWX가 필요 없지만 자유 Python Job에는 전용 RWX가 필요하다.
-- 데이터셋 처리와 대시보드 저장/복구는 기능별 업무 서비스를 사용한다. `main.py`는 ASGI 진입점이며 worker가 import하지 않는다.
-- 프록시가 전달하는 ID/access token 종류와 backend issuer/audience를 일치시켜야 한다.
-
-## 시점 기록
-
-`research/`, `reviews/`, `service-review.md`, `bi-product-review.md`, `service-improvement-roadmap.md`, UI 검토 문서와 벤치마크 보고서는 당시 근거다. 검토 모델·토론 내용·원래 측정치를 소급해서 바꾸지 않는다. 새 검증 결과는 새 커밋의 기록으로 남긴다. `production-readiness.md`의 환경 인수 결과 역시 해당 운영 환경의 검증을 별도로 요구한다.
-
-## 갱신 규칙
-
-기능 변경 시 소스와 함께 해당 현행 문서·모듈 테스트를 수정한다. 새로운 설정은 기본값·범위·Secret 여부·적용 프로세스·재시작 필요성을 적는다. 과거 기록을 참조할 때 기준 시점을 명시한다. 새 파일 이동은 테스트·스크립트·CI·현행 문서 경로까지 함께 갱신한다.
+개발 중 토론·투표 원문과 일회성 완료 보고는 현재 배포 트리에 포함하지 않습니다. 필요한 결정과 기능 계약은 위 문서에 유지하며, 원문은 Git 이력에서 조회할 수 있습니다. 문서 이동 시 내부 링크·도구·CI 경로도 함께 갱신합니다.

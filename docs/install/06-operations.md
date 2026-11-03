@@ -1,6 +1,6 @@
 # 6. 운영 인수·업그레이드·복구
 
-[설치 목차](README.md) · 상세 CLI 계약: [운영 문서](../operations.md)
+[설치 목차](README.md) · 상세 CLI 계약: [운영 문서](../operations/README.md)
 
 ## 인수 검사
 
@@ -91,7 +91,7 @@ PYTHONPATH=backend .venv/bin/python tools/backup_restore.py restore \
 
 ## 보존과 정리
 
-관리자 화면에서 수행 이력·감사 이력·휴지통·최근 변경 N건 정책을 결정한다. 기본값과 영향을 [보존 정책](../operations-retention-reporting.md)에서 확인한다. 이 설치 가이드의 values는 초기 검토를 위해 maintenance를 꺼 두었으므로 정책 승인·백업 후 `maintenance.enabled: true`로 켠다. 로그/자산 정책 scheduler와 S3 파일 GC는 각각 역할이 있다.
+관리자 화면에서 수행 이력·감사 이력·휴지통·최근 변경 N건 정책을 결정한다. 기본값과 영향을 [보존 정책](../operations/retention-reporting.md)에서 확인한다. 이 설치 가이드의 values는 초기 검토를 위해 maintenance를 꺼 두었으므로 정책 승인·백업 후 `maintenance.enabled: true`로 켠다. 로그/자산 정책 scheduler와 S3 파일 GC는 각각 역할이 있다.
 
 정리 예외·backlog를 관측하고 S3 noncurrent version, DB WAL, 수집 로그, 백업 자체의 만료도 별도로 설정한다. 현재 참조되는 S3 파일에 일괄 TTL을 적용하지 않는다. 보존 기간 단축으로 영구 삭제된 이력은 UI에서 되살릴 수 없다.
 

@@ -26,7 +26,7 @@ runtime:
 
 `PRISM_AI_API_KEY`는 Secret에만 둔다. 구형 호환 API에는 `max_tokens`를 선택한다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.
 
-검증: 텍스트 질의 → 메타데이터 기반 차트 제안 → 사용자 적용 → 실제 분석 실행을 확인한다. 멀티모달 검사에는 실제 공급자 호출이 발생하며 등록 모델의 검사 결과가 이미지 입력 가능 여부에 영향을 준다. 키는 모든 API/worker에 동일하게 제공하고 DB와 함께 복구 가능한 별도 비밀 저장소에 보관한다. 자세한 내용은 [AI 운영](../ai-agent-operations.md)을 참고한다.
+검증: 텍스트 질의 → 메타데이터 기반 차트 제안 → 사용자 적용 → 실제 분석 실행을 확인한다. 멀티모달 검사에는 실제 공급자 호출이 발생하며 등록 모델의 검사 결과가 이미지 입력 가능 여부에 영향을 준다. 키는 모든 API/worker에 동일하게 제공하고 DB와 함께 복구 가능한 별도 비밀 저장소에 보관한다. 자세한 내용은 [AI 운영](../operations/ai-agent.md)을 참고한다.
 
 ## 자유 Python 전처리
 
@@ -87,7 +87,7 @@ pythonPreparation:
 
 chart가 batch worker에 PVC와 Job 생성 RBAC를 제공한다. 생성 Job은 네트워크 차단, non-root, 읽기 전용 루트, 입력 read-only/출력 전용 경로를 사용한다. RuntimeClass 구현 자체나 RWX CSI는 chart가 설치하지 않는다. 추가 Python 패키지는 검토한 executor 이미지에 미리 넣는다. 코드에서 `pip install`이나 외부 DB 접속을 하는 실행 환경이 아니다.
 
-검증: 작은 GUI → Python → 두 출력 데이터셋의 DAG 실행, timeout/메모리 초과 실패 표시, 다른 실행의 파일 접근 차단, 외부 네트워크 차단을 검사한다. [전처리 문서](../data-preparation.md)에 입력/출력 코드 규약이 있다.
+검증: 작은 GUI → Python → 두 출력 데이터셋의 DAG 실행, timeout/메모리 초과 실패 표시, 다른 실행의 파일 접근 차단, 외부 네트워크 차단을 검사한다. [전처리 문서](../product/data-preparation.md)에 입력/출력 코드 규약이 있다.
 
 ## 예약 보고서와 SMTP
 
@@ -97,13 +97,13 @@ chart가 batch worker에 PVC와 Job 생성 RBAC를 제공한다. 생성 Job은 �
 4. SPF/DKIM/DMARC, 발신자 허용 정책, egress 포트, 공급자 발송 한도를 설정한다.
 5. 사용자가 **내 보고서 예약**에서 수신자·대시보드·시간대를 설정하고 승인된 시험 수신 주소로 발송을 확인한다.
 
-표준 이미지에 Chromium·한글 글꼴이 포함된다. 소스 실행은 Chromium/글꼴을 별도 설치하고 필요한 경우 `PRISM_CHROMIUM_PATH`를 설정한다. dispatcher가 예약을 처리하므로 별도 Airflow를 설치하지 않는다. SMTP 전송 중 장애가 나면 중복 발송을 피하기 위해 자동 재발송하지 않는 경우가 있다. [보고서 운영](../operations-retention-reporting.md)에 상태별 대응이 있다.
+표준 이미지에 Chromium·한글 글꼴이 포함된다. 소스 실행은 Chromium/글꼴을 별도 설치하고 필요한 경우 `PRISM_CHROMIUM_PATH`를 설정한다. dispatcher가 예약을 처리하므로 별도 Airflow를 설치하지 않는다. SMTP 전송 중 장애가 나면 중복 발송을 피하기 위해 자동 재발송하지 않는 경우가 있다. [보고서 운영](../operations/retention-reporting.md)에 상태별 대응이 있다.
 
 ## 직접 업로드, 언어와 시간대
 
 S3 직접 업로드는 `runtime.directUploadEnabled: true`로 켠다. 브라우저에서 접근 가능한 `runtime.s3PublicEndpoint`, private 버킷, 정확한 서비스 origin의 PUT CORS와 서명 URL 동작을 확인한다. 서버 내부 endpoint만 열어 놓으면 브라우저 업로드는 실패한다. 기본 업로드 한도는 5 GiB이며 API·프록시·스토리지 timeout/제한을 함께 조정한다.
 
-`runtime.defaultLanguage: system`, `runtime.defaultTimezone: system`이 기본이다. 관리자의 전체 설정과 사용자의 개인 설정을 사용할 수 있다. 명시적 서버 기본값 예는 `ko`, `Asia/Seoul`이다. UI의 system 선택은 클라이언트 시스템 설정을 따른다. Kubernetes CronJob의 실행 시간대와 사용자의 보고서 시간대는 별개의 설정이다. 번역 누락은 영어 fallback을 사용한다. [다국어 설정](../localization.md)을 참고한다.
+`runtime.defaultLanguage: system`, `runtime.defaultTimezone: system`이 기본이다. 관리자의 전체 설정과 사용자의 개인 설정을 사용할 수 있다. 명시적 서버 기본값 예는 `ko`, `Asia/Seoul`이다. UI의 system 선택은 클라이언트 시스템 설정을 따른다. Kubernetes CronJob의 실행 시간대와 사용자의 보고서 시간대는 별개의 설정이다. 번역 누락은 영어 fallback을 사용한다. [다국어 설정](../product/localization.md)을 참고한다.
 
 ## 자동 확장
 

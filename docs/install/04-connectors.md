@@ -1,6 +1,6 @@
 # 4. 데이터 연결
 
-[설치 목차](README.md) · 상세 보장 범위: [커넥터 계약](../connector-guarantees.md)
+[설치 목차](README.md) · 상세 보장 범위: [커넥터 계약](../product/connector-guarantees.md)
 
 원본 DB 10종을 모두 설치할 필요는 없다. **이미 운영 중인 데이터 원본에 읽기 계정을 발급하고 Prism이 접속하도록 구성**한다. 표준 앱 이미지에는 지원 드라이버가 포함되며, custom JDBC JAR·CA·SFTP host key 등 환경별 파일은 별도로 공급한다.
 
@@ -42,7 +42,7 @@ UI의 데이터 연결에서 별칭과 허용 테이블/객체를 선택해 소�
 
 비밀번호 없는 DSN 예시는 무인증 운영을 권장하는 뜻이 아니다. 예를 들어 Trino의 enterprise 인증 방식은 해당 SQLAlchemy dialect 설정까지 검증해야 한다. 원본 DB 접근은 관리자가 허용한 테이블 범위로 제한한다. 앱의 허용 목록과 별도로 원본 DB 계정을 읽기 전용으로 만든다. 운영 DB에 사용자 자유 SQL을 그대로 실행하는 설치 구조가 아니다.
 
-SQL 온라인 데이터셋은 수동/예약 **전체 스냅샷 갱신**을 지원한다. Direct Query·CDC·증분 수집으로 해석하지 않는다. 데이터 원본 갱신이 파생 Join/전처리 결과를 자동 재계산하는 것도 아니다. 자세한 범위는 [SQL 갱신](../managed-sql-refresh.md)에 있다.
+SQL 온라인 데이터셋은 수동/예약 **전체 스냅샷 갱신**을 지원한다. Direct Query·CDC·증분 수집으로 해석하지 않는다. 데이터 원본 갱신이 파생 Join/전처리 결과를 자동 재계산하는 것도 아니다. 자세한 범위는 [SQL 갱신](../product/sql-refresh.md)에 있다.
 
 ## 파일·객체·Lakehouse·API 연결
 
@@ -103,4 +103,4 @@ runtime:
 
 ## 연결 인수 검사
 
-각 연결에서 DNS/TLS/인증 → 허용 테이블·경로 조회 → 소량 import → 타입/행 수/NULL·시간대 검증 → 큰 파일/timeout → 접근 거부 테스트 순으로 확인한다. 금융 decimal 등 정밀도가 중요한 데이터는 [타입 보장](../connector-guarantees.md)을 먼저 검토한다. 지원 드라이버가 설치됐다는 사실과 실제 원본 서버에서 검증됐다는 사실을 구분한다.
+각 연결에서 DNS/TLS/인증 → 허용 테이블·경로 조회 → 소량 import → 타입/행 수/NULL·시간대 검증 → 큰 파일/timeout → 접근 거부 테스트 순으로 확인한다. 금융 decimal 등 정밀도가 중요한 데이터는 [타입 보장](../product/connector-guarantees.md)을 먼저 검토한다. 지원 드라이버가 설치됐다는 사실과 실제 원본 서버에서 검증됐다는 사실을 구분한다.

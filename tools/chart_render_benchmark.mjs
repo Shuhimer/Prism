@@ -29,5 +29,5 @@ window.runTrial=(mode,count)=>new Promise((resolve,reject)=>{
 await writeFile(resolve(directory, 'entry.ts'), source);
 await build({ entryPoints:[resolve(directory,'entry.ts')],bundle:true,format:'iife',platform:'browser',outfile:resolve(directory,'bundle.js'),logLevel:'warning' });
 await writeFile(resolve(directory,'index.html'), '<!doctype html><meta charset="utf-8"><style>:root{--text-muted:#505a70}body{margin:0}</style><script src="bundle.js"></script>');
-const result=spawnSync('python',[resolve(root,'backend/benchmarks/browser_render_benchmark.py'),directory,...process.argv.slice(2)],{stdio:'inherit'});
+const result=spawnSync(process.env.PRISM_BENCHMARK_PYTHON || 'python',[resolve(root,'tools/browser/chart_render_runner.py'),directory,...process.argv.slice(2)],{stdio:'inherit'});
 process.exitCode=result.status??1;

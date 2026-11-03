@@ -74,4 +74,4 @@ make cluster-test
 make cluster-down
 ```
 
-시험 자격증명은 `.cluster-local/`에 생성되므로 Git에 넣지 않는다. 이 도구는 브라우저 사용자용 OIDC 환경을 자동 설치하지 않는다. 자세한 검증 조건은 [cluster 문서](../cluster.md)를 참고한다.
+시험 자격증명은 `.cluster-local/`에 생성되므로 Git에 넣지 않는다. 이 도구는 브라우저 사용자용 OIDC 환경을 자동 설치하지 않는다. 자세한 검증 조건은 [cluster 문서](../architecture/cluster.md)를 참고한다.

@@ -1,0 +1,31 @@
+# 검증 범위와 재현
+
+자동 검사는 특정 커밋·환경의 증거입니다. 운영 배포의 부하·인증·외부 연결·복구 검증은 [운영 인수](../operations/production-readiness.md)에서 별도로 기록합니다.
+
+| 대상 | 실행·근거 |
+| --- | --- |
+| 모듈 단위·두 엔진·브라우저·클러스터 | [개발 안내](../development/README.md), 해당 커밋의 GitHub Actions |
+| 100,000,001행 Parquet | [측정 범위와 재현](scale.md), [Polars](benchmarks/polars-100000001.json), [DuckDB](benchmarks/duckdb-100000001.json) |
+| 로컬 대표 부하 | [기존 측정](benchmarks/release-load.json) |
+| 개선 기능 합성 부하 | [기존 측정](improvement-benchmark.json), `tools/improvement_benchmark.py` |
+| 클러스터 실험 | [기존 측정](cluster-validation.json), `tools/cluster_infra.py` |
+| 차트 렌더링 | [기존 측정](benchmarks/chart-render.json), 아래 재현 명령 |
+
+JSON 파일은 과거 실측 원문입니다. 현재 결과로 덮어쓰지 않고 새 실행은 별도 보고서로 저장하세요. 소프트웨어 WebGL 측정은 물리 GPU 성능 향상의 증거가 아닙니다. 작은 표본의 p95나 합성 부하를 일반적인 사용자 SLA로 확대하지 않습니다.
+
+## 차트 렌더링 재현
+
+개발 의존성, frontend `npm ci`, Python Playwright와 Chromium이 필요합니다. 저장소 루트에서 실행합니다.
+
+```bash
+.venv/bin/python -m playwright install chromium
+PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --report /tmp/prism-chart-render.json
+```
+
+시스템 Chromium/Chrome을 우선 탐색하며, `PRISM_CHROMIUM_PATH`로 실행 파일을 지정할 수도 있습니다. 없으면 Playwright 설치 브라우저를 사용합니다.
+
+새 DOM/chart/context를 각 회차마다 생성하며 네트워크·서버 쿼리 시간을 포함하지 않습니다. 브라우저 프로세스·shader 캐시는 남을 수 있습니다. 요청한 렌더러와 실제 렌더러, driver, 개별 표본을 함께 기록합니다. WebGL 미지원 시 Canvas fallback도 결과에 기록하므로 요청 모드만 보고 GPU 측정으로 판단하지 마세요.
+
+## 문서와 배포 트리
+
+`python tools/check_docs.py`로 내부 파일 링크를 확인합니다. 신규 문서를 stage한 뒤 `git checkout-index --all --prefix=/tmp/prism-doc-check/`로 Git 추적 파일만 추출해 동일 검사를 수행하면 로컬 미추적 파일에 대한 의존도 확인할 수 있습니다. 이 작업은 의존성 신규 설치 검증과는 별개입니다.

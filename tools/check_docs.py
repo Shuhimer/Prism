@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    files = [ROOT / 'README.md', ROOT / 'frontend/AI_AGENT.md', *sorted((ROOT / 'docs').rglob('*.md'))]
+    files = [*sorted(ROOT.glob('*.md')), ROOT / 'frontend/AI_AGENT.md', *sorted((ROOT / 'docs').rglob('*.md'))]
     errors = []
     for path in files:
         for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):
