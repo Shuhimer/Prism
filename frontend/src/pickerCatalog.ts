@@ -7,6 +7,14 @@ const chartGroups: Record<ChartKind, string> = {
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
 const analysisGroups: Record<AnalysisMethod, string> = {
+  get logistic_classification(){return t("Classification");},
+  get random_forest_classification(){return t("Classification");},
+  get gradient_boosting_classification(){return t("Classification");},
+  get autoregression(){return t("Time series");},
+  get association_rules(){return t("Association rules");},
+  get kaplan_meier(){return t("Survival");},
+  get cox_ph(){return t("Survival");},
+
   get descriptive(){return t("분포 탐색");}, get ecdf(){return t("분포 탐색");}, get qq(){return t("분포 탐색");}, get normality(){return t("분포 탐색");},
   get onesample_t(){return t("평균·집단 비교");}, get ttest(){return t("평균·집단 비교");}, get anova(){return t("평균·집단 비교");}, get mannwhitney(){return t("평균·집단 비교");}, get kruskal(){return t("평균·집단 비교");}, get levene(){return t("평균·집단 비교");}, get hotelling(){return t("평균·집단 비교");},
   get paired_t(){return t("대응·반복측정");}, get wilcoxon(){return t("대응·반복측정");}, get friedman(){return t("대응·반복측정");},

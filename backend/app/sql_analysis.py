@@ -34,13 +34,18 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         raise HTTPException(422, '분석 필터의 열, 연산자와 값을 확인해 주세요.') from exc
     if filters and request.persist_model:
         raise HTTPException(422, '필터가 적용된 분석의 모델 저장은 지원하지 않습니다. persist_model을 해제해 주세요.')
+    if request.scenario_run_id:
+        if filters or not request.scenario:
+            raise HTTPException(422, 'Saved scenarios require scenario values and cannot override dataset filters.')
+        from .features.analytics.scenarios import saved_result
+        return saved_result(identifier, request)
     result = _run(identifier, request, filters)
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
     result['provenance'] = {
         'schema_version': 1,
         'definition_sha256': hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest(),
-        'seed': 42,
+        'seed': request.hyperparameters.seed,
         'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
         'snapshot': True,
         'physical_version_id': storage.resolve_identifier(identifier),
@@ -65,6 +70,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
 
 
 def _run(identifier, request: AnalysisConfig, filters=None):
+    if request.tuning.enabled and request.method not in {'logistic_classification','random_forest_classification','gradient_boosting_classification','autoregression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
+        raise HTTPException(422, 'This method does not support automatic parameter search.')
     profile=storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
     features=list(dict.fromkeys(request.features or numeric[:8]))
@@ -72,8 +79,9 @@ def _run(identifier, request: AnalysisConfig, filters=None):
     request=request.model_copy(update={'features':features})
     source=e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
-    if request.method in CHANGES and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
-    extras=([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
+    if request.method in CHANGES | {'autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
+    from .features.analytics.service import METHODS as new_methods
+    extras=([request.target, request.order_column, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]
@@ -188,6 +196,8 @@ def regression(connection,source,profile,request):
     points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
     result=result_base(profile,request)
     result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', '결정적 hash 홀드아웃 약 25% 평가' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
+    bounds=e.rows(connection,'SELECT '+','.join(f'min({v}) AS lo{i},max({v}) AS hi{i}' for i,v in enumerate(values))+f' FROM ({train})')[0]
+    result['simulation']={'version':1,'kind':'linear','classification':False,'features':features,'target':request.target,'mean':[0.0]*len(features),'scale':[1.0]*len(features),'baseline':[float(summary[f"m{i}"]) for i in range(len(features))],'minimum':[bounds[f"lo{i}"] for i in range(len(features))],'maximum':[bounds[f"hi{i}"] for i in range(len(features))],'coef':coefficients.tolist(),'intercept':float(intercept)}
     return clean(result)
 
 
@@ -202,7 +212,7 @@ def incremental(connection,source,profile,request):
     if summary['n']<max(5,request.k if request.method=='kmeans' else 5): raise HTTPException(422,'유효한 학습 행이 부족합니다.')
     means=np.array([summary[f'm{i}'] for i in range(len(features))]);scales=np.array([summary[f's{i}'] or 1 for i in range(len(features))])
     if all(not summary[f's{i}'] for i in range(len(features))): raise HTTPException(422,'변수에 변동이 없습니다.')
-    model=MiniBatchKMeans(n_clusters=request.k,random_state=42,batch_size=8192,n_init=3) if request.method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
+    model=MiniBatchKMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,batch_size=8192,n_init=request.hyperparameters.n_init) if request.method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
     def batches():
         reader=connection.execute(base).fetch_record_batch(rows_per_batch=8192)
         for batch in reader:

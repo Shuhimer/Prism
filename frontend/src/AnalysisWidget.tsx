@@ -21,7 +21,7 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
   const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot) : null, [result, widget.config,language]);
   if (error) return <p role="alert" className="inline-error">{error}</p>;
   if (!result) return <Loading text={t("저장된 분석 결과를 불러옵니다…")} />;
-  const table = result.tables[widget.tableIndex || 0];
+  const table = result.tables[widget.sharedBoardId ? 0 : widget.tableIndex || 0];
   return <div style={{ padding: 18 }}>
     <ResultBasisView basis={result.basis}/>
     <p className="small-note">{tx("분석 스냅샷 · {0} · {1}행 사용",[formatDate(run!.created_at),number(result.used_rows)])}</p>

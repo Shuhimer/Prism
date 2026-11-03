@@ -1,0 +1,67 @@
+"""Training-only parameter selection and held-out classification evaluation."""
+import numpy as np
+import pandas as pd
+from fastapi import HTTPException
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+from sklearn.model_selection import train_test_split, RandomizedSearchCV, StratifiedKFold, KFold, TimeSeriesSplit
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, log_loss, confusion_matrix, roc_auc_score
+
+CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
+
+
+def fit(model, x, y, request, result, classification=False, temporal=False):
+    pipeline=Pipeline([('scale',StandardScaler()),('model',model)])
+    if not request.tuning.enabled:
+        pipeline.fit(x,y)
+        return pipeline
+    if len(x)>20000:
+        raise HTTPException(422,'Automatic search is limited to 20,000 training rows. Select an explicit sample first.')
+    folds=request.tuning.folds
+    if classification and pd.Series(y).value_counts().min()<folds:
+        raise HTTPException(422,'Each training class needs at least one observation per CV fold.')
+    params=model.get_params()
+    grid={}
+    if 'alpha' in params:grid['model__alpha']=[request.alpha*.1,request.alpha,request.alpha*10]
+    if 'C' in params:grid['model__C']=[request.alpha*.1,request.alpha,request.alpha*10]
+    if 'max_depth' in params:grid['model__max_depth']=sorted({max(1,request.hyperparameters.max_depth//2),request.hyperparameters.max_depth})
+    if 'learning_rate' in params:grid['model__learning_rate']=[.03,.1,.2]
+    if 'n_components' in params:grid['model__n_components']=list(range(1,min(x.shape[1],request.hyperparameters.components)+1))
+    if not grid:raise HTTPException(422,'No supported search space for this method.')
+    cv=TimeSeriesSplit(folds) if temporal else (StratifiedKFold(folds,shuffle=True,random_state=request.hyperparameters.seed) if classification else KFold(folds,shuffle=True,random_state=request.hyperparameters.seed))
+    search=RandomizedSearchCV(pipeline,grid,n_iter=min(request.tuning.trials,int(np.prod([len(v) for v in grid.values()]))),cv=cv,scoring='balanced_accuracy' if classification else 'neg_root_mean_squared_error',random_state=request.hyperparameters.seed,n_jobs=1,error_score='raise',return_train_score=False)
+    search.fit(x,y)
+    result['tables'].append({'title':'Training-only parameter search','columns':['parameters','cv_score','rank'],'rows':[{'parameters':str(p),'cv_score':float(score),'rank':int(rank)} for p,score,rank in zip(search.cv_results_['params'],search.cv_results_['mean_test_score'],search.cv_results_['rank_test_score'])]})
+    result['search']={'best_parameters':search.best_params_,'cv_score':float(search.best_score_),'folds':folds,'trials':len(search.cv_results_['params']),'scoring':search.scoring}
+    result['notes'].append('Parameter search uses training folds only; final holdout is untouched. CV regression score is negative RMSE (higher is better). Search space is bounded, not an exhaustive optimum.')
+    return search.best_estimator_
+
+
+def run(frame, request, features, result):
+    from .simulation import encode
+    if request.target not in frame or request.target in features:raise HTTPException(422,'Select a target distinct from predictors.')
+    data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna()
+    y=data[request.target].astype(str);x=data[features]
+    if len(data)<30 or not 2<=y.nunique()<=20 or y.value_counts().min()<4:raise HTTPException(422,'Classification requires 30 complete rows, 2–20 classes, and at least 4 rows per class.')
+    h=request.hyperparameters
+    try:xt,xv,yt,yv=train_test_split(x,y,test_size=h.test_size,stratify=y,random_state=h.seed)
+    except ValueError as exc:raise HTTPException(422,'Insufficient observations per class for the selected holdout.') from exc
+    weight=None if h.class_weight=='none' else 'balanced'
+    model={
+        'logistic_classification':lambda:LogisticRegression(C=request.alpha,max_iter=h.max_iter,class_weight=weight,random_state=h.seed),
+        'random_forest_classification':lambda:RandomForestClassifier(n_estimators=h.n_estimators,max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,class_weight=weight,n_jobs=1,random_state=h.seed),
+        'gradient_boosting_classification':lambda:HistGradientBoostingClassifier(max_iter=min(h.max_iter,200),max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,learning_rate=h.learning_rate,class_weight=weight,random_state=h.seed),
+    }[request.method]()
+    fitted=fit(model,xt,yt,request,result,classification=True)
+    pred=fitted.predict(xv);proba=fitted.predict_proba(xv);classes=fitted.classes_.tolist()
+    result.update(used_rows=len(data),dropped_rows=len(frame)-len(data))
+    result['metrics']=[{'label':k,'value':float(v)} for k,v in {'Accuracy':accuracy_score(yv,pred),'Balanced accuracy':balanced_accuracy_score(yv,pred),'Macro F1':f1_score(yv,pred,average='macro',zero_division=0),'Log loss':log_loss(yv,proba,labels=classes)}.items()]
+    if len(classes)==2:result['metrics'].append({'label':f'ROC AUC (positive={classes[1]})','value':float(roc_auc_score(yv.eq(classes[1]),proba[:,1]))})
+    matrix=confusion_matrix(yv,pred,labels=classes)
+    result['tables'].append({'title':'Confusion matrix (actual rows, predicted columns)','columns':['actual',*classes],'rows':[{'actual':c,**dict(zip(classes,map(int,matrix[i])))} for i,c in enumerate(classes)]})
+    result['plot']={'kind':'heatmap','value_min':0,'value_max':int(matrix.max()),'value_format':'count','x_label':'Predicted class','y_label':'Actual class','labels':classes,'data':[[j,i,int(matrix[i,j])] for i in range(len(classes)) for j in range(len(classes))]}
+    result['simulation']=encode(fitted,xt,features,request.target,classification=True)
+    result['notes'].append(f'Stratified holdout {h.test_size:.0%}; seed={h.seed}. Numeric predictors, no automatic categorical encoding. Probabilities are model estimates, not causal effects or calibrated guarantees.')
+    return result

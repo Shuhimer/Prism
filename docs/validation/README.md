@@ -45,3 +45,9 @@ Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브�
 화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.
 
 전처리 그래프는 노드가 화면 안에 있는지 확인한 후 현재 viewport를 캡처합니다. 캡처 이미지의 각 노드 영역에서 색상 테두리가 실제로 그려졌는지도 검사합니다. DOM에는 있지만 PNG에서 빠지는 경우 짧게 재시도하며, 계속 실패하면 기존 가이드 이미지를 교체하지 않습니다. 연결선·텍스트·설명 일치는 최종 이미지에서 별도로 확인합니다.
+
+## 분석과 대시보드 연결 재현
+
+`PYTHONPATH=backend pytest backend/tests/analytics -q`는 41개 방법의 실제 분석 API, 저장 실행 복원 및 가능한 표시 형식의 보드 저장·조회를 포함한다. 학습 데이터와 홀드아웃 분리, 안전한 JSON 예측기의 scikit-learn 동등성, 연관규칙·생존곡선의 수치 기준, 마이크로초 시계열도 검사한다.
+
+`npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `docs/images/analytics/`를 갱신한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.

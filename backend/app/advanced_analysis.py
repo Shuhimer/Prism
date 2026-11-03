@@ -79,17 +79,18 @@ def regression(frame,request,features,result):
     data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,data)
     if len(data)<20 or data[request.target].nunique()<2: fail('회귀 비교는 유효 관측 20개 이상과 목표 변수의 변동이 필요합니다.')
     if request.method in {'svr','quantile_regression'} and len(data)>10000: fail('SVR·분위수 회귀는 10,000행 이하 표본을 명시적으로 선택하세요.')
-    xtrain,xtest,ytrain,ytest=train_test_split(data[features],data[request.target],test_size=.25,random_state=42)
+    xtrain,xtest,ytrain,ytest=train_test_split(data[features],data[request.target],test_size=request.hyperparameters.test_size,random_state=request.hyperparameters.seed)
     if ytest.nunique()<2: fail('홀드아웃 목표 값에 변동이 없어 평가할 수 없습니다.')
+    h=request.hyperparameters
     models={
-        'ridge':lambda:Ridge(alpha=request.alpha), 'lasso':lambda:Lasso(alpha=request.alpha,max_iter=10000),
-        'elasticnet':lambda:ElasticNet(alpha=request.alpha,l1_ratio=.5,max_iter=10000),
-        'huber':lambda:HuberRegressor(alpha=request.alpha,max_iter=1000),
+        'ridge':lambda:Ridge(alpha=request.alpha), 'lasso':lambda:Lasso(alpha=request.alpha,max_iter=h.max_iter),
+        'elasticnet':lambda:ElasticNet(alpha=request.alpha,l1_ratio=h.l1_ratio,max_iter=h.max_iter),
+        'huber':lambda:HuberRegressor(alpha=request.alpha,epsilon=h.epsilon,max_iter=h.max_iter),
         'quantile_regression':lambda:QuantileRegressor(quantile=request.quantile,alpha=request.alpha,solver='highs'),
-        'random_forest_regression':lambda:RandomForestRegressor(n_estimators=100,max_depth=12,min_samples_leaf=2,n_jobs=1,random_state=42),
-        'gradient_boosting_regression':lambda:HistGradientBoostingRegressor(max_iter=100,max_leaf_nodes=31,random_state=42),
-        'svr':lambda:SVR(C=request.alpha,kernel='rbf',cache_size=128),
-        'pls_regression':lambda:PLSRegression(n_components=min(2,len(features)),scale=False),
+        'random_forest_regression':lambda:RandomForestRegressor(n_estimators=h.n_estimators,max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,n_jobs=1,random_state=h.seed),
+        'gradient_boosting_regression':lambda:HistGradientBoostingRegressor(max_iter=min(h.max_iter,200),max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,learning_rate=h.learning_rate,random_state=h.seed),
+        'svr':lambda:SVR(C=request.alpha,kernel='rbf',gamma=h.gamma,epsilon=h.svr_epsilon,cache_size=128),
+        'pls_regression':lambda:PLSRegression(n_components=min(h.components,len(features)),scale=False),
     }
     model=make_pipeline(StandardScaler(),models[request.method]())
     import warnings
@@ -97,7 +98,8 @@ def regression(frame,request,features,result):
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always',ConvergenceWarning)
-            model.fit(xtrain,ytrain)
+            from .features.analytics.supervised import fit
+            model=fit(models[request.method](),xtrain,ytrain,request,result)
         if any(issubclass(w.category,ConvergenceWarning) for w in caught): result['notes'].append('최적화 수렴 경고: 규제 강도·변수 척도·표본을 조정하고 결과를 재검토하세요.')
         prediction=np.asarray(model.predict(xtest)).reshape(-1)
     except (ValueError,np.linalg.LinAlgError): fail('선택한 변수·매개변수로 회귀를 학습할 수 없습니다.')
@@ -108,10 +110,12 @@ def regression(frame,request,features,result):
     result['plot']={'kind':'scatter','x_label':'실제 목표 값','y_label':'예측 값','data':[{'x':float(ytest.iloc[i]),'y':float(prediction[i]),'size':1,'group':'홀드아웃'} for i in indexes]}
     estimator=model.steps[-1][1]
     if hasattr(estimator,'coef_') and np.asarray(estimator.coef_).size==len(features):
-        result['tables']=[table('표준화 변수 공간의 계수',pd.DataFrame({'feature':features,'coefficient':np.asarray(estimator.coef_).reshape(-1)}))]
+        result['tables'] += [table('표준화 변수 공간의 계수',pd.DataFrame({'feature':features,'coefficient':np.asarray(estimator.coef_).reshape(-1)}))]
     elif hasattr(estimator,'feature_importances_'):
-        result['tables']=[table('불순도 기반 중요도 (편향 가능)',pd.DataFrame({'feature':features,'importance':estimator.feature_importances_}))]
-    result['notes'].append('seed=42 무작위 75/25 홀드아웃. 표준화는 학습 데이터에만 적합합니다. 시계열·그룹 종속 데이터에는 이 분할을 사용하지 마세요. 튜닝·교차검증·계수 유의성·예측구간은 포함하지 않습니다. 추가 회귀 모델은 실행 결과만 저장하며 재사용 추론 모델은 저장하지 않습니다.')
+        result['tables'] += [table('불순도 기반 중요도 (편향 가능)',pd.DataFrame({'feature':features,'importance':estimator.feature_importances_}))]
+    from .features.analytics.simulation import encode
+    result['simulation']=encode(model,xtrain,features,request.target)
+    result['notes'].append(f'seed={h.seed}, holdout={h.test_size:.0%}. 학습 데이터 내 탐색과 별도 홀드아웃 평가. 표준화는 학습 데이터에만 적합합니다. 시계열·그룹 종속 데이터에는 이 분할을 사용하지 마세요. 계수 유의성·예측구간은 포함하지 않습니다. 분석 실행에 평가 모델의 시뮬레이션 상태를 저장합니다.')
     return result
 
 

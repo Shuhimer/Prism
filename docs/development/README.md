@@ -11,6 +11,7 @@ backend/app/
   main.py                       ASGI 진입점 (앱 생성만 호출)
   bootstrap/                    앱 조립·프로세스 시작/종료
   api/                          공용 HTTP 응답·상태·세션·작업 조회
+  features/analytics/           분류·예측·생존·안전한 시뮬레이션
   features/datasets/            데이터셋 API와 공통 업무 서비스
   features/dashboards/          대시보드 API·스키마·검증·저장 서비스
   features/tables/operations.py 공통 필터 검증·정렬 정책, 엔진별 적용
@@ -22,6 +23,7 @@ backend/app/
 frontend/src/
   main.tsx                      앱 조립과 최상위 상태
   features/
+    analytics/                  방법별 설정·예측 시나리오 UI
     tables/                     데이터 표·위젯·가상화·필터·선택
     charts/
       chartOptions.ts           React·DOM에 의존하지 않는 옵션 계산
@@ -107,3 +109,13 @@ make cluster-down
 - 모듈 이동 후 전체 수집, 각 모듈 단독 실행, 두 엔진 회귀, UI 타입·빌드.
 
 단일 작업을 여러 Pod로 분산하거나 테이블의 결정적 정렬을 생략하는 변경은 하지 않았다. 전처리 다중 출력 중간 결과 공유, 대형 UI 번들 분할, API/업무/저장소의 추가 분리는 별도 의미·실측 검증이 필요한 개선 항목이다.
+
+## 분석 확장 계약
+
+현행 기능과 제한은 [분석 가이드](../product/analytics.md)에 기록한다. `features/analytics`는 schema, supervised(학습/CV), forecast, association, survival, simulation(JSON 예측기), scenarios(저장 결과), service(분기)로 역할을 분리한다. 기존 analysis 작업 종류와 저장 실행·대시보드 경로를 재사용하며 새 큐 종류나 DB 마이그레이션은 없다.
+
+`POST /api/analysis-runs/{id}/simulate`는 기존 실행 읽기 권한 검사를 거쳐 저장된 모델에 입력을 적용한다. 본문은 `values`(설명변수 이름→유한 수치), 선택적 `vary`, `lower`, `upper`, `points`(2~51)이다. 시나리오 저장은 기존 데이터셋 analysis API에 `scenario_run_id`, `scenario`, `persist_model:false`를 전송한다. 원본 실행의 데이터셋과 일치해야 하며 필터를 함께 적용하지 않는다. 공유 보드 projection에는 모델 상태를 포함하지 않는다.
+
+예측 상태는 JSON이며 최대 8 MB다. scikit-learn과의 예측·확률 동등성 테스트를 유지한다. 내부 트리 구조를 변환하는 Histogram Gradient Boosting은 라이브러리 업그레이드 시 반드시 이 검사를 수행한다. 프로세스가 임의 pickle을 읽지 않는다. 별도 모델 라이브러리의 신규 데이터셋 추론 지원은 이 실행 결과 기반 시뮬레이션과 다른 계약이다.
+
+검증: `PYTHONPATH=backend pytest backend/tests/analytics -q`. 실제 화면 검사는 프런트엔드 빌드 후 `python tools/analytics_acceptance.py`로 수행한다(Playwright·Chromium 필요). 임시 로컬 API/저장소와 합성 400행만 사용하고 문서의 분석 화면 3장을 갱신한다.

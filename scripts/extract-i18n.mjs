@@ -2,8 +2,9 @@ import ts from '../frontend/node_modules/typescript/lib/typescript.js';
 import{readdirSync,readFileSync,writeFileSync}from'node:fs';
 const path='frontend/src/locales/ko.json',catalog=JSON.parse(readFileSync(path,'utf8'));
 const original=new Set(Object.keys(catalog));
-for(const file of readdirSync('frontend/src').filter(f=>/\.tsx?$/.test(f)&&f!=='i18n.ts')){
- const text=readFileSync('frontend/src/'+file,'utf8'),root=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
+function sources(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?sources(dir+'/'+entry.name):/\.tsx?$/.test(entry.name)&&entry.name!=='i18n.ts'?[dir+'/'+entry.name]:[]);}
+for(const file of sources('frontend/src')){
+ const text=readFileSync(file,'utf8'),root=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
  function visit(n){
   if(ts.isCallExpression(n)&&['t','tx'].includes(n.expression.getText(root))&&n.arguments[0]&&ts.isStringLiteral(n.arguments[0]))catalog[n.arguments[0].text]??=n.arguments[0].text;
   if(ts.isTaggedTemplateExpression(n)&&n.tag.getText(root)==='tr'){

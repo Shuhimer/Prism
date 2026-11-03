@@ -5,6 +5,7 @@
 | 목적 | 문서 |
 | --- | --- |
 | 데이터 탐색·차트·보고서 작성 | [화면으로 따라 하는 사용자 가이드](product/user-guide.md) |
+| 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md) |
 | 다중 소스·GUI·Python 준비 | [전처리 워크플로우](product/data-preparation.md) |
 | 연결 지원과 최신성 | [커넥터 보장 범위](product/connector-guarantees.md), [SQL 스냅샷 갱신](product/sql-refresh.md) |
 | 결과 근거·조건 비교·저장 AI | [결과 계약](product/result-contracts.md) |

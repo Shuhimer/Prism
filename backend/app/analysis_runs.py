@@ -52,3 +52,11 @@ def compare_runs(left: str, right: str):
 @router.get('/{identifier}')
 def read_run(identifier: str):
     return get(identifier)
+
+
+from .features.analytics.simulation import ScenarioRequest, simulate
+
+
+@router.post('/{identifier}/simulate')
+def simulate_run(identifier: str, body: ScenarioRequest):
+    return simulate(get(identifier)['result'].get('simulation'), body)

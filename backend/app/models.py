@@ -294,7 +294,7 @@ def fit(path,features,request,rows):
             if len(data): scaler.partial_fit(data);used+=len(data)
         minimum=request.k if method=='kmeans' else 2
         if used<max(5,minimum): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
-        model=MiniBatchKMeans(n_clusters=request.k,random_state=42,n_init=3,batch_size=8192) if method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
+        model=MiniBatchKMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,n_init=request.hyperparameters.n_init,batch_size=8192) if method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
         pending=np.empty((0,len(features)))
         for batch in batches(path,features):
             data,valid=numeric_batch(batch,features);data=data[valid]
@@ -318,13 +318,13 @@ def fit(path,features,request,rows):
         if method=='kmeans':
             from sklearn.cluster import KMeans
             if request.k>len(np.unique(scaled,axis=0)): raise HTTPException(422,'고유 관측값보다 군집이 많습니다.')
-            model=KMeans(n_clusters=request.k,random_state=42,n_init=10).fit(scaled)
+            model=KMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,n_init=request.hyperparameters.n_init,max_iter=request.hyperparameters.max_iter).fit(scaled)
         elif method=='pca':
             from sklearn.decomposition import PCA
             model=PCA(n_components=2,random_state=42).fit(scaled)
         elif method=='isolation_forest':
             from sklearn.ensemble import IsolationForest
-            model=IsolationForest(contamination=request.contamination,random_state=42,n_estimators=100,n_jobs=1).fit(scaled)
+            model=IsolationForest(contamination=request.contamination,random_state=request.hyperparameters.seed,n_estimators=request.hyperparameters.n_estimators,n_jobs=1).fit(scaled)
         else:
             from sklearn.cluster import DBSCAN
             if request.execution_mode!='exact' or rows>10000: raise HTTPException(422,'DBSCAN 전체 행 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')

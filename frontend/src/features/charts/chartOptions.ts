@@ -77,12 +77,12 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     option.series = [{ type: 'boxplot', data: data.map((row, index) => item(row.values, index)), itemStyle: { color: `${color}24`, borderColor: color } }, { type: 'scatter', name: labels.outliers, data: data.flatMap((row, i) => row.outliers.map(value => ({ value: [i, value], linkedSelection: payload.selections?.[i] ? { label: `${payload.selections[i].label} · ${config.y}=${value}`, conditions: [...payload.selections[i].conditions, { column: config.y, operator: 'range', lower: value, upper: value }] } : undefined }))), symbolSize: 5 }];
   } else if (config.kind === 'heatmap') {
     const labels = payload.labels || [];
-    option.xAxis = { type: 'category', data: labels, axisLabel: { rotate: 25, interval: 0 } };
-    option.yAxis = { type: 'category', data: labels };
+    option.xAxis = { type: 'category', name: payload.x_label, data: labels, axisLabel: { rotate: 25, interval: 0 } };
+    option.yAxis = { type: 'category', name: payload.y_label, data: labels };
     option.grid = { top: 20, right: 25, bottom: 85, left: 100 };
     option.tooltip = { position: 'top', confine: true };
-    option.visualMap = { min: -1, max: 1, calculable: true, orient: 'horizontal', bottom: 0, left: 'center', inRange: { color: ['#38b9a0', '#f4f4fa', color] } };
-    option.series = [{ type: 'heatmap', data: payload.data as number[][], label: { show: labels.length <= 8, formatter: (params: unknown) => { const v = (params as { value: number[] }).value[2]; return v == null ? '—' : v.toFixed(2); } }, itemStyle: { borderColor: '#fff', borderWidth: 3 } }];
+    option.visualMap = { min: payload.value_min ?? -1, max: payload.value_max ?? 1, calculable: true, orient: 'horizontal', bottom: 0, left: 'center', inRange: { color: ['#38b9a0', '#f4f4fa', color] } };
+    option.series = [{ type: 'heatmap', data: payload.data as number[][], label: { show: labels.length <= 8, formatter: (params: unknown) => { const v = (params as { value: number[] }).value[2]; return v == null ? '—' : payload.value_format === 'count' ? String(v) : v.toFixed(2); } }, itemStyle: { borderColor: '#fff', borderWidth: 3 } }];
   } else if (config.kind === 'waterfall') {
     let total = 0;
     const base: number[] = [], values: number[] = [];

@@ -1,0 +1,46 @@
+import { t } from '../../i18n';
+import { SelectField } from '../../components';
+import type { AnalysisConfig, Dataset } from '../../types';
+
+export const classifiers = ['logistic_classification','random_forest_classification','gradient_boosting_classification'];
+const regressors=['ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'];
+const forests=['random_forest_classification','random_forest_regression','isolation_forest'];
+const boosting=['gradient_boosting_classification','gradient_boosting_regression'];
+export type Hyperparameters = {
+  test_size?:number; seed?:number; n_estimators?:number; max_depth?:number; min_samples_leaf?:number;
+  learning_rate?:number; max_iter?:number; l1_ratio?:number; epsilon?:number; svr_epsilon?:number;
+  gamma?:'scale'|'auto'; components?:number; neighbors?:number; n_init?:number; class_weight?:'none'|'balanced';
+  lags?:number; horizon?:number; min_support?:number; min_confidence?:number; max_itemset?:number; survival_time?:number;
+};
+export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void}) {
+  const method=config.method,h=config.hyperparameters||{};
+  const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
+  const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><label className="field" key={key}><span>{t(label)}</span><input type="number" value={h[key]??initial} min={min} max={max} step={step} onChange={e=>{if(e.target.value!==''&&e.currentTarget.checkValidity())set(key,+e.target.value);}} /></label>;
+  const tunable=classifiers.includes(method)||regressors.includes(method)||method==='autoregression';
+  const targets=(dataset?.columns||[]).map(c=>({value:c.name,label:c.name}));
+  return <div className="config-section">
+    {classifiers.includes(method)&&<SelectField label={t('Class target')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
+    {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField label={t('Duration column')} value={config.target} options={targets.filter(c=>dataset?.columns.find(d=>d.name===c.value)?.numeric)} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={targets} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
+    {method==='autoregression'&&<SelectField label={t('Time / order column')} value={config.order_column||''} options={targets} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>}
+    <details><summary>{t('Model parameters and evaluation')}</summary>
+      <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>
+      {tunable&&<>{numeric('test_size','Holdout fraction',.25,.1,.4,.05)}{numeric('seed','Random seed',42,0,2147483647)}</>}
+      {(forests.includes(method))&&numeric('n_estimators','Number of trees',100,10,200)}
+      {(forests.includes(method)&&method!=='isolation_forest'||boosting.includes(method))&&<>{numeric('max_depth','Maximum tree depth',8,1,12)}{numeric('min_samples_leaf','Minimum rows per leaf',2,1,100)}</>}
+      {(boosting.includes(method))&&numeric('learning_rate','Learning rate',.1,.001,1,.01)}
+      {(boosting.includes(method)||['logistic_classification','lasso','elasticnet','huber','cox_ph'].includes(method)||(method==='kmeans'&&((dataset?.rows??0)<=100000||config.execution_mode==='sample')))&&numeric('max_iter','Maximum iterations',100,20,boosting.includes(method)?200:1000)}
+      {method==='elasticnet'&&numeric('l1_ratio','L1 mixing ratio',.5,0,1,.05)}
+      {method==='huber'&&numeric('epsilon','Huber epsilon',1.35,1.01,3,.05)}
+      {method==='svr'&&<>{numeric('svr_epsilon','SVR epsilon',.1,0,10,.05)}<SelectField label="Gamma" value={h.gamma||'scale'} options={['scale','auto'].map(value=>({value,label:value}))} onChange={v=>set('gamma',v)}/></>}
+      {method==='pls_regression'&&numeric('components','Latent components',2,1,10)}
+      {method==='lof'&&numeric('neighbors','Neighbor count',20,2,100)}
+      {method==='kmeans'&&numeric('n_init','Initialization count',10,1,30)}
+      {classifiers.includes(method)&&<SelectField label={t('Class weighting')} value={h.class_weight||'none'} options={['none','balanced'].map(value=>({value,label:t(value)}))} onChange={v=>set('class_weight',v)}/>}
+      {['logistic_classification','autoregression','cox_ph'].includes(method)&&<label className="field"><span>{t(method==='logistic_classification'?'Inverse regularization C':'L2 regularization alpha')}</span><input type="number" min="0.0001" max="100000" step="0.1" value={config.alpha??1} onChange={e=>{if(e.currentTarget.checkValidity())change({...config,alpha:+e.target.value});}}/></label>}
+      {method==='autoregression'&&<>{numeric('lags','Lag count',12,1,60)}{numeric('horizon','Forecast steps',12,1,100)}<p className="small-note">{t('Select one measure and equally spaced time values. Evaluation is chronological, not shuffled. Scenarios vary recorded lag values.')}</p></>}
+      {method==='association_rules'&&<>{numeric('min_support','Minimum support',.1,.001,1,.01)}{numeric('min_confidence','Minimum confidence',.5,.001,1,.01)}{numeric('max_itemset','Maximum itemset size',2,2,3)}<p className="small-note">{t('One row per transaction; select 0/1 item columns. Missing transactions are excluded.')}</p></>}
+      {method==='cox_ph'&&numeric('survival_time','Scenario survival horizon (duration units)',10,.001,1e9,.1)}
+      {tunable&&<fieldset><legend>{t('Training-only parameter search')}</legend><label><input type="checkbox" checked={config.tuning?.enabled||false} onChange={e=>change({...config,tuning:{...config.tuning,enabled:e.target.checked}})}/>{t('Enable bounded cross-validation search')}</label>{config.tuning?.enabled&&<><label className="field"><span>{t('CV folds')}</span><input type="number" min="2" max="5" value={config.tuning.folds??3} onChange={e=>{if(e.currentTarget.checkValidity())change({...config,tuning:{...config.tuning,folds:+e.target.value}});}}/></label><label className="field"><span>{t('Maximum candidates')}</span><input type="number" min="2" max="8" value={config.tuning.trials??4} onChange={e=>{if(e.currentTarget.checkValidity())change({...config,tuning:{...config.tuning,trials:+e.target.value}});}}/></label><p className="small-note">{t('Up to 20,000 training rows. Only training folds choose parameters; holdout is reserved for final evaluation. Regression CV score is negative RMSE.')}</p></>}</fieldset>}
+    </details>
+  </div>;
+}

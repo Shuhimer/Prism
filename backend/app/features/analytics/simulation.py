@@ -1,0 +1,96 @@
+"""Safe, data-only prediction state. Never load pickle or execute model code."""
+import numpy as np
+from scipy.special import expit, softmax
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, FiniteFloat
+
+
+def tree_state(tree, classification=False):
+    values=tree.value[:,0,:] if classification else tree.value[:,0,0]
+    if classification:values=values/np.maximum(values.sum(axis=1,keepdims=True),1e-300)
+    return {'left':tree.children_left.tolist(),'right':tree.children_right.tolist(),'feature':tree.feature.tolist(),'threshold':tree.threshold.tolist(),'values':values.tolist()}
+
+
+def encode(pipeline, x, features, target, classification=False):
+    scaler,model=pipeline.steps[0][1],pipeline.steps[-1][1]
+    state={'version':1,'features':features,'target':target,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),'baseline':np.median(np.asarray(x),axis=0).tolist(),'minimum':np.min(np.asarray(x),axis=0).tolist(),'maximum':np.max(np.asarray(x),axis=0).tolist(),'classification':classification}
+    if classification:state['classes']=model.classes_.tolist()
+    if hasattr(model,'_predictors'):
+        trees=[]
+        for stage in model._predictors:
+            group=[]
+            for predictor in stage:
+                nodes=predictor.nodes
+                group.append({'left':np.where(nodes['is_leaf'],-1,nodes['left'].astype('int64')).tolist(),'right':nodes['right'].tolist(),'feature':nodes['feature_idx'].tolist(),'threshold':nodes['num_threshold'].tolist(),'values':nodes['value'].tolist()})
+            trees.append(group)
+        state.update(kind='histogram',trees=trees,intercept=model._baseline_prediction.tolist())
+    elif hasattr(model,'estimators_'):
+        state.update(kind='forest',trees=[tree_state(t.tree_,classification) for t in model.estimators_])
+    elif hasattr(model,'support_vectors_'):
+        state.update(kind='svr',vectors=model.support_vectors_.tolist(),dual=model.dual_coef_[0].tolist(),gamma=float(model._gamma),intercept=float(model.intercept_[0]))
+    elif hasattr(model,'coef_'):
+        # Derive the affine map through predict for PLS, including internal centering.
+        if model.__class__.__name__=='PLSRegression':
+            zero=np.zeros((1,len(features)));intercept=float(model.predict(zero).ravel()[0]);coef=(model.predict(np.eye(len(features))).ravel()-intercept).tolist()
+        else:coef=np.asarray(model.coef_).tolist();intercept=np.asarray(model.intercept_).tolist()
+        state.update(kind='linear',coef=coef,intercept=intercept)
+    else:raise HTTPException(422,'This predictor cannot be represented safely for scenarios.')
+    import json
+    if len(json.dumps(state))>8_000_000:raise HTTPException(422, 'Scenario state exceeds 8 MB. Reduce tree count/depth or training rows.')
+    return state
+
+
+def tree_predict(tree,x):
+    node=0
+    for _ in range(len(tree['left'])):
+        if tree['left'][node]<0:return np.asarray(tree['values'][node])
+        node=tree['left'][node] if x[tree['feature'][node]]<=tree['threshold'][node] else tree['right'][node]
+    raise HTTPException(422,'Invalid prediction tree.')
+
+
+def predict(state, values):
+    x=(np.asarray(values,dtype=float)-state['mean'])/state['scale']
+    kind=state['kind']
+    if kind=='linear':raw=np.asarray(state['coef'])@x+state['intercept']
+    elif kind=='forest':raw=np.mean([tree_predict(t,x.astype(np.float32)) for t in state['trees']],axis=0)
+    elif kind=='histogram':raw=np.asarray(state['intercept']).ravel()+np.sum([[tree_predict(t,x) for t in stage] for stage in state['trees']],axis=0)
+    elif kind=='svr':raw=np.dot(np.exp(-state['gamma']*np.sum((np.asarray(state['vectors'])-x)**2,axis=1)),state['dual'])+state['intercept']
+    elif kind=='cox':
+        risk=float(np.exp(np.clip(np.asarray(state['coef'])@x,-40,40)))
+        return {'prediction':float(np.exp(-state['cumulative_hazard']*risk)),'relative_risk':risk}
+    else:raise HTTPException(422,'Unsupported scenario model.')
+    if state['classification']:
+        if kind=='forest':prob=np.asarray(raw)
+        elif len(state['classes'])==2:
+            positive=float(expit(np.ravel(raw)[0]));prob=np.array([1-positive,positive])
+        else:prob=softmax(raw)
+        return {'prediction':state['classes'][int(np.argmax(prob))],'probabilities':dict(zip(state['classes'],map(float,prob)))}
+    return {'prediction':float(np.ravel(raw)[0])}
+
+
+class ScenarioRequest(BaseModel):
+    values: dict[str, FiniteFloat] = Field(max_length=30)
+    vary: str = ''
+    lower: FiniteFloat | None = None
+    upper: FiniteFloat | None = None
+    points: int = Field(11,ge=2,le=51)
+
+
+def simulate(state, request):
+    if not state:raise HTTPException(422,'This run has no predictor for scenarios.')
+    features=state['features']
+    if set(request.values)!=set(features):raise HTTPException(422,'Supply exactly the recorded predictor columns.')
+    values=[request.values[k] for k in features]
+    def row(v):
+        result=predict(state,v)
+        if isinstance(result['prediction'],float) and not np.isfinite(result['prediction']):raise HTTPException(422,'Prediction overflow. Use finite values closer to the training range.')
+        if any(not np.isfinite(v) for v in result.get('probabilities',{}).values()):raise HTTPException(422,'Non-finite class probabilities. Use inputs closer to the training range.')
+        return result
+    result={'baseline':row(state['baseline']),'scenario':row(values),'baseline_values':dict(zip(features,state['baseline'])),'outside_training_range':[f for i,f in enumerate(features) if not state['minimum'][i]<=values[i]<=state['maximum'][i]],'curve':[],'notes':['Model prediction sensitivity only; not a causal effect. Other predictors are held fixed. Correlated or extrapolated inputs may be unrealistic.']}
+    if request.vary:
+        if request.vary not in features or request.lower is None or request.upper is None or request.lower>=request.upper:raise HTTPException(422,'Choose a predictor and an increasing finite range.')
+        i=features.index(request.vary)
+        for value in np.linspace(request.lower,request.upper,request.points):
+            varied=values.copy();varied[i]=float(value)
+            result['curve'].append({'input':float(value),**row(varied),'extrapolated':not state['minimum'][i]<=value<=state['maximum'][i]})
+    return result

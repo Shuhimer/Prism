@@ -74,3 +74,12 @@ test('scatter grouping keeps source order, source selections, bubble scale and i
   assert.equal(option.series[0].symbolSize([1, 3, 0]), 8);
   assert.deepEqual(data[0], { x: 1, y: 3, group: 'B', size: 4 });
 });
+
+test('classification heatmaps use count scale and explicit actual/predicted axes', () => {
+  const option = chartOption({kind:'heatmap',x:'x',y:'y'}, {kind:'heatmap',labels:['no','yes'],data:[[0,0,25],[1,0,3]],value_min:0,value_max:25,value_format:'count',x_label:'Predicted class',y_label:'Actual class'});
+  assert.equal(option.visualMap.min,0);
+  assert.equal(option.visualMap.max,25);
+  assert.equal(option.xAxis.name,'Predicted class');
+  assert.equal(option.yAxis.name,'Actual class');
+  assert.equal(option.series[0].label.formatter({value:[0,0,25]}),'25');
+});

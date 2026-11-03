@@ -12,6 +12,14 @@ export const chartCatalog = [
   { kind: 'treemap', get label(){return t("트리맵");}, en: 'Treemap', icon: LayoutGrid }, { kind: 'waterfall', get label(){return t("폭포");}, en: 'Waterfall', icon: ChartWaterfall },
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
 export const methods = [
+  { method: 'logistic_classification', get label(){return t("Logistic classification");}, get desc(){return t("Binary or multiclass probabilities");}, icon: Sigma, mining: true },
+  { method: 'random_forest_classification', get label(){return t("Random Forest classification");}, get desc(){return t("Tree ensemble class prediction");}, icon: Sigma, mining: true },
+  { method: 'gradient_boosting_classification', get label(){return t("Gradient Boosting classification");}, get desc(){return t("Histogram gradient boosting classes");}, icon: Sigma, mining: true },
+  { method: 'autoregression', get label(){return t("Autoregressive forecast");}, get desc(){return t("Regular time series, chronological evaluation");}, icon: Sigma, mining: true },
+  { method: 'association_rules', get label(){return t("Apriori association rules");}, get desc(){return t("Binary transaction items: support, confidence, lift");}, icon: Sigma, mining: true },
+  { method: 'kaplan_meier', get label(){return t("Kaplan–Meier survival");}, get desc(){return t("Right-censored survival estimates");}, icon: Sigma, mining: false },
+  { method: 'cox_ph', get label(){return t("Cox proportional hazards");}, get desc(){return t("Regularized hazards and survival scenarios");}, icon: Sigma, mining: false },
+
   { method: 'regression_compare', get label(){return t("Fair regression comparison");}, get desc(){return t("OLS, Ridge and baseline on one shared holdout");}, icon: Sigma, mining: false },
   { method: 'onesample_t', get label(){return t("일표본 t 검정");}, get desc(){return t("기준 평균·95% 평균 신뢰구간");}, icon: Sigma, mining: false },
   { method: 'paired_t', get label(){return t("대응 t 검정");}, get desc(){return t("동일 행의 두 대응 조건 평균 비교");}, icon: Sigma, mining: false },

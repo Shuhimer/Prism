@@ -18,14 +18,23 @@ from sklearn.preprocessing import StandardScaler
 from .ingestion import records
 
 
+from .features.analytics.schema import Hyperparameters, Tuning
+from .features.analytics.simulation import ScenarioRequest
+
+
 class AnalysisConfig(BaseModel):
+    scenario_run_id: str = Field(default='', max_length=100)
+    scenario: ScenarioRequest | None = None
+    hyperparameters: Hyperparameters = Field(default_factory=Hyperparameters)
+    tuning: Tuning = Field(default_factory=Tuning)
+    event_column: str = ''
     observation_unit: Literal['unknown','independent','time','grouped'] = 'unknown'
     alpha: float = Field(default=1.0, gt=0, le=100000, allow_inf_nan=False)
     quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
     null_mean: float = Field(default=0, allow_inf_nan=False)
     order_column: str = ''
     persist_model: bool = False
-    method: Literal['regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
+    method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
     features: list[str] = Field(default_factory=list, max_length=30)
     target: str = ''
     group: str = ''
@@ -65,6 +74,11 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
     result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
               'dropped_rows': len(frame) - len(complete), 'tables': [], 'metrics': [], 'plot': None,
               'notes': ['결측값·무한대가 있는 행은 모델 분석에서 제외합니다. 탐색적 분석 결과이며 인과관계를 의미하지 않습니다.']}
+    from .features.analytics.service import METHODS as new_methods, run as new_run
+    if request.method in new_methods:
+        return clean(new_run(frame, request, features, result))
+    if request.tuning.enabled and request.method not in {'ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
+        raise HTTPException(422, 'Automatic search is available for supervised prediction methods only.')
     if request.method == 'regression_compare':
         from .regression_compare import run as compare
         return clean(compare(frame, request, features, result))
@@ -146,7 +160,7 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
         if request.method == 'kmeans':
             if request.k >= len(complete) or request.k > len(np.unique(scaled, axis=0)):
                 raise HTTPException(422, '군집 수는 유효 행 수보다 작고 고유 관측값 수 이하여야 합니다.')
-            model = KMeans(n_clusters=request.k, random_state=42, n_init=10).fit(scaled)
+            model = KMeans(n_clusters=request.k, random_state=request.hyperparameters.seed, n_init=request.hyperparameters.n_init, max_iter=request.hyperparameters.max_iter).fit(scaled)
             labels = model.labels_
             metrics = [{'label': '군집 수', 'value': request.k}, {'label': 'Inertia', 'value': model.inertia_}]
             if 1 < len(set(labels)) < len(labels):
@@ -167,7 +181,7 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
             result['plot'] = {'kind': 'scatter', 'data': [{'x': float(row[0]), 'y': float(row[1]), 'group': 'PCA', 'size': 1} for row in projected[:5000]]}
             return clean(result)
         else:
-            labels = IsolationForest(contamination=request.contamination, random_state=42, n_estimators=100, n_jobs=1).fit_predict(scaled)
+            labels = IsolationForest(contamination=request.contamination, random_state=request.hyperparameters.seed, n_estimators=request.hyperparameters.n_estimators, n_jobs=1).fit_predict(scaled)
             result['metrics'] = [{'label': '이상치', 'value': int((labels == -1).sum())}, {'label': '정상', 'value': int((labels == 1).sum())}]
         output = complete.copy()
         row_name = 'source_row'
