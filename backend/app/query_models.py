@@ -49,7 +49,20 @@ class PivotSpec(BaseModel):
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
+class TableSort(BaseModel):
+    column: str = Field(min_length=1, max_length=10000)
+    direction: Literal['asc', 'desc'] = 'asc'
+
+
+class TableFilter(BaseModel):
+    column: str = Field(min_length=1, max_length=10000)
+    operator: Literal['contains', 'eq', 'neq', 'gt', 'lt', 'is_null', 'not_null'] = 'contains'
+    value: str = Field(default='', max_length=1000)
+
+
 class TableQuery(BaseModel):
+    sort: TableSort | None = None
+    table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     columns: list[str] = Field(default_factory=list)
     column_offset: int = Field(default=0, ge=0)
     column_limit: int = Field(default=100, ge=1, le=1000)

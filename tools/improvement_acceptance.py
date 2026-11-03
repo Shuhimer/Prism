@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                     time.sleep(.1)
                 else:raise RuntimeError('Disposable API startup timed out')
             subprocess.run([sys.executable,str(ROOT/'tools/improvement_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/ux_review_browser.py'),'--url',url],check=True,env=env)
         finally:
             process.terminate()
             try:process.wait(timeout=10)

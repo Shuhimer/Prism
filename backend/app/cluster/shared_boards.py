@@ -13,7 +13,7 @@ from . import db, repository
 from .context import identity, scope
 from .sharing import cluster_only
 from ..charts import ChartConfig
-from ..query_models import CrossFilter, TableQuery
+from ..query_models import CrossFilter, TableQuery, TableFilter, TableSort
 
 router = APIRouter(prefix='/api/shared-dashboards', tags=['shared-dashboard-views'])
 
@@ -104,6 +104,8 @@ class ChartBody(BaseModel):
 
 
 class TableBody(BaseModel):
+    sort: TableSort | None = None
+    table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     model_config = ConfigDict(extra='forbid')
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
     offset: int = Field(default=0, ge=0)
@@ -179,6 +181,13 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         return JSONResponse(scoped_job(job, grant_id), status_code=202)
 
 
+def validate_table_view(widget, body):
+    columns = set(widget['tableColumns'])
+    requested = [v.column for v in body.table_filters] + ([body.sort.column] if body.sort else [])
+    if any(column not in columns for column in requested):
+        raise HTTPException(422, 'Only this shared table’s visible columns can be filtered or sorted.')
+
+
 @router.post('/{grant_id}/widgets/{widget_id}/table')
 def table(grant_id: str, widget_id: str, body: TableBody):
     cluster_only()
@@ -188,7 +197,8 @@ def table(grant_id: str, widget_id: str, body: TableBody):
         permitted = selectable_columns(board['widgets'], widget['datasetId'])
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
             raise HTTPException(422, '공유 대시보드에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
-        spec = TableQuery(columns=widget['tableColumns'], filters=body.filters, offset=body.offset, limit=body.limit)
+        validate_table_view(widget, body)
+        spec = TableQuery(columns=widget['tableColumns'], filters=body.filters, table_filters=body.table_filters, sort=body.sort, offset=body.offset, limit=body.limit)
         with scope(board['owner_subject'], board['workspace']):
             job = repository.submit('query', {'identifier': widget['datasetId'], 'spec': spec.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)

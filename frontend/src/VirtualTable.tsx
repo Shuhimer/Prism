@@ -1,11 +1,17 @@
+import { Search } from 'lucide-react';
+import { TableControls } from './TableControls';
+import { applyTableView, emptyTableView, nextTableSort, type TableView } from './tableView';
 import { t, tr, tx } from './i18n';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { number } from './api';
 import type { Cell } from './types';
 import { axisWindow, itemPosition } from './virtualGrid';
 
 export type TableViewport = { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number };
 export type TableProps = {
+  errorMessage?: string;
+  view?: TableView;
+  onViewChange?: (view: TableView) => void;
   columns: string[];
   translateHeaders?: boolean;
   rows: Record<string, Cell>[];
@@ -25,7 +31,15 @@ export type TableProps = {
 const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ columns, rows, translateHeaders=false, totalRows = rows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+  const [filterRequest, setFilterRequest] = useState<{ column: string; nonce: number } | null>(null);
+  const [localView, setLocalView] = useState<TableView>(emptyTableView);
+  const view = controlledView || localView;
+  const remote = !!onViewportChange;
+  const rows = useMemo(() => remote ? suppliedRows : applyTableView(suppliedRows, view), [remote, suppliedRows, view]);
+  const totalRows = remote ? suppliedTotal : rows.length;
+  const viewKey = JSON.stringify(view);
+  function changeView(next: TableView) { if (onViewChange) onViewChange(next); else setLocalView(next); }
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const anchor = useRef<{ physical: number; logical: number } | null>(null);
@@ -65,6 +79,7 @@ export function VirtualTable({ columns, rows, translateHeaders=false, totalRows 
     anchor.current = { physical: node.scrollTop, logical };
     measure();
   }
+  useLayoutEffect(() => { setJumpText('1'); jumpLogical(0); }, [viewKey]);
   function keyboard(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     const increments: Record<string, number> = { ArrowDown: ROW, ArrowUp: -ROW, PageDown: Math.max(ROW, viewport.height - HEADER), PageUp: -Math.max(ROW, viewport.height - HEADER) };
@@ -81,6 +96,7 @@ export function VirtualTable({ columns, rows, translateHeaders=false, totalRows 
   const visibleRows = Array.from({ length: Math.max(0, rowEnd - rowStart) }, (_, i) => rowStart + i);
   const visibleColumns = Array.from({ length: Math.max(0, columnEnd - columnStart) }, (_, i) => columnStart + i);
   return <div className="virtual-table-container">
+    <TableControls filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
     {totalRows > 0 && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
       <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
       <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
@@ -89,7 +105,14 @@ export function VirtualTable({ columns, rows, translateHeaders=false, totalRows 
     <table role="grid" aria-label={label} aria-rowcount={totalRows + 1} aria-colcount={totalColumns + 1} aria-busy={loading} style={{ width: Math.max(INDEX, horizontal.extent), height: Math.max(HEADER, vertical.extent) }}>
       <thead role="rowgroup"><tr role="row" aria-rowindex={1}>
         <th role="columnheader" aria-colindex={1} className="virtual-index" style={{ width: INDEX }}>#</th>
-        {visibleColumns.map(index => <th key={index} role="columnheader" aria-colindex={index + 2} title={(translateHeaders?t(columns[index-columnOffset]):columns[index-columnOffset]) || tr`열 ${index + 1}`} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>{(translateHeaders?t(columns[index-columnOffset]):columns[index-columnOffset]) || tr`열 ${index + 1}`}</th>)}
+        {visibleColumns.map(index => {
+          const column = columns[index - columnOffset];
+          const name = (translateHeaders ? t(column) : column) || tr`열 ${index + 1}`;
+          const sorted = view.sort?.column === column ? view.sort.direction : null;
+          return <th key={index} role="columnheader" aria-colindex={index + 2} aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
+            <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
+          </th>;
+        })}
       </tr></thead>
       <tbody role="rowgroup">
         {visibleRows.map(index => {

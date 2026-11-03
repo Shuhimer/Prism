@@ -89,6 +89,11 @@ def test_external_widget_scope_filters_polling_and_revocation(cluster):
         assert table_result['columns'] == ['category', 'value']
         assert table_result['total_rows'] == 2 and len(table_result['rows']) == 2
         assert all(set(row) == {'category', 'value'} for row in table_result['rows'])
+        assert guest.post(table_path, json={'sort':{'column':'secret'}}).status_code == 422
+        assert guest.post(table_path, json={'table_filters':[{'column':'secret','operator':'contains','value':'s'}]}).status_code == 422
+        sorted_table = wait(guest, guest.post(table_path, json={'table_filters':[{'column':'value','operator':'gt','value':'15'}], 'sort':{'column':'value','direction':'desc'}, 'limit':1}), shared=True)['result']['value']
+        assert sorted_table['rows'] == [{'category':'B','value':40}]
+        assert sorted_table['total_rows'] == 3
         selected = guest.get(share_path + '/widgets/' + analysis_id + '/analysis')
         assert selected.status_code == 200, selected.text
         result = selected.json()['result']

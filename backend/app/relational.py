@@ -63,18 +63,20 @@ def create_pivot(identifier, spec: PivotSpec):
 def table_query(identifier, spec: TableQuery):
     columns=describe(identifier)
     selected,limit,window=engine.query_window(columns,spec)
-    clause=engine.where(spec.filters,columns)
+    from . import table_operations
+    clause=table_operations.sql_where(spec,columns)
     definition=storage.definition(identifier)
-    row_order='snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
+    row_order='user_sorted' if spec.sort else 'snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
     if not selected:
-        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':storage.get(identifier)['rows'] if not spec.filters else None}
+        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else None}
     with engine.session() as connection:
         # Physical file snapshots have a stable scan order with one reader.
         # Virtual relations need an explicit order over the complete source row,
         # not only the currently visible columns, to keep horizontal pages aligned.
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
         source=engine.source(identifier)
-        ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} ASC NULLS LAST' for c in columns)
-        total_rows=storage.get(identifier)['rows'] if not spec.filters else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
+        names,descending=table_operations.ordering(spec,columns)
+        ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
+        total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
         data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}')
     return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}

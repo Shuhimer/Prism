@@ -15,7 +15,7 @@ def capture(identifier, mode, settings, result):
     return {'schema_version': 1, 'mode': mode,
             'input_token': digest(pins), 'conditions_token': digest(settings),
             'computed_at': datetime.now(timezone.utc).isoformat(),
-            'source_as_of': None, 'filter_count': len(filters) + int(bool(settings.get('filter_column') and settings.get('filter_value'))),
+            'source_as_of': None, 'filter_count': len(filters) + len(settings.get('table_filters', [])) + int(bool(settings.get('filter_column') and settings.get('filter_value'))),
             'source_rows': result.get('source_rows', result.get('total_rows')),
             'used_rows': result.get('used_rows'), 'dropped_rows': result.get('dropped_rows'),
             'sampled': result.get('sampled'), 'evidence_status': 'recorded'}

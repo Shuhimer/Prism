@@ -48,6 +48,28 @@ with sync_playwright() as pw:
  calls=page.request.get(args.provider).json()['calls'];assert calls==before+1
  page.reload();expect(page.get_by_text('Saved synthetic explanation with recorded aggregate evidence.',exact=True)).to_be_visible()
  assert page.request.get(args.provider).json()['calls']==calls
+ # Table operations apply to the full server dataset and recover from zero rows.
+ table=page.locator('.dashboard-table-widget')
+ header_filter=table.get_by_role('button',name=L('Filter {0}').replace('{0}','group'),exact=True)
+ header_filter.click()
+ table_dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
+ expect(table_dialog.get_by_label(L('Filter column'),exact=True)).to_have_value('group')
+ expect(table_dialog.get_by_label(L('Filter value'),exact=True)).to_be_focused()
+ table_dialog.get_by_label(L('Filter condition'),exact=True).select_option('eq')
+ table_dialog.get_by_label(L('Filter value'),exact=True).fill('A')
+ table_dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
+ expect(table.get_by_role('grid')).to_have_attribute('aria-rowcount','601',timeout=15000)
+ table_dialog.get_by_label(L('Sort column'),exact=True).select_option('x')
+ table_dialog.get_by_label(L('Sort direction'),exact=True).select_option('desc')
+ expect(table.locator('tbody tr').first.locator('td').nth(1)).to_have_text('2,396',timeout=15000)
+ table_dialog.get_by_label(L('Filter value'),exact=True).fill('no matching group')
+ table_dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
+ expect(table.get_by_role('grid')).to_have_attribute('aria-rowcount','1',timeout=15000)
+ table_dialog.get_by_role('button',name=L('Reset table view'),exact=True).click()
+ expect(table.get_by_role('grid')).to_have_attribute('aria-rowcount','2401',timeout=15000)
+ page.keyboard.press('Escape')
+ expect(table_dialog).not_to_be_visible()
+ expect(header_filter).to_be_focused()
  # The current board must be selected in report scheduling; no mail is sent.
  page.get_by_role('button',name='Schedule this dashboard',exact=True).click()
  dialog=page.get_by_role('dialog')
@@ -88,4 +110,4 @@ with sync_playwright() as pw:
   page.screenshot(path=f'/tmp/prism-improvements-{theme}.png',full_page=True)
  assert not errors,errors
  browser.close()
- print('PASS: saved AI no-call reopen, current-board scheduling, keyboard destination focus, placement, width-fit responsive reports, populated light/dark reports')
+ print('PASS: saved AI no-call reopen, current-board scheduling, keyboard destination focus, placement, width-fit responsive reports, populated light/dark reports, whole-dataset table filtering/sorting')

@@ -7,18 +7,19 @@ import ReactMarkdown from 'react-markdown';
 import { api, number, post, waitJob } from './api';
 import { FeatureSelector } from './FeatureSelector';
 import { useDialogFocus } from './useDialogFocus';
+import { DetailSection } from './DetailSection';
 import { ResultBasisView } from './ResultBasis';
 import type { CrossFilter, Dataset, DatasetInfo, Widget, Job, ResultBasis } from './types';
 export type InsightReply = {basis?:ResultBasis; scope?:{filters:CrossFilter[];columns:string[];prompt:string}; usage?:Record<string,number>|null; text:string; metadata:{[key:string]:unknown};model:string;generated_at:string};
 export function AgentWidget({widget,filters,editable,edit,remove,onSaved}:{widget:Widget;filters:CrossFilter[];editable:boolean;edit:()=>void;remove:()=>void;onSaved?:(id:string)=>void}) {
  const dataVersion=useDatasetVersion(widget.datasetId);
- const [reply,setReply]=useState<InsightReply|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [reply,setReply]=useState<InsightReply|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
  const key=JSON.stringify([widget.id,widget.datasetId,widget.agentColumns,widget.agentPrompt,filters,dataVersion]);
  const current=useRef(key);current.current=key;
  const pending=useRef<AbortController|null>(null);
- useEffect(()=>{pending.current?.abort();const c=new AbortController();setReply(null);setError('');setBusy(false);
+ useEffect(()=>{pending.current?.abort();const c=new AbortController();setReply(null);setError('');setBusy(false);setLoadingSaved(!!(widget.insightRunId||widget.insightSaved));
    if(widget.insightRunId||widget.insightSaved){const url=widget.sharedBoardId?`/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/saved-insight`:`/agent-insights/${widget.insightRunId}`;
-     api<InsightReply>(url,{signal:c.signal}).then(setReply).catch(e=>{if(!c.signal.aborted)setError(e.message);});}
+     api<InsightReply>(url,{signal:c.signal}).then(setReply).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoadingSaved(false);});}
    return()=>{c.abort();pending.current?.abort();};
  },[widget.id,widget.insightRunId,widget.insightSaved,widget.sharedBoardId]);
  async function generate(){
@@ -31,10 +32,10 @@ export function AgentWidget({widget,filters,editable,edit,remove,onSaved}:{widge
  }
  const changed=reply?.scope && JSON.stringify([reply.scope.columns,reply.scope.prompt,reply.scope.filters])!==JSON.stringify([widget.agentColumns,widget.agentPrompt,filters]);
  return <section className="panel dashboard-widget agent-widget"><div className="widget-heading"><div><span className="tiny-label"><Sparkles size={12}/>{t("AI 인사이트")}</span><h3>{widget.config.title}</h3></div>{editable&&<div className="widget-tools"><button className="icon-button" onClick={edit} aria-label={t("AI 인사이트 편집")}><Pencil size={14}/></button><button className="icon-button danger" onClick={remove} aria-label={t("AI 인사이트 삭제")}><Trash2 size={14}/></button></div>}</div>
- <div className="agent-insight-body">{reply?<><ResultBasisView basis={reply.basis}/><ReactMarkdown skipHtml components={{img:()=>null}}>{reply.text}</ReactMarkdown><details><summary>{t("통계 근거 확인")}</summary><pre>{JSON.stringify(reply.metadata,null,2)}</pre><p>{reply.usage?JSON.stringify(reply.usage):t("Provider usage not reported")}</p></details><p className="small-note">{formatDate(reply.generated_at)} · {reply.model}</p></>:<p>{t("No saved explanation. Generate one for the current conditions.")}</p>}
- {changed&&<p role="status">{t("Saved explanation uses different conditions. Regenerate to use the current filters.")}</p>}
- {editable&&!widget.sharedBoardId&&<button className="button" disabled={busy} onClick={()=>void generate()}>{busy?t("Generating…"):reply?t("Regenerate and save"):t("Generate and save")}</button>}
- {error&&<p role="alert">{error}</p>}</div><div className="chart-caption">{t("Saved explanations do not regenerate when reopened or when filters change.")}</div></section>;
+ <div className="agent-insight-body">{reply?<><ResultBasisView basis={reply.basis}/><ReactMarkdown skipHtml components={{img:()=>null}}>{reply.text}</ReactMarkdown><DetailSection title={t("통계 근거 확인")}><pre>{JSON.stringify(reply.metadata,null,2)}</pre><p>{reply.usage?JSON.stringify(reply.usage):t("Provider usage not reported")}</p></DetailSection><p className="small-note">{formatDate(reply.generated_at)} · {reply.model}</p></>:<p role="status">{loadingSaved?t("Loading saved explanation…"):t("No saved explanation. Generate one for the current conditions.")}</p>}
+ {changed&&<p className="context-status warning" role="status">{t("Saved explanation uses different conditions. Regenerate to use the current filters.")}</p>}
+ {editable&&!widget.sharedBoardId&&<button className="button" disabled={busy||loadingSaved} onClick={()=>void generate()}>{busy?t("Generating…"):reply?t("Regenerate and save"):t("Generate and save")}</button>}
+ {error&&<p className="context-status error" role="alert">{error}</p>}</div><div className="chart-caption">{t("Saved explanations do not regenerate when reopened or when filters change.")}</div></section>;
 }
 export function AgentDialog({ datasets, widget, close, save }: { datasets: DatasetInfo[]; widget?: Widget; close: () => void; save: (datasetId:string,title:string,columns:string[],prompt:string) => void }) {
   const focus = useDialogFocus(close), [datasetId,setDatasetId] = useState(widget?.datasetId || datasets[0]?.id || ''), [dataset,setDataset] = useState<Dataset|null>(null), [title,setTitle] = useState(widget?.config.title || t("AI 인사이트")), [columns,setColumns] = useState<string[]>(widget?.agentColumns || []), [prompt,setPrompt] = useState(widget?.agentPrompt || t("선택한 컬럼의 주요 패턴과 주의할 점을 근거 통계와 함께 설명해 주세요.")), [error,setError] = useState('');
