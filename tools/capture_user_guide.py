@@ -1,7 +1,7 @@
 """Capture the real Korean UI using synthetic data in a disposable local catalog.
 Run after npm run build --prefix frontend. No external model or mail is used.
 """
-import csv, io, json, os, shutil, subprocess, sys, tempfile, time
+import base64, csv, io, json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright, expect
@@ -58,7 +58,7 @@ def run():
 
 def capture(dataset):
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True)
+        browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--disable-gpu'])
         try:
             page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1080},device_scale_factor=1)
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
@@ -108,7 +108,36 @@ def capture(dataset):
             page.get_by_role('button',name='전체 보기',exact=True).click()
             page.wait_for_timeout(800)
             expect(page.locator('.react-flow__node')).to_have_count(3)
-            page.locator('.dag-panel').screenshot(path=str(OUT/'06-graph.png'))
+            # Capture the viewport, avoiding element-capture scroll/compositor races in React Flow.
+            page.locator('.dag-panel').evaluate('(e)=>e.scrollIntoView({block:"center"})')
+            page.get_by_role('button',name='전체 보기',exact=True).click()
+            page.wait_for_timeout(1000)
+            for node in page.locator('.react-flow__node').all():
+                expect(node).to_be_in_viewport()
+            # DOM visibility alone does not prove that transformed layers reached the PNG.
+            boxes=page.locator('.react-flow__node').evaluate_all('(nodes)=>nodes.map(n=>n.getBoundingClientRect().toJSON())')
+            for attempt in range(4):
+                png=page.screenshot(full_page=False)
+                painted=page.evaluate('''async ({image,boxes})=>{
+                    const img=new Image();img.src=image;await img.decode();
+                    const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+                    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+                    return boxes.every(b=>{
+                        const pixels=ctx.getImageData(Math.floor(b.x),Math.floor(b.y),Math.ceil(b.width),Math.ceil(b.height)).data;
+                        let colored=0;
+                        for(let i=0;i<pixels.length;i+=4){
+                            const r=pixels[i],g=pixels[i+1],blue=pixels[i+2];
+                            if(Math.max(r,g,blue)-Math.min(r,g,blue)>60 && r<120 && (g>70 || blue>100))colored++;
+                        }
+                        return colored>30;
+                    });
+                }''',{'image':'data:image/png;base64,'+base64.b64encode(png).decode(),'boxes':boxes})
+                if painted:
+                    (OUT/'06-graph.png').write_bytes(png)
+                    break
+                page.wait_for_timeout(350)
+            else:
+                raise AssertionError('Workflow nodes are absent from screenshot; refusing to replace guide image')
             page.locator('.dag-inspector').screenshot(path=str(OUT/'06-settings.png'))
             print('Captured preparation graph and settings',flush=True)
             page.get_by_role('button',name='설정 열기',exact=True).click()
