@@ -15,6 +15,11 @@
   --accent-hover: #064d94;
   --on-accent: #ffffff;
   --accent-subtle: #e4eef9;
+  --button-surface: #f3f3f3;
+  --button-hover: #e6e6e6;
+  --button-primary: #075fb8;
+  --button-primary-hover: #064d94;
+  --button-primary-text: #ffffff;
   --danger: #a91c38;
   --danger-subtle: #fce8ed;
   --success: #126344;
@@ -39,6 +44,11 @@
   --accent-hover: #b2dcff;
   --on-accent: #101820;
   --accent-subtle: #203247;
+  --button-surface: #2d2d2d;
+  --button-hover: #393939;
+  --button-primary: #1267b1;
+  --button-primary-hover: #1976c5;
+  --button-primary-text: #ffffff;
   --danger: #ffb1b1;
   --danger-subtle: #482626;
   --success: #a0d9b1;

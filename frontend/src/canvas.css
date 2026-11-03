@@ -40,3 +40,13 @@
 .presenting .dashboard-widget .widget-selector{margin:0 16px 8px;font-size:12px}.presenting .dashboard-widget .widget-selector>span{font-size:11px}.presenting .dashboard-widget .widget-selector select{font-size:12px;padding:4px 6px}
 
 .canvas-item,.canvas-item-bar{border-color:var(--divider)}
+
+/* Keep object names readable: actions occupy their own row. */
+.shelf-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.shelf-card{display:grid;grid-template-columns:60px minmax(0,1fr);gap:8px 10px;padding:10px}
+.shelf-card-info strong{font-size:12px;line-height:1.5}
+.shelf-card-info span{font-size:11px}
+.shelf-card-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:6px;border-top:1px solid var(--divider);padding-top:6px}
+.shelf-card-actions .shelf-grip{margin-right:auto}
+.shelf-card-actions .text-button{font-size:11px;min-height:28px}
+.shelf-card-actions .icon-button{min-width:28px;min-height:28px}
