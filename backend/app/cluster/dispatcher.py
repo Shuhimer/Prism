@@ -3,6 +3,7 @@ import logging
 import os
 import signal
 import threading
+import time
 from . import db,repository,scheduling
 from .queue import app
 
@@ -25,10 +26,14 @@ def dispatch_once():
 def main():
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
+    next_retention=0.0
     while not stop.is_set():
         try:
             from .. import managed_sources
             repository.recover_expired();managed_sources.tick();dispatch_once()
+            if time.monotonic()>=next_retention:
+                from .. import activity,report_delivery
+                activity.tick();report_delivery.tick();next_retention=time.monotonic()+60
         except Exception: logging.getLogger(__name__).exception('Dispatcher iteration failed')
         stop.wait(1)
 

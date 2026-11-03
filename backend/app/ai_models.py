@@ -65,6 +65,8 @@ class ModelSettings(BaseModel):
 def is_admin():
     if not enabled():
         return True
+    from . import accounts
+    if accounts.is_admin():return True
     try:
         subjects = json.loads(os.environ.get('PRISM_AI_ADMIN_SUBJECTS', '[]'))
         return isinstance(subjects, list) and identity().subject in subjects
@@ -76,7 +78,7 @@ def _fernet():
     try:
         return Fernet(os.environ['PRISM_AI_ENCRYPTION_KEY'].encode())
     except (KeyError, ValueError):
-        raise HTTPException(503, 'Configure PRISM_AI_ENCRYPTION_KEY before storing provider credentials.') from None
+        raise HTTPException(503, 'AI 인증정보를 저장하려면 관리자가 서버 암호화 키를 설정해야 합니다.') from None
 
 
 def _encrypt(secret):
@@ -89,7 +91,7 @@ def _decrypt(ciphertext):
     try:
         return _fernet().decrypt(ciphertext.encode()).decode()
     except InvalidToken:
-        raise HTTPException(503, 'Provider credentials cannot be decrypted with the configured key.') from None
+        raise HTTPException(503, '설정된 암호화 키로 AI 인증정보를 읽지 못했습니다. 관리자에게 문의하세요.') from None
 
 
 def _rows():
@@ -109,7 +111,7 @@ def _rows():
 def _row(identifier):
     row = next((row for row in _rows() if row['id'] == identifier), None)
     if row is None:
-        raise HTTPException(404, 'AI model configuration not found.')
+        raise HTTPException(404, 'AI 모델 설정을 찾을 수 없습니다.')
     return row
 
 
@@ -162,7 +164,7 @@ def validate_url(url):
             raise ValueError()
         return host, port, addresses
     except (ValueError, OSError, FutureTimeout):
-        raise HTTPException(422, 'Provider URL must use HTTPS and resolve to an allowed public destination.') from None
+        raise HTTPException(422, 'AI API 주소는 HTTPS와 허용된 공개 목적지를 사용해야 합니다.') from None
 
 
 class _PinnedHTTPSConnection(__import__('urllib3').connection.HTTPSConnection):
@@ -194,7 +196,7 @@ def provider_post(config, payload, deadline=None):
         session.mount('https://', _SafeAdapter(max_retries=0))
         with session.post(url, json=payload, headers={'Authorization': 'Bearer ' + config.get('api_key', '')}, timeout=Timeout(total=remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
             if 300 <= response.status_code < 400:
-                raise HTTPException(422, 'Provider redirects are disabled.')
+                raise HTTPException(422, 'AI API의 다른 주소로 이동하는 응답은 허용하지 않습니다.')
             body = bytearray()
             response.raw.decode_content = True
             while True:
@@ -257,7 +259,7 @@ def probe(config):
 
 def _editable(row):
     if row['scope'] == 'workspace' and not is_admin():
-        raise HTTPException(403, 'Workspace model changes require an administrator.')
+        raise HTTPException(403, '공용 AI 모델을 변경하려면 관리자 권한이 필요합니다.')
 
 
 @router.get('')
@@ -269,7 +271,7 @@ def _save(settings, old=None):
     if old:
         _editable(old)
     if settings.scope == 'workspace' and not is_admin():
-        raise HTTPException(403, 'Workspace model changes require an administrator.')
+        raise HTTPException(403, '공용 AI 모델을 변경하려면 관리자 권한이 필요합니다.')
     validate_url(settings.base_url)
     data = settings.model_dump(exclude={'api_key', 'scope'})
     credential = old['credential'] if old and settings.api_key is None else _encrypt(settings.api_key or '')
@@ -327,7 +329,7 @@ def resolve_model(model_id=None, has_images=False, task='general', message='', a
     if model_id:
         rows = [row for row in rows if row['id'] == model_id]
         if not rows:
-            raise HTTPException(404, 'AI model configuration not found.')
+            raise HTTPException(404, 'AI 모델 설정을 찾을 수 없습니다.')
     elif not rows:
         return None
     candidates = []
@@ -338,7 +340,7 @@ def resolve_model(model_id=None, has_images=False, task='general', message='', a
             continue
         candidates.append((row, public))
     if not candidates:
-        raise HTTPException(422, 'No verified vision model is available for these images.' if has_images else 'No model configuration is available.')
+        raise HTTPException(422, '이미지 지원이 확인된 AI 모델이 없습니다.' if has_images else '사용 가능한 AI 모델 설정이 없습니다.')
     candidates.sort(key=lambda pair: (-int(tag in pair[1].get('tags', [])), -pair[1].get('priority', 0), -int(pair[0]['scope'] == 'personal'), pair[0]['id']))
     row, public = candidates[0]
     validate_url(public['base_url'])

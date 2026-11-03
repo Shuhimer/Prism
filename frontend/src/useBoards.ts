@@ -34,8 +34,8 @@ export function useBoards() {
     try {
       const capability = await api<{ mode: string }>('/capabilities');
       let initial: Board[];
-      if (capability.mode === 'cluster') {
-        const [owned, incoming] = await Promise.all([api<Board[]>('/dashboards'), api<Board[]>('/shared-dashboards')]);
+      if (capability.mode === 'cluster' || capability.mode === 'local') {
+        const [owned, incoming] = await Promise.all([api<Board[]>('/dashboards'), capability.mode === 'cluster' ? api<Board[]>('/shared-dashboards') : Promise.resolve([] as Board[])]);
         const remote = [...owned, ...incoming.map(b => ({ ...b, widgets: b.widgets.map(w => ({ ...w, sharedBoardId: b.id })) }))];
         // A conflict refresh must never silently replace unsaved work. Fork each
         // dirty draft before adopting server revisions; the copies save as new boards.
@@ -48,6 +48,9 @@ export function useBoards() {
           saved.current.set(b.id, content(b));
         }
         initial = [...remote, ...drafts];
+        if (!initial.length && capability.mode==='local' && localStorage.getItem('prism.boards.imported.v1')!=='true') {
+          try { const legacy=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(legacy)&&legacy.every(b=>typeof b.id==='string'&&typeof b.name==='string'&&Array.isArray(b.widgets)))initial=legacy.map(b=>({...b,revision:undefined})); } catch { /* Use an empty board if browser data is invalid. */ }
+        }
         if (!initial.length) initial = blank();
         setSyncError(drafts.length ? `저장되지 않은 변경 ${drafts.length}개를 별도 복구 초안으로 보존했습니다.` : '');
       } else {
@@ -58,7 +61,7 @@ export function useBoards() {
       if (alive.current) {
         failures.current = 0; paused.current = false;
         latest.current = initial; setBoards(initial); setMode(capability.mode);
-        setSyncState(capability.mode === 'cluster' ? '서버 버전 불러옴' : '로컬 저장');
+        setSyncState(capability.mode === 'cluster' ? '서버 버전 불러옴' : '로컬 서버 저장');
       }
     } catch (error) {
       if (alive.current) { setSyncError(`${message(error)} 다시 연결을 눌러 주세요. 현재 초안은 유지됩니다.`); setSyncState('저장소 연결 실패'); }
@@ -76,14 +79,10 @@ export function useBoards() {
     failures.current = 0; paused.current = false;
     setSyncError(''); setSyncState('저장 재시도'); setRetryVersion(n => n + 1);
   }
-  async function reloadBoards() { await load(mode === 'cluster'); }
+  async function reloadBoards() { await load(true); }
 
   useEffect(() => {
     if (mode === 'loading') return;
-    if (mode === 'local') {
-      try { localStorage.setItem(key, JSON.stringify(boards)); } catch { setSyncError('브라우저에 저장하지 못했습니다. 대시보드를 JSON으로 내보내 주세요.'); }
-      return;
-    }
     if (paused.current) return;
     const delay = failures.current ? Math.min(8000, 1000 * 2 ** (failures.current - 1)) : 400;
     const timer = setTimeout(async () => {
@@ -107,6 +106,7 @@ export function useBoards() {
           });
           failures.current = 0;
         }
+        if(mode==='local')try{localStorage.setItem('prism.boards.imported.v1','true');}catch{/* Durable server save succeeded. */}
         setSyncState('서버 저장 완료'); setSyncError('');
       } catch (error) {
         if (!alive.current) return;

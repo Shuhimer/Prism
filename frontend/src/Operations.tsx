@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
-import { api, number } from './api';
-type Status = { jobs: Record<string, number>; oldest_queued_seconds: number; pending_outbox: number; expired_leases: number; alerts: { metric: string; value: number; threshold: number }[] };
-export function Operations() {
-  const [status, setStatus] = useState<Status | null>(null);
-  const [error, setError] = useState('');
-  const [version, setVersion] = useState(0);
-  useEffect(() => { const c = new AbortController(); api<Status>('/operations', { signal: c.signal }).then(setStatus).catch(e => { if (!c.signal.aborted) setError(e.message); }); return () => c.abort(); }, [version]);
-  return <section className="panel" style={{ padding: 20, gridColumn: '1 / -1' }} aria-label="워크스페이스 실행 상태"><div className="section-heading"><h2>워크스페이스 실행 상태</h2><button className="text-button" onClick={() => setVersion(v => v + 1)}>상태 새로고침</button></div>{error && <p role="alert">{error}</p>}{status && <><p>대기 {number(status.jobs.queued || 0)} · 실행 {number(status.jobs.running || 0)} · 최근 대기 최대 {number(status.oldest_queued_seconds)}초 · 전달 대기 {number(status.pending_outbox)}</p>{status.alerts.map(a => <p role="alert" key={a.metric}>{a.metric}: {number(a.value)} (경보 기준 {number(a.threshold)})</p>)}{!status.alerts.length && <p className="small-note">설정된 경보 기준을 초과한 항목이 없습니다.</p>}</>}</section>;
+import { useEffect,useState } from 'react';
+import { api,number } from './api';
+type Status={jobs:Record<string,number>;oldest_queued_seconds:number;pending_outbox:number;expired_leases:number;alerts:{metric:string;value:number;threshold:number}[]};
+const metricLabels:Record<string,string>={oldest_queued_seconds:'가장 오래 대기한 시간(초)',oldest_outbox_seconds:'작업 전달 대기 시간(초)',expired_leases:'응답이 만료된 작업',failed_last_hour:'최근 1시간 실패 작업',disk_used_ratio:'디스크 사용률'};
+export function Operations(){
+ const [status,setStatus]=useState<Status|null>(null),[error,setError]=useState(''),[version,setVersion]=useState(0),[loading,setLoading]=useState(true);
+ useEffect(()=>{const c=new AbortController();setError('');setLoading(true);api<Status>('/operations',{signal:c.signal}).then(setStatus).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[version]);
+ return <section aria-label="워크스페이스 실행 상태"><div className="section-heading"><h3>운영 상태</h3><button className="button" disabled={loading} onClick={()=>setVersion(v=>v+1)}>상태 새로고침</button></div><p className="small-note">현재 워크스페이스의 작업 처리 상태입니다.</p>{loading&&<p role="status">상태를 확인하는 중…</p>}{error&&<p className="error-banner" role="alert">{error}</p>}{status&&<><div className="operations-summary">{[['대기 중',status.jobs.queued||0],['실행 중',status.jobs.running||0],['실패',status.jobs.failed||0],['최장 대기(초)',status.oldest_queued_seconds]].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{number(Number(value))}</strong></div>)}</div><p className="small-note">전달 대기 {number(status.pending_outbox)}건 · 응답 만료 {number(status.expired_leases)}건</p>{status.alerts.map(a=><p className="settings-note" role="alert" key={a.metric}>{metricLabels[a.metric]||'운영 지표'}: {number(a.value)} · 알림 기준 {number(a.threshold)}</p>)}{!status.alerts.length&&<p className="settings-success">알림 기준을 초과한 항목이 없습니다.</p>}</>}</section>;
 }

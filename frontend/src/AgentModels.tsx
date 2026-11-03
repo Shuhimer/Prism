@@ -1,3 +1,4 @@
+import { formatDate } from './preferences';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from './api';
@@ -22,7 +23,7 @@ const visionNames: Record<Vision, string> = { supported: '이미지 지원 확�
 function checkedAt(value?: string | null) {
   if (!value) return '아직 확인하지 않음';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '확인 시각 없음' : date.toLocaleString('ko-KR');
+  return Number.isNaN(date.getTime()) ? '확인 시각 없음' : formatDate(value);
 }
 
 /** Credentials stay in the current form and are never returned by the registry. */

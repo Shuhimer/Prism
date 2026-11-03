@@ -202,3 +202,41 @@ def test_candidate_hidden_before_adapter_returns(source,monkeypatch):
     assert refresh(identifier)['status']=='succeeded'
     assert observed==[]
     assert [item['id'] for item in storage.list_datasets()]==[identifier]
+
+
+def test_managed_source_history_restore_and_recoverable_delete(source):
+    from app import accounts,assets
+    accounts.me()
+    state=create();identifier=state['id']
+    assert refresh(identifier)['status']=='succeeded'
+    first=m.detail(identifier)['current_version_id']
+    with sqlite3.connect(source) as conn:conn.execute('UPDATE facts SET value=99 WHERE id=1')
+    assert refresh(identifier)['status']=='succeeded'
+    history=assets.history('managed_source',identifier)
+    assert len(history)==1
+    assets.restore_version('managed_source',identifier,history[0]['id'],assets.Revision())
+    assert m.detail(identifier)['current_version_id']==first
+    assets.delete('managed_source',identifier,assets.Revision())
+    assert storage.list_datasets()==[]
+    with pytest.raises(HTTPException):storage.get(identifier)
+    with pytest.raises(HTTPException):storage.get(first)
+    assets.restore_deleted('managed_source',identifier)
+    assert storage.get(identifier)['version_id']==first
+
+
+def test_old_managed_versions_prune_after_grace_but_keep_current_and_history(source):
+    from datetime import timedelta
+    from app import accounts,assets,activity
+    accounts.me();assets.update_policy(assets.Policy(history_count=1,trash_days=1,revision=1))
+    state=create();identifier=state['id'];versions=[]
+    for value in range(3):
+        with sqlite3.connect(source) as conn:conn.execute('UPDATE facts SET value=? WHERE id=1',(10+value,))
+        assert refresh(identifier)['status']=='succeeded'
+        versions.append(m.detail(identifier)['current_version_id'])
+    with accounts.connection(write=True) as conn:
+        assets.execute(conn,'UPDATE datasets SET created_at=?',((activity.now()-timedelta(days=2)).isoformat(),))
+    assets.collect()
+    with storage.connect() as conn:
+        remaining={r[0] for r in conn.execute('SELECT id FROM datasets')}
+    assert versions[0] not in remaining and set(versions[1:])<=remaining
+    assert storage.get(identifier)['version_id']==versions[-1]

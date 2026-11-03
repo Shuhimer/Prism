@@ -65,7 +65,10 @@ def connection(conn=None, readonly=False):
             catalog=str(storage.catalog_path().resolve())
             with _schema_lock:
                 if catalog not in _schemas:
-                    local_migrate(handle);_schemas.add(catalog)
+                    local_migrate(handle)
+                    from . import assets
+                    handle.executescript(assets.SCHEMA)
+                    _schemas.add(catalog)
             if not readonly: handle.execute('BEGIN IMMEDIATE')
             yield handle
 
@@ -105,7 +108,8 @@ def authorize(state, manage=False):
     if manage:
         try: admins = json.loads(os.environ.get('PRISM_MANAGED_SOURCE_ADMINS', '[]'))
         except ValueError: admins = []
-        if identity().subject != state['owner'] and identity().subject not in admins:
+        from . import accounts
+        if identity().subject != state['owner'] and identity().subject not in admins and not accounts.bootstrap():
             raise HTTPException(403, '소유자 또는 관리자가 필요한 작업입니다.')
     return entry
 
@@ -159,7 +163,10 @@ def listing():
     result=[]
     for row in rows:
         state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
-        try: authorize(state)
+        try:
+            from . import assets
+            assets.visible('managed_source',state['id'])
+            authorize(state)
         except HTTPException: continue
         result.append(summary(state))
     return result
@@ -201,6 +208,8 @@ def refresh(identifier: str):
 
 
 def submit_refresh(identifier, due_only=False):
+    from . import assets
+    assets.visible('managed_source',identifier)
     with connection() as conn:
         if enabled(): conn.execute('SELECT pg_advisory_xact_lock(74213178)')
         state=read(conn,identifier);authorize(state,True)
@@ -275,9 +284,11 @@ def finalize(conn, payload, job_id, result=None, error=None):
     if error is None and result is not None:
         if state['current_version_id']!=payload['expected_version']: raise HTTPException(409,'기준 버전이 변경되었습니다.')
         authorize(state,True)
+        from . import assets
+        if state['current_version_id']:assets.snapshot(conn,'managed_source',state['id'],{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at']})
         state['current_version_id']=result['version_id'];state['last_success_at']=now()
         version={k:result[k] for k in ('version_id','rows','columns','schema_signature')};version['created_at']=now()
-        state['versions']=([version]+state['versions'])[:100]
+        state['versions']=([version]+state['versions'])[:assets.policy(conn)['history_count']+1]
         execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,result['version_id'],state['id']))
         state['status']='succeeded';state['last_error']=None
         event='refresh_published'
@@ -294,6 +305,8 @@ def finalize(conn, payload, job_id, result=None, error=None):
 
 
 def resolve(identifier):
+    from . import assets
+    assets.visible('managed_source',identifier)
     """Resolve/authorize logical IDs and authorize historical physical versions."""
     with connection(readonly=True) as conn:
         if enabled() and conn.execute("SELECT to_regclass('prism_managed_sources') AS name").fetchone()['name'] is None:
@@ -308,6 +321,7 @@ def resolve(identifier):
         row=execute(conn,'SELECT workspace,source_id FROM prism_managed_versions WHERE version_id=?',(identifier,)).fetchone()
         if row:
             if row['workspace']!=identity().workspace: raise HTTPException(404,'데이터셋이 없습니다.')
+            assets.visible('managed_source',row['source_id'])
             authorize(read(conn,row['source_id'],lock=False))
     return identifier,None
 
@@ -318,6 +332,9 @@ def tick():
         rows=execute(conn,'SELECT workspace,state FROM prism_managed_sources').fetchall()
     for row in rows:
         state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
+        from . import assets,accounts
+        with scope(state['owner'],row['workspace']),accounts.connection() as conn:
+            if assets.hidden(conn,'managed_source',state['id']):continue
         if not state['next_due_at'] or state['next_due_at']>now() or state['active_job']: continue
         with scope(state['owner'],row['workspace']):
             try: submit_refresh(state['id'],due_only=True)
@@ -342,9 +359,15 @@ def recover_local():
 
 
 def local_scheduler(stop, path):
+    import time
+    next_retention=0.0
     while not stop.wait(1):
         try:
-            with storage.use_catalog(path): tick()
+            with storage.use_catalog(path):
+                tick()
+                if time.monotonic()>=next_retention:
+                    from . import activity,report_delivery
+                    activity.tick();report_delivery.tick();next_retention=time.monotonic()+60
         except Exception: pass  # No source secrets or driver errors in logs.
 
 

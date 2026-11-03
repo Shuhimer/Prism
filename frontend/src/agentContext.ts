@@ -24,7 +24,7 @@ export function assertProposalCurrent(proposal:AgentProposal, current:{board:Boa
   }
 }
 export function patchBoardWidgets(board:Board, updates:NonNullable<AgentProposal['widget_updates']>) {
-  if(updates.some(p => !board.widgets.some(w => w.id === p.widget_id))) throw new Error('수정 대상 객체가 변경되었습니다.');
+  if(updates.some(p => !board.widgets.some(w => w.id === p.widget_id))) throw new Error('수정 대상 위젯가 변경되었습니다.');
   return board.widgets.map(widget => {const patch=updates.find(p => p.widget_id === widget.id);return patch ? {...widget,...(patch.config ? {config:{...patch.config}} : {}),...(patch.layout ? {layout:{...patch.layout}} : {}),...(patch.placed != null ? {placed:patch.placed} : {})} : widget;});
 }
 export const boardFingerprint = (board: {id:string;name:string;widgets:unknown[]}) => JSON.stringify({id:board.id,name:board.name,widgets:board.widgets});

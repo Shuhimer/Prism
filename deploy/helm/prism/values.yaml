@@ -11,6 +11,7 @@ pythonPreparation:
   maxOutputBytes: '1073741824'
   runtimeClassName: '' # A sandbox runtime such as gVisor is recommended for untrusted tenants.
 runtime:
+  workspaceAdmins: {} # Map workspace IDs to initial administrator subject IDs.
   existingSecret: prism-runtime
   aiBaseUrl: '' # OpenAI-compatible API root, e.g. https://provider.example/v1
   aiModel: ''
@@ -94,3 +95,9 @@ ingress:
   host: prism.example.com
   annotations: {}
   tls: []
+maintenance:
+  enabled: true
+  schedule: '0 3 * * *'
+  objectGraceHours: 24
+  batchLimit: 100
+  outboxDays: 7

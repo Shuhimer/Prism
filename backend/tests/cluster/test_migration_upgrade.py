@@ -31,7 +31,7 @@ def test_v1_upgrade_is_repeatable_and_preserves_boards(cluster, monkeypatch):
             assert conn.execute("SELECT owner_subject,visibility FROM prism_board_access WHERE board_id='board'").fetchone() == {'owner_subject':'owner','visibility':'workspace'}
             assert {row['name'] for row in conn.execute('SELECT name FROM prism_migrations')} == {
                 'sharing-v2', 'query-cache-v1', 'scheduling-v1', 'uploads-v1',
-                'managed-sources-v1', 'models-v1', 'ai-models-v1',
+                'managed-sources-v1', 'models-v1', 'ai-models-v1', 'accounts-v1','activity-v1','assets-v1','report-delivery-v1',
             }
             conn.execute("INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,status) VALUES ('cancel','legacy','owner','demo','{}','x','cancelled')")
     finally:

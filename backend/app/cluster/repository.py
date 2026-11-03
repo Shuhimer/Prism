@@ -10,7 +10,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'agent_chat','agent_metadata','agent_insight','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
+KINDS={'report_delivery','agent_chat','agent_metadata','agent_insight','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
 
 
 class LostLease(Exception): pass
@@ -121,7 +121,9 @@ def heartbeat(identifier,fence):
         return row is not None
 
 
-def guard(conn):
+def guard(conn,check_account=True):
+    from .. import accounts
+    if check_account:accounts.assert_active(conn)
     current=attempt()
     if not current: raise LostLease('Dataset writes require a leased worker job')
     row=conn.execute("SELECT id FROM prism_jobs WHERE id=%s AND workspace=%s AND attempt=%s AND status='running' AND lease_until>now() FOR UPDATE",(current.job_id,identity().workspace,current.fence)).fetchone()
@@ -133,7 +135,7 @@ def finish(identifier,fence,result=None,error=None,retry=False):
     if not current or (current.job_id,current.fence)!=(identifier,fence): raise LostLease("Mismatched job attempt")
     if result is not None and len(json.dumps(result,allow_nan=False).encode())>8*1024*1024: raise HTTPException(413,'작업 결과가 너무 큽니다. 파일 내보내기를 사용해 주세요.')
     with db.connection() as conn:
-        guard(conn)
+        guard(conn,check_account=error is None)
         row=conn.execute('SELECT attempt,max_attempts,kind,payload FROM prism_jobs WHERE id=%s',(identifier,)).fetchone()
         if row['kind']=='managed_refresh':
             from .. import managed_sources
@@ -150,6 +152,8 @@ def finish(identifier,fence,result=None,error=None,retry=False):
                 conn.execute('UPDATE prism_datasets SET published=TRUE WHERE workspace=%s AND origin_job=%s AND fence=%s AND profile IS NOT NULL',(identity().workspace,identifier,fence))
             conn.execute('UPDATE prism_jobs SET status=%s,result=%s,error=%s,lease_until=NULL,updated_at=now() WHERE id=%s',('failed' if error else 'succeeded',Jsonb(result) if result is not None else None,error,identifier))
             cache.complete(conn,identifier,result,failed=error is not None)
+            from .. import activity
+            activity.record("job",row["kind"],"failed" if error else "succeeded",conn=conn)
 
 
 def recover_expired():
@@ -173,7 +177,8 @@ def recover_expired():
 
 
 def dataset_row(identifier):
-    from .. import storage
+    from .. import storage,assets
+    assets.visible('dataset',identifier)
     identifier=storage.resolve_identifier(identifier)
     current=attempt()
     with db.connection() as conn:
@@ -214,12 +219,17 @@ def dashboards():
 
 
 def save_dashboard(identifier,name,widgets,revision=None):
-    # References are validated under the caller's workspace, including on another API pod.
-    for widget in widgets:
-        if widget.get('kind', 'chart') in {'chart', 'analysis', 'table', 'agent'}: dataset_row(widget['datasetId'])
     from . import sharing
+    from .. import assets
     with db.connection() as conn:
-        if revision is not None: sharing.require(conn,identifier,'edit',lock=True)
+        assets.lock(conn)
+        if assets.hidden(conn,'dashboard',identifier):raise HTTPException(410,'휴지통에 있는 대시보드입니다.')
+        for widget in widgets:
+            if widget.get('kind', 'chart') in {'chart', 'analysis', 'table', 'agent'}: dataset_row(widget['datasetId'])
+        if revision is not None:
+            previous=sharing.require(conn,identifier,'edit',lock=True)
+            if previous['revision']!=revision:raise HTTPException(409,'대시보드가 변경되었습니다. 새로고침하세요.')
+            assets.snapshot(conn,'dashboard',identifier,previous)
         if revision is None:
             row=conn.execute('INSERT INTO prism_dashboards(workspace,id,name,widgets,actor) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id,name,widgets,revision',(identity().workspace,identifier,name,Jsonb(widgets),identity().subject)).fetchone()
         else:

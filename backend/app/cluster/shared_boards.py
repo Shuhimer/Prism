@@ -23,7 +23,8 @@ def access(conn, grant_id, lock=False):
     row = conn.execute('''SELECT g.id AS grant_id,g.workspace,g.board_id,b.name,b.widgets,b.revision,a.owner_subject
         FROM prism_board_guests g JOIN prism_dashboards b ON b.workspace=g.workspace AND b.id=g.board_id
         JOIN prism_board_access a ON a.workspace=b.workspace AND a.board_id=b.id
-        WHERE g.id=%s AND g.recipient_workspace=%s AND g.recipient_subject=%s''' + (' FOR SHARE OF b,g' if lock else ''),
+        WHERE g.id=%s AND g.recipient_workspace=%s AND g.recipient_subject=%s
+        AND NOT EXISTS (SELECT 1 FROM prism_asset_trash t WHERE t.workspace=b.workspace AND t.kind='dashboard' AND t.asset_id=b.id)''' + (' FOR SHARE OF b,g' if lock else ''),
         (grant_id, who.workspace, who.subject)).fetchone()
     if not row:
         raise HTTPException(404, '공유 대시보드가 없거나 초대가 회수되었습니다.')

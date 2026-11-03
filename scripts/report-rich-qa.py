@@ -41,14 +41,21 @@ note('insights','## 검토 포인트 · 데모\n- 4분기는 성수기 계수를
 board = dict(id='rich-demo',name='2026 사업 성과 보고 · DEMO',widgets=widgets)
 dataset = dict(id='demo',name='DEMO · 합성 거래 1,440건',rows=len(rows),column_count=5,
                columns=[dict(name=name,dtype='DOUBLE' if name in ['매출','이익'] else 'VARCHAR',numeric=name in ['매출','이익'],unique=len(set(r[name] for r in rows)),missing=0) for name in rows[0]],summary=[])
+profile = dict(subject='local',workspace='local',display_name='보고서 작성자',role='admin',status='active',revision=1,mode='local',authentication='local',can_manage_accounts=True,bootstrap_admin=True,preferences=dict(theme='light',timezone='Asia/Seoul',default_page='builder',auto_recommend=False))
 queries = []
 chart_queries = []
 def filtered(conditions):
     return [row for row in rows if all(c.get('operator') != 'in' or row.get(c['column']) in c.get('values',[]) for c in conditions)]
 def route(route):
     path = route.request.url.split('/api')[-1]
-    body = route.request.post_data_json if route.request.method == 'POST' else {}
-    if path == '/capabilities': result = dict(mode='local')
+    body = route.request.post_data_json if route.request.method in {'POST','PUT','PATCH'} else {}
+    if path == '/me':
+        if route.request.method == 'PATCH': profile.update(route.request.post_data_json)
+        result = profile
+    elif path == '/capabilities': result = dict(mode='local')
+    elif path == '/dashboards': result = [board]
+    elif path.startswith('/dashboards/') and route.request.method=='PUT':
+        board.update(body);board['revision']=(board.get('revision') or 0)+1;result=board
     elif path == '/datasets': result = [dataset]
     elif path == '/datasets/demo': result = dataset
     elif path.endswith('/query'):
@@ -75,7 +82,7 @@ with sync_playwright() as p:
     page.goto(args.url+'/?board=rich-demo')
     page.get_by_role('button',name='보고 보기',exact=True).wait_for()
     # Search recovery and precision geometry.
-    page.get_by_role('searchbox',name='객체 검색').fill('no-such-object')
+    page.get_by_role('searchbox',name='위젯 검색').fill('no-such-object')
     page.get_by_role('button',name='검색 조건 초기화',exact=True).click()
     assert page.locator('.shelf-card').count()==9
     page.locator('.canvas-item-bar').first.click()
@@ -145,6 +152,7 @@ with sync_playwright() as p:
     # Viewer has no geometry or editing controls; selection/filtering remains available.
     viewer=browser.new_page(viewport=dict(width=1440,height=1000))
     viewer.route('**/api/**',route)
+    viewer.route('**/api/dashboards',lambda r:r.fulfill(json=[dict(board,role='viewer')]))
     viewer.add_init_script('localStorage.setItem("prism.boards.v1", '+json.dumps(json.dumps([dict(board,role='viewer')],ensure_ascii=False))+')')
     viewer.goto(args.url+'/?board=rich-demo')
     viewer.get_by_role('button',name='보고 보기',exact=True).wait_for()

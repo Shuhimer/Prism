@@ -12,12 +12,18 @@ from . import db, blobs
 
 MANAGED = {'data', 'uploads', 'exports', 'models'}
 ACTIVE = {'queued', 'running', 'open', 'uploading', 'completing'}
+# Payload-free logs and scalar policies cannot reference blob keys. Do not scan
+# or lock potentially large request histories during object collection.
+NON_REFERENCES={'prism_activity','prism_account_audit','prism_source_audit','prism_user_access','prism_log_policy','prism_asset_policy','prism_smtp'}
 
 
 def object_keys(value):
     if isinstance(value, str):
         if value.startswith('workspaces/'):
             yield value
+        elif value[:1] in {'{','['}:
+            try:yield from object_keys(json.loads(value))
+            except ValueError:pass
     elif isinstance(value, dict):
         for item in value.values():
             yield from object_keys(item)
@@ -27,7 +33,7 @@ def object_keys(value):
 
 
 def tables(conn):
-    return [row['tablename'] for row in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'prism_%' ORDER BY tablename").fetchall()]
+    return [row['tablename'] for row in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'prism_%' ORDER BY tablename").fetchall() if row['tablename'] not in NON_REFERENCES]
 
 
 def references(conn, names, now):

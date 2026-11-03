@@ -9,10 +9,15 @@ def execute(kind,payload):
 
 
 def _execute(kind,payload):
+    from .. import accounts
+    accounts.assert_active()
     from .. import storage,execution,relational,imports,exports
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind=='report_delivery':
+        from .. import report_delivery
+        return {'value':report_delivery.run(payload['delivery_id'])}
     if kind in {'prepare','prepare_preview'}:
         from .. import preparation
         result=preparation.run(payload['identifier'],payload['spec'],kind=='prepare_preview')

@@ -25,10 +25,10 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   const outputCount=items.filter(n=>n.output_name).length;
   useEffect(()=>{const timer=setTimeout(()=>void fit.current({padding:.2,duration:150}),100);return()=>clearTimeout(timer);},[items.length,outputCount]);
   const nodes=useMemo<Card[]>(()=>[
-    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||'원본 데이터셋',subtitle:'SOURCE · 읽기 전용',kind:'source'}},
+    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||'원본 데이터셋',subtitle:'원본 · 읽기 전용',kind:'source'}},
     ...items.flatMap(n=>[
-      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?'SOURCE · 데이터셋':n.mode==='join'?'MERGE · Join':n.mode==='concat'?'MERGE · Concat':n.mode==='gui'?'TRANSFORM · GUI':'TRANSFORM · Python',kind:n.mode}},
-      ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:'OUTPUT · 새 데이터셋',kind:'output',status:states[n.id]?.status}}]:[]),
+      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?'원본 · 데이터셋':n.mode==='join'?'결합 · Join':n.mode==='concat'?'행 추가 · Concat':n.mode==='gui'?'변환 · GUI':'변환 · Python',kind:n.mode}},
+      ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:'출력 · 새 데이터셋',kind:'output',status:states[n.id]?.status}}]:[]),
     ])], [items,active,sourceName,states]);
   const edges=items.flatMap(n=>[
     ...inputs(n).map((parent,i)=>({id:`edge:${n.id}:${i}`,source:parent,target:n.id,targetHandle:i?'right':'left',label:n.mode==='join'||n.mode==='concat'?(i?'오른쪽':'왼쪽'):undefined,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}})),

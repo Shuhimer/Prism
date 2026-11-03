@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM python:3.12-slim-bookworm
 # SQL Server uses the FreeTDS ODBC driver; all other SQL drivers are Python wheels.
-RUN apt-get update && apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless chromium fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements-runtime.lock /app/requirements-runtime.lock

@@ -90,6 +90,8 @@ def connect():
 
 def definition(identifier):
     identifier=resolve_identifier(identifier)
+    from . import assets
+    assets.visible('dataset',identifier)
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
@@ -214,7 +216,8 @@ def save(name, frame):
 
 
 def get(identifier):
-    from . import managed_sources
+    from . import managed_sources,assets
+    assets.visible('dataset',identifier)
     resolved,managed=managed_sources.resolve(identifier)
     if managed:
         pins=_pins.get()
@@ -270,6 +273,9 @@ def list_datasets():
         rows=managed_sources.execute(conn,'SELECT version_id FROM prism_managed_versions WHERE workspace=?',(managed_sources.identity().workspace,)).fetchall()
     hidden={row['version_id'] for row in rows}
     visible=[]
+    from . import assets,accounts
+    with accounts.connection() as conn:
+        hidden.update(r['asset_id'] for r in assets.execute(conn,"SELECT asset_id FROM prism_asset_trash WHERE workspace=? AND kind='dataset'",(managed_sources.identity().workspace,)).fetchall())
     for value in values:
         if value['id'] in hidden: continue
         try: authorize_payload({'identifier':value['id']})

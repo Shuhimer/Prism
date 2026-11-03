@@ -42,6 +42,11 @@ async def lifespan(app):
 app = FastAPI(title='Prism · Data Workspace API', version='0.4.0',lifespan=lifespan)
 app.add_middleware(WorkspaceMiddleware)
 from . import agent, ai_models
+from . import accounts,activity,assets,report_delivery
+app.include_router(accounts.router)
+app.include_router(activity.router)
+app.include_router(assets.router)
+app.include_router(report_delivery.router)
 app.include_router(agent.router)
 app.include_router(ai_models.router)
 from . import analysis_runs
@@ -274,13 +279,12 @@ def validate_canvas_layout(widget):
 
 @app.get('/api/dashboards')
 def get_dashboards():
-    if not enabled(): raise HTTPException(404,'공용 대시보드는 cluster 모드에서 사용할 수 있습니다.')
+    if not enabled():return assets.local_boards()
     return cluster_jobs.default_dashboard()
 
 
 @app.put('/api/dashboards/{identifier}')
 def put_dashboard(identifier: str, body: BoardBody):
-    if not enabled(): raise HTTPException(404,'공용 대시보드는 cluster 모드에서 사용할 수 있습니다.')
     identifiers = [widget.get('id') for widget in body.widgets]
     if any(not isinstance(value, str) or not value for value in identifiers) or len(set(identifiers)) != len(identifiers):
         raise HTTPException(422, '위젯 ID는 비어 있거나 중복될 수 없습니다.')
@@ -324,7 +328,7 @@ def put_dashboard(identifier: str, body: BoardBody):
             raise HTTPException(422, '지원하지 않는 위젯입니다.')
         try: ChartConfig(**widget.get('config',{}))
         except ValueError as exc: raise HTTPException(422,'차트 설정을 확인해 주세요.') from exc
-    return cluster_jobs.save_dashboard(identifier,body.name,body.widgets,body.revision)
+    return cluster_jobs.save_dashboard(identifier,body.name,body.widgets,body.revision) if enabled() else assets.save_local(identifier,body.name,body.widgets,body.revision)
 
 
 import os

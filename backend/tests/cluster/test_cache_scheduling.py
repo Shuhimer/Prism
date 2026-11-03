@@ -30,7 +30,8 @@ def database(monkeypatch):
         conn.execute(db.SCHEMA)
         conn.execute('ALTER TABLE prism_jobs DROP CONSTRAINT prism_jobs_status_check')
         conn.execute("ALTER TABLE prism_jobs ADD CONSTRAINT prism_jobs_status_check CHECK(status IN ('queued','running','succeeded','failed','cancelled'))")
-        cache.migrate(conn);scheduling.migrate(conn)
+        from app import accounts,activity,assets,report_delivery
+        cache.migrate(conn);scheduling.migrate(conn);accounts.migrate(conn);activity.migrate(conn);assets.migrate(conn);report_delivery.migrate(conn)
     try: yield
     finally:
         db.pool().close();db.pool.cache_clear()

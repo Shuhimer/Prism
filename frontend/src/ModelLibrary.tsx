@@ -28,7 +28,7 @@ export function ModelLibrary({ datasets, selectedId, open }: { datasets: Dataset
   }
   return <section className="panel" style={{ padding: 20, gridColumn: '1 / -1' }} aria-label="저장된 모델">
     <div className="section-heading"><h2>저장된 모델 · 새 데이터 추론</h2><button className="text-button" onClick={() => setVersion(v => v + 1)}>모델 새로고침</button></div>
-    <p className="small-note">통계·마이닝에서 모델 보관을 켜고 실행하세요. 결과 전체 행을 차트·Join·대시보드로 연결할 수 있습니다. 새 데이터에는 학습 변수와 같은 이름의 수치형 열이 필요합니다.</p>
+    <p className="small-note">통계·마이닝에서 모델 보관을 켜고 실행하세요. 결과 전체 행을 차트·Join·대시보드로 연결할 수 있습니다. 새 데이터에는 학습 변수와 같은 이름의 수치형 컬럼이 필요합니다.</p>
     <label className="field"><span>추론할 데이터셋</span><select aria-label="추론할 데이터셋" value={source} disabled={!!busy} onChange={e => setSource(e.target.value)}>{datasets.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
     {error && <p role="alert">{error}</p>}
     {!models.length && <p className="small-note">아직 저장된 모델이 없습니다.</p>}

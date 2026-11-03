@@ -59,7 +59,9 @@ def role_for(owner, visibility, member, subject):
     return 'editor' if visibility == 'workspace' else None
 
 
-def _access(conn, identifier, lock=False):
+def _access(conn, identifier, lock=False, allow_deleted=False):
+    from .. import assets
+    if not allow_deleted and assets.hidden(conn,'dashboard',identifier):raise HTTPException(404,'대시보드가 없거나 접근 권한이 없습니다.')
     who = identity()
     # Lock the board row for both permission changes and edits. This prevents an
     # editor write authorized before a concurrent revocation from committing later.

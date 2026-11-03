@@ -1,3 +1,4 @@
+import { formatDate } from './preferences';
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { api, post, waitJob } from './api';
@@ -5,7 +6,7 @@ import { sourceStatus, type ManagedSource, type ManagedSourceSummary } from './m
 import type { Job } from './types';
 import './managedSources.css';
 
-const date = (value?: string | null) => value ? new Date(value).toLocaleString() : '없음';
+const date = (value?: string | null) => formatDate(value);
 
 export function ManagedSourcePanel({ source, onUpdated }: { source: ManagedSourceSummary; onUpdated: () => Promise<void> }) {
   const [detail, setDetail] = useState<ManagedSource | null>(null);

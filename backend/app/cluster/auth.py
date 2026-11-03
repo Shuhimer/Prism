@@ -40,8 +40,12 @@ class WorkspaceMiddleware:
     async def __call__(self,request_scope,receive,send):
         if request_scope['type']!='http':
             return await self.app(request_scope,receive,send)
-        if not enabled() or request_scope['path'] in PUBLIC:
+        if request_scope['path'] in PUBLIC or not request_scope['path'].startswith('/api/'):
             return await self.bounded(request_scope,receive,send)
+        if not enabled():
+            from .. import accounts
+            await run_in_threadpool(accounts.ensure_member)
+            return await self.tracked(request_scope,receive,send)
         headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}
         try:
             subject,workspace=await run_in_threadpool(verify,headers.get('authorization'))
@@ -54,7 +58,30 @@ class WorkspaceMiddleware:
                 message['headers']=[*message.get('headers',[]),(b'cache-control',b'no-store')]
             await send(message)
         with scope(subject,workspace):
-            return await self.bounded(request_scope,receive,private_send)
+            from .. import accounts
+            try:await run_in_threadpool(accounts.ensure_member)
+            except HTTPException as exc:return await JSONResponse({'detail':exc.detail},status_code=exc.status_code)(request_scope,receive,private_send)
+            return await self.tracked(request_scope,receive,private_send)
+
+    async def tracked(self,request_scope,receive,send):
+        from .. import activity
+        try:await run_in_threadpool(activity.touch)
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).error('Last access write failed (%s)',type(exc).__name__)
+        started=time.monotonic();status=500
+        async def capture(message):
+            nonlocal status
+            if message['type']=='http.response.start':status=message['status']
+            await send(message)
+        try:return await self.bounded(request_scope,receive,capture)
+        finally:
+            route=request_scope.get('route');template=getattr(route,'path',None)
+            # Templates omit user IDs, shared-link tokens, file names and query strings.
+            # Polling/readback calls update last access but do not flood action history.
+            polling=request_scope['method']=='GET' and (template in {'/api/me','/api/jobs','/api/jobs/{identifier}','/api/operations'} or (template or '').startswith('/api/admin/'))
+            if template and template.startswith('/api/') and not polling:
+                await run_in_threadpool(activity.safe_record,'request',request_scope['method']+' '+template,status,int((time.monotonic()-started)*1000))
 
     async def bounded(self,request_scope,receive,send):
         headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}

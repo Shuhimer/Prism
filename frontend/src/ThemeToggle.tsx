@@ -12,7 +12,7 @@ function apply(preference: Theme | null): Theme {
   window.dispatchEvent(new Event('prism-theme-change'));
   return theme;
 }
-export function ThemeToggle() {
+export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:Theme|null)=>void}) {
   const [preference, setPreference] = useState<Theme | null>(stored);
   const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   useEffect(() => {
@@ -20,12 +20,14 @@ export function ThemeToggle() {
     const media = matchMedia('(prefers-color-scheme: dark)');
     const change = () => { if (!preference) setTheme(apply(null)); };
     const sync = (event: StorageEvent) => { if (event.key === KEY || event.key === null) setPreference(stored()); };
+    const preferences=()=>setPreference(stored());
+    window.addEventListener('prism-preferences-change',preferences);
     media.addEventListener('change', change); window.addEventListener('storage', sync);
-    return () => { media.removeEventListener('change', change); window.removeEventListener('storage', sync); };
+    return () => { window.removeEventListener('prism-preferences-change',preferences); media.removeEventListener('change', change); window.removeEventListener('storage', sync); };
   }, [preference]);
   const choose = (value: Theme | null) => {
     try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* session preference still works */ }
-    setPreference(value); setTheme(apply(value));
+    setPreference(value); setTheme(apply(value)); onPreferenceChange?.(value);
   };
   return <div className="theme-controls" role="group" aria-label="화면 테마">
     <button className="icon-button" aria-label="다크 테마" aria-pressed={theme === 'dark'} title={theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'} onClick={() => choose(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</button>

@@ -4,6 +4,7 @@ metadata:
   name: {{ include "prism.name" . }}
 data:
   DATA_VIZ_MODE: cluster
+  PRISM_WORKSPACE_ADMINS: {{ toJson .Values.runtime.workspaceAdmins | quote }}
   PRISM_PYTHON_PREP_BACKEND: {{ ternary "kubernetes" "disabled" .Values.pythonPreparation.enabled | quote }}
   PRISM_PYTHON_PREP_IMAGE: {{ .Values.pythonPreparation.image | quote }}
   PRISM_PYTHON_PREP_ROOT: /python-preparation
