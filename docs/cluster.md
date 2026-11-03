@@ -1,6 +1,6 @@
 # 다중 사용자·Kubernetes 실행
 
-`DATA_VIZ_MODE=cluster`는 FastAPI pod에 데이터나 작업 상태를 보관하지 않는다. 기존 단일 프로세스 개발 모드는 `local`이다. 클러스터의 API, worker, dispatcher는 각자 디스크를 쓰며 RWX 공유 볼륨과 sticky session이 필요 없다.
+`DATA_VIZ_MODE=cluster`는 FastAPI pod에 데이터나 작업 상태를 보관하지 않는다. 기존 단일 프로세스 개발 모드는 `local`이다. 클러스터의 API, worker, dispatcher는 각자 디스크를 쓰며 기본 데이터 처리에는 RWX 공유 볼륨과 sticky session이 필요 없다. 선택적인 자유 Python Kubernetes executor에는 전용 RWX 볼륨이 필요하다. 전체 설치 순서는 [설치 가이드](install/README.md)를 참고한다.
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ Redis 결과 backend와 pod별 SQLite를 공유 상태로 사용하지 않는다
 - worker는 원자적 claim과 증가하는 attempt 번호로 작업을 소유한다. 기본 lease 90초, 30초마다 heartbeat를 갱신한다. worker 종료·OOM·강제 timeout 후 만료된 작업을 최대 3회 재시도한다.
 - 데이터셋 쓰기와 완료 commit은 현재 lease·attempt를 다시 검사한다. 오래된 worker가 새 결과를 덮거나 삭제하지 못한다. 데이터셋 공개와 작업 성공은 같은 트랜잭션이다. 재시도는 동일한 논리 데이터셋 ID를 사용한다.
 - 오래된 queued 작업도 재전달하여 claim 전 DB 장애 등으로 메시지가 사라진 경우를 복구한다. 정상 처리 중 중복 전달은 claim에서 종료한다.
-- 이 보장은 **결과의 중복 공개 방지**다. 계산이나 S3 업로드가 물리적으로 한 번만 실행된다는 보장은 아니다. 장애·거절된 중복 업로드의 미참조 객체는 남을 수 있다. 데이터 파일 전체에 만료 규칙을 걸지 말고 메타데이터와 대조하는 별도 GC/보존 정책을 운영해야 한다. 현재 자동 GC는 포함하지 않는다.
+- 이 보장은 **결과의 중복 공개 방지**다. 계산이나 S3 업로드가 물리적으로 한 번만 실행된다는 보장은 아니다. 장애·거절된 중복 업로드의 미참조 객체는 남을 수 있다. 데이터 파일 전체에 만료 규칙을 걸지 말고 메타데이터와 대조하는 별도 GC/보존 정책을 운영해야 한다. 현재 Helm maintenance CronJob은 참조 검사 기반 GC와 보존 정리를 제공한다. [보존 정책](operations-retention-reporting.md)을 설정한 뒤 활성화한다.
 - `Idempotency-Key`를 주면 워크스페이스 안에서 같은 요청은 같은 job을 반환한다. 다른 payload로 같은 키를 재사용하면 409다. 기본 활성 작업 한도는 workspace당 20개다. API pod당 multipart 업로드는 한 개로 제한하여 요청 본문이 임시 디스크를 동시에 채우는 것을 막는다(`PRISM_API_MAX_UPLOADS`, 기본 1). DB 트랜잭션으로 동시 접수에도 적용한다.
 
 ## 데이터·인증·대시보드
@@ -40,7 +40,7 @@ JWT 서명은 RS256/ES256만 허용하고 issuer, audience, subject, expiry를 �
 
 웹 로그인은 기존 OIDC 인증 프록시/게이트웨이를 앞에 연결한다. 프록시가 검증된 access token을 `Authorization: Bearer ...`로 전달해야 한다. 브라우저는 같은 origin의 프록시 세션 cookie를 사용한다. 프록시는 외부에서 온 Authorization을 적절히 검증·교체하고 로그인/로그아웃 및 CSRF 방어를 담당해야 한다. 이 저장소에는 독립적인 IdP·로그인 화면을 포함하지 않는다. API 직접 사용은 Bearer 토큰으로 가능하다. 변경 요청의 Origin도 `PRISM_PUBLIC_ORIGIN`과 비교하며, 인증된 응답은 `Cache-Control: no-store`다. auth proxy 뒤의 웹에서 계정을 바꾼 뒤에는 페이지를 새로고침한다.
 
-데이터셋, job, dashboard 조회와 변경은 모두 workspace 조건을 적용한다. 같은 workspace 사용자는 데이터를 공유한다. 개인별 ACL·역할별 관리 권한은 아직 없다. S3 키도 workspace 해시 prefix 아래에 생성한다. S3 bucket은 비공개로 두고 API/worker에만 IAM 접근을 부여한다. 다운로드는 workspace 권한 확인 후 **5분짜리 서명 URL**로 보낸다. 이 URL 자체는 만료 전까지 소지자에게 접근 권한을 준다.
+데이터셋, job, dashboard 조회와 변경은 모두 workspace 조건을 적용한다. 같은 workspace 사용자는 데이터를 공유한다. 대시보드는 개인별 공유 ACL을 적용하고 계정 관리자 역할을 제공한다. 데이터셋의 기본 격리 단위는 workspace이며 별도 dataset RLS를 제공한다는 뜻은 아니다. S3 키도 workspace 해시 prefix 아래에 생성한다. S3 bucket은 비공개로 두고 API/worker에만 IAM 접근을 부여한다. 다운로드는 workspace 권한 확인 후 **5분짜리 서명 URL**로 보낸다. 이 URL 자체는 만료 전까지 소지자에게 접근 권한을 준다.
 
 대시보드는 PostgreSQL에 저장하고 revision으로 낙관적 동시성 검사를 한다. 다른 사용자가 먼저 수정하면 409를 보여주고 자동 저장을 중단하며 현재 편집은 화면에 유지한다. JSON으로 보관한 후 새로고침해 서버 버전을 확인할 수 있다. cluster 모드는 기존 localStorage 대시보드를 자동 업로드하지 않는다.
 
@@ -73,7 +73,7 @@ helm upgrade --install analytics deploy/helm/prism \
   --namespace prism --create-namespace -f your-values.yaml --wait --timeout 10m
 ```
 
-pre-install/pre-upgrade Job이 ordered ledger migration으로 PostgreSQL schema v3까지 갱신한다. 기존 v1/v2 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
+pre-install/pre-upgrade Job이 ordered ledger migration으로 현재 릴리스의 PostgreSQL schema까지 갱신한다. 기존 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
 
 기본 API HPA는 CPU 기준으로 2~10개다. replica 수를 직접 제어하려면 HPA를 끈다. worker는 다음처럼 pod만 늘릴 수 있다.
 
@@ -82,7 +82,7 @@ kubectl -n prism scale deployment analytics-prism-worker-batch --replicas=6
 kubectl -n prism scale deployment analytics-prism-worker-interactive --replicas=4
 ```
 
-KEDA를 별도로 설치한 경우 `keda.enabled=true`로 두 worker deployment를 큐 길이 기준 자동 확장한다. KEDA와 수동 replicas 제어를 동시에 사용하지 않는다. 기본 최소 2개, 최대 12개씩이다. 단일 사용자의 긴 job이 worker를 독점하지 않도록 큐를 분리하지만 사용자별 공정 스케줄링·요금제·전체 cluster admission control은 별도 기능이다.
+KEDA를 별도로 설치한 경우 `keda.enabled=true`로 두 worker deployment를 큐 길이 기준 자동 확장한다. KEDA와 수동 replicas 제어를 동시에 사용하지 않는다. 기본 최소 2개, 최대 12개씩이다. 대화형/배치 큐를 분리하고 workspace별 실행 한도와 전역 admission 한도를 적용한다. 사용자별 요금제나 단일 작업의 분산 실행 기능은 별개다.
 
 공유 상태 서비스의 용량, 노드 CPU/메모리/ephemeral disk, S3 대역폭, PostgreSQL 연결 수도 함께 확보해야 한다. 프로세스당 DB pool 기본 최대 4개이므로 replica 수를 고려하고 필요하면 PgBouncer를 연결한다. autoscaling이 공유 인프라의 용량을 무한히 늘리지 않는다.
 
@@ -91,8 +91,8 @@ KEDA를 별도로 설치한 경우 `keda.enabled=true`로 두 worker deployment�
 ```bash
 .venv/bin/python tools/cluster_infra.py up
 PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
-.venv/bin/python tools/cluster_infra.py down
 .venv/bin/python tools/image_smoke.py --image prism-cluster:0.4.0
+.venv/bin/python tools/cluster_infra.py down
 helm lint deploy/helm/prism
 helm template check deploy/helm/prism --set keda.enabled=true --set ingress.enabled=true
 ```

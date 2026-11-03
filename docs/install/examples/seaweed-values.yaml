@@ -1,0 +1,20 @@
+# Persistent single-node-component evaluation setup, NOT a HA storage design.
+# A default StorageClass is required; replace storageClass where necessary.
+master:
+  replicas: 1
+  data: {type: persistentVolumeClaim, size: 2Gi, storageClass: ''}
+  logs: {type: emptyDir}
+volume:
+  replicas: 1
+  dataDirs:
+    - {name: data, type: persistentVolumeClaim, size: 100Gi, storageClass: '', maxVolumes: 0}
+  logs: {type: emptyDir}
+filer:
+  replicas: 1
+  data: {type: persistentVolumeClaim, size: 10Gi, storageClass: ''}
+  logs: {type: emptyDir}
+s3:
+  logs: {type: emptyDir}
+  enabled: true
+  enableAuth: true
+  existingConfigSecret: prism-s3-auth

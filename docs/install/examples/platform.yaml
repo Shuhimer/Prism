@@ -1,0 +1,31 @@
+# Apply after the CloudNativePG and RabbitMQ operators are Ready.
+# Requires a default persistent StorageClass. Customize storageClass if needed.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: prism-db
+  namespace: prism
+spec:
+  instances: 3
+  storage:
+    size: 100Gi
+  bootstrap:
+    initdb:
+      database: prism
+      owner: prism
+  resources:
+    requests: {cpu: '1', memory: 2Gi}
+    limits: {cpu: '4', memory: 8Gi}
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: prism-mq
+  namespace: prism
+spec:
+  replicas: 3
+  persistence:
+    storage: 20Gi
+  resources:
+    requests: {cpu: '1', memory: 2Gi}
+    limits: {cpu: '2', memory: 4Gi}

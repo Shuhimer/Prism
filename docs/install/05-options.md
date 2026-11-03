@@ -1,0 +1,120 @@
+# 5. 선택 기능 설치
+
+[설치 목차](README.md)
+
+## AI 에이전트
+
+외부 OpenAI 호환 API를 사용하면 앱 서버에 GPU가 필요 없다. `/chat/completions`와 function tools를 지원하는 endpoint/model을 준비한다. 모든 내부 도구는 텍스트 모델로 사용할 수 있다.
+
+모델 등록부를 사용하려면 Fernet 키를 생성해 `PRISM_AI_ENCRYPTION_KEY`로 runtime Secret에 저장한다. 다음 명령의 결과는 비밀이며 공개 로그에 남기지 않는다. SMTP 키는 별도로 생성한다.
+
+```bash
+.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
+
+공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTPS를 사용한다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
+
+서버 기본 모델을 사용할 경우 values와 Secret으로 설정할 수도 있다:
+
+```yaml
+runtime:
+  aiBaseUrl: https://provider.example.com/v1
+  aiModel: provider-model-id
+  aiTimeoutSeconds: 60
+  aiTokenParameter: max_completion_tokens
+```
+
+`PRISM_AI_API_KEY`는 Secret에만 둔다. 구형 호환 API에는 `max_tokens`를 선택한다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.
+
+검증: 텍스트 질의 → 메타데이터 기반 차트 제안 → 사용자 적용 → 실제 분석 실행을 확인한다. 멀티모달 검사에는 실제 공급자 호출이 발생하며 등록 모델의 검사 결과가 이미지 입력 가능 여부에 영향을 준다. 키는 모든 API/worker에 동일하게 제공하고 DB와 함께 복구 가능한 별도 비밀 저장소에 보관한다. 자세한 내용은 [AI 운영](../ai-agent-operations.md)을 참고한다.
+
+## 자유 Python 전처리
+
+GUI 계산·치환·Join·Concat·DAG는 별도 Airflow 없이 동작한다. 자유 pandas/Polars 코드 실행만 격리 executor가 필요하다.
+
+### 로컬 Docker executor
+
+호스트에서 실행하는 API와 Docker daemon이 같은 파일 경로를 볼 수 있는 구성을 사용한다.
+
+```bash
+docker build -t prism-python-preparation:local deploy/python-preparation
+export PRISM_PYTHON_PREP_BACKEND=docker
+export PRISM_PYTHON_PREP_IMAGE=prism-python-preparation:local
+make api
+```
+
+API 서비스 계정에 Docker 실행 권한이 필요하다. 이는 강한 호스트 권한이므로 신뢰하는 로컬 백엔드에만 부여한다. 앱 컨테이너에 docker.sock만 마운트해서 같은 구성이 된다고 가정하지 않는다. 사용자 실행 컨테이너에는 소켓·서비스 자격증명을 전달하지 않는다.
+
+### Kubernetes executor
+
+1. executor 이미지를 빌드하고 worker가 pull할 수 있는 레지스트리에 push한다.
+2. 전용 **ReadWriteMany** PVC를 생성한다. 관리형 NFS/EFS/Filestore/CephFS 등 CSI와 StorageClass가 먼저 있어야 한다.
+3. PVC가 UID/GID 10001에 쓰기 가능하게 구성하고 용량/쿼터를 지정한다. RWO 디스크로 다중 노드 batch worker를 연결하지 않는다.
+4. NetworkPolicy를 실제로 집행하는 CNI를 확인한다. 신뢰할 수 없는 사용자 코드에는 별도 sandbox RuntimeClass(gVisor 등)를 설치·검증한다.
+
+```bash
+docker build -t "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG" deploy/python-preparation
+docker push "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG"
+```
+
+PVC 예:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prism-python-work
+  namespace: prism
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: REPLACE_WITH_RWX_STORAGE_CLASS
+  resources:
+    requests:
+      storage: 100Gi
+```
+
+values 추가:
+
+```yaml
+pythonPreparation:
+  enabled: true
+  image: registry.example.com/analytics/prism-python:REPLACE_WITH_COMMIT_SHA
+  existingClaim: prism-python-work
+  memory: 2Gi
+  maxOutputBytes: '1073741824'
+  runtimeClassName: '' # 설치된 sandbox runtime 이름으로 교체 가능
+```
+
+chart가 batch worker에 PVC와 Job 생성 RBAC를 제공한다. 생성 Job은 네트워크 차단, non-root, 읽기 전용 루트, 입력 read-only/출력 전용 경로를 사용한다. RuntimeClass 구현 자체나 RWX CSI는 chart가 설치하지 않는다. 추가 Python 패키지는 검토한 executor 이미지에 미리 넣는다. 코드에서 `pip install`이나 외부 DB 접속을 하는 실행 환경이 아니다.
+
+검증: 작은 GUI → Python → 두 출력 데이터셋의 DAG 실행, timeout/메모리 초과 실패 표시, 다른 실행의 파일 접근 차단, 외부 네트워크 차단을 검사한다. [전처리 문서](../data-preparation.md)에 입력/출력 코드 규약이 있다.
+
+## 예약 보고서와 SMTP
+
+1. 별도 Fernet 키를 `PRISM_SMTP_ENCRYPTION_KEY`로 모든 API/worker에 주입한다.
+2. 관리자 **SMTP·보고서 운영**에서 SMTP host, 587 STARTTLS 또는 465 TLS, 발신 주소·인증 정보를 저장한다.
+3. 저장된 연결 확인으로 TLS/인증을 검사한다. 이 검사는 메일을 보내지 않는다.
+4. SPF/DKIM/DMARC, 발신자 허용 정책, egress 포트, 공급자 발송 한도를 설정한다.
+5. 사용자가 **내 보고서 예약**에서 수신자·대시보드·시간대를 설정하고 승인된 시험 수신 주소로 발송을 확인한다.
+
+표준 이미지에 Chromium·한글 글꼴이 포함된다. 소스 실행은 Chromium/글꼴을 별도 설치하고 필요한 경우 `PRISM_CHROMIUM_PATH`를 설정한다. dispatcher가 예약을 처리하므로 별도 Airflow를 설치하지 않는다. SMTP 전송 중 장애가 나면 중복 발송을 피하기 위해 자동 재발송하지 않는 경우가 있다. [보고서 운영](../operations-retention-reporting.md)에 상태별 대응이 있다.
+
+## 직접 업로드, 언어와 시간대
+
+S3 직접 업로드는 `runtime.directUploadEnabled: true`로 켠다. 브라우저에서 접근 가능한 `runtime.s3PublicEndpoint`, private 버킷, 정확한 서비스 origin의 PUT CORS와 서명 URL 동작을 확인한다. 서버 내부 endpoint만 열어 놓으면 브라우저 업로드는 실패한다. 기본 업로드 한도는 5 GiB이며 API·프록시·스토리지 timeout/제한을 함께 조정한다.
+
+`runtime.defaultLanguage: system`, `runtime.defaultTimezone: system`이 기본이다. 관리자의 전체 설정과 사용자의 개인 설정을 사용할 수 있다. 명시적 서버 기본값 예는 `ko`, `Asia/Seoul`이다. UI의 system 선택은 클라이언트 시스템 설정을 따른다. Kubernetes CronJob의 실행 시간대와 사용자의 보고서 시간대는 별개의 설정이다. 번역 누락은 영어 fallback을 사용한다. [다국어 설정](../localization.md)을 참고한다.
+
+## 자동 확장
+
+```bash
+helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server
+helm repo add kedacore https://kedacore.github.io/charts
+helm repo update
+helm upgrade --install metrics-server metrics-server/metrics-server --version 3.14.0 \
+  -n kube-system --wait
+helm upgrade --install keda kedacore/keda --version 2.21.0 \
+  -n keda --create-namespace --wait
+```
+
+관리형 클러스터에 Metrics Server가 있으면 중복 설치하지 않는다. 정상적인 kubelet 인증서 신뢰 구성을 사용한다. 설치 후 `kubectl top nodes`로 확인하고 `api.hpa.enabled: true`, `keda.enabled: true`로 앱을 재배포한다. KEDA가 RabbitMQ 주소/자격증명에 접근 가능한지 확인한다. worker 최대 개수, DB 연결 예산, 노드 autoscaler 용량은 별도로 맞춘다. HPA/KEDA는 노드를 직접 생성하지 않는다.

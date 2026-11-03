@@ -1,0 +1,28 @@
+# Replace image tag, domain, issuer, subjects and storage settings before use.
+image:
+  repository: registry.example.com/analytics/prism
+  tag: REPLACE_WITH_COMMIT_SHA
+runtime:
+  existingSecret: prism-runtime
+  publicOrigin: https://analytics.example.com
+  jwtIssuer: https://identity.example.com/realms/analytics
+  jwtAudience: prism
+  jwksUrl: https://identity.example.com/realms/analytics/protocol/openid-connect/certs
+  workspaceClaim: workspace
+  workspaceAdmins:
+    analytics-team: [REPLACE_WITH_ADMIN_SUBJECT]
+  s3Bucket: prism
+  s3Endpoint: https://s3.example.com
+  s3AddressingStyle: path
+  awsRegion: us-east-1
+  defaultLanguage: system
+  defaultTimezone: system
+api:
+  hpa:
+    enabled: false # Enable only after Metrics Server is available.
+ingress:
+  enabled: false # Expose the authentication proxy, not the API directly.
+keda:
+  enabled: false
+maintenance:
+  enabled: false # Enable after approving retention/backup policy.

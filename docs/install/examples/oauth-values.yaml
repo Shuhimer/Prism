@@ -1,0 +1,23 @@
+replicaCount: 2
+config:
+  existingSecret: prism-oidc
+  configFile: |-
+    provider = "oidc"
+    oidc_issuer_url = "https://identity.example.com/realms/analytics"
+    redirect_url = "https://analytics.example.com/oauth2/callback"
+    upstreams = ["http://analytics-prism.prism.svc.cluster.local:80/"]
+    reverse_proxy = true
+    cookie_secure = true
+    cookie_samesite = "lax"
+    email_domains = ["example.com"]
+    scope = "openid profile email"
+    pass_authorization_header = true
+    skip_provider_button = true
+    code_challenge_method = "S256"
+ingress:
+  enabled: true
+  className: traefik
+  hosts: [analytics.example.com]
+  tls:
+    - secretName: analytics-tls
+      hosts: [analytics.example.com]

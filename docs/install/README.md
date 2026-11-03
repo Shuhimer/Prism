@@ -1,0 +1,69 @@
+# Prism 설치 가이드
+
+최소 설치에서 다중 사용자 운영까지 단계별로 구성한다. **모든 외부 DB·AI·메일 서버를 설치할 필요는 없다.** 먼저 실행 모드를 선택하고 필요한 연동만 추가한다. 명령은 별도 표기가 없으면 저장소 루트에서 실행한다. 예시 도메인·이미지 태그·스토리지 클래스·Secret 값은 실제 환경에 맞게 바꾼다.
+
+## 설치 경로
+
+| 목적 | 읽을 문서 | 필요한 구성 |
+| --- | --- | --- |
+| 개인 PC에서 기능 확인·개발 | [1. 최소 설치](01-local.md) | Python 3.12 + Node.js 22 또는 Docker |
+| 여러 사용자가 함께 사용 | [2. Kubernetes 서비스 설치](02-cluster.md) | Kubernetes, PostgreSQL, RabbitMQ, S3, 인증 프록시/IdP |
+| 인프라를 직접 구성 | [3. 기반 서비스 설치](03-platform.md) | DB·큐·스토리지·Ingress·OIDC 구성 |
+| 외부 데이터를 가져오기 | [4. 데이터 연결](04-connectors.md) | 선택한 원본의 읽기 권한·네트워크·자격증명 |
+| AI·Python·메일·자동 확장 추가 | [5. 선택 기능](05-options.md) | 선택한 기능에 필요한 서비스만 추가 |
+| 운영 인수·업그레이드·복구 | [6. 운영 절차](06-operations.md) | 백업, 모니터링, 보존 정책, 검증 |
+
+설치 순서는 **용량/도메인 결정 → 기반 서비스 → Secret/인증 → 앱 → 선택 기능 → 인수 검사**다. 이미 관리형 서비스가 있으면 해당 기반 서비스 설치를 건너뛰고 연결 정보만 준비한다.
+
+## 구성요소 지도
+
+```mermaid
+flowchart LR
+  U[브라우저] --> G[HTTPS Ingress / OIDC 프록시]
+  G --> A[FastAPI + 정적 웹]
+  I[OIDC IdP] --> G
+  A --> P[(PostgreSQL 메타데이터)]
+  A --> S[(S3 원본·결과)]
+  D[Dispatcher / 스케줄러] --> P
+  D --> Q[RabbitMQ]
+  Q --> W[대화형·배치 Celery Worker]
+  W --> P
+  W --> S
+  W --> E[선택: 외부 DB·파일·Lakehouse]
+  W --> J[선택: 격리 Python Job + RWX PVC]
+  W --> M[선택: SMTP]
+  A --> L[선택: OpenAI 호환 모델 API]
+  W --> L
+```
+
+| 항목 | 최소 로컬 | 다중 사용자 | 추가 조건 |
+| --- | --- | --- | --- |
+| React 웹 / FastAPI | 필수 | 필수 | 런타임 이미지가 웹 빌드를 함께 제공 |
+| 메타데이터 | SQLite | PostgreSQL | 원본 1억 행을 메타데이터 DB에 넣는 구조가 아님 |
+| 데이터 파일 | 로컬 디스크 | S3 호환 객체 스토리지 | Parquet·분석 결과·자산 저장 |
+| 작업 실행 | 로컬 실행기 | RabbitMQ + Celery + dispatcher | Redis는 기본 필수 구성요소가 아님 |
+| 로그인 | 로컬 단일 사용자 | OIDC IdP + 인증 프록시 | JWT의 workspace claim으로 격리 |
+| Python 자유 코드 | 선택 Docker executor | 선택 Kubernetes Job | 전용 이미지·RWX·네트워크 격리 |
+| 보고서 | 선택 Chromium + SMTP | 동일 | 표준 앱 이미지에 Chromium 포함 |
+| AI | 선택 외부 모델 API | 동일 | 자체 모델 호스팅 시에만 GPU 별도 필요 |
+| Airflow / Spark | 불필요 | 불필요 | 전처리 DAG는 서비스의 실행기를 사용 |
+
+## 용량 계획
+
+아래는 **부하 시험을 시작하기 위한 예산 예시**이며 성능 보장이 아니다. 행 수뿐 아니라 컬럼 수·문자열 크기·Join 카디널리티·동시 작업 수를 측정해야 한다.
+
+| 구간 | 시작 예시 |
+| --- | --- |
+| 로컬 기능 확인 | 4 CPU, RAM 8–16 GiB, SSD 여유 20 GiB 이상; 대용량 분석 제외 |
+| 초기 운영 앱 노드 | 3 × 8 vCPU / RAM 32 GiB, 외부 관리형 DB·MQ·S3 사용 가정 |
+| PostgreSQL | 4 vCPU / RAM 16 GiB / SSD 100–200 GiB부터 관측 |
+| RabbitMQ | 운영 HA 구성 시 3 노드, 각 2 vCPU / RAM 4 GiB부터 관측 |
+| S3 | 데이터·이전 버전·결과·백업을 합산; 초기 예산 1 TiB부터 산정 |
+| 큰 배치 전용 노드 | 예: 32 vCPU / RAM 128 GiB; worker당 8–16 CPU / 32–64 GiB |
+| worker scratch | 일반 기본 24 GiB; 큰 배치는 200–500 GiB 등 실측에 맞춰 증설 |
+
+Pod를 늘리면 **동시 처리량**이 늘어난다. 단일 Polars 작업이 여러 Pod의 메모리를 합쳐 사용하는 것은 아니다. S3 스냅샷은 로컬 캐시에 내려받으므로 캐시 한도·scratch·메모리·노드 디스크를 함께 조정한다. 기본 Helm 값은 1억 행 처리용 용량 설정이 아니다.
+
+## 문서의 검증 범위
+
+이 가이드는 저장소의 Helm 값·환경변수·실행 경로를 기준으로 작성했다. 예제의 구문과 Helm 렌더링을 검사하며, **운영 클러스터 설치나 각 외부 제공업체 계정의 접속을 완료했다는 뜻은 아니다.** 외부 서비스 설치는 각 조직의 Kubernetes/스토리지/TLS 환경에서 인수 검사해야 한다. 공급자별 보장 범위는 [커넥터 계약](../connector-guarantees.md), 대용량 검증 범위는 [규모 검증](../scale-validation.md)을 참고한다.

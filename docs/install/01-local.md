@@ -1,0 +1,77 @@
+# 1. 최소 설치
+
+[설치 목차](README.md) · 다음: [다중 사용자 설치](02-cluster.md)
+
+## 소스 개발 환경
+
+Git, Python 3.12(venv 포함), Node.js 22 이상과 npm을 준비한다. Windows에서는 WSL2 Linux 환경을 권장한다. 저장소가 private이면 GitHub 읽기 권한이 필요하다.
+
+```bash
+git clone https://github.com/Shuhimer/data-viz-service.git
+cd data-viz-service
+make setup
+make api
+```
+
+다른 터미널에서:
+
+```bash
+cd data-viz-service
+make web
+```
+
+브라우저에서 `http://localhost:5173`을 연다. API는 `127.0.0.1:8000`, Vite는 `/api`를 해당 API로 프록시한다. `npm run preview`를 개발 프록시 대신 사용하지 않는다. API 확인:
+
+```bash
+curl --fail http://127.0.0.1:8000/api/health
+```
+
+로컬 데이터는 기본 `backend/.local/`에 저장된다. 다른 위치는 API 시작 전에 `DATA_VIZ_DATA_DIR`로 지정한다. 설정 파일을 만들기만 해서는 자동으로 로드되지 않는다. 환경변수를 export하거나 uvicorn의 `--env-file`을 명시한다. 로컬 모드는 인증 없는 개인 개발 모드이므로 외부에 공개할 설치는 [cluster 모드](02-cluster.md)를 사용한다.
+
+## 하나의 Docker 컨테이너로 실행
+
+Docker Engine/CLI 또는 Docker Desktop을 설치하고 저장소 루트에서 실행한다. 이 경로에는 Python·Node의 호스트 설치가 필요 없다. 최초 이미지 빌드에는 패키지 다운로드와 여유 디스크가 필요하다.
+
+```bash
+docker build -t prism:local .
+docker volume create prism-local
+docker run -d --name prism-local \
+  --read-only \
+  --publish 127.0.0.1:8000:8000 \
+  --env DATA_VIZ_MODE=local \
+  --mount type=volume,source=prism-local,target=/scratch \
+  prism:local
+curl --fail http://127.0.0.1:8000/api/health
+```
+
+`http://localhost:8000`에서 웹과 API를 함께 사용한다. 이미지의 쓰기 가능한 `/scratch` 전체를 볼륨으로 제공한다. 빈 호스트 디렉터리를 bind mount하면 UID/GID 10001의 쓰기 권한을 별도로 준비해야 한다. 컨테이너 삭제와 볼륨 삭제는 서로 다르다.
+
+```bash
+docker logs --tail 100 prism-local
+docker stop prism-local
+docker start prism-local
+```
+
+업데이트는 컨테이너를 중지하고 볼륨을 백업한 뒤 새 이미지로 컨테이너만 교체한다. `docker volume rm prism-local`은 데이터까지 지우므로 재시작 명령으로 사용하지 않는다. SQLite와 파일의 일관된 백업을 위해 앱을 중지한 상태에서 데이터 디렉터리/볼륨 전체를 함께 보관한다.
+
+## 설치 확인
+
+1. 작은 CSV를 등록하고 컬럼·행 미리보기를 확인한다.
+2. 차트 하나를 만들고 대시보드에 배치·저장한다.
+3. 앱을 재시작하고 데이터셋과 대시보드가 남아 있는지 확인한다.
+4. GUI 전처리에서 계산 컬럼을 만든 뒤 새 데이터셋으로 저장한다.
+5. AI·자유 Python·SMTP는 설정 전 비활성/미설정 상태가 정상이다.
+
+## 실제 cluster 경로를 로컬에서 시험
+
+개발용 PostgreSQL·RabbitMQ·S3를 Docker로 띄우는 통합 시험 도구가 있다. **운영 설치용이 아니며 종료 도구가 컨테이너와 볼륨을 삭제한다.**
+
+```bash
+make cluster-up
+make cluster-test
+# 필요하면 의존 서비스가 살아 있는 동안 이미지 smoke 수행
+# .venv/bin/python tools/image_smoke.py --image prism:local
+make cluster-down
+```
+
+시험 자격증명은 `.cluster-local/`에 생성되므로 Git에 넣지 않는다. 이 도구는 브라우저 사용자용 OIDC 환경을 자동 설치하지 않는다. 자세한 검증 조건은 [cluster 문서](../cluster.md)를 참고한다.

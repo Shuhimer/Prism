@@ -1,0 +1,31 @@
+{
+  "warehouse": {
+    "kind": "postgres",
+    "dsn_env": "PRISM_WAREHOUSE_DSN",
+    "tables": ["analytics.facts"],
+    "workspaces": ["analytics-team"]
+  },
+  "object-lake": {
+    "kind": "s3",
+    "bucket": "analytics-source",
+    "prefix": "curated/",
+    "region": "us-east-1",
+    "workspaces": ["analytics-team"]
+  },
+  "blob-source": {
+    "kind": "azure",
+    "container": "analytics",
+    "prefix": "curated/",
+    "connection_string_env": "PRISM_AZURE_SOURCE_CONNECTION",
+    "workspaces": ["analytics-team"]
+  },
+  "partner": {
+    "kind": "rest",
+    "base_url": "https://partner.example.com/api",
+    "token_env": "PRISM_PARTNER_TOKEN",
+    "tables": ["orders"],
+    "resources": {"orders": "/orders"},
+    "max_pages": 10000,
+    "workspaces": ["analytics-team"]
+  }
+}
