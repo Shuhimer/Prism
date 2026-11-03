@@ -24,6 +24,10 @@ def saved_result(dataset_id, request):
         plot={'kind':'scatter','x_label':request.scenario.vary,'y_label':source['simulation']['target'],'data':[{'x':r['input'],'y':r['prediction'],'size':1,'group':'Model sensitivity'} for r in curve]}
     if curve and response['scenario'].get('probabilities'):
         plot={'kind':'scatter','x_label':request.scenario.vary,'y_label':'Class probability','data':[{'x':r['input'],'y':probability,'size':1,'group':label} for r in response['curve'] for label,probability in r.get('probabilities',{}).items()]}
+    if response.get('surface'):
+        surface = response['surface']
+        tables.append({'title':'Two-predictor response grid','columns':['x','y','value','extrapolated'],'rows':surface['cells']})
+        plot = {'kind':'heatmap','source_rows':len(surface['cells']),'data':[], 'surface':surface}
     basis=copy.deepcopy(source.get('basis') or {})
     basis['computed_at']=datetime.now(timezone.utc).isoformat()
     basis['conditions_token']=hashlib.sha256(json.dumps(request.scenario.model_dump(),sort_keys=True).encode()).hexdigest()

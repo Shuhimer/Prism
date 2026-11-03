@@ -2,7 +2,8 @@
 import numpy as np
 from scipy.special import expit, softmax
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, FiniteFloat
+from pydantic import BaseModel, Field, FiniteFloat, ConfigDict
+from typing import Literal
 
 
 def tree_state(tree, classification=False):
@@ -68,7 +69,23 @@ def predict(state, values):
     return {'prediction':float(np.ravel(raw)[0])}
 
 
+class SurfaceRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    x: str
+    y: str
+    x_lower: FiniteFloat
+    x_upper: FiniteFloat
+    y_lower: FiniteFloat
+    y_upper: FiniteFloat
+    points: int = Field(11, ge=2, le=21)
+    class_label: str | None = None
+    display: Literal['heatmap', 'surface'] = 'heatmap'
+    rotation: FiniteFloat = Field(35, ge=0, le=360)
+    elevation: FiniteFloat = Field(35, ge=15, le=75)
+
+
 class ScenarioRequest(BaseModel):
+    surface: SurfaceRequest | None = None
     values: dict[str, FiniteFloat] = Field(max_length=30)
     vary: str = ''
     lower: FiniteFloat | None = None
@@ -93,4 +110,7 @@ def simulate(state, request):
         for value in np.linspace(request.lower,request.upper,request.points):
             varied=values.copy();varied[i]=float(value)
             result['curve'].append({'input':float(value),**row(varied),'extrapolated':not state['minimum'][i]<=value<=state['maximum'][i]})
+    if request.surface:
+        from .response_surface import evaluate
+        result['surface'] = evaluate(state, request.surface, values, row)
     return result

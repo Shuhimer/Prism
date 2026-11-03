@@ -44,6 +44,29 @@
 - OLS와 개별 회귀 모델, 분류 3종, Cox 및 지연 변수 30개 이하의 자기회귀를 지원합니다. 여러 모델을 비교하는 regression_compare와 비지도 군집·PCA·이상치 분석에는 종속변수 시뮬레이션이 없습니다.
 - **Save scenario to dashboard**로 조건과 예측을 저장할 수 있습니다. 분석 이력에서도 저장된 표·그래프를 다시 선택할 수 있습니다.
 
+## 두 독립변수의 히트맵·3D 응답 표면
+
+설명변수가 두 개 이상인 예측 모델에서는 **Vary two predictors together**를 선택합니다. 여러 변수의 입력값을 동시에 바꾸는 기능에 더해, 두 변수를 격자로 변화시키며 예측값을 비교할 수 있습니다.
+
+1. **Surface X predictor / Surface Y predictor**에서 서로 다른 변수를 선택합니다. 축을 바꾸면 다른 축과 자동으로 교환합니다.
+2. 각 축의 Lower / Upper bound를 지정합니다. 기본값은 학습 범위이며, 상수 변수는 서로 다른 범위를 직접 입력해야 합니다.
+3. **Grid points per axis**로 축별 점 개수를 2~21개로 설정합니다. 기본 11×11, 최대 21×21=441개 조합을 계산합니다. 나머지 변수는 위에서 입력한 값으로 고정됩니다.
+4. 분류 모델은 **Probability class**에서 표시할 클래스를 선택합니다. 히트맵의 색과 3D 높이는 그 클래스의 확률입니다. 회귀는 예측 수치, Cox는 설정된 시점의 생존 확률입니다.
+5. **Compare predictions** 후 **Response heatmap / 3D response surface**로 표시를 전환합니다. 3D의 Rotation·Elevation 슬라이더는 마우스·키보드로 조절할 수 있습니다.
+6. **Save scenario to dashboard**로 격자·고정 입력·클래스·표시 방식·회전/고도 설정을 저장합니다. 두 변수 모드에서는 결과 그림 위젯으로 추가됩니다. 분석 이력에는 모든 격자 수치의 표도 보존됩니다.
+
+[![두 변수의 예측 확률 히트맵](../images/analytics/surface-heatmap.png)](../images/analytics/surface-heatmap.png)
+
+위 예시는 `usage`와 `visits`를 함께 바꾼 갱신 확률입니다. 셀에 마우스를 올리면 입력 조합·예측값을 확인할 수 있습니다. 아래 결과 표는 수치 조회·검색·정렬에 사용합니다. 학습 범위를 벗어난 조합은 점선과 경고로 표시하며, 고정한 다른 변수가 범위를 벗어난 경우도 포함합니다.
+
+[![회전 가능한 3D 응답 표면](../images/analytics/surface-3d.png)](../images/analytics/surface-3d.png)
+
+3D 면은 계산한 격자점들을 연결한 시각적 표현입니다. 면의 색·툴팁은 네 꼭짓점 예측의 평균입니다. 트리 모델처럼 불연속인 예측기가 매끄러운 함수라는 의미가 아니며, 인과 효과나 예측 신뢰구간도 아닙니다. 분류 색상 범위는 항상 0~1, 수치 예측은 현재 격자의 최솟값~최댓값입니다. 다른 격자끼리 색만 비교하지 마세요. 두 변수 외 고정된 조건과 함께 결과를 해석해야 합니다.
+
+[![차트와 3D 시뮬레이션을 배치한 보고 화면](../images/analytics/surface-dashboard.png)](../images/analytics/surface-dashboard.png)
+
+저장된 위젯은 재학습 없이 결과를 복원합니다. SVG로 렌더링하므로 WebGL이 없는 환경에서도 표시하며 대시보드 화면 캡처에 포함됩니다. 대시보드에서 임시로 회전·표시 방식을 바꾸는 것은 저장된 분석 실행 자체를 변경하지 않습니다.
+
 ## 대시보드 연결
 
 [![차트·원본 표·저장된 예측 시나리오를 함께 배치한 보고 화면](../images/analytics/scenario-dashboard.png)](../images/analytics/scenario-dashboard.png)

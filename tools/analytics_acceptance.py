@@ -7,6 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs/images/analytics'
 URL='http://127.0.0.1:18090'
 OUT.mkdir(parents=True,exist_ok=True)
+SURFACE='--surface' in sys.argv
 with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:
@@ -40,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 client.put('/api/dashboards/analytics-guide',json={'name':'예측 모델과 시뮬레이션 · 합성 데이터','widgets':widgets}).raise_for_status()
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-gpu'])
-                page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1300})
+                page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1760 if SURFACE else 1300})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
                 page.locator('.sidebar nav').get_by_role('button',name='데이터 마이닝',exact=True).click()
@@ -54,13 +55,26 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.get_by_label('Maximum iterations',exact=True).fill('200')
                 page.get_by_role('button',name='분석 실행',exact=True).click()
                 page.get_by_role('heading',name='Prediction simulation',exact=True).wait_for(timeout=30000)
-                page.screenshot(path=str(OUT/'classification.png'),full_page=True)
+                if not SURFACE:page.screenshot(path=str(OUT/'classification.png'),full_page=True)
                 scenario=page.locator('section').filter(has=page.get_by_role('heading',name='Prediction simulation',exact=True))
                 scenario.get_by_label('usage',exact=True).fill('8')
+                if SURFACE:
+                    scenario.get_by_role('checkbox',name='Vary two predictors together',exact=True).check()
+                    scenario.get_by_label('Probability class',exact=True).select_option('renew')
+                    scenario.get_by_label('X lower',exact=True).fill('-1')
                 scenario.get_by_role('button',name='Compare predictions',exact=True).click()
                 expect(scenario.get_by_text('Scenario',exact=False).first).to_be_visible()
-                expect(scenario.locator('.chart-canvas canvas').first).to_be_visible()
-                scenario.screenshot(path=str(OUT/'simulation.png'))
+                if SURFACE:
+                    expect(scenario.locator('.response-surface rect')).to_have_count(121)
+                    expect(scenario.get_by_text('Dashed cells include inputs outside the training range.',exact=True)).to_be_visible()
+                    scenario.locator('.response-surface').screenshot(path=str(OUT/'surface-heatmap.png'))
+                    scenario.get_by_role('button',name='3D response surface',exact=True).click()
+                    expect(scenario.locator('.response-surface polygon')).to_have_count(100)
+                    scenario.get_by_label('Rotation',exact=True).fill('55')
+                    scenario.locator('.response-surface').screenshot(path=str(OUT/'surface-3d.png'))
+                else:
+                    expect(scenario.locator('.chart-canvas canvas').first).to_be_visible()
+                    scenario.screenshot(path=str(OUT/'simulation.png'))
                 scenario.get_by_role('button',name='Save scenario to dashboard',exact=True).click()
                 page.get_by_role('button',name='Place in dashboard',exact=True).wait_for(timeout=30000)
                 page.get_by_role('button',name='Place in dashboard',exact=True).click()
@@ -71,17 +85,20 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 with httpx.Client(base_url=URL,trust_env=False) as client:
                     board=next(b for b in client.get('/api/dashboards').json() if b['id']=='analytics-guide')
                     for widget in board['widgets']:
-                        if widget.get('kind')=='analysis':widget['layout']=dict(x=480,y=585,w=624,h=350,z=9)
+                        if widget.get('kind')=='analysis':widget['layout']=dict(x=480,y=585,w=624,h=730 if SURFACE else 350,z=9)
                     client.put('/api/dashboards/analytics-guide',json=board).raise_for_status()
                 page.reload()
                 expect(page.locator('.canvas-item')).to_have_count(9)
-                expect(page.locator('.canvas-item').get_by_text('scenario',exact=True)).to_be_visible(timeout=15000)
+                if SURFACE:
+                    expect(page.locator('.canvas-item .response-surface polygon')).to_have_count(100)
+                    expect(page.locator('.canvas-item').get_by_label('Rotation',exact=True)).to_have_value('55')
+                else:expect(page.locator('.canvas-item').get_by_text('scenario',exact=True)).to_be_visible(timeout=15000)
                 page.get_by_role('button',name='보고 보기',exact=True).click()
                 expect(page.locator('.chart-canvas')).to_have_count(3)
                 expect(page.get_by_text('데이터를 준비하고 있습니다…',exact=True)).to_have_count(0)
                 for chart in page.locator('.chart-canvas').all():expect(chart.locator('canvas').first).to_be_visible()
                 page.wait_for_timeout(700) # finish chart entrance animation before documentation capture
-                page.screenshot(path=str(OUT/'scenario-dashboard.png'))
+                page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')))
                 assert not errors,errors
                 print('PASS: real classification/tuning; probability sensitivity; save scenario; place and reload board; zero browser errors')
                 browser.close()

@@ -119,3 +119,5 @@ make cluster-down
 예측 상태는 JSON이며 최대 8 MB다. scikit-learn과의 예측·확률 동등성 테스트를 유지한다. 내부 트리 구조를 변환하는 Histogram Gradient Boosting은 라이브러리 업그레이드 시 반드시 이 검사를 수행한다. 프로세스가 임의 pickle을 읽지 않는다. 별도 모델 라이브러리의 신규 데이터셋 추론 지원은 이 실행 결과 기반 시뮬레이션과 다른 계약이다.
 
 검증: `PYTHONPATH=backend pytest backend/tests/analytics -q`. 실제 화면 검사는 프런트엔드 빌드 후 `python tools/analytics_acceptance.py`로 수행한다(Playwright·Chromium 필요). 임시 로컬 API/저장소와 합성 400행만 사용하고 문서의 분석 화면 3장을 갱신한다.
+
+두 변수 시뮬레이션은 `scenario.surface` 객체를 추가로 받는다: `x`, `y`, `x_lower`, `x_upper`, `y_lower`, `y_upper`, `points`(축별 2~21), 분류의 `class_label`, `display`(heatmap/surface), `rotation`(0~360), `elevation`(15~75). 모든 범위는 유한하고 증가해야 하며 두 축은 다른 저장 설명변수여야 한다. `response_surface.py`가 최대 441개 예측을 계산하고 `plot.surface`와 결과 표에 저장한다. 모델 상태는 공유 응답에서 제외하고 격자 표시 데이터만 공개한다. 프런트엔드 `ResponseSurface.tsx`는 분석·시뮬레이션·일반/공유 보드에서 같은 SVG 렌더러를 사용한다.

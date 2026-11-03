@@ -51,3 +51,5 @@ Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브�
 `PYTHONPATH=backend pytest backend/tests/analytics -q`는 41개 방법의 실제 분석 API, 저장 실행 복원 및 가능한 표시 형식의 보드 저장·조회를 포함한다. 학습 데이터와 홀드아웃 분리, 안전한 JSON 예측기의 scikit-learn 동등성, 연관규칙·생존곡선의 수치 기준, 마이크로초 시계열도 검사한다.
 
 `npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `docs/images/analytics/`를 갱신한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.
+
+두 변수 표면 검사는 `backend/tests/analytics/test_response_surface.py`에 있다. 다변량 선형 기준값, 나머지 변수 고정, 이진·다중분류의 선택 확률, 외삽, 상수 출력, 최대 격자, 잘못된 축·범위·해상도 및 저장 설정을 검사한다. `python tools/analytics_acceptance.py --surface`는 실제 UI에서 클래스 선택·범위 변경·히트맵·3D 회전·보드 저장 후 새로고침을 검증하고 `surface-*.png` 화면 3장을 생성한다.

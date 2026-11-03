@@ -2037,5 +2037,20 @@
   "none": "none",
   "balanced": "balanced",
   "Regression uses a configurable random holdout (default 25%). SVR and quantile regression allow 10,000 observations. Do not use random splits for time/group dependent data. Coefficients are in standardized units; significance intervals are not provided.": "Regression uses a configurable random holdout (default 25%). SVR and quantile regression allow 10,000 observations. Do not use random splits for time/group dependent data. Coefficients are in standardized units; significance intervals are not provided.",
-  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 5,000 valid rows and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 5,000 valid rows and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance."
+  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 5,000 valid rows and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 5,000 valid rows and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.",
+  "Response heatmap": "Response heatmap",
+  "3D response surface": "3D response surface",
+  "Rotation": "Rotation",
+  "Elevation": "Elevation",
+  "Mean corner prediction": "Mean corner prediction",
+  "Dashed cells include inputs outside the training range.": "Dashed cells include inputs outside the training range.",
+  "Grid predictions with other inputs fixed. The 3D mesh connects sampled predictions; it does not imply continuity or causality.": "Grid predictions with other inputs fixed. The 3D mesh connects sampled predictions; it does not imply continuity or causality.",
+  "Vary two predictors together": "Vary two predictors together",
+  "Surface X predictor": "Surface X predictor",
+  "Surface Y predictor": "Surface Y predictor",
+  "Lower bound": "Lower bound",
+  "Upper bound": "Upper bound",
+  "Grid points per axis (2–21)": "Grid points per axis (2–21)",
+  "Probability class": "Probability class",
+  "At most 441 predictions. Other predictors use the values entered above.": "At most 441 predictions. Other predictors use the values entered above."
 }
