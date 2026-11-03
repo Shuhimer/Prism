@@ -2,7 +2,8 @@ import { useLocale, locale, t, tr, tx, translateMessage } from '../../i18n';
 import { methods } from '../../catalog';
 import { useEffect, useMemo, useState } from 'react';
 import { api, waitJob } from '../../api';
-import { ChartView, chartOption } from '../charts/ChartView';
+import { ChartView } from '../charts/ChartView';
+import { chartOption } from '../charts/localizedChartOptions';
 import { Table } from '../../components';
 import { initialChart, uuid, type AnalysisResult, type Job, type Widget } from '../../types';
 export function AgentAnalysis({job,readonly,save}:{job:{id:string;dataset_id:string;method:string};readonly:boolean;save:(w:Widget)=>void}) {

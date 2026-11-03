@@ -1,7 +1,7 @@
 import pytest
 from fastapi import HTTPException
 
-from app.main import validate_canvas_layout, validate_canvas_widget
+from app.features.dashboards.policies import validate_canvas_layout, validate_canvas_widget
 from app.cluster.shared_boards import sanitized
 
 

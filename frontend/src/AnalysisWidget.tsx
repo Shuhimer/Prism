@@ -3,7 +3,8 @@ import { formatDate } from './preferences';
 import { useEffect, useMemo, useState } from 'react';
 import { ResultBasisView } from './ResultBasis';
 import { api, number } from './api';
-import { ChartView, chartOption } from './features/charts/ChartView';
+import { ChartView } from './features/charts/ChartView';
+import { chartOption } from './features/charts/localizedChartOptions';
 import { Loading, Table } from './components';
 import type { AnalysisRun, Widget } from './types';
 

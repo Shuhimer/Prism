@@ -11,7 +11,7 @@ def execute(kind,payload):
 def _execute(kind,payload):
     from .. import accounts
     accounts.assert_active()
-    from .. import storage,execution,relational,imports,exports
+    from ..features.datasets import service as datasets
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
@@ -29,27 +29,25 @@ def _execute(kind,payload):
     if kind in {'agent_chat','agent_metadata','agent_insight'}:
         from ..agent import dispatch
         return {'value':dispatch(kind,payload)}
-    if kind=='upload': result=imports.ingest(payload['filename'],blobs.local(payload['input_object']),False)
+    if kind=='upload': result=datasets.ingest(payload['filename'],blobs.local(payload['input_object']),False)
     elif kind in {'connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table'}:
         from .. import connectors, lake_connectors
         result={'connector_postgres':connectors.import_postgres,'connector_s3':connectors.import_s3,'connector_sql':connectors.import_relational,'connector_object':connectors.import_object,'connector_jdbc':connectors.import_jdbc,'connector_table':lake_connectors.import_table}[kind](payload['spec'])
     elif kind=='demo':
-        from ..main import make_demo
-        result=make_demo()
-    elif kind=='join': result=relational.create_join(JoinSpec(**payload['spec']))
-    elif kind=='pivot': result=relational.create_pivot(payload['identifier'],PivotSpec(**payload['spec']))
+        result=datasets.make_demo()
+    elif kind=='join': result=datasets.join(JoinSpec(**payload['spec']))
+    elif kind=='pivot': result=datasets.pivot(payload['identifier'],PivotSpec(**payload['spec']))
     elif kind in {'chart','query'}:
-        result=execution.chart(payload['identifier'],ChartConfig(**payload['spec'])) if kind=='chart' else execution.query(payload['identifier'],TableQuery(**payload['spec']))
+        result=datasets.chart(payload['identifier'],ChartConfig(**payload['spec'])) if kind=='chart' else datasets.query(payload['identifier'],TableQuery(**payload['spec']))
         return {'value':result}
     elif kind=='analysis':
         from ..analysis import AnalysisConfig
-        from .. import sql_analysis
-        return {'analysis':sql_analysis.run(payload['identifier'],AnalysisConfig(**payload['spec']),filters=[CrossFilter(**f) for f in payload.get('filters',[])])}
+        return {'analysis':datasets.analyze(payload['identifier'],AnalysisConfig(**payload['spec']),filters=[CrossFilter(**f) for f in payload.get('filters',[])])}
     elif kind=='predict':
         from .. import models
         result=models.predict(payload['model_id'],payload['identifier'])
     elif kind=='export':
-        path,name=exports.export(payload['identifier'],payload['format'])
+        path,name=datasets.export(payload['identifier'],payload['format'])
         try: return {'export':{'object':blobs.put(path,'exports'),'filename':name}}
         finally: path.unlink(missing_ok=True)
     else: raise HTTPException(422,'지원하지 않는 작업입니다.')

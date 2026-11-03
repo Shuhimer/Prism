@@ -4,11 +4,15 @@
 
 ## 역할과 의존 방향
 
-기능 모듈은 화면/업무 단위로 묶고, 기능에 종속되지 않는 기술 처리는 공통 기반에 둔다. 파일 이동만으로 기존의 모든 도메인 간 의존성이 해소되었다고 보지는 않는다. 기존 최상위 모듈은 현재 진입점/도메인 계약을 유지하며, 이번에 분리한 영역은 아래와 같다.
+기능 모듈은 화면/업무 단위로 묶고, 기능에 종속되지 않는 기술 처리는 공통 기반에 둔다. 파일 이동만으로 기존의 모든 도메인 간 의존성이 해소되었다고 보지는 않는다. 기존 저장소·연산 엔진의 계약을 유지하면서, 현재 분리한 경계는 아래와 같다.
 
 ```text
 backend/app/
-  main.py                       HTTP 조립·라우터 등록
+  main.py                       ASGI 진입점 (앱 생성만 호출)
+  bootstrap/                    앱 조립·프로세스 시작/종료
+  api/                          공용 HTTP 응답·상태·세션·작업 조회
+  features/datasets/            데이터셋 API와 공통 업무 서비스
+  features/dashboards/          대시보드 API·스키마·검증·저장 서비스
   features/tables/operations.py 공통 필터 검증·정렬 정책, 엔진별 적용
   infrastructure/persistence/
     sqlite.py                   연결 소유권·트랜잭션·스키마 초기화
@@ -19,12 +23,21 @@ frontend/src/
   main.tsx                      앱 조립과 최상위 상태
   features/
     tables/                     데이터 표·위젯·가상화·필터·선택
-    charts/                     차트 렌더링·WebGL·테마
+    charts/
+      chartOptions.ts           React·DOM에 의존하지 않는 옵션 계산
+      localizedChartOptions.ts  언어별 라벨을 주입하는 UI adapter
+      ChartView.tsx             렌더러 수명·이벤트·선택·내보내기
+      GpuScatter.ts             WebGL 경로
+      chartTheme.ts             차트 테마
     ai/                         채팅·모델 설정·설명·화면 맥락
   lib/async/deferredRequest.ts   debounce·취소·늦은 응답 억제
   api.ts, types.ts, i18n.ts      공유 통신·타입·언어 계약
 ```
 
+- `main.py`와 `bootstrap`은 조립 경계다. worker·업무 서비스·복구 경로에서 역으로 import하지 않는다.
+- 데이터셋 API와 worker는 `features/datasets/service.py`를 공유한다. 작업 payload, 승인 시 권한 검사, worker의 활성 계정 재검사, 버전 pin, 결과 공개/fencing은 유지한다.
+- 대시보드 복구는 HTTP handler가 아닌 저장 서비스를 호출하며 동일한 내용·레이아웃·데이터 권한 검증을 거친다.
+- 차트 옵션 검사는 전체 순수 모듈을 로드한다. `.tsx` 소스의 문자열 구간을 잘라 실행하지 않는다.
 - `infrastructure`는 업무 라우터·계정·AI 기능을 import하지 않는다. 필요한 경로/스키마는 호출자가 전달한다.
 - `lib/async`는 React·API URL·권한을 모른다. 요청 함수와 콜백만 받는다. 공유 보드의 열 제한은 기능/서버에서 유지한다.
 - `features/tables`는 표 관련 UI와 순수 변환을 소유한다. API 호출과 공유 권한 검증을 가상 렌더러에 넣지 않는다.

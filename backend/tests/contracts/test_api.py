@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, MAX_BYTES
+from app.main import app
+from app.api.system import MAX_BYTES
 
 client = TestClient(app)
 

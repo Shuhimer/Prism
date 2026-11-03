@@ -305,6 +305,6 @@ def submit(identifier: str, spec: Recipe, preview: bool=False, idempotency_key: 
         require_enabled()
     kind='prepare_preview' if preview else 'prepare'
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue(kind,{'identifier':identifier,'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit(kind,run,identifier,spec.model_dump(),preview),status_code=202)

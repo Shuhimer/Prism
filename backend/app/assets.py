@@ -211,7 +211,8 @@ def restore_version(kind:Literal['dashboard','dataset','managed_source'],identif
         if not row:raise HTTPException(404,'보존 중인 변경 이력이 없습니다.')
         content=json.loads(row['content'])
     if kind=='dashboard':
-        from .main import put_dashboard,BoardBody
+        from .features.dashboards.service import put_dashboard
+        from .features.dashboards.schemas import BoardBody
         return put_dashboard(identifier,BoardBody(name=content['name'],widgets=content['widgets'],revision=spec.revision))
     if kind=='managed_source':return restore_source_version(identifier,content)
     return rename(identifier,Rename(name=content['name'],expected_name=current['name']))

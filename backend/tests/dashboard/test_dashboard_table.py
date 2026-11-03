@@ -4,24 +4,25 @@ from contextlib import nullcontext
 import pytest
 from fastapi import HTTPException
 
-from app import main
+from app.features.dashboards import service
+from app.features.dashboards.schemas import BoardBody
 from app.cluster import shared_boards
 
 
 def test_table_widget_save_requires_existing_scoped_columns(monkeypatch):
-    monkeypatch.setattr(main, 'enabled', lambda: True)
-    monkeypatch.setattr(main.storage, 'get', lambda identifier: {'columns':[{'name':'category'},{'name':'value'}]})
+    monkeypatch.setattr(service, 'enabled', lambda: True)
+    monkeypatch.setattr(service.storage, 'get', lambda identifier: {'columns':[{'name':'category'},{'name':'value'}]})
     captured=[]
-    monkeypatch.setattr(main.cluster_jobs, 'save_dashboard', lambda *args: captured.append(args) or {'id':args[0]})
+    monkeypatch.setattr(service.cluster_jobs, 'save_dashboard', lambda *args: captured.append(args) or {'id':args[0]})
     widget={'id':'table-1','kind':'table','datasetId':'source','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':False}
-    assert main.put_dashboard('board-1', main.BoardBody(name='Board',widgets=[widget]))['id']=='board-1'
+    assert service.put_dashboard('board-1', BoardBody(name='Board',widgets=[widget]))['id']=='board-1'
     assert captured[0][2][0]['placed'] is False
     for columns in ([], ['secret'], ['category','category'], list(map(str, range(13)))):
         with pytest.raises(HTTPException) as error:
-            main.put_dashboard('board-1', main.BoardBody(name='Board',widgets=[{**widget,'tableColumns':columns}]))
+            service.put_dashboard('board-1', BoardBody(name='Board',widgets=[{**widget,'tableColumns':columns}]))
         assert error.value.status_code==422
     with pytest.raises(HTTPException):
-        main.put_dashboard('board-1', main.BoardBody(name='Board',widgets=[{**widget,'placed':'false'}]))
+        service.put_dashboard('board-1', BoardBody(name='Board',widgets=[{**widget,'placed':'false'}]))
 
 
 def test_shared_table_exposes_only_persisted_columns_and_visible_widgets(monkeypatch):

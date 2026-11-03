@@ -25,6 +25,7 @@
 - migration은 초기 v3에 고정되지 않는다. 현재 코드의 순서형 ledger가 기준이다.
 - GitHub CI 정의와 실제 실행 경로가 존재한다. 옛 인증 실패 기록을 현재 연결 상태로 표시하지 않는다.
 - 기본 cluster 경로에는 RWX가 필요 없지만 자유 Python Job에는 전용 RWX가 필요하다.
+- 데이터셋 처리와 대시보드 저장/복구는 기능별 업무 서비스를 사용한다. `main.py`는 ASGI 진입점이며 worker가 import하지 않는다.
 - 프록시가 전달하는 ID/access token 종류와 backend issuer/audience를 일치시켜야 한다.
 
 ## 시점 기록

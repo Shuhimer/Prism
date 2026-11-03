@@ -227,7 +227,7 @@ def submit_sql(spec:SqlImport,idempotency_key:str|None=Header(default=None)):
     source(spec.connection,entry['kind'])
     if spec.table not in entry.get('tables',[]): raise HTTPException(403,'허용된 SQL 테이블을 선택해 주세요.')
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_sql',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_sql',import_relational,spec.model_dump()),status_code=202)
 
@@ -349,7 +349,7 @@ def submit_object(spec:S3Import,idempotency_key:str|None=Header(default=None)):
     if not entry or entry.get('kind') not in OBJECT_KINDS: raise HTTPException(422,'등록된 객체 연결을 선택해 주세요.')
     source(spec.connection,entry['kind'])
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_object',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_object',import_object,spec.model_dump()),status_code=202)
 @router.post('/postgres')
@@ -357,7 +357,7 @@ def submit_postgres(spec:SqlImport,idempotency_key:str|None=Header(default=None)
     source(spec.connection,'postgres')
     if spec.table not in config()[spec.connection].get('tables',[]): raise HTTPException(403,'허용된 SQL 테이블을 선택해 주세요.')
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_postgres',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_postgres',import_postgres,spec.model_dump()),status_code=202)
 
@@ -365,7 +365,7 @@ def submit_postgres(spec:SqlImport,idempotency_key:str|None=Header(default=None)
 def submit_s3(spec:S3Import,idempotency_key:str|None=Header(default=None)):
     source(spec.connection,'s3')
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_s3',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_s3',import_s3,spec.model_dump()),status_code=202)
 
@@ -374,7 +374,7 @@ def submit_table(spec:SqlImport,idempotency_key:str|None=Header(default=None)):
     from .lake_connectors import KINDS, _entry, import_table
     _entry(spec.model_dump())
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_table',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_table',import_table,spec.model_dump()),status_code=202)
 
@@ -471,6 +471,6 @@ def submit_jdbc(spec:SqlImport,idempotency_key:str|None=Header(default=None)):
     source(spec.connection,'jdbc')
     if spec.table not in config()[spec.connection].get('tables',[]): raise HTTPException(403,'허용된 JDBC 테이블을 선택해 주세요.')
     if enabled():
-        from .main import enqueue
+        from .api.jobs import enqueue
         return enqueue('connector_jdbc',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_jdbc',import_jdbc,spec.model_dump()),status_code=202)

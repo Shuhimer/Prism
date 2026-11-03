@@ -6,7 +6,8 @@ import { DatasetTable } from './features/tables/DatasetTable';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
-import { ChartView, chartOption, exportImage, type ChartInstance } from './features/charts/ChartView';
+import { ChartView, exportImage, type ChartInstance } from './features/charts/ChartView';
+import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 
