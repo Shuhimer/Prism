@@ -524,9 +524,9 @@
         1440,
         1050
       ],
-      "sha256": "d0fc52324849152f2cb9fa166c47ec2a72ca9d34b14378c030f72c94215c4391",
-      "captured_at": "2026-11-04T06:32:27.130436+00:00",
-      "scope": "Supplemental local API/browser capture from the working tree; synthetic data and deterministic test provider; not a live GLM-5.3 verification."
+      "sha256": "655ab9c1ee4dd1b35f94bda9c4b6750832789c26c789e34af7c79578523687dc",
+      "captured_at": "2026-11-04T09:08:25.840622+00:00",
+      "scope": "Supplemental local API/browser capture of docked agent panels; synthetic data and deterministic provider."
     },
     {
       "path": "docs/images/guide/20-dashboard-delete.png",
@@ -537,6 +537,16 @@
       "sha256": "152da58e494fa368c628ad5443b0c4e04f89a49461ff74ca7df1c3c82442965f",
       "captured_at": "2026-11-04T08:37:42.185214+00:00",
       "scope": "Supplemental actual local API/browser deletion confirmation; synthetic data."
+    },
+    {
+      "path": "docs/images/guide/21-agent-mobile-panels.png",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "5f7ad70d605a57f31d61782c2a7ce9d164d896e2393de8352c38177bdedaa389",
+      "captured_at": "2026-11-04T09:08:25.840867+00:00",
+      "scope": "Supplemental local API/browser capture of docked agent panels; synthetic data and deterministic provider."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

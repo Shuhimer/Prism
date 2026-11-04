@@ -8,6 +8,11 @@ import './sidebarLibrary.css';
 /** One flexible, virtualized library replaces two height-capped lists. */
 export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled,onDataset,onBoard,onUpload,onCreate,onDelete,onDeleteBoard,canDelete}:{datasets:DatasetInfo[];boards:Board[];page:string;selectedId:string;boardId:string;disabled:boolean;onDataset:(id:string)=>void;onBoard:(id:string)=>void;onUpload:()=>void;onCreate:()=>void;onDelete:(id?:string)=>void;onDeleteBoard:(id:string)=>void;canDelete:boolean}){
   const contextMenu=useContextMenu();
+  const [layout,setLayout]=useState<{collapsed:boolean;height:number|null}>(()=>{try{const value=JSON.parse(localStorage.getItem('prism.library.layout')||'{}');return {collapsed:value.collapsed===true,height:Number.isFinite(value.height)?Math.max(260,Math.min(800,value.height)):null};}catch{return {collapsed:false,height:null};}});
+  const root=useRef<HTMLElement>(null),drag=useRef<{y:number;height:number}|null>(null);
+  useEffect(()=>{try{localStorage.setItem('prism.library.layout',JSON.stringify(layout));}catch{/* Optional preference. */}},[layout]);
+  const resize=(height:number)=>{setExpanded(false);setLayout({collapsed:false,height:Math.max(260,Math.min(window.innerHeight*.65,height))});};
+
   const [kind,setKind]=useState<'data'|'boards'>(page==='dashboard'?'boards':'data');
   const [expanded,setExpanded]=useState(false);
   const [query,setQuery]=useState(''),[sort,setSort]=useState('default');
@@ -23,13 +28,16 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
   const row=kind==='data'?56:44;
   const start=Math.max(0,Math.floor(viewport.top/row)-3),end=Math.min(items.length,Math.ceil((viewport.top+viewport.height)/row)+3);
   const total=kind==='data'?datasets.length:boards.length;
-  return <section className="sidebar-library" data-expanded={expanded} aria-label={t('Workspace library')}>
+  return <section ref={root} className="sidebar-library" data-collapsed={layout.collapsed} data-sized={layout.height!==null} style={!layout.collapsed&&layout.height!==null?{flex:`0 1 ${layout.height}px`}:undefined} data-expanded={expanded} aria-label={t('Workspace library')}>
+    {!layout.collapsed&&<div className="library-resize" role="separator" aria-label={t('Resize library')} aria-orientation="horizontal" aria-valuemin={260} aria-valuemax={Math.max(260,Math.floor(window.innerHeight*.65))} aria-valuenow={Math.round(layout.height||root.current?.clientHeight||220)} tabIndex={0} onPointerDown={event=>{if(event.button!==0)return;event.preventDefault();drag.current={y:event.clientY,height:root.current?.clientHeight||220};event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(drag.current)resize(drag.current.height+drag.current.y-event.clientY);}} onPointerUp={event=>{drag.current=null;if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}} onPointerCancel={()=>{drag.current=null;}} onKeyDown={event=>{if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();resize((root.current?.clientHeight||220)+(event.key==='ArrowUp'?20:-20));}else if(event.key==='Home'){event.preventDefault();resize(260);}}}/>}
+    <button className="library-toggle" aria-expanded={!layout.collapsed} aria-controls="library-body" onClick={()=>{setExpanded(false);setLayout(previous=>({...previous,collapsed:!previous.collapsed}));}}>{layout.collapsed?t('Show dataset and dashboard lists'):t('Hide library')}</button>
+    <div id="library-body" className="library-body" hidden={layout.collapsed}>
     <div className="library-tabs" onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();const next=kind==='data'?'boards':'data';setKind(next);document.getElementById(next==='data'?'library-data-tab':'library-boards-tab')?.focus();}}} role="tablist" aria-label={t('Workspace library')}>
       <button role="tab" tabIndex={kind==='data'?0:-1} id="library-data-tab" aria-selected={kind==='data'} aria-controls="sidebar-library-content" onClick={()=>setKind('data')}>{t('데이터 목록')} <small>{datasets.length}</small></button>
       <button role="tab" tabIndex={kind==='boards'?0:-1} id="library-boards-tab" aria-selected={kind==='boards'} aria-controls="sidebar-library-content" onClick={()=>setKind('boards')}>{t('대시보드 목록')} <small>{boards.length}</small></button>
     </div>
     <div className="library-toolbar"><label className="library-search"><Search size={14} aria-hidden="true"/><input type="search" aria-label={kind==='data'?t('Search datasets'):t('Search dashboards')} placeholder={t('이름 검색')} value={query} onChange={event=>setQuery(event.target.value)}/></label><button className="icon-button" disabled={disabled} aria-label={kind==='data'?t('데이터 추가'):t('새 대시보드')} onClick={kind==='data'?onUpload:onCreate}><Plus size={16}/></button></div>
-    <div className="library-sort"><button className="icon-button" aria-label={expanded?t('Restore navigation'):t('Expand library')} title={expanded?t('Restore navigation'):t('Expand library')} aria-pressed={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><span>{tx('{0} / {1}',[items.length,total])}</span><select aria-label={t('List order')} value={sort} onChange={event=>setSort(event.target.value)}><option value="default">{t('Default order')}</option><option value="name">{t('Name order')}</option></select></div>
+    <div className="library-sort"><button className="icon-button" aria-label={expanded?t('Restore navigation'):t('Expand library')} title={expanded?t('Restore navigation'):t('Expand library')} aria-pressed={expanded} onClick={()=>{setLayout(value=>({...value,height:null}));setExpanded(value=>!value);}}>{expanded?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><span>{tx('{0} / {1}',[items.length,total])}</span><select aria-label={t('List order')} value={sort} onChange={event=>setSort(event.target.value)}><option value="default">{t('Default order')}</option><option value="name">{t('Name order')}</option></select></div>
     <div ref={scroll} id="sidebar-library-content" role="tabpanel" aria-labelledby={kind==='data'?'library-data-tab':'library-boards-tab'} tabIndex={0} className={kind==='data'?'dataset-list':'board-list'} onScroll={event=>{const top=event.currentTarget.scrollTop;setViewport(value=>({...value,top}));}}>
       <div className="library-items" style={{height:items.length*row}}>{items.slice(start,end).map((item,offset)=>{
         const active=kind==='data'?item.id===selectedId:page==='dashboard'&&item.id===boardId;
@@ -39,5 +47,6 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
     </div>
     {kind==='boards'&&<div className="library-data-actions"><button className="button" disabled={disabled||!boards.some(b=>b.id===boardId&&!b.shared&&(!b.role||b.role==='owner'))} onClick={()=>onDeleteBoard(boardId)}><Trash2 size={16}/>{t('Delete dashboard')}</button></div>}
     {kind==='data'&&<div className="library-data-actions"><button className="upload-sidebar" disabled={disabled} onClick={onUpload}><Upload size={16}/>{t('데이터 불러오기')}</button><button className="icon-button" aria-label={t('Delete dataset')} title={canDelete?t('Delete selected dataset'):t('Dataset deletion requires an administrator.')} disabled={disabled||!canDelete||!selectedId} onClick={()=>onDelete()}><Trash2 size={16}/></button></div>}
+    </div>
   </section>;
 }

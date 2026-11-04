@@ -43,6 +43,7 @@ with sync_playwright() as pw:
     expect(page.locator('.canvas-item')).to_have_count(2)
     widget=page.locator('.canvas-item').first
     expect(widget.locator('canvas').first).to_be_visible(timeout=20000)
+    widget.scroll_into_view_if_needed();page.wait_for_timeout(150)
     widget.focus();widget.press('Shift+F10')
     menu=page.get_by_role('menu',name='객체 작업',exact=True)
     expect(menu.get_by_role('menuitem',name='위젯 편집',exact=True)).to_be_enabled()
@@ -117,7 +118,7 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width':width,'height':height})
         expect(agent.get_by_role('button',name='에이전트 닫기',exact=True)).to_be_in_viewport()
         expect(agent.get_by_label('에이전트에게 질문',exact=True)).to_be_in_viewport()
-        assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>height*.4
+        assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>agent.evaluate('(n)=>n.clientHeight')*.3
         page.screenshot(path=f'/tmp/agent-chat-{width}.png')
     assert not errors,errors
     browser.close();print('PASS: Enter send, Shift/Alt+Enter newlines, IME guard, 1–5-line scrolling, text-to-action recovery, real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat, responsive composer, autonomous real analysis → charts + analysis dashboard persistence')
