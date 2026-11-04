@@ -95,7 +95,7 @@ def capture(dataset):
             widget.locator('.result-basis').evaluate('(n)=>n.open=false')
             scroller.evaluate('(n)=>{n.scrollLeft=0;n.scrollTop=0}')
             page.evaluate('window.scrollTo(0,0)')
-            snap('01-workspace',[page.locator('.sidebar nav'),page.locator('.object-shelf'),page.locator('.canvas-stage')])
+            snap('01-workspace',[page.locator('.sidebar nav'),page.locator('.shelf-toggle-row'),page.locator('.canvas-stage')])
             page.get_by_role('button',name='보고 보기',exact=True).click()
             page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=4")
             snap('08-report')
@@ -211,7 +211,7 @@ def capture(dataset):
             page.keyboard.press('Escape')
             go('차트 빌더')
             page.get_by_role('button',name='AI 에이전트',exact=True).click()
-            snap('11-agent',[page.get_by_role('dialog')])
+            snap('11-agent',[page.get_by_role('complementary',name='AI 에이전트',exact=True)])
             page.keyboard.press('Escape')
             assert not errors,errors
             (OUT/'capture.json').write_text(json.dumps({'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'locale':'ko','theme':'light; report dark','viewport':[1600,1080],'data':'synthetic 1440 rows; actual local API','annotations':'numbered DOM overlays for documentation only','page_errors':errors},ensure_ascii=False,indent=2)+'\n')

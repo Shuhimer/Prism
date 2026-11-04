@@ -354,7 +354,9 @@
         1600,
         1080
       ],
-      "sha256": "11bb402ed8955cc5874e33af058b7c3892c69086307ebf1089132f6f9f9cfe9a"
+      "sha256": "a7c0414db8aeaec3e0cf563cfe1c767213996e456f5caa6fd52fcb457c51e5b3",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/02-data.png",
@@ -362,7 +364,9 @@
         1600,
         1080
       ],
-      "sha256": "04d111898e6c9baa2e626a8c5b8214803141a467fd93459968d8e314889b53d5"
+      "sha256": "408983882d52473083c81165ff820a947f7468750c786ed4feea6e76d882aa52",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/03-filter.png",
@@ -370,7 +374,9 @@
         1600,
         1080
       ],
-      "sha256": "cc7bb8e0f4bde65c71586cf53e4b61eee474feff4d3c3180efa5e17d3879eab6"
+      "sha256": "d7347b9fe21a1ca3908077d750cc0bc2984255f1cfb0c04599ec30f3a4e8228d",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/04-chart.png",
@@ -378,7 +384,9 @@
         1600,
         1080
       ],
-      "sha256": "cfd28738de060840d7cf37f0027056bbf5865ba6cbcd5353976c51c6248b00af"
+      "sha256": "66043b981ac82f2b974e1d9d15bc868aad755235b235b71a36fce031e028d658",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/05-analysis.png",
@@ -386,7 +394,9 @@
         1600,
         1080
       ],
-      "sha256": "7c1ccef2d8aee1747bb4ed61b85c7cef2021fcbd0147cac2cbb4e9d5dba34851"
+      "sha256": "bbecc3aeb381a8c946a3e87945ab5cfe70d3f966725fc65c90d408a36f863853",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/06-graph.png",
@@ -394,7 +404,9 @@
         1600,
         1080
       ],
-      "sha256": "efb404c3041809885c1e0f4d57388ddd1c8bc28c84a0e50bf64115d04512023f"
+      "sha256": "226787466493ceaefaab90b398a3a6877592a944380eb353dcbdbfb3bdb3756c",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/06-settings.png",
@@ -402,7 +414,9 @@
         1230,
         734
       ],
-      "sha256": "d52c921b570279b74678c1fdab60055056ea4252cc8897479b3a2127d52b034c"
+      "sha256": "51fb4ac177e1877dfa3418a969e4d248824e4e4a95a7715303412ab64371181c",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
@@ -410,7 +424,9 @@
         1600,
         1080
       ],
-      "sha256": "5a309cadb3055912ed5bbe0d6afcdf174929b2cd79dc0b3ddf0edcda8a522726"
+      "sha256": "db76b2a5a890a6473b25d29f1ce513be57d72bf85b082bfc5ff362b41e0ab6e8",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
@@ -418,7 +434,9 @@
         1600,
         1080
       ],
-      "sha256": "a13a14d1ec36030e128d82abdceef311338c1a6f0383e8399e5fd767819bc3dc"
+      "sha256": "3c65032d8fa45ac998617fa52e521157d73f29f9da7c63f816b116f92d8ee734",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/08-report.png",
@@ -426,7 +444,9 @@
         1600,
         1080
       ],
-      "sha256": "8576d3ded6e9bbab79de2fb2869415129d848bb9ba907f23e5c5af1713b876a0"
+      "sha256": "4f6f385e338055d20d31a48c81ad5d6e72011da63aced96faa1a43474314d5ef",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/09-schedule.png",
@@ -434,7 +454,9 @@
         1600,
         1080
       ],
-      "sha256": "3ef1d9ca6e8c20796f2c94ae1b43b766a26b7cc0b55483b9a0a9ddb51dcfae7a"
+      "sha256": "feea1207b1ec61b772a55147eee8e34d2610df382caf680817484a06c75fc8c1",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/10-profile.png",
@@ -442,7 +464,9 @@
         1600,
         1080
       ],
-      "sha256": "7e5bdb9339c3c460f625521191539a77053ecbe1a2c6ee822b85c4e78bde1390"
+      "sha256": "ec0a270f8aaca218e35e3652bfba486472c7e6b68ecbd4a41a8ea35c36732076",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/11-agent.png",
@@ -450,7 +474,9 @@
         1600,
         1080
       ],
-      "sha256": "0ebab1d86695cdbedee65e82bddaca19a1a52b67cd8464f75a251d283d2d827e"
+      "sha256": "1e32b0b5f75df7925c0cdee710490b582ebcdd659c7b81953e4692723ea8f203",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/12-linked-filter.png",
@@ -458,7 +484,9 @@
         1600,
         1080
       ],
-      "sha256": "24ef06381c147d91e79188c4457973cf2ce33f23cc65ca8997fd565e92693c75"
+      "sha256": "5f3561de5bf74bc18fcc6f99f3801f9bf589ef89156452556b9959caf3e7d5cd",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
@@ -466,7 +494,9 @@
         1600,
         1080
       ],
-      "sha256": "c32205f9118e34c5248509578f0fb5662fb0299767ec31d6da889f63b11d0ef5"
+      "sha256": "c3f3b3137382b9daa49828e11a677d546470677af5350282d6ba89d55eff5f45",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
@@ -474,7 +504,9 @@
         1600,
         1080
       ],
-      "sha256": "916a5a1f70d2c77f1a6f58902411c6270b6a7ead17dbee12b70e565ccbae63e3"
+      "sha256": "c52f792f3acd314d21539511c5d7f70abfc3492e4c53ff10d68371a899c2e02b",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -482,7 +514,9 @@
         390,
         844
       ],
-      "sha256": "e618681759a44235514a48c9db21f8a27348dc206bfaf353ada46302729b851e"
+      "sha256": "109544c32e620200cb811b0f7ebe9675db594f7b1d460e592f4a016f793ddeb5",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/15-analysis-input-check.png",
@@ -490,7 +524,9 @@
         1600,
         1080
       ],
-      "sha256": "7216fd909efd309a372242a4a4053558f2b5532de6a0a420782623c1c400b72b"
+      "sha256": "9371bb3ee8296c282e2121e90846d9d16b0e390f5ba010184719213453ff948f",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/16-dataset-delete.png",
@@ -498,7 +534,9 @@
         1600,
         1080
       ],
-      "sha256": "9a94cf7d4956b66c7c7f680f764f4e018fd8e8d35b3052e519b95abd4a65fb91"
+      "sha256": "686d963cd47987c119ef7bcecd3efc1b05043017299a29510640d27dbe15279a",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/17-column-search.png",
@@ -506,7 +544,9 @@
         1600,
         1080
       ],
-      "sha256": "de83a0df493c6002c9ffb4b6a44b14003d1a893bff592b1d2d02a2cfdcc6daa0"
+      "sha256": "cab2d9e030ee0a4cfbf5809cf96f0524c08dbcd6c2df989866fcac2057ede494",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/18-dataset-disconnect.png",
@@ -524,9 +564,9 @@
         1440,
         1050
       ],
-      "sha256": "655ab9c1ee4dd1b35f94bda9c4b6750832789c26c789e34af7c79578523687dc",
-      "captured_at": "2026-11-04T09:08:25.840622+00:00",
-      "scope": "Supplemental local API/browser capture of docked agent panels; synthetic data and deterministic provider."
+      "sha256": "6e2e64471ffd239a375f468325fb82d6db48cd517aca45e41af31b8fc8702fe1",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     },
     {
       "path": "docs/images/guide/20-dashboard-delete.png",
@@ -544,9 +584,9 @@
         390,
         844
       ],
-      "sha256": "5f7ad70d605a57f31d61782c2a7ce9d164d896e2393de8352c38177bdedaa389",
-      "captured_at": "2026-11-04T09:08:25.840867+00:00",
-      "scope": "Supplemental local API/browser capture of docked agent panels; synthetic data and deterministic provider."
+      "sha256": "6af072e3edff3447484fee9bca8de5e2d75f00f1a8bb8bdb1464033ad758bc9b",
+      "captured_at": "2026-11-04T09:35:27.812673+00:00",
+      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

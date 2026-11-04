@@ -1,5 +1,5 @@
 {
-  "source_commit": "08037f263ba10379af2c3d90ca4cfaa883e5f615",
+  "source_commit": "fb4e2383d678a3487991e41df68623b0d436795c",
   "locale": "ko",
   "theme": "light; report dark",
   "viewport": [
@@ -8,5 +8,7 @@
   ],
   "data": "synthetic 1440 rows; actual local API",
   "annotations": "numbered DOM overlays for documentation only",
-  "page_errors": []
+  "page_errors": [],
+  "captured_at": "2026-11-04T09:35:27.812673+00:00",
+  "source_state": "Working tree UX simplification changes based on source_commit; not the unmodified commit."
 }

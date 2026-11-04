@@ -20,6 +20,20 @@ with sync_playwright() as pw:
         for key,name in [('차트 빌더','builder'),('Descriptive statistics & distributions','statistics'),('Clustering & dimension reduction','mining'),('데이터 탐색','data'),('데이터 연결·준비','modeler'),('대시보드','dashboard')]:
             go(key)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+            if name=='builder':
+                expect(page.locator('main .overview')).to_have_count(0)
+                assert page.locator('.page-help').get_attribute('open') is None
+                expect(page.locator('.data-preview [role="grid"]')).to_have_count(0)
+                preview=page.locator('.data-preview').get_by_role('button',name=L('펼치기'),exact=False)
+                preview.click();expect(page.locator('.data-preview [role="grid"]')).to_be_visible(timeout=15000)
+                page.locator('.data-preview').get_by_role('button',name=L('접기'),exact=False).click()
+                if width==1440:
+                    page.evaluate('window.scrollTo(0,0)')
+                    assert page.locator('.chart-preview').bounding_box()['y']<500
+            if name=='dashboard':
+                menu=page.locator('.canvas-add-menu');assert menu.get_attribute('open') is None
+                menu.locator('summary').click();expect(menu.get_by_role('button',name=L('텍스트'),exact=True)).to_be_visible();menu.locator('summary').click()
+
             if width==1440 and name=='modeler':
                 page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
