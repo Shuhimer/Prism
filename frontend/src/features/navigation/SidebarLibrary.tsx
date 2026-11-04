@@ -1,7 +1,7 @@
 import {copyText} from '../context-menu/clipboard';
 import {useContextMenu} from '../context-menu/ContextMenu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileSpreadsheet, LayoutDashboard, Plus, Search, Maximize2, Minimize2, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, LayoutDashboard, Plus, Search, Maximize2, Minimize2 } from 'lucide-react';
 import { t, tx, locale } from '../../i18n';
 import type { Board, DatasetInfo } from '../../types';
 import './sidebarLibrary.css';
@@ -46,8 +46,6 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
       })}</div>
       {!items.length&&<p className="sidebar-hint">{query?t('No matching items.'):t('No items yet.')}</p>}
     </div>
-    {kind==='boards'&&<div className="library-data-actions"><button className="button" disabled={disabled||!boards.some(b=>b.id===boardId&&!b.shared&&(!b.role||b.role==='owner'))} onClick={()=>onDeleteBoard(boardId)}><Trash2 size={16}/>{t('Delete dashboard')}</button></div>}
-    {kind==='data'&&<div className="library-data-actions"><button className="icon-button" aria-label={t('Delete dataset')} title={canDelete?t('Delete selected dataset'):t('Dataset deletion requires an administrator.')} disabled={disabled||!canDelete||!selectedId} onClick={()=>onDelete()}><Trash2 size={16}/></button></div>}
     </div>
   </section>;
 }
