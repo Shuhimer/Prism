@@ -23,6 +23,8 @@ with sync_playwright() as pw:
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
     assert page.locator('.workspace-body').bounding_box()['x']+page.locator('.workspace-body').bounding_box()['width']<=agent.bounding_box()['x']+1
     assert agent.locator('.agent-prompts').evaluate('(n)=>getComputedStyle(n).position')=='absolute'
+    assert agent.locator('.agent-prompts').evaluate('(n)=>getComputedStyle(n).overflowY')=='visible'
+    assert agent.locator('.agent-prompts').evaluate('(n)=>n.scrollHeight<=n.clientHeight+1')
     page.screenshot(path='/tmp/agent-docked.png')
     composer=agent.get_by_label('에이전트에게 질문',exact=True);composer.fill('Draft retained')
     expect(agent.locator('.agent-prompts')).to_have_count(0)
