@@ -118,3 +118,24 @@ helm upgrade --install keda kedacore/keda --version 2.21.0 \
 ```
 
 관리형 클러스터에 Metrics Server가 있으면 중복 설치하지 않는다. 정상적인 kubelet 인증서 신뢰 구성을 사용한다. 설치 후 `kubectl top nodes`로 확인하고 `api.hpa.enabled: true`, `keda.enabled: true`로 앱을 재배포한다. KEDA가 RabbitMQ 주소/자격증명에 접근 가능한지 확인한다. worker 최대 개수, DB 연결 예산, 노드 autoscaler 용량은 별도로 맞춘다. HPA/KEDA는 노드를 직접 생성하지 않는다.
+
+### 내부망 AI 모델 주소가 거부될 때
+
+HTTP도 지원하지만 내부망 목적지는 서버에서 명시적으로 허용해야 한다. 예를 들어 UI 주소가 `http://192.168.10.20:8000/v1`이면 API와 워커 실행 환경에 다음 값을 설정하고 프로세스를 재시작한다.
+
+```bash
+export PRISM_AI_ALLOWED_HOSTS='["192.168.10.20"]'
+```
+
+호스트 이름을 사용하는 경우에는 IP 대신 입력한 이름을 등록한다. 예: `http://llm.internal:8000/v1` → `["llm.internal"]`. 허용 목록에는 프로토콜·포트·경로를 넣지 않는다.
+
+Helm 설치는 기존 values의 `runtime`에 다음을 추가하고 기존 설치 절차로 upgrade한다. 공통 ConfigMap을 API·워커가 함께 사용하고 설정 체크섬 변경으로 Pod가 갱신된다.
+
+```yaml
+runtime:
+  aiAllowedHosts:
+    - llm.internal
+    - 192.168.10.20
+```
+
+허용 목록은 네트워크 연결을 생성하지 않는다. API·워커에서 해당 호스트를 해석하고 포트에 접속할 수 있어야 한다. Pod의 `localhost`는 사용자 PC나 모델 서버를 뜻하지 않는다. 모델 조회는 기본 주소 뒤 `/models`를 호출하므로 제공자의 경로(일반적으로 `/v1`)를 확인한다. 주소 차단, DNS 실패, 연결 실패, 인증 거부, 모델 목록 경로 없음은 UI에서 구분해서 안내한다. 제공자의 응답 본문과 토큰은 오류 안내에 포함하지 않는다.

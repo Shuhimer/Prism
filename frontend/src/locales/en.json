@@ -2174,5 +2174,20 @@
   "{0} widgets": "{0} widgets",
   "이름 검색": "Search names",
   "Restore navigation": "Restore navigation",
-  "Expand library": "Expand library"
+  "Expand library": "Expand library",
+  "Use an HTTP/HTTPS API base URL without credentials, query parameters or fragments.": "Use an HTTP/HTTPS API base URL without credentials, query parameters or fragments.",
+  "AI address lookup is busy. Retry shortly.": "AI address lookup is busy. Retry shortly.",
+  "AI hostname lookup timed out. Check DNS from the API server.": "AI hostname lookup timed out. Check DNS from the API server.",
+  "The API server cannot resolve the AI hostname. Check the hostname and server DNS.": "The API server cannot resolve the AI hostname. Check the hostname and server DNS.",
+  "This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.": "This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.",
+  "The AI provider rejected authentication. Check the token and model access permissions.": "The AI provider rejected authentication. Check the token and model access permissions.",
+  "The model list endpoint was not found. Check the API base path (often /v1), or enter a model ID manually.": "The model list endpoint was not found. Check the API base path (often /v1), or enter a model ID manually.",
+  "The AI provider rejected model discovery. Check provider availability or enter a model ID manually.": "The AI provider rejected model discovery. Check provider availability or enter a model ID manually.",
+  "The AI provider connection timed out. Check the server network and timeout setting.": "The AI provider connection timed out. Check the server network and timeout setting.",
+  "The API server could not connect to the AI provider. Check the host, port, TLS certificate and server network.": "The API server could not connect to the AI provider. Check the host, port, TLS certificate and server network.",
+  "Delete dataset": "Delete dataset",
+  "Delete selected dataset": "Delete selected dataset",
+  "Dataset deletion requires an administrator.": "Dataset deletion requires an administrator.",
+  "The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.": "The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.",
+  "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.": "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first."
 }

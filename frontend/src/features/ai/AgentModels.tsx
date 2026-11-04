@@ -2,9 +2,24 @@ import { t, tr, tx } from '../../i18n';
 import { formatDate } from '../../preferences';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { api } from '../../api';
+import { api, ApiError } from '../../api';
 import { useDialogFocus } from '../../useDialogFocus';
 import '../../agentModels.css';
+
+// Only locally defined diagnostics are displayed; provider bodies never reach the UI.
+const providerErrors: Record<string,string> = {
+  "ai_dns_busy": "AI address lookup is busy. Retry shortly.",
+  "ai_host_blocked": "This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.",
+  "ai_url_invalid": "Use an HTTP/HTTPS API base URL without credentials, query parameters or fragments.",
+  "ai_dns_timeout": "AI hostname lookup timed out. Check DNS from the API server.",
+  "ai_dns_failed": "The API server cannot resolve the AI hostname. Check the hostname and server DNS.",
+  "ai_provider_failed": "The AI provider rejected model discovery. Check provider availability or enter a model ID manually.",
+  "ai_connect_timeout": "The AI provider connection timed out. Check the server network and timeout setting.",
+  "ai_connect_failed": "The API server could not connect to the AI provider. Check the host, port, TLS certificate and server network.",
+  "ai_auth_failed": "The AI provider rejected authentication. Check the token and model access permissions.",
+  "ai_models_missing": "The model list endpoint was not found. Check the API base path (often /v1), or enter a model ID manually."
+};
+function providerError(error: unknown, fallback: string) { return error instanceof ApiError && error.code && providerErrors[error.code] ? t(providerErrors[error.code]) : t(fallback); }
 
 type Scope = 'personal' | 'workspace';
 type Tag = 'general' | 'analysis' | 'fast';
@@ -50,7 +65,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   const [available,setAvailable]=useState<string[]>([]);
   const [discovering,setDiscovering]=useState(false);
   const discoveryVersion=useRef(0);
-  async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url:draft.base_url,api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch{if(version!==discoveryVersion.current)return;setAvailable([]);setError(t('Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
+  async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url:draft.base_url.trim(),api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch(error){if(version!==discoveryVersion.current)return;setAvailable([]);setError(providerError(error,'Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
   const canManageWorkspace = !!(registry?.can_manage_workspace ?? registry?.is_admin);
   useEffect(() => {
     const controller = new AbortController();
@@ -79,9 +94,9 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
     try {
       const model = await api<AgentModel>(editing ? `/ai-models/${encodeURIComponent(editing.id)}` : '/ai-models', { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       replace(model); setEditing(null); setDraft(freshDraft()); setNotice(t("모델을 저장했습니다. 이미지 지원 확인 결과를 목록에서 확인하세요."));
-    } catch {
+    } catch (error) {
       // A remote provider error could contain submitted credentials, so never echo it.
-      setError(t("모델을 저장하지 못했습니다. HTTP/HTTPS 주소, 모델 ID, 인증 키와 서버 연결을 확인한 뒤 다시 시도해 주세요. 입력한 설정은 유지됩니다."));
+      setError(providerError(error,"모델을 저장하지 못했습니다. HTTP/HTTPS 주소, 모델 ID, 인증 키와 서버 연결을 확인한 뒤 다시 시도해 주세요. 입력한 설정은 유지됩니다."));
     } finally { setBusy(''); }
   }
   async function probe(model: AgentModel) {

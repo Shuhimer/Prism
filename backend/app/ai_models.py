@@ -139,32 +139,45 @@ def _allowed_hosts():
     raw = os.environ.get('PRISM_AI_ALLOWED_HOSTS', '')
     try:
         parsed = json.loads(raw)
-        return {str(v).lower() for v in parsed} if isinstance(parsed, list) else set()
+        return {str(v).strip().lower() for v in parsed} if isinstance(parsed, list) else set()
     except ValueError:
         return {v.strip().lower() for v in raw.split(',') if v.strip()}
+
+
+def _destination_error(code, message, status=422):
+    return HTTPException(status, message, headers={'X-Prism-Error-Code': code})
 
 
 def validate_url(url):
     try:
         parsed = urlsplit(url)
-        if parsed.scheme not in {'http','https'} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        if parsed.scheme not in {'http', 'https'} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
             raise ValueError()
         host = parsed.hostname.lower()
-        port = parsed.port or (443 if parsed.scheme=='https' else 80)
-        if not _dns_slots.acquire(timeout=0.1):
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        if parsed.port == 0 or any(c.isspace() for c in host):
             raise ValueError()
-        try:
-            pending = _dns_pool.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
-        except Exception:
-            _dns_slots.release()
-            raise
-        pending.add_done_callback(lambda _: _dns_slots.release())
+    except (ValueError, TypeError):
+        raise _destination_error('ai_url_invalid', 'Use an HTTP/HTTPS API base URL without credentials, query parameters or fragments.') from None
+    if not _dns_slots.acquire(timeout=0.1):
+        raise _destination_error('ai_dns_busy', 'AI address lookup is busy. Retry shortly.', 503)
+    try:
+        pending = _dns_pool.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
+    except Exception:
+        _dns_slots.release()
+        raise
+    pending.add_done_callback(lambda _: _dns_slots.release())
+    try:
         addresses = list({item[4][0] for item in pending.result(timeout=3)})
-        if not addresses or (host not in _allowed_hosts() and any(not ipaddress.ip_address(address).is_global for address in addresses)):
-            raise ValueError()
-        return host, port, addresses
-    except (ValueError, OSError, FutureTimeout):
-        raise HTTPException(422, 'AI API 주소는 HTTP/HTTPS와 허용된 목적지를 사용해야 합니다.') from None
+        if not addresses:
+            raise OSError()
+    except FutureTimeout:
+        raise _destination_error('ai_dns_timeout', 'AI hostname lookup timed out. Check DNS from the API server.', 504) from None
+    except OSError:
+        raise _destination_error('ai_dns_failed', 'The API server cannot resolve the AI hostname. Check the hostname and server DNS.') from None
+    if host not in _allowed_hosts() and any(not ipaddress.ip_address(address).is_global for address in addresses):
+        raise _destination_error('ai_host_blocked', 'This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.')
+    return host, port, addresses
 
 
 class _PinnedHTTPSConnection(__import__('urllib3').connection.HTTPSConnection):
@@ -291,6 +304,18 @@ def discover_models(request: DiscoverModels):
         if not isinstance(values,list): raise ValueError()
         names=sorted({row['id'] for row in values if isinstance(row,dict) and isinstance(row.get('id'),str) and 0<len(row['id'])<=200})[:1000]
         return {'models':names}
+    except HTTPException:
+        raise
+    except ProviderFailure as error:
+        if error.status in (401,403):
+            raise _destination_error('ai_auth_failed', 'The AI provider rejected authentication. Check the token and model access permissions.') from None
+        if error.status == 404:
+            raise _destination_error('ai_models_missing', 'The model list endpoint was not found. Check the API base path (often /v1), or enter a model ID manually.') from None
+        raise _destination_error('ai_provider_failed', 'The AI provider rejected model discovery. Check provider availability or enter a model ID manually.') from None
+    except (requests.Timeout, TimeoutError):
+        raise _destination_error('ai_connect_timeout', 'The AI provider connection timed out. Check the server network and timeout setting.') from None
+    except requests.ConnectionError:
+        raise _destination_error('ai_connect_failed', 'The API server could not connect to the AI provider. Check the host, port, TLS certificate and server network.') from None
     except Exception:
         raise HTTPException(422,'Model list could not be loaded. Check the URI/token or enter the model ID manually.') from None
 

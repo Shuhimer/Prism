@@ -2,7 +2,7 @@ import { recordMeasurement } from './measurements';
 import { locale, t, tr, translateMessage } from './i18n';
 import type { Job } from './types';
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); this.name = 'ApiError'; }
+  constructor(message: string, public status: number, public code?: string) { super(message); this.name = 'ApiError'; }
 }
 const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat';
 const abortError = () => new DOMException('Aborted', 'AbortError');
@@ -69,7 +69,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       const payload = await response.json();
       if (typeof payload.detail === 'string') message = payload.detail;
     } catch { /* Keep a readable message for non-JSON proxy errors. */ }
-    throw new ApiError(translateMessage(message), response.status);
+    throw new ApiError(translateMessage(message), response.status, response.headers.get('X-Prism-Error-Code') || undefined);
   }
   const value = await response.json();
   const path = url.split('?')[0];

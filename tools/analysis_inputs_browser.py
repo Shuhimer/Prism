@@ -41,6 +41,11 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='모델 목록 조회',exact=True).click()
     expect(page.get_by_label('Discovered models',exact=True)).to_be_visible()
     assert calls[-1]['api_key']=='synthetic-token'
+    page.unroute('**/api/ai-models/discover')
+    page.route('**/api/ai-models/discover',lambda route:route.fulfill(status=422,headers={'X-Prism-Error-Code':'ai_host_blocked'},json={'detail':'untrusted secret-token'}))
+    page.get_by_role('button',name='모델 목록 조회',exact=True).click()
+    expect(page.locator('.agent-models-message[role=alert]')).to_contain_text('PRISM_AI_ALLOWED_HOSTS')
+    expect(page.locator('.agent-models-message[role=alert]')).not_to_contain_text('secret-token')
     assert not errors,errors
     browser.close()
     print('PASS: inferred DOUBLE features, pre-submit rejection/recovery, real paired test; HTTP URI, model discovery with/without token and manual model ID')

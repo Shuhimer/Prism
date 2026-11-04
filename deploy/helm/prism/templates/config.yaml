@@ -16,6 +16,7 @@ data:
   PRISM_PYTHON_PREP_MAX_BYTES: {{ .Values.pythonPreparation.maxOutputBytes | quote }}
   PRISM_PYTHON_PREP_RUNTIME_CLASS: {{ .Values.pythonPreparation.runtimeClassName | quote }}
   PRISM_PYTHON_PREP_IMAGE_PULL_SECRETS: {{ toJson .Values.imagePullSecrets | quote }}
+  PRISM_AI_ALLOWED_HOSTS: {{ toJson (.Values.runtime.aiAllowedHosts | default (list)) | quote }}
   PRISM_AI_BASE_URL: {{ .Values.runtime.aiBaseUrl | default "" | quote }}
   PRISM_AI_MODEL: {{ .Values.runtime.aiModel | default "" | quote }}
   PRISM_AI_TIMEOUT_SECONDS: {{ .Values.runtime.aiTimeoutSeconds | default 60 | quote }}

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileSpreadsheet, LayoutDashboard, Plus, Search, Upload, Maximize2, Minimize2 } from 'lucide-react';
+import { FileSpreadsheet, LayoutDashboard, Plus, Search, Upload, Maximize2, Minimize2, Trash2 } from 'lucide-react';
 import { t, tx, locale } from '../../i18n';
 import type { Board, DatasetInfo } from '../../types';
 import './sidebarLibrary.css';
 
 /** One flexible, virtualized library replaces two height-capped lists. */
-export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled,onDataset,onBoard,onUpload,onCreate}:{datasets:DatasetInfo[];boards:Board[];page:string;selectedId:string;boardId:string;disabled:boolean;onDataset:(id:string)=>void;onBoard:(id:string)=>void;onUpload:()=>void;onCreate:()=>void}){
+export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled,onDataset,onBoard,onUpload,onCreate,onDelete,canDelete}:{datasets:DatasetInfo[];boards:Board[];page:string;selectedId:string;boardId:string;disabled:boolean;onDataset:(id:string)=>void;onBoard:(id:string)=>void;onUpload:()=>void;onCreate:()=>void;onDelete:()=>void;canDelete:boolean}){
   const [kind,setKind]=useState<'data'|'boards'>(page==='dashboard'?'boards':'data');
   const [expanded,setExpanded]=useState(false);
   const [query,setQuery]=useState(''),[sort,setSort]=useState('default');
@@ -35,6 +35,6 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
       })}</div>
       {!items.length&&<p className="sidebar-hint">{query?t('No matching items.'):t('No items yet.')}</p>}
     </div>
-    {kind==='data'&&<button className="upload-sidebar" disabled={disabled} onClick={onUpload}><Upload size={16}/>{t('데이터 불러오기')}</button>}
+    {kind==='data'&&<div className="library-data-actions"><button className="upload-sidebar" disabled={disabled} onClick={onUpload}><Upload size={16}/>{t('데이터 불러오기')}</button><button className="icon-button" aria-label={t('Delete dataset')} title={canDelete?t('Delete selected dataset'):t('Dataset deletion requires an administrator.')} disabled={disabled||!canDelete||!selectedId} onClick={onDelete}><Trash2 size={16}/></button></div>}
   </section>;
 }

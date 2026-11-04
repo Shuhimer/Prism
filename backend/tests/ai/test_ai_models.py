@@ -165,3 +165,49 @@ def test_discovery_redacts_failures_and_accepts_optional_token(monkeypatch):
     monkeypatch.setattr(ai,'provider_post',error)
     with pytest.raises(HTTPException) as caught:ai.discover_models(ai.DiscoverModels(base_url='http://models.example/v1',api_key='secret-key-should-not-escape'))
     assert 'secret-key' not in str(caught.value)
+
+@pytest.mark.parametrize('url,code', [
+    ('ftp://models.internal/v1','ai_url_invalid'),
+    ('http://user:secret@models.internal/v1','ai_url_invalid'),
+    ('http://models.internal:0/v1','ai_url_invalid'),
+    ('http://models.internal:8000/v1','ai_host_blocked'),
+])
+def test_destination_diagnostics_without_secrets(monkeypatch,url,code):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.delenv('PRISM_AI_ALLOWED_HOSTS',raising=False)
+    monkeypatch.setattr(ai.socket,'getaddrinfo',lambda *a,**kw:[(2,1,6,'',('192.168.1.20',8000))])
+    with pytest.raises(HTTPException) as caught:ai.validate_url(url)
+    assert caught.value.headers['X-Prism-Error-Code']==code
+    assert 'secret' not in caught.value.detail
+
+
+def test_internal_discovery_requires_exact_host_and_accepts_http(monkeypatch):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setattr(ai.socket,'getaddrinfo',lambda *a,**kw:[(2,1,6,'',('192.168.1.20',8000))])
+    monkeypatch.setattr(ai,'provider_post',lambda *a,**kw:{'data':[{'id':'internal-text'}]})
+    monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS','["http://models.internal:8000/v1"]')
+    with pytest.raises(HTTPException) as caught:ai.discover_models(ai.DiscoverModels(base_url='http://models.internal:8000/v1'))
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_host_blocked'
+    monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS','[" models.internal "]')
+    assert ai.discover_models(ai.DiscoverModels(base_url='http://models.internal:8000/v1'))['models']==['internal-text']
+
+
+def test_dns_failure_has_actionable_diagnostic(monkeypatch):
+    from importlib import reload
+    reload(ai)
+    def fail(*a,**kw):raise ai.socket.gaierror('private resolver details')
+    monkeypatch.setattr(ai.socket,'getaddrinfo',fail)
+    with pytest.raises(HTTPException) as caught:ai.validate_url('http://model.internal/v1')
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_dns_failed'
+    assert 'private resolver' not in caught.value.detail
+
+
+@pytest.mark.parametrize('status,code',[(401,'ai_auth_failed'),(404,'ai_models_missing'),(500,'ai_provider_failed')])
+def test_discovery_provider_status_diagnostics_redact_body(monkeypatch,status,code):
+    def fail(*a,**kw):raise ai.ProviderFailure(status,b'secret-token')
+    monkeypatch.setattr(ai,'provider_post',fail)
+    with pytest.raises(HTTPException) as caught:ai.discover_models(ai.DiscoverModels(base_url='http://model.internal/v1'))
+    assert caught.value.headers['X-Prism-Error-Code']==code
+    assert 'secret-token' not in caught.value.detail

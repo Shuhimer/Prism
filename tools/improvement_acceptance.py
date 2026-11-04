@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
             subprocess.run([sys.executable,str(ROOT/'tools/ux_review_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/preparation_types_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/analysis_inputs_browser.py'),'--url',url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/sidebar_library_browser.py'),'--url',url],check=True,env=env)
         finally:
             process.terminate()

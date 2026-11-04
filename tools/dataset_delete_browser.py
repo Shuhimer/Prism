@@ -1,0 +1,36 @@
+"""Exercise actual trash/delete/restore APIs from visible dataset actions."""
+import argparse,os,shutil
+from playwright.sync_api import sync_playwright,expect
+parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args=parser.parse_args()
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),args=['--no-sandbox'])
+    page=browser.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    result=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Delete QA dataset.csv','mimeType':'text/csv','buffer':b'x,y\n1,2\n2,4\n'}})
+    assert result.ok,result.text();dataset=result.json();identifier=dataset['id']
+    page.goto(args.url);page.locator('#library-data-tab').click()
+    page.locator('.library-search input').fill('Delete QA dataset')
+    page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
+    delete=page.locator('.sidebar-library').get_by_role('button',name='데이터셋 삭제',exact=True)
+    expect(delete).to_be_enabled();delete.click()
+    dialog=page.get_by_role('dialog',name='데이터셋 삭제',exact=True)
+    expect(dialog).to_contain_text('Delete QA dataset')
+    dialog.get_by_role('button',name='취소',exact=True).click();expect(dialog).not_to_be_visible()
+    assert any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
+    delete.click();dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    expect(dialog).not_to_be_visible();expect(page.locator('.dataset-list button')).to_have_count(0)
+    assert not any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
+    assert any(d['asset_id']==identifier for d in page.request.get(args.url+'/api/assets/trash').json())
+    assert page.request.post(args.url+f'/api/assets/dataset/{identifier}/restore').ok
+    board=page.request.put(args.url+'/api/dashboards/delete-reference-qa',data={'name':'Delete protection QA','widgets':[{'id':'delete-reference-widget','datasetId':identifier,'kind':'table','tableColumns':['x','y'],'config':{'title':'Linked table'}}]})
+    assert board.ok,board.text()
+    page.reload();page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Delete QA dataset');page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
+    delete.click();dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    expect(dialog.get_by_role('alert')).to_be_visible()
+    assert any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
+    page.set_viewport_size({'width':390,'height':844})
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    expect(dialog.get_by_role('button',name='취소',exact=True)).to_be_in_viewport()
+    dialog.get_by_role('button',name='취소',exact=True).click()
+    assert not errors,errors
+    browser.close()
+    print('PASS: visible dataset delete, cancel, trash, list refresh, restoration, reference protection and mobile dialog')

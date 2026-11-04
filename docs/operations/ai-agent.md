@@ -52,3 +52,5 @@ The automatic image capability check sends a known 64×64 image and checks its r
 
 
 Model discovery uses `POST /api/ai-models/discover` with `base_url`, optional `api_key`, and `timeout_seconds` (default 60). The server performs a bounded, redirect-free `GET {base_url}/models`; it sends an Authorization header only when a token is supplied. IDs from the OpenAI-compatible `data[].id` response can be selected in the settings form; manual IDs remain supported when discovery is unavailable. Discovery does not save credentials or register a model. Private HTTP services still require the exact host in `PRISM_AI_ALLOWED_HOSTS`.
+
+For Helm deployments, set `runtime.aiAllowedHosts` to the exact private hostnames or IP literals; the shared ConfigMap exports `PRISM_AI_ALLOWED_HOSTS` to API and worker pods. See [private AI setup and troubleshooting](../install/05-options.md#내부망-ai-모델-주소가-거부될-때). Destination validation failures return a bounded `X-Prism-Error-Code`; the UI maps known codes to fixed translated messages rather than displaying provider response bodies.
