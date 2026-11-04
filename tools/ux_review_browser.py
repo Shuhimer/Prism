@@ -38,6 +38,22 @@ with sync_playwright() as pw:
                 for theme in ['light','dark']:
                     page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
                     page.wait_for_timeout(100);page.screenshot(path=f'/tmp/prism-ux-{name}-{theme}.png',full_page=False)
+    # Every analysis family and every data-preparation mode, including narrow layouts.
+    for width in [1440,780,390]:
+        page.set_viewport_size({'width':width,'height':800})
+        go('데이터 연결·준비')
+        for name in ['전처리','결합 (Join)','가상 피벗','서버 파일 가져오기','데이터 연결']:
+            page.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+        if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
+        page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
+        names=page.locator('.analysis-navigation button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
+        for name in names:
+            if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
+            page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
+            page.locator('.analysis-navigation').get_by_role('button',name=name,exact=True).click()
+            page.wait_for_timeout(120)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
     page.set_viewport_size({'width':1440,'height':1050})
     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
     agent=page.get_by_role('dialog',name=L('AI 에이전트'),exact=True)
@@ -52,15 +68,38 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':1440,'height':1050})
     page.get_by_role('button',name=L('설정 열기'),exact=True).click()
     dialog=page.get_by_role('dialog');expect(dialog).to_be_visible()
-    # Every personal/admin settings section must remain reachable without page overflow.
+    # Settings tabs stay in one dialog at every breakpoint (no escape/reopen workaround).
     tab_names=page.locator('.settings-dialog nav button').all_text_contents()
-    for name in tab_names:
-        if not page.locator('.settings-dialog').count():
-            page.keyboard.press('Escape')
-            page.get_by_role('button',name=L('설정 열기'),exact=True).click()
-        page.locator('.settings-dialog nav').get_by_role('button',name=name,exact=True).click();page.wait_for_timeout(150)
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    for width in [1440,780,390]:
+        page.set_viewport_size({'width':width,'height':700})
+        for name in tab_names:
+            button=page.locator('.settings-dialog nav').get_by_role('button',name=name,exact=True)
+            button.click();page.wait_for_timeout(250)
+            expect(page.locator('.settings-dialog')).to_be_visible()
+            expect(button).to_have_attribute('aria-current','page')
+            expect(page.get_by_role('dialog')).to_have_count(1)
+            expect(page.get_by_role('button',name=L('설정 닫기'),exact=True)).to_be_in_viewport()
+            content=page.locator('.settings-content')
+            assert content.evaluate('(n)=>n.scrollWidth<=n.clientWidth+1'),(width,name,'content overflow')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+            content.evaluate('(n)=>n.scrollTop=n.scrollHeight')
+            expect(page.get_by_role('button',name=L('설정 닫기'),exact=True)).to_be_in_viewport()
+            if name==L('AI 모델 설정'):
+                expect(content.locator('.agent-models-form')).to_be_visible()
+                content.get_by_label(L('이름'),exact=True).fill('Unsaved model draft')
+                content.evaluate('(n)=>n.scrollTop=n.scrollHeight')
+                expect(content.locator('.agent-models-form button[type=submit]')).to_be_in_viewport()
+                page.screenshot(path=f'/tmp/prism-settings-models-{width}.png')
+        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
+        display=page.get_by_label(L('표시 이름'),exact=True)
+        original=display.input_value();display.fill('Draft profile')
+        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
+        expect(display).to_have_value('Draft profile');display.fill(original)
+        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+        expect(page.locator('.settings-content').get_by_label(L('이름'),exact=True)).to_have_value('Unsaved model draft')
     page.keyboard.press('Escape');expect(page.get_by_role('dialog')).not_to_be_visible()
+    page.set_viewport_size({'width':1440,'height':1050})
     # Search/filter a column outside the current window; the backend must use all rows.
     name='UX-wide-'+str(time.time_ns())+'.csv'
     csv=','.join(f'c{i}' for i in range(325))+'\n'+''.join(','.join([str(i)]*325)+'\n' for i in range(80))

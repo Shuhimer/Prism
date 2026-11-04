@@ -30,6 +30,11 @@ function checkedAt(value?: string | null) {
 /** Credentials stay in the current form and are never returned by the registry. */
 export function AgentModels({ close, onChanged }: { close: () => void; onChanged?: () => void }) {
   const dialog = useDialogFocus(close);
+  return <div className="modal-backdrop agent-models-backdrop"><div className="agent-models-dialog" role="dialog" aria-modal="true" aria-label={t("AI 모델 설정")} ref={dialog} tabIndex={-1}><AgentModelsContent close={close} onChanged={onChanged}/></div></div>;
+}
+
+/** Shared content: Settings owns navigation/focus; chat can use the quick dialog. */
+export function AgentModelsContent({ close, onChanged }: { close?: () => void; onChanged?: () => void }) {
   const heading = useId();
   const formHeading = useId();
   const nameInput = useRef<HTMLInputElement>(null);
@@ -91,9 +96,8 @@ export function AgentModels({ close, onChanged }: { close: () => void; onChanged
     } catch { setError(t("모델을 삭제하지 못했습니다. 다시 시도해 주세요.")); }
     finally { setBusy(''); }
   }
-  return <div className="modal-backdrop agent-models-backdrop">
-    <div className="agent-models-dialog" role="dialog" aria-modal="true" aria-labelledby={heading} ref={dialog} tabIndex={-1}>
-      <header className="agent-models-heading"><div><h2 id={heading}>{t("AI 모델 설정")}</h2><p className="agent-models-note">{t("OpenAI 호환 모델을 여러 개 등록하고 용도에 맞게 사용하세요. 개인 모델은 본인만, 워크스페이스 모델은 구성원이 함께 사용합니다.")}</p></div><button className="button" onClick={close} aria-label={t("AI 모델 설정 닫기")}>{t("닫기")}</button></header>
+  return <section className="agent-models-content" aria-labelledby={heading}>
+      <header className="agent-models-heading"><div><h2 id={heading}>{t("AI 모델 설정")}</h2><p className="agent-models-note">{t("OpenAI 호환 모델을 여러 개 등록하고 용도에 맞게 사용하세요. 개인 모델은 본인만, 워크스페이스 모델은 구성원이 함께 사용합니다.")}</p></div>{close && <button className="button" onClick={close} aria-label={t("AI 모델 설정 닫기")}>{t("닫기")}</button>}</header>
       {error && <p className="agent-models-message" role="alert">{error}</p>}
       {notice && <p className="agent-models-message" role="status">{notice}</p>}
       <div className="agent-models-layout">
@@ -134,6 +138,5 @@ export function AgentModels({ close, onChanged }: { close: () => void; onChanged
           {busy && <p className="agent-models-note" role="status">{t("서버가 요청을 처리하고 있습니다. 지원 확인에는 최대 60초가 걸릴 수 있습니다.")}</p>}
         </form>
       </div>
-    </div>
-  </div>;
+  </section>;
 }

@@ -33,6 +33,7 @@ class Step(BaseModel):
     replacement: str = Field(default='', max_length=1000)
     value: str | float | int | bool | None = None
     dtype: Literal['string','integer','float','boolean','date','datetime'] = 'string'
+    date_format: str = Field(default='', max_length=120)
     overwrite: bool = False
 
 
@@ -176,8 +177,19 @@ def gui_plan(frame, steps):
                     elif step.kind=='fill_null': value=value.fill_null(pl.lit(step.value).cast(frame.collect_schema()[step.column],strict=True))
                     elif step.kind=='cast':
                         source_type=frame.collect_schema()[step.column]
-                        if source_type==pl.String and step.dtype=='date': value=value.str.to_date(strict=True)
-                        elif source_type==pl.String and step.dtype=='datetime': value=value.str.to_datetime(strict=True)
+                        if step.dtype in {'date','datetime'} and not source_type.is_temporal():
+                            text=value.cast(pl.String).str.strip_chars()
+                            if not step.date_format:
+                                # Compact calendar values are not epoch offsets, even in numeric columns.
+                                compact_time=text.str.contains(r'^\d{14}$')
+                                text=text.str.replace(r'^(\d{4})(\d{2})(\d{2})$', '${1}-${2}-${3}')
+                                text=text.str.replace(r'^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$', '${1}-${2}-${3}T${4}:${5}:${6}')
+                                if step.dtype=='date':
+                                    calendar=pl.when(compact_time).then(text).otherwise(None).str.to_datetime(format='%Y-%m-%dT%H:%M:%S',strict=True).dt.strftime('%Y-%m-%d')
+                                    text=pl.when(compact_time).then(calendar).otherwise(text)
+                            if step.dtype=='date': value=text.str.to_date(format=step.date_format or None,strict=True)
+                            else: value=text.str.to_datetime(format=step.date_format or None,strict=True)
+                        elif step.dtype in {'date','datetime'}: value=value.cast(TYPES[step.dtype],strict=True)
                         elif source_type==pl.String and step.dtype=='boolean': value=value.str.to_lowercase().replace_strict({'true':True,'false':False,'1':True,'0':False},return_dtype=pl.Boolean)
                         else: value=value.cast(TYPES[step.dtype],strict=True)
                     frame=frame.with_columns(value.alias(target))

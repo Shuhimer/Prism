@@ -3,3 +3,11 @@
 .operations-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}.operations-summary>div{padding:20px;background:var(--surface-muted);border:1px solid var(--divider);border-radius:8px}.operations-summary span{display:block;color:var(--text-muted);font-size:12px}.operations-summary strong{display:block;font-size:28px;margin-top:8px}
 
 .settings-body>nav button{justify-content:flex-start}.settings-content form>button+button{margin-left:8px}
+
+.settings-dialog>header{flex-shrink:0}
+.settings-dialog>header>div{min-width:0}
+.settings-dialog>header>.icon-button{flex-shrink:0}
+.settings-body>nav>*{flex-shrink:0}
+.settings-body>nav,.settings-content{overscroll-behavior:contain;scrollbar-gutter:stable}
+.settings-content{container-type:inline-size;overflow-wrap:anywhere}
+.settings-content input,.settings-content select,.settings-content textarea{max-width:100%;min-width:0}

@@ -295,3 +295,35 @@ def test_dag_http_jobs_authorize_all_sources(source):
             time.sleep(.02)
         assert job['status']=='succeeded',job
         assert storage.get(job['result']['dataset_id'])['rows']==4
+
+
+@pytest.mark.parametrize('engine',['polars','duckdb'])
+@pytest.mark.parametrize('values,dtype,fmt,expected',[
+    (['20261015135204',None],'datetime','',['2026-10-15T13:52:04',None]),
+    ([20261015135204,None],'datetime','',['2026-10-15T13:52:04',None]),
+    (['20261015135204',None],'date','',['2026-10-15',None]),
+    (['2026-01-31','2026-02-01',None],'date','',['2026-01-31','2026-02-01',None]),
+    ([' 20260131 ','20260201',None],'date','%Y%m%d',['2026-01-31','2026-02-01',None]),
+    (['31/01/2026','01/02/2026',None],'date','%d/%m/%Y',['2026-01-31','2026-02-01',None]),
+    (['2026-01-31 13:45:06',None],'datetime','%Y-%m-%d %H:%M:%S',['2026-01-31T13:45:06',None]),
+    ([20260131,20260201,None],'date','%Y%m%d',['2026-01-31','2026-02-01',None]),
+])
+def test_temporal_cast_survives_preview_materialization_and_table_query(source,monkeypatch,engine,values,dtype,fmt,expected):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',engine)
+    series=pd.Series(values,dtype='Int64' if isinstance(values[0],int) else 'object')
+    data=storage.save('typed-dates',pd.DataFrame({'day':series}))
+    spec=recipe(data,[{'kind':'cast','column':'day','dtype':dtype,'date_format':fmt}]).model_dump()
+    preview=prep.run(data['id'],spec,True)
+    assert [row['day'] for row in preview['rows']]==expected
+    result=prep.run(data['id'],spec)
+    assert result['columns'][0]['dtype']==('DATE' if dtype=='date' else 'TIMESTAMP')
+    assert [row['day'] for row in execution.query(result['id'],TableQuery())['rows']]==expected
+
+
+def test_invalid_temporal_cast_fails_without_silent_nulls(source):
+    data=storage.save('invalid-date',pd.DataFrame({'day':['20260131','20260230']}))
+    spec=recipe(data,[{'kind':'cast','column':'day','dtype':'date','date_format':'%Y%m%d'}]).model_dump()
+    for preview in [True,False]:
+        with pytest.raises(HTTPException) as error:prep.run(data['id'],spec,preview)
+        assert error.value.status_code==422
+    assert execution.query(data['id'],TableQuery())['rows']==[{'day':'20260131'},{'day':'20260230'}]

@@ -2142,5 +2142,8 @@
   "Value descending": "Value descending",
   "Value ascending": "Value ascending",
   "흐름·계층": "Flow and hierarchy",
-  "지도": "Map"
+  "지도": "Map",
+  "Date / time": "Date / time",
+  "Input date format (optional)": "Input date format (optional)",
+  "Leave blank for automatic detection (including YYYYMMDD and YYYYMMDDhhmmss). Use %Y%m%d%H%M%S for 20261015135204 or %d/%m/%Y for 31/01/2026. Choose datetime to keep the time. Invalid values stop conversion; original data is preserved.": "Leave blank for automatic detection (including YYYYMMDD and YYYYMMDDhhmmss). Use %Y%m%d%H%M%S for 20261015135204 or %d/%m/%Y for 31/01/2026. Choose datetime to keep the time. Invalid values stop conversion; original data is preserved."
 }

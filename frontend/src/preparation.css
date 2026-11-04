@@ -28,3 +28,15 @@
 @media(max-width:850px){.dag-panel>header,.dag-inspector>header{align-items:flex-start;flex-direction:column}.dag-panel>header>div{flex-wrap:wrap}.dag-canvas{height:380px}.dag-canvas .react-flow__minimap{display:none}.dag-inspector{padding:12px}}
 
 .dag-canvas .react-flow__edge-textbg{fill:var(--surface)}.dag-canvas .react-flow__edge-text{fill:var(--text);font-size:11px}.dag-canvas .react-flow__minimap{width:130px;height:90px}.dag-merge{display:grid;gap:18px;margin-top:18px}
+
+/* Inspector forms respond to their panel, not just the browser viewport. */
+.dag-inspector{container-type:inline-size}
+.prepare-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.prepare-fields>.field,.prepare-source>.field{min-width:0;margin:0}
+.prepare-fields input,.prepare-fields select,.prepare-source input,.prepare-source select{min-width:0;min-height:38px;font:inherit}
+.prepare-fields .select-field-search input{min-height:32px}
+.prepare-fields small{font-size:12px;line-height:1.6;color:var(--text-muted);overflow-wrap:anywhere}
+.prepare-formula{margin-top:16px}
+.prepare-formula .prepare-fields{grid-template-columns:minmax(0,1fr) minmax(80px,.4fr) minmax(0,1fr);align-items:start}
+.prepare-formula .prepare-fields>button{grid-column:1/-1;justify-self:start}
+@container(max-width:620px){.prepare-fields,.prepare-source,.prepare-formula .prepare-fields{grid-template-columns:minmax(0,1fr)}}

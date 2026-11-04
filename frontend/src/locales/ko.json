@@ -2142,5 +2142,8 @@
   "Value descending": "값 내림차순",
   "Value ascending": "값 오름차순",
   "흐름·계층": "흐름·계층",
-  "지도": "지도"
+  "지도": "지도",
+  "Date / time": "날짜 / 시간",
+  "Input date format (optional)": "입력 날짜 형식 (선택)",
+  "Leave blank for automatic detection (including YYYYMMDD and YYYYMMDDhhmmss). Use %Y%m%d%H%M%S for 20261015135204 or %d/%m/%Y for 31/01/2026. Choose datetime to keep the time. Invalid values stop conversion; original data is preserved.": "비우면 자동 판별합니다(8자리 날짜·14자리 날짜시간 포함). 20261015135204는 %Y%m%d%H%M%S, 31/01/2026은 %d/%m/%Y입니다. 시각을 유지하려면 datetime을 선택하세요. 잘못된 값은 변환을 중단하며 원본은 유지됩니다."
 }

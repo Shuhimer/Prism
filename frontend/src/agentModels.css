@@ -17,8 +17,8 @@
 .agent-models-evidence{font-size:11px;color:var(--text-muted);line-height:1.6;margin:9px 0}
 .agent-models-evidence summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .agent-models-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px}
-.agent-models-dialog button{min-height:34px}
-.agent-models-dialog button:disabled{color:var(--text-muted);background:var(--surface-muted)}
+.agent-models-content button{min-height:34px}
+.agent-models-content button:disabled{color:var(--text-muted);background:var(--surface-muted)}
 .agent-models-danger{color:var(--danger)}
 .agent-models-form{background:var(--surface-muted);border:1px solid var(--border);border-radius:9px;padding:17px;display:grid;gap:13px}
 .agent-models-form h3{font-size:15px}
@@ -35,3 +35,8 @@
 .agent-models-delete{margin-top:10px;padding:10px;border:1px solid var(--danger);border-radius:6px}
 .agent-models-delete p{font-size:12px;color:var(--text)}
 @media(max-width:760px){.agent-models-backdrop{padding:10px}.agent-models-dialog{padding:18px;max-height:96dvh}.agent-models-layout{grid-template-columns:1fr}.agent-models-form-row{grid-template-columns:1fr}.agent-models-heading{gap:10px}.agent-models-heading h2{font-size:19px}}
+
+.agent-models-content{min-width:0;container-type:inline-size}
+.agent-models-layout>*,.agent-models-heading>div{min-width:0}
+.agent-models-heading>button{flex-shrink:0}
+@container(max-width:680px){.agent-models-layout{grid-template-columns:minmax(0,1fr)}.agent-models-form-row{grid-template-columns:minmax(0,1fr)}}

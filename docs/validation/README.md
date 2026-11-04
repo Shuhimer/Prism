@@ -76,3 +76,7 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 ## 표 스크롤 회귀 확인
 
 `tools/improvement_acceptance.py`는 80행·325컬럼 표에서 실제 마지막 셀까지 가로·세로 이동하고, DOM 셀 수가 제한되는지 확인합니다. `tools/capture_user_guide.py`는 1,440행 대시보드 표를 작은 높이로 줄이고 데이터 기준을 펼친 경우에도 표 하단과 마지막 행·열에 접근할 수 있는지 확인합니다. 촬영용 Chromium의 기본 `--hide-scrollbars` 옵션을 해제했으므로 문서 이미지에도 실제 스크롤바가 표시됩니다. 데이터가 화면에 모두 들어오는 축에는 스크롤바가 필요하지 않습니다.
+
+## UI/UX 상세 점검
+
+설정·분석 메뉴·전처리·대시보드의 점검 항목, 수정 이유와 검증 경계는 [UI/UX 검토](ui-review.md)를 참고하세요.
