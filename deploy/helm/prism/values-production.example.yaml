@@ -11,6 +11,7 @@ runtime:
   jwtAudience: prism-production
   jwksUrl: https://identity.example.com/.well-known/jwks.json
   workspaceClaim: workspace
+  workspacesClaim: workspaces
   s3Bucket: REPLACE_WITH_PRIVATE_VERSIONED_BUCKET
   awsRegion: us-east-1
   # Empty endpoints use AWS SDK region resolution. For compatible providers,

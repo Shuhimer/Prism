@@ -29,6 +29,7 @@ runtime:
   jwtAudience: prism
   jwksUrl: https://identity.example.com/.well-known/jwks.json
   workspaceClaim: workspace
+  workspacesClaim: workspaces
   s3Bucket: prism
   s3Endpoint: ''
   s3PublicEndpoint: ''

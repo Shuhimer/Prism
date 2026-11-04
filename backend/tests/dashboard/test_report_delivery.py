@@ -126,7 +126,12 @@ def test_real_browser_capture(client,monkeypatch,tmp_path,language):
     widgets=[{'id':'chart','kind':'chart','datasetId':dataset,'config':{'kind':'bar','title':'Group totals','x':'group','y':'value','aggregation':'sum'},'placed':True,'layout':{'x':0,'y':0,'w':700,'h':400,'z':1}},
              {'id':'table','kind':'table','datasetId':dataset,'config':{'title':'Details'},'tableColumns':['group','value'],'placed':True,'layout':{'x':720,'y':0,'w':600,'h':400,'z':2}}]
     board={'id':'capture','name':'Report capture test','revision':1,'widgets':widgets}
-    png,freshness=report_capture.capture(board,language=language,timezone='America/New_York')
+    theme='dark' if language=='ja' else 'light'
+    png,freshness=report_capture.capture(board,theme=theme,language=language,timezone='America/New_York')
+    from PIL import Image
+    import io
+    corner=Image.open(io.BytesIO(png)).convert('RGB').getpixel((0,0))
+    assert (max(corner)<80) if theme=='dark' else (min(corner)>180)
     assert png.startswith(b'\x89PNG') and len(png)>10000 and freshness==[]
     (tmp_path/'capture.png').write_bytes(png)
 

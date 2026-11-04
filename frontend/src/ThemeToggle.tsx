@@ -6,7 +6,7 @@ const KEY = 'prism.theme.v1';
 function stored(): Theme | null {
   try { const value = localStorage.getItem(KEY); return value === 'light' || value === 'dark' ? value : null; } catch { return null; }
 }
-function apply(preference: Theme | null): Theme {
+export function applyTheme(preference: Theme | null): Theme {
   const theme = preference ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
@@ -17,9 +17,9 @@ export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:The
   const [preference, setPreference] = useState<Theme | null>(stored);
   const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   useEffect(() => {
-    setTheme(apply(preference));
+    setTheme(applyTheme(preference));
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const change = () => { if (!preference) setTheme(apply(null)); };
+    const change = () => { if (!preference) setTheme(applyTheme(null)); };
     const sync = (event: StorageEvent) => { if (event.key === KEY || event.key === null) setPreference(stored()); };
     const preferences=()=>setPreference(stored());
     window.addEventListener('prism-preferences-change',preferences);
@@ -28,7 +28,7 @@ export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:The
   }, [preference]);
   const choose = (value: Theme | null) => {
     try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* session preference still works */ }
-    setPreference(value); setTheme(apply(value)); onPreferenceChange?.(value);
+    setPreference(value); setTheme(applyTheme(value)); onPreferenceChange?.(value);
   };
   return <div className="theme-controls" role="group" aria-label={t("화면 테마")}>
     <button className="icon-button" aria-label={t("다크 테마")} aria-pressed={theme === 'dark'} title={theme === 'dark' ? t("라이트 테마로 전환") : t("다크 테마로 전환")} onClick={() => choose(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</button>

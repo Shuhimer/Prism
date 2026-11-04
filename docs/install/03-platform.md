@@ -124,3 +124,17 @@ helm upgrade --install prism-login oauth2-proxy/oauth2-proxy --version 10.7.1 \
 이 예제의 `pass_authorization_header`는 **OIDC ID token을 Authorization Bearer로 전달**한다. 따라서 ID token에 workspace claim이 있어야 하고 Prism의 issuer/audience가 그 토큰의 `iss`/`aud`(client `prism`)와 일치해야 한다. 조직이 access token만 허용한다면 검증된 access token을 Authorization에 전달하는 gateway로 구성한다. `pass_access_token`의 `X-Forwarded-Access-Token`만 켜는 것으로는 Prism 인증이 되지 않는다.
 
 브라우저 로그인·로그아웃, 세션 만료, 잘못된 audience/만료 JWT 거부, 서로 다른 workspace 격리를 확인한다. 외부에서 입력한 Authorization을 프록시가 적절히 제거/대체하는지도 검사한다. 대시보드 공유 URL 역시 이 topology에서는 프록시 로그인 정책의 적용을 받는다. 로그인 없는 외부 공유가 필요하면 공유 경로만 좁게 허용하는 별도 gateway 정책을 설계하며 `/api` 전체를 인증 예외로 만들지 않는다.
+
+## 여러 워크스페이스 선택
+
+인증 토큰에 기본 `workspace` 외에 문자열 배열 `workspaces`를 넣습니다. 예:
+
+```json
+{"sub":"alice","workspace":"sales","workspaces":["sales","research"]}
+```
+
+`PRISM_JWT_WORKSPACE_CLAIM`(기본 `workspace`)은 기본 공간, `PRISM_JWT_WORKSPACES_CLAIM`(기본 `workspaces`)은 추가 소속 목록입니다. Helm은 각각 `runtime.workspaceClaim`, `runtime.workspacesClaim`으로 설정합니다. 목록은 최대 100개이며 ID는 1~200자 문자열입니다. 목록이 없으면 기존 단일 공간 동작을 유지합니다. 기본 claim이 없으면 기존과 같이 subject 공간을 포함합니다.
+
+홈에서 선택한 공간을 API의 `__workspace` 쿼리로 전달하며, 서버는 매 요청마다 검증된 토큰의 소속 목록에 포함되는지 확인합니다. 임의 `X-Workspace` 헤더는 사용하지 않습니다. 이 두 claim은 관리자가 통제해야 하며 사용자가 프로필에서 수정하게 해서는 안 됩니다. 소속 변경은 새 토큰이 발급된 뒤 반영되므로 IdP의 세션 갱신·토큰 만료 정책을 함께 구성하세요. 앱의 계정 사용 중지는 요청마다 별도로 검사합니다.
+
+홈에서 접근 가능한 공간을 확인하고 두 탭에서 서로 다른 공간을 여세요. 데이터셋·작업·대시보드가 섞이지 않는지, 목록에 없는 공간 선택이 403인지, 공간별 관리자와 대시보드 공유 권한이 적용되는지 확인합니다. [홈 사용자 안내](../product/workspaces.md)

@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");parser.add_argument("--workbench-only",action="store_true");options=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");parser.add_argument("--workbench-only",action="store_true");parser.add_argument("--home-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -74,7 +74,9 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                     except httpx.HTTPError:pass
                     time.sleep(.1)
                 else:raise RuntimeError('Disposable API startup timed out')
-            if options.preparation_ux_only:
+            if options.home_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/home_browser.py'),'--url',url],check=True,env=env)
+            elif options.preparation_ux_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/preparation_ux_browser.py'),'--url',url],check=True,env=env)
                 subprocess.run([sys.executable,str(ROOT/'tools/preparation_types_browser.py'),'--url',url],check=True,env=env)
             elif options.context_only:

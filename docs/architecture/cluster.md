@@ -36,7 +36,7 @@ Redis 결과 backend와 pod별 SQLite를 공유 상태로 사용하지 않는다
 
 ## 데이터·인증·대시보드
 
-JWT 서명은 RS256/ES256만 허용하고 issuer, audience, subject, expiry를 검증한다. 신뢰하는 IdP의 **서명된** `workspace` claim으로 접근을 제한하며, claim이 없으면 subject를 개인 workspace로 쓴다. claim 이름은 설정 가능하다. 클라이언트 `X-Workspace` 같은 헤더는 사용하지 않는다. IdP가 사용자의 임의 workspace claim 발급을 허용해서는 안 된다.
+JWT 서명은 RS256/ES256만 허용하고 issuer, audience, subject, expiry를 검증한다. 신뢰하는 IdP의 **서명된** `workspace` claim으로 접근을 제한하며, claim이 없으면 subject를 개인 workspace로 쓴다. claim 이름은 설정 가능하다. 서명된 `workspaces` 문자열 배열로 추가 소속을 받을 수 있다. 클라이언트의 `__workspace` 선택은 이 서명된 목록과 기본 공간 중 하나인지 매 요청 검사한다. 클라이언트 `X-Workspace` 같은 헤더는 사용하지 않는다. IdP가 사용자의 임의 workspace claim 발급을 허용해서는 안 된다.
 
 웹 로그인은 기존 OIDC 인증 프록시/게이트웨이를 앞에 연결한다. 프록시가 설정된 issuer/audience에 맞는 서명 JWT를 `Authorization: Bearer ...`로 전달해야 한다. access token과 OIDC ID token의 전달 방식은 프록시에 따라 다르므로 [인증 설치 예제](../install/03-platform.md#인증과-외부-진입점)를 따른다. 브라우저는 같은 origin의 프록시 세션 cookie를 사용한다. 프록시는 외부에서 온 Authorization을 적절히 검증·교체하고 로그인/로그아웃 및 CSRF 방어를 담당해야 한다. 이 저장소에는 독립적인 IdP·로그인 화면을 포함하지 않는다. API 직접 사용은 Bearer 토큰으로 가능하다. 변경 요청의 Origin도 `PRISM_PUBLIC_ORIGIN`과 비교하며, 인증된 응답은 `Cache-Control: no-store`다. auth proxy 뒤의 웹에서 계정을 바꾼 뒤에는 페이지를 새로고침한다.
 

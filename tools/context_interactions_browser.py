@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     config=dict(kind='bar',x='group',y='y',title='Category sales',aggregation='sum',color='#6c5ce7',bins=10,filter_column='',filter_value='',filter_op='contains',group='',size='')
     widgets=[dict(id='bar',datasetId=dataset,kind='chart',config=config,placed=True,wide=False,layout=dict(x=0,y=0,w=550,h=420,z=1)),dict(id='table',datasetId=dataset,kind='table',config=dict(config,title='Linked rows'),tableColumns=['group','x','y'],placed=True,wide=False,layout=dict(x=570,y=0,w=550,h=420,z=2)),dict(id='scatter',datasetId=dataset,kind='chart',config=dict(config,kind='scatter',x='x',title='Raw points'),placed=True,wide=False,layout=dict(x=0,y=440,w=550,h=420,z=3))]
     response=page.request.put(args.url+'/api/dashboards/interactions',data={'name':'Interaction review','widgets':widgets});assert response.ok,response.text()
-    page.goto(args.url);page.locator('#library-data-tab').click()
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click()
     row=page.locator('.dataset-list button').filter(has_text='Interactions.csv');row.click(button='right')
     menu=page.get_by_role('menu');expect(menu.get_by_role('menuitem',name='Explore data',exact=True)).to_be_visible()
     menu.get_by_role('menuitem',name='Explore data',exact=True).click()

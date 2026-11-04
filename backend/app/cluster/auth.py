@@ -18,7 +18,7 @@ PUBLIC={'/api/health','/api/ready','/api/capabilities'}
 def jwks(url): return jwt.PyJWKClient(url,cache_keys=False,timeout=5)
 
 
-def verify(header):
+def verify_memberships(header):
     if not header or not header.startswith('Bearer '): raise HTTPException(401,'로그인이 필요합니다.')
     token=header[7:]
     issuer=os.environ.get('PRISM_JWT_ISSUER');audience=os.environ.get('PRISM_JWT_AUDIENCE')
@@ -29,8 +29,16 @@ def verify(header):
         claims=jwt.decode(token,key,algorithms=['RS256','ES256'],issuer=issuer,audience=audience,options={'require':['sub','exp','iss','aud']})
         subject=claims['sub'];workspace=claims.get(os.environ.get('PRISM_JWT_WORKSPACE_CLAIM','workspace'),subject)
         if not isinstance(subject,str) or not isinstance(workspace,str) or not subject or not workspace or max(len(subject),len(workspace))>200: raise ValueError('Invalid identity')
-        return subject,workspace
+        memberships=claims.get(os.environ.get('PRISM_JWT_WORKSPACES_CLAIM','workspaces'),[])
+        if not isinstance(memberships,list) or len(memberships)>100 or any(not isinstance(item,str) or not item or len(item)>200 for item in memberships):
+            raise ValueError('Invalid workspace memberships')
+        return subject,workspace,list(dict.fromkeys([workspace,*memberships]))
     except (jwt.PyJWTError,ValueError,OSError) as exc: raise HTTPException(401,'유효하지 않거나 만료된 로그인입니다.') from exc
+
+
+def verify(header):
+    subject,workspace,_=verify_memberships(header)
+    return subject,workspace
 
 
 class WorkspaceMiddleware:
@@ -42,23 +50,37 @@ class WorkspaceMiddleware:
             return await self.app(request_scope,receive,send)
         if request_scope['path'] in PUBLIC or not request_scope['path'].startswith('/api/'):
             return await self.bounded(request_scope,receive,send)
-        if not enabled():
-            from .. import accounts
-            await run_in_threadpool(accounts.ensure_member)
-            return await self.tracked(request_scope,receive,send)
+        from urllib.parse import parse_qs
+        from .. import workspaces, storage
         headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}
+        selected=parse_qs(request_scope.get('query_string',b'').decode('utf-8','replace'),keep_blank_values=True).get('__workspace',[])
+        if len(selected)>1:
+            return await JSONResponse({'detail':'Ambiguous workspace selection.'},status_code=400)(request_scope,receive,send)
         try:
-            subject,workspace=await run_in_threadpool(verify,headers.get('authorization'))
+            if enabled():
+                subject,default,memberships=await run_in_threadpool(verify_memberships,headers.get('authorization'))
+                entries=[{'id':item,'name':item} for item in memberships]
+            else:
+                subject,default='local','local'
+                entries=await run_in_threadpool(workspaces.local_entries)
+            workspace=selected[0] if selected else default
+            if workspace not in {entry['id'] for entry in entries}: raise HTTPException(403,'Workspace access denied.')
+            request_scope.setdefault('state',{})['prism_workspaces']=entries
             origin=headers.get('origin');allowed=os.environ.get('PRISM_PUBLIC_ORIGIN','')
-            if origin and request_scope['method'] not in {'GET','HEAD','OPTIONS'} and (not allowed or origin.rstrip('/')!=allowed.rstrip('/')): raise HTTPException(403,'허용되지 않은 요청 출처입니다.')
+            if enabled() and origin and request_scope['method'] not in {'GET','HEAD','OPTIONS'} and (not allowed or origin.rstrip('/')!=allowed.rstrip('/')): raise HTTPException(403,'허용되지 않은 요청 출처입니다.')
         except HTTPException as exc:
             return await JSONResponse({'detail':exc.detail},status_code=exc.status_code)(request_scope,receive,send)
         async def private_send(message):
             if message['type']=='http.response.start':
                 message['headers']=[*message.get('headers',[]),(b'cache-control',b'no-store')]
             await send(message)
-        with scope(subject,workspace):
+        from contextlib import nullcontext
+        catalog=nullcontext() if enabled() else storage.use_catalog(await run_in_threadpool(workspaces.local_catalog,workspace))
+        with scope(subject,workspace),catalog:
             from .. import accounts
+            # A suspended default workspace must not lock the user out of other memberships.
+            if request_scope['path']=='/api/workspaces' and request_scope['method']=='GET':
+                return await self.bounded(request_scope,receive,private_send)
             try:await run_in_threadpool(accounts.ensure_member)
             except HTTPException as exc:return await JSONResponse({'detail':exc.detail},status_code=exc.status_code)(request_scope,receive,private_send)
             return await self.tracked(request_scope,receive,private_send)

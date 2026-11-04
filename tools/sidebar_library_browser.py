@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     page.route('**/api/datasets',lambda route:route.fulfill(json=[existing[0],*datasets]) if route.request.method=='GET' else route.continue_())
     boards=[{'id':f'fixture-board-{i}','name':f'Library dashboard {i:03d}','widgets':[],'revision':1} for i in range(200)]
     page.route('**/api/dashboards',lambda route:route.fulfill(json=boards) if route.request.method=='GET' else route.continue_())
-    page.goto(args.url)
+    page.goto(args.url.rstrip('/')+'/?view=work')
     library=page.locator('.sidebar-library');expect(library).to_be_visible()
     page.locator('#library-data-tab').click()
     listing=library.locator('.dataset-list')

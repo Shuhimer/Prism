@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'inferred-numbers.csv','mimeType':'text/csv','buffer':rows.encode()}})
     assert response.ok,response.text();dataset=response.json()
     assert next(c for c in dataset['columns'] if c['name']=='x')['numeric']
-    page.goto(args.url)
+    page.goto(args.url.rstrip('/')+'/?view=work')
     expect(page.locator('.analysis-navigation button').filter(has_text='통계검정')).to_be_attached(timeout=15000)
     page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
     page.locator('.analysis-navigation').get_by_role('button',name='통계검정',exact=True).click()

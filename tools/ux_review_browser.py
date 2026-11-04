@@ -9,7 +9,7 @@ L=lambda key:labels.get(key,key)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1050},locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(args.url);page.wait_for_timeout(1200)
+    page.goto(args.url.rstrip('/')+'/?view=work');page.wait_for_timeout(1200)
     def go(key):
         nav=page.locator('.sidebar nav').get_by_role('button',name=L(key),exact=True)
         if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()

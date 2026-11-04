@@ -1,5 +1,5 @@
 {
-  "source_commit": "8ba21ec9aedb4e2556cd199baa6a489f23abf699",
+  "source_commit": "f1657ad914063d6506e78e19c3b5b3341c13dbb6",
   "locale": "ko",
   "theme": "light; report dark",
   "viewport": [
@@ -9,73 +9,73 @@
   "data": "synthetic 1440 rows; actual local API",
   "annotations": "numbered DOM overlays for documentation only",
   "page_errors": [],
-  "captured_at": "2026-11-04T13:23:46.485887+00:00",
-  "runtime_source_sha256": "dcdcf926a89b417c3ed428f77c31a8b0e3c1090ed97a8794f720bd73ab5ad592",
-  "source_note": "Current working tree on base 8ba21ec; source hash identifies changes before commit.",
+  "captured_at": "2026-11-04T13:48:08.786046+00:00",
+  "runtime_source_sha256": "0e71455fef6488db993a7b145ab8a970c5acb146c6ee4ec491f463a80f84fbc4",
+  "source_note": "Working tree on f1657ad; home and report use 2400 synthetic rows and nine widgets. Core guide uses 1440 synthetic rows.",
   "refreshed_images": [
     {
       "path": "docs/images/guide/01-workspace.png",
-      "sha256": "88f5750e9d26970aed1265c0227bcf1e39d3d5565ef978a54f1e9f696d40ebde"
+      "sha256": "ca92b99da973e4f4d95b0464e2f5bdad183fd0e4c4ebbd71baa2a8758cb7ae7a"
     },
     {
       "path": "docs/images/guide/02-data.png",
-      "sha256": "4b651e0a2e745408c87420b51eb1770214b605e0b5916a2d6edf7e3ed5b8a702"
+      "sha256": "9d7f04fa3708ea49e89142623fcf036b831bd40e3383e406e4994a22be8a3a57"
     },
     {
       "path": "docs/images/guide/03-filter.png",
-      "sha256": "2c722e43386afbad2c2017ffd248a3d11b56a2b609be803b61c229a1130a93de"
+      "sha256": "9ab57d80115ee7f513f9e57988559013498796683188785da70232234f1877b4"
     },
     {
       "path": "docs/images/guide/04-chart.png",
-      "sha256": "f009645d575bbd01177296d586fd9921ee5c61b69b573c98da6de39d6ac6f465"
+      "sha256": "207fb6923bb2d4170140ac8fc6ab018185f4b602908e3d26cb2653444e300912"
     },
     {
       "path": "docs/images/guide/05-analysis.png",
-      "sha256": "4e6a4d9be90ed52ada148a0666da2a02b0b17618c4d8304611abfac95d945e43"
+      "sha256": "76225c19dfab64d00292f1c78f055aa70d3c5a1bc6a00397d38277ccdf06a059"
     },
     {
       "path": "docs/images/guide/06-graph.png",
-      "sha256": "854767972ffd383366556911efdefd54fd4e36fc94d0c91b2fd7c0250c1d2125"
+      "sha256": "7f8066a1ea5757538e56d9b71f12e4ebfc51be5db40bcdf3ca66f2f58f61e978"
     },
     {
       "path": "docs/images/guide/06-settings.png",
-      "sha256": "05ff93a60095b0fd995ddfbe7ab6152393952282e219791eb944a7f81c475bcd"
+      "sha256": "74510283722f4584d58d22eea4fc3a09c49cbc0a33555fb469e6a0a9a46c1c37"
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
-      "sha256": "d8562091b9fa511053af6af0d72916794089de7c53f90ff4c3234a3c8da3b4e6"
+      "sha256": "7506d474ebdbb4b639c868c84ff2af28ffb54da5878c6bb210dcfe6009153928"
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
-      "sha256": "d4a7c495bf08cd01dd03b13b04419ff0b030fdac9b28f8e8781109dbdb01abdf"
+      "sha256": "2166582f3acf09f75914dabde0a573eaff32767bd0f18a13f42d0ab3fcb59ef9"
     },
     {
       "path": "docs/images/guide/08-report.png",
-      "sha256": "36e24490cc542e75067e6e7fa9dca0b85b0495664507442f61caf227a99d46bc"
+      "sha256": "3ea30ccf0b2e54496de28009d3f77c3a74549e224e02a3d41a9b330fb30809cd"
     },
     {
       "path": "docs/images/guide/09-schedule.png",
-      "sha256": "8505e14b19b4f3c56770ed8470c7f3d95d425586c1722963d598a7e5176cb7be"
+      "sha256": "a611e07ed36df7aec328f3f8c1661506136454dbeb1d92193f4c23516406c0c2"
     },
     {
       "path": "docs/images/guide/10-profile.png",
-      "sha256": "bc643f3eca204634a08d655d949ef2637dbe94e96ec26d91638a9fd38cc67eeb"
+      "sha256": "5c00799a3552e380686199eaf9bdd52abbba214ee7d3485b0efca9f8ecf19ea1"
     },
     {
       "path": "docs/images/guide/11-agent.png",
-      "sha256": "6af7a48084e93c55f674f7cb7c91719e1dbb78475fde1f150a57987449499775"
+      "sha256": "67059e3975bef5049f865c6d70d9e38b728bb4d44e93a4ca9cdc1b2dd5fc1d96"
     },
     {
       "path": "docs/images/guide/12-linked-filter.png",
-      "sha256": "82d58f815e65d7271eca395808318d236524a17934802931acb198c8feb3c029"
+      "sha256": "5d80c2e1890f733b5c0041d07984181b6de5d3d1935643641a5a03d900f5f2a9"
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
-      "sha256": "7e5f2f2f9bc5417bcfffac09e4a0ce0196bf92a3e5444d3c31db8aa0c352aef7"
+      "sha256": "a02e3b0f0cfce868f862cf0dd26b438166e1d8af8b945287ec6d09fef5bdb855"
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
-      "sha256": "fb538240478adfae81cfcf2a766cf9e500654178cfe10c121b44e4b6e6208ad0"
+      "sha256": "d40b9829d0d40a17ebd4e6521a82207953591fda54e5be639a80d55060031e3a"
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -83,19 +83,31 @@
     },
     {
       "path": "docs/images/guide/15-analysis-input-check.png",
-      "sha256": "e6bb086995219861bca69f51dcb84f596b0385ef7097547ae74e15f984504dae"
+      "sha256": "2431ae8bcea027a29f89274b68d462056e5f8511f68038acf58657d5e32a7a11"
     },
     {
       "path": "docs/images/guide/16-dataset-delete.png",
-      "sha256": "e40c6b3dde3e08948709eec9d6daf9a9acdfd94a8815421a128e5523eaaff248"
+      "sha256": "f12ac0a9951265f52e32bec5ea80b1e0d373757ee12cbd13198e8d5ae23715fd"
     },
     {
       "path": "docs/images/guide/17-column-search.png",
-      "sha256": "920a75d3f3e7adbff52a3b2c9f3987dfd0ce0a239f75b03505d8921bc14a6748"
+      "sha256": "7f9b4b061e31e8964b4298d26451df9139dfd7de07bf1ea5112805463b64e623"
     },
     {
-      "path": "docs/images/guide/27-model-reasoning-effort.png",
-      "sha256": "56c7df927652fe0d09cb573583eb42cbed38ef77eeb9ee7e869d78e64f4549bc"
+      "path": "docs/images/guide/31-home-dark.png",
+      "sha256": "71bf83aa680d98366eaffc1255a452b73d250c8c127636f77739fc782cb2e3fb"
+    },
+    {
+      "path": "docs/images/guide/31-home.png",
+      "sha256": "8e2ae377df0f1805b7e8954f5614c156e2be7ffe7ba47a3989ae552cf63d4a56"
+    },
+    {
+      "path": "docs/images/guide/32-home-report-dark.png",
+      "sha256": "eb688939198d50fe51328b65c5fb60897559139abe0cca9712f6c65a5b32b094"
+    },
+    {
+      "path": "docs/images/guide/32-home-report.png",
+      "sha256": "188b38022852930f6f0b104080abcaa199ecebc14e02f144424650d918a9d130"
     }
   ]
 }

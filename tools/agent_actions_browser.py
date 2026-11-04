@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     rows='group,x,y\n'+''.join(f'{"A" if i%2 else "B"},{i+1},{i+2}\n' for i in range(12))
     assert page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Agent action QA.csv','mimeType':'text/csv','buffer':rows.encode()}}).ok
-    page.goto(args.url);page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Agent action QA');page.locator('.dataset-list button').filter(has_text='Agent action QA').click()
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Agent action QA');page.locator('.dataset-list button').filter(has_text='Agent action QA').click()
     expect(page.get_by_label('차트 제목',exact=True)).to_be_visible()
     page.get_by_role('button',name='AI 에이전트',exact=True).click()
     agent=page.locator('.agent-panel')

@@ -18,6 +18,9 @@ def run(*command):
 def main():
     run('npm', '--prefix', 'frontend', 'run', 'build')
     run(sys.executable, 'tools/capture_user_guide.py')
+    run(sys.executable, 'tools/improvement_acceptance.py', '--home-only')
+    for src, dst in [('prism-home-light.png','31-home.png'),('prism-home-dark.png','31-home-dark.png'),('prism-home-report-light.png','32-home-report.png'),('prism-home-report-dark.png','32-home-report-dark.png')]:
+        shutil.copyfile('/tmp/'+src, ROOT/'docs/images/guide'/dst)
     run(sys.executable, 'tools/charts_acceptance.py', '--output', 'docs/images/charts')
     run(sys.executable, 'tools/analytics_acceptance.py', '--output', 'docs/images/analytics')
     run(sys.executable, 'tools/analytics_acceptance.py', '--surface', '--navigation', '--output', 'docs/images/analytics')

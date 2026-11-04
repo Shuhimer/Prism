@@ -9,12 +9,17 @@ async def lifespan(app):
     import os
     if os.environ.get("DATA_VIZ_MODE","local") not in {"local","cluster"}: raise RuntimeError("Invalid DATA_VIZ_MODE")
     if enabled(): models.signing_key()
-    jobs.recover_interrupted()
+    if enabled(): jobs.recover_interrupted()
     from .. import managed_sources
     stop=None;thread=None
     if not enabled():
         import threading
-        managed_sources.recover_local()
+        from .. import workspaces
+        from ..cluster.context import scope
+        for entry in workspaces.local_entries():
+            with scope('local',entry['id']),storage.use_catalog(workspaces.local_catalog(entry['id'])):
+                jobs.recover_interrupted()
+                managed_sources.recover_local()
         stop=threading.Event()
         thread=threading.Thread(target=managed_sources.local_scheduler,args=(stop,storage.catalog_path()),daemon=True)
         thread.start()

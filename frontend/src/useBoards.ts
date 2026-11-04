@@ -1,3 +1,4 @@
+import { selectedWorkspace } from './features/home/workspaceUrl';
 import { t, tr } from './i18n';
 import { uuid } from './types';
 import { useEffect, useRef, useState } from 'react';
@@ -49,7 +50,7 @@ export function useBoards() {
           saved.current.set(b.id, content(b));
         }
         initial = [...remote, ...drafts];
-        if (!initial.length && capability.mode==='local' && localStorage.getItem('prism.boards.imported.v1')!=='true') {
+        if (!initial.length && capability.mode==='local' && (!selectedWorkspace() || selectedWorkspace()==='local') && localStorage.getItem('prism.boards.imported.v1')!=='true') {
           try { const legacy=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(legacy)&&legacy.every(b=>typeof b.id==='string'&&typeof b.name==='string'&&Array.isArray(b.widgets)))initial=legacy.map(b=>({...b,revision:undefined})); } catch { /* Use an empty board if browser data is invalid. */ }
         }
         if (!initial.length) initial = blank();
@@ -74,6 +75,16 @@ export function useBoards() {
     void load(false);
     return () => { alive.current = false; };
   }, []);
+
+  useEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (mode !== 'loading' && latest.current.some(b => b.role !== 'viewer' && saved.current.get(b.id) !== content(b))) {
+        event.preventDefault(); event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', protect);
+    return () => window.removeEventListener('beforeunload', protect);
+  }, [mode]);
 
   function retrySync() {
     if (mode === 'loading') { void load(false); return; }
@@ -126,7 +137,7 @@ export function useBoards() {
           });
           failures.current = 0;
         }
-        if(mode==='local')try{localStorage.setItem('prism.boards.imported.v1','true');}catch{/* Durable server save succeeded. */}
+        if(mode==='local'&&(!selectedWorkspace()||selectedWorkspace()==='local'))try{localStorage.setItem('prism.boards.imported.v1','true');}catch{/* Durable server save succeeded. */}
         setSyncState(t("서버 저장 완료")); setSyncError('');
       } catch (error) {
         if (!alive.current) return;

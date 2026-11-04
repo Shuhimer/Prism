@@ -139,8 +139,8 @@ def get_sharing(identifier: str):
         policy = conn.execute('SELECT owner_subject FROM prism_board_access WHERE workspace=%s AND board_id=%s', (identity().workspace, identifier)).fetchone()
         members = conn.execute('SELECT subject,role FROM prism_board_members WHERE workspace=%s AND board_id=%s ORDER BY subject', (identity().workspace, identifier)).fetchall()
         guests = conn.execute('SELECT id,recipient_workspace AS workspace,recipient_subject AS subject FROM prism_board_guests WHERE workspace=%s AND board_id=%s ORDER BY created_at', (identity().workspace, identifier)).fetchall()
-        for guest in guests: guest['url'] = '/?shared=' + quote(guest['id'], safe='')
-        return {'visibility': board['visibility'], 'owner': policy['owner_subject'], 'members': members, 'guests': guests, 'url': f'/?board={quote(identifier, safe="")}'}
+        for guest in guests: guest['url'] = '/?shared=' + quote(guest['id'], safe='') + '&workspace=' + quote(guest['workspace'], safe='')
+        return {'visibility': board['visibility'], 'owner': policy['owner_subject'], 'members': members, 'guests': guests, 'url': f'/?board={quote(identifier, safe="")}&workspace={quote(identity().workspace, safe="")}'}
 
 
 @router.put('/{identifier}/sharing')

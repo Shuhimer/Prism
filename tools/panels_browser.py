@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False)
     assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     assert page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Panel QA.csv','mimeType':'text/csv','buffer':b'group,x,y\nA,1,2\nB,3,4\n'}}).ok
-    page.goto(args.url);page.locator('#library-data-tab').click();page.locator('.dataset-list button').filter(has_text='Panel QA').click()
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click();page.locator('.dataset-list button').filter(has_text='Panel QA').click()
     library=page.locator('.sidebar-library');initial=library.bounding_box()['height']
     separator=page.get_by_role('separator',name='목록 영역 높이 조절',exact=True)
     separator.focus();separator.press('ArrowDown')

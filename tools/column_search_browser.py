@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     csv=','.join(columns)+'\n'+'\n'.join(','.join(str(i+j) for j in range(len(columns))) for i in range(12))
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Column search QA.csv','mimeType':'text/csv','buffer':csv.encode()}})
     assert response.ok,response.text()
-    page.goto(args.url);page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Column search QA');page.locator('.dataset-list button').filter(has_text='Column search QA').click()
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Column search QA');page.locator('.dataset-list button').filter(has_text='Column search QA').click()
     control=page.get_by_role('combobox',name='X축 · 분류 / 수치 / 시간 변수',exact=True)
     expect(control).to_be_visible();control.click();page.keyboard.type('349')
     expect(page.locator('.search-select-popup').get_by_role('option')).to_have_count(1)

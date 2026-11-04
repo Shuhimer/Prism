@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     result=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Delete QA dataset.csv','mimeType':'text/csv','buffer':b'x,y\n1,2\n2,4\n'}})
     assert result.ok,result.text();dataset=result.json();identifier=dataset['id']
-    page.goto(args.url);page.locator('#library-data-tab').click()
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click()
     page.locator('.library-search input').fill('Delete QA dataset')
     page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
     page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click(button='right')

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'date-format-qa.csv','mimeType':'text/csv','buffer':b'day,amount\n20261015135204,10\n20261016140205,20\n'}})
     assert response.ok,response.text();source=response.json()
-    page.goto(args.url)
+    page.goto(args.url.rstrip('/')+'/?view=work')
     page.locator('.sidebar nav').get_by_role('button',name='데이터 연결·준비',exact=True).click()
     select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),source['id'])
     select_value(page.get_by_label('1단계 작업',exact=True),'cast')

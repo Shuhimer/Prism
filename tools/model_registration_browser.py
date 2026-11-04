@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False)
     assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     def settings():
-        page.goto(args.url)
+        page.goto(args.url.rstrip('/')+'/?view=work')
         page.get_by_role('button',name='설정 열기',exact=True).click()
         page.locator('.settings-dialog nav').get_by_role('button',name='AI 모델 설정',exact=True).click()
     settings()

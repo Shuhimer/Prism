@@ -36,6 +36,7 @@ data:
   PRISM_JWT_ISSUER: {{ .Values.runtime.jwtIssuer | quote }}
   PRISM_JWT_AUDIENCE: {{ .Values.runtime.jwtAudience | quote }}
   PRISM_JWKS_URL: {{ .Values.runtime.jwksUrl | quote }}
+  PRISM_JWT_WORKSPACES_CLAIM: {{ .Values.runtime.workspacesClaim | default "workspaces" | quote }}
   PRISM_JWT_WORKSPACE_CLAIM: {{ .Values.runtime.workspaceClaim | quote }}
   PRISM_S3_BUCKET: {{ .Values.runtime.s3Bucket | quote }}
   PRISM_S3_ENDPOINT: {{ .Values.runtime.s3Endpoint | quote }}

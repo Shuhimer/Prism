@@ -68,10 +68,10 @@ def capture(board,theme='light',language=None,timezone=None):
             page=browser.new_page(viewport={'width':1600,'height':1100},device_scale_factor=1,service_workers='block')
             page.add_init_script("window.__prismPendingReports=0;const originalFetch=window.fetch;window.fetch=(...args)=>{window.__prismPendingReports++;return originalFetch(...args).finally(()=>window.__prismPendingReports--);};")
             page.route('**/*',serve);page.on('pageerror',lambda _:errors.append('보고서 UI 렌더링 실패'))
-            page.goto('http://prism-report.invalid/?board='+board['id'],wait_until='domcontentloaded',timeout=60000)
+            page.goto('http://prism-report.invalid/?view=report&board='+board['id'],wait_until='domcontentloaded',timeout=60000)
             if language or timezone:
                 page.wait_for_function("expected=>(!expected.language||document.documentElement.lang===expected.language)&&(!expected.timezone||localStorage.getItem('prism.timezone')===expected.timezone)",arg={'language':language,'timezone':timezone},timeout=15000)
-            page.locator('[data-report-action=present]').click(timeout=15000)
+            page.wait_for_function("expected=>document.querySelectorAll('.canvas-item').length===expected && !!document.querySelector('.report-heading')",arg=len(widgets),timeout=15000)
             page.wait_for_function("expected=>document.querySelectorAll('.chart-canvas').length>=expected && [...document.querySelectorAll('.chart-canvas')].every(e=>e.querySelector('canvas,svg')) && !document.querySelector('.loading') && window.__prismPendingReports===0",arg=sum(w.get('kind','chart')=='chart' for w in widgets),timeout=60000)
             page.evaluate('document.fonts.ready');page.wait_for_timeout(700)
             if errors or page.locator('.error-banner,.chart-error,.widget-error').count():raise HTTPException(422,'보고서 일부를 렌더링하지 못해 발송을 중단했습니다.')

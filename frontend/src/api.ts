@@ -1,3 +1,4 @@
+import { scopedApiUrl } from './features/home/workspaceUrl';
 import { recordMeasurement } from './measurements';
 import { locale, t, tr, translateMessage } from './i18n';
 import type { Job } from './types';
@@ -58,7 +59,7 @@ async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>v
   for (let attempt = 0; ; attempt++) {
     init?.signal?.throwIfAborted();
     const {onJob: _onJob, ...fetchInit} = init || {};
-    response = await fetch(`/api${url}`, fetchInit);
+    response = await fetch(scopedApiUrl(url), fetchInit);
     if (response.status !== 429 || attempt >= 4) break;
     const retry = Number(response.headers.get('Retry-After'));
     await response.body?.cancel();
@@ -81,7 +82,7 @@ async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>v
     catch (error) {
       // Disposable reads can be abandoned; durable uploads/analyses keep running.
       if (interactive(url) && init?.signal?.aborted) {
-        void fetch(`/api${(value as Job).cancel_url || `/jobs/${(value as Job).id}/cancel`}`, { method: 'POST', keepalive: true }).catch(() => {});
+        void fetch(scopedApiUrl((value as Job).cancel_url || `/jobs/${(value as Job).id}/cancel`), { method: 'POST', keepalive: true }).catch(() => {});
       }
       throw error;
     }
@@ -135,10 +136,10 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
 
 export async function exportDataset(id: string, format: string, shared = false) {
   if (!shared) {
-    const a = document.createElement('a'); a.href = `/api/datasets/${id}/export?format=${format}`; a.download = ''; a.click();
+    const a = document.createElement('a'); a.href = scopedApiUrl(`/datasets/${id}/export?format=${format}`); a.download = ''; a.click();
     return;
   }
-  const response = await fetch(`/api/datasets/${id}/export?format=${format}`);
+  const response = await fetch(scopedApiUrl(`/datasets/${id}/export?format=${format}`));
   if (!response.ok) throw new Error(t("데이터 내보내기를 시작하지 못했습니다."));
   if (response.status === 202) {
     const job = await waitJob(await response.json());

@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from ..cluster.auth import WorkspaceMiddleware
 from .. import (
-    accounts, activity, assets, report_delivery, localization,
+    accounts, activity, assets, report_delivery, localization, workspaces,
     dataset_context, job_context, agent, ai_models, analysis_runs,
     models, connectors, managed_sources, preparation,
 )
@@ -19,7 +19,7 @@ def create_app():
     app = FastAPI(title='Prism · Data Workspace API', version='0.4.0', lifespan=lifespan)
     app.add_middleware(WorkspaceMiddleware)
     for module in (
-        dataset_context, job_context, accounts, activity, assets, report_delivery,
+        dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
         localization, agent, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
         preparation, datasets, dashboards, system,

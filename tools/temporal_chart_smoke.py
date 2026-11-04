@@ -7,7 +7,7 @@ args = parser.parse_args()
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     page=browser.new_page(viewport={'width':1200,'height':800}, timezone_id='Asia/Seoul')
-    page.goto(args.url)
+    page.goto(args.url.rstrip('/')+'/?view=work')
     page.wait_for_timeout(1000)
     result=page.evaluate('''async () => {
       const {chartOption} = await import('/src/features/charts/localizedChartOptions.ts');

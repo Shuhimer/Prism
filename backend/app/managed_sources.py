@@ -356,15 +356,22 @@ def recover_local():
 
 def local_scheduler(stop, path):
     import time
+    from . import workspaces
     next_retention=0.0
     while not stop.wait(1):
-        try:
-            with storage.use_catalog(path):
-                tick()
-                if time.monotonic()>=next_retention:
-                    from . import activity,report_delivery
-                    activity.tick();report_delivery.tick();next_retention=time.monotonic()+60
-        except Exception: pass  # No source secrets or driver errors in logs.
+        due=time.monotonic()>=next_retention
+        try: entries=workspaces.local_entries(path.parent)
+        except Exception: continue
+        for entry in entries:
+            if stop.is_set(): break
+            try:
+                with scope('local',entry['id']),storage.use_catalog(workspaces.local_catalog(entry['id'],path.parent)):
+                    tick()
+                    if due:
+                        from . import activity,report_delivery
+                        activity.tick();report_delivery.tick()
+            except Exception: pass  # An unavailable workspace must not stop others.
+        if due: next_retention=time.monotonic()+60
 
 
 def expire(conn,payload,job_id):

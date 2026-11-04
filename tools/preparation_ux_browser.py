@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False)
  assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
  source=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Type correction.csv','mimeType':'text/csv','buffer':b'day,amount,key\n20261015135204,10,001\n20261016140205,20,002\n'}}).json()
- page.goto(args.url);page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+ page.goto(args.url.rstrip('/')+'/?view=work');page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
  expect(page.get_by_role('button',name='자동 자료형 보정',exact=True)).to_be_visible()
  page.get_by_role('button',name='자료형 직접 변경',exact=True).click();dialog=page.get_by_role('dialog',name='자료형 직접 변경',exact=True)
  expect(dialog.get_by_role('button',name='자료형 변경 미리보기',exact=True)).to_be_disabled()

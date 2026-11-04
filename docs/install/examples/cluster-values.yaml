@@ -9,6 +9,7 @@ runtime:
   jwtAudience: prism
   jwksUrl: https://identity.example.com/realms/analytics/protocol/openid-connect/certs
   workspaceClaim: workspace
+  workspacesClaim: workspaces
   workspaceAdmins:
     analytics-team: [REPLACE_WITH_ADMIN_SUBJECT]
   s3Bucket: prism

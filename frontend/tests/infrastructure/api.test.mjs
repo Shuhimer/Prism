@@ -5,7 +5,11 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
 async function load() {
-  const source = await readFile(new URL('../../src/api.ts', import.meta.url), 'utf8');
+  globalThis.window = { location: { origin: 'http://prism.test', search: '' } };
+  const helper = ts.transpileModule(await readFile(new URL('../../src/features/home/workspaceUrl.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const helperURL = 'data:text/javascript;base64,' + Buffer.from(helper).toString('base64');
+  let source = await readFile(new URL('../../src/api.ts', import.meta.url), 'utf8');
+  source = source.replace("'./features/home/workspaceUrl'", JSON.stringify(helperURL));
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js) + `\n//${Math.random()}`).toString('base64')}`);
 }
@@ -87,4 +91,15 @@ test('completed jobs preserve server queue and execution diagnostics',async()=>{
  assert.ok(rows.some(r=>r.phase==='server_worker_queue'&&r.milliseconds===12));
  assert.ok(rows.some(r=>r.phase==='server_worker_execute'&&r.milliseconds===34));
  assert.ok(rows.some(r=>r.phase==='server_submission_to_attempt'&&r.milliseconds===56));
+});
+
+
+test('API scope follows this tab and explicit home selections, never a shared cookie', async () => {
+  const { api } = await load();
+  const calls=[];
+  globalThis.fetch=async url=>{calls.push(url);return json([]);};
+  window.location.search='?view=work&workspace=research';
+  await api('/datasets');
+  await api('/dashboards?__workspace=sales');
+  assert.deepEqual(calls,['/api/datasets?__workspace=research','/api/dashboards?__workspace=sales']);
 });
