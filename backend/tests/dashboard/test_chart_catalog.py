@@ -12,17 +12,7 @@ from app.features.visualization.contracts import TIME_X, POINTS
 
 client=TestClient(app)
 
-def spec(kind):
-    config={'kind':kind,'x':'category','y':'value'}
-    if kind in {'scatter','bubble','density2d','geo'}:config.update(x='longitude',y='latitude')
-    if kind in {'stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap','sankey'}:config['group']='region'
-    if kind in {'heatmap','parallel','scatter_matrix'}:config['dimensions']=['value','other']
-    if kind=='sunburst':config['dimensions']=['category','region']
-    if kind=='calendar':config.update(x='time',time_unit='day')
-    if kind=='combo':config['secondary_y']='other'
-    if kind=='interval':config.update(lower='low',upper='high')
-    if kind=='bullet':config['target']='other'
-    return config
+from ..support.charts import spec
 
 @pytest.fixture
 def dataset(tmp_path,monkeypatch):
@@ -42,6 +32,16 @@ def test_every_chart(dataset,kind):
     assert response.status_code==200,response.text
     result=response.json()
     assert result['data'] and result['source_rows']==72
+    from app.cluster.shared_boards import selectable_columns
+    columns={c['name']:c['dtype'] for c in storage.get(dataset)['columns']}
+    roles=selectable_columns([{'datasetId':dataset,'config':spec(kind)}],dataset,columns)
+    def selections(data):
+        for row in data:
+            if isinstance(row,dict):
+                if row.get('linkedSelection'):yield row['linkedSelection']
+                yield from selections(row.get('children',[]))
+    for choice in [*result['selections'],*selections(result['data'])]:
+        for condition in choice['conditions']:assert condition['operator'] in roles.get(condition['column'],set())
     if result['selections']:
         filtered=request(dataset,{'kind':'bar','x':'category','y':'value','cross_filters':result['selections'][0]['conditions']})
         assert filtered.status_code==200,filtered.text
@@ -54,7 +54,10 @@ def test_supported_time_roles(dataset,kind):
     assert response.status_code==200,response.text
     result=response.json()
     if kind not in {'box','violin'}:assert result['x_axis_type']=='time'
+    from app.cluster.shared_boards import selectable_columns
+    roles=selectable_columns([{'datasetId':dataset,'config':config}],dataset,{c['name']:c['dtype'] for c in storage.get(dataset)['columns']})
     for choice in result['selections'][:3]:
+        for condition in choice['conditions']:assert condition['operator'] in roles.get(condition['column'],set())
         filtered=request(dataset,{'kind':'bar','x':'category','y':'value','cross_filters':choice['conditions']})
         assert filtered.status_code==200,filtered.text
         assert filtered.json()['source_rows']>0

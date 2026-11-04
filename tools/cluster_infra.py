@@ -14,7 +14,11 @@ def docker(*args):
 
 def up():
     STATE.mkdir(mode=0o700,exist_ok=True)
-    if (STATE/'env.json').exists(): return
+    if (STATE/'env.json').exists():
+        try: running=docker('inspect','--format','{{.State.Running}}',*NAMES).splitlines()
+        except RuntimeError: running=[]
+        if len(running)==len(NAMES) and all(value=='true' for value in running):return
+        raise RuntimeError('Disposable service state is stale. Run tools/cluster_infra.py down, then up; existing state was preserved.')
     password=secrets.token_hex(24)
     iam=STATE/'s3.json'
     iam.write_text(json.dumps({'identities':[{'name':'prism-local','credentials':[{'accessKey':'prism-local','secretKey':password}],'actions':['Admin','Read','Write','List','Tagging']}]}));iam.chmod(0o600)
@@ -32,10 +36,16 @@ def up():
 
 
 def down():
+    failures=[]
     for name in NAMES:
         try: docker('rm','-f','-v',name)
-        except RuntimeError: pass
-    if (STATE/'env.json').exists(): (STATE/'env.json').unlink()
+        except RuntimeError as exc:
+            if 'No such container' not in str(exc):failures.append(name)
+    if failures:
+        raise RuntimeError('Could not stop disposable services: '+', '.join(failures)+'. Configuration was preserved for retry.')
+    # Only files created by these disposable test tools; never arbitrary directories.
+    for filename in ['env.json','s3.json','image.env','image-public.pem',*(name+'.env' for name in NAMES)]:
+        (STATE/filename).unlink(missing_ok=True)
 
 
 if __name__=='__main__':

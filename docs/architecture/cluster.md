@@ -20,7 +20,7 @@ flowchart LR
 
 ## 선택
 
-Celery 5.6을 유지한다. 지금 필요한 것은 여러 사용자의 독립적인 작업을 큐에 넣고 worker pod로 분산하는 기능이다. Celery의 Python 생태계, 운영 도구, RabbitMQ 연동을 그대로 활용한다. Temporal은 장기간의 복잡한 단계별 workflow가 필요할 때, Ray/Dask는 **하나의 계산 자체를 여러 노드로 나눌 때** 검토할 수 있다. 현재는 단일 작업을 worker 한 개에서 Polars streaming으로 실행한다. pod 증설은 동시 처리량을 늘리며 단일 쿼리의 메모리를 합치거나 지연 시간을 자동으로 줄이지 않는다.
+Celery 5.6을 유지한다. 지금 필요한 것은 여러 사용자의 독립적인 작업을 큐에 넣고 worker pod로 분산하는 기능이다. Celery의 Python 생태계, 운영 도구, RabbitMQ 연동을 그대로 활용한다. Temporal은 장기간의 복잡한 단계별 workflow가 필요할 때, Ray/Dask는 **하나의 계산 자체를 여러 노드로 나눌 때** 검토할 수 있다. 현재는 단일 작업을 worker 한 개에서 실행한다. 기본 경로는 Polars이며 확장 차트·시간 집계와 spill 경로는 DuckDB를 사용한다. pod 증설은 동시 처리량을 늘리며 단일 쿼리의 메모리를 합치거나 지연 시간을 자동으로 줄이지 않는다.
 
 Redis 결과 backend와 pod별 SQLite를 공유 상태로 사용하지 않는다. RabbitMQ는 durable quorum queue와 publisher confirm, Celery는 late ACK, prefetch 1, worker-lost 재전달을 사용한다. 운영 RabbitMQ는 세 노드 이상, PostgreSQL/S3는 운영 환경에 맞는 HA·백업 구성이 필요하다. Helm chart는 이 서비스를 새로 설치하지 않고 기존 관리형 서비스를 연결한다.
 

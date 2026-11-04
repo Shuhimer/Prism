@@ -1,4 +1,5 @@
 """Theme preference, keyboard interaction, screenshots and themed PNG export."""
+import shutil
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -7,8 +8,8 @@ BASE='http://127.0.0.1:18080'
 TOKEN=os.environ['PRISM_TEST_TOKEN']
 ARTIFACTS=Path(os.environ['PRISM_TEST_ARTIFACTS'])
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    context=browser.new_context(viewport={'width':1600,'height':1100},color_scheme='dark',accept_downloads=True)
+    browser=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('chromium-browser'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    context=browser.new_context(locale='ko-KR',viewport={'width':1600,'height':1100},color_scheme='dark',accept_downloads=True)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+TOKEN}))
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(BASE,wait_until='networkidle')

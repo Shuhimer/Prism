@@ -57,5 +57,5 @@ def make_demo():
     regions = np.array(['Seoul', 'Busan', 'Tokyo', 'Singapore'])
     cost = rng.normal(150, 35, n).clip(30)
     revenue = cost * rng.uniform(1.3, 2.5, n)
-    frame = pd.DataFrame({'date': pd.date_range('2026-01-01', periods=n).strftime('%Y-%m-%d'), 'category': categories[np.arange(n) % 4], 'region': regions[rng.integers(0, 4, n)], 'revenue': revenue.round(2), 'cost': cost.round(2), 'orders': rng.integers(8, 65, n), 'satisfaction': rng.normal(4.1, .45, n).clip(1, 5).round(2)})
+    frame = pd.DataFrame({'date': pd.date_range('2026-01-01', periods=n), 'category': categories[np.arange(n) % 4], 'region': regions[rng.integers(0, 4, n)], 'revenue': revenue.round(2), 'cost': cost.round(2), 'orders': rng.integers(8, 65, n), 'satisfaction': rng.normal(4.1, .45, n).clip(1, 5).round(2)})
     return storage.save('비즈니스 샘플 · 2026', frame)

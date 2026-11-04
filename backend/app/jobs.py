@@ -46,6 +46,22 @@ def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
     if not slots_reserved and not PENDING.acquire(blocking=False):
         with storage.connect() as conn: conn.execute("UPDATE jobs SET status='failed',error=?,updated_at=? WHERE id=?",('가져오기 작업 대기열이 가득 찼습니다.',now(),identifier))
         raise HTTPException(503,'가져오기 작업 대기열이 가득 찼습니다.')
+    try:
+        _dispatch(identifier,kind,function,args,pins)
+    except BaseException:
+        if not slots_reserved: PENDING.release()
+        # A persisted job that was never handed to a worker is terminal, not queued.
+        try:
+            with storage.connect() as conn:
+                conn.execute("UPDATE jobs SET status='failed',updated_at=?,error=? WHERE id=? AND status='queued'",
+                             (now(),'작업 실행기를 시작하지 못했습니다. 다시 실행해 주세요.',identifier))
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning('Could not persist local admission failure')
+        raise
+
+
+def _dispatch(identifier,kind,function,args,pins):
     path=storage.catalog_path()
     # Persist scope for post-completion reads, not only the worker context.
     refs={**dataset_references(kind,args),'_dataset_pins':pins or {}}
@@ -85,10 +101,7 @@ def start_job(identifier,kind,function,*args,slots_reserved=False,pins=None):
                 from . import activity
                 try:activity.safe_record('job',kind,get(identifier)['status'])
                 finally:PENDING.release()
-    try: EXECUTOR.submit(work)
-    except BaseException:
-        if not slots_reserved: PENDING.release()
-        raise
+    EXECUTOR.submit(work)
 
 
 def get(identifier):

@@ -50,7 +50,7 @@ Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브�
 
 `PYTHONPATH=backend pytest backend/tests/analytics -q`는 41개 방법의 실제 분석 API, 저장 실행 복원 및 가능한 표시 형식의 보드 저장·조회를 포함한다. 학습 데이터와 홀드아웃 분리, 안전한 JSON 예측기의 scikit-learn 동등성, 연관규칙·생존곡선의 수치 기준, 마이크로초 시계열도 검사한다.
 
-`npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `docs/images/analytics/`를 갱신한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.
+`npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `.tools/acceptance/analytics/`에 검증 화면을 저장한다. 문서 갱신은 `--output docs/images/analytics`를 명시한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.
 
 두 변수 표면 검사는 `backend/tests/analytics/test_response_surface.py`에 있다. 다변량 선형 기준값, 나머지 변수 고정, 이진·다중분류의 선택 확률, 외삽, 상수 출력, 최대 격자, 잘못된 축·범위·해상도 및 저장 설정을 검사한다. `python tools/analytics_acceptance.py --surface`는 실제 UI에서 클래스 선택·범위 변경·히트맵·3D 회전·보드 저장 후 새로고침을 검증하고 `surface-*.png` 화면 3장을 생성한다.
 
@@ -59,3 +59,12 @@ Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브�
 `backend/tests/analytics/test_catalog.py`는 모든 실행 방법이 정확히 한 분야에 속하는지와 HTTP 카탈로그를 검사한다. AI 도구 루프는 동일 카탈로그와 화면 분야를 전달하고 원본 행을 포함하지 않는지 확인한다. 프런트엔드 테스트는 다른 화면으로 이동할 때 대시보드 필터·분석 설정이 agent 맥락에 남지 않는지 확인한다.
 
 `python tools/analytics_acceptance.py --surface --navigation`은 목적별 방법 제한, 다른 화면에서 돌아왔을 때 분석 유지, 이력 복원과 분야 이동, agent 텍스트 맥락, 다크 테마, 모바일 메뉴, 표면 저장·복원을 실제 브라우저에서 검사한다. `python tools/improvement_acceptance.py`는 임시 서버와 모의 텍스트 모델을 사용해 여섯 화면의 1440/780/390px 배치·두 테마·전체 설정 탭·가상 표 필터·대시보드 작업을 검사한다. 외부 모델 제공자의 실제 서비스 검증을 의미하지 않는다.
+
+
+## CI와 임시 산출물
+
+CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 실행한다. browser는 `improvement_acceptance`, `charts_acceptance`, `analytics_acceptance --surface --navigation`을 실행하며 `.tools/acceptance/`를 7일 artifact로 보존한다. cluster는 `PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1`을 사용한다. Chromium은 CI에서 설치하고 테스트의 Python 인터프리터를 자식 프로세스에도 유지한다.
+
+`python tools/charts_acceptance.py`는 기본적으로 `.tools/acceptance/charts/`를 사용한다. 차트 가이드 갱신은 `python tools/charts_acceptance.py --output docs/images/charts`로 실행한다. `capture_user_guide.py`는 문서 전용 도구이므로 기존처럼 추적 문서·화면을 갱신한다. 일반 acceptance가 가이드 파일을 바꾸면 CI에서 실패한다.
+
+`cluster_infra.py up`은 상태 파일만 있고 실제 서비스가 없거나 중지된 경우 실패한다. `down`은 지정된 시험 컨테이너 제거에 성공한 뒤 해당 도구가 만든 자격증명·상태 파일만 제거한다. daemon 장애 때는 재시도에 필요한 상태를 보존한다.

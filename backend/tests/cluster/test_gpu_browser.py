@@ -1,5 +1,6 @@
 """Optional real cluster plus Chromium software-WebGL rendering contract."""
 import os
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -26,7 +27,7 @@ def test_gpu_scatter_browser(cluster):
             assert time.monotonic() < deadline
             time.sleep(.2); job = client.get('/api/jobs/' + job['id']).json()
         assert job['status'] == 'succeeded', job
-    artifacts = Path('/workspace/artifacts'); artifacts.mkdir(exist_ok=True)
-    result = subprocess.run(['python', str(Path(__file__).with_name('browser_gpu.py'))], env={**os.environ, 'PRISM_TEST_TOKEN': cluster['token'](workspace), 'PRISM_TEST_ARTIFACTS': str(artifacts)}, text=True, capture_output=True, timeout=180)
+    artifacts = Path(os.environ.get('PRISM_TEST_ARTIFACTS',str(cluster['directory']))); artifacts.mkdir(parents=True,exist_ok=True)
+    result = subprocess.run([sys.executable, str(Path(__file__).with_name('browser_gpu.py'))], env={**os.environ, 'PRISM_TEST_TOKEN': cluster['token'](workspace), 'PRISM_TEST_ARTIFACTS': str(artifacts)}, text=True, capture_output=True, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)

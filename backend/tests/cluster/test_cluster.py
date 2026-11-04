@@ -1,18 +1,10 @@
+import sys
 import time
 from uuid import uuid4
 import pytest
 
 
-def wait(client,response,timeout=90):
-    assert response.status_code==202,response.text
-    initial=response.json();deadline=time.monotonic()+timeout
-    while time.monotonic()<deadline:
-        response=client.get('/api/jobs/'+initial['id']);assert response.status_code==200,response.text
-        job=response.json()
-        if job['status']=='failed': pytest.fail(str(job))
-        if job['status']=='succeeded': return job
-        time.sleep(.2)
-    pytest.fail('Job timed out: '+str(job))
+from ..support.cluster import wait
 
 
 def test_shared_data_queries_and_workspace_isolation(cluster):
@@ -171,12 +163,12 @@ def test_cluster_browser(cluster):
     import os,subprocess
     from pathlib import Path
     if os.environ.get('PRISM_BROWSER_TESTS')!='1': pytest.skip('Optional Chromium UI checks')
-    directory=Path('/workspace/artifacts') if Path('/workspace/artifacts').exists() else cluster['directory']
+    directory=Path(os.environ.get('PRISM_TEST_ARTIFACTS',str(cluster['directory'])))
     workspace=uuid4().hex
     from app.cluster import blobs
     from app.cluster.context import scope
     with scope('browser',workspace):
         blobs.client().put_object(Bucket=blobs.bucket(),Key=blobs.prefix()+'inbox/facts.csv',Body=b'group,value\na,10\nb,20\n')
-    result=subprocess.run(['python',str(Path(__file__).with_name('browser.py'))],env={**os.environ,'PRISM_TEST_TOKEN':cluster['token'](workspace),'PRISM_TEST_ARTIFACTS':str(directory)},text=True,capture_output=True,timeout=180)
+    result=subprocess.run([sys.executable,str(Path(__file__).with_name('browser.py'))],env={**os.environ,'PRISM_TEST_TOKEN':cluster['token'](workspace),'PRISM_TEST_ARTIFACTS':str(directory)},text=True,capture_output=True,timeout=180)
     assert result.returncode==0,result.stdout+result.stderr
     print(result.stdout)

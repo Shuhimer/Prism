@@ -62,4 +62,4 @@
 
 Agent의 `chart_catalog` 도구와 `GET /api/chart-catalog`는 34종의 시간축·다중 측정값·추가 입력 계약을 제공합니다. `ChartConfig`의 `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth`, `max_points`를 제안에 사용할 수 있습니다. 서버 실행과 AI 제안은 같은 입력 검증을 사용합니다.
 
-실제 화면 재생성: `python tools/charts_acceptance.py` (프런트엔드 빌드, 백엔드 개발 의존성, Playwright와 Chromium 필요). 격리 임시 데이터·API를 사용하며 운영 데이터에 쓰지 않습니다. 테스트는 `backend/tests/dashboard/test_chart_catalog.py`, `frontend/tests/charts/extendedCharts.test.mjs`에 있습니다.
+실제 화면 재생성: `python tools/charts_acceptance.py --output docs/images/charts` (프런트엔드 빌드, 백엔드 개발 의존성, Playwright와 Chromium 필요). 격리 임시 데이터·API를 사용하며 운영 데이터에 쓰지 않습니다. 테스트는 `backend/tests/dashboard/test_chart_catalog.py`, `frontend/tests/charts/extendedCharts.test.mjs`에 있습니다.

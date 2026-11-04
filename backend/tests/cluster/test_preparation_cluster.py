@@ -5,7 +5,7 @@ import sqlite3
 from uuid import uuid5,NAMESPACE_URL
 import pytest
 from fastapi import HTTPException
-from test_managed_sources_cluster import managed_database, complete
+from ..support.cluster_managed import managed_database, complete
 from app import managed_sources as managed, preparation, storage, execution
 from app.cluster import repository,operations
 from app.cluster.context import scope,Attempt

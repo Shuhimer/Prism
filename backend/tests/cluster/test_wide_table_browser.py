@@ -1,5 +1,6 @@
 """Browser viewport projection over a real wide table; opt-in with existing suite."""
 import os
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -24,7 +25,7 @@ def test_wide_dataset_virtual_grid_browser(cluster):
         dataset_id = job['result']['dataset_id']
         profile = client.get('/api/datasets/' + dataset_id).json()
         assert profile['rows'] == 200 and len(profile['columns']) == 1000
-    result = subprocess.run(['python', str(Path(__file__).with_name('browser_wide.py'))], env={**os.environ,
+    result = subprocess.run([sys.executable, str(Path(__file__).with_name('browser_wide.py'))], env={**os.environ,
         'PRISM_TEST_TOKEN': cluster['token'](workspace), 'PRISM_TEST_WIDE_DATASET': dataset_id,
         'PRISM_TEST_ARTIFACTS': str(cluster['directory'])}, capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr

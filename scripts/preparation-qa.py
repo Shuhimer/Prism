@@ -14,7 +14,7 @@ with sync_playwright() as pw:
         assert response.ok,response.text();return response.json()
     source=upload('orders.csv',['매출','비용','지역']+[f'feature_{i:03d}' for i in range(301)],[[100+i,40+i,'서울' if i%2==0 else '부산']+[i+j for j in range(301)] for i in range(80)])
     lookup=upload('regions.csv',['지역','그룹'],[['서울','수도권'],['부산','영남']])
-    page.goto(args.url);page.get_by_role('button',name='데이터 모델링',exact=True).click()
+    page.goto(args.url);page.get_by_role('button',name='데이터 연결·준비',exact=True).click()
     page.get_by_label('전처리 원본 데이터셋',exact=True).select_option(source['id'])
     page.get_by_label('결과 컬럼 이름',exact=True).fill('이익')
     page.get_by_label('계산 수식 · 직접 편집 가능',exact=True).fill('col("매출") - col("비용")')

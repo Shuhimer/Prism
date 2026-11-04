@@ -29,7 +29,7 @@ build:
 frontend-test:
 	cd frontend && npm test
 
-check: docs-check test frontend-test build
+check: docs-check dependency-check locale-check test frontend-test build
 
 .PHONY: cluster-up cluster-test cluster-down
 cluster-up:
@@ -58,3 +58,15 @@ test-modules:
 .PHONY: docs-check
 docs-check:
 	$(VENV_PYTHON) tools/check_docs.py
+
+.PHONY: dependency-check locale-check browser-check
+dependency-check:
+	$(VENV_PYTHON) tools/check_dependency_locks.py
+
+locale-check:
+	node scripts/check-locales.mjs
+
+browser-check: build
+	$(VENV_PYTHON) tools/improvement_acceptance.py
+	$(VENV_PYTHON) tools/charts_acceptance.py
+	$(VENV_PYTHON) tools/analytics_acceptance.py --surface --navigation

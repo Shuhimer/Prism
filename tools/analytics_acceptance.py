@@ -1,14 +1,19 @@
 """Disposable real API/browser checks for classification, tuning, scenarios and boards."""
-import csv,io,json,os,shutil,subprocess,sys,tempfile,time
+import argparse,csv,io,json,os,shutil,subprocess,sys,tempfile,time
 from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'docs/images/analytics'
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/analytics')
+parser.add_argument('--surface',action='store_true')
+parser.add_argument('--navigation',action='store_true')
+args=parser.parse_args()
+OUT=args.output
 URL='http://127.0.0.1:18090'
 OUT.mkdir(parents=True,exist_ok=True)
-SURFACE='--surface' in sys.argv
-NAVIGATION='--navigation' in sys.argv
+SURFACE=args.surface
+NAVIGATION=args.navigation
 with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:

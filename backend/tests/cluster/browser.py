@@ -1,4 +1,5 @@
 """Run via test_cluster.py with an ephemeral, locally signed token (not real credentials)."""
+import shutil
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -6,8 +7,8 @@ expect.set_options(timeout=30000)
 BASE='http://127.0.0.1:18080'
 TOKEN=os.environ['PRISM_TEST_TOKEN']
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    context=browser.new_context(viewport={'width':1600,'height':1100},accept_downloads=True)
+    browser=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('chromium-browser'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    context=browser.new_context(locale='ko-KR',viewport={'width':1600,'height':1100},accept_downloads=True)
     context.grant_permissions(['clipboard-read','clipboard-write'],origin=BASE)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+TOKEN}))
     page=context.new_page();page.set_default_timeout(30000);errors=[]
@@ -18,11 +19,15 @@ with sync_playwright() as p:
     expect(page.locator('.board-list')).not_to_contain_text('DO NOT IMPORT')
     page.get_by_role('button',name='샘플로 시작하기',exact=True).click()
     page.locator('.chart-preview canvas').first.wait_for()
-    page.get_by_role('button',name='대시보드에 추가',exact=True).click()
-    page.get_by_label('Y축 · 수치 변수',exact=True).select_option('cost')
+    page.get_by_role('button',name='대시보드로 보내기',exact=True).click()
+    page.get_by_label('Y축 · 측정값 / 좌표',exact=True).select_option('cost')
     page.locator('.chart-preview canvas').first.wait_for()
-    page.get_by_role('button',name='대시보드에 추가',exact=True).click()
+    page.get_by_role('button',name='대시보드로 보내기',exact=True).click()
     page.locator('nav').get_by_role('button',name='대시보드').click()
+    with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method == 'PUT' and all(w.get('placed') is not False for w in r.request.post_data_json.get('widgets', []))) as placement:
+        for card in page.locator('.shelf-card').all():
+            if card.get_by_role('button',name='배치',exact=True).count(): card.get_by_role('button',name='배치',exact=True).click()
+    assert placement.value.status == 200
     expect(page.locator('.dashboard-widget')).to_have_count(2)
     expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     page.get_by_label('대시보드 이름',exact=True).fill('팀 공유 분석 대시보드')
@@ -44,9 +49,13 @@ with sync_playwright() as p:
     assert run_id
     page.get_by_label('대시보드 결과 종류').select_option('summary')
     with page.expect_response(lambda response: '/api/dashboards/' in response.url and response.request.method=='PUT') as save:
-        page.get_by_role('button',name='대시보드에 추가',exact=True).click()
+        page.get_by_role('button',name='대시보드로 보내기',exact=True).click()
     assert save.value.status==200
     page.locator('nav').get_by_role('button',name='대시보드').click()
+    with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method == 'PUT' and all(w.get('placed') is not False for w in r.request.post_data_json.get('widgets', []))) as placement:
+        for card in page.locator('.shelf-card').all():
+            if card.get_by_role('button',name='배치',exact=True).count(): card.get_by_role('button',name='배치',exact=True).click()
+    assert placement.value.status == 200
     expect(page.locator('.dashboard-widget')).to_have_count(3)
     expect(page.locator('.dashboard-widget').nth(2)).to_contain_text('기술 통계 · 요약')
     expect(page.locator('.dashboard-widget').nth(2)).to_contain_text('분석 스냅샷')
@@ -67,6 +76,7 @@ with sync_playwright() as p:
     # Persist a model, inspect all-row outputs, and run new-data inference via UI.
     if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
     page.locator('nav').get_by_role('button',name='군집·차원 축소',exact=True).click()
+    page.get_by_role('checkbox',name='모델 보관 · 전체 행 결과 데이터셋 만들기').check()
     expect(page.get_by_role('checkbox',name='모델 보관 · 전체 행 결과 데이터셋 만들기')).to_be_checked()
     page.get_by_role('button',name='분석 실행',exact=True).click()
     expect(page.locator('.analysis-results .badge')).to_have_text('완료',timeout=45000)
@@ -102,7 +112,7 @@ with sync_playwright() as p:
     response=page.request.put(BASE+'/api/dashboards/'+board['id'],headers=headers,data={**board,'name':'다른 사용자의 변경'})
     assert response.status==200
     page.get_by_label('대시보드 이름',exact=True).fill('충돌 후 보존되는 내 편집')
-    expect(page.locator('.error-banner')).to_contain_text('다른 사용자가')
+    expect(page.locator('.error-banner')).to_contain_text('대시보드가 변경되었습니다.')
     expect(page.get_by_label('대시보드 이름',exact=True)).to_have_value('충돌 후 보존되는 내 편집')
     page.get_by_role('button',name='내보내기',exact=True).click()
     with page.expect_download(timeout=45000) as download:
@@ -111,9 +121,9 @@ with sync_playwright() as p:
     assert file.read_bytes()[:4]==b'PAR1'
     page.screenshot(path=str(file.parent/'prism-cluster-dashboard.png'),full_page=True)
     page.locator('nav').get_by_role('button',name='데이터 연결·준비',exact=True).click()
-    page.get_by_role('button',name='서버 가져오기',exact=True).click()
+    page.locator('.modeler .segmented').get_by_role('button',name='서버 파일 가져오기',exact=True).click()
     page.get_by_placeholder('sales/2026 또는 facts.parquet').fill('facts.csv')
-    page.get_by_role('button',name='서버 파일 가져오기',exact=True).click()
+    page.locator('.modeler .button.primary.full').click()
     expect(page.locator('.modeler-preview .badge')).to_contain_text('생성 완료')
     expect(page.locator('.modeler-preview')).to_contain_text('2행')
     assert not errors,errors

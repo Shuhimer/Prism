@@ -1,4 +1,5 @@
 """External recipient UI; ephemeral fixture tokens stay in process environment."""
+import shutil
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -11,8 +12,8 @@ BOARD = os.environ['PRISM_TEST_SOURCE_BOARD']
 DATASET = os.environ['PRISM_TEST_SOURCE_DATASET']
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
-    context = browser.new_context(viewport={'width': 1600, 'height': 1100})
+    browser = playwright.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('chromium-browser'), headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
+    context = browser.new_context(locale='ko-KR',viewport={'width': 1600, 'height': 1100})
     context.route(BASE + '/**', lambda route: route.continue_(headers={**route.request.headers, 'authorization': 'Bearer ' + GUEST_TOKEN}))
     page = context.new_page()
     page.set_default_timeout(30000)

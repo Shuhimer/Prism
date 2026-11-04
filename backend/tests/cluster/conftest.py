@@ -32,62 +32,63 @@ def cluster(tmp_path_factory):
     config['PRISM_DIRECT_UPLOAD_ENABLED']='true'
     if (ROOT/'frontend/dist').exists(): config['PRISM_STATIC_DIR']=str(ROOT/'frontend/dist')
     previous={k:os.environ.get(k) for k in config}
-    os.environ.update(config)
     from app.cluster import db,blobs
-    stage = "postgres migration"
-    last_error = "unknown"
-    for _ in range(120):
-        try:
-            stage = "postgres migration"
-            db.migrate()
-            stage = "S3 bucket"
-            try: blobs.client().head_bucket(Bucket=blobs.bucket())
-            except Exception as exc:
-                from botocore.exceptions import ClientError
-                if not isinstance(exc, ClientError) or str(exc.response.get("Error", {}).get("Code")) not in {"404", "NoSuchBucket", "NotFound"}:
-                    raise
-                blobs.client().create_bucket(Bucket=blobs.bucket())
-            break
-        except (ImportError, ValueError, TypeError):
-            raise
-        except Exception as exc:
-            import psycopg
-            if isinstance(exc, psycopg.ProgrammingError):
-                raise RuntimeError(f'Permanent readiness failure at {stage}: {type(exc).__name__}') from None
-            # Exception text can contain connection strings. Report only stage/type.
-            last_error = type(exc).__name__
-            time.sleep(.5)
-    else: raise RuntimeError(f'Local cluster readiness failed at {stage}: {last_error}')
     processes=[];logs=[]
-    def spawn(name,args,extra=None):
-        log=(directory/(name+'.log')).open('wb');logs.append(log)
-        scratch=directory/name;scratch.mkdir(exist_ok=True)
-        env={**os.environ,'DATA_VIZ_DATA_DIR':str(scratch),**(extra or {})}
-        process=subprocess.Popen([sys.executable,*args],cwd=ROOT/'backend',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
-        processes.append(process);return process
     def kill(process):
         if process.poll() is None:
             os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=10)
-    def worker(name,delay='0',queues='prism.interactive,prism.batch'):
-        return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
-    api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'])
-    api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'])
-    workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
-    dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'])
-    dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'])
-    def token(workspace,subject='user'):
-        return jwt.encode({'sub':subject,'workspace':workspace,'iss':config['PRISM_JWT_ISSUER'],'aud':config['PRISM_JWT_AUDIENCE'],'exp':int(time.time())+600},key,algorithm='RS256')
-    def client(workspace,port=18080): return httpx.Client(base_url=f'http://127.0.0.1:{port}',headers={'Authorization':'Bearer '+token(workspace)},timeout=20,trust_env=False)
-    for port in (18080,18081):
+    try:
+        os.environ.update(config)
+        stage = "postgres migration"
+        last_error = "unknown"
         for _ in range(120):
             try:
-                if httpx.get(f'http://127.0.0.1:{port}/api/ready',trust_env=False).status_code==200: break
-            except httpx.HTTPError: pass
-            time.sleep(.25)
-        else: raise RuntimeError('API startup failed: inspect '+str(directory))
-    spec=importlib.util.spec_from_file_location('infra',ROOT/'tools/cluster_infra.py');infra=importlib.util.module_from_spec(spec);spec.loader.exec_module(infra)
-    harness=ClusterHarness({'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra})
-    try: yield harness
+                stage = "postgres migration"
+                db.migrate()
+                stage = "S3 bucket"
+                try: blobs.client().head_bucket(Bucket=blobs.bucket())
+                except Exception as exc:
+                    from botocore.exceptions import ClientError
+                    if not isinstance(exc, ClientError) or str(exc.response.get("Error", {}).get("Code")) not in {"404", "NoSuchBucket", "NotFound"}:
+                        raise
+                    blobs.client().create_bucket(Bucket=blobs.bucket())
+                break
+            except (ImportError, ValueError, TypeError):
+                raise
+            except Exception as exc:
+                import psycopg
+                if isinstance(exc, psycopg.ProgrammingError):
+                    raise RuntimeError(f'Permanent readiness failure at {stage}: {type(exc).__name__}') from None
+                # Exception text can contain connection strings. Report only stage/type.
+                last_error = type(exc).__name__
+                time.sleep(.5)
+        else: raise RuntimeError(f'Local cluster readiness failed at {stage}: {last_error}')
+        def spawn(name,args,extra=None):
+            log=(directory/(name+'.log')).open('wb');logs.append(log)
+            scratch=directory/name;scratch.mkdir(exist_ok=True)
+            env={**os.environ,'DATA_VIZ_DATA_DIR':str(scratch),**(extra or {})}
+            process=subprocess.Popen([sys.executable,*args],cwd=ROOT/'backend',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+            processes.append(process);return process
+        def worker(name,delay='0',queues='prism.interactive,prism.batch'):
+            return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
+        api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'])
+        api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'])
+        workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
+        dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'])
+        dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'])
+        def token(workspace,subject='user'):
+            return jwt.encode({'sub':subject,'workspace':workspace,'iss':config['PRISM_JWT_ISSUER'],'aud':config['PRISM_JWT_AUDIENCE'],'exp':int(time.time())+600},key,algorithm='RS256')
+        def client(workspace,port=18080): return httpx.Client(base_url=f'http://127.0.0.1:{port}',headers={'Authorization':'Bearer '+token(workspace)},timeout=20,trust_env=False)
+        for port in (18080,18081):
+            for _ in range(120):
+                try:
+                    if httpx.get(f'http://127.0.0.1:{port}/api/ready',trust_env=False).status_code==200: break
+                except httpx.HTTPError: pass
+                time.sleep(.25)
+            else: raise RuntimeError('API startup failed: inspect '+str(directory))
+        spec=importlib.util.spec_from_file_location('infra',ROOT/'tools/cluster_infra.py');infra=importlib.util.module_from_spec(spec);spec.loader.exec_module(infra)
+        harness=ClusterHarness({'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra})
+        yield harness
     finally:
         for process in processes:
             if process.poll() is None: os.killpg(process.pid,signal.SIGTERM)
@@ -96,7 +97,8 @@ def cluster(tmp_path_factory):
             try: process.wait(timeout=max(.1,deadline-time.monotonic()))
             except subprocess.TimeoutExpired: kill(process)
         for log in logs: log.close()
-        db.pool().close();db.pool.cache_clear();blobs.client.cache_clear()
+        if db.pool.cache_info().currsize: db.pool().close()
+        db.pool.cache_clear();blobs.client.cache_clear()
         for k,v in previous.items():
             if v is None: os.environ.pop(k,None)
             else: os.environ[k]=v

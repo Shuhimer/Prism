@@ -102,3 +102,13 @@ assert 'app.bootstrap.application' not in sys.modules
 '''
     result = subprocess.run([sys.executable, '-c', code], env={**os.environ, 'DATA_VIZ_MODE': 'local', 'DATA_VIZ_DATA_DIR': str(tmp_path), 'POLARS_MAX_THREADS': '2'}, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
+
+
+def test_demo_has_typed_time_axis(dataset):
+    from app.charts import ChartConfig
+    result=service.make_demo()
+    date=next(c for c in result['columns'] if c['name']=='date')
+    assert date['dtype'].startswith('TIMESTAMP')
+    chart=service.chart(result['id'],ChartConfig(kind='line',x='date',y='revenue',time_unit='month'))
+    assert chart['x_axis_type']=='time'
+    assert len(chart['data'])==8

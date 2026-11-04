@@ -1,5 +1,5 @@
 """Real API + browser acceptance and reproducible chart guide screenshots."""
-import io,json,os,shutil,subprocess,sys,tempfile,time
+import argparse,io,json,os,shutil,subprocess,sys,tempfile,time
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import httpx
@@ -7,10 +7,12 @@ import polars as pl
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'backend'))
-from tests.dashboard.test_chart_catalog import spec
+from tests.support.charts import spec
 from app.charts import ChartKind
 from typing import get_args
-OUT=ROOT/'docs/images/charts';OUT.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/charts')
+OUT=parser.parse_args().output;OUT.mkdir(parents=True,exist_ok=True)
 URL='http://127.0.0.1:18091'
 with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}

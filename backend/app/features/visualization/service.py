@@ -1,7 +1,7 @@
 """Extended chart orchestration. Database aggregates precede bounded rendering."""
 from fastapi import HTTPException
 from ... import engine as e
-from ...sql_charts import context
+from .context import context
 from ...charts import display_categories
 from .source import Source
 from .contracts import validate

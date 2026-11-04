@@ -15,7 +15,7 @@ def main():
     args, extra = parser.parse_known_args()
     folder = ROOT / args.suite / 'tests'
     pattern = 'test_*.py' if args.suite == 'backend' else '*.test.mjs'
-    modules = {p.name: p for p in folder.iterdir() if p.is_dir() and any(p.glob(pattern))}
+    modules = {p.name: p for p in folder.iterdir() if p.is_dir() and any(p.rglob(pattern))}
     if args.list:
         print('all ' + ' '.join(sorted(modules)))
         return 0
@@ -26,7 +26,7 @@ def main():
         command = [sys.executable, '-m', 'pytest', str(target), *extra]
     else:
         targets = modules.values() if args.module == 'all' else [modules[args.module]]
-        files = sorted(str(p) for target in targets for p in target.glob(pattern))
+        files = sorted(str(p) for target in targets for p in target.rglob(pattern))
         command = ['node', '--test', *extra, *files]
     return subprocess.call(command, cwd=ROOT)
 

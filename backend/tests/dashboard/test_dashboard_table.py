@@ -26,6 +26,8 @@ def test_table_widget_save_requires_existing_scoped_columns(monkeypatch):
 
 
 def test_shared_table_exposes_only_persisted_columns_and_visible_widgets(monkeypatch):
+    from app import storage
+    monkeypatch.setattr(storage, 'get', lambda _: {'columns': []})
     widgets=[
         {'id':'table-1','kind':'table','datasetId':'real-dataset','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':True},
         {'id':'hidden','kind':'table','datasetId':'real-dataset','config':{'title':'Hidden'},'tableColumns':['secret'],'placed':False},

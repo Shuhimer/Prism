@@ -11,3 +11,13 @@ data
 scratch
 
 .env*
+
+# Verification and documentation are not runtime inputs.
+docs
+tools
+scripts
+.github
+backend/tests
+backend/benchmarks
+frontend/tests
+artifacts

@@ -113,7 +113,8 @@ class TableBody(BaseModel):
 
 
 
-def selectable_columns(widgets, dataset_id):
+def selectable_columns(widgets, dataset_id, columns=None):
+    from ..features.visualization.contracts import selection_roles
     permitted = {}
     for sibling in widgets:
         if sibling.get('placed') is False: continue
@@ -122,22 +123,20 @@ def selectable_columns(widgets, dataset_id):
             continue
         if sibling.get('kind', 'chart') != 'chart' or sibling.get('datasetId') != dataset_id:
             continue
-        config = sibling.get('config', {})
-        kind = config.get('kind', 'bar')
-        if kind == 'heatmap':
-            continue  # Correlation cells do not carry row selections.
-        if kind in {'scatter', 'bubble'}:
-            selections = [(config.get('x'), 'range'), (config.get('y'), 'range')]
-        elif kind == 'histogram':
-            selections = [(config.get('y'), 'range')]
-        else:
-            selections = [(config.get('x'), 'in')]
-            if kind == 'stacked':
-                selections.append((config.get('group'), 'in'))
+        config = ChartConfig(**sibling.get('config', {}))
+        selections = selection_roles(config, columns or {})
         for column, operator in selections:
             if column:
                 permitted.setdefault(column, set()).add(operator)
     return permitted
+
+
+def board_selection_columns(board, dataset_id):
+    from .. import storage
+    # Resolve schema under the persisted owner's scope. Never expose it to viewers.
+    with scope(board['owner_subject'], board['workspace']):
+        columns={column['name']:column['dtype'] for column in storage.get(dataset_id)['columns']}
+    return selectable_columns(board['widgets'],dataset_id,columns)
 
 
 def scoped_job(job, grant_id):
@@ -167,7 +166,7 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         widget = widget_from(board, widget_id, 'chart')
         # Cross-filtering may reference displayed axes on charts of this dataset,
         # not arbitrary hidden columns or a client-supplied replacement query.
-        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        permitted = board_selection_columns(board, widget['datasetId'])
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.cross_filters):
             raise HTTPException(422, '공유 차트에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
         config = ChartConfig(**widget.get('config', {}))
@@ -194,7 +193,7 @@ def table(grant_id: str, widget_id: str, body: TableBody):
     with db.connection() as conn:
         board = access(conn, grant_id, lock=True)
         widget = widget_from(board, widget_id, 'table')
-        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        permitted = board_selection_columns(board, widget['datasetId'])
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
             raise HTTPException(422, '공유 대시보드에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
         validate_table_view(widget, body)
@@ -279,7 +278,7 @@ def agent_insight(grant_id: str, widget_id: str, body: InsightBody):
     with db.connection() as conn:
         board = access(conn, grant_id, lock=True)
         widget = widget_from(board, widget_id, 'agent')
-        permitted = selectable_columns(board['widgets'], widget['datasetId'])
+        permitted = board_selection_columns(board, widget['datasetId'])
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
             raise HTTPException(422, '공유 대시보드에 표시된 열로만 필터를 적용할 수 있습니다.')
         spec = InsightRequest(columns=widget['agentColumns'], prompt=widget.get('agentPrompt', 'Explain the selected statistics and current filters.'), filters=body.filters)

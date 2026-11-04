@@ -1,7 +1,7 @@
 from uuid import uuid4
 import pytest
 from fastapi import HTTPException
-from test_cluster import wait
+from ..support.cluster import wait
 
 
 def test_persisted_model_prediction_cross_api_and_tamper(cluster):

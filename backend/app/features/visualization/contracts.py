@@ -87,3 +87,27 @@ def catalog():
             'time_contract':'Typed DATE/TIMESTAMP only. Naive timestamps mean UTC. Buckets use selected IANA timezone, half-open [start,end) filters, and chronological sorting. Missing intervals are not fabricated as zero.',
             'inputs':'ChartConfig JSON schema defines parameters. Grouped series may use group or measures. Interval bounds are supplied values, not inferred confidence intervals. Correlation dimensions are selectable.',
             'limits':'Bounded render output; aggregation stays on server. Complex charts use DuckDB spill execution. KDE/violin use bounded binned density estimates.'}
+
+
+def selection_roles(config, columns):
+    """Only columns that actually form rendered row predicates can be shared.
+
+    This describes saved chart semantics, never client-supplied column permissions.
+    Correlation cells, bubble size and numerical measures are not row selectors.
+    """
+    kind=config.kind
+    if kind=='heatmap':return []
+    if kind in POINTS|{'geo'}:return [(config.x,'range'),(config.y,'range')]
+    if kind in {'parallel','scatter_matrix'}:return [(name,'range') for name in config.dimensions]
+    if kind=='sunburst':return [(name,'in') for name in config.dimensions]
+    if kind=='sankey':return [(config.x,'in'),(config.group,'in')]
+    if kind=='histogram':return [(config.y,'range')]
+    if kind=='kde':return [(config.group,'in')] if config.group else []
+    if kind in {'box','violin'} and not config.x:
+        return [(config.group,'in')] if config.group and (kind=='violin' or extended(config,columns)) else []
+    from .source import Source
+    axis=Source(None,'',columns,config).axis
+    selections=[(config.x,'range' if axis!='category' else 'in')] if config.x else []
+    grouped=kind in {'stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap'} or kind in {'line','area'} and config.series_mode=='group'
+    if grouped and config.group and not config.measures:selections.append((config.group,'in'))
+    return selections

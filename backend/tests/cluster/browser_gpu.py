@@ -1,4 +1,5 @@
 """Software WebGL verifies rendering, context loss and original-point exports."""
+import shutil
 import json
 import os
 import time
@@ -9,13 +10,14 @@ expect.set_options(timeout=45000)
 BASE='http://127.0.0.1:18080'
 ARTIFACTS=Path(os.environ['PRISM_TEST_ARTIFACTS'])
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader'])
-    context=browser.new_context(viewport={'width':1600,'height':1100},accept_downloads=True)
+    browser=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('chromium-browser'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader'])
+    context=browser.new_context(locale='ko-KR',viewport={'width':1600,'height':1100},accept_downloads=True)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+os.environ['PRISM_TEST_TOKEN']}))
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(BASE,wait_until='networkidle')
     page.locator('.dataset-item').filter(has_text='scatter.csv').click()
-    page.get_by_role('button',name='산점도',exact=True).click()
+    page.locator('.method-picker:visible summary').click()
+    page.locator('.picker-grid:visible button').filter(has=page.get_by_text('산점도',exact=True)).click()
     chart=page.locator('.chart-preview .chart-canvas')
     expect(chart).to_have_attribute('data-renderer','canvas')
     expect(chart).to_have_attribute('data-gpu-implementation','software')
@@ -54,7 +56,8 @@ with sync_playwright() as p:
     timings['large5000_canvas_warm_ms']=warm_samples()
     page.screenshot(path=str(ARTIFACTS/'prism-webgl-fallback.png'),full_page=True)
     page.locator('.dataset-item').filter(has_text='small.csv').click()
-    page.get_by_role('button',name='산점도',exact=True).click()
+    page.locator('.method-picker:visible summary').click()
+    page.locator('.picker-grid:visible button').filter(has=page.get_by_text('산점도',exact=True)).click()
     page.get_by_role('combobox',name='차트 렌더러',exact=True).select_option('canvas')
     expect(chart).to_have_attribute('data-renderer','canvas')
     page.wait_for_timeout(300)
@@ -64,7 +67,8 @@ with sync_playwright() as p:
     page.evaluate("localStorage.setItem('prism.chartRenderer.v1','webgl')")
     page.reload(wait_until='networkidle')
     page.locator('.dataset-item').filter(has_text='scatter.csv').click()
-    page.get_by_role('button',name='산점도',exact=True).click()
+    page.locator('.method-picker:visible summary').click()
+    page.locator('.picker-grid:visible button').filter(has=page.get_by_text('산점도',exact=True)).click()
     expect(chart).to_have_attribute('data-renderer','canvas')
     assert not errors,errors
     print(json.dumps({'software_webgl':pixels,'context_loss':'canvas fallback','exports':'PNG and SVG contain original points','render_timings_ms':timings,'timing_scope':'ECharts option-to-finished including GPU upload; 3 warm reapplications per renderer; SwiftShader, not a hardware speedup claim'}))

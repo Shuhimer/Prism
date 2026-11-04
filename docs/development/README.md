@@ -11,6 +11,7 @@ backend/app/
   main.py                       ASGI 진입점 (앱 생성만 호출)
   bootstrap/                    앱 조립·프로세스 시작/종료
   api/                          공용 HTTP 응답·상태·세션·작업 조회
+  features/visualization/       차트 입력·선택 계약·SQL context·확장 집계
   features/analytics/           분류·예측·생존·안전한 시뮬레이션
   features/datasets/            데이터셋 API와 공통 업무 서비스
   features/dashboards/          대시보드 API·스키마·검증·저장 서비스
@@ -65,7 +66,7 @@ frontend/src/
 | 기능 간 통합 계약 | `contracts/` | 필요 기능의 통합 테스트 |
 | 실제 DB·큐·S3·여러 Pod 계약 | `cluster/` | 브라우저 도구를 cluster/acceptance가 호출 |
 
-기존 테스트를 이동해 모듈별 독립 실행이 가능하도록 했다. cluster는 공통 인프라 fixture와 브라우저 helper의 경계를 유지한다. 교차 기능 fixture는 `tests/support/`로 분리해 명시적 상대 import로 사용한다. 다른 기능의 테스트 모듈을 import하거나 전체 수집 순서에 의존하지 않는다. cluster 내부의 기존 공통 helper는 해당 통합 경계 안에 유지한다.
+기존 테스트를 이동해 모듈별 독립 실행이 가능하도록 했다. cluster는 공통 인프라 fixture와 브라우저 helper의 경계를 유지한다. 교차 기능 fixture는 `tests/support/`로 분리해 명시적 상대 import로 사용한다. 다른 기능의 테스트 모듈을 import하거나 전체 수집 순서에 의존하지 않는다. cluster의 공통 helper와 managed-source fixture도 `tests/support/`에 둔다. pytest는 importlib 모드로 수집하며 테스트 파일 import에 의존하지 않는다.
 
 ```bash
 make setup
@@ -78,7 +79,7 @@ make test-frontend MODULE=ai
 make check
 ```
 
-`make check`는 문서 링크 검사·백엔드 전체 검사·프런트 단위 검사·타입 검사·빌드를 포함한다. 별도 실행:
+`make check`는 문서 링크·의존성 lock·언어 계약 검사·백엔드 전체 검사·프런트 단위 검사·타입 검사·빌드를 포함한다. `make browser-check`는 빌드 후 격리된 API로 현재 서비스·차트·분석 화면을 검사한다. 별도 실행:
 
 ```bash
 .venv/bin/python tools/test_modules.py backend --list
@@ -118,7 +119,7 @@ make cluster-down
 
 예측 상태는 JSON이며 최대 8 MB다. scikit-learn과의 예측·확률 동등성 테스트를 유지한다. 내부 트리 구조를 변환하는 Histogram Gradient Boosting은 라이브러리 업그레이드 시 반드시 이 검사를 수행한다. 프로세스가 임의 pickle을 읽지 않는다. 별도 모델 라이브러리의 신규 데이터셋 추론 지원은 이 실행 결과 기반 시뮬레이션과 다른 계약이다.
 
-검증: `PYTHONPATH=backend pytest backend/tests/analytics -q`. 실제 화면 검사는 프런트엔드 빌드 후 `python tools/analytics_acceptance.py`로 수행한다(Playwright·Chromium 필요). 임시 로컬 API/저장소와 합성 400행만 사용하고 문서의 분석 화면 3장을 갱신한다.
+검증: `PYTHONPATH=backend pytest backend/tests/analytics -q`. 실제 화면 검사는 프런트엔드 빌드 후 `python tools/analytics_acceptance.py`로 수행한다(Playwright·Chromium 필요). 임시 로컬 API/저장소와 합성 400행만 사용하고 문서의 분석 화면을 `.tools/acceptance/analytics/`에 저장한다. 가이드 갱신은 `--output docs/images/analytics`를 명시한다.
 
 두 변수 시뮬레이션은 `scenario.surface` 객체를 추가로 받는다: `x`, `y`, `x_lower`, `x_upper`, `y_lower`, `y_upper`, `points`(축별 2~21), 분류의 `class_label`, `display`(heatmap/surface), `rotation`(0~360), `elevation`(15~75). 모든 범위는 유한하고 증가해야 하며 두 축은 다른 저장 설명변수여야 한다. `response_surface.py`가 최대 441개 예측을 계산하고 `plot.surface`와 결과 표에 저장한다. 모델 상태는 공유 응답에서 제외하고 격자 표시 데이터만 공개한다. 프런트엔드 `ResponseSurface.tsx`는 분석·시뮬레이션·일반/공유 보드에서 같은 SVG 렌더러를 사용한다.
 
@@ -127,3 +128,5 @@ make cluster-down
 `features/analytics/catalog.py`는 41개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, `analysis_catalog`와 `supported_features`는 agent에 동일 내용을 제공한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
 
 `ScreenContext.analysis_category`와 `navigation_path`는 현재 위치를 전달하는 비신뢰 입력이며 권한 근거가 아니다. 데이터셋·컬럼·필터 검증은 기존 도구에서 계속 수행한다. 대시보드 필터를 다른 페이지의 agent 요청에 암묵적으로 승계하지 않는다. `AgentAnalysis`의 상세 열기는 실제 job ID·데이터셋·방법으로 이력 화면을 복원한다.
+
+전체 시스템의 책임과 잔여 개선은 [서비스 아키텍처](../architecture/service.md)를 따른다. `contracts/test_architecture.py`는 runtime→tests/HTTP 진입점, 테스트 파일 간 import, 확장 시각화→구형 aggregator 역참조를 검사한다.

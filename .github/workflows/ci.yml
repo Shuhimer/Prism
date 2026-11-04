@@ -18,6 +18,7 @@ jobs:
     env:
       DATA_VIZ_EXECUTION_ENGINE: ${{ matrix.engine }}
       POLARS_MAX_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -80,12 +81,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build UI for browser acceptance
         run: npm ci --prefix frontend && npm run build --prefix frontend
-      - name: Result to dashboard and saved AI browser acceptance
-        run: .venv/bin/python tools/improvement_acceptance.py
+      - name: Install Chromium for authenticated browser checks
+        run: .venv/bin/python -m playwright install --with-deps chromium
       - name: Start disposable PostgreSQL, RabbitMQ and S3
         run: .venv/bin/python tools/cluster_infra.py up
       - name: Test two APIs, two workers and dispatcher failover
-        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
+        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v
       - name: Build runtime image
         run: docker build -t prism:ci .
       - name: Release build caches before container smoke
@@ -107,3 +108,42 @@ jobs:
       - name: Remove disposable services
         if: always()
         run: .venv/bin/python tools/cluster_infra.py down
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POLARS_MAX_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies and browser
+        run: |
+          python -m pip install -r backend/requirements-dev.lock
+          python -m pip install --no-deps -e ./backend
+          python -m playwright install --with-deps chromium
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Current service browser contracts
+        run: |
+          python tools/improvement_acceptance.py
+          python tools/charts_acceptance.py
+          python tools/analytics_acceptance.py --surface --navigation
+      - name: Keep acceptance artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-acceptance
+          path: .tools/acceptance/
+          include-hidden-files: true
+          retention-days: 7
+      - name: Acceptance must not modify shipped documentation
+        run: git diff --exit-code -- docs

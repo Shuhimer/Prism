@@ -192,6 +192,7 @@ def test_update_proposal_target_and_revision(dataset):
 
 
 def test_shared_insight_restricted_columns_and_revision(monkeypatch, configured):
+    monkeypatch.setattr(storage, "get", lambda _: {"columns": [{"name": "category", "dtype": "VARCHAR"}, {"name": "x", "dtype": "DOUBLE"}, {"name": "hidden", "dtype": "DOUBLE"}]})
     from contextlib import contextmanager
     board = {'grant_id': 'grant', 'workspace': 'owner-space', 'owner_subject': 'owner', 'revision': 2, 'widgets': [
         {'id': 'ai', 'kind': 'agent', 'datasetId': 'dataset', 'agentColumns': ['x'], 'agentPrompt': 'Persisted prompt'},
@@ -276,6 +277,7 @@ def test_text_model_does_not_silently_drop_images(dataset, configured, monkeypat
 
 
 def test_shared_insight_resolves_model_in_owner_scope(monkeypatch):
+    monkeypatch.setattr(storage, "get", lambda _: {"columns": [{"name": "category", "dtype": "VARCHAR"}, {"name": "x", "dtype": "DOUBLE"}, {"name": "hidden", "dtype": "DOUBLE"}]})
     from contextlib import contextmanager
     from app.cluster.context import identity, scope
     board = {'grant_id': 'grant', 'workspace': 'owner-space', 'owner_subject': 'owner', 'revision': 2, 'widgets': [

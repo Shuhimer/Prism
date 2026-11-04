@@ -1,4 +1,5 @@
 """Real 1000-column data, plus a clearly synthetic 100M-row scroll geometry case."""
+import shutil
 import math
 import os
 from pathlib import Path
@@ -27,8 +28,8 @@ def assert_bounded(page):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
-    context = browser.new_context(viewport={'width': 1600, 'height': 1100})
+    browser = p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('chromium-browser'), headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
+    context = browser.new_context(locale='ko-KR',viewport={'width': 1600, 'height': 1100})
     context.route(BASE + '/**', lambda route: route.continue_(headers={**route.request.headers, 'authorization': 'Bearer ' + TOKEN}))
     page = context.new_page(); page.set_default_timeout(45000)
     errors = []; queries = []
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     scroller.evaluate('(node) => { node.scrollLeft = node.scrollWidth; node.scrollTop = node.scrollHeight; }')
     last_cell = grid.locator('tbody tr[aria-rowindex="201"] td[aria-colindex="1001"]')
     expect(last_cell).to_have_text('199,999')
-    expect(grid.locator('thead th[aria-colindex="1001"]')).to_have_text('col_0999')
+    expect(grid.locator('thead th[aria-colindex="1001"]').get_by_role('button', name='col_0999 기준 정렬', exact=True)).to_contain_text('col_0999')
     assert_bounded(page)
     assert any(q['offset'] > 0 and 'col_0999' in q['columns'] for q in queries)
     assert all(0 < q['limit'] <= 32 and 0 < len(q['columns']) <= 20 for q in queries), queries
@@ -70,7 +71,7 @@ with sync_playwright() as p:
         synthetic_queries.append(request)
         offset, limit, columns = request['offset'], request['limit'], request['columns']
         rows = [{name: f'R{index}:C{int(name[4:])}' for name in columns} for index in range(offset, min(TOTAL_SYNTHETIC_ROWS, offset + limit))]
-        route.fulfill(status=200, json={'columns': columns, 'rows': rows, 'returned_rows': len(rows), 'has_more': offset + limit < TOTAL_SYNTHETIC_ROWS})
+        route.fulfill(status=200, json={'total_rows': TOTAL_SYNTHETIC_ROWS, 'columns': columns, 'rows': rows, 'returned_rows': len(rows), 'has_more': offset + limit < TOTAL_SYNTHETIC_ROWS})
     page.route(BASE + '/api/datasets/' + DATASET, metadata)
     page.route(BASE + '/api/datasets/' + DATASET + '/query', query)
     page.reload(wait_until='networkidle')
