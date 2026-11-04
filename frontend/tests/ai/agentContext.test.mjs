@@ -37,3 +37,18 @@ test('dashboard filters are not silently applied to analysis or preparation scre
 });
 
 test('automatic actions reject navigation, dataset, filter and chart changes',()=>{const sent=screenContext({...input,page:'builder'});assert.equal(sameActionContext(sent,{...sent}),true);for(const changed of [{...sent,page:'dashboard'},{...sent,dataset_id:'other'},{...sent,chart:{...sent.chart,title:'User changed'}},{...sent,filters:[{column:'region',operator:'in',values:['West']}]}])assert.equal(sameActionContext(sent,changed),false);});
+
+test('follow-up history records actual application rather than trusting model prose',async()=>{
+ const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const history=agentHistory([{role:'assistant',content:'Done',reply:{proposals:[{type:'chart',title:'Draft'},{type:'chart',title:'Applied',applied:true},{type:'chart',title:'Failed',application_error:'private error'}]}}]);
+ assert.match(history[0].content,/not_applied/);assert.match(history[0].content,/"status":"applied"/);assert.match(history[0].content,/"status":"failed"/);assert.ok(!history[0].content.includes('private error'));
+ assert.ok(agentHistory([{role:'user',content:'x'.repeat(9000)}])[0].content.length<=8000);
+});
+
+
+test('autosave revision changes alone do not invalidate an otherwise identical UI action',()=>{
+ const proposal={type:'update_dashboard',board_id:board.id,revision:board.revision,baseline:boardFingerprint(boardSnapshot(board))};
+ const current={board:{...board,revision:4},page:'dashboard',datasetId:'data',config};
+ assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));
+ assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...current.board,name:'User renamed'}}));
+});

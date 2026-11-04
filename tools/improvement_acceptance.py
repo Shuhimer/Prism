@@ -1,10 +1,11 @@
 """Start disposable local API and deterministic text provider for browser CI. Sends no mail."""
-import json,os,subprocess,sys,tempfile,threading,time
+import argparse,json,os,subprocess,sys,tempfile,threading,time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -22,6 +23,8 @@ class Provider(BaseHTTPRequestHandler):
             proposal={'type':'chart','dataset_id':context['dataset_id'],'title':'Agent requested chart','reason':'Explicit user request','charts':[chart]}
             if command=='qa:edit chart':proposal.update(type='update_chart',charts=[{**context['chart'],'title':'Agent edited chart'}])
             if command=='qa:new dashboard':proposal.update(type='dashboard',title='Agent requested dashboard',charts=[chart,{**chart,'kind':'line','title':'Second chart'}])
+            if command=='qa:update dashboard':proposal.update(type='update_dashboard',board_id=context['board_id'],revision=context['board']['revision'],title='Agent renamed dashboard',charts=[],widget_updates=[{'widget_id':context['board']['widgets'][0]['id'],'config':{**context['board']['widgets'][0]['config'],'title':'Updated dashboard chart'}}])
+            if command=='qa:filter':proposal.update(type='set_filters',board_id=context['board_id'],revision=context['board']['revision'],charts=[],filters=[{'column':'group','operator':'in','values':['A']}])
             if command=='qa:stale':time.sleep(1)
             names=[tool['function']['name'] for tool in payload.get('tools',[])]
             tool='apply_visualization' if command!='qa:suggest' and 'apply_visualization' in names else 'propose_visualization'
@@ -46,16 +49,19 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                     except httpx.HTTPError:pass
                     time.sleep(.1)
                 else:raise RuntimeError('Disposable API startup timed out')
-            subprocess.run([sys.executable,str(ROOT/'tools/improvement_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/ux_review_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/preparation_types_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/analysis_inputs_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/scatter_scope_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/column_search_browser.py'),'--url',url],check=True,env=env)
-            subprocess.run([sys.executable,str(ROOT/'tools/sidebar_library_browser.py'),'--url',url],check=True,env=env)
+            if options.agent_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
+            else:
+                subprocess.run([sys.executable,str(ROOT/'tools/improvement_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/ux_review_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/preparation_types_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/analysis_inputs_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/scatter_scope_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/column_search_browser.py'),'--url',url],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/sidebar_library_browser.py'),'--url',url],check=True,env=env)
         finally:
             process.terminate()
             try:process.wait(timeout=10)

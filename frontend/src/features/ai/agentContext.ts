@@ -21,7 +21,9 @@ export function assertProposalCurrent(proposal:AgentProposal, current:{board:Boa
   if(proposal.type === 'update_chart' && !proposal.board_id) {
     if(current.page !== 'builder' || current.datasetId !== proposal.dataset_id || proposal.chartBaseline !== JSON.stringify(current.config)) throw new Error(t("빌더 설정이 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
   } else if(proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
-    if(proposal.board_id !== current.board.id || (proposal.revision ?? null) !== (current.board.revision ?? null) || !proposal.baseline || proposal.baseline !== boardFingerprint(boardSnapshot(current.board))) throw new Error(t("대시보드가 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
+    // Autosave may advance only the revision while a model is responding.
+    // Compare UI content here; useBoards still saves with the latest server CAS revision.
+    if(proposal.board_id !== current.board.id || !proposal.baseline || proposal.baseline !== boardFingerprint(boardSnapshot(current.board))) throw new Error(t("대시보드가 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
   }
 }
 export function patchBoardWidgets(board:Board, updates:NonNullable<AgentProposal['widget_updates']>) {
@@ -32,4 +34,9 @@ export const boardFingerprint = (board: {id:string;name:string;widgets:unknown[]
 
 export function sameActionContext(sent:ScreenContext,current:ScreenContext){
   return sent.page===current.page && sent.dataset_id===current.dataset_id && sent.widget_id===current.widget_id && sent.board_id===current.board_id && JSON.stringify(sent.chart)===JSON.stringify(current.chart) && JSON.stringify(sent.filters)===JSON.stringify(current.filters) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
+}
+
+/** Keep actual client outcomes in follow-up context; model prose is not an execution receipt. */
+export function agentHistory(turns:{role:'user'|'assistant';content:string;reply?:AgentReply}[]) {
+  return turns.slice(-12).map(turn => ({role:turn.role,content:(turn.content.slice(0,4000)+(turn.reply ? '\nWorkspace action receipts (UI state, not server-save confirmation): '+JSON.stringify(turn.reply.proposals.map(p=>({type:p.type,title:p.title,status:p.applied?'applied':p.application_error?'failed':'not_applied',dataset_id:p.dataset_id,board_id:p.board_id,widget_id:p.widget_id}))) : '')).slice(0,8000)}));
 }

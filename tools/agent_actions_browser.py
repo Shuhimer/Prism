@@ -36,12 +36,38 @@ with sync_playwright() as pw:
         if saved and len(saved['widgets'])==3:break
         time.sleep(.1)
     else:raise AssertionError('Applied dashboard was not saved')
+    send('qa:update dashboard')
+    expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Agent renamed dashboard',timeout=20000)
+    expect(page.locator('.canvas-item').get_by_role('heading',name='Updated dashboard chart',exact=True)).to_be_visible()
+    # Explicit filtering also works after the user disabled widget linking.
+    agent.get_by_role('button',name='에이전트 닫기',exact=True).click()
+    page.get_by_role('button',name='위젯 연동 ON',exact=True).click()
+    page.get_by_role('button',name='AI 에이전트',exact=True).click()
+    send('qa:filter')
+    expect(page.locator('.filter-chip').filter(has_text='AI 조건')).to_be_visible(timeout=20000)
+    expect(page.get_by_role('button',name='위젯 연동 ON',exact=True)).to_be_visible()
     send('qa:suggest');expect(agent.get_by_text('qa:suggest',exact=True)).to_be_visible()
     expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
+    expect(page.locator('.canvas-item')).to_have_count(3)
+    draft=agent.locator('.agent-proposal').filter(has=page.get_by_role('button',name='미배치 위젯에 추가',exact=True)).last
+    draft.get_by_role('button',name='미배치 위젯에 추가',exact=True).click()
+    expect(draft.get_by_role('button',name='미배치 위젯에 추가',exact=True)).to_have_count(0)
     expect(page.locator('.canvas-item')).to_have_count(3)
     with page.expect_request(lambda request:request.url.endswith('/api/agent/chat')):send('qa:stale')
     page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
     expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_be_visible(timeout=20000)
+    held=[]
+    page.route('**/api/datasets/*',lambda route:held.append(route) if route.request.method=='GET' and '/table' not in route.request.url else route.continue_())
+    send('qa:create chart')
+    for _ in range(200):
+        if held:break
+        page.wait_for_timeout(50)
+    assert held,'Expected dataset loading before chart application'
+    page.locator('.sidebar nav').get_by_role('button',name='차트 빌더',exact=True).click()
+    for route in held:route.continue_()
+    page.unroute('**/api/datasets/*')
+    expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
+    expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_have_count(2)
     for width,height in [(1440,700),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         expect(agent.get_by_role('button',name='에이전트 닫기',exact=True)).to_be_in_viewport()
@@ -49,4 +75,4 @@ with sync_playwright() as pw:
         assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>height*.4
         page.screenshot(path=f'/tmp/agent-chat-{width}.png')
     assert not errors,errors
-    browser.close();print('PASS: compact transcript, real agent tool chart creation/editing, new dashboard and placed chart persistence, retained chat, suggestions and stale-context protection, mobile composer')
+    browser.close();print('PASS: real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat and responsive composer')

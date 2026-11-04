@@ -204,9 +204,14 @@ function App() {
     updateBoard({ ...board, widgets: exists ? board.widgets.map(widget => widget.id === editing ? { ...value, wide: widget.wide, layout: widget.layout, placed: widget.placed } : widget) : [...board.widgets, { ...value, placed: false }] });
     setDestination({boardId:board.id,widgetId:value.id}); setEditing(null); setNotice(tr`“${config.title}” 차트를 ${board.name}의 미배치 위젯에 보냈습니다.`);
   }
-  async function applyProposal(proposal: AgentProposal, target: 'builder' | 'board' | 'current') {
+  const latestAgentWorkspace=useRef({page,board,selectedId,config,mode});
+  latestAgentWorkspace.current={page,board,selectedId,config,mode};
+  async function applyProposal(proposal: AgentProposal, target: 'builder' | 'board' | 'current', signal?:AbortSignal) {
+    signal?.throwIfAborted();
     if ((page==='dashboard' && board.role === 'viewer') || mode === 'loading') throw new Error(t("조회 권한에서는 제안을 적용할 수 없습니다."));
     if(proposal.type==='preparation'||proposal.type==='sql_tuning')throw new Error(t("데이터 전처리 화면의 AI 전처리 추천에서 적용하세요."));
+    const writesBoard=proposal.type!=='dashboard' && !(proposal.type==='update_chart'&&!proposal.board_id) && !(proposal.type==='chart'&&(target==='builder'||(target==='current'&&page!=='dashboard')));
+    if(writesBoard&&board.role==='viewer')throw new Error(t('조회 권한에서는 제안을 적용할 수 없습니다.'));
     assertProposalCurrent(proposal,{board,page,datasetId:selectedId,config});
     if (proposal.type === 'update_chart' && !proposal.board_id) {
       setConfig({...proposal.charts[0]});setNotice(t("빌더 차트를 수정했습니다."));return;
@@ -216,7 +221,9 @@ function App() {
       if(proposal.type === 'update_chart') {const current = board.widgets.find(w => w.id === proposal.widget_id);if(!current || current.datasetId !== proposal.dataset_id) throw new Error(t("수정할 차트를 찾을 수 없습니다.")); updateBoard({...board,widgets:board.widgets.map(w => w.id === current.id ? {...w,config:{...proposal.charts[0]}} : w)});setNotice(t("차트 설정을 수정했습니다."));return;}
       updateBoard({...board,name:proposal.title,widgets:[...patchBoardWidgets(board,proposal.widget_updates || []),...proposalWidgets(proposal,uuid,true).map((w,i) => ({...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.map(x => (x.layout?.y || 0)+(x.layout?.h || 410)))+40+Math.floor(i/2)*440}}))]});setNotice(t("기존 위젯를 보존하고 대시보드에 제안을 추가했습니다."));return;
     }
-    if (target === 'builder' || (target==='current' && proposal.type==='chart' && page!=='dashboard')) { const value = await api<Dataset>(`/datasets/${proposal.dataset_id}`); proposedConfig.current = {datasetId:value.id,config:proposal.charts[0]}; setSelectedId(value.id); setDataset(value); setEditing(null); go('builder'); setConfig(proposal.charts[0]); if(target!=='current')setAgentOpen(false); return; }
+    if (target === 'builder' || (target==='current' && proposal.type==='chart' && page!=='dashboard')) { const value = await api<Dataset>(`/datasets/${proposal.dataset_id}`,{signal}); signal?.throwIfAborted(); const latest=latestAgentWorkspace.current;
+      if(latest.page!==page||latest.selectedId!==selectedId||latest.board.id!==board.id||JSON.stringify(latest.config)!==JSON.stringify(config)||latest.mode==='loading')throw new Error(t('The screen changed or automatic application is unavailable. Review and apply the proposal manually.'));
+      proposedConfig.current = {datasetId:value.id,config:proposal.charts[0]}; setSelectedId(value.id); setDataset(value); setEditing(null); go('builder'); setConfig(proposal.charts[0]); if(target!=='current')setAgentOpen(false); return; }
     if (proposal.type === 'dashboard') { const next: Board = {id:uuid(),name:proposal.title,widgets:proposalWidgets(proposal,uuid,true)}; setBoards(previous => [...previous,next]);setBoardId(next.id);go('dashboard'); }
     else {const additions=proposalWidgets(proposal,uuid,target==='current').map(w=>target==='current'?{...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.filter(w=>w.placed!==false).map(w=>(w.layout?.y||0)+(w.layout?.h||410)))+40}}:w);updateBoard({...board,widgets:[...board.widgets,...additions]});if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
     setNotice(t("AI 제안을 적용했습니다."));

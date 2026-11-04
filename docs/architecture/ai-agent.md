@@ -14,7 +14,7 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 
 1. **Metadata tool**: 기존 등록 프로파일(컬럼, 자료형, 결측, distinct, mean/min/max)을 재사용한다. 필요한 열만 요청하고 std/median을 추가한다. 대규모 입력의 median은 bounded sample/근사임을 명시하고 원본 전체를 pandas로 적재하지 않는다. 필터 통계는 동일 CrossFilter 검증과 데이터 실행 엔진을 사용한다. 검색/offset/limit으로 300개 이상 피쳐도 탐색한다.
 2. **Agent runner**: 서버가 관리하는 system prompt, 제한된 tool loop, Pydantic 도구 인자 검증, 호출 횟수·시간·출력 크기 상한. 메타데이터/사용자 문서/화면 텍스트는 비신뢰 데이터로 취급한다. 임의 Python/SQL/URL/파일/셸 실행 도구는 제공하지 않는다.
-3. **Control tools**: 데이터 목록, 메타데이터, 현재 화면 설명, 차트 추천/설정 검증, 대시보드 초안 작성, 지원 기능 안내. 결과는 검증된 차트/대시보드 제안으로 반환하며 UI의 적용 버튼으로 기존 작성·저장 경로에 반영한다. 모델이 직접 공유 권한이나 데이터 삭제를 변경하지 않는다.
+3. **Control tools**: 데이터 목록, 메타데이터, 현재 화면 설명, 차트 추천/설정 검증, 대시보드 초안 작성, 지원 기능 안내. 명시적 생성·수정·필터 요청은 `apply_visualization`으로 검증해 현재 UI에 자동 반영하고, 추천·초안은 `propose_visualization`으로 반환해 적용 버튼으로 반영한다. 클라이언트가 `apply_changes`를 허용한 경우에만 자동 적용 도구를 노출한다. 모델이 직접 공유 권한이나 데이터 삭제를 변경하지 않는다.
 4. **Text screen context**: DOM 전체나 스크린샷 대신 페이지, 선택 데이터셋, 차트 설정, 대시보드 제목·객체 종류/배치, 활성 필터, 분석 방법을 구조화하고 사람이 읽는 텍스트로 직렬화한다. 화면에 표시되지 않은 데이터 행, 토큰, 연결정보는 제외한다. UI에서 실제 전달 맥락을 확인할 수 있다.
 5. **Agent panel**: 일관된 오른쪽 패널, 질문/응답/실행 도구와 제안 표시, 로딩·오류·취소/재시도. 등록 완료 시 추천 진입점을 제공하고 사용자가 켠 자동 추천은 등록한 데이터에 대해 실행한다. 화면 변화는 이후 질문에 최신 상태로 반영한다.
 6. **AI insight canvas widget**: `kind: 'agent'`, datasetId, 선택 columns, prompt. 같은 데이터셋의 활성 교차 필터를 사용하며, 사용자의 명시적 생성/재생성 요청에서 worker가 통계와 설명을 생성·저장한다. 재열람은 저장 결과를 읽고 필터 변경은 조건 변경을 표시한다. 요청 취소/세대 확인으로 늦은 응답이 새 필터 설명을 덮지 않게 한다. 필터 범위·관측 행수·근사 여부·생성 시점을 표시하고 생성 중/빈 결과/실패를 구분한다. Markdown은 기존 안전한 렌더링 사용. 숫자는 도구 근거로만 설명, 인과관계/유의성은 통계 검정 없이 단정하지 않는다.
@@ -23,7 +23,7 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 ## API 계약 (구현 에이전트 공통)
 
 - `GET /api/agent/status` → `{enabled:boolean, model:string|null, timeout_seconds:number}` (비밀 및 base URL 제외)
-- `POST /api/agent/chat` → `{message:string, context:ScreenContext, history?:[{role:'user'|'assistant',content:string}], model_id?:string, images?:string[]}` → 작업 또는 `AgentReply`. images는 사용자 첨부 base64 data URL로 최대 4개·각 2 MiB.
+- `POST /api/agent/chat` → `{message:string, context:ScreenContext, history?:[{role:'user'|'assistant',content:string}], model_id?:string, images?:string[], apply_changes?:boolean}` → 작업 또는 `AgentReply`. images는 사용자 첨부 base64 data URL로 최대 4개·각 2 MiB.
 - `POST /api/datasets/{id}/agent-metadata` → `{columns?:string[], search?:string, offset?:number, limit?:number, filters?:CrossFilter[]}` → 작업 또는 메타데이터
 - `POST /api/datasets/{id}/agent-insight` → `{columns:string[], prompt:string, filters:CrossFilter[]}` → 작업 또는 `InsightReply`
 - `POST /api/shared-dashboards/{grant}/widgets/{id}/agent-insight` → `{filters:CrossFilter[]}` → scoped 작업/응답
@@ -140,3 +140,12 @@ on_analysis_job_finished(job):
 
 
 차트 제안은 `chart_catalog`로 34종의 입력 역할과 시간축·시간 집계·시간대 계약을 조회합니다. `supported_features`에도 동일 카탈로그를 포함합니다. 실행과 제안 검증은 `features/visualization/contracts.py`를 공유하며 날짜처럼 보이는 문자열을 시간 좌표로 허용하지 않습니다. [차트 가이드](../product/charts.md)의 제한과 근사 여부를 설명해야 합니다.
+
+## UI 실행 신뢰성
+
+- 검증된 `apply_visualization` 결과가 있으면 해당 명령 검증 직후 즉시 반환한다. 해당 응답에서 뒤에 나열된 도구는 실행하지 않으므로 메타데이터·분석 도구를 먼저 완료해야 한다. 실행 결과 전달을 위한 추가 모델 호출을 하지 않으므로 후속 답변 timeout이 이미 준비된 변경을 유실시키지 않는다. 한 응답에는 적용 명령 하나만 허용한다.
+- 클라이언트는 응답 시점의 최신 적용 함수와 권한을 사용한다. 페이지·데이터셋·선택 위젯·설정·필터·대시보드 내용 변경을 검사하고, 데이터셋을 비동기로 읽은 뒤에도 다시 검사한다. 취소 신호는 해당 읽기까지 전달된다.
+- 화면 내용이 같고 자동 저장으로 revision만 증가한 경우에는 클라이언트 적용을 허용한다. 실제 내용 변경은 차단한다. 클러스터 도구에서도 권한 확인 후 최신 서버 스냅샷의 이름·위젯이 요청 맥락과 같을 때만 버전 차이를 허용한다. 실제 저장의 revision 비교와 권한 검증은 유지한다. 차트 수정으로 데이터셋을 바꿀 수 없다. 빌더 필터는 `chart.cross_filters`, 대시보드 연동 필터는 `set_filters` 유형의 적용 명령을 사용한다. 명시적 대시보드 필터 적용은 꺼진 위젯 연동을 활성화한다.
+- 후속 대화는 실제 UI 적용 결과(`applied`, `failed`, `not_applied`)을 포함한다. 원본 오류·데이터 행은 포함하지 않는다. 자동·수동 적용 모두 상태를 기록하고 이미 적용한 제안의 중복 적용 버튼을 숨긴다.
+- UI 적용 완료는 서버 저장 완료와 다르다. 빌더 설정은 기존 저장 버튼으로 대시보드에 추가하며, 대시보드는 기존 자동 저장 상태와 오류를 확인한다. 권한·revision 충돌을 우회하지 않는다.
+- 잘못된 도구 인자는 모델에 필드 경로·오류 유형·복구 안내를 돌려준다. 원본 입력값이나 예외 문자열은 노출하지 않는다. 텍스트로만 “완료”를 답한 모델은 UI를 바꾸지 못하며 채팅은 변경 없음 상태를 표시한다.

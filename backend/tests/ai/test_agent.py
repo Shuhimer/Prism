@@ -162,8 +162,8 @@ def test_disabled_and_local_job(dataset, monkeypatch):
 def test_category_counts_and_filter_proposals(dataset):
     result = agent.category_counts(agent.CategoryTool(dataset_id=dataset, column='group'))
     assert result['counts'] == [{'value': 'a', 'count': 2}, {'value': 'b', 'count': 2}]
-    context = agent.ScreenContext(page='dataset', dataset_id=dataset)
-    proposal = {'type': 'set_filters', 'title': 'Only a', 'reason': 'Requested', 'dataset_id': dataset,
+    context = agent.ScreenContext(page='dashboard', dataset_id=dataset, board_id='board', board={'id':'board','name':'Board','revision':1})
+    proposal = {'board_id':'board','revision':1,'type': 'set_filters', 'title': 'Only a', 'reason': 'Requested', 'dataset_id': dataset,
                 'filters': [{'column': 'group', 'operator': 'in', 'values': ['a']}], 'charts': []}
     assert agent.validate_proposal(proposal, context)['filters'][0]['column'] == 'group'
     proposal['filters'][0]['column'] = 'missing'
@@ -425,3 +425,67 @@ def test_only_one_ui_application_per_reply(dataset,configured,monkeypatch):
     monkeypatch.setattr(agent,'provider',lambda *a:next(replies))
     result=agent.chat({**request(dataset),'apply_changes':True})
     assert len(result['proposals'])==1
+
+
+def test_ui_action_does_not_depend_on_provider_followup(dataset,configured,monkeypatch):
+    calls=[]
+    def fake(*args):
+        calls.append(1)
+        if len(calls)>1:raise HTTPException(504,'Follow-up unavailable')
+        return {'tool_calls':[tool('apply_visualization',{'type':'chart','dataset_id':dataset,'title':'Chart','reason':'Requested','charts':[{'kind':'bar','x':'group','y':'x','title':'Chart'}]})]}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat({**request(dataset),'apply_changes':True})
+    assert result['proposals'][0]['execution']=='apply'
+    assert len(calls)==1
+
+
+def test_rejected_tool_receives_safe_field_recovery(dataset,configured,monkeypatch):
+    captured=[]
+    def fake(messages,*args):
+        if messages[-1]['role']=='tool':
+            captured.append(json.loads(messages[-1]['content']))
+            return {'content':'Please specify chart settings.'}
+        return {'tool_calls':[tool('apply_visualization',{'type':'chart','dataset_id':dataset,'api_key':'private-secret'})]}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat({**request(dataset),'apply_changes':True})
+    assert not result['proposals']
+    assert any(item['path']=='title' for item in captured[0]['fields'])
+    assert 'private-secret' not in json.dumps(captured)
+    assert 'recovery' in captured[0]
+
+
+def test_builder_filter_command_is_rejected_instead_of_false_success(dataset):
+    with pytest.raises(ValueError,match='chart.cross_filters'):
+        agent.validate_proposal({'type':'set_filters','title':'Filter','reason':'Requested','dataset_id':dataset},agent.ScreenContext(page='builder',dataset_id=dataset))
+
+
+def test_chart_update_cannot_change_widget_dataset(dataset):
+    chart={'kind':'bar','x':'group','y':'x','title':'Chart'}
+    context=agent.ScreenContext(page='dashboard',dataset_id=dataset,board_id='board',board={'id':'board','name':'Board','revision':1,'widgets':[{'id':'widget','datasetId':'another','config':chart}]})
+    with pytest.raises(ValueError,match='Chart target required'):
+        agent.validate_proposal({'type':'update_chart','board_id':'board','widget_id':'widget','revision':1,'title':'Chart','reason':'Requested','dataset_id':dataset,'charts':[chart]},context)
+
+
+
+def test_cluster_autosave_revision_rebases_only_identical_snapshot(dataset,monkeypatch):
+    from contextlib import contextmanager
+    from app.cluster import db,sharing
+    from app.cluster.context import scope
+    profile,columns=agent.validate_columns(dataset,[])
+    monkeypatch.setattr(agent,'validate_columns',lambda *args:(profile,columns))
+    monkeypatch.setattr(agent,'enabled',lambda:True)
+    monkeypatch.setattr(sharing,'require',lambda *args:None)
+    chart={'kind':'bar','x':'group','y':'x','title':'Chart'}
+    row={'name':'Board','revision':2,'widgets':[{'id':'widget','datasetId':dataset,'kind':'chart','config':chart,'wide':False}]}
+    class Connection:
+        def execute(self,*args):return self
+        def fetchone(self):return row
+    @contextmanager
+    def connection():yield Connection()
+    monkeypatch.setattr(db,'connection',connection)
+    context=agent.ScreenContext(page='dashboard',dataset_id=dataset,board_id='board',board={'id':'board','name':'Board','revision':1,'widgets':[{'id':'widget','datasetId':dataset,'kind':'chart','config':chart}]})
+    proposal={'type':'update_chart','board_id':'board','widget_id':'widget','revision':1,'title':'Updated','reason':'Requested','dataset_id':dataset,'charts':[chart]}
+    with scope('owner','workspace'):
+        assert agent.validate_proposal(proposal,context)['widget_id']=='widget'
+        row['name']='Another edit'
+        with pytest.raises(ValueError,match='Stale revision'):agent.validate_proposal(proposal,context)

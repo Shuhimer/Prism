@@ -93,3 +93,6 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 `tools/column_search_browser.py`는 351개 컬럼의 즉시 입력 검색, 한글 조합 중 Enter 보호, 방향키·Enter·Esc·Tab, 다중 컬럼 목록 검색 및 모바일 배치를 검증합니다. `tools/model_registration_browser.py`는 로컬 HTTP 제공자의 모델 조회부터 토큰 암호화 저장·재조회까지 실행하고, 암호화 키 누락 안내도 검증합니다. 실제 사내 모델 서버의 접속 성공을 의미하지 않습니다.
 
 에이전트 현재 화면 적용은 `tools/agent_actions_browser.py`에서 실제 도구 검증 경로, 빌더 생성·수정, 새 대시보드·자동 배치, 서버 저장, 추천·오래된 화면 차단을 확인합니다. 제공자는 결정적 로컬 도구 응답이며 실제 LLM의 지시 준수율을 측정하지 않습니다. 산점도는 `test_point_sampling.py`에서 Polars/DuckDB 및 확장 경로의 전체/샘플/필터/결측/상한을 검증하며, `tools/scatter_scope_browser.py`에서 6,001점의 전체 표시와 대시보드 설정 저장을 검증합니다.
+
+
+`python tools/improvement_acceptance.py --agent-only`로 에이전트 UI 적용만 독립 실행할 수 있습니다. 실제 차트 생성·수정, 기존 대시보드 제목/차트 수정, 연동 OFF에서 필터 적용, 수동 적용 중복 방지, 응답 대기 및 데이터셋 읽기 중 화면 이동 보호를 검사합니다. `backend/tests/ai/test_agent.py`와 `frontend/tests/ai/agentContext.test.mjs`는 후속 모델 호출 실패에 의한 적용 결과 유실 방지, 실제 적용 이력 전달, 자동 저장 버전 변경과 실제 내용 변경의 구분을 검증합니다. 클러스터 스냅샷 비교의 단위 테스트는 실제 클러스터 배포 검증을 대체하지 않습니다.
