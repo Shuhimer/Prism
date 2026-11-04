@@ -1,5 +1,5 @@
 {
-  "source_commit": "a5e04b6a4da513dff9bdac93e9b581955bbdd5ef",
+  "source_commit": "c7de9e0699f2d3de3921da843dda17be5a1ef685",
   "locale": "ko",
   "theme": "light; report dark",
   "viewport": [
@@ -9,5 +9,5 @@
   "data": "synthetic 1440 rows; actual local API",
   "annotations": "numbered DOM overlays for documentation only",
   "page_errors": [],
-  "working_tree_note": "Captured with uncommitted reasoning effort and compact dashboard toolbar changes based on a5e04b6."
+  "working_tree_note": "Captured with uncommitted compact chart builder and analysis UI changes based on c7de9e0."
 }

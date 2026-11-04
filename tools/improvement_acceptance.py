@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");options=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");parser.add_argument("--workbench-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -90,6 +90,8 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                 subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
             elif options.dashboard_ux_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/dashboard_toolbar_browser.py'),'--url',url],check=True,env=env)
+            elif options.workbench_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/workbench_browser.py'),'--url',url],check=True,env=env)
             elif options.models_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
             elif options.agent_only:

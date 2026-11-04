@@ -1,6 +1,5 @@
 import {useContextMenu} from './features/context-menu/ContextMenu';
 import { ChartInputs, chartDefaults } from './features/charts/ChartInputs';
-import { chartKinds } from './types';
 import { useLocale, t, tr, tx } from './i18n';
 import { useDatasetVersion } from './DatasetVersions';
 import { MethodPicker } from './MethodPicker';
@@ -21,7 +20,6 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<ChartInstance | null>(null);
-  const [imageMenu, setImageMenu] = useState(false);
   const [tableVisible, setTableVisible] = useState(false);
   const change = <K extends keyof ChartConfig>(key: K, value: ChartConfig[K]) => setConfig({ ...config, [key]: value });
   useEffect(() => {
@@ -39,13 +37,13 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const choices = (numeric = false, allowTime = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
   return <div className="builder-layout">
     <div className="builder-main">
-      <section className="panel chart-selector"><div className="section-heading"><div><span className="step">01</span><h2>{t("시각화 유형")}</h2><span className="muted">{t("데이터에 맞는 차트를 선택하세요")}</span></div><span className="badge neutral">{tx("{0} chart types",[chartKinds.length])}</span></div>
+      <section className="panel chart-selector">
         <MethodPicker title={t("차트 유형")} items={chartPickerItems} value={config.kind} onChange={id => {
           const kind = id as ChartKind;
           setConfig({ ...chartDefaults(config,kind,dataset), title: `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || t("새 차트")}` });
         }} />
       </section>
-      <section tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!result||loading||!!error||!dataset||boards.find(b=>b.id===boardId)?.role==='viewer',run:onSave},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><div className="dropdown"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} onClick={() => setImageMenu(!imageMenu)} disabled={!result}><ArrowDownToLine size={17} /><ChevronDown size={12} /></button>{imageMenu && <div className="dropdown-menu"><button onClick={() => { exportImage(chart, config.title, 'png'); setImageMenu(false); }}>{t("PNG 이미지")}</button><button onClick={() => { exportImage(chart, config.title, 'svg'); setImageMenu(false); }}>{t("SVG 벡터 이미지")}</button></div>}</div></div></div>
+      <section tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!result||loading||!!error||!dataset||boards.find(b=>b.id===boardId)?.role==='viewer',run:onSave},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} title={t("차트 이미지 내보내기")} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t('PNG 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'svg')}])} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
         {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : loading ? <Loading text={t("전체 데이터로 차트를 계산하고 있습니다…")} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("데이터 매핑을 확인해 주세요")}</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
         <div className="chart-caption"><span>{result ? tr`${number(result.source_rows)}행 기준 · ${result.note}` : t("오른쪽 패널에서 축과 집계를 설정하세요.")}</span>{result?.truncated && <span className="badge warning">{t("일부 결과 표시")}</span>}</div>
       </section>

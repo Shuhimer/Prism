@@ -354,9 +354,9 @@
         1600,
         1080
       ],
-      "sha256": "571eeb341c8fe10b32e11280fd8b291132d0503f93f4970f7c4d108dc2b21256",
-      "captured_at": "2026-11-04T12:44:53.278132+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "46020136b243e1aeeb9d838a10f812344c3c721477efcc4386fe29bb5421cdf4",
+      "captured_at": "2026-11-04T12:53:32.967247+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/02-data.png",
@@ -384,9 +384,9 @@
         1600,
         1080
       ],
-      "sha256": "bbc1d5348d639d32ca376b2e865de3768be9455c49fcde4f59b9dc1d4bec9507",
-      "captured_at": "2026-11-04T12:44:53.278327+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "f009645d575bbd01177296d586fd9921ee5c61b69b573c98da6de39d6ac6f465",
+      "captured_at": "2026-11-04T12:53:32.967427+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/05-analysis.png",
@@ -394,9 +394,9 @@
         1600,
         1080
       ],
-      "sha256": "9ccad4246ef52f8fd41481289c4eb523f4b007ff5dfcc50877928b503bf945f8",
-      "captured_at": "2026-11-04T12:44:53.278531+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "71184981404acdc56c719fba59caed846f30de040ea7d49145e20212a00f165b",
+      "captured_at": "2026-11-04T12:53:32.967630+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/06-graph.png",
@@ -414,9 +414,9 @@
         1230,
         834
       ],
-      "sha256": "6f5c5ae4aba68dbe96b602975ea3b429cd8fbf3abc3324ebf5add384cc7734e6",
-      "captured_at": "2026-11-04T12:44:53.278665+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "0891bb11c9674a5e03ce4cf299eae358b6ca0cba4044aebb5cc8969ba6a86f45",
+      "captured_at": "2026-11-04T12:53:32.967726+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
@@ -424,9 +424,9 @@
         1600,
         1080
       ],
-      "sha256": "550baea1a7e47fc966edabc6c6c9e4143e3cf59da85c2fe84f323b41a8251ee3",
-      "captured_at": "2026-11-04T12:44:53.278834+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "d8562091b9fa511053af6af0d72916794089de7c53f90ff4c3234a3c8da3b4e6",
+      "captured_at": "2026-11-04T12:53:32.967869+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
@@ -434,9 +434,9 @@
         1600,
         1080
       ],
-      "sha256": "67be2a6af83d16797a6c6b34386bfdbc085da6284e75cee2ce2db248641e68db",
-      "captured_at": "2026-11-04T12:44:53.279022+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "02fea0ea6fa8a10f72c8e81e493201bdbec7adc6a8e870c087d9ac68f2537bbd",
+      "captured_at": "2026-11-04T12:53:32.968050+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/08-report.png",
@@ -444,9 +444,9 @@
         1600,
         1080
       ],
-      "sha256": "3f3d121318de74ab1e640fe018b5db7d31eb4702a5c0915d24aa63409d587d15",
-      "captured_at": "2026-11-04T12:44:53.279202+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "6fb74808e986d3ee1aec9c5fd325a2e37feae678cbc017644debf49bba0b5fe1",
+      "captured_at": "2026-11-04T12:53:32.968252+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/09-schedule.png",
@@ -454,9 +454,9 @@
         1600,
         1080
       ],
-      "sha256": "38ff115bdf8a609f62ec791fe9b5c49138300eeb7f379da146a74e6821b71533",
-      "captured_at": "2026-11-04T12:44:53.279369+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "d1ccaa5691f2ea0cb73ab7cf27623759b7b80e9f6301b39e95da140fdcf08390",
+      "captured_at": "2026-11-04T12:53:32.968421+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/10-profile.png",
@@ -474,9 +474,9 @@
         1600,
         1080
       ],
-      "sha256": "1e32b0b5f75df7925c0cdee710490b582ebcdd659c7b81953e4692723ea8f203",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "6af7a48084e93c55f674f7cb7c91719e1dbb78475fde1f150a57987449499775",
+      "captured_at": "2026-11-04T12:53:32.968574+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/12-linked-filter.png",
@@ -484,9 +484,9 @@
         1600,
         1080
       ],
-      "sha256": "6982d04dbb7e3ef667b81434e37a1720f3a769bdabf0e8bba30e61ea16283e9c",
-      "captured_at": "2026-11-04T12:44:53.279585+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "2645a02385a8afddea23f2a766be6b1c574cf89fd5f8c830009dded735e543b7",
+      "captured_at": "2026-11-04T12:53:32.968759+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
@@ -494,9 +494,9 @@
         1600,
         1080
       ],
-      "sha256": "615844893ec9f1941464888cd4b42122d15fb7b0d465735865724a85b15d075d",
-      "captured_at": "2026-11-04T12:44:53.279929+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "7d8324a688fe584e848b0c2a7d1c6dd8985aa0bdf4b39e5f563abd7201807a57",
+      "captured_at": "2026-11-04T12:53:32.968898+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
@@ -504,9 +504,9 @@
         1600,
         1080
       ],
-      "sha256": "589dbc93ad33ea61cdc1374ca4b4a5127ff709df3c3b01b470cc1fc5b6220f6a",
-      "captured_at": "2026-11-04T12:44:53.280107+00:00",
-      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+      "sha256": "9c1a6f8590766fb9ea50dc5660e28d872eac856a3a952ff4371fc8003c4f43e8",
+      "captured_at": "2026-11-04T12:53:32.969324+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -524,9 +524,9 @@
         1600,
         1080
       ],
-      "sha256": "9371bb3ee8296c282e2121e90846d9d16b0e390f5ba010184719213453ff948f",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "e6bb086995219861bca69f51dcb84f596b0385ef7097547ae74e15f984504dae",
+      "captured_at": "2026-11-04T12:53:32.969529+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/16-dataset-delete.png",
@@ -544,9 +544,9 @@
         1600,
         1080
       ],
-      "sha256": "cab2d9e030ee0a4cfbf5809cf96f0524c08dbcd6c2df989866fcac2057ede494",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "920a75d3f3e7adbff52a3b2c9f3987dfd0ce0a239f75b03505d8921bc14a6748",
+      "captured_at": "2026-11-04T12:53:32.969676+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     },
     {
       "path": "docs/images/guide/18-dataset-disconnect.png",
@@ -667,6 +667,46 @@
       "sha256": "435da01938481c83522f4c95f1cac1be6bb6c4bdbabe417d814d2cedb5db7471",
       "captured_at": "2026-11-04T12:44:53.281219+00:00",
       "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+    },
+    {
+      "path": "docs/images/guide/29-builder-compact-dark.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "e3e2e697bd99bdf41c841a7bada49b984b94eb8c5c4afeb4a38a1cf58478a834",
+      "captured_at": "2026-11-04T12:53:32.969813+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
+    },
+    {
+      "path": "docs/images/guide/29-builder-compact.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "5e761ebcf1b938c20515209fdc42830feeb621ae8b79d3d73e1c60725f2c9f8d",
+      "captured_at": "2026-11-04T12:53:32.969939+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
+    },
+    {
+      "path": "docs/images/guide/30-analysis-compact-dark.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "aeae44c0139b80eb2edabf2d36068fec66c4bd6927689016717f1cd30d270b02",
+      "captured_at": "2026-11-04T12:53:32.970176+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
+    },
+    {
+      "path": "docs/images/guide/30-analysis-compact.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "f33321ad758d8941a55d45001487feb94d4a86d861912303745f1627b11936c4",
+      "captured_at": "2026-11-04T12:53:32.970334+00:00",
+      "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

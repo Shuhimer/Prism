@@ -17,12 +17,14 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
   const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
   const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><label className="field" key={key}><span>{t(label)}</span><input type="number" value={h[key]??initial} min={min} max={max} step={step} onChange={e=>{if(e.target.value!==''&&e.currentTarget.checkValidity())set(key,+e.target.value);}} /></label>;
   const tunable=classifiers.includes(method)||regressors.includes(method)||method==='autoregression';
+  const hasParameters=tunable||forests.includes(method)||['cox_ph','lof','kmeans','association_rules'].includes(method);
+  if(!hasParameters&&!['kaplan_meier'].includes(method))return null;
   const targets=(dataset?.columns||[]).map(c=>({value:c.name,label:c.name}));
   return <div className="config-section">
     {classifiers.includes(method)&&<SelectField searchable label={t('Class target')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
     {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={targets.filter(c=>dataset?.columns.find(d=>d.name===c.value)?.numeric)} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={targets} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
     {method==='autoregression'&&<SelectField searchable label={t('Time / order column')} value={config.order_column||''} options={targets} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>}
-    <details><summary>{t('Model parameters and evaluation')}</summary>
+    {hasParameters&&<details><summary>{t('Model parameters and evaluation')}</summary>
       <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>
       {tunable&&<>{numeric('test_size','Holdout fraction',.25,.1,.4,.05)}{numeric('seed','Random seed',42,0,2147483647)}</>}
       {(forests.includes(method))&&numeric('n_estimators','Number of trees',100,10,200)}
@@ -41,6 +43,6 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
       {method==='association_rules'&&<>{numeric('min_support','Minimum support',.1,.001,1,.01)}{numeric('min_confidence','Minimum confidence',.5,.001,1,.01)}{numeric('max_itemset','Maximum itemset size',2,2,3)}<p className="small-note">{t('One row per transaction; select 0/1 item columns. Missing transactions are excluded.')}</p></>}
       {method==='cox_ph'&&numeric('survival_time','Scenario survival horizon (duration units)',10,.001,1e9,.1)}
       {tunable&&<fieldset><legend>{t('Training-only parameter search')}</legend><label><input type="checkbox" checked={config.tuning?.enabled||false} onChange={e=>change({...config,tuning:{...config.tuning,enabled:e.target.checked}})}/>{t('Enable bounded cross-validation search')}</label>{config.tuning?.enabled&&<><label className="field"><span>{t('CV folds')}</span><input type="number" min="2" max="5" value={config.tuning.folds??3} onChange={e=>{if(e.currentTarget.checkValidity())change({...config,tuning:{...config.tuning,folds:+e.target.value}});}}/></label><label className="field"><span>{t('Maximum candidates')}</span><input type="number" min="2" max="8" value={config.tuning.trials??4} onChange={e=>{if(e.currentTarget.checkValidity())change({...config,tuning:{...config.tuning,trials:+e.target.value}});}}/></label><p className="small-note">{t('Up to 20,000 training rows. Only training folds choose parameters; holdout is reserved for final evaluation. Regression CV score is negative RMSE.')}</p></>}</fieldset>}
-    </details>
+    </details>}
   </div>;
 }
