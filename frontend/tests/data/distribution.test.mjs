@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+const source = await readFile(new URL('../../src/features/datasets/distribution.ts', import.meta.url), 'utf8');
+const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { distributionRows } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const base = { denominator: 10, missing_count: 2, invalid_count: 1, other_count: 0, bins: [], categories: [] };
+test('numeric table retains exact boundaries and accounts for missing and invalid outside bins', () => {
+  const rows = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: .00001, upper: .00002, count: 3, upper_inclusive: false }, { lower: .00002, upper: .00003, count: 4, upper_inclusive: true }] });
+  assert.deepEqual(rows.map(r => r.label), ['[0.00001, 0.00002)', '[0.00002, 0.00003]', 'Missing values', 'Invalid values']);
+  assert.equal(rows.reduce((n,r) => n+r.count, 0), 10);
+  assert.equal(rows.reduce((n,r) => n+r.percentage, 0), 100);
+});
+test('categorical denominator includes tail, missing and invalid with no label collision', () => {
+  const rows = distributionRows({ ...base, kind: 'categorical', other_count: 3, categories: [{ value: 'Other categories', count: 2, percentage: 999 }, { value: '<img onerror=alert(1)>', count: 2, percentage: 999 }] });
+  assert.equal(rows[0].role, 'value');
+  assert.equal(rows[2].role, 'other');
+  assert.equal(rows[1].label, '<img onerror=alert(1)>');
+  assert.equal(rows[0].percentage, 20);
+  assert.equal(rows.reduce((n,r) => n+r.count, 0), 10);
+  assert.equal(rows.reduce((n,r) => n+r.percentage, 0), 100);
+});
+test('empty and constant numeric results stay finite and retain inclusive singleton bound', () => {
+  const empty = distributionRows({ ...base, kind: 'numeric', denominator: 0, missing_count: 0, invalid_count: 0 });
+  assert.ok(empty.every(row => row.percentage === 0));
+  const constant = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: 5, upper: 5, count: 7, upper_inclusive: true }] });
+  assert.equal(constant[0].label, '[5, 5]');
+});

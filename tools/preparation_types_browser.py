@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 from browser_inputs import select_value
 """Actual GUI date conversion round trip; disposable local API only."""
 import argparse, json, os, shutil
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'date-format-qa.csv','mimeType':'text/csv','buffer':b'day,amount\n20261015135204,10\n20261016140205,20\n'}})
     assert response.ok,response.text();source=response.json()
     page.goto(args.url.rstrip('/')+'/?view=work')
-    page.locator('.sidebar nav').get_by_role('button',name='데이터 연결·준비',exact=True).click()
+    navigation_item(page,'데이터 연결·준비').click()
     select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),source['id'])
     select_value(page.get_by_label('1단계 작업',exact=True),'cast')
     select_value(page.get_by_label('1단계 대상 컬럼',exact=True),'day')

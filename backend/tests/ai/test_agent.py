@@ -562,3 +562,17 @@ def test_reasoning_provider_tool_continuation_preserves_protocol_not_ui_trace(da
     monkeypatch.setattr(agent,'provider',fake)
     result=agent.chat(request(dataset))
     assert 'provider-owned-continuation' not in json.dumps(result)
+
+
+def test_agent_navigation_matches_split_data_workflows(dataset,configured,monkeypatch):
+    replies=iter([{'tool_calls':[tool('supported_features',{})]},{'content':'Use Data management to register sources.'}])
+    captured=[]
+    def fake(messages,tools,deadline):
+        captured.extend(message for message in messages if message.get('role')=='tool')
+        return next(replies)
+    monkeypatch.setattr(agent,'provider',fake)
+    agent.chat({**request(dataset),'context':{'page':'management','dataset_id':dataset,'navigation_path':['Data','Data management'],'text':'Source management'}})
+    result=json.loads(captured[-1]['content'])
+    assert set(result['navigation']['data_pages'])=={'management','data','modeler','relationships'}
+    assert result['navigation']['reporting_page']=='dashboard'
+    assert 'top OR left' in result['navigation']['placement']

@@ -1,4 +1,5 @@
 """Explorer type correction and GUI step conveniences, on a disposable API."""
+from browser_navigation import navigation_item
 import argparse,os,shutil
 from playwright.sync_api import sync_playwright,expect
 from browser_inputs import select_value
@@ -9,7 +10,8 @@ with sync_playwright() as pw:
  profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False)
  assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
  source=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Type correction.csv','mimeType':'text/csv','buffer':b'day,amount,key\n20261015135204,10,001\n20261016140205,20,002\n'}}).json()
- page.goto(args.url.rstrip('/')+'/?view=work');page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+ page.goto(args.url.rstrip('/')+'/?view=work');navigation_item(page,'데이터 관리').click()
+ page.get_by_role('button',name='자료형 보정',exact=True).click()
  expect(page.get_by_role('button',name='자동 자료형 보정',exact=True)).to_be_visible()
  page.get_by_role('button',name='자료형 직접 변경',exact=True).click();dialog=page.get_by_role('dialog',name='자료형 직접 변경',exact=True)
  expect(dialog.get_by_role('button',name='자료형 변경 미리보기',exact=True)).to_be_disabled()
@@ -25,10 +27,11 @@ with sync_playwright() as pw:
  rows=page.request.get(args.url+'/api/datasets').json();created=next(d for d in rows if d['name']=='Corrected timestamps')
  detail=page.request.get(args.url+'/api/datasets/'+created['id']).json();assert next(c for c in detail['columns'] if c['name']=='day')['dtype']=='TIMESTAMP'
  assert next(c for c in page.request.get(args.url+'/api/datasets/'+source['id']).json()['columns'] if c['name']=='day')['dtype']!='TIMESTAMP'
+ page.locator('.management-detail').get_by_role('button',name='Type correction.csv',exact=True).click();page.get_by_role('button',name='자료형 보정',exact=True).click()
  page.get_by_role('button',name='자동 자료형 보정',exact=True).click();dialog=page.get_by_role('dialog',name='자동 자료형 보정',exact=True)
  dialog.get_by_role('button',name='자료형 변경 미리보기',exact=True).click();expect(dialog.get_by_role('grid',name='자료형 변경 결과',exact=True)).to_contain_text('key',timeout=30000)
  dialog.get_by_label('새 데이터셋 이름',exact=True).fill('Auto corrected');dialog.get_by_role('button',name='보정 데이터셋 저장',exact=True).click();expect(dialog).to_have_count(0,timeout=30000)
- page.locator('.sidebar nav').get_by_role('button',name='데이터 연결·준비',exact=True).click()
+ navigation_item(page,'데이터 연결·준비').click()
  node_menu=page.locator('.prepare-node-menu');assert node_menu.get_attribute('open') is None;node_menu.locator('summary').click();expect(node_menu.get_by_role('button',name='Join 추가',exact=True)).to_be_visible();node_menu.locator('summary').click()
  quick=page.get_by_label('빠른 작업 추가',exact=True);quick.get_by_role('button',name='계산 컬럼',exact=True).click()
  expect(page.get_by_role('button',name='선택 노드까지 미리보기',exact=True)).to_be_disabled()

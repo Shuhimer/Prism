@@ -6,6 +6,8 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1050})
     errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(navigation_position='left',show_library=True)
+    assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     datasets=[{'id':f'fixture-data-{i}','name':f'Library dataset {i:03d}','rows':1000000+i,'column_count':325,'created_at':'2026-01-01'} for i in range(250)]
     # The first item is real so the main workspace remains usable.
     existing=page.request.get(args.url+'/api/datasets').json();assert existing
@@ -27,7 +29,7 @@ with sync_playwright() as pw:
     before=listing.evaluate('(n)=>n.clientHeight')
     library.locator('button[aria-pressed=false]').click()
     assert listing.evaluate('(n)=>n.clientHeight')>before+100
-    expect(page.locator('.sidebar>nav')).not_to_be_visible()
+    expect(page.locator('.sidebar>nav')).to_be_visible()
     library.locator('button[aria-pressed=true]').click()
     expect(page.locator('.sidebar>nav')).to_be_visible()
     page.locator('#library-data-tab').focus();page.keyboard.press('ArrowRight')
@@ -44,7 +46,8 @@ with sync_playwright() as pw:
         page.locator('#library-data-tab').click()
         assert listing.evaluate('(n)=>n.clientHeight>=64')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-        expect(library.locator('.upload-sidebar')).to_be_in_viewport()
+        expect(library.locator('.upload-sidebar')).to_have_count(0)
+        expect(library.locator('.library-toolbar button')).to_have_count(0)
         page.screenshot(path=f'/tmp/prism-library-{width}.png')
     assert not errors, errors
     browser.close()

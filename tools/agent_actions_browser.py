@@ -1,4 +1,5 @@
 """Real agent tools and current-workspace application with a deterministic provider."""
+from browser_navigation import navigation_item
 import argparse,os,shutil,time
 from playwright.sync_api import sync_playwright,expect
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args=parser.parse_args()
@@ -85,7 +86,7 @@ with sync_playwright() as pw:
     expect(draft.get_by_role('button',name='미배치 위젯에 추가',exact=True)).to_have_count(0)
     expect(page.locator('.canvas-item')).to_have_count(3)
     with page.expect_request(lambda request:request.url.endswith('/api/agent/chat')):send('qa:stale')
-    page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+    navigation_item(page,'데이터 탐색').click()
     expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_be_visible(timeout=20000)
     held=[]
     page.route('**/api/datasets/*',lambda route:held.append(route) if route.request.method=='GET' and '/table' not in route.request.url else route.continue_())
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
         if held:break
         page.wait_for_timeout(50)
     assert held,'Expected dataset loading before chart application'
-    page.locator('.sidebar nav').get_by_role('button',name='차트 빌더',exact=True).click()
+    navigation_item(page,'차트 빌더').click()
     for route in held:route.continue_()
     page.unroute('**/api/datasets/*')
     expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)

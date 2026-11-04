@@ -258,10 +258,15 @@ def _list_datasets():
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import datasets
-        return datasets()
+        return datasets(include_catalog_definition=True)
     with connect() as connection:
         rows=connection.execute('SELECT id,name,created_at,rows,columns,definition FROM datasets WHERE profile_json IS NOT NULL OR definition IS NULL ORDER BY created_at DESC').fetchall()
-    return [{'id':r[0],'name':r[1],'created_at':r[2],'rows':r[3],'column_count':r[4],'kind':json.loads(r[5])['kind'] if r[5] else 'file'} for r in rows]
+    values=[]
+    for row in rows:
+        item=json.loads(row[5]) if row[5] else None
+        values.append({'id':row[0],'name':row[1],'created_at':row[2],'rows':row[3],'column_count':row[4],
+                       'kind':item.get('kind','file') if isinstance(item,dict) else 'file','_catalog_definition':item})
+    return values
 
 
 def load(identifier, max_rows=100_000):
@@ -293,7 +298,8 @@ def list_datasets():
         if managed['current_version_id']:
             item=get(managed['id'])
             values.append({'id':item['id'],'name':item['name'],'created_at':item['created_at'],'rows':item['rows'],'column_count':len(item['columns']),'kind':'file','managed_source':item['managed_source'],'version_id':item['version_id']})
-    return values
+    from .dataset_catalog import enrich
+    return enrich(values)
 
 
 def authorize_payload(payload):

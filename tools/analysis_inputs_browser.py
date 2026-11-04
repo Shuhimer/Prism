@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 """Pre-submit analysis feedback and model discovery UI; disposable API only."""
 import argparse,os,shutil
 from playwright.sync_api import sync_playwright,expect
@@ -12,9 +13,7 @@ with sync_playwright() as pw:
     assert response.ok,response.text();dataset=response.json()
     assert next(c for c in dataset['columns'] if c['name']=='x')['numeric']
     page.goto(args.url.rstrip('/')+'/?view=work')
-    expect(page.locator('.analysis-navigation button').filter(has_text='통계검정')).to_be_attached(timeout=15000)
-    page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
-    page.locator('.analysis-navigation').get_by_role('button',name='통계검정',exact=True).click()
+    navigation_item(page,'통계검정').click()
     page.locator('.method-picker summary').click()
     page.locator('.picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
     run=page.get_by_role('button',name='분석 실행',exact=True)

@@ -79,3 +79,34 @@ make cluster-down
 ## 로컬의 여러 작업 공간
 
 첫 접속은 홈입니다. **새 워크스페이스**로 공간을 만들고 **작업 공간 열기**로 진입합니다. 기존 데이터는 `local`에서 그대로 사용합니다. 새 공간은 `DATA_VIZ_DATA_DIR/workspaces/<id>/`에 SQLite·파일을 분리 저장하며, 공간 목록은 루트의 `workspace-directory.sqlite3`에 저장합니다. 백업·복구 시 루트 디렉터리 전체를 포함하세요. 재시작 복구·소스 갱신·보존 정리·보고 예약도 등록된 공간을 순회합니다. 로컬은 인증 없는 단일 사용자 모드라는 점은 변하지 않습니다.
+
+## 최소 설치에 DB·S3 연결 추가
+
+최소 설치에서도 외부 데이터 커넥터를 사용할 수 있습니다. 파일 업로드는 별도 등록이 필요 없지만, DB·객체 저장소는 **관리자가 접속할 연결을 먼저 등록**해야 목록에 표시됩니다. 표준 이미지에는 드라이버가 포함됩니다. 일반 DB/S3 연결을 UI에서 직접 생성·편집하는 화면은 현재 없으며 `PRISM_EXTERNAL_CONNECTORS` 환경변수로 등록합니다. 앱의 저장용 PostgreSQL/S3를 추가 설치해야 외부 커넥터를 사용할 수 있다는 뜻은 아닙니다.
+
+MySQL 한 곳을 등록하는 예시입니다. `prism-connectors.env`를 만들고 주소·읽기 계정·허용 테이블을 실제 값으로 바꾸세요. 비밀번호의 특수문자는 DSN에 맞게 URL 인코딩합니다. 이 파일은 Git에 올리지 않습니다.
+
+```dotenv
+PRISM_EXTERNAL_CONNECTORS={"sales-db":{"kind":"mysql","dsn_env":"PRISM_SALES_DSN","tables":["analytics.orders"]}}
+PRISM_SALES_DSN=mysql+pymysql://prism_reader:CHANGE_ME@mysql.internal:3306/analytics
+```
+
+Docker `--env-file`의 JSON 값에는 바깥쪽 작은따옴표를 붙이지 않습니다. 파일 접근 권한을 제한하고, **앞의 최소 설치 예제와 동일한 컨테이너·볼륨을 사용 중인 경우** 다음처럼 컨테이너만 교체합니다. 기존 데이터가 있는 `prism-local` 볼륨은 유지합니다. 별도 환경변수·마운트·포트를 추가했던 설치라면 해당 실행 옵션도 함께 유지하세요.
+
+```bash
+chmod 600 prism-connectors.env
+docker stop prism-local
+docker rm prism-local
+docker run -d --name prism-local \
+  --read-only \
+  --publish 127.0.0.1:8000:8000 \
+  --env DATA_VIZ_MODE=local \
+  --env-file prism-connectors.env \
+  --mount type=volume,source=prism-local,target=/scratch \
+  prism:local
+curl --fail http://127.0.0.1:8000/api/connectors
+```
+
+목록에 `sales-db`가 나오면 **데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 `MYSQL`, `sales-db`, 허용 테이블을 선택해 가져옵니다. 목록 조회 성공은 실제 DB 인증·테이블 조회 성공과 다르므로 첫 가져오기 결과도 확인합니다. DB 주소는 브라우저가 아니라 컨테이너에서 접근 가능해야 합니다.
+
+PostgreSQL·Oracle 등 DB 10종, S3·GCS·Azure·Lakehouse·REST 설정은 [데이터 연결 가이드](04-connectors.md)와 [연결 JSON 예제](examples/connectors.json)를 참고하세요. S3는 연결 JSON 외에 IAM 역할 또는 AWS 자격증명 체인의 읽기 권한이 필요합니다. 연결별 기본 제한 시간은 60초이며 사용자가 변경할 수 있습니다. cluster 설치에서는 같은 설정을 API와 모든 worker에 적용하고 `workspaces` 허용 목록도 등록합니다.

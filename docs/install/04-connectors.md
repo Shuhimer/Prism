@@ -4,6 +4,8 @@
 
 원본 DB 10종을 모두 설치할 필요는 없다. **이미 운영 중인 데이터 원본에 읽기 계정을 발급하고 Prism이 접속하도록 구성**한다. 표준 앱 이미지에는 지원 드라이버가 포함되며, custom JDBC JAR·CA·SFTP host key 등 환경별 파일은 별도로 공급한다.
 
+최소 Docker 설치에서 파일 업로드만 보인다면 [최소 설치에 DB·S3 연결 추가](01-local.md#최소-설치에-dbs3-연결-추가)를 먼저 참고하세요. 커넥터 지원과 실제 연결 등록은 별개이며, 일반 연결은 현재 서버 설정으로 등록합니다.
+
 ## 공통 등록과 자격증명
 
 `PRISM_EXTERNAL_CONNECTORS`는 연결 별칭을 키로 하는 JSON 객체다. [예제](examples/connectors.json)를 필요한 연결만 남겨 수정한다. 연결에서 참조하는 환경변수명은 `PRISM_`으로 시작해야 한다. DSN/토큰은 JSON에 직접 넣지 않고 Secret 환경변수를 참조한다. cluster 모드에서 `workspaces`는 연결을 사용할 workspace ID 목록이다.
@@ -21,7 +23,7 @@
 
 위 JSON을 한 줄로 직렬화해 runtime Secret의 `PRISM_EXTERNAL_CONNECTORS`에 저장하고 `PRISM_WAREHOUSE_DSN`도 추가한다. API와 모든 worker에 동일하게 주입한 뒤 재시작한다. `kubectl --from-env-file`은 shell 스크립트를 실행하지 않으므로 `$VARIABLE` 치환이나 `export` 문법을 넣지 않는다. JSON에는 실제 비밀번호가 없어도 내부 주소·테이블 정보가 있으므로 접근을 제한한다.
 
-UI의 데이터 연결에서 별칭과 허용 테이블/객체를 선택해 소량을 먼저 가져온다. 기본 timeout은 **60초**, 사용자 설정은 **1–3,600초**다. 연결 timeout과 전체 작업 hard timeout은 다르며 드라이버별 취소 보장도 다르다. 기본 import 상한은 `PRISM_CONNECTOR_MAX_ROWS=100000000`, `PRISM_CONNECTOR_MAX_BYTES=5368709120`이다. 필요하면 실행 용량과 함께 상한을 조정한다. **컬럼 수 256 제한을 뜻하는 설정은 아니다.**
+UI의 **데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 별칭과 허용 테이블/객체를 선택해 소량을 먼저 가져온다. 기본 timeout은 **60초**, 사용자 설정은 **1–3,600초**다. 연결 timeout과 전체 작업 hard timeout은 다르며 드라이버별 취소 보장도 다르다. 기본 import 상한은 `PRISM_CONNECTOR_MAX_ROWS=100000000`, `PRISM_CONNECTOR_MAX_BYTES=5368709120`이다. 필요하면 실행 용량과 함께 상한을 조정한다. **컬럼 수 256 제한을 뜻하는 설정은 아니다.**
 
 ## DB 10종
 

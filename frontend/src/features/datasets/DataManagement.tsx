@@ -1,0 +1,58 @@
+import { useRef, useState } from 'react';
+import { number } from '../../api';
+import { t } from '../../i18n';
+import { Modeler } from '../../Modeler';
+import { sourceStatus } from '../../managedSources';
+import type { Dataset, DatasetInfo } from '../../types';
+import { TypeCorrection } from './TypeCorrection';
+import { isManagedOriginal, managementPageSize, matchingDatasets, sortManagementDatasets } from './managementModel';
+import './dataManagement.css';
+export type DataManagementProps = {
+  datasets: DatasetInfo[]; dataset: Dataset | null; selectedId: string;
+  onSelect: (id: string) => void; onUpload: () => void;
+  onDelete: (info: DatasetInfo) => void; onCreated: (info: Dataset) => Promise<void>;
+  onExplore: (id: string) => void; onPrepare: (id: string) => void;
+  shared: boolean; canDelete: boolean; busy: boolean; refreshDatasets: () => Promise<void>;
+};
+export function DataManagement({ datasets, dataset, selectedId, onSelect, onUpload, onDelete, onCreated, onExplore, onPrepare, shared, canDelete, busy, refreshDatasets }: DataManagementProps) {
+  const correctionOpener = useRef<HTMLButtonElement>(null), detailHeading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = (success = false) => requestAnimationFrame(() => (success ? detailHeading.current : correctionOpener.current || detailHeading.current)?.focus());
+  const [query, setQuery] = useState(''), [classification, setClassification] = useState('all');
+  const [sort, setSort] = useState<'name' | 'newest'>('newest');
+  const [sourcesMounted, setSourcesMounted] = useState(false);
+  const [page, setPage] = useState(0), [sourcesOpen, setSourcesOpen] = useState(false);
+  const [correctionTarget, setCorrectionTarget] = useState<Dataset | null>(null);
+  const [created, setCreated] = useState<{name: string; parent: string} | null>(null);
+  const selected = datasets.find(item => item.id === selectedId);
+  const currentDataset=dataset?.id===selectedId?dataset:null;
+  const filtered = sortManagementDatasets(matchingDatasets(datasets, query, classification), sort);
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / managementPageSize) - 1));
+  const visible = filtered.slice(currentPage * managementPageSize, (currentPage + 1) * managementPageSize);
+  const label = (item: DatasetInfo) => t(item.classification === 'source' ? 'Source' : item.classification === 'derived' ? 'Derived' : 'Unknown origin');
+  return <div className="data-management">
+    <section className="panel management-intro"><div className="section-heading"><h2>{t('Data management')}</h2><div className="button-row">
+      <button className="button primary" disabled={busy} onClick={onUpload}>{t('Upload data')}</button>
+      <button className="button" disabled={busy} aria-expanded={sourcesOpen} aria-controls="management-source-forms" onClick={() => { setSourcesMounted(true); setSourcesOpen(value => !value); }}>{t('Import / Connect')}</button>
+    </div></div><p className="small-note">{t('Manage sources and inspect derived datasets. Type correction creates a new dataset; the original stays unchanged.')}</p>
+    {created && <p role="status">{t('Created dataset')}: <strong>{created.name}</strong> · {t('Created from')}: {created.parent}</p>}</section>
+    <div id="management-source-forms" hidden={!sourcesOpen}>{sourcesMounted && <Modeler purpose="sources" datasets={datasets} selectedId={dataset?.id || ''} onCreated={onCreated} refreshDatasets={refreshDatasets} shared={shared} />}</div>
+    <div className="management-grid"><section className="panel management-catalog" aria-label={t('Dataset inventory')}>
+      <div className="management-filters"><label className="field"><span>{t('Search datasets')}</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
+      <label className="field"><span>{t('Dataset origin')}</span><select value={classification} onChange={event => { setClassification(event.target.value); setPage(0); }}><option value="all">{t('All datasets')}</option><option value="source">{t('Source')}</option><option value="derived">{t('Derived')}</option><option value="unknown">{t('Unknown origin')}</option></select></label><label className="field"><span>{t('Sort datasets')}</span><select value={sort} onChange={event => { setSort(event.target.value as 'name' | 'newest'); setPage(0); }}><option value="newest">{t('Newest first')}</option><option value="name">{t('Name')}</option></select></label></div>
+      <p className="small-note">{number(filtered.length)} {t('datasets')}</p>
+      {!visible.length && <p>{t('No matching datasets. Add sources with Upload data or Import / Connect above.')}</p>}
+      <ul className="management-assets">{visible.map(item => <li key={item.id}><button data-dataset-id={item.id} className={`management-asset ${selected?.id === item.id ? 'active' : ''}`} aria-pressed={selected?.id === item.id} disabled={busy} onClick={() => onSelect(item.id)}><strong>{item.name}</strong><span>{label(item)} · {number(item.rows)} {t('rows')} · {number(item.column_count)} {t('columns')}</span></button></li>)}</ul>
+      {filtered.length > managementPageSize && <div className="button-row"><button className="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t('Previous')}</button><span>{currentPage + 1} / {Math.ceil(filtered.length / managementPageSize)}</span><button className="button" disabled={(currentPage + 1) * managementPageSize >= filtered.length} onClick={() => setPage(currentPage + 1)}>{t('Next')}</button></div>}
+    </section><section className="panel management-detail" aria-label={t('Dataset details')}>
+      {selected ? <><h3 ref={detailHeading} tabIndex={-1}>{selected.name}</h3><span className="badge neutral">{label(selected)}</span><p className="small-note management-identity">{t('Dataset ID')}: {selected.id}</p><p>{number(selected.rows)} {t('rows')} · {number(selected.column_count)} {t('columns')}</p>
+      {selected.managed_source && <p>{t('Online source version')}: {selected.managed_source.current_version_id || t('Unavailable')}<br />{sourceStatus(selected.managed_source)}</p>}
+      <h4>{t('Created from')}</h4>{selected.lineage?.operation && <p>{t('Operation')}: {t(selected.lineage.operation === 'preparation' ? 'Data preprocessing' : selected.lineage.operation === 'join' ? 'Join' : 'Pivot')}</p>}
+      {!!selected.lineage?.parents.length && <ul>{selected.lineage.parents.map(parent => <li key={parent.id}><button className="text-button" disabled={busy} onClick={() => onSelect(parent.id)}>{parent.name}</button></li>)}</ul>}
+      {selected.lineage?.status !== 'complete' ? <p className="small-note">{t('Some lineage information is unavailable. This does not mean the dataset has no dependencies.')}</p> : !selected.lineage.parents.length && <p className="small-note">{t('No recorded parents.')}</p>}
+      <div className="button-row"><button className="button" disabled={busy} onClick={() => onExplore(selected.id)}>{t('Explore dataset')}</button><button className="button" disabled={busy} onClick={() => onPrepare(selected.id)}>{t('Use in preprocessing')}</button></div>
+      {isManagedOriginal(selected) ? <><p className="small-note">{t('Create a corrected dataset without changing this source.')}</p><div className="button-row"><button ref={correctionOpener} className="button" disabled={busy || !!correctionTarget || !currentDataset} onClick={() => { setCreated(null); setCorrectionTarget(currentDataset); }}>{t('Create corrected dataset')}</button>{canDelete && <button className="button danger" disabled={busy} onClick={() => onDelete(selected)}>{t('Delete source')}</button>}</div></> : <p className="small-note">{t(selected.classification === 'derived' ? 'Derived datasets are read-only here. Inspect their parents or use them as input to another operation.' : 'Source editing is unavailable until its origin is known.')}</p>}
+      </> : <p>{t('Select a dataset to inspect its source and lineage.')}</p>}
+    </section></div>
+    {correctionTarget && <section className="panel management-correction"><h3>{t('Create corrected dataset')} · {correctionTarget.name}</h3><p>{t('The original dataset stays unchanged. This operation keeps the source shown here even if you browse another dataset.')}</p><TypeCorrection key={correctionTarget.id} dataset={correctionTarget} onCreated={async value => { await onCreated(value); setCreated({name: value.name, parent: correctionTarget.name}); setCorrectionTarget(null); restoreFocus(true); }} /><button className="text-button" onClick={() => { setCorrectionTarget(null); restoreFocus(); }}>{t('Close correction tools')}</button></section>}
+  </div>;
+}

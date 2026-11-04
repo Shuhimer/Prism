@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 from browser_inputs import select_value
 """Disposable real API/browser checks for classification, tuning, scenarios and boards."""
 import argparse,csv,io,json,os,shutil,subprocess,sys,tempfile,time
@@ -51,8 +52,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1100})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
-                if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
-                page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True).click()
+                navigation_item(page,'회귀·분류').click()
                 page.locator('.method-picker summary').click()
                 page.get_by_role('button',name='Logistic classification',exact=False).click()
                 select_value(page.get_by_label('Class target',exact=True),'renewal')
@@ -65,16 +65,16 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.get_by_role('heading',name='Prediction simulation',exact=True).wait_for(timeout=30000)
                 if NAVIGATION:
                     # The same analysis survives navigation to another task screen.
-                    page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+                    navigation_item(page,'데이터 탐색').click()
                     page.locator('.workspace-context').get_by_role('button',name='분석',exact=True).click()
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
-                    page.locator('.sidebar nav').get_by_role('button',name='통계검정',exact=True).click()
+                    navigation_item(page,'통계검정').click()
                     page.locator('.method-picker summary').click()
                     expect(page.get_by_role('button',name='Logistic classification',exact=False)).to_have_count(0)
                     page.locator('.method-picker summary').click()
-                    page.locator('.sidebar nav').get_by_role('button',name='분석 이력·비교',exact=True).click()
+                    navigation_item(page,'분석 이력·비교').click()
                     page.get_by_role('button',name='분석 열기',exact=True).first.click()
-                    expect(page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True)).to_have_attribute('aria-current','page')
+                    expect(navigation_item(page,'회귀·분류')).to_have_attribute('aria-current','page')
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
                     page.get_by_role('button',name='AI 에이전트',exact=True).click()
                     page.locator('.agent-settings>summary').click()
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     page.set_viewport_size({'width':390,'height':844})
                     page.get_by_role('button',name='메뉴 열기',exact=True).click()
                     expect(page.locator('.sidebar.open')).to_be_visible()
-                    page.locator('.sidebar nav').get_by_role('button',name='분석 이력·비교',exact=True).click()
+                    navigation_item(page,'분석 이력·비교').click()
                     expect(page.locator('.sidebar.open')).to_have_count(0)
                     page.get_by_role('button',name='분석 열기',exact=True).first.click()
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()

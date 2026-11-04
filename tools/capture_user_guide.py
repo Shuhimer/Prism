@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 from browser_inputs import select_value
 """Capture the real Korean UI using synthetic data in a disposable local catalog.
 Run after npm run build --prefix frontend. No external model or mail is used.
@@ -75,7 +76,7 @@ def capture(dataset):
                 page.evaluate("document.querySelectorAll('.guide-callout').forEach(e=>e.remove())")
                 print('Captured',name,flush=True)
             def go(name):
-                page.locator('.sidebar nav').get_by_role('button',name=name,exact=True).click();page.wait_for_timeout(500)
+                navigation_item(page,name).click();page.wait_for_timeout(500)
             page.goto(URL+'/?board=guide-demo');page.get_by_role('button',name='보고 보기',exact=True).wait_for()
             # A compact widget must expose both scroll axes, even with data-basis details open.
             widget=page.locator('.dashboard-table-widget')
@@ -134,7 +135,6 @@ def capture(dataset):
             page.keyboard.press('Escape')
             page.locator('.config-panel:visible').scroll_into_view_if_needed()
             snap('04-chart',[page.get_by_label('차트 제목',exact=True),page.get_by_role('button',name='대시보드로 보내기',exact=True)])
-            if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
             go('기술통계·분포')
             page.get_by_role('checkbox',name='매출',exact=True).check()
             page.get_by_role('checkbox',name='이익',exact=True).check()

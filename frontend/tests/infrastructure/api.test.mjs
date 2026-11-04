@@ -51,7 +51,8 @@ test('interactive queue caps in-flight work at four and removes abandoned reques
   await Promise.all(requests.filter((_, i) => i !== 4));
 });
 
-test('abandoned submitted chart is cancelled on server and releases its slot', async () => {
+for (const endpoint of ['chart','distribution']) {
+test(`abandoned submitted ${endpoint} is cancelled on server and releases its slot`, async () => {
   const { api } = await load();
   const calls = [];
   globalThis.fetch = async (url, init) => {
@@ -59,13 +60,14 @@ test('abandoned submitted chart is cancelled on server and releases its slot', a
     return url.endsWith('/cancel') ? json({ status: 'cancelled' }) : json({ id: 'job1', status: 'running' }, 202);
   };
   const controller = new AbortController();
-  const pending = api('/datasets/a/chart', { signal: controller.signal });
+  const pending = api(`/datasets/a/${endpoint}`, { signal: controller.signal });
   const rejected = assert.rejects(pending, { name: 'AbortError' });
   await tick();
   controller.abort();
   await rejected;
   assert.ok(calls.some(([url, method]) => url === '/api/jobs/job1/cancel' && method === 'POST'));
 });
+}
 
 test('cancelled is terminal and HTTP errors expose status', async () => {
   const { api, waitJob, ApiError } = await load();

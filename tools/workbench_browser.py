@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 """Real chart and analysis workflows after compact toolbar changes."""
 import argparse,os,shutil,json
 from pathlib import Path
@@ -18,8 +19,7 @@ with sync_playwright() as pw:
  for theme in ['light','dark']:
   page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme);page.wait_for_timeout(250)
   page.screenshot(path=f'/tmp/workbench-builder-{theme}.png')
- page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
- page.locator('.analysis-navigation').get_by_role('button',name=L('Descriptive statistics & distributions'),exact=True).click()
+ navigation_item(page,L('Descriptive statistics & distributions')).click()
  history=page.locator('.toolbar-disclosure');expect(history).not_to_have_attribute('open','')
  expect(page.get_by_text('Model parameters and evaluation',exact=True)).not_to_be_visible()
  run=page.get_by_role('button',name='분석 실행',exact=True);expect(run).to_be_enabled(timeout=15000);run.click()
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
   history.locator('summary').click();box=history.locator('.toolbar-disclosure-body').bounding_box();assert box['x']>=0 and box['x']+box['width']<=width+1,(width,box)
   page.keyboard.press('Escape')
  page.set_viewport_size({'width':1600,'height':1080})
- page.locator('.analysis-navigation').get_by_role('button',name=L('Regression & classification'),exact=True).click()
+ navigation_item(page,L('Regression & classification')).click()
  page.locator('.method-picker summary').click();page.locator('.picker-options button').filter(has=page.get_by_text('Ridge 회귀',exact=True)).click()
  page.get_by_text('Model parameters and evaluation',exact=True).click();page.get_by_label('Holdout fraction',exact=True).fill('0.3');expect(page.get_by_label('Holdout fraction',exact=True)).to_have_value('0.3')
  assert not errors,errors

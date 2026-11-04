@@ -1,4 +1,5 @@
 """Disposable UI acceptance for ERD modeling and cross-dataset dashboard filters."""
+from browser_navigation import navigation_item
 import argparse,shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -16,7 +17,7 @@ with sync_playwright() as pw:
  graph=page.request.get(args.url+'/api/relationships').json()
  assert page.request.put(args.url+'/api/relationships',data={'revision':graph['revision'],'relationships':[],'positions':{}}).ok
  page.goto(args.url+'?view=work')
- page.get_by_role('button',name='데이터 관계 모델',exact=True).click()
+ navigation_item(page,'데이터 관계 모델').click()
  def choose(label,text):
   field=page.get_by_role('combobox',name=label,exact=True);field.fill(text);page.get_by_role('option',name=text+'.csv',exact=True).first.click()
  for name in ['고객','주문','상품']:
@@ -45,7 +46,7 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='관계 추가',exact=True).click()
  expect(page.get_by_role('button',name='적용',exact=True)).to_be_disabled()
  page.get_by_role('button',name='취소',exact=True).click()
- page.reload();page.get_by_role('button',name='데이터 관계 모델',exact=True).click()
+ page.reload();navigation_item(page,'데이터 관계 모델').click()
  expect(page.locator('.react-flow__edge')).to_have_count(2)
  c,o,p=ids
  definitions=[(c,'bar','region','customer_id','지역별 고객'),(o,'bar','product_id','amount','상품별 매출'),(p,'donut','category','product_id','상품 카테고리'),(o,'line','month','amount','월별 매출'),(o,'scatter','customer_id','amount','고객별 주문'),(c,'bar','segment','customer_id','고객 유형'),(o,'table','customer_id','amount','주문 상세')]

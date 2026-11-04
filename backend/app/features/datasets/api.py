@@ -11,6 +11,7 @@ from ...query_models import JoinSpec, PivotSpec, TableQuery, ImportSpec
 from ...cluster.context import enabled
 from ...api.jobs import enqueue
 from . import service
+from .distributions import DistributionRequest, distribution, distribution_job
 
 router = APIRouter(tags=['datasets'])
 
@@ -149,3 +150,17 @@ def import_server_file(spec: ImportSpec, idempotency_key: str | None = Header(de
         return enqueue('upload', {'filename': spec.name or spec.path.split('/')[-1], 'input_object': descriptor}, idempotency_key)
     path = imports.resolve_import(spec.path)
     return JSONResponse(jobs.submit('import', service.ingest, spec.name or path.name, path), status_code=202)
+
+
+@router.post('/api/datasets/{identifier}/distribution')
+def dataset_distribution(identifier: str, spec: DistributionRequest, idempotency_key: str | None = Header(default=None)):
+    if enabled():
+        service.get(identifier)
+        return enqueue('distribution', {'identifier': identifier, 'spec': spec.model_dump()}, idempotency_key)
+    from ... import storage, assets
+    assets.visible('dataset', identifier)
+    definition = storage.definition(identifier)
+    if definition['kind'] != 'file' or 'path' not in definition:
+        storage.authorize_payload({'identifier': identifier})
+        return JSONResponse(jobs.submit('distribution', distribution_job, identifier, spec), status_code=202)
+    return distribution(identifier, spec)

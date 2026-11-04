@@ -65,3 +65,23 @@ def test_admin_configuration_excludes_connection_secrets(catalog,monkeypatch):
     with scope('member','a'):
         with pytest.raises(HTTPException) as exc:accounts.configuration()
         assert exc.value.status_code==403
+
+
+def test_navigation_preferences_are_exclusive_persistent_and_validated(catalog):
+    with TestClient(app) as client:
+        original=client.get('/api/me').json()
+        assert original['preferences']['navigation_position']=='left'
+        assert original['preferences']['show_library'] is True
+        for position,visible in [('top',False),('left',False),('top',True)]:
+            current=client.get('/api/me').json()
+            preferences={**current['preferences'],'navigation_position':position,'show_library':visible,'default_page':'management'}
+            response=client.patch('/api/me',json={'display_name':current['display_name'],'preferences':preferences,'revision':current['revision']})
+            assert response.status_code==200,response.text
+            saved=client.get('/api/me').json()['preferences']
+            assert saved['navigation_position']==position
+            assert saved['show_library'] is visible
+            assert saved['default_page']=='management'
+        current=client.get('/api/me').json()
+        response=client.patch('/api/me',json={'display_name':current['display_name'],'preferences':{**current['preferences'],'navigation_position':'both'},'revision':current['revision']})
+        assert response.status_code==422
+        assert client.get('/api/me').json()['preferences']['navigation_position']=='top'

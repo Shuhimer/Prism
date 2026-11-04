@@ -1,3 +1,4 @@
+from browser_navigation import navigation_item
 from browser_inputs import select_value
 """Read-only UI audit plus disposable wide-table fixture. Use only a temporary local API."""
 import argparse,json,os,shutil,time
@@ -11,9 +12,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1440,'height':1050},locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(args.url.rstrip('/')+'/?view=work');page.wait_for_timeout(1200)
     def go(key):
-        nav=page.locator('.sidebar nav').get_by_role('button',name=L(key),exact=True)
-        if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
-        if key in ['Descriptive statistics & distributions','Clustering & dimension reduction'] and page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
+        nav=navigation_item(page,L(key))
         nav.click();page.wait_for_timeout(450)
     def check_icons():
         for button in page.locator('.action-icon:visible').all():
@@ -78,13 +77,9 @@ with sync_playwright() as pw:
         for name in ['전처리','결합 (Join)','가상 피벗','서버 파일 가져오기','데이터 연결']:
             page.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
-        if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
-        page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
-        names=page.locator('.analysis-navigation button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
+        page.locator('.hierarchical-navigation > button').nth(2).click()
+        names=page.locator('#workspace-navigation-popup button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
         for name in names:
-            if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
-            page.locator('.analysis-navigation').evaluate('(n)=>n.open=true')
-            page.locator('.analysis-navigation').get_by_role('button',name=name,exact=True).click()
             page.wait_for_timeout(120)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
     page.set_viewport_size({'width':1440,'height':1050})

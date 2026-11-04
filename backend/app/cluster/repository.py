@@ -10,7 +10,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','query'}
-KINDS={'report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
+KINDS={'distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
 
 
 class LostLease(Exception): pass
@@ -208,9 +208,9 @@ def dataset_discard(identifier):
         conn.execute('DELETE FROM prism_datasets WHERE workspace=%s AND id=%s AND origin_job=%s AND fence=%s AND NOT published',(identity().workspace,identifier,attempt().job_id,attempt().fence))
 
 
-def datasets():
+def datasets(*, include_catalog_definition=False):
     with db.connection() as conn: rows=conn.execute('SELECT id,name,created_at,definition,profile FROM prism_datasets WHERE workspace=%s AND published ORDER BY created_at DESC',(identity().workspace,)).fetchall()
-    return [{'id':row['id'],'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],'rows':row['profile']['rows'],'column_count':len(row['profile']['columns'])} for row in rows]
+    return [{'id':row['id'],'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],'rows':row['profile']['rows'],'column_count':len(row['profile']['columns']),**({'_catalog_definition':row['definition']} if include_catalog_definition else {})} for row in rows]
 
 
 def dashboards():

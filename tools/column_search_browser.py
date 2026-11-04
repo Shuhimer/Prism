@@ -1,4 +1,5 @@
 """Type immediately in the real column combobox; no separate search-field click."""
+from browser_navigation import navigation_item
 import argparse,os,shutil
 from playwright.sync_api import sync_playwright,expect
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args=parser.parse_args()
@@ -29,15 +30,15 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         option.click();expect(control).to_have_attribute('data-value','column_349')
     page.set_viewport_size({'width':1440,'height':1050})
-    page.locator('.sidebar nav').get_by_role('button',name='데이터 탐색',exact=True).click()
+    navigation_item(page,'데이터 탐색').click()
     page.get_by_role('button',name='필터 및 정렬',exact=True).click()
     dialog=page.get_by_role('dialog')
     dialog.get_by_role('combobox',name='필터 컬럼',exact=True).click()
     page.keyboard.type('349');page.keyboard.press('Escape')
     expect(dialog).to_be_visible();expect(dialog.get_by_role('combobox',name='필터 컬럼',exact=True)).to_have_attribute('aria-expanded','false')
     page.keyboard.press('Escape');expect(dialog).not_to_be_visible()
-    expect(page.locator('.analysis-navigation button').filter(has_text='기술통계')).to_be_attached()
-    page.locator('.analysis-navigation').evaluate('(n)=>n.open=true');page.locator('.analysis-navigation button').filter(has_text='기술통계').click()
+    page.locator('.hierarchical-navigation > button').nth(2).click()
+    page.locator('#workspace-navigation-popup button').filter(has_text='기술통계').click()
     group=page.get_by_role('group',name='분석 컬럼',exact=True);group.focus();page.keyboard.type('349')
     expect(page.get_by_role('searchbox',name='분석 컬럼 검색',exact=True)).to_have_value('349')
     expect(group.get_by_role('checkbox')).to_have_count(1)

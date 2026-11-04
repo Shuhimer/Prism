@@ -15,6 +15,9 @@ def _execute(kind,payload):
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind=='distribution':
+        from ..features.datasets.distributions import DistributionRequest, distribution
+        return {'value': distribution(payload['identifier'], DistributionRequest(**payload['spec']), worker=True)}
     if kind=='report_delivery':
         from .. import report_delivery
         return {'value':report_delivery.run(payload['delivery_id'])}

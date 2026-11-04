@@ -109,5 +109,59 @@
       "path": "docs/images/guide/32-home-report.png",
       "sha256": "188b38022852930f6f0b104080abcaa199ecebc14e02f144424650d918a9d130"
     }
-  ]
+  ],
+  "navigation_data_refresh": {
+    "captured_at": "2026-11-04T16:26:42.719876+00:00",
+    "base_commit": "17005757fc7684cdff36395fcf8b85ce7e86e4b0",
+    "source_note": "Working tree implementation of exclusive navigation and split data management/exploration; actual disposable local service. Connector-only MySQL catalog was mocked only in acceptance, not depicted as connected.",
+    "viewport": [
+      1680,
+      1100
+    ],
+    "data": "Management/distribution: 4800 synthetic sales rows, first1000 distribution. Workspace dashboard: 3000 orders +120 customers +12 products; seven widgets.",
+    "annotations": "Numbered DOM overlays on workspace and source management only",
+    "runtime_source_sha256": "bfce133fc53cf363274d10eb08a3984d8b77730727d7ad1fd225335d39dba661",
+    "images": [
+      {
+        "path": "docs/images/guide/01-workspace.png",
+        "sha256": "d60ea8dc5c089ca735f5555c9914bde4a21508c54413ff91a4e138050c9d351e"
+      },
+      {
+        "path": "docs/images/guide/02-data.png",
+        "sha256": "137850fc020257ea6899a0b0c27ef58436185f3f8d4098aa8b7def537438ced4"
+      },
+      {
+        "path": "docs/images/guide/24-explorer-types.png",
+        "sha256": "9f187de04e73de2e62e151e079531ec5827522d25dd42e938a0ba9b06596352c"
+      },
+      {
+        "path": "docs/images/guide/36-management-lineage.png",
+        "sha256": "a04ac702dd2fd6626f3ffde5d7fe2ea4793423243c83f08afedbc7a41c840788"
+      },
+      {
+        "path": "docs/images/guide/37-distribution-numeric.png",
+        "sha256": "4e758a43ec0519bf8b6026cfe45f1530873f98fe47cf558d53d6acdf1cbd39b1"
+      },
+      {
+        "path": "docs/images/guide/38-distribution-categorical.png",
+        "sha256": "a316a5a6eb0a01ca1bdb0a5cb45f88a58854731f95339997bbde8230b8422d1a"
+      },
+      {
+        "path": "docs/images/guide/39-distribution-dark.png",
+        "sha256": "5c194c16c696f174f1f7461a3ede9c60286992976f9fff41926bd2c6cdb76473"
+      },
+      {
+        "path": "docs/images/guide/40-navigation-left.png",
+        "sha256": "dc850f20fed5a34e25f9305b0eb0c569b9440dffd0d150ffa21727b5f8e8b1b1"
+      },
+      {
+        "path": "docs/images/guide/41-navigation-top.png",
+        "sha256": "222ae8234749d21fe0cbca7f848298d9b927b0472d6325b6c05096f13ff5dc45"
+      },
+      {
+        "path": "docs/images/guide/42-library-hidden.png",
+        "sha256": "499155622153ed9d3bfe3eb8b8cf628a7d9c7c20bda892647f740bb9f65a3df6"
+      }
+    ]
+  }
 }
