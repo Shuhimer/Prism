@@ -137,3 +137,6 @@ on_analysis_job_finished(job):
 - 모델 설정 UI 별도 검사: 개인/공용 관리 권한, 생성/수정/삭제/재검사, 오류 시 입력 유지, 빈 키 수정 시 기존 키 유지, timeout 120초 저장, text_only/token_parameter 설정, 키 표시·브라우저 저장 방지, 키보드 조작.
 
 브라우저 재현: `scripts/agent-qa.py`. 통신 통합 검사: `backend/tests/ai/test_agent_http_integration.py`. 운영 설정: [AI 운영 안내](../operations/ai-agent.md).
+
+
+차트 제안은 `chart_catalog`로 34종의 입력 역할과 시간축·시간 집계·시간대 계약을 조회합니다. `supported_features`에도 동일 카탈로그를 포함합니다. 실행과 제안 검증은 `features/visualization/contracts.py`를 공유하며 날짜처럼 보이는 문자열을 시간 좌표로 허용하지 않습니다. [차트 가이드](../product/charts.md)의 제한과 근사 여부를 설명해야 합니다.

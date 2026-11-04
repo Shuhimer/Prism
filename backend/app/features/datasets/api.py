@@ -15,6 +15,12 @@ from . import service
 router = APIRouter(tags=['datasets'])
 
 
+@router.get('/api/chart-catalog')
+def chart_catalog():
+    from ..visualization.contracts import catalog
+    return catalog()
+
+
 @router.get('/api/datasets')
 def datasets():
     return service.list_datasets()

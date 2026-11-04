@@ -87,7 +87,7 @@ def test_box_selection_uses_group_not_summary_statistics(dataset):
 
 @pytest.mark.parametrize('kind', ['bar', 'scatter', 'box', 'histogram', 'heatmap', 'radar', 'donut'])
 def test_no_matches_is_an_empty_chart_not_an_error(dataset, kind):
-    response = chart(dataset, kind=kind, cross_filters=[{'column': 'category', 'operator': 'in', 'values': ['not-present']}])
+    response = chart(dataset, kind=kind, **({'x':'x'} if kind=='scatter' else {}), cross_filters=[{'column': 'category', 'operator': 'in', 'values': ['not-present']}])
     assert response.status_code == 200
     result = response.json()
     assert result['empty'] is True

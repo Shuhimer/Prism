@@ -1,10 +1,10 @@
 """Prepare charts against the full dataset; bound only rendered output."""
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
-ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall']
+ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo']
 
 
 from .query_models import CrossFilter
@@ -24,6 +24,29 @@ def selection(label: str, *conditions):
 
 class ChartConfig(BaseModel):
     kind: ChartKind = 'bar'
+    series_mode: Literal['single','group'] = 'single'
+    measures: list[str] = Field(default_factory=list,max_length=6)
+    dimensions: list[str] = Field(default_factory=list,max_length=20)
+    secondary_y: str = ''
+    lower: str = ''
+    upper: str = ''
+    target: str = ''
+    x_type: Literal['auto','category','value','time'] = 'auto'
+    time_unit: Literal['raw','hour','day','week','month','quarter','year'] = 'raw'
+    time_zone: str = 'UTC'
+    sort_by: Literal['x','value'] = 'x'
+    sort_desc: bool = False
+    bandwidth: float = Field(0,ge=0,le=1e12,allow_inf_nan=False)
+    max_points: int = Field(5000,ge=100,le=5000)
+
+    @field_validator('time_zone')
+    @classmethod
+    def valid_timezone(cls,value):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:ZoneInfo(value)
+        except (ValueError,ZoneInfoNotFoundError):raise ValueError('Unknown IANA time zone')
+        return value
+
     title: str = Field(default='새 차트', max_length=120)
     x: str = ''
     y: str = ''
@@ -41,6 +64,7 @@ class ChartConfig(BaseModel):
 def axis_type(config, columns):
     from . import engine
     dtype = columns.get(config.x, '')
+    if config.x_type!='auto': return config.x_type
     if config.kind in {'scatter', 'bubble', 'line', 'area', 'bar', 'horizontal'}:
         if engine.temporal(dtype): return 'time'
         if engine.numeric(dtype) and config.kind in {'scatter', 'bubble', 'line', 'area'}: return 'value'

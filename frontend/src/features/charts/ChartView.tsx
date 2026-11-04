@@ -1,9 +1,10 @@
+import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
-import { BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent } from 'echarts/components';
+import { BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
@@ -11,7 +12,8 @@ import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuSc
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
-echarts.use([BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
+echarts.use([BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
+echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
 export function ChartView({ option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false }: {
   option: EChartsOption; onReady?: (chart: ChartInstance | null) => void; className?: string;
@@ -23,7 +25,7 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
   const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' ? saved : 'auto'; } catch { return 'auto'; } });
   const [activeRenderer, setActiveRenderer] = useState<'canvas' | 'webgl'>('canvas');
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
-  const scatter = (Array.isArray(option.series) ? option.series : [option.series]).every(series => series?.type === 'scatter');
+  const scatter = (Array.isArray(option.series) ? option.series : [option.series]).every(series => series?.type === 'scatter' && (!series.coordinateSystem || series.coordinateSystem==='cartesian2d') && !series.xAxisIndex && !series.yAxisIndex);
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | null>(null);
   const gpu = useRef<GpuScatter | null>(null);

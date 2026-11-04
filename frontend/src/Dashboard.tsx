@@ -52,7 +52,8 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
   function selectRange(bounds: [[number, number], [number, number]] | null) {
     if (!bounds) { onSelect(null); return; }
     const formatX = (value: number) => data?.x_axis_type === 'time' ? new Date(value).toISOString() : number(value);
-    onSelect({ bounds, label: `${widget.config.x}: ${formatX(bounds[0][0])}–${formatX(bounds[0][1])} · ${widget.config.y}: ${number(bounds[1][0])}–${number(bounds[1][1])}`, conditions: [
+    const formatY = (value: number) => data?.y_axis_type === 'time' ? new Date(value).toISOString() : number(value);
+    onSelect({ bounds, label: `${widget.config.x}: ${formatX(bounds[0][0])}–${formatX(bounds[0][1])} · ${widget.config.y}: ${formatY(bounds[1][0])}–${formatY(bounds[1][1])}`, conditions: [
       { column: widget.config.x, operator: 'range', lower: bounds[0][0], upper: bounds[0][1] },
       { column: widget.config.y, operator: 'range', lower: bounds[1][0], upper: bounds[1][1] },
     ] }, false);

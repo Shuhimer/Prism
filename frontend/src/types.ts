@@ -4,9 +4,13 @@ export type Cell = string | number | boolean | null;
 export type Column = { name: string; dtype: string; numeric: boolean; missing: number; unique: number; unique_approximate?: boolean };
 export type DatasetInfo = { id: string; name: string; created_at: string; rows: number; column_count: number; managed_source?: ManagedSourceSummary; pinned_dependencies?: { dataset_id: string; version_id: string }[]; kind?: 'file' | 'join' | 'pivot' };
 export type Dataset = Omit<DatasetInfo, 'column_count'> & { columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
-export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall'] as const;
+export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'] as const;
 export type ChartKind = typeof chartKinds[number];
 export type ChartConfig = {
+  series_mode?:'single'|'group';measures?:string[];dimensions?:string[];secondary_y?:string;lower?:string;upper?:string;target?:string;
+  x_type?:'auto'|'category'|'value'|'time';time_unit?:'raw'|'hour'|'day'|'week'|'month'|'quarter'|'year';time_zone?:string;
+  sort_by?:'x'|'value';sort_desc?:boolean;bandwidth?:number;max_points?:number;
+
   kind: ChartKind; title: string; x: string; y: string; group: string; size: string;
   aggregation: 'sum' | 'mean' | 'count' | 'median' | 'min' | 'max'; bins: number; color: string;
   filter_column: string; filter_op: 'contains' | 'eq' | 'gt' | 'lt'; filter_value: string;
@@ -14,7 +18,7 @@ export type ChartConfig = {
 export type CrossFilter = { column: string; operator: 'in' | 'range'; values?: (string | null)[]; lower?: number | null; upper?: number | null; upper_inclusive?: boolean };
 export type ChartSelection = { label: string; conditions: CrossFilter[]; bounds?: [[number, number], [number, number]] };
 export type ResultBasis = { evidence_status?:string; mode?:string; input_token?:string; conditions_token?:string; computed_at?:string; source_as_of?:string|null; filter_count?:number; sampled?:boolean|null; used_rows?:number|null; dropped_rows?:number|null };
-export type ChartResult = { surface?:import('./features/analytics/ResponseSurface').SurfaceData; value_min?:number; value_max?:number; value_format?:'count'; basis?:ResultBasis; step?: 'end'; x_label?: string; y_label?: string; x_axis_type?: 'category' | 'value' | 'time'; kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
+export type ChartResult = { extended?:boolean;time_zone?:string;y_time_zone?:string;time_unit?:string;group_axis_type?:string;y_axis_type?:'time'|'value';years?:string[];nodes?:{name:string}[];dimensions?:{name:string;type:string;time_zone?:string}[]; surface?:import('./features/analytics/ResponseSurface').SurfaceData; value_min?:number; value_max?:number; value_format?:'count'; basis?:ResultBasis; step?: 'end'; x_label?: string; y_label?: string; x_axis_type?: 'category' | 'value' | 'time'; kind: ChartKind; source_rows: number; total_rows?: number; data: unknown[]; selections?: ChartSelection[]; empty?: boolean; labels?: string[]; note?: string; truncated?: boolean };
 export type CanvasRect = { x: number; y: number; w: number; h: number; z: number };
 export type Widget = { insightRunId?:string; insightSaved?:boolean; sharedBoardId?: string; placed?: boolean; agentColumns?: string[]; agentPrompt?: string; kind?: 'agent' | 'chart' | 'analysis' | 'table' | 'text' | 'markdown' | 'image' | 'background'; tableColumns?: string[]; content?: string; layout?: CanvasRect; runId?: string; view?: 'summary' | 'plot' | 'table'; tableIndex?: number; id: string; datasetId: string; config: ChartConfig; wide: boolean };
 export type Board = { shared?: boolean; role?: 'owner' | 'editor' | 'viewer'; visibility?: 'restricted' | 'workspace'; id: string; name: string; widgets: Widget[]; revision?: number };

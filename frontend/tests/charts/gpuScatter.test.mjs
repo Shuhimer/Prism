@@ -33,3 +33,7 @@ test('automatic selection identifies software renderers without rejecting hardwa
   for (const name of ['ANGLE (Google, Vulkan SwiftShader)', 'llvmpipe (LLVM 15)', 'softpipe', 'Software Rasterizer']) assert.equal(isSoftwareRenderer(name), true);
   assert.equal(isSoftwareRenderer('ANGLE (NVIDIA RTX)'), false);
 });
+
+test('geo and scatter matrices stay on their own coordinate systems',()=>{
+ for(const extra of [{coordinateSystem:'geo'},{xAxisIndex:1},{yAxisIndex:1}])assert.equal(gpuScatterEligible({series:[{...option(1000).series[0],...extra}]}),false);
+});

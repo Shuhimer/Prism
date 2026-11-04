@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+import * as echarts from 'echarts';
+const source=await readFile(new URL('../../src/features/charts/extendedOptions.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {extendedOptions}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+echarts.registerMap('prism-world',JSON.parse(await readFile(new URL('../../src/assets/maps/world.json',import.meta.url),'utf8')));
+const selection={conditions:[{column:'x',operator:'range',lower:0,upper:1,upper_inclusive:false}]};
+const configs=['grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'];
+for(const kind of configs)test(`${kind} renders and exports nonempty SVG`,()=>{
+  const timestamp=Date.UTC(2025,0,1);
+  const data=[{x:0,x_end:1,y:2,y_end:3,label:'A',value:2,group:'A',lower:1,upper:3,secondary:4,target:3,cumulative:100,values:[timestamp,2],density:[[0,.1],[1,.7],[2,.1]],median:1,size:2,date:'2025-01-01'}];
+  if(kind==='sankey')Object.assign(data[0],{source:'A',target:'B'});
+  if(kind==='sunburst')Object.assign(data[0],{name:'A',linkedSelection:selection,children:[{name:'B',value:2}]});
+  const option=extendedOptions({kind,x:'x',y:'y',group:'group',secondary_y:'second'},{kind,data,extended:true,x_axis_type:['density2d','kde','geo'].includes(kind)?'value':'category',selections:[selection],nodes:[{name:'A'},{name:'B'}],years:['2025'],dimensions:[{name:'time',type:'time'},{name:'value',type:'value'}]});
+  const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:900,height:600});
+  try{chart.setOption(option);const svg=chart.renderToSVGString();assert.ok(svg.length>1000);assert.doesNotMatch(svg,/NaN|undefined/);assert.ok(option.series.length);}finally{chart.dispose();}
+});
+test('temporal bucket tooltip, time Y and brush preserve range selection',()=>{
+  const time=Date.UTC(2025,0,1);
+  const option=extendedOptions({kind:'scatter',x:'date',y:'other'},{kind:'scatter',data:[{x:time,y:time,group:'A',size:1}],selections:[selection],x_axis_type:'time',y_axis_type:'time',time_zone:'Asia/Seoul'},true);
+  assert.equal(option.xAxis.type,'time');assert.equal(option.yAxis.type,'time');assert.ok(option.brush);
+  assert.equal(option.series[0].data[0].linkedSelection,selection);
+  assert.match(option.tooltip.formatter({data:option.series[0].data[0]}),/09:00/);
+});
+test('categorical matrix cells center on ordinal positions without fractional rounding',()=>{
+ const option=extendedOptions({kind:'matrix_heatmap',x:'x',y:'y',group:'g'},{kind:'matrix_heatmap',data:[{x:'A',group:'G',value:3}],x_axis_type:'category'});
+ const datum=option.series[0].data[0].value;
+ const shape=option.series[0].renderItem({}, {value:i=>datum[i],coord:([x,y])=>[100+Math.round(x)*80,100+Math.round(y)*40],size:([x,y])=>[x*80,y*40],visual:()=> 'purple'}).shape;
+ assert.deepEqual(shape,{x:60,y:80,width:80,height:40});
+});
+test('waterfall preserves continuous time positions and negative cumulative baselines',()=>{
+ const start=Date.UTC(2025,0,1),end=start+864000000;
+ const option=extendedOptions({kind:'waterfall',x:'time',y:'change'},{kind:'waterfall',x_axis_type:'time',data:[{x:start,value:5},{x:end,value:-2}]});
+ assert.equal(option.xAxis.type,'time');
+ assert.deepEqual(option.series[0].data,[[start,0],[end,3]]);
+ assert.deepEqual(option.series[1].data.map(d=>d.value),[[start,5],[end,2]]);
+});

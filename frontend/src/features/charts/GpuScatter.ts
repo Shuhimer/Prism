@@ -4,10 +4,10 @@ import type { EChartsOption } from 'echarts';
 export const GPU_SCATTER_THRESHOLD = 1000;
 export type ChartRendererMode = 'auto' | 'webgl' | 'canvas';
 export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpipe|software|microsoft basic|warp/i.test(name);
-type Series = { name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object };
+type Series = { coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object };
 export function gpuScatterEligible(option: EChartsOption, interacting = false, threshold = GPU_SCATTER_THRESHOLD) {
   const series = (Array.isArray(option.series) ? option.series : [option.series]).filter(Boolean) as Series[];
-  return !interacting && series.length > 0 && series.every(item => item.type === 'scatter') && series.reduce((n, item) => n + (item.data?.length || 0), 0) >= threshold;
+  return !interacting && series.length > 0 && series.every(item => item.type === 'scatter' && (!item.coordinateSystem || item.coordinateSystem==='cartesian2d') && !item.xAxisIndex && !item.yAxisIndex) && series.reduce((n, item) => n + (item.data?.length || 0), 0) >= threshold;
 }
 const originals = new WeakMap<EChartsType, EChartsOption>();
 export const originalChartOption = (chart: EChartsType): EChartsOption => {

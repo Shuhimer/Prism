@@ -27,6 +27,11 @@ def context(identifier, config):
 
 def prepare(identifier: str, config: ChartConfig):
     profile,columns,sql=context(identifier,config)
+    from .features.visualization.contracts import validate, extended
+    validate(config,columns)
+    if extended(config,columns):
+        from .features.visualization.service import prepare
+        return prepare(identifier,config)
     with e.session() as connection:
         filtered=bool(config.cross_filters or (config.filter_column and config.filter_value))
         count=int(connection.execute(f'SELECT count(*) FROM ({sql})').fetchone()[0]) if filtered else profile['rows']

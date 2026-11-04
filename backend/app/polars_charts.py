@@ -26,6 +26,11 @@ def context(identifier,config):
 
 def prepare(identifier,config):
     profile,columns,frame=context(identifier,config)
+    from .features.visualization.contracts import validate, extended
+    validate(config,columns)
+    if extended(config,columns):
+        from .features.visualization.service import prepare
+        return prepare(identifier,config)
     result={'kind':config.kind,'total_rows':profile['rows'],'truncated':False,'selections':[],'note':'','engine':'polars'}
     result['x_axis_type']=axis_type(config,columns)
     numeric=[name for name,dtype in columns.items() if sql.numeric(dtype)]

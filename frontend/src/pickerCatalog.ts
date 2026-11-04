@@ -2,6 +2,25 @@ import { live, t } from './i18n';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
+  get grouped(){return t('값 비교');},
+  get percent_stacked(){return t('구성 비율');},
+  get stacked_area(){return t('추세');},
+  get multi_line(){return t('추세');},
+  get combo(){return t('추세');},
+  get matrix_heatmap(){return t('관계');},
+  get density2d(){return t('관계');},
+  get violin(){return t('분포');},
+  get kde(){return t('분포');},
+  get interval(){return t('추세');},
+  get pareto(){return t('값 비교');},
+  get bullet(){return t('값 비교');},
+  get sankey(){return t('흐름·계층');},
+  get sunburst(){return t('흐름·계층');},
+  get calendar(){return t('추세');},
+  get parallel(){return t('관계');},
+  get scatter_matrix(){return t('관계');},
+  get geo(){return t('지도');},
+
   get bar(){return t("값 비교");}, get horizontal(){return t("값 비교");}, get stacked(){return t("값 비교");}, get radar(){return t("값 비교");}, get waterfall(){return t("값 비교");},
   get line(){return t("추세");}, get area(){return t("추세");}, get histogram(){return t("분포");}, get box(){return t("분포");}, get scatter(){return t("관계");}, get bubble(){return t("관계");}, get heatmap(){return t("관계");},
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},

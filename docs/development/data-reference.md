@@ -62,7 +62,7 @@ Join은 결과 행 전체를 저장하지 않는 선언형 데이터셋입니다
 
 ## 차트와 대시보드
 
-막대, 선, 영역, 가로 막대, 누적 막대, scatter, bubble, histogram, box, 원형, donut, 상관 heatmap, radar, funnel, treemap, waterfall의 16종입니다. 축·그룹·크기·집계·제목·색상·필터를 설정할 수 있습니다.
+34종 차트의 축·그룹·크기·집계·시간대·다중 측정값·제목·색상·필터를 설정할 수 있습니다. 종류별 입력과 실행 한계는 [차트 가이드](../product/charts.md)를 참고하세요. 서버 계약은 `app/features/visualization/contracts.py`, 확장 집계는 같은 모듈의 `service.py`, UI 입력은 `ChartInputs.tsx`에 있습니다.
 
 데이터 필터와 집계는 백엔드에서 전체 데이터에 적용합니다. 시각화 결과는 일반 차트 200개 조합, radar 20개, scatter/bubble 최대 5,000개 결정적 표본, box 최대 60그룹·그룹별 이상치 50개로 제한합니다. 100,000행 초과 box는 전체 행을 사용한 t-digest **근사 분위수**임을 표시합니다. 원형 계열에는 음수 집계를 허용하지 않습니다.
 

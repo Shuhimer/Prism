@@ -1,7 +1,26 @@
 import { t } from './i18n';
-import { BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
+import { Globe, CalendarDays, GitBranch, BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
 import type { ChartKind, AnalysisMethod } from './types';
 export const chartCatalog = [
+  {kind:'grouped',get label(){return t('Grouped bars');},en:'Grouped bars',icon:BarChart3},
+  {kind:'percent_stacked',get label(){return t('100% stacked bars');},en:'100% stacked bars',icon:Layers3},
+  {kind:'stacked_area',get label(){return t('Stacked area');},en:'Stacked area',icon:AreaChart},
+  {kind:'multi_line',get label(){return t('Multiple lines');},en:'Multiple lines',icon:TrendingUp},
+  {kind:'combo',get label(){return t('Bar and line');},en:'Bar and line',icon:ChartSpline},
+  {kind:'matrix_heatmap',get label(){return t('Aggregate heatmap');},en:'Aggregate heatmap',icon:Grid2X2},
+  {kind:'density2d',get label(){return t('2D density');},en:'2D density',icon:Grid2X2},
+  {kind:'violin',get label(){return t('Violin distribution');},en:'Violin distribution',icon:ChartCandlestick},
+  {kind:'kde',get label(){return t('Density curves');},en:'Density curves',icon:AreaChart},
+  {kind:'interval',get label(){return t('Interval band');},en:'Interval band',icon:ChartCandlestick},
+  {kind:'pareto',get label(){return t('Pareto');},en:'Pareto',icon:ChartNoAxesColumnIncreasing},
+  {kind:'bullet',get label(){return t('Bullet target');},en:'Bullet target',icon:AlignHorizontalJustifyCenter},
+  {kind:'sankey',get label(){return t('Sankey flow');},en:'Sankey flow',icon:GitBranch},
+  {kind:'sunburst',get label(){return t('Sunburst hierarchy');},en:'Sunburst hierarchy',icon:CircleDashed},
+  {kind:'calendar',get label(){return t('Calendar heatmap');},en:'Calendar heatmap',icon:CalendarDays},
+  {kind:'parallel',get label(){return t('Parallel coordinates');},en:'Parallel coordinates',icon:GitCompareArrows},
+  {kind:'scatter_matrix',get label(){return t('Scatterplot matrix');},en:'Scatterplot matrix',icon:ScatterChart},
+  {kind:'geo',get label(){return t('Geographic points');},en:'Geographic points',icon:Globe},
+
   { kind: 'bar', get label(){return t("막대");}, en: 'Bar', icon: BarChart3 }, { kind: 'line', get label(){return t("선");}, en: 'Line', icon: TrendingUp },
   { kind: 'area', get label(){return t("영역");}, en: 'Area', icon: AreaChart }, { kind: 'horizontal', get label(){return t("가로 막대");}, en: 'Horizontal', icon: AlignHorizontalJustifyCenter },
   { kind: 'stacked', get label(){return t("누적 막대");}, en: 'Stacked', icon: Layers3 }, { kind: 'scatter', get label(){return t("산점도");}, en: 'Scatter', icon: ScatterChart },

@@ -1,3 +1,4 @@
+import { extendedOptions } from './extendedOptions';
 /** Pure option construction: no React, DOM, runtime renderer or locale state. */
 import type { EChartsOption } from 'echarts';
 import type { ChartConfig, ChartResult } from '../../types';
@@ -8,6 +9,7 @@ const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf
 type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[] };
 
 export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
+  if(payload.extended)return extendedOptions(config,payload,interactive,compact);
   config = { ...config, x: payload.x_label || config.x, y: payload.y_label || config.y };
   const data = payload.data as Datum[];
   const axisType = payload.x_axis_type || (['scatter', 'bubble'].includes(config.kind) ? 'value' : 'category');

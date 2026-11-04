@@ -19,6 +19,12 @@ def profile(identifier):
 
 
 def _chart(identifier,config):
+    from .features.visualization.contracts import validate, extended
+    columns={c['name']:c['dtype'] for c in storage.get(identifier)['columns']}
+    validate(config,columns)
+    if extended(config,columns):
+        from .features.visualization.service import prepare
+        return prepare(identifier,config)
     reason=None
     if backend()=='polars':
         from . import polars_charts,polars_engine as p
