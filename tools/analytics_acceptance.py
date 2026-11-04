@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 add('note','markdown','해석 기준',1120,585,304,350,content='## 예측 해석\n합성 고객 400건의 분류 예제입니다.\n\n시뮬레이션은 저장된 모델의 예측이며 인과 효과가 아닙니다. 대시보드 필터로 재학습하지 않습니다.')
                 client.put('/api/dashboards/analytics-guide',json={'name':'예측 모델과 시뮬레이션 · 합성 데이터','widgets':widgets}).raise_for_status()
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-gpu'])
+                browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=shutil.which('chromium'),args=['--disable-gpu'])
                 page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1100})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')

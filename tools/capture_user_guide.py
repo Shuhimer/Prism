@@ -59,7 +59,7 @@ def run():
 
 def capture(dataset):
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader'])
+        browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader'])
         try:
             page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1080},device_scale_factor=1)
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
@@ -76,6 +76,24 @@ def capture(dataset):
             def go(name):
                 page.locator('.sidebar nav').get_by_role('button',name=name,exact=True).click();page.wait_for_timeout(500)
             page.goto(URL+'/?board=guide-demo');page.get_by_role('button',name='보고 보기',exact=True).wait_for()
+            # A compact widget must expose both scroll axes, even with data-basis details open.
+            widget=page.locator('.dashboard-table-widget')
+            scroller=widget.locator('.virtual-table')
+            expect(widget.get_by_role('grid')).to_have_attribute('aria-rowcount','1441')
+            for compact in [False,True]:
+                if compact:
+                    widget.evaluate('(n)=>n.style.height="180px"')
+                    widget.locator('.result-basis').evaluate('(n)=>n.open=true')
+                scroller.evaluate('(n)=>{n.scrollLeft=n.scrollWidth;n.scrollTop=n.scrollHeight}')
+                expect(scroller.locator('tbody tr[aria-rowindex="1441"] td[aria-colindex="6"]')).not_to_have_text('…',timeout=15000)
+                expect(scroller.locator('tbody tr[aria-rowindex="1441"] td[aria-colindex="6"]')).to_be_attached()
+                widget.evaluate('(n)=>n.scrollTop=n.scrollHeight')
+                assert scroller.evaluate('(n)=>{const r=n.getBoundingClientRect(),p=n.closest(".dashboard-table-widget").getBoundingClientRect();return r.bottom<=p.bottom+1 && r.top>=p.top && n.offsetWidth-n.clientWidth>=12 && n.offsetHeight-n.clientHeight>=12}')
+                assert scroller.get_by_role('gridcell').count()<150
+            widget.evaluate('(n)=>{n.style.removeProperty("height");n.scrollTop=0}')
+            widget.locator('.result-basis').evaluate('(n)=>n.open=false')
+            scroller.evaluate('(n)=>{n.scrollLeft=0;n.scrollTop=0}')
+            page.evaluate('window.scrollTo(0,0)')
             snap('01-workspace',[page.locator('.sidebar nav'),page.locator('.object-shelf'),page.locator('.canvas-stage')])
             page.get_by_role('button',name='보고 보기',exact=True).click()
             page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=4")

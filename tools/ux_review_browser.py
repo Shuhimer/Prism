@@ -6,7 +6,7 @@ parser=argparse.ArgumentParser();parser.add_argument('--url',default='http://127
 labels=json.loads((Path(__file__).resolve().parents[1]/'frontend/src/locales/en.json').read_text())
 L=lambda key:labels.get(key,key)
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
+    browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1050},locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(args.url);page.wait_for_timeout(1200)
     def go(key):
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     for width in [1440,390]:
         page.set_viewport_size({'width':width,'height':700})
         agent.evaluate('(n)=>n.scrollTop=n.scrollHeight');page.wait_for_timeout(100)
-        box=agent.bounding_box();assert box['y']==0 and box['height']<=701 and box['x']>=0
+        box=agent.bounding_box();assert box['y']==0 and box['height']<=701 and box['x']>=0,(width,box)
         expect(agent.get_by_role('button',name=L('에이전트 닫기'),exact=True)).to_be_in_viewport()
         if agent.locator('form').count():expect(agent.locator('form button.primary')).to_be_in_viewport()
     agent.get_by_role('button',name=L('에이전트 닫기'),exact=True).click()
@@ -67,6 +67,14 @@ with sync_playwright() as pw:
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':name,'mimeType':'text/csv','buffer':csv.encode()}});assert response.ok,response.text()
     page.reload();go('데이터 탐색');page.locator('.dataset-list').get_by_role('button').filter(has_text=name).click()
     viewport=page.locator('.dataset-viewport');expect(viewport.get_by_role('grid')).to_have_attribute('aria-colcount','326',timeout=15000)
+    # Both axes must reach the actual final cell without rendering the full dataset.
+    scroller=viewport.locator('.virtual-table')
+    assert scroller.evaluate('(n)=>n.scrollWidth>n.clientWidth && n.scrollHeight>n.clientHeight && n.offsetWidth-n.clientWidth>=12 && n.offsetHeight-n.clientHeight>=12')
+    scroller.evaluate('(n)=>{n.scrollLeft=n.scrollWidth;n.scrollTop=n.scrollHeight}')
+    expect(viewport.locator('tbody tr[aria-rowindex="81"] td[aria-colindex="326"]')).to_have_text('79',timeout=15000)
+    assert viewport.get_by_role('gridcell').count()<300
+    scroller.evaluate('(n)=>{n.scrollLeft=0;n.scrollTop=0}')
+    expect(viewport.locator('tbody tr[aria-rowindex="2"] td[aria-colindex="2"]')).to_have_text('0',timeout=15000)
     trigger=viewport.get_by_role('button',name=L('Filter and sort'),exact=True);trigger.click()
     dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
     dialog.get_by_role('searchbox',name=L('{0} 검색').replace('{0}',L('Filter column')),exact=True).fill('c324')

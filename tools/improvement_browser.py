@@ -18,7 +18,7 @@ def wait(page,job):
  raise AssertionError('job timeout')
 
 with sync_playwright() as pw:
- browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
+ browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  page=browser.new_page(locale='en-US',viewport={'width':1600,'height':1100})
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='en',default_page='builder',auto_recommend=False)

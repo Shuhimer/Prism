@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 temporal=next(b for b in client.get('/api/dashboards').json() if b['id']=='charts-3')
                 assert any(w['config'].get('time_zone')=='Asia/Seoul' for w in temporal['widgets'])
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-gpu'])
+                browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=shutil.which('chromium'),args=['--disable-gpu'])
                 page=browser.new_page(viewport={'width':1700,'height':1150},locale='ko-KR')
                 errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
                 for i,board in enumerate(boards):

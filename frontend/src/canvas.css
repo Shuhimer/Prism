@@ -52,3 +52,9 @@
 .shelf-card-actions .icon-button{min-width:28px;min-height:28px}
 
 .presenting .canvas-width-fit .canvas-stage{touch-action:pan-y;cursor:default;min-height:350px}.presenting .canvas-width-fit .canvas-stage:active{cursor:default}
+
+/* Small/resized widgets must not clip the table's horizontal scrollbar. */
+.canvas-item-content>.dashboard-table-widget{min-height:0;overflow:auto}
+.dashboard-table-widget>.result-basis{flex-shrink:0}
+.dashboard-table-widget .table-scroll{height:64px!important;min-height:64px;flex:1 1 64px}
+.dashboard-table-widget .virtual-table-container{min-height:auto}
