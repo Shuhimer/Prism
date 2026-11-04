@@ -237,3 +237,20 @@ def test_preparation_direct_parent_change_is_explicit_and_output_is_preserved(so
     spec=spec.model_copy(update={'expected_version':m.detail(identifier)['current_version_id']})
     newer=preparation.run(identifier,spec.model_dump())
     assert newer['id']!=output['id'] and query(newer['id'])[0]['double_value']==200
+
+
+def test_cascade_trashes_derived_tree_without_independent_version_markers(source):
+    from app import assets,accounts
+    accounts.me()
+    state=create();identifier=state['id']
+    assert refresh(identifier)['status']=='succeeded'
+    current=m.detail(identifier)['current_version_id']
+    child=relational.create_join(JoinSpec(name='child',left_id=identifier,right_id=identifier,keys=[{'left':'id','right':'id'}]))
+    preview=assets.deletion_preview('managed_source',identifier,cascade=True)
+    assert child['id'] in preview['targets'] and current in preview['targets']
+    deleted=assets.delete('managed_source',identifier,assets.DeleteSpec(cascade_descendants=True,reference_token=preview['token']))
+    assert set(deleted['deleted_ids'])=={identifier,child['id']}
+    assets.restore_deleted('managed_source',identifier)
+    assert len(query(identifier))==2
+    with pytest.raises(HTTPException) as error:query(child['id'])
+    assert error.value.status_code==410

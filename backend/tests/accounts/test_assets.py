@@ -173,3 +173,56 @@ def test_detach_permission_denial_exposes_no_board_names(client,monkeypatch):
     preview=client.get('/api/assets/dataset/data/deletion-preview').json()
     assert preview['permission_blocked'] and preview['boards']==[]
     assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']}).status_code==409
+
+
+def test_cascade_deletes_entire_descendant_tree_and_its_widgets(client):
+    seed_detach()
+    with storage.connect() as conn:
+        for identifier,definition in [('child',{'kind':'join','left_id':'data','right_id':'other'}),('grandchild',{'source_id':'child'}),('other',{'kind':'file'}),('unrelated',{'kind':'file'})]:
+            conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',(identifier,identifier,activity.stamp(),b'',json.dumps(definition),json.dumps({'rows':1,'columns':[]})))
+    assets.save_local('children','Child charts',[{'id':'c','datasetId':'grandchild','config':{}},{'id':'keep','datasetId':'unrelated','config':{}}],None)
+    preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
+    assert set(preview['targets'])=={'data','child','grandchild'}
+    assert {b['id'] for b in preview['boards']}=={'board','children'}
+    response=client.request('DELETE','/api/assets/dataset/data',json={'cascade_descendants':True,'reference_token':preview['token']})
+    assert response.status_code==200,response.text
+    assert set(response.json()['deleted_ids'])=={'data','child','grandchild'}
+    trashed={r['asset_id'] for r in client.get('/api/assets/trash').json()}
+    assert trashed=={'data','child','grandchild'}
+    assert next(b for b in client.get('/api/dashboards').json() if b['id']=='children')['widgets'][0]['id']=='keep'
+    # Restoring just the source does not silently resurrect descendants.
+    assert client.post('/api/assets/dataset/data/restore').status_code==200
+    assert client.get('/api/datasets/child').status_code==410
+
+
+def test_cascade_preview_is_invalidated_by_new_descendant(client):
+    seed_detach()
+    preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
+    with storage.connect() as conn:
+        conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',('new-child','new-child',activity.stamp(),b'',json.dumps({'source_id':'data'}),json.dumps({'rows':1,'columns':[]})))
+    response=client.request('DELETE','/api/assets/dataset/data',json={'cascade_descendants':True,'reference_token':preview['token']})
+    assert response.status_code==409
+    assert client.get('/api/assets/trash').json()==[]
+    assert len(client.get('/api/dashboards').json()[0]['widgets'])==2
+
+
+def test_cascade_uses_historical_transitive_edges_and_rolls_back(client,monkeypatch):
+    seed_detach()
+    with storage.connect() as conn:
+        for identifier,definition in [('child',{'source_id':'data'}),('historical-grandchild',{'kind':'file'})]:
+            conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',(identifier,identifier,activity.stamp(),b'',json.dumps(definition),json.dumps({'rows':1,'columns':[]})))
+    with accounts.connection(write=True) as conn:
+        assets.snapshot(conn,'dataset','historical-grandchild',{'name':'old','definition':{'source_id':'child'}})
+    preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
+    assert set(preview['targets'])=={'data','child','historical-grandchild'}
+    original=assets.snapshot
+    def fail(conn,kind,identifier,content):
+        if identifier=='historical-grandchild':
+            from fastapi import HTTPException
+            raise HTTPException(409,'Simulated failure')
+        return original(conn,kind,identifier,content)
+    monkeypatch.setattr(assets,'snapshot',fail)
+    response=client.request('DELETE','/api/assets/dataset/data',json={'cascade_descendants':True,'reference_token':preview['token']})
+    assert response.status_code==409
+    assert client.get('/api/assets/trash').json()==[]
+    assert len(client.get('/api/dashboards').json()[0]['widgets'])==2

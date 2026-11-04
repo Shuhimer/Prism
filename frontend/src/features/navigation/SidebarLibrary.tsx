@@ -1,3 +1,4 @@
+import {useContextMenu} from '../context-menu/ContextMenu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, LayoutDashboard, Plus, Search, Upload, Maximize2, Minimize2, Trash2 } from 'lucide-react';
 import { t, tx, locale } from '../../i18n';
@@ -5,7 +6,8 @@ import type { Board, DatasetInfo } from '../../types';
 import './sidebarLibrary.css';
 
 /** One flexible, virtualized library replaces two height-capped lists. */
-export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled,onDataset,onBoard,onUpload,onCreate,onDelete,canDelete}:{datasets:DatasetInfo[];boards:Board[];page:string;selectedId:string;boardId:string;disabled:boolean;onDataset:(id:string)=>void;onBoard:(id:string)=>void;onUpload:()=>void;onCreate:()=>void;onDelete:()=>void;canDelete:boolean}){
+export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled,onDataset,onBoard,onUpload,onCreate,onDelete,canDelete}:{datasets:DatasetInfo[];boards:Board[];page:string;selectedId:string;boardId:string;disabled:boolean;onDataset:(id:string)=>void;onBoard:(id:string)=>void;onUpload:()=>void;onCreate:()=>void;onDelete:(id?:string)=>void;canDelete:boolean}){
+  const contextMenu=useContextMenu();
   const [kind,setKind]=useState<'data'|'boards'>(page==='dashboard'?'boards':'data');
   const [expanded,setExpanded]=useState(false);
   const [query,setQuery]=useState(''),[sort,setSort]=useState('default');
@@ -31,10 +33,10 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
     <div ref={scroll} id="sidebar-library-content" role="tabpanel" aria-labelledby={kind==='data'?'library-data-tab':'library-boards-tab'} tabIndex={0} className={kind==='data'?'dataset-list':'board-list'} onScroll={event=>{const top=event.currentTarget.scrollTop;setViewport(value=>({...value,top}));}}>
       <div className="library-items" style={{height:items.length*row}}>{items.slice(start,end).map((item,offset)=>{
         const active=kind==='data'?item.id===selectedId:page==='dashboard'&&item.id===boardId;
-        return <button key={item.id} style={{position:'absolute',top:(start+offset)*row,height:row}} className={kind==='data'?`dataset-item ${active?'active':''}`:active?'selected':''} title={item.name} aria-current={active?'true':undefined} disabled={disabled} onClick={()=>kind==='data'?onDataset(item.id):onBoard(item.id)}>{kind==='data'?<FileSpreadsheet size={16}/>:<LayoutDashboard size={16}/>}<span><strong>{item.name||t('제목 없는 대시보드')}</strong><small>{'rows' in item?tx('{0}행 · {1}개 컬럼',[item.rows.toLocaleString(locale()),item.column_count]):tx('{0} widgets',[item.widgets.length])}</small></span></button>;
+        return <button onContextMenu={event=>contextMenu(event,kind==='data'?[{label:t('데이터셋 선택'),disabled,run:()=>onDataset(item.id)},{label:t('Delete dataset'),disabled:disabled||!canDelete,danger:true,run:()=>onDelete(item.id)}]:[{label:t('대시보드 열기'),disabled,run:()=>onBoard(item.id)},{label:t('새 대시보드'),disabled,run:onCreate}])} key={item.id} style={{position:'absolute',top:(start+offset)*row,height:row}} className={kind==='data'?`dataset-item ${active?'active':''}`:active?'selected':''} title={item.name} aria-current={active?'true':undefined} disabled={disabled} onClick={()=>kind==='data'?onDataset(item.id):onBoard(item.id)}>{kind==='data'?<FileSpreadsheet size={16}/>:<LayoutDashboard size={16}/>}<span><strong>{item.name||t('제목 없는 대시보드')}</strong><small>{'rows' in item?tx('{0}행 · {1}개 컬럼',[item.rows.toLocaleString(locale()),item.column_count]):tx('{0} widgets',[item.widgets.length])}</small></span></button>;
       })}</div>
       {!items.length&&<p className="sidebar-hint">{query?t('No matching items.'):t('No items yet.')}</p>}
     </div>
-    {kind==='data'&&<div className="library-data-actions"><button className="upload-sidebar" disabled={disabled} onClick={onUpload}><Upload size={16}/>{t('데이터 불러오기')}</button><button className="icon-button" aria-label={t('Delete dataset')} title={canDelete?t('Delete selected dataset'):t('Dataset deletion requires an administrator.')} disabled={disabled||!canDelete||!selectedId} onClick={onDelete}><Trash2 size={16}/></button></div>}
+    {kind==='data'&&<div className="library-data-actions"><button className="upload-sidebar" disabled={disabled} onClick={onUpload}><Upload size={16}/>{t('데이터 불러오기')}</button><button className="icon-button" aria-label={t('Delete dataset')} title={canDelete?t('Delete selected dataset'):t('Dataset deletion requires an administrator.')} disabled={disabled||!canDelete||!selectedId} onClick={()=>onDelete()}><Trash2 size={16}/></button></div>}
   </section>;
 }

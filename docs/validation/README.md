@@ -107,3 +107,8 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 - `/tmp/prism-clean-12/bin/python tools/improvement_acceptance.py --agent-only` 또는 의존성을 설치한 가상환경의 `python`: 실제 API·분석 엔진·브라우저로 한 번의 요청에서 차트 2개+분석 표 1개가 생성·저장됨을 검증한다. `/tmp/agent-autonomous-report.png`는 해당 실행의 UI 확인용 캡처다.
 
 호환 API 응답은 결정적 테스트 provider로 공급한다. 이 검사는 서비스 도구 연결과 실제 UI 저장 경로의 검증이며, 내부망 GLM-5.3의 추론 품질·도구 선택 성공률을 측정한 결과는 아니다. 실제 모델 평가에서는 동일 요청으로 도구 추적, 분석 실행 ID, 결과 근거와 최종 저장 객체를 함께 확인해야 한다.
+
+
+### 하위 트리 삭제와 우클릭 메뉴
+
+`backend/tests/accounts/test_assets.py`에서 다중 입력의 상위 보존, 직접·간접 하위 삭제, 하위 객체 정리, 보관 이력의 전이 의존성, 확인 후 트리 변경 거절, 도중 실패 시 전체 롤백을 검사한다. `tools/improvement_acceptance.py --dataset-delete-only`는 실제 우클릭 삭제 진입과 경고 동의, 하위 데이터셋의 독립된 휴지통 상태 및 복구를 검사한다. `--agent-only`는 캔버스 객체 우클릭 메뉴의 키보드 이동·닫기, 미배치 이동 및 썸네일에서 재배치를 확인한다.

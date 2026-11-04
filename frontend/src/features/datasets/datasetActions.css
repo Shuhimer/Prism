@@ -5,3 +5,5 @@
 .sidebar-library .library-data-actions .upload-sidebar{flex:1;min-width:0;margin:0}
 
 .dataset-delete-references{max-height:160px;overflow:auto;overflow-wrap:anywhere;padding-left:24px}.dataset-detach-option{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.dataset-detach-option input{flex-shrink:0;margin-top:4px}
+
+.dataset-delete-backdrop{z-index:150}

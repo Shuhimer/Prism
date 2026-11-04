@@ -12,6 +12,11 @@ with sync_playwright() as pw:
     page.goto(args.url);page.locator('#library-data-tab').click()
     page.locator('.library-search input').fill('Delete QA dataset')
     page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
+    page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click(button='right')
+    menu=page.get_by_role('menu',name='객체 작업',exact=True)
+    expect(menu).to_be_visible()
+    menu.get_by_role('menuitem',name='데이터셋 삭제',exact=True).click()
+    page.get_by_role('dialog',name='데이터셋 삭제',exact=True).get_by_role('button',name='취소',exact=True).click()
     delete=page.locator('.sidebar-library').get_by_role('button',name='데이터셋 삭제',exact=True)
     expect(delete).to_be_enabled();delete.click()
     dialog=page.get_by_role('dialog',name='데이터셋 삭제',exact=True)
@@ -26,8 +31,7 @@ with sync_playwright() as pw:
     board=page.request.put(args.url+'/api/dashboards/delete-reference-qa',data={'name':'Delete protection QA','widgets':[{'id':'delete-reference-widget','datasetId':identifier,'kind':'table','tableColumns':['x','y'],'config':{'title':'Linked table'}}]})
     assert board.ok,board.text()
     page.reload();page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Delete QA dataset');page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
-    delete.click();dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
-    expect(dialog.get_by_role('alert')).to_be_visible()
+    delete.click();expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
     assert any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -40,7 +44,8 @@ with sync_playwright() as pw:
     delete.click()
     expect(dialog).to_contain_text('Delete protection QA')
     expect(dialog).to_contain_text('Delete impact child')
-    dialog.get_by_role('checkbox',name='참조 연결을 끊고 삭제',exact=True).check()
+    dialog.get_by_role('checkbox',name='하위 데이터셋 전체 삭제 및 연결된 대시보드 객체 제거에 동의합니다.',exact=True).check()
+    expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_enabled()
     page.screenshot(path='/tmp/dataset-disconnect.png')
     dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
     expect(dialog).not_to_be_visible(timeout=15000)
@@ -48,8 +53,18 @@ with sync_playwright() as pw:
     assert next(b for b in boards if b['id']=='delete-reference-qa')['widgets']==[]
     assert page.request.get(args.url+f'/api/datasets/{child_id}').status==410
     assert page.request.post(args.url+f'/api/assets/dataset/{identifier}/restore').ok
+    assert page.request.get(args.url+f'/api/datasets/{child_id}').status==410
+    assert page.request.post(args.url+f'/api/assets/dataset/{child_id}/restore').ok
     assert page.request.get(args.url+f'/api/datasets/{child_id}').ok
     assert next(b for b in page.request.get(args.url+'/api/dashboards').json() if b['id']=='delete-reference-qa')['widgets']==[]
+    page.get_by_role('button',name='설정 열기',exact=True).click()
+    settings=page.get_by_role('dialog',name='설정',exact=True)
+    settings.get_by_role('button',name='자산 보존·복구',exact=True).click()
+    asset=settings.locator('.audit-event').filter(has=page.get_by_text('Delete QA dataset.csv',exact=True))
+    asset.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    expect(dialog).to_contain_text('Delete impact child')
+    expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
+    dialog.press('Escape');expect(dialog).not_to_be_visible();expect(settings).to_be_visible()
     assert not errors,errors
     browser.close()
     print('PASS: visible dataset delete, cancel, trash, list refresh, restoration, reference protection, explicit detach deletion, retained disconnection on restore and mobile dialog')

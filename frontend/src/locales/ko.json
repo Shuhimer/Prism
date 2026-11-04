@@ -2224,5 +2224,10 @@
   "Default 8192. Reasoning and tool arguments may share this budget. Adjust to the provider limit.": "기본 8192. 추론과 도구 인자가 이 한도를 함께 사용할 수 있습니다. 제공업체 한도에 맞게 조정하세요.",
   "Model response reached its output token limit. Increase the model output token limit and retry.": "모델 응답이 출력 토큰 한도에서 잘렸습니다. 모델 설정의 최대 출력 토큰을 늘린 뒤 다시 요청해 주세요.",
   "Generating suggested prompts…": "AI 추천 질문을 생성하고 있습니다…",
-  "Analysis running; the agent will continue automatically.": "분석 중입니다. 완료되면 에이전트가 자동으로 이어서 작업합니다."
+  "Analysis running; the agent will continue automatically.": "분석 중입니다. 완료되면 에이전트가 자동으로 이어서 작업합니다.",
+  "All datasets below this source will also move to trash, including indirect descendants. Upstream inputs are kept.": "이 원본에 의존하는 직접·간접 하위 데이터셋 전체를 함께 휴지통으로 이동합니다. 상위 입력 데이터셋은 유지됩니다.",
+  "I understand: delete the entire downstream tree and remove its dashboard widgets": "하위 데이터셋 전체 삭제 및 연결된 대시보드 객체 제거에 동의합니다.",
+  "Object actions": "객체 작업",
+  "Copy selected text": "선택한 텍스트 복사",
+  "Select all": "전체 선택"
 }

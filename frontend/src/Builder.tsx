@@ -1,3 +1,4 @@
+import {useContextMenu} from './features/context-menu/ContextMenu';
 import { ChartInputs, chartDefaults } from './features/charts/ChartInputs';
 import { chartKinds } from './types';
 import { useLocale, t, tr, tx } from './i18n';
@@ -14,6 +15,7 @@ import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 
 export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
+  const contextMenu=useContextMenu();
   const dataVersion = useDatasetVersion(dataset?.id || '');
   const [result, setResult] = useState<ChartResult | null>(null);
   const [error, setError] = useState('');
@@ -35,7 +37,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result,language]);
   const temporal = (dtype: string) => /^(DATE$|TIMESTAMP)/i.test(dtype);
   const choices = (numeric = false, allowTime = false) => (dataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
-  return <div className="builder-layout">
+  return <div onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!result||loading||!!error||!dataset||boards.find(b=>b.id===boardId)?.role==='viewer',run:onSave},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="builder-layout">
     <div className="builder-main">
       <section className="panel chart-selector"><div className="section-heading"><div><span className="step">01</span><h2>{t("시각화 유형")}</h2><span className="muted">{t("데이터에 맞는 차트를 선택하세요")}</span></div><span className="badge neutral">{tx("{0} chart types",[chartKinds.length])}</span></div>
         <MethodPicker title={t("차트 유형")} items={chartPickerItems} value={config.kind} onChange={id => {

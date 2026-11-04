@@ -2223,5 +2223,9 @@
   "Maximum output tokens": "Maximum output tokens",
   "Default 8192. Reasoning and tool arguments may share this budget. Adjust to the provider limit.": "Default 8192. Reasoning and tool arguments may share this budget. Adjust to the provider limit.",
   "Model response reached its output token limit. Increase the model output token limit and retry.": "Model response reached its output token limit. Increase the model output token limit and retry.",
-  "Generating suggested prompts…": "Generating suggested prompts…"
+  "Generating suggested prompts…": "Generating suggested prompts…",
+  "데이터셋 선택": "Select dataset",
+  "대시보드 열기": "Open dashboard",
+  "가로폭 맞춤": "Fit width",
+  "전체 맞춤": "Fit all"
 }

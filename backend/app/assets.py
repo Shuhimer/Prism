@@ -127,6 +127,7 @@ class Revision(BaseModel):
     model_config=ConfigDict(extra='forbid')
     revision:int|None=None
 class DeleteSpec(Revision):
+    cascade_descendants:bool=False
     detach_references:bool=False
     reference_token:str|None=Field(default=None,max_length=64)
 class Rename(BaseModel):
@@ -169,37 +170,39 @@ def history(kind:Literal['dashboard','dataset','managed_source'],identifier:str)
         else:accounts.require_admin();dataset(conn,identifier)
         return [dict(r) for r in execute(conn,'SELECT id,actor,created_at FROM prism_asset_versions WHERE workspace=? AND kind=? AND asset_id=? ORDER BY created_at DESC,id DESC',(identity().workspace,kind,identifier)).fetchall()]
 @router.get('/{kind}/{identifier}/deletion-preview')
-def deletion_preview(kind:Literal['dataset','managed_source'],identifier:str):
+def deletion_preview(kind:Literal['dataset','managed_source'],identifier:str,cascade:bool=False):
     from .dataset_deletion import plan
     with accounts.connection(write=True) as conn:
         lock(conn)
-        return plan(conn,kind,identifier)[0]
+        return plan(conn,kind,identifier,cascade)[0]
 
 @router.delete('/{kind}/{identifier}')
 def delete(kind:Literal['dashboard','dataset','managed_source'],identifier:str,spec:DeleteSpec):
     spec=DeleteSpec.model_validate(spec.model_dump())
     with accounts.connection(write=True) as conn:
         lock(conn)
-        if spec.detach_references:
+        deleted_ids=[]
+        if spec.detach_references or spec.cascade_descendants:
             if kind=='dashboard':raise HTTPException(422,'데이터셋 삭제에서만 참조 해제를 사용할 수 있습니다.')
-            from .dataset_deletion import detach
-            detach(conn,kind,identifier,spec.reference_token)
+            from .dataset_deletion import detach, trash_descendants
+            summary=detach(conn,kind,identifier,spec.reference_token,spec.cascade_descendants)
+            if spec.cascade_descendants: deleted_ids=trash_descendants(conn,summary,identifier)
         if kind=='dashboard':
             current=board(conn,identifier,'owner')
             if spec.revision!=current['revision']:raise HTTPException(409,'대시보드가 변경되었습니다. 새로고침하세요.')
         elif kind=='managed_source':
             current=source(conn,identifier)
-            if current.get('active_job') or references(conn,identifier,identifier,ignore_inputs=spec.detach_references):raise HTTPException(409,'빌드 중이거나 다른 자산에서 참조하는 SQL 데이터셋입니다.')
+            if current.get('active_job') or references(conn,identifier,identifier,ignore_inputs=spec.detach_references or spec.cascade_descendants):raise HTTPException(409,'빌드 중이거나 다른 자산에서 참조하는 SQL 데이터셋입니다.')
             versions=execute(conn,'SELECT version_id FROM prism_managed_versions WHERE workspace=? AND source_id=?',(identity().workspace,identifier)).fetchall()
-            if any(references(conn,r['version_id'],identifier,ignore_inputs=spec.detach_references) for r in versions):raise HTTPException(409,'다른 자산이 SQL 데이터셋의 이전 버전을 참조합니다.')
+            if any(references(conn,r['version_id'],identifier,ignore_inputs=spec.detach_references or spec.cascade_descendants) for r in versions):raise HTTPException(409,'다른 자산이 SQL 데이터셋의 이전 버전을 참조합니다.')
         else:
             accounts.require_admin_in(conn);current=dataset(conn,identifier)
-            if references(conn,identifier,ignore_inputs=spec.detach_references):raise HTTPException(409,'다른 자산·보관 이력에서 참조하거나 실행 중인 작업이 있어 삭제할 수 없습니다.')
+            if references(conn,identifier,ignore_inputs=spec.detach_references or spec.cascade_descendants):raise HTTPException(409,'다른 자산·보관 이력에서 참조하거나 실행 중인 작업이 있어 삭제할 수 없습니다.')
         if hidden(conn,kind,identifier):raise HTTPException(409,'이미 휴지통에 있습니다.')
         snapshot(conn,kind,identifier,current)
         execute(conn,'INSERT INTO prism_asset_trash VALUES (?,?,?,?,?,?)',(identity().workspace,kind,identifier,current['name'],activity.stamp(),identity().subject))
         accounts.audit(conn,identifier,'asset.delete',{'kind':kind})
-    return {'deleted':True,'recoverable':True}
+    return {'deleted':True,'recoverable':True,'deleted_ids':[identifier,*deleted_ids]}
 @router.post('/{kind}/{identifier}/restore')
 def restore_deleted(kind:Literal['dashboard','dataset','managed_source'],identifier:str):
     with accounts.connection(write=True) as conn:
