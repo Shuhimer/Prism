@@ -1,5 +1,5 @@
 {
-  "source_commit": "1b8067267a78d78978828486128dc232b3b81406",
+  "source_commit": "a5e04b6a4da513dff9bdac93e9b581955bbdd5ef",
   "locale": "ko",
   "theme": "light; report dark",
   "viewport": [
@@ -9,6 +9,5 @@
   "data": "synthetic 1440 rows; actual local API",
   "annotations": "numbered DOM overlays for documentation only",
   "page_errors": [],
-  "captured_at": "2026-11-04T11:15:25.296602+00:00",
-  "source_state": "Working tree preparation UX/type-correction and AI inactivity changes based on source_commit."
+  "working_tree_note": "Captured with uncommitted reasoning effort and compact dashboard toolbar changes based on a5e04b6."
 }

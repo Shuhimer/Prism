@@ -18,13 +18,25 @@ with sync_playwright() as pw:
     content.get_by_label('API 키 (필요한 경우)',exact=False).fill('synthetic-registration-token')
     content.get_by_role('button',name='모델 목록 조회',exact=True).click()
     content.get_by_label('Discovered models',exact=True).select_option('synthetic-text-model')
+    content.get_by_label('추론 강도 (Reasoning effort)',exact=True).select_option('high')
+    content.get_by_label('추론 강도 (Reasoning effort)',exact=True).scroll_into_view_if_needed()
+    page.screenshot(path='/tmp/model-reasoning-effort.png')
     content.get_by_role('button',name='모델 등록',exact=True).click()
     expect(content.get_by_role('heading',name='Registration QA',exact=True)).to_be_visible(timeout=15000)
     registry=page.request.get(args.url+'/api/ai-models').json()
     assert registry['credential_storage_ready'] is True
     model=next(m for m in registry['models'] if m['name']=='Registration QA')
+    assert model['reasoning_effort']=='high'
     assert model['has_api_key'] and 'synthetic-registration-token' not in str(registry)
     settings();expect(content.get_by_role('heading',name='Registration QA',exact=True)).to_be_visible()
+    content.get_by_role('button',name='수정 Registration QA',exact=True).click()
+    effort=content.get_by_label('추론 강도 (Reasoning effort)',exact=True)
+    expect(effort).to_have_value('high')
+    effort.select_option('')
+    content.get_by_role('button',name='변경 저장',exact=True).click()
+    expect(content.get_by_role('heading',name='새 모델 등록',exact=True)).to_be_visible(timeout=15000)
+    updated=next(m for m in page.request.get(args.url+'/api/ai-models').json()['models'] if m['id']==model['id'])
+    assert updated['reasoning_effort'] is None and updated['has_api_key']
     assert page.request.delete(args.url+'/api/ai-models/'+model['id']).ok
     # Missing encryption configuration is visible before a user can submit a token.
     page.route('**/api/ai-models',lambda route:route.fulfill(json={'models':[],'is_admin':True,'credential_storage_ready':False}) if route.request.method=='GET' else route.continue_())

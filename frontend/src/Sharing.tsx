@@ -1,3 +1,4 @@
+import {Share2} from 'lucide-react';
 import { t, tr, tx } from './i18n';
 import { useEffect, useState } from 'react';
 import { api } from './api';
@@ -5,7 +6,7 @@ import { api } from './api';
 type Policy = { visibility: 'restricted' | 'workspace'; owner: string; members: { subject: string; role: 'viewer' | 'editor' }[]; guests: { id: string; workspace: string; subject: string; url: string }[]; url: string };
 
 /** Requires a saved server board. The URL is authenticated, never a bearer grant. */
-export function Sharing({ boardId, onChanged }: { boardId: string; onChanged?: () => void }) {
+export function Sharing({ boardId, onChanged, compact=false }: { compact?:boolean; boardId: string; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [subject, setSubject] = useState('');
@@ -36,7 +37,7 @@ export function Sharing({ boardId, onChanged }: { boardId: string; onChanged?: (
     catch { setError(t("주소를 복사하지 못했습니다. 아래 주소를 직접 복사해 주세요.")); }
   }
   return <div className="dropdown">
-    <button className="button" onClick={() => setOpen(!open)} aria-expanded={open}>{t("공유 설정")}</button>
+    <button className={compact?"icon-button":"button"} aria-label={t("공유 설정")} title={t("공유 설정")} onClick={() => setOpen(!open)} aria-expanded={open}>{compact?<Share2 size={18}/>:t("공유 설정")}</button>
     {open && <section className="panel" aria-label={t("대시보드 공유 설정")} style={{ position: 'absolute', right: 0, zIndex: 30, width: 360, maxWidth: '90vw', maxHeight: '75vh', overflowY: 'auto', padding: 20 }}>
       <h3>{t("대시보드 공유")}</h3>
       <p className="small-note">{t("같은 워크스페이스에 로그인한 사용자를 계정 ID로 초대합니다. 링크만으로 접근 권한이 생기지 않습니다. 데이터셋은 기존 워크스페이스 공유 정책을 따릅니다.")}</p>

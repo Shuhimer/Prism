@@ -31,8 +31,8 @@ with sync_playwright() as pw:
                     page.evaluate('window.scrollTo(0,0)')
                     assert page.locator('.chart-preview').bounding_box()['y']<500
             if name=='dashboard':
-                menu=page.locator('.canvas-add-menu');assert menu.get_attribute('open') is None
-                menu.locator('summary').click();expect(menu.get_by_role('button',name=L('텍스트'),exact=True)).to_be_visible();menu.locator('summary').click()
+                menu=page.get_by_role('button',name=L('Add dashboard object'),exact=True);expect(menu).to_be_visible()
+                menu.click();expect(page.get_by_role('menuitem',name=L('텍스트'),exact=True)).to_be_visible();page.keyboard.press('Escape')
 
             if width==1440 and name=='modeler':
                 page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')

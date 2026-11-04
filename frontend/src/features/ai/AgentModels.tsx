@@ -25,16 +25,17 @@ function providerError(error: unknown, fallback: string) { return error instance
 type Scope = 'personal' | 'workspace';
 type Tag = 'general' | 'analysis' | 'fast';
 type TokenParameter = 'max_tokens' | 'max_completion_tokens';
+type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 type Vision = 'supported' | 'unsupported' | 'unknown';
 export type AgentModel = {
   id: string; name: string; scope: Scope; base_url: string; model: string;
-  token_parameter?: TokenParameter; max_output_tokens?:number; timeout_seconds: number; tags: Tag[]; priority: number; text_only: boolean;
+  reasoning_effort?: ReasoningEffort | null; token_parameter?: TokenParameter; max_output_tokens?:number; timeout_seconds: number; tags: Tag[]; priority: number; text_only: boolean;
   vision_status: Vision; vision_evidence?: string; vision_checked_at?: string | null;
   has_api_key: boolean; can_edit: boolean;
 };
 type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean; credential_storage_ready?: boolean };
-type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; token_parameter: TokenParameter; max_output_tokens:string; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
-const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', token_parameter: 'max_tokens', max_output_tokens:'8192', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
+type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; reasoning_effort: ReasoningEffort | ''; token_parameter: TokenParameter; max_output_tokens:string; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
+const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', reasoning_effort: '', token_parameter: 'max_tokens', max_output_tokens:'8192', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
 const tagNames: Record<Tag, string> = { get general(){return t("일반 대화");}, get analysis(){return t("데이터 분석");}, get fast(){return t("빠른 응답");} };
 const visionNames: Record<Vision, string> = { get supported(){return t("이미지 지원 확인");}, get unsupported(){return t("이미지 미지원");}, get unknown(){return t("이미지 지원 확인 필요");} };
 function checkedAt(value?: string | null) {
@@ -80,7 +81,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   function update<K extends keyof Draft>(key: K, value: Draft[K]) { if(key==='base_url'||key==='api_key'){discoveryVersion.current++;setAvailable([]);setDiscovering(false);} setDraft(previous => ({ ...previous, [key]: value })); }
   function edit(model: AgentModel) {
     setEditing(model); setError(''); setNotice(''); setDeleting('');
-    setDraft({ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', token_parameter: model.token_parameter || 'max_tokens', max_output_tokens:String(model.max_output_tokens??8192), timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only });
+    setDraft({ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', reasoning_effort: model.reasoning_effort || '', token_parameter: model.token_parameter || 'max_tokens', max_output_tokens:String(model.max_output_tokens??8192), timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only });
     nameInput.current?.focus();
   }
   function newModel() { setEditing(null); setDraft(freshDraft()); setError(''); setNotice(''); nameInput.current?.focus(); }
@@ -92,7 +93,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
     event.preventDefault();
     if (busy || !registry || tokenStorageBlocked) return;
     setBusy('save'); setError(''); setNotice('');
-    const body = { ...draft, name: draft.name.trim(), model: draft.model.trim(), base_url: draft.base_url.trim(), max_output_tokens:Number(draft.max_output_tokens), timeout_seconds: Number(draft.timeout_seconds), priority: Number(draft.priority), api_key: draft.api_key || undefined };
+    const body = { ...draft, reasoning_effort: draft.reasoning_effort || null, name: draft.name.trim(), model: draft.model.trim(), base_url: draft.base_url.trim(), max_output_tokens:Number(draft.max_output_tokens), timeout_seconds: Number(draft.timeout_seconds), priority: Number(draft.priority), api_key: draft.api_key || undefined };
     try {
       const model = await api<AgentModel>(editing ? `/ai-models/${encodeURIComponent(editing.id)}` : '/ai-models', { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       replace(model); setEditing(null); setDraft(freshDraft()); setNotice(t("모델을 저장했습니다. 이미지 지원 확인 결과를 목록에서 확인하세요."));
@@ -154,6 +155,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
             <datalist id={formHeading+'-models'}>{available.map(id=><option value={id} key={id}/>)}</datalist>
             <label className="field"><span>{t("모델 ID")}</span><input list={formHeading+'-models'} required maxLength={200} value={draft.model} onChange={event => update('model', event.target.value)} placeholder={t("제공업체의 모델 ID")} autoCapitalize="none" spellCheck={false} /></label>
             <label className="field"><span>{t("출력 토큰 제한 매개변수")}</span><select value={draft.token_parameter} onChange={event => update('token_parameter', event.target.value as TokenParameter)}><option value="max_tokens">{t("max_tokens (기본 호환)")}</option><option value="max_completion_tokens">max_completion_tokens</option></select><small>{t("제공업체의 API가 요구하는 매개변수를 선택하세요.")}</small></label>
+            <label className="field"><span>{t('Reasoning effort')}</span><select aria-label={t('Reasoning effort')} value={draft.reasoning_effort} onChange={event=>update('reasoning_effort',event.target.value as ReasoningEffort | '')}><option value="">{t('Provider default (omit parameter)')}</option>{(['none','minimal','low','medium','high','xhigh'] as const).map(effort=><option key={effort} value={effort}>{effort}</option>)}</select><small>{t('Supported levels depend on the model and provider. Default omits reasoning_effort; none explicitly requests no reasoning. Higher effort may increase latency and token use. Model discovery does not verify supported levels.')}</small></label>
             <label className="field"><span>{t('Maximum output tokens')}</span><input type="number" min={256} max={65536} step={1} required value={draft.max_output_tokens} onChange={event=>update('max_output_tokens',event.target.value)}/><small>{t('Default 8192. Reasoning and tool arguments may share this budget. Adjust to the provider limit.')}</small></label>
             <div className="agent-models-form-row"><label className="field"><span>{t("Response inactivity timeout (seconds)")}</span><input type="number" min={1} max={3600} step={1} required value={draft.timeout_seconds} onChange={event => update('timeout_seconds', event.target.value)} /><small>{t("Default 60 seconds without response progress; incoming text, reasoning or tool arguments reset the timer. Model discovery and validation retain request limits.")}</small></label><label className="field"><span>{t("선택 우선순위")}</span><input type="number" min={-1000} max={1000} step={1} required value={draft.priority} onChange={event => update('priority', event.target.value)} /><small>{t("높을수록 먼저 선택")}</small></label></div>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="agent-models-note">{t("용도 태그")}</legend>{(Object.keys(tagNames) as Tag[]).map(tag => <label className="agent-models-check" key={tag}><input type="checkbox" checked={draft.tags.includes(tag)} onChange={event => update('tags', event.target.checked ? [...draft.tags, tag] : draft.tags.filter(value => value !== tag))} />{tagNames[tag]}</label>)}</fieldset>

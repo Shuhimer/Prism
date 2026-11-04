@@ -354,9 +354,9 @@
         1600,
         1080
       ],
-      "sha256": "8de2948e1e32acc8ee2e9b9ccc1e8d92779a25c18c5c49f58dc5a03ab0781f34",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "571eeb341c8fe10b32e11280fd8b291132d0503f93f4970f7c4d108dc2b21256",
+      "captured_at": "2026-11-04T12:44:53.278132+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/02-data.png",
@@ -384,9 +384,9 @@
         1600,
         1080
       ],
-      "sha256": "fc4cc96e4eff0578ef5032a50cd01576a1567e9a2d6c5fe9b1a9267e2143ee47",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "bbc1d5348d639d32ca376b2e865de3768be9455c49fcde4f59b9dc1d4bec9507",
+      "captured_at": "2026-11-04T12:44:53.278327+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/05-analysis.png",
@@ -394,9 +394,9 @@
         1600,
         1080
       ],
-      "sha256": "057b1a7a66fb670b1b9fe75a8c1718d3fbeae4992a068a88ae4023c5a90246e7",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "9ccad4246ef52f8fd41481289c4eb523f4b007ff5dfcc50877928b503bf945f8",
+      "captured_at": "2026-11-04T12:44:53.278531+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/06-graph.png",
@@ -414,9 +414,9 @@
         1230,
         834
       ],
-      "sha256": "0891bb11c9674a5e03ce4cf299eae358b6ca0cba4044aebb5cc8969ba6a86f45",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "6f5c5ae4aba68dbe96b602975ea3b429cd8fbf3abc3324ebf5add384cc7734e6",
+      "captured_at": "2026-11-04T12:44:53.278665+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
@@ -424,9 +424,9 @@
         1600,
         1080
       ],
-      "sha256": "adabb7a28e3ccf483ed83c8503669317f02a58c71f4b494550ab912cab247570",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "550baea1a7e47fc966edabc6c6c9e4143e3cf59da85c2fe84f323b41a8251ee3",
+      "captured_at": "2026-11-04T12:44:53.278834+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
@@ -434,9 +434,9 @@
         1600,
         1080
       ],
-      "sha256": "3ef4b950f19a1b08c3586ecf77ca80567cce992079b86295f4bec452f617bb55",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "67be2a6af83d16797a6c6b34386bfdbc085da6284e75cee2ce2db248641e68db",
+      "captured_at": "2026-11-04T12:44:53.279022+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/08-report.png",
@@ -444,9 +444,9 @@
         1600,
         1080
       ],
-      "sha256": "7365654a915328e890d432b0d176bdb0f7dfb3e9568753cc113f1a401c97910f",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "3f3d121318de74ab1e640fe018b5db7d31eb4702a5c0915d24aa63409d587d15",
+      "captured_at": "2026-11-04T12:44:53.279202+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/09-schedule.png",
@@ -454,9 +454,9 @@
         1600,
         1080
       ],
-      "sha256": "d9dea5eb0d4aa01953deb4c932f0a2475879ce491f0ab4f1047f3cf1d26a329a",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "38ff115bdf8a609f62ec791fe9b5c49138300eeb7f379da146a74e6821b71533",
+      "captured_at": "2026-11-04T12:44:53.279369+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/10-profile.png",
@@ -484,9 +484,9 @@
         1600,
         1080
       ],
-      "sha256": "166bdfca00b0ee0e3ab7608b6ae7819800516ed7893143b770d64d995e53e242",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "6982d04dbb7e3ef667b81434e37a1720f3a769bdabf0e8bba30e61ea16283e9c",
+      "captured_at": "2026-11-04T12:44:53.279585+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
@@ -494,9 +494,9 @@
         1600,
         1080
       ],
-      "sha256": "5535dba6b1edf21b9d46b07bbd28a29cc6986eeeb6a531b9021fbfc82f4f4ae3",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "615844893ec9f1941464888cd4b42122d15fb7b0d465735865724a85b15d075d",
+      "captured_at": "2026-11-04T12:44:53.279929+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
@@ -504,9 +504,9 @@
         1600,
         1080
       ],
-      "sha256": "017df052a1834d2e06bad81f27fdde9aeed3dc72a02d25b1f43cea25d89260b2",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "589dbc93ad33ea61cdc1374ca4b4a5127ff709df3c3b01b470cc1fc5b6220f6a",
+      "captured_at": "2026-11-04T12:44:53.280107+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -514,9 +514,9 @@
         390,
         844
       ],
-      "sha256": "48bcbde1d5d609df0d5e938fd358d2e616dcbe544ee58c203c704f34c4fdbe23",
-      "captured_at": "2026-11-04T11:15:25.296602+00:00",
-      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+      "sha256": "86c53f31f95e5fd03489fde52c56c584743e09c8ff58bc25ec96a067bef3366f",
+      "captured_at": "2026-11-04T12:44:53.280191+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/15-analysis-input-check.png",
@@ -564,9 +564,9 @@
         1440,
         1050
       ],
-      "sha256": "6e2e64471ffd239a375f468325fb82d6db48cd517aca45e41af31b8fc8702fe1",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "9fbbd8ef21368f2806ff7902ecb1359629ecc31dd6e835cab46294df7a69ceaa",
+      "captured_at": "2026-11-04T12:44:53.280345+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     },
     {
       "path": "docs/images/guide/20-dashboard-delete.png",
@@ -574,9 +574,9 @@
         1440,
         1050
       ],
-      "sha256": "152da58e494fa368c628ad5443b0c4e04f89a49461ff74ca7df1c3c82442965f",
-      "captured_at": "2026-11-04T08:37:42.185214+00:00",
-      "scope": "Supplemental actual local API/browser deletion confirmation; synthetic data."
+      "sha256": "c3966ee932cf695a05d7ccc21d1a47c9910b3b5c35ee4c1b8bc65d7bf18128cf",
+      "captured_at": "2026-11-04T12:45:57.039019+00:00",
+      "scope": "Actual local dashboard deletion through compact toolbar; synthetic fixture; working tree based on a5e04b6."
     },
     {
       "path": "docs/images/guide/21-agent-mobile-panels.png",
@@ -634,9 +634,39 @@
         1440,
         1050
       ],
-      "sha256": "ff62e0deb1e963bd7327e1f822527920a45b93069122a72ca743bd1fb0fb4ccc",
-      "captured_at": "2026-11-04T12:01:08.108407+00:00",
-      "scope": "Supplemental actual local API/browser capture with deterministic model provider and synthetic 12-row dataset; multi-step public execution trace; working tree based on 475ed85. External model quality not verified."
+      "sha256": "accd154c7009c65d115749711d278ba15c85f00ffcd2230c61e58e5a94201233",
+      "captured_at": "2026-11-04T12:44:53.280584+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+    },
+    {
+      "path": "docs/images/guide/27-model-reasoning-effort.png",
+      "size": [
+        1440,
+        1050
+      ],
+      "sha256": "13054a5643ed192e3e9224763c72d79ccfa9334e88e7891725dd1706a9667591",
+      "captured_at": "2026-11-04T12:44:53.280787+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+    },
+    {
+      "path": "docs/images/guide/28-dashboard-toolbar-dark.png",
+      "size": [
+        1600,
+        1050
+      ],
+      "sha256": "af1c8cea91f4bcbda17b9b9924927a4ab398c68d387326bf8c97830d4929f530",
+      "captured_at": "2026-11-04T12:44:53.281014+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
+    },
+    {
+      "path": "docs/images/guide/28-dashboard-toolbar.png",
+      "size": [
+        1600,
+        1050
+      ],
+      "sha256": "435da01938481c83522f4c95f1cac1be6bb6c4bdbabe417d814d2cedb5db7471",
+      "captured_at": "2026-11-04T12:44:53.281219+00:00",
+      "scope": "Actual local API/browser; compact dashboard toolbar and reasoning effort working tree based on a5e04b6. Guide: synthetic 1440 rows; toolbar supplement: 2400 rows/9 widgets; agent supplement: 12 rows/deterministic provider; model supplement: local test provider. No external model quality claim."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

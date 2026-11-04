@@ -2323,5 +2323,9 @@
   "Tool validation failed. The model will receive recovery instructions.": "도구 검증에 실패했습니다. 오류 수정에 필요한 안내를 모델에 전달합니다.",
   "Waiting for analysis jobs before continuing the original task.": "분석 완료를 기다린 뒤 원래 요청을 계속 수행합니다.",
   "Response prepared. Check workspace action receipts for applied changes.": "응답을 준비했습니다. 실제 변경 여부는 화면 적용 결과를 확인하세요.",
-  "Execution limit reached. Completed tool results remain available.": "실행 한도에 도달했습니다. 완료된 도구 결과는 유지됩니다."
+  "Execution limit reached. Completed tool results remain available.": "실행 한도에 도달했습니다. 완료된 도구 결과는 유지됩니다.",
+  "Reasoning effort": "추론 강도 (Reasoning effort)",
+  "Provider default (omit parameter)": "제공업체 기본값 (매개변수 미전송)",
+  "Supported levels depend on the model and provider. Default omits reasoning_effort; none explicitly requests no reasoning. Higher effort may increase latency and token use. Model discovery does not verify supported levels.": "지원 단계는 모델과 제공업체마다 다릅니다. 기본값은 reasoning_effort를 보내지 않으며, none은 추론하지 않도록 명시적으로 요청합니다. 강도를 높이면 응답 시간과 토큰 사용량이 증가할 수 있습니다. 모델 목록 조회로 지원 단계를 확인할 수는 없습니다.",
+  "Dashboard actions": "대시보드 더보기"
 }

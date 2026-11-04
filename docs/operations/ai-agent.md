@@ -93,3 +93,9 @@ When a compatible reasoning provider returns `reasoning_content`, the runner pre
 The dispatcher sends `agent_chat`, `agent_insight` and `agent_prompts` to `prism.execute_ai`, which has no total Celery time limit. The pool has no global timeout fallback; ordinary `prism.execute` jobs retain `PRISM_TASK_TIME_LIMIT` and interactive jobs retain `PRISM_INTERACTIVE_TIME_LIMIT`. AI cancellation, lease renewal, tool count, output size and per-tool query timeouts still apply. Deploy the updated dispatcher and workers together so workers know the AI task name. Model discovery/capability probes keep their bounded total request deadlines.
 
 `backend/tests/ai/test_stream_idle.py` uses real local HTTP/SSE transport to verify progress lasting beyond the timeout, reasoning/tool fragments, stalled sockets, heartbeat-only streams and dispatcher routing. These tests do not call a production model.
+
+### 모델별 추론 강도
+
+AI 모델 설정의 **추론 강도 (Reasoning effort)**에서 제공업체 기본값, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`를 선택합니다. 개인·공용 모델별로 저장되며 채팅, 추천 질문, AI 인사이트 요청의 `reasoning_effort`에 전달됩니다. 기본값은 매개변수를 생략하므로 기존 모델의 동작을 유지합니다. `none`은 추론을 사용하지 않도록 명시적으로 요청하는 값입니다.
+
+지원 단계는 제공업체와 모델마다 다릅니다. 모델 목록 조회와 이미지 지원 검사는 추론 강도 지원을 검증하지 않습니다. 미지원 값으로 요청이 실패하면 제공업체 문서의 지원 값이나 기본값으로 변경하세요. 높은 강도는 응답 시간과 토큰 사용량을 늘릴 수 있으며, 출력 토큰 한도도 함께 확인하세요. 공개 작업 계획/실행 내역과 별개의 모델 설정이며 내부 추론 원문을 표시하는 옵션은 아닙니다.

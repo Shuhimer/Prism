@@ -58,3 +58,12 @@
 .dashboard-table-widget>.result-basis{flex-shrink:0}
 .dashboard-table-widget .table-scroll{height:64px!important;min-height:64px;flex:1 1 64px}
 .dashboard-table-widget .virtual-table-container{min-height:auto}
+
+/* Dashboard actions share a compact toolbar; no separate export or instruction row. */
+.report-workspace .dashboard-toolbar-compact{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.dashboard-title{flex:1 1 220px;min-width:0}.dashboard-title .board-name{display:flex;gap:10px;min-width:0}.dashboard-title .board-name input{width:100%;max-width:none;min-width:0}
+.dashboard-title>small{display:block;margin:4px 0 0 28px;color:var(--text-muted)}
+.dashboard-toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dashboard-toolbar-actions .icon-button{width:36px;height:36px;position:relative;flex-shrink:0}
+.dashboard-toolbar-actions .icon-button.link-enabled{color:var(--accent);background:var(--accent-subtle)}
+.dashboard-toolbar-count{position:absolute;right:-2px;top:-4px;min-width:16px;border-radius:8px;padding:0 3px;background:var(--accent);color:var(--on-accent);font-size:10px}
+@media(max-width:700px){.report-workspace .dashboard-toolbar-compact{gap:10px}.dashboard-title{flex-basis:100%}.dashboard-toolbar-actions{width:100%;gap:5px}.dashboard-toolbar-actions .button{padding:8px 10px}.dashboard-toolbar-actions .dropdown-menu{max-width:calc(100vw - 32px)}}

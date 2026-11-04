@@ -72,7 +72,8 @@ with sync_playwright() as pw:
  expect(table_dialog).not_to_be_visible()
  expect(header_filter).to_be_focused()
  # The current board must be selected in report scheduling; no mail is sent.
- page.get_by_role('button',name='Schedule this dashboard',exact=True).click()
+ page.get_by_role('button',name='Dashboard actions',exact=True).click()
+ page.get_by_role('menuitem',name='Schedule this dashboard',exact=True).click()
  dialog=page.get_by_role('dialog')
  selector=dialog.get_by_label(L('발송할 대시보드'),exact=True)
  expect(selector).to_have_attribute('data-value',board_id)

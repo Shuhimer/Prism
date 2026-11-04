@@ -437,6 +437,8 @@ def provider(messages, tools, deadline):
         if not 256 <= output_tokens <= 65536: raise ValueError()
     except (ValueError,TypeError): raise HTTPException(503, 'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
     payload = {'model': config['model'], 'messages': messages, token_parameter: output_tokens, 'stream': True}
+    if config.get('reasoning_effort') is not None:
+        payload['reasoning_effort'] = config['reasoning_effort']
     if tools: payload.update(tools=tools, tool_choice='auto')
     from . import ai_models, ai_usage
     admission = ai_usage.reserve()

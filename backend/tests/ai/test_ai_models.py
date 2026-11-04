@@ -260,3 +260,43 @@ def test_output_token_budget_roundtrips_and_is_bounded():
     assert result['max_output_tokens']==16384
     assert ai.resolve_model()['max_output_tokens']==16384
     with pytest.raises(ValueError):ai.ModelSettings(name='x',model='x',base_url='https://models.example',max_output_tokens=100000)
+
+
+@pytest.mark.parametrize('effort',[None,'none','minimal','low','medium','high','xhigh'])
+@pytest.mark.parametrize('model_scope',['personal','workspace'])
+def test_reasoning_effort_saved_resolved_and_sent(monkeypatch,effort,model_scope):
+    from app import agent
+    saved=make(reasoning_effort=effort,scope=model_scope)
+    assert saved['reasoning_effort']==effort
+    assert ai.list_models()['models'][0]['reasoning_effort']==effort
+    config=ai.resolve_model(saved['id'])
+    captured=[]
+    def provider(config,payload,**kwargs):
+        captured.append(payload)
+        return {'choices':[{'message':{'content':'ok'}}]}
+    monkeypatch.setattr(ai,'provider_post',provider)
+    token=agent._ACTIVE_MODEL.set(config)
+    try: assert agent.provider([],[],time.monotonic()+60)['content']=='ok'
+    finally: agent._ACTIVE_MODEL.reset(token)
+    if effort is None: assert 'reasoning_effort' not in captured[0]
+    else: assert captured[0]['reasoning_effort']==effort
+    updated=ai.update_model(saved['id'],ai.ModelSettings(name='Edited',model='sample',base_url='https://models.example/v1',scope=model_scope,reasoning_effort=None))
+    assert updated['reasoning_effort'] is None
+    assert updated['has_api_key']
+
+
+def test_reasoning_effort_rejects_unknown_and_legacy_omits_parameter(monkeypatch):
+    with pytest.raises(ValueError): ai.ModelSettings(name='x',model='x',base_url='https://models.example',reasoning_effort='ultra')
+    saved=make()
+    with storage.connect() as conn:
+        row=conn.execute('SELECT settings FROM prism_ai_models WHERE id=?',(saved['id'],)).fetchone()
+        settings=json.loads(row[0]);settings.pop('reasoning_effort')
+        conn.execute('UPDATE prism_ai_models SET settings=? WHERE id=?',(json.dumps(settings),saved['id']))
+    from app import agent
+    def provider(config,payload,**kwargs):
+        assert 'reasoning_effort' not in payload
+        return {'choices':[{'message':{'content':'ok'}}]}
+    monkeypatch.setattr(ai,'provider_post',provider)
+    token=agent._ACTIVE_MODEL.set(ai.resolve_model(saved['id']))
+    try: agent.provider([],[],time.monotonic()+60)
+    finally: agent._ACTIVE_MODEL.reset(token)
