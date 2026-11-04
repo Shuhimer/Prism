@@ -1,6 +1,6 @@
 import { useLocale, t, tx } from './i18n';
-import { useEffect, useMemo, useRef } from 'react';
-import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps } from '@xyflow/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps, type NodeChange } from '@xyflow/react';
 import { Code2, Database, SlidersHorizontal, Workflow } from 'lucide-react';
 import { canConnect, layoutGraph, inputs } from './preparationGraph';
 import '@xyflow/react/dist/style.css';
@@ -22,23 +22,36 @@ const nodeTypes={preparation:CardNode};
 type Props={items:Item[];active:string;sourceName:string;busy:boolean;states:Record<string,OutputState>;onSelect:(id:string)=>void;onMove:(id:string,x:number,y:number)=>void;onConnect:(source:string,target:string,side?:'left'|'right')=>void;onLayout:(items:Item[])=>void};
 function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,onLayout}:Props){
   const flow=useReactFlow();
+  // Controlled nodes must retain measured dimensions when the recipe recreates them.
+  const [measurements,setMeasurements]=useState<Record<string,{width:number;height:number}>>({});
+  function measure(changes:NodeChange<Card>[]) {
+    const dimensions=changes.filter(change=>change.type==='dimensions' && change.dimensions);
+    if(!dimensions.length)return;
+    setMeasurements(previous=>{
+      const next={...previous};let changed=false;
+      for(const change of dimensions){if(change.type!=='dimensions'||!change.dimensions)continue;const value=change.dimensions;
+        if(next[change.id]?.width!==value.width||next[change.id]?.height!==value.height){next[change.id]=value;changed=true;}
+      }
+      return changed?next:previous;
+    });
+  }
   const fit=useRef(flow.fitView);fit.current=flow.fitView;
   const outputCount=items.filter(n=>n.output_name).length;
   useEffect(()=>{const timer=setTimeout(()=>void fit.current({padding:.2,duration:150}),100);return()=>clearTimeout(timer);},[items.length,outputCount]);
   const language=useLocale();
   const nodes=useMemo<Card[]>(()=>[
-    {id:'source',type:'preparation',position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||t("원본 데이터셋"),subtitle:t("원본 · 읽기 전용"),kind:'source'}},
+    {id:'source',type:'preparation' as const,position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||t("원본 데이터셋"),subtitle:t("원본 · 읽기 전용"),kind:'source'}},
     ...items.flatMap(n=>[
       {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?t("원본 · 데이터셋"):n.mode==='join'?t("결합 · Join"):n.mode==='concat'?t("행 추가 · Concat"):n.mode==='gui'?t("변환 · GUI"):t("변환 · Python"),kind:n.mode}},
       ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:t("출력 · 새 데이터셋"),kind:'output',status:states[n.id]?.status}}]:[]),
-    ])], [items,active,sourceName,states,language]);
+    ])].map(node=>({...node,measured:measurements[node.id]})), [items,active,sourceName,states,language,measurements]);
   const edges=items.flatMap(n=>[
     ...inputs(n).map((parent,i)=>({id:`edge:${n.id}:${i}`,source:parent,target:n.id,targetHandle:i?'right':'left',label:n.mode==='join'||n.mode==='concat'?(i?t("오른쪽"):t("왼쪽")):undefined,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}})),
     ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
     <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>{t("전체 보기")}</button></div></header>
-    <div className="dag-canvas"><ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+    <div className="dag-canvas"><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
       onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}

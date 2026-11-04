@@ -19,10 +19,36 @@ with sync_playwright() as pw:
         for key,name in [('차트 빌더','builder'),('Descriptive statistics & distributions','statistics'),('Clustering & dimension reduction','mining'),('데이터 탐색','data'),('데이터 연결·준비','modeler'),('대시보드','dashboard')]:
             go(key)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+            if width==1440 and name=='modeler':
+                page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
+                page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
+                expect(page.locator('.react-flow__node')).to_have_count(3)
+                for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()
+            if width==1440 and name in ['builder','statistics','mining']:
+                panel=page.locator('.config-panel:visible')
+                before=page.locator('.sidebar').bounding_box()
+                page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');page.wait_for_timeout(100)
+                after=page.locator('.sidebar').bounding_box()
+                assert abs(before['y']-after['y'])<1 and after['height']<=1051
+                assert panel.evaluate('(n)=>n.clientHeight<=innerHeight-30 && getComputedStyle(n).overflowY==="auto"')
+                panel.evaluate('(n)=>n.scrollTop=n.scrollHeight')
+                expect(panel.locator('.save-chart button.primary')).to_be_in_viewport()
+                panel.evaluate('(n)=>n.scrollTop=0');page.evaluate('window.scrollTo(0,0)')
             if width==1440:
                 for theme in ['light','dark']:
                     page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
-                    page.wait_for_timeout(100);page.screenshot(path=f'/tmp/prism-ux-{name}-{theme}.png',full_page=True)
+                    page.wait_for_timeout(100);page.screenshot(path=f'/tmp/prism-ux-{name}-{theme}.png',full_page=False)
+    page.set_viewport_size({'width':1440,'height':1050})
+    page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
+    agent=page.get_by_role('dialog',name=L('AI 에이전트'),exact=True)
+    agent.locator('.agent-context summary').click()
+    for width in [1440,390]:
+        page.set_viewport_size({'width':width,'height':700})
+        agent.evaluate('(n)=>n.scrollTop=n.scrollHeight');page.wait_for_timeout(100)
+        box=agent.bounding_box();assert box['y']==0 and box['height']<=701 and box['x']>=0
+        expect(agent.get_by_role('button',name=L('에이전트 닫기'),exact=True)).to_be_in_viewport()
+        if agent.locator('form').count():expect(agent.locator('form button.primary')).to_be_in_viewport()
+    agent.get_by_role('button',name=L('에이전트 닫기'),exact=True).click()
     page.set_viewport_size({'width':1440,'height':1050})
     page.get_by_role('button',name=L('설정 열기'),exact=True).click()
     dialog=page.get_by_role('dialog');expect(dialog).to_be_visible()
@@ -71,7 +97,7 @@ with sync_playwright() as pw:
     # Data meaning uses a consistent disclosure and a keyboard-operable form.
     page.locator('.dataset-semantics>summary').click()
     expect(page.get_by_label(L('Observation unit'),exact=True)).to_be_visible()
-    page.screenshot(path='/tmp/prism-ux-data-context.png',full_page=True)
+    page.screenshot(path='/tmp/prism-ux-data-context.png',full_page=False)
     assert not errors,errors
     browser.close()
-    print('PASS: six screens at 1440/780/390px; light/dark; all settings tabs; 325-column server filters/sort; local result filtering; keyboard focus and dialog close')
+    print('PASS: six screens at 1440/780/390px; light/dark; all settings tabs; 325-column server filters/sort; local result filtering; keyboard focus and dialog close; long-page sticky panels, AI composer and visible DAG nodes')

@@ -1,7 +1,7 @@
 {
-  "source_commit": "12e94d2461976afe26827925a9eb4868c3fb8ca2",
+  "source_commit": "3d5e00c58b7ee63a7a5115bae2713327fd833a42",
   "locale": "ko",
-  "theme": "light",
+  "theme": "light; report dark",
   "viewport": [
     1600,
     1080

@@ -1,0 +1,448 @@
+{
+  "captured_at": "2026-11-04T01:30:43.130830+00:00",
+  "base_commit": "3d5e00c58b7ee63a7a5115bae2713327fd833a42",
+  "runtime_source_sha256": "cd0ef764e06d848848133a41335a66bf17f55333c01caf423237a06dc8701f57",
+  "source_paths": [
+    "backend/app/__init__.py",
+    "backend/app/accounts.py",
+    "backend/app/activity.py",
+    "backend/app/advanced_analysis.py",
+    "backend/app/agent.py",
+    "backend/app/ai_models.py",
+    "backend/app/ai_usage.py",
+    "backend/app/analysis.py",
+    "backend/app/analysis_compare.py",
+    "backend/app/analysis_runs.py",
+    "backend/app/api/__init__.py",
+    "backend/app/api/jobs.py",
+    "backend/app/api/system.py",
+    "backend/app/assets.py",
+    "backend/app/bootstrap/__init__.py",
+    "backend/app/bootstrap/application.py",
+    "backend/app/bootstrap/lifecycle.py",
+    "backend/app/charts.py",
+    "backend/app/cluster/__init__.py",
+    "backend/app/cluster/auth.py",
+    "backend/app/cluster/blobs.py",
+    "backend/app/cluster/cache.py",
+    "backend/app/cluster/context.py",
+    "backend/app/cluster/control.py",
+    "backend/app/cluster/db.py",
+    "backend/app/cluster/dispatcher.py",
+    "backend/app/cluster/jdbc_drivers.py",
+    "backend/app/cluster/maintenance.py",
+    "backend/app/cluster/metrics.py",
+    "backend/app/cluster/operations.py",
+    "backend/app/cluster/queue.py",
+    "backend/app/cluster/repository.py",
+    "backend/app/cluster/scheduling.py",
+    "backend/app/cluster/shared_boards.py",
+    "backend/app/cluster/sharing.py",
+    "backend/app/cluster/uploads.py",
+    "backend/app/connectors.py",
+    "backend/app/dataset_context.py",
+    "backend/app/engine.py",
+    "backend/app/execution.py",
+    "backend/app/exploratory.py",
+    "backend/app/exports.py",
+    "backend/app/features/__init__.py",
+    "backend/app/features/analytics/__init__.py",
+    "backend/app/features/analytics/association.py",
+    "backend/app/features/analytics/catalog.py",
+    "backend/app/features/analytics/forecast.py",
+    "backend/app/features/analytics/response_surface.py",
+    "backend/app/features/analytics/scenarios.py",
+    "backend/app/features/analytics/schema.py",
+    "backend/app/features/analytics/service.py",
+    "backend/app/features/analytics/simulation.py",
+    "backend/app/features/analytics/supervised.py",
+    "backend/app/features/analytics/survival.py",
+    "backend/app/features/dashboards/__init__.py",
+    "backend/app/features/dashboards/api.py",
+    "backend/app/features/dashboards/policies.py",
+    "backend/app/features/dashboards/schemas.py",
+    "backend/app/features/dashboards/service.py",
+    "backend/app/features/datasets/__init__.py",
+    "backend/app/features/datasets/api.py",
+    "backend/app/features/datasets/service.py",
+    "backend/app/features/tables/__init__.py",
+    "backend/app/features/tables/operations.py",
+    "backend/app/features/visualization/__init__.py",
+    "backend/app/features/visualization/aggregates.py",
+    "backend/app/features/visualization/context.py",
+    "backend/app/features/visualization/contracts.py",
+    "backend/app/features/visualization/distributions.py",
+    "backend/app/features/visualization/points.py",
+    "backend/app/features/visualization/service.py",
+    "backend/app/features/visualization/source.py",
+    "backend/app/imports.py",
+    "backend/app/infrastructure/__init__.py",
+    "backend/app/infrastructure/persistence/__init__.py",
+    "backend/app/infrastructure/persistence/sqlite.py",
+    "backend/app/ingestion.py",
+    "backend/app/job_context.py",
+    "backend/app/jobs.py",
+    "backend/app/lake_connectors.py",
+    "backend/app/localization.py",
+    "backend/app/main.py",
+    "backend/app/managed_sources.py",
+    "backend/app/measurements.py",
+    "backend/app/models.py",
+    "backend/app/polars_charts.py",
+    "backend/app/polars_engine.py",
+    "backend/app/polars_exports.py",
+    "backend/app/preparation.py",
+    "backend/app/preparation_agent.py",
+    "backend/app/python_preparation.py",
+    "backend/app/query_models.py",
+    "backend/app/regression_compare.py",
+    "backend/app/relational.py",
+    "backend/app/report_capture.py",
+    "backend/app/report_delivery.py",
+    "backend/app/result_basis.py",
+    "backend/app/sql_analysis.py",
+    "backend/app/sql_charts.py",
+    "backend/app/storage.py",
+    "frontend/src/ActivitySettings.tsx",
+    "frontend/src/Analysis.tsx",
+    "frontend/src/AnalysisCompare.tsx",
+    "frontend/src/AnalysisWidget.tsx",
+    "frontend/src/AssetSettings.tsx",
+    "frontend/src/Builder.tsx",
+    "frontend/src/CanvasBoard.tsx",
+    "frontend/src/Dashboard.tsx",
+    "frontend/src/DataPreparation.tsx",
+    "frontend/src/DatasetContext.tsx",
+    "frontend/src/DatasetVersions.tsx",
+    "frontend/src/DetailSection.tsx",
+    "frontend/src/Diagnostics.tsx",
+    "frontend/src/DirectUpload.ts",
+    "frontend/src/FeatureSelector.tsx",
+    "frontend/src/JobDetails.tsx",
+    "frontend/src/LanguageSettings.tsx",
+    "frontend/src/ManagedSourcePanel.tsx",
+    "frontend/src/MethodPicker.tsx",
+    "frontend/src/ModelLibrary.tsx",
+    "frontend/src/Modeler.tsx",
+    "frontend/src/ObjectShelf.tsx",
+    "frontend/src/Operations.tsx",
+    "frontend/src/PreparationGraph.tsx",
+    "frontend/src/ReportSettings.tsx",
+    "frontend/src/ResultBasis.tsx",
+    "frontend/src/Settings.tsx",
+    "frontend/src/Sharing.tsx",
+    "frontend/src/ThemeToggle.tsx",
+    "frontend/src/agent.css",
+    "frontend/src/agentModels.css",
+    "frontend/src/analysisGuide.ts",
+    "frontend/src/api.ts",
+    "frontend/src/assets/maps/README.md",
+    "frontend/src/assets/maps/world.json",
+    "frontend/src/canvas.css",
+    "frontend/src/canvasLayout.ts",
+    "frontend/src/catalog.ts",
+    "frontend/src/components.tsx",
+    "frontend/src/context.css",
+    "frontend/src/features/ai/AgentAnalysis.tsx",
+    "frontend/src/features/ai/AgentModels.tsx",
+    "frontend/src/features/ai/AgentPanel.tsx",
+    "frontend/src/features/ai/AgentWidget.tsx",
+    "frontend/src/features/ai/PreparationAgent.tsx",
+    "frontend/src/features/ai/agentContext.ts",
+    "frontend/src/features/ai/agentPrompts.ts",
+    "frontend/src/features/analytics/AnalysisHistory.tsx",
+    "frontend/src/features/analytics/AnalysisOptions.tsx",
+    "frontend/src/features/analytics/ResponseSurface.tsx",
+    "frontend/src/features/analytics/ScenarioPanel.tsx",
+    "frontend/src/features/charts/ChartInputs.tsx",
+    "frontend/src/features/charts/ChartView.tsx",
+    "frontend/src/features/charts/GpuScatter.ts",
+    "frontend/src/features/charts/chartOptions.ts",
+    "frontend/src/features/charts/chartTheme.ts",
+    "frontend/src/features/charts/extendedOptions.ts",
+    "frontend/src/features/charts/localizedChartOptions.ts",
+    "frontend/src/features/navigation/WorkspaceNavigation.tsx",
+    "frontend/src/features/navigation/navigation.css",
+    "frontend/src/features/tables/DashboardTable.tsx",
+    "frontend/src/features/tables/DatasetTable.tsx",
+    "frontend/src/features/tables/TableControls.tsx",
+    "frontend/src/features/tables/VirtualTable.tsx",
+    "frontend/src/features/tables/tableSelection.ts",
+    "frontend/src/features/tables/tableView.ts",
+    "frontend/src/features/tables/virtualGrid.ts",
+    "frontend/src/i18n.ts",
+    "frontend/src/lib/async/deferredRequest.ts",
+    "frontend/src/locales/ar.json",
+    "frontend/src/locales/de.json",
+    "frontend/src/locales/en.json",
+    "frontend/src/locales/es.json",
+    "frontend/src/locales/fr.json",
+    "frontend/src/locales/hi.json",
+    "frontend/src/locales/it.json",
+    "frontend/src/locales/ja.json",
+    "frontend/src/locales/ko.json",
+    "frontend/src/locales/pt.json",
+    "frontend/src/locales/ru.json",
+    "frontend/src/locales/zh-CN.json",
+    "frontend/src/localization.css",
+    "frontend/src/main.tsx",
+    "frontend/src/managedSources.css",
+    "frontend/src/managedSources.ts",
+    "frontend/src/measurements.ts",
+    "frontend/src/picker.css",
+    "frontend/src/pickerCatalog.ts",
+    "frontend/src/preferences.ts",
+    "frontend/src/preparation.css",
+    "frontend/src/preparationGraph.ts",
+    "frontend/src/settings.css",
+    "frontend/src/style.css",
+    "frontend/src/theme.css",
+    "frontend/src/types.ts",
+    "frontend/src/uiLabels.ts",
+    "frontend/src/useBoards.ts",
+    "frontend/src/useDialogFocus.ts"
+  ],
+  "images": [
+    {
+      "path": "docs/images/analytics/classification.png",
+      "size": [
+        1600,
+        1100
+      ],
+      "sha256": "2f85dc4955c92b21f286d15116002e353e313692eb12f573963f52253239b7f3"
+    },
+    {
+      "path": "docs/images/analytics/navigation-analysis.png",
+      "size": [
+        1600,
+        1100
+      ],
+      "sha256": "d2869b7f6a21355df34fec3b2cd651e40c24a2c444de296190d83101999be479"
+    },
+    {
+      "path": "docs/images/analytics/navigation-dark.png",
+      "size": [
+        1600,
+        1100
+      ],
+      "sha256": "42f71d130a5544281646f5a167c7a73ca132f942f68b814905faa33cf071b9b1"
+    },
+    {
+      "path": "docs/images/analytics/scenario-dashboard.png",
+      "size": [
+        1600,
+        1252
+      ],
+      "sha256": "99cdf0f9d9c997e69056fa9442d313128e0b97ff13e8ced19f37833fd5b89156"
+    },
+    {
+      "path": "docs/images/analytics/simulation.png",
+      "size": [
+        972,
+        1293
+      ],
+      "sha256": "502a77738c0a22e46034982d38a7e4590e3d0088401e21b9589d548441718649"
+    },
+    {
+      "path": "docs/images/analytics/surface-3d.png",
+      "size": [
+        930,
+        580
+      ],
+      "sha256": "e4d314acdf090e3e439c56609981ad16223c27ede0a9cbdf472e56f28cead77c"
+    },
+    {
+      "path": "docs/images/analytics/surface-dashboard.png",
+      "size": [
+        1600,
+        1650
+      ],
+      "sha256": "4a49df1026b92fd72550380390b8eb5aff5f32fbfe737459d3e51e402c258814"
+    },
+    {
+      "path": "docs/images/analytics/surface-heatmap.png",
+      "size": [
+        930,
+        558
+      ],
+      "sha256": "fc35c133925e6878f92c4e54ffdaa17a33e4c5f1f110113aa2838af9ddfc7578"
+    },
+    {
+      "path": "docs/images/charts/gallery-1.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "ccf0201f5a770aabd780f8c1d88c04efc609c340d2c380ae2a684fb67d86f796"
+    },
+    {
+      "path": "docs/images/charts/gallery-2.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "3e1775531be96a7a2e9b566ed4237fa98ce8cd07daf9bc5643f098a56ff05754"
+    },
+    {
+      "path": "docs/images/charts/gallery-3.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "541797470090e1817c69078a7b3ead9dc5baf8e2275606ec3e64ad89028c674a"
+    },
+    {
+      "path": "docs/images/charts/gallery-4.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "1aa8a632bd1ac9e9cb19e799edf69f1b999d32e740946bf7c413b6bd7d1d799a"
+    },
+    {
+      "path": "docs/images/charts/gallery-5.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "2f30cb1dea9efb3bb43d02fafb8863bf5fd1f7e34ff9e415a46f083a013def52"
+    },
+    {
+      "path": "docs/images/charts/gallery-6.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "c66a02d57f0c9bb9f6a17457de57eb4939f4a738bc87cbeaec01f024a76e528b"
+    },
+    {
+      "path": "docs/images/charts/gallery-dark.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "048cb90519f9fa35a099b53fdc8996e1254ae12d8de766c3f3c03c448f7a779f"
+    },
+    {
+      "path": "docs/images/charts/time-editor.png",
+      "size": [
+        1700,
+        1150
+      ],
+      "sha256": "bef3796eb61b99376d0a11ad76115336ca400fcaa2fc78b5434fdd5402ec3763"
+    },
+    {
+      "path": "docs/images/guide/01-workspace.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "ff2fab345de4f40a4643b71907df4195e5341eefc38f19f022a700cf18fd82e0"
+    },
+    {
+      "path": "docs/images/guide/02-data.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "75c6ce3c1837bc30952f9d16330439ccca666ef34d9010d270101c1b32d71e71"
+    },
+    {
+      "path": "docs/images/guide/03-filter.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "87e0725fd1bf24ad6c385076e1d8ebb3d91530d4f0b4b3f6f310aa7a716c30bc"
+    },
+    {
+      "path": "docs/images/guide/04-chart.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "5617c656386f98e6bd0c62e51064986a5b8e9b2ba5814052e4414b180637ed37"
+    },
+    {
+      "path": "docs/images/guide/05-analysis.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "adf98df248c55c31bb7ebb03741e2049db9576db55e1b0c2b7b9d852d4abf802"
+    },
+    {
+      "path": "docs/images/guide/06-graph.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "d0168ed64f9af2257ef55ebe2bb4d56fd8dd4b8c6e7d53b33b7d9f446ac3036a"
+    },
+    {
+      "path": "docs/images/guide/06-settings.png",
+      "size": [
+        1242,
+        716
+      ],
+      "sha256": "3f6f27492ff2d2304279ae78ca68a787ce6d5ce7308cea70aef42f2d2486737d"
+    },
+    {
+      "path": "docs/images/guide/07-widget-editor.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "42eb56bc6c3eed4ab2a021dec1c41c8b51b4563a73b150c50c0ce717d692a8fd"
+    },
+    {
+      "path": "docs/images/guide/08-report-dark.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "706dc71c54d332447d08a08ecb58e932e886ec0543dba751e5038b907b427ee1"
+    },
+    {
+      "path": "docs/images/guide/08-report.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "421b837cbb1e79079ee64a73ad66973cb1f5f93b67ecb379b9568c250fea564f"
+    },
+    {
+      "path": "docs/images/guide/09-schedule.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "bf61d18a94af9a58e91b47495eefa65cadff42780e66528ba9a251d46a9bded7"
+    },
+    {
+      "path": "docs/images/guide/10-profile.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "b61c64d098fda74b81bd6990097847f8705aec33ee127293766159bd639cd90f"
+    },
+    {
+      "path": "docs/images/guide/11-agent.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "a30ae9366721107f8637a67886f80d149b322604754a18e5c88bb8d856bdb8e9"
+    },
+    {
+      "path": "docs/images/guide/12-linked-filter.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "20832a23fff368bb057d41607d8eeaf92418b4c6ca846489f4a5cfd5ff9b2be4"
+    }
+  ],
+  "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification."
+}

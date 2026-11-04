@@ -1,0 +1,43 @@
+"""Rebuild shipped UI screenshots using disposable synthetic datasets; no external mail/model calls."""
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(*command):
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def main():
+    run('npm', '--prefix', 'frontend', 'run', 'build')
+    run(sys.executable, 'tools/capture_user_guide.py')
+    run(sys.executable, 'tools/charts_acceptance.py', '--output', 'docs/images/charts')
+    run(sys.executable, 'tools/analytics_acceptance.py', '--output', 'docs/images/analytics')
+    run(sys.executable, 'tools/analytics_acceptance.py', '--surface', '--navigation', '--output', 'docs/images/analytics')
+    # A commit alone cannot identify a capture made before its changes are committed.
+    sources = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'frontend/src', 'backend/app'], cwd=ROOT, text=True).splitlines()
+    digest = hashlib.sha256()
+    for name in sorted(sources):
+        digest.update(name.encode() + b'\0' + (ROOT / name).read_bytes())
+    images = []
+    for path in sorted((ROOT / 'docs/images').rglob('*.png')):
+        with Image.open(path) as picture:
+            images.append({'path': str(path.relative_to(ROOT)), 'size': list(picture.size),
+                           'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
+    manifest = {'captured_at': datetime.now(timezone.utc).isoformat(),
+                'base_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+                'runtime_source_sha256': digest.hexdigest(),
+                'source_paths': sources, 'images': images,
+                'scope': 'Actual local API and browser; synthetic data; no external AI, DB or email verification.'}
+    (ROOT / 'docs/images/capture.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    run(sys.executable, 'tools/check_docs.py')
+
+
+if __name__ == '__main__':
+    main()

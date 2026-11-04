@@ -15,7 +15,7 @@ JSON 파일은 과거 실측 원문입니다. 현재 결과로 덮어쓰지 않�
 
 ## 차트 렌더링 재현
 
-개발 의존성, frontend `npm ci`, Python Playwright와 Chromium이 필요합니다. 저장소 루트에서 실행합니다.
+개발 의존성, frontend `npm ci`, 전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. 저장소 루트에서 실행합니다.
 
 ```bash
 .venv/bin/python -m playwright install chromium
@@ -35,16 +35,14 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 사용자 가이드의 `docs/images/guide/` 화면은 현재 앱 빌드와 임시 로컬 카탈로그에서 생성합니다. 운영 데이터·외부 모델·SMTP를 사용하지 않습니다.
 
 ```bash
-npm run build --prefix frontend
-.venv/bin/python tools/capture_user_guide.py
-python tools/check_docs.py
+.venv/bin/python tools/refresh_documentation.py
 ```
 
-Python Playwright와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089가 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다.
+전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089·18090·18091이 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `guide/capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다. 전체 [촬영 목록](../images/capture.json)에는 촬영 시각, 기준 커밋, 실제 runtime 소스의 SHA-256, 이미지별 크기·해시를 기록합니다. 커밋 전 촬영도 소스 해시로 구분합니다.
 
-화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.
+화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 작업 화면은 viewport 단위로 촬영하므로 긴 본문과 고정 사이드바를 한 장으로 늘리지 않습니다. 메뉴가 숨겨진 보고 화면은 전체 보고서로, 응답 표면은 해당 영역만 따로 촬영할 수 있습니다. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.
 
-전처리 그래프는 노드가 화면 안에 있는지 확인한 후 현재 viewport를 캡처합니다. 캡처 이미지의 각 노드 영역에서 색상 테두리가 실제로 그려졌는지도 검사합니다. DOM에는 있지만 PNG에서 빠지는 경우 짧게 재시도하며, 계속 실패하면 기존 가이드 이미지를 교체하지 않습니다. 연결선·텍스트·설명 일치는 최종 이미지에서 별도로 확인합니다.
+전처리 그래프는 크기 측정 뒤 노드가 숨김 상태가 아닌지와 화면 안에 있는지 확인한 후 현재 viewport를 캡처합니다. 캡처 이미지의 각 노드 영역에서 색상 테두리가 실제로 그려졌는지도 검사합니다. DOM에는 있지만 PNG에서 빠지는 경우 짧게 재시도하며, 계속 실패하면 기존 가이드 이미지를 교체하지 않습니다. 연결선·텍스트·설명 일치는 최종 이미지에서 별도로 확인합니다.
 
 ## 분석과 대시보드 연결 재현
 
@@ -68,3 +66,9 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 `python tools/charts_acceptance.py`는 기본적으로 `.tools/acceptance/charts/`를 사용한다. 차트 가이드 갱신은 `python tools/charts_acceptance.py --output docs/images/charts`로 실행한다. `capture_user_guide.py`는 문서 전용 도구이므로 기존처럼 추적 문서·화면을 갱신한다. 일반 acceptance가 가이드 파일을 바꾸면 CI에서 실패한다.
 
 `cluster_infra.py up`은 상태 파일만 있고 실제 서비스가 없거나 중지된 경우 실패한다. `down`은 지정된 시험 컨테이너 제거에 성공한 뒤 해당 도구가 만든 자격증명·상태 파일만 제거한다. daemon 장애 때는 재시도에 필요한 상태를 보존한다.
+
+## 긴 작업 화면과 전처리 노드 표시
+
+`improvement_acceptance`는 1440/780/390px에서 주요 화면을 검사하며, 긴 본문을 스크롤해도 좌측 메뉴 위치가 유지되고 우측 설정의 실행 버튼에 접근할 수 있는지 확인한다. AI 패널은 데스크톱·모바일 700px 높이에서 닫기·보내기 버튼을 확인한다. 전처리 출력 이름 변경과 자동 정렬 후 노드가 숨김 상태로 남지 않는지도 검사한다.
+
+2026-11-04 문서 갱신에서는 프런트엔드 104개 테스트·빌드, 위 브라우저 검사, 34종 차트, 분석·시뮬레이션 검사를 통과했다. 별도 임시 API에서 전처리 QA를 실행하여 두 소스·Join·Concat·분기·4개 출력(80/80/160/40행)과 노드 이동·모의 AI 설정 적용을 확인했다. 화면 30장은 같은 현재 빌드에서 재생성하고 이미지 해시를 검사했다.

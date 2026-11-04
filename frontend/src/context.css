@@ -94,3 +94,12 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .table-column-filter:hover,.table-column-filter.active{color:var(--accent);background:var(--accent-subtle)}
 .table-column-filter.active{box-shadow:inset 0 -2px var(--accent)}
 .table-column-filter:focus-visible{outline-offset:-3px}
+
+/* Long workspaces keep navigation and settings within the viewport. */
+.sidebar{overscroll-behavior-y:contain;scrollbar-gutter:stable}
+.sidebar>*{flex-shrink:0}
+@media(min-width:951px){
+  .config-panel{max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+  .config-panel>.save-chart{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--divider);max-height:45dvh;overflow-y:auto}
+}
+@media print{.config-panel{position:static;max-height:none;overflow:visible}.config-panel>.save-chart{position:static}}

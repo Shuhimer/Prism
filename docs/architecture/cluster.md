@@ -42,7 +42,7 @@ JWT 서명은 RS256/ES256만 허용하고 issuer, audience, subject, expiry를 �
 
 데이터셋, job, dashboard 조회와 변경은 모두 workspace 조건을 적용한다. 같은 workspace 사용자는 데이터를 공유한다. 대시보드는 개인별 공유 ACL을 적용하고 계정 관리자 역할을 제공한다. 데이터셋의 기본 격리 단위는 workspace이며 별도 dataset RLS를 제공한다는 뜻은 아니다. S3 키도 workspace 해시 prefix 아래에 생성한다. S3 bucket은 비공개로 두고 API/worker에만 IAM 접근을 부여한다. 다운로드는 workspace 권한 확인 후 **5분짜리 서명 URL**로 보낸다. 이 URL 자체는 만료 전까지 소지자에게 접근 권한을 준다.
 
-대시보드는 PostgreSQL에 저장하고 revision으로 낙관적 동시성 검사를 한다. 다른 사용자가 먼저 수정하면 409를 보여주고 자동 저장을 중단하며 현재 편집은 화면에 유지한다. JSON으로 보관한 후 새로고침해 서버 버전을 확인할 수 있다. cluster 모드는 기존 localStorage 대시보드를 자동 업로드하지 않는다.
+대시보드는 PostgreSQL에 저장하고 revision으로 낙관적 동시성 검사를 한다. 다른 사용자가 먼저 수정하면 409를 보여주고 자동 저장을 중단하며 현재 편집은 화면에 유지한다. **저장 재시도** 또는 **초안 보존 후 서버본 불러오기**를 선택한다. 서버본을 불러올 때 미저장 변경은 별도의 복구 초안으로 남긴다. cluster 모드는 기존 localStorage 대시보드를 자동 업로드하지 않는다.
 
 Parquet 원본은 S3에 저장하고 worker는 ETag/VersionId로 스냅샷을 읽어 pod 로컬 cache에 내려받는다. cache는 용량 제한, 원자적 다운로드, 작업 종료까지 read pin, 비사용 파일 LRU 제거를 사용한다. 한 작업의 필요한 원본이 cache 한도보다 크면 507이다. **S3 원격 range scan이나 여러 노드에 걸친 단일 계산은 아직 없다.** cache 및 임시 디스크를 실제 압축 파일 크기·출력·spill에 맞춰 늘려야 한다.
 

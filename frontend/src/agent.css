@@ -4,3 +4,13 @@
 .agent-prompts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.agent-prompts>span{width:100%;font-size:11px;color:var(--text-muted)}.agent-prompts>button{border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:var(--canvas);color:var(--text);font:inherit;font-size:12px;text-align:left;line-height:1.5;cursor:pointer}.agent-prompts>button:hover{border-color:var(--accent);color:var(--accent)}.agent-prompts>button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .agent-panel,.agent-context,.agent-proposal,.agent-turn{border-color:var(--divider)}
+
+.agent-panel{max-height:100dvh;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+.agent-panel>header{position:sticky;top:-24px;z-index:2;background:var(--surface);padding-block:8px;flex-shrink:0}
+.agent-panel>.agent-context{max-height:25dvh;overflow:auto;flex-shrink:0}
+.agent-panel>.agent-model-choice,.agent-panel>.agent-auto{flex-shrink:0}
+.agent-panel>.agent-conversation{flex:1 1 160px;min-height:120px}
+.agent-panel>form{position:sticky;bottom:-24px;background:var(--surface);padding-block:8px;flex-shrink:0;max-height:45dvh;overflow:auto}
+.agent-panel form textarea{max-height:22dvh}
+.agent-panel form>.agent-prompts{max-height:12dvh;overflow:auto}
+.agent-panel form>.button-row{position:sticky;bottom:0;background:var(--surface);padding-block:4px;z-index:1}

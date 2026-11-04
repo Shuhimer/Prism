@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 client.put('/api/dashboards/analytics-guide',json={'name':'예측 모델과 시뮬레이션 · 합성 데이터','widgets':widgets}).raise_for_status()
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-gpu'])
-                page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1760 if SURFACE else 1300})
+                page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1100})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
                 if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
@@ -94,9 +94,11 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(page.locator('.sidebar.open')).to_have_count(0)
                     page.get_by_role('button',name='분석 열기',exact=True).first.click()
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
-                    page.set_viewport_size({'width':1600,'height':1760 if SURFACE else 1300})
+                    page.set_viewport_size({'width':1600,'height':1100})
 
-                if not SURFACE:page.screenshot(path=str(OUT/'classification.png'),full_page=True)
+                if not SURFACE:
+                    page.locator('.analysis-results').evaluate('(e)=>e.scrollIntoView({block:"start"})')
+                    page.screenshot(path=str(OUT/'classification.png'),full_page=False)
                 scenario=page.locator('section').filter(has=page.get_by_role('heading',name='Prediction simulation',exact=True))
                 scenario.get_by_label('usage',exact=True).fill('8')
                 if SURFACE:
@@ -139,7 +141,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 expect(page.get_by_text('데이터를 준비하고 있습니다…',exact=True)).to_have_count(0)
                 for chart in page.locator('.chart-canvas:visible').all():expect(chart.locator('canvas').first).to_be_visible()
                 page.wait_for_timeout(700) # finish chart entrance animation before documentation capture
-                page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')))
+                page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')),full_page=True)
                 assert not errors,errors
                 print('PASS: real classification/tuning; probability sensitivity; save scenario; place and reload board; zero browser errors')
                 browser.close()

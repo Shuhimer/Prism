@@ -44,9 +44,10 @@ def run():
                     total=sum(r[4] for r in rows);profit=sum(r[5] for r in rows)
                     for i,(title,value) in enumerate([('누적 매출',f'{total:,.1f}'),('누적 이익',f'{profit:,.1f}'),('거래 건수',f'{len(rows):,}')]):
                         add(f'kpi-{i}','markdown',title,i*480,0,464,125,content=f'### {title}\n# {value}\n합성 거래 · {"단위: 건" if i==2 else "금액 단위: 백만원"}')
-                    for i,(kind,x,y,title) in enumerate([('line','월','매출','월별 매출 추이'),('bar','지역','매출','지역별 매출 비교'),('donut','채널','매출','채널별 매출 구성'),('area','월','이익','월별 이익 추이')]):
+                    for i,(kind,x,y,title) in enumerate([('line','날짜','매출','월별 매출 추이'),('bar','지역','매출','지역별 매출 비교'),('donut','채널','매출','채널별 매출 구성'),('area','날짜','이익','월별 이익 추이')]):
                         add(f'chart-{i}','chart',title,(i%3)*480,145+(i//3)*320,464,300)
                         widgets[-1]['config'].update(kind=kind,x=x,y=y)
+                        if x=='날짜': widgets[-1]['config'].update(time_unit='month',time_zone='Asia/Seoul')
                     add('table','table','거래 상세',480,465,624,300,tableColumns=['월','지역','채널','매출','이익'])
                     add('note','markdown','보고 기준',1120,465,304,300,content='## 보고 기준\n- 2026년 1~12월\n- 합성 거래 1,440건\n- 금액: 백만원\n\n차트나 표를 선택해 같은 데이터셋을 함께 필터링하세요.')
                     response=client.put('/api/dashboards/guide-demo',json={'name':'2026 매출 분석 · 사용자 가이드','widgets':widgets});response.raise_for_status()
@@ -58,7 +59,7 @@ def run():
 
 def capture(dataset):
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--disable-gpu'])
+        browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader'])
         try:
             page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1080},device_scale_factor=1)
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
@@ -69,7 +70,7 @@ def capture(dataset):
                     box=locator.bounding_box()
                     if not box:raise AssertionError(f'{name}: missing callout {number}')
                     page.evaluate('''({box,number})=>{const node=document.createElement('div');node.className='guide-callout';Object.assign(node.style,{position:'absolute',left:Math.max(3,box.x+scrollX-8)+'px',top:Math.max(3,box.y+scrollY-12)+'px',width:'30px',height:'30px',borderRadius:'50%',background:'#075fb8',color:'white',border:'2px solid white',boxShadow:'0 1px 6px #0006',font:'bold 16px/26px sans-serif',textAlign:'center',zIndex:2147483647,pointerEvents:'none'});node.textContent=number;document.body.appendChild(node)}''',{'box':box,'number':number})
-                page.screenshot(path=str(OUT/f'{name}.png'),full_page=page.get_by_role('dialog').count()==0)
+                page.screenshot(path=str(OUT/f'{name}.png'),full_page=False)
                 page.evaluate("document.querySelectorAll('.guide-callout').forEach(e=>e.remove())")
                 print('Captured',name,flush=True)
             def go(name):
@@ -79,7 +80,17 @@ def capture(dataset):
             page.get_by_role('button',name='보고 보기',exact=True).click()
             page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=4")
             snap('08-report')
+            page.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))")
+            snap('08-report-dark')
+            page.evaluate("document.documentElement.dataset.theme='light';window.dispatchEvent(new Event('prism-theme-change'))")
             page.keyboard.press('Escape')
+            region_widget=page.locator('.dashboard-widget').filter(has=page.get_by_role('heading',name='지역별 매출 비교',exact=True))
+            region_widget.get_by_role('combobox').select_option('0')
+            expect(page.locator('.dashboard-table-widget')).to_contain_text('360')
+            page.get_by_role('button',name='보고 보기',exact=True).click()
+            snap('12-linked-filter')
+            page.keyboard.press('Escape')
+            page.get_by_role('button',name='전체 초기화',exact=True).click()
             page.get_by_role('button',name='차트 편집',exact=True).first.click()
             snap('07-widget-editor',[page.get_by_role('dialog')]);page.keyboard.press('Escape')
             page.get_by_role('button',name='이 대시보드 예약',exact=True).click()
@@ -91,6 +102,7 @@ def capture(dataset):
             go('차트 빌더')
             page.get_by_label('차트 제목',exact=True).fill('지역별 매출 비교')
             page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True).select_option('지역')
+            page.locator('.config-panel:visible').scroll_into_view_if_needed()
             snap('04-chart',[page.get_by_label('차트 제목',exact=True),page.get_by_role('button',name='대시보드로 보내기',exact=True)])
             if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
             go('기술통계·분포')
@@ -98,6 +110,7 @@ def capture(dataset):
             page.get_by_role('checkbox',name='이익',exact=True).check()
             page.get_by_role('button',name='분석 실행',exact=True).click()
             page.locator('.analysis-meta').wait_for(timeout=30000)
+            page.locator('.analysis-results').evaluate('(e)=>e.scrollIntoView({block:"start"})')
             snap('05-analysis',[page.get_by_role('button',name='분석 실행',exact=True),page.locator('.analysis-results')])
             go('데이터 연결·준비')
             page.get_by_label('전처리 원본 데이터셋',exact=True).select_option(dataset)
@@ -114,6 +127,7 @@ def capture(dataset):
             page.get_by_role('button',name='전체 보기',exact=True).click()
             page.wait_for_timeout(1000)
             for node in page.locator('.react-flow__node').all():
+                expect(node).to_be_visible()
                 expect(node).to_be_in_viewport()
             # DOM visibility alone does not prove that transformed layers reached the PNG.
             boxes=page.locator('.react-flow__node').evaluate_all('(nodes)=>nodes.map(n=>n.getBoundingClientRect().toJSON())')
@@ -150,7 +164,7 @@ def capture(dataset):
             snap('11-agent',[page.get_by_role('dialog')])
             page.keyboard.press('Escape')
             assert not errors,errors
-            (OUT/'capture.json').write_text(json.dumps({'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'locale':'ko','theme':'light','viewport':[1600,1080],'data':'synthetic 1440 rows; actual local API','annotations':'numbered DOM overlays for documentation only','page_errors':errors},ensure_ascii=False,indent=2)+'\n')
+            (OUT/'capture.json').write_text(json.dumps({'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'locale':'ko','theme':'light; report dark','viewport':[1600,1080],'data':'synthetic 1440 rows; actual local API','annotations':'numbered DOM overlays for documentation only','page_errors':errors},ensure_ascii=False,indent=2)+'\n')
         finally:browser.close()
 
 if __name__=='__main__':run()

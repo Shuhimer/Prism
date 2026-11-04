@@ -1,8 +1,10 @@
 # GUI · Python 데이터 전처리
 
-데이터 등록 후 **데이터 모델링 → 전처리**에서 원본을 선택한다. 소스·Join·Concat·GUI·Python 노드를 그래프에 추가하고 표본에서 확인한 뒤 **모든 출력 데이터셋 생성**을 실행한다. 원본은 바뀌지 않으며 새 데이터셋은 차트·Join·Pivot·통계·ML·대시보드의 입력으로 사용할 수 있다.
+데이터 등록 후 **데이터 연결·준비 → 전처리**에서 원본을 선택한다. 소스·Join·Concat·GUI·Python 노드를 그래프에 추가하고 표본에서 확인한 뒤 **모든 출력 데이터셋 생성**을 실행한다. 원본은 바뀌지 않으며 새 데이터셋은 차트·Join·Pivot·통계·ML·대시보드의 입력으로 사용할 수 있다.
 
-[라이트 화면](../images/preparation-dag-light.png) · [다크 화면](../images/preparation-dag-dark.png)
+[![현재 전처리 그래프: 원본 → GUI 변환 → 새 데이터셋](../images/guide/06-graph.png)](../images/guide/06-graph.png)
+
+기본 GUI 흐름의 실제 화면입니다. 선택 노드의 수식과 출력 이름은 [설정 화면](../images/guide/06-settings.png)에서 확인하세요. 여러 원본은 **데이터셋 소스 추가**, 결합은 **Join 추가 / Concat 추가**, 분기는 **같은 입력에서 분기**로 확장합니다.
 
 ## DAG 워크플로우
 
