@@ -2237,5 +2237,9 @@
   "A trained model references this dataset. Remove the model reference first.": "학습 모델이 이 데이터셋을 참조합니다. 모델 참조를 먼저 정리하세요.",
   "This is a managed source version. Delete it through its managed source.": "SQL 관리 데이터셋의 내부 버전입니다. 해당 관리 데이터셋에서 삭제하세요.",
   "Retained asset history still references this dataset.": "보관 중인 자산 이력에서 이 데이터셋을 참조합니다.",
-  "You do not have edit permission for a referencing dashboard.": "참조 중인 대시보드의 편집 권한이 없습니다."
+  "You do not have edit permission for a referencing dashboard.": "참조 중인 대시보드의 편집 권한이 없습니다.",
+  "Delete dashboard": "대시보드 삭제",
+  "Only the dashboard owner can delete it.": "대시보드 소유자만 삭제할 수 있습니다.",
+  "This dashboard and its {0} widgets will move to trash. Source datasets are kept.": "이 대시보드와 포함된 위젯 {0}개를 휴지통으로 이동합니다. 원본 데이터셋은 유지됩니다.",
+  "Restore the dashboard from Settings → Asset retention and recovery before the retention period expires.": "보관 기간이 지나기 전에 설정 → 자산 보존·복구에서 대시보드를 복구할 수 있습니다."
 }

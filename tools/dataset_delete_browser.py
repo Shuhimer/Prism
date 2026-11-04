@@ -96,6 +96,29 @@ with sync_playwright() as pw:
     expect(dialog).to_contain_text('Delete impact child')
     expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
     dialog.press('Escape');expect(dialog).not_to_be_visible();expect(settings).to_be_visible()
+    settings.get_by_role('button',name='설정 닫기',exact=True).click()
+    assert page.request.put(args.url+'/api/dashboards/delete-board-qa',data={'name':'Board deletion QA','widgets':[{'id':'keep-data','datasetId':identifier,'kind':'table','tableColumns':['x'],'config':{'title':'Source stays'}}]}).ok
+    page.reload()
+    expect(page.get_by_role('button',name='샘플 데이터',exact=True)).to_have_count(0)
+    expect(page.get_by_role('button',name='샘플로 시작하기',exact=True)).to_have_count(0)
+    page.locator('#library-boards-tab').click();page.locator('.library-search input').fill('Board deletion QA')
+    item=page.locator('.board-list button').filter(has_text='Board deletion QA')
+    item.click(button='right');page.get_by_role('menuitem',name='대시보드 삭제',exact=True).click()
+    board_dialog=page.get_by_role('dialog',name='대시보드 삭제',exact=True)
+    expect(board_dialog).to_contain_text('원본 데이터셋은 유지됩니다.')
+    board_dialog.get_by_role('button',name='취소',exact=True).click()
+    item.click()
+    page.locator('.board-toolbar').get_by_role('button',name='대시보드 삭제',exact=True).click()
+    page.screenshot(path='/tmp/dashboard-delete.png')
+    board_dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    expect(board_dialog).not_to_be_visible(timeout=15000)
+    expect(item).to_have_count(0)
+    page.reload();page.wait_for_timeout(1000)
+    assert not any(b['id']=='delete-board-qa' for b in page.request.get(args.url+'/api/dashboards').json())
+    assert page.request.get(args.url+f'/api/datasets/{identifier}').ok
+    assert page.request.post(args.url+'/api/assets/dashboard/delete-board-qa/restore').ok
+    restored=next(b for b in page.request.get(args.url+'/api/dashboards').json() if b['id']=='delete-board-qa')
+    assert len(restored['widgets'])==1
     assert not errors,errors
     browser.close()
     print('PASS: visible dataset delete, cancel, trash, list refresh, restoration, reference protection, explicit detach deletion, retained disconnection on restore and mobile dialog')

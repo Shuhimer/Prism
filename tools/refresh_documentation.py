@@ -23,6 +23,7 @@ def main():
     run(sys.executable, 'tools/analytics_acceptance.py', '--surface', '--navigation', '--output', 'docs/images/analytics')
     run(sys.executable, 'tools/improvement_acceptance.py', '--dataset-delete-only')
     shutil.copyfile('/tmp/dataset-disconnect.png', ROOT/'docs/images/guide/18-dataset-disconnect.png')
+    shutil.copyfile('/tmp/dashboard-delete.png', ROOT/'docs/images/guide/20-dashboard-delete.png')
     run(sys.executable, 'tools/improvement_acceptance.py', '--agent-only')
     shutil.copyfile('/tmp/agent-composer.png', ROOT/'docs/images/guide/19-agent-workspace.png')
     # A commit alone cannot identify a capture made before its changes are committed.

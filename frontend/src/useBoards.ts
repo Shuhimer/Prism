@@ -81,6 +81,25 @@ export function useBoards() {
     setSyncError(''); setSyncState(t("저장 재시도")); setRetryVersion(n => n + 1);
   }
   async function reloadBoards() { await load(true); }
+  async function deleteBoard(id:string) {
+    if(loading.current||saving.current||mode==='loading')throw new Error(t('저장 또는 불러오기가 끝난 뒤 다시 시도해 주세요.'));
+    const target=latest.current.find(board=>board.id===id);
+    if(!target||target.shared||(target.role&&target.role!=='owner'))throw new Error(t('Only the dashboard owner can delete it.'));
+    const wasPaused=paused.current;
+    paused.current=true;saving.current=true;
+    try {
+      // Flush this board before trashing it so recovery includes the latest edits.
+      if(saved.current.get(id)!==content(target)||!revisions.current.has(id)){
+        const result=await api<Board>(`/dashboards/${encodeURIComponent(id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:target.name,widgets:target.widgets,revision:revisions.current.get(id)??null})});
+        revisions.current.set(id,result.revision!);saved.current.set(id,content(target));
+      }
+      await api(`/assets/dashboard/${encodeURIComponent(id)}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:revisions.current.get(id)})});
+      revisions.current.delete(id);saved.current.delete(id);
+      const remaining=latest.current.filter(board=>board.id!==id);
+      latest.current=remaining.length?remaining:blank();setBoards(latest.current);
+    } finally {saving.current=false;paused.current=wasPaused;}
+  }
+
 
   useEffect(() => {
     if (mode === 'loading') return;
@@ -126,5 +145,5 @@ export function useBoards() {
     }, delay);
     return () => clearTimeout(timer);
   }, [boards, mode, retryVersion]);
-  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards };
+  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard };
 }
