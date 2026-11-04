@@ -163,5 +163,64 @@
         "sha256": "499155622153ed9d3bfe3eb8b8cf628a7d9c7c20bda892647f740bb9f65a3df6"
       }
     ]
+  },
+  "admin_connections_ux": {
+    "captured_at": "2026-11-04T17:23:31.460035+00:00",
+    "source": "working tree after 133e3cc; tools/connections_browser.py",
+    "viewports": [
+      [
+        1600,
+        1080
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "data": "local SQLite 4800 rows for connection test; existing 4800-row source and derived data; dashboard orders3000/customers120/products12, six charts and one table",
+    "scope": "21 form types; real SQLite UI registration, probe and 4800-row import; no external DB credentials or live cluster",
+    "page_errors": [],
+    "images": [
+      {
+        "path": "docs/images/guide/42-connections-light.png",
+        "sha256": "66474f0f23fdb2989509e6f3daff1ee1b16326278dd3724abadefbfcdd49b12d"
+      },
+      {
+        "path": "docs/images/guide/43-connections-dark.png",
+        "sha256": "e7180d08530b394617d86f9364b727870db11d3f05cf152036e011ac2492ef52"
+      },
+      {
+        "path": "docs/images/guide/44-connections-import.png",
+        "sha256": "41f488c1fb76d31544d845d4401e01a33d8013a02fb57563dbab6d271adb7b8c"
+      },
+      {
+        "path": "docs/images/guide/45-connections-mobile.png",
+        "sha256": "f0c59cdd470d0f20f4ee8d79520c834625be7e903669dedb1f34005794a1ae43"
+      },
+      {
+        "path": "docs/images/guide/46-preparation-overview.png",
+        "sha256": "e3bec94a4986e18822d12dec5322ed23f3937530e6d428937eba7053b9c2a538"
+      },
+      {
+        "path": "docs/images/guide/47-builder-overview.png",
+        "sha256": "0f4b5f910bf287c16386d35b74b3a9eb621bb4885458f079ad5be4852cc462db"
+      },
+      {
+        "path": "docs/images/guide/48-analysis-overview.png",
+        "sha256": "9a3244ecab42a45a24cf08130910d45e3f53cdb1d543e052da41b4efd9bea48b"
+      },
+      {
+        "path": "docs/images/guide/49-dashboard-overview-dark.png",
+        "sha256": "af1ec1940b3573fe104bd98d3e22739b585b02ed5d810aeea9ca347b3bb3e65d"
+      },
+      {
+        "path": "docs/images/guide/50-relationships-overview.png",
+        "sha256": "c812ab2a370ab50e95043d7ae34c664bcda34f9b6b87c87b36a87ce8217efb9a"
+      }
+    ]
   }
 }

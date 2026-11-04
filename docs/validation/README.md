@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 관리자 연결 설정·전반 UI/UX | [변경 및 실제 화면 검증](admin-connections-ux.md) |
 | 모듈 단위·두 엔진·브라우저·클러스터 | [개발 안내](../development/README.md), 해당 커밋의 GitHub Actions |
 | 100,000,001행 Parquet | [측정 범위와 재현](scale.md), [Polars](benchmarks/polars-100000001.json), [DuckDB](benchmarks/duckdb-100000001.json) |
 | 로컬 대표 부하 | [기존 측정](benchmarks/release-load.json) |

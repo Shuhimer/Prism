@@ -1,3 +1,4 @@
+import json
 import pandas as pd
 import pytest
 from app import storage
@@ -15,3 +16,10 @@ def configured(monkeypatch):
     monkeypatch.setenv('PRISM_AI_BASE_URL', 'https://provider.invalid/v1')
     monkeypatch.setenv('PRISM_AI_API_KEY', 'secret-key')
     monkeypatch.setenv('PRISM_AI_MODEL', 'test-model')
+
+def request(dataset):
+    return {'message': 'Analyze', 'context': {'page': 'dataset', 'dataset_id': dataset, 'text': 'Current dataset'}}
+
+
+def tool(name, arguments, identifier='call1'):
+    return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(arguments)}}

@@ -26,6 +26,8 @@ def test_catalog_hides_credentials_and_rejects_unlisted_tables(client):
     assert client.post('/api/connectors/postgres',json={'connection':'missing','table':'public.facts','name':'x'}).status_code==422
 
 def test_workspace_scope(client,monkeypatch):
+    from app.features.connections import repository as registry
+    monkeypatch.setattr(registry,'runtime_entries',lambda:{})
     monkeypatch.setenv('DATA_VIZ_MODE','cluster')
     with scope('alice','workspace-a'):
         assert connectors.catalog()==[]

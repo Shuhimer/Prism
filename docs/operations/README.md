@@ -50,7 +50,7 @@ python tools/backup_restore.py verify /secure-backups/prism-20261102
 
 PostgreSQL client `pg_dump`가 필요하다. 로컬 Docker 통합 시험에서는 `--pg-container prism-test-postgres`로 해당 컨테이너의 client를 사용할 수 있다. DB 비밀번호는 환경변수로 전달하고 명령 인자·manifest에 기록하지 않는다.
 
-백업은 custom PG dump, `workspaces/` 현재 객체 사본, SHA-256·크기·원래 key/version을 포함한 manifest로 구성한다. 디렉터리 0700, 파일 0600으로 생성한다. 별도 저장소 암호화·접근권한·offsite 복제는 운영 시스템에서 설정한다. model signing key 등 **환경 Secret은 백업 파일에 포함하지 않는다**. 안전한 별도 escrow와 key 복원 절차가 반드시 필요하다. 운영에서 secret 없이 모델 signature 검증을 통과했다고 주장하면 안 된다.
+백업은 custom PG dump, `workspaces/` 현재 객체 사본, SHA-256·크기·원래 key/version을 포함한 manifest로 구성한다. 디렉터리 0700, 파일 0600으로 생성한다. 별도 저장소 암호화·접근권한·offsite 복제는 운영 시스템에서 설정한다. model signing key와 `PRISM_CONNECTOR_ENCRYPTION_KEY`(미설정 시 사용한 `PRISM_AI_ENCRYPTION_KEY`) 등 **환경 Secret은 백업 파일에 포함하지 않는다**. 관리자 연결 인증정보를 복구하려면 저장 당시의 암호화 키도 복원해야 한다. 로컬 모드의 자동 생성 키는 데이터 볼륨의 `.connector-key`이며 SQLite 메타데이터와 함께 백업한다. 안전한 별도 escrow와 key 복원 절차가 반드시 필요하다. 운영에서 secret 없이 모델 signature 검증을 통과했다고 주장하면 안 된다.
 
 ## 격리 복원
 

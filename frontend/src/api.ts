@@ -5,7 +5,7 @@ import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message); this.name = 'ApiError'; }
 }
-const interactive = (url: string) => /\/datasets\/[^/]+\/(chart|query|distribution|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
+const interactive = (url: string) => /^\/admin\/connections\/[^/]+\/test$/.test(url) || /\/datasets\/[^/]+\/(chart|query|distribution|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
 const abortError = () => new DOMException('Aborted', 'AbortError');
 function delay(ms: number, signal?: AbortSignal | null) {
   signal?.throwIfAborted();

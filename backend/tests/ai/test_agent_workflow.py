@@ -2,7 +2,7 @@
 import json
 import pytest
 from fastapi import HTTPException
-from .test_agent import request,tool
+from ..support.agent import request,tool
 from ..support.agent import dataset,configured
 from app import agent
 

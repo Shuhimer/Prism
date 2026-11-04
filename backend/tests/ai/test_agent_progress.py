@@ -3,7 +3,7 @@ import json
 import threading
 import time
 from ..support.agent import dataset, configured
-from .test_agent import tool, request
+from ..support.agent import tool, request
 from app import agent, jobs
 from app.features import agent_progress
 

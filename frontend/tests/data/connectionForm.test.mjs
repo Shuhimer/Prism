@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+const source = await readFile(new URL('../../src/features/connections/connectionForm.ts', import.meta.url), 'utf8');
+const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { draftFor, connectionPayload } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const type={kind:'postgres',fields:[{key:'dsn',type:'secret',required:true},{key:'tables',type:'lines',required:true},{key:'config',type:'json'}]};
+test('missing credentials and invalid timeout rejected before save',()=>{
+ const draft={...draftFor(),alias:'sales',values:{tables:'public.orders'}};
+ assert.throws(()=>connectionPayload(draft,type),/required/);
+ draft.values.dsn='postgresql://reader:secret@host/db';
+ for(const timeout of ['0','3601','abc','1.5'])assert.throws(()=>connectionPayload({...draft,timeout},type),/Timeout/);
+ assert.equal(connectionPayload(draft,type).timeout_seconds,60);
+});
+test('saved credentials remain write-only while edits preserve presence',()=>{
+ const draft=draftFor({alias:'sales',kind:'postgres',settings:{tables:['public.a','public.b']},credential_fields:['dsn'],revision:4,timeout_seconds:120,enabled:true,origin:'managed'});
+ assert.equal(draft.values.dsn,undefined);
+ assert.deepEqual(connectionPayload(draft,type).secrets,{});
+ assert.deepEqual(connectionPayload(draft,type).settings.tables,['public.a','public.b']);
+ draft.values.dsn='new credential';assert.deepEqual(connectionPayload(draft,type).secrets,{dsn:'new credential'});
+});
+test('advanced JSON has to be an object and unsafe aliases rejected',()=>{
+ const draft={...draftFor(),alias:'sales',stored:['dsn'],values:{tables:'public.a',config:'[]'}};
+ assert.throws(()=>connectionPayload(draft,type),/JSON/);
+ draft.values.config='{"region":"seoul"}';
+ assert.deepEqual(connectionPayload(draft,type).settings.config,{region:'seoul'});
+ assert.throws(()=>connectionPayload({...draft,alias:'../../secret'},type),/name/);
+});

@@ -12,9 +12,9 @@ export type DataManagementProps = {
   onSelect: (id: string) => void; onUpload: () => void;
   onDelete: (info: DatasetInfo) => void; onCreated: (info: Dataset) => Promise<void>;
   onExplore: (id: string) => void; onPrepare: (id: string) => void;
-  shared: boolean; canDelete: boolean; busy: boolean; refreshDatasets: () => Promise<void>;
+  shared: boolean; canDelete: boolean; busy: boolean; refreshDatasets: () => Promise<void>; onConnections?: () => void;
 };
-export function DataManagement({ datasets, dataset, selectedId, onSelect, onUpload, onDelete, onCreated, onExplore, onPrepare, shared, canDelete, busy, refreshDatasets }: DataManagementProps) {
+export function DataManagement({ datasets, dataset, selectedId, onSelect, onUpload, onDelete, onCreated, onExplore, onPrepare, shared, canDelete, busy, refreshDatasets, onConnections }: DataManagementProps) {
   const correctionOpener = useRef<HTMLButtonElement>(null), detailHeading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = (success = false) => requestAnimationFrame(() => (success ? detailHeading.current : correctionOpener.current || detailHeading.current)?.focus());
   const [query, setQuery] = useState(''), [classification, setClassification] = useState('all');
@@ -30,12 +30,12 @@ export function DataManagement({ datasets, dataset, selectedId, onSelect, onUplo
   const visible = filtered.slice(currentPage * managementPageSize, (currentPage + 1) * managementPageSize);
   const label = (item: DatasetInfo) => t(item.classification === 'source' ? 'Source' : item.classification === 'derived' ? 'Derived' : 'Unknown origin');
   return <div className="data-management">
-    <section className="panel management-intro"><div className="section-heading"><h2>{t('Data management')}</h2><div className="button-row">
+    <section className="panel management-intro"><div className="section-heading"><h2>{t('Dataset inventory')}</h2><div className="button-row">
       <button className="button primary" disabled={busy} onClick={onUpload}>{t('Upload data')}</button>
       <button className="button" disabled={busy} aria-expanded={sourcesOpen} aria-controls="management-source-forms" onClick={() => { setSourcesMounted(true); setSourcesOpen(value => !value); }}>{t('Import / Connect')}</button>
     </div></div><p className="small-note">{t('Manage sources and inspect derived datasets. Type correction creates a new dataset; the original stays unchanged.')}</p>
     {created && <p role="status">{t('Created dataset')}: <strong>{created.name}</strong> · {t('Created from')}: {created.parent}</p>}</section>
-    <div id="management-source-forms" hidden={!sourcesOpen}>{sourcesMounted && <Modeler purpose="sources" datasets={datasets} selectedId={dataset?.id || ''} onCreated={onCreated} refreshDatasets={refreshDatasets} shared={shared} />}</div>
+    <div id="management-source-forms" hidden={!sourcesOpen}>{sourcesMounted && <Modeler purpose="sources" onConnections={onConnections} datasets={datasets} selectedId={dataset?.id || ''} onCreated={onCreated} refreshDatasets={refreshDatasets} shared={shared} />}</div>
     <div className="management-grid"><section className="panel management-catalog" aria-label={t('Dataset inventory')}>
       <div className="management-filters"><label className="field"><span>{t('Search datasets')}</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
       <label className="field"><span>{t('Dataset origin')}</span><select value={classification} onChange={event => { setClassification(event.target.value); setPage(0); }}><option value="all">{t('All datasets')}</option><option value="source">{t('Source')}</option><option value="derived">{t('Derived')}</option><option value="unknown">{t('Unknown origin')}</option></select></label><label className="field"><span>{t('Sort datasets')}</span><select value={sort} onChange={event => { setSort(event.target.value as 'name' | 'newest'); setPage(0); }}><option value="newest">{t('Newest first')}</option><option value="name">{t('Name')}</option></select></label></div>

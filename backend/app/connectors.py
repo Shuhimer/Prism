@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Header
 from fastapi.responses import JSONResponse
 from . import imports, jobs, storage
 from .cluster.context import enabled
+from .features.connections.repository import credential, aws_credentials
 
 router=APIRouter(prefix='/api/connectors',tags=['connectors'])
 FORMATS={'.csv','.json','.jsonl','.ndjson','.parquet','.xlsx','.xls'}
@@ -33,7 +34,7 @@ class S3Import(BaseModel):
     timeout_seconds: int = Field(default=60,ge=1,le=3600)
 
 
-def config():
+def environment_config():
     try: value=json.loads(os.environ.get('PRISM_EXTERNAL_CONNECTORS','{}'))
     except (TypeError,ValueError): raise RuntimeError('외부 연결 설정 JSON이 잘못되었습니다.') from None
     if not isinstance(value,dict): raise RuntimeError('외부 연결 설정 형식을 확인해 주세요.')
@@ -41,6 +42,10 @@ def config():
         if not ALIAS.fullmatch(alias) or not isinstance(entry,dict) or entry.get('kind') not in {'postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','s3','gcs','azure','https','sftp','jdbc','iceberg','delta','bigquery','athena','rest'}: raise RuntimeError('외부 연결 이름 또는 형식을 확인해 주세요.')
     return value
 
+
+def config():
+    from .features.connections.repository import runtime_entries
+    return {**runtime_entries(), **environment_config()}
 
 def source(alias,kind):
     entry=config().get(alias)
@@ -58,7 +63,7 @@ def catalog():
             from .cluster.context import identity
             if identity().workspace not in entry.get('workspaces',[]): continue
         if entry['kind'] not in {'s3','gcs','azure','https','sftp'}: item['tables']=entry.get('tables',[])
-        item['capabilities']={'read_mode':'materialized_snapshot','refresh':'full_extract' if entry['kind'] in SQL_KINDS|{'postgres','jdbc'} else 'new_snapshot','default_timeout_seconds':60,'timeout_max_seconds':3600,'source_as_of':'unknown','cancellation':'driver_dependent','precision':'schema_dependent','remote_deployment_verified':False}
+        item['capabilities']={'read_mode':'materialized_snapshot','refresh':'full_extract' if entry['kind'] in SQL_KINDS|{'postgres','jdbc'} else 'new_snapshot','default_timeout_seconds':entry.get('timeout_seconds',60),'timeout_max_seconds':3600,'source_as_of':'unknown','cancellation':'driver_dependent','precision':'schema_dependent','remote_deployment_verified':False}
         value.append(item)
     return value
 
@@ -93,14 +98,13 @@ def pg_record(row,description):
 def import_postgres(spec:dict):
     entry=source(spec['connection'],'postgres')
     if spec['table'] not in entry.get('tables',[]): raise HTTPException(403,'허용된 SQL 테이블을 선택해 주세요.')
-    env=entry.get('dsn_env')
-    if not isinstance(env,str) or not env.startswith('PRISM_') or not os.environ.get(env): raise HTTPException(503,'SQL 연결 자격증명이 설정되지 않았습니다.')
+    dsn=credential(entry,'dsn')
     schema,table=spec['table'].split('.',1)
     if not schema or not table: raise HTTPException(422,'스키마.테이블 형식을 사용해 주세요.')
     path=temporary('.parquet');writer=None
     timeout=int(spec.get('timeout_seconds',60))
     try:
-        with psycopg.connect(os.environ[env],connect_timeout=timeout) as conn:
+        with psycopg.connect(dsn,connect_timeout=timeout) as conn:
             with conn.transaction():
                 conn.execute('SET TRANSACTION READ ONLY')
                 conn.execute("SELECT set_config('statement_timeout', %s, true)",(str(timeout*1000),))
@@ -175,24 +179,17 @@ def import_relational(spec:dict):
     if not entry or entry.get('kind') not in SQL_KINDS: raise HTTPException(422,'등록된 SQL 연결을 선택해 주세요.')
     source(spec['connection'],entry['kind'])
     if spec['table'] not in entry.get('tables',[]): raise HTTPException(403,'허용된 SQL 테이블을 선택해 주세요.')
-    env=entry.get('dsn_env')
-    if not isinstance(env,str) or not env.startswith('PRISM_') or not os.environ.get(env): raise HTTPException(503,'SQL 연결 자격증명이 설정되지 않았습니다.')
+    dsn=credential(entry,'dsn')
     schema_name,table_name=spec['table'].split('.',1)
     if not schema_name or not table_name: raise HTTPException(422,'스키마.테이블 형식을 사용해 주세요.')
-    url=os.environ[env]
+    url=dsn
     if not url.startswith(DIALECTS[entry['kind']]+'://'): raise HTTPException(503,'SQL 연결 드라이버 설정을 확인해 주세요.')
     path=temporary('.parquet');writer=None;engine=None
     try:
         timeout=int(spec.get('timeout_seconds',60))
         dialect=entry['kind']
-        if dialect in {'mysql','mariadb'}: connect_args={'connect_timeout':timeout,'read_timeout':timeout,'write_timeout':timeout}
-        elif dialect=='oracle': connect_args={'tcp_connect_timeout':timeout}
-        elif dialect=='sqlserver': connect_args={'timeout':timeout}
-        elif dialect=='trino': connect_args={'request_timeout':timeout}
-        elif dialect=='snowflake': connect_args={'login_timeout':timeout,'network_timeout':timeout}
-        elif dialect=='duckdb': connect_args={'read_only':True}
-        elif dialect=='sqlite': connect_args={'timeout':timeout}
-        else: connect_args={}
+        from .features.connections.drivers import connection_args
+        connect_args=connection_args(dialect,timeout)
         engine=create_engine(url,poolclass=NullPool,connect_args=connect_args)
         with engine.connect() as conn:
             cols=inspect(conn).get_columns(table_name,schema=schema_name)
@@ -243,7 +240,7 @@ def import_s3(spec:dict):
     full_key=prefix.rstrip('/')+'/'+str(key) if prefix else str(key)
     from botocore.config import Config
     timeout=int(spec.get('timeout_seconds',60))
-    client=boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':3}))
+    client=boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,**aws_credentials(entry),config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':3}))
     path=temporary(key.suffix.lower())
     try:
         head=client.head_object(Bucket=bucket,Key=full_key)
@@ -292,9 +289,7 @@ def import_object(spec:dict):
         elif kind=='azure':
             from azure.storage.blob import BlobServiceClient
             from azure.core import MatchConditions
-            env=entry.get('connection_string_env')
-            if not isinstance(env,str) or not env.startswith('PRISM_') or not os.environ.get(env): raise HTTPException(503,'Azure 연결 자격증명이 설정되지 않았습니다.')
-            with BlobServiceClient.from_connection_string(os.environ[env],connection_timeout=timeout,read_timeout=timeout) as service:
+            with BlobServiceClient.from_connection_string(credential(entry,'connection_string'),connection_timeout=timeout,read_timeout=timeout) as service:
                 blob=service.get_blob_client(container=entry['container'],blob=full_key)
                 props=blob.get_blob_properties(timeout=timeout);expected=props.size
                 if expected>limit: raise HTTPException(413,'객체 크기 한도를 초과했습니다.')
@@ -320,13 +315,11 @@ def import_object(spec:dict):
         else:
             import paramiko
             from posixpath import join
-            env=entry.get('password_env')
-            if not isinstance(env,str) or not env.startswith('PRISM_') or not os.environ.get(env): raise HTTPException(503,'SFTP 연결 자격증명이 설정되지 않았습니다.')
             ssh=paramiko.SSHClient();ssh.load_system_host_keys()
             if entry.get('known_hosts_path'): ssh.load_host_keys(entry['known_hosts_path'])
             ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
             try:
-                ssh.connect(entry['host'],port=int(entry.get('port',22)),username=entry['username'],password=os.environ[env],timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
+                ssh.connect(entry['host'],port=int(entry.get('port',22)),username=entry['username'],password=credential(entry,'password'),timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
                 with ssh.open_sftp() as sftp:
                     allowed=sftp.normalize(join('/',entry.get('root','').strip('/')))
                     remote=sftp.normalize(join(allowed,full_key))
@@ -421,8 +414,7 @@ def import_jdbc(spec:dict):
     if not jar.is_relative_to(root) or not jar.is_file() or jar.suffix.lower()!='.jar': raise HTTPException(503,'등록된 JDBC 드라이버 JAR를 찾을 수 없습니다.')
     driver=entry.get('driver_class','')
     if not isinstance(driver,str) or not re.fullmatch(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+',driver): raise HTTPException(503,'JDBC 드라이버 클래스를 확인해 주세요.')
-    env=entry.get('jdbc_url_env');user_env=entry.get('username_env');password_env=entry.get('password_env')
-    if any(not isinstance(name,str) or not name.startswith('PRISM_') or name not in os.environ for name in (env,user_env,password_env)): raise HTTPException(503,'JDBC 연결 자격증명이 설정되지 않았습니다.')
+    jdbc_url=credential(entry,'jdbc_url');username=credential(entry,'username');password=credential(entry,'password')
     if not jpype.isJVMStarted(): jpype.startJVM(classpath=[str(jar)],convertStrings=True)
     else: jpype.addClassPath(str(jar))
     path=temporary('.parquet');connection=None;statement=None;result=None;writer=None
@@ -430,7 +422,7 @@ def import_jdbc(spec:dict):
         jpype.JClass(driver)
         manager=jpype.JClass('java.sql.DriverManager');timeout=int(spec.get('timeout_seconds',60))
         manager.setLoginTimeout(timeout)
-        connection=manager.getConnection(os.environ[env],os.environ[user_env],os.environ[password_env]);connection.setReadOnly(True)
+        connection=manager.getConnection(jdbc_url,username,password);connection.setReadOnly(True)
         quote=str(connection.getMetaData().getIdentifierQuoteString()).strip()
         if not quote or len(quote)>2: raise HTTPException(422,'JDBC 식별자 인용 규칙을 확인해 주세요.')
         names=spec['table'].split('.',1)

@@ -177,7 +177,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     setPreview(null);setResult(null);
   }
   return <div className="preparation">
-    <div className="prepare-heading"><div><h2>{t("데이터 전처리")}</h2><p>{t("Choose a source, add steps, preview, then create an output dataset.")}</p></div></div>
+    <details className="prepare-help small-note"><summary>{t("Workflow help")}</summary><p>{t("Choose a source, add steps, preview, then create an output dataset.")}</p></details>
     <div className="prepare-source"><SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/></div>
     {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
     <InputStatus datasetId={sourceId} version={version}/>

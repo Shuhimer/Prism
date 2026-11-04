@@ -71,12 +71,23 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const numeric = dataset?.columns.filter(col => col.numeric) || [];
-  useEffect(() => { setConfig(previous => ({ ...previous, features: dataset?.columns.filter(col => col.numeric).slice(0, 3).map(col => col.name) || [], target: dataset?.columns.filter(col => col.numeric).at(-1)?.name || '', group: dataset?.columns.find(col => !col.numeric && col.unique >= 2 && col.unique <= 20)?.name || '' })); setResult(null); onResult(null); }, [dataset?.id]);
-  useEffect(() => { if(!category||category.methods.includes(config.method))return; pending.current?.abort();setBusy(false);setConfig(previous => ({...previous,method:category?.methods[0] || (mining?'kmeans':'descriptive'),tuning:{enabled:false}}));setResult(null);onResult(null); }, [category?.id,mining]);
+  useEffect(() => {
+    const columns=dataset?.columns.filter(col=>col.numeric).map(col=>col.name)||[];
+    const target=columns.at(-1)||'';
+    setConfig(previous=>({...previous,features:columns.filter(name=>!(regressions.includes(previous.method)||classifiers.includes(previous.method)||previous.method==='cox_ph')||name!==target).slice(0,3),target,group:dataset?.columns.find(col=>!col.numeric&&col.unique>=2&&col.unique<=20)?.name||''}));
+    setResult(null);onResult(null);
+  },[dataset?.id]);
+  useEffect(() => {
+    if(!category||category.methods.includes(config.method))return;
+    pending.current?.abort();setBusy(false);
+    const method=category.methods[0]||(mining?'kmeans':'descriptive');
+    setConfig(previous=>({...previous,method,features:(regressions.includes(method)||classifiers.includes(method)||method==='cox_ph')?previous.features.filter(name=>name!==previous.target):previous.features,tuning:{enabled:false}}));
+    setResult(null);onResult(null);
+  },[category?.id,mining]);
   useEffect(()=>{if(requestedRun)void restore(requestedRun);},[requestedRun]);
   const language=useLocale();
   const option = useMemo(() => result?.plot ? chartOption({ kind: result.plot.kind, color: '#6c5ce7', x: config.method === 'pca' ? 'PC1' : config.features[0], y: config.method === 'pca' ? 'PC2' : config.features[1] }, result.plot) : null, [result,language]);
-  const change = <K extends keyof AnalysisConfig>(key: K, value: AnalysisConfig[K]) => { setConfig({ ...config, [key]: value, ...(key==='method'?{tuning:{enabled:false}}:{}), ...(key === 'method' && (regressions.includes(String(value)) || classifiers.includes(String(value)) || value==='cox_ph') ? { features: config.features.filter(col => col !== config.target) } : {}) }); setResult(null); onResult(null); };
+  const change = <K extends keyof AnalysisConfig>(key: K, value: AnalysisConfig[K]) => { setConfig({ ...config, [key]: value, ...(key==='method'?{tuning:{enabled:false}}:{}), ...(key==='target'?{features:config.features.filter(col=>col!==value)}:{}), ...(key === 'method' && (regressions.includes(String(value)) || classifiers.includes(String(value)) || value==='cox_ph') ? { features: config.features.filter(col => col !== config.target) } : {}) }); setResult(null); onResult(null); };
   async function execute() {
     if (!dataset || !config.features.length) return;
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;

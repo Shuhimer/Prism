@@ -10,6 +10,7 @@ import pyarrow.parquet as pq
 from fastapi import HTTPException
 
 from . import imports
+from .features.connections.repository import credential
 
 KINDS = {'iceberg', 'delta', 'bigquery', 'athena', 'rest'}
 
@@ -68,8 +69,8 @@ def _batches(spec, entry, deadline):
         properties = dict(entry.get('catalog_properties', {}))
         if any(not isinstance(k, str) or not isinstance(v, str) for k, v in properties.items()):
             raise HTTPException(503, 'Iceberg catalog 설정을 확인해 주세요.')
-        if entry.get('credential_env'):
-            properties['credential'] = _credential(entry['credential_env'])
+        value=credential(entry,'credential',False)
+        if value: properties['credential'] = value
         catalog = load_catalog(spec['connection'], **properties)
         iceberg = catalog.load_table(table)
         snapshot = iceberg.current_snapshot()
@@ -151,7 +152,8 @@ def _batches(spec, entry, deadline):
         if not isinstance(path, str) or not path.startswith('/') or path.startswith('//') or '#' in path or '..' in path.split('/'):
             raise HTTPException(503, 'REST 리소스 경로를 확인해 주세요.')
         headers = {'Accept': 'application/json'}
-        if entry.get('token_env'): headers['Authorization'] = 'Bearer ' + _credential(entry['token_env'])
+        token=credential(entry,'token',False)
+        if token: headers['Authorization'] = 'Bearer ' + token
         cursor = None
         seen = set()
         with requests.Session() as session:

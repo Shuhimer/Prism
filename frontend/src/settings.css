@@ -11,3 +11,9 @@
 .settings-body>nav,.settings-content{overscroll-behavior:contain;scrollbar-gutter:stable}
 .settings-content{container-type:inline-size;overflow-wrap:anywhere}
 .settings-content input,.settings-content select,.settings-content textarea{max-width:100%;min-width:0}
+
+.settings-navigation>input{width:100%;flex-shrink:0}.settings-nav-group{display:flex;flex-direction:column;gap:2px}.settings-nav-group small{font-size:11px;text-transform:uppercase;letter-spacing:.03em}.settings-body>nav .settings-nav-group button{padding:9px 12px;min-height:36px}.settings-body>nav .settings-nav-group svg{flex-shrink:0}@media(max-width:700px){.settings-navigation>input{width:140px}.settings-nav-group{flex-direction:row;align-items:center}}
+
+.settings-navigation>input{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:6px;padding:9px 10px;min-height:36px}.connection-fields textarea{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:6px;padding:9px 10px}@media(max-width:700px){.modal-backdrop{padding:8px}}
+
+.settings-mobile-navigation{display:none}@media(max-width:700px){.settings-mobile-navigation{display:block;width:100%}.settings-mobile-navigation .field{margin:0}.settings-navigation>input,.settings-navigation>.settings-nav-group{display:none}.settings-body>.settings-navigation{display:block;padding:10px 16px;overflow:visible;min-width:0}}

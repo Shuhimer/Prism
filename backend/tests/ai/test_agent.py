@@ -1,4 +1,4 @@
-from ..support.agent import dataset, configured
+from ..support.agent import dataset, configured, request, tool
 import json
 import time
 import pandas as pd
@@ -10,10 +10,6 @@ from app.cluster import operations, repository, shared_boards
 
 
 
-
-
-def request(dataset):
-    return {'message': 'Analyze', 'context': {'page': 'dataset', 'dataset_id': dataset, 'text': 'Current dataset'}}
 
 
 def test_metadata_exact_filtered_and_no_rows(dataset):
@@ -54,10 +50,6 @@ def test_workspace_authorization_before_source(dataset, monkeypatch):
     with storage.use_catalog(storage.catalog_path().parent / 'other' / 'workspace.sqlite3'), scope('other', 'other'):
         with pytest.raises(HTTPException) as error: agent.metadata(dataset, {})
         assert error.value.status_code == 404
-
-
-def tool(name, arguments, identifier='call1'):
-    return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(arguments)}}
 
 
 def test_typed_loop_proposal_and_rejected_tools(dataset, configured, monkeypatch):
