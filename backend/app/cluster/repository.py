@@ -29,7 +29,8 @@ def submit(kind,payload,key=None,conn=None,identifier=None):
     if kind not in KINDS: raise HTTPException(422,'지원하지 않는 작업입니다.')
     if key is not None and (not key or len(key)>200): raise HTTPException(422,'Idempotency-Key를 확인해 주세요.')
     from .. import storage
-    payload=dict(payload)
+    from ..features.relationships.execution import prepare_payload
+    payload=prepare_payload(kind,dict(payload))
     pins=storage.capture_pins(payload)
     if pins: payload['_dataset_pins']=pins
     who=identity();digest=fingerprint(kind,payload)

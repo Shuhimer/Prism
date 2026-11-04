@@ -14,10 +14,10 @@ def prepare(identifier,config):
     with e.session() as conn:
         conn.execute("SET TimeZone='UTC'")
         source=Source(conn,sql,columns,config)
-        count=source.rows(f'SELECT count(*) AS n FROM ({sql})')[0]['n'] if config.cross_filters or config.filter_column and config.filter_value else profile['rows']
+        count=source.rows(f'SELECT count(*) AS n FROM ({sql})')[0]['n'] if config.cross_filters or config.related_filters or config.filter_column and config.filter_value else profile['rows']
         result={'kind':config.kind,'source_rows':count,'total_rows':profile['rows'],'engine':'duckdb','truncated':False,'selections':[], 'data':[], 'note':'Full filtered population · bounded server aggregation · DuckDB spill execution','time_zone':source.zone,'time_unit':source.unit,'x_label':config.x,'y_label':config.y,'extended':True}
         if not count:
-            if config.cross_filters:return {**result,'empty':True}
+            if config.cross_filters or config.related_filters:return {**result,'empty':True}
             raise HTTPException(422,'No rows match the filters.')
         if config.kind=='heatmap':
             labels=config.dimensions or [key for key,dtype in columns.items() if e.numeric(dtype)][:20]

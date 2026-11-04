@@ -12,6 +12,7 @@ from ..cluster import sharing, control, shared_boards, uploads, metrics
 from ..features.datasets import api as datasets
 from ..features.dashboards import api as dashboards
 from ..api import system
+from ..features.relationships import api as relationships
 from .lifecycle import lifespan
 
 
@@ -22,7 +23,7 @@ def create_app():
         dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
         localization, agent, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
-        preparation, datasets, dashboards, system,
+        preparation, datasets, dashboards, relationships, system,
     ):
         app.include_router(module.router)
     if os.environ.get('PRISM_STATIC_DIR'):

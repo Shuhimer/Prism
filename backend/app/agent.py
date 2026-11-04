@@ -407,7 +407,11 @@ def submit_analysis(args):
     return {k: job[k] for k in ('id', 'kind', 'status')} | {'dataset_id': args.dataset_id, 'method': args.config.method, 'analysis_category':category_for(args.config.method)}
 
 
+from .features.relationships.schemas import RecommendationRequest
+
 TOOLS = {
+    'dataset_relationships': (Empty, 'Read the current workspace dataset relationship graph, key mappings and filter directions. Does not join data.'),
+    'recommend_relationships': (RecommendationRequest, 'Suggest key relationships using metadata only. Recommendations require review and saving in Data relationship model; never claim they are applied.'),
     'plan_task': (PublicPlan, 'Publish 1–6 short user-facing task steps, not private reasoning. Use for multi-step work; revise after evidence changes. Never include secrets.'),
     'preparation_sql_sources': (Sources, 'Inspect authorized SQL source identity, table names and dialects without credentials or raw rows. Confirm same_database before suggesting SQL pushdown across sources. Ordinary snapshots may have unknown SQL provenance.'),
     'propose_preparation': (PreparationProposal, 'Draft a complete DAG recipe with GUI operations or isolated pandas/Polars Python code, or a sql_tuning advisory for verified same-database sources. The user reviews and applies the draft; no execution or source query mutation occurs.'),
@@ -572,6 +576,12 @@ def _chat(request, config):
                 elif name == 'chart_catalog':
                     from .features.visualization.contracts import catalog
                     result = catalog()
+                elif name == 'dataset_relationships':
+                    from .features.relationships import service as relations
+                    result = relations.read().model_dump()
+                elif name == 'recommend_relationships':
+                    from .features.relationships import service as relations
+                    result = {'recommendations':relations.recommend(args.dataset_ids)}
                 elif name == 'analysis_catalog':
                     from .features.analytics.catalog import catalog
                     result = catalog()
@@ -588,7 +598,7 @@ def _chat(request, config):
                 else:
                     from .features.analytics.catalog import catalog
                     from .features.visualization.contracts import catalog as chart_catalog
-                    result = {'chart_catalog':chart_catalog(),'analysis_catalog':catalog(), 'features': ['charts', 'dashboards', 'cross filters', 'joins', 'pivots', 'statistical analysis', 'AI insight widgets', 'preparation DAG drafts', 'Python preprocessing drafts', 'SQL tuning advice'], 'limits': 'Suggestions require manual application. Explicit UI requests can use apply_visualization when enabled; the client verifies current context. No raw rows, arbitrary code, URLs or permission changes.'}
+                    result = {'chart_catalog':chart_catalog(),'analysis_catalog':catalog(), 'features': ['charts', 'dashboards', 'cross filters', 'dataset relationship ERD with directed cross-dataset chart/table filters', 'joins', 'pivots', 'statistical analysis', 'AI insight widgets', 'preparation DAG drafts', 'Python preprocessing drafts', 'SQL tuning advice'], 'limits': 'Suggestions require manual application. Explicit UI requests can use apply_visualization when enabled; the client verifies current context. No raw rows, arbitrary code, URLs or permission changes.'}
                 summary = receipt(name, result)
                 trace.append({'name': name, 'summary': 'Completed validated tool'})
                 progress.add('verified', summary, tool=name)

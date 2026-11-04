@@ -13,7 +13,7 @@ from . import db, repository
 from .context import identity, scope
 from .sharing import cluster_only
 from ..charts import ChartConfig
-from ..query_models import CrossFilter, TableQuery, TableFilter, TableSort
+from ..query_models import RelatedFilter, CrossFilter, TableQuery, TableFilter, TableSort
 
 router = APIRouter(prefix='/api/shared-dashboards', tags=['shared-dashboard-views'])
 
@@ -68,14 +68,35 @@ def sanitized(board):
         config = ChartConfig(**original.get('config', {})).model_dump()
         # The recipient may see presentation/axes but server-owned filters stay on
         # the server. This also prevents an implementation detail from looking editable.
-        widget['config'] = {key: value for key, value in config.items() if key not in {'cross_filters', 'filter_column', 'filter_op', 'filter_value'}}
+        widget['config'] = {key: value for key, value in config.items() if key not in {'related_filters', 'relationship_revision', 'cross_filters', 'filter_column', 'filter_op', 'filter_value'}}
         widget['config'].update(filter_column='', filter_op='contains', filter_value='')
         widget['datasetId'] = hashlib.sha256((board['grant_id'] + ':' + original['datasetId']).encode()).hexdigest()
         if original.get('kind') == 'analysis':
             widget['tableIndex'] = 0  # The result endpoint includes only the selected table.
         widgets.append(widget)
-    return {'id': board['grant_id'], 'name': board['name'], 'widgets': widgets,
+    relationship_info = public_relationships(board) if board.get('workspace') and board.get('owner_subject') else {}
+    return {**relationship_info, 'id': board['grant_id'], 'name': board['name'], 'widgets': widgets,
             'revision': board['revision'], 'role': 'viewer', 'visibility': 'restricted', 'shared': True}
+
+
+def public_relationships(board):
+    from ..features.relationships import service
+    with scope(board['owner_subject'],board['workspace']): graph=service.read()
+    visible={w.get('datasetId') for w in board['widgets'] if w.get('placed') is not False and w.get('kind','chart') in {'chart','table'}}
+    opaque=lambda value: hashlib.sha256((board['grant_id']+':'+value).encode()).hexdigest()
+    return {'relationshipRevision':graph.revision,'relationshipRoutes':[{'source':opaque(r['source']),'target':opaque(r['target'])} for r in service.routes(graph) if r['source'] in visible and r['target'] in visible]}
+
+
+def related_conditions(board,body):
+    identifiers={hashlib.sha256((board['grant_id']+':'+w['datasetId']).encode()).hexdigest():w['datasetId'] for w in board['widgets'] if w.get('datasetId') and w.get('placed') is not False and w.get('kind','chart') in {'chart','table'}}
+    result=[]
+    for selection in body.related_filters:
+        identifier=identifiers.get(selection.dataset_id)
+        if not identifier: raise HTTPException(422,'Select a dataset displayed on this shared dashboard.')
+        permitted=board_selection_columns(board,identifier)
+        if any(c.operator not in permitted.get(c.column,set()) for c in selection.filters): raise HTTPException(422,'Use only visible shared columns for relationship filters.')
+        result.append(RelatedFilter(dataset_id=identifier,filters=selection.filters))
+    return result
 
 
 @router.get('')
@@ -101,11 +122,15 @@ def read_board(grant_id: str):
 
 
 class ChartBody(BaseModel):
+    related_filters: list[RelatedFilter] = Field(default_factory=list,max_length=20)
+    relationship_revision: int | None = Field(default=None,ge=0)
     model_config = ConfigDict(extra='forbid')
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
 class TableBody(BaseModel):
+    related_filters: list[RelatedFilter] = Field(default_factory=list,max_length=20)
+    relationship_revision: int | None = Field(default=None,ge=0)
     sort: TableSort | None = None
     table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     model_config = ConfigDict(extra='forbid')
@@ -174,7 +199,7 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         config = ChartConfig(**widget.get('config', {}))
         if len(config.cross_filters) + len(body.cross_filters) > 100:
             raise HTTPException(422, '연동 필터는 저장된 조건을 포함해 100개 이하여야 합니다.')
-        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters]})
+        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters], 'related_filters':related_conditions(board,body), 'relationship_revision':body.relationship_revision})
         with scope(board['owner_subject'], board['workspace']):
             job = repository.submit('chart', {'identifier': widget['datasetId'], 'spec': config.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
@@ -199,7 +224,7 @@ def table(grant_id: str, widget_id: str, body: TableBody):
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.filters):
             raise HTTPException(422, '공유 대시보드에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
         validate_table_view(widget, body)
-        spec = TableQuery(columns=widget['tableColumns'], filters=body.filters, table_filters=body.table_filters, sort=body.sort, offset=body.offset, limit=body.limit)
+        spec = TableQuery(related_filters=related_conditions(board,body), relationship_revision=body.relationship_revision, columns=widget['tableColumns'], filters=body.filters, table_filters=body.table_filters, sort=body.sort, offset=body.offset, limit=body.limit)
         with scope(board['owner_subject'], board['workspace']):
             job = repository.submit('query', {'identifier': widget['datasetId'], 'spec': spec.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)

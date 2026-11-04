@@ -2357,5 +2357,21 @@
   "Choose a workspace to analyze data, or open a dashboard to view it.": "작업할 공간을 선택하거나 대시보드를 바로 열어보세요.",
   "Back to home": "홈으로 돌아가기",
   "Home · switch workspace": "홈 · 공간 전환",
-  "Dashboard unavailable. Return home to choose another.": "접근할 수 없는 대시보드입니다. 홈에서 다른 대시보드를 선택하세요."
+  "Dashboard unavailable. Return home to choose another.": "접근할 수 없는 대시보드입니다. 홈에서 다른 대시보드를 선택하세요.",
+  "Dataset unavailable": "사용할 수 없는 데이터셋",
+  "Choose different datasets.": "서로 다른 데이터셋을 선택하세요.",
+  "Choose available datasets.": "사용할 수 있는 데이터셋을 선택하세요.",
+  "Choose both columns for every key.": "각 키의 원본·대상 컬럼을 선택하세요.",
+  "Keys must have matching data types.": "키 컬럼의 자료형을 먼저 맞춰 주세요.",
+  "Relationships saved. Dashboard linking is ready.": "관계를 저장했습니다. 대시보드에서 연동할 수 있습니다.",
+  "No matching key candidates. Add a relationship manually.": "일치하는 키 후보가 없습니다. 관계를 직접 추가하세요.",
+  "Add datasets, then connect their handles or choose Add relationship.": "데이터셋을 추가하고 연결점을 끌거나 관계 추가를 누르세요.",
+  "Cardinality is a declaration, not a uniqueness constraint. Matching keys filter rows without multiplying them.": "관계 유형은 설명용 설정입니다. 일치하는 키로 행을 필터링하며 중복 행을 만들지 않습니다.",
+  "Connect datasets without merging them. Save to enable cross-dataset dashboard filters.": "원본을 합치지 않고 연결합니다. 저장 후 대시보드에서 연동됩니다.",
+  "Metadata suggestions only. Check business meaning and matching values before applying.": "메타데이터 기반 후보입니다. 의미와 값의 일치 여부를 확인한 뒤 적용하세요.",
+  "Matching column names and types": "컬럼명·자료형 일치",
+  "Unique source key (metadata)": "원본 키 고유값 확인",
+  "Key-like name; uniqueness not verified": "키 형태의 이름 · 고유성 미확인",
+  "This link creates multiple paths or a cycle.": "여러 연결 경로나 순환이 생깁니다. 기존 관계를 먼저 조정하세요.",
+  "Dataset relationship linking is unavailable.": "데이터셋 관계 연동을 사용할 수 없습니다."
 }

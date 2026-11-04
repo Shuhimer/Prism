@@ -59,9 +59,10 @@ def migrate():
         # Ordered, transactionally recorded expand migrations. Existing v2 stores
         # upgrade without changing published IDs or queued job payloads.
         from .. import dataset_context,ai_usage
+        from ..features.relationships import service as relationships
         migrations = [('sharing-v2', sharing.migrate), ('query-cache-v1', cache.migrate),
                       ('scheduling-v1', scheduling.migrate), ('uploads-v1', uploads.migrate),
-                      ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate), ('accounts-v1', accounts.migrate), ('activity-v1', activity.migrate), ('assets-v1', assets.migrate), ('report-delivery-v1', report_delivery.migrate), ('localization-v1', localization.migrate), ('dataset-semantics-v1', dataset_context.migrate), ('ai-call-budget-v1', ai_usage.migrate)]
+                      ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate), ('accounts-v1', accounts.migrate), ('activity-v1', activity.migrate), ('assets-v1', assets.migrate), ('report-delivery-v1', report_delivery.migrate), ('localization-v1', localization.migrate), ('dataset-semantics-v1', dataset_context.migrate), ('ai-call-budget-v1', ai_usage.migrate), ('dataset-relationships-v1', relationships.migrate)]
         for name, apply in migrations:
             if not conn.execute('SELECT name FROM prism_migrations WHERE name=%s', (name,)).fetchone():
                 apply(conn)

@@ -38,8 +38,9 @@ def connection(write=False):
     else:
         with storage.connect() as conn:
             from . import activity,assets,report_delivery,localization,dataset_context,ai_usage
+            from .features.relationships import service as relationships
             conn.row_factory=sqlite3.Row
-            ensure_schema(conn, 'accounts', SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA)
+            ensure_schema(conn, 'accounts-relationships-v1', SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA+relationships.SCHEMA)
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 
@@ -48,7 +49,7 @@ class Preferences(BaseModel):
     language:UserLanguage='default'
     theme:Literal['system','light','dark']='system'
     timezone:str=Field(default='default',max_length=100)
-    default_page:Literal['data','modeler','builder','dashboard','statistics','mining']='builder'
+    default_page:Literal['data','modeler','relationships','builder','dashboard','statistics','mining']='builder'
     auto_recommend:bool=False
     @field_validator('timezone')
     @classmethod

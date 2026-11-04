@@ -2,6 +2,7 @@ from .measurements import measured
 """Explicit execution policy, with transparent spill-engine fallback."""
 import os
 from . import engine, storage
+from .features.relationships.execution import spill_reason
 
 
 def backend():
@@ -28,7 +29,7 @@ def _chart(identifier,config):
     reason=None
     if backend()=='polars':
         from . import polars_charts,polars_engine as p
-        reason=p.unsafe_reason(identifier)
+        reason=spill_reason() or p.unsafe_reason(identifier)
         profile=storage.get(identifier)
         if config.kind=='box' and profile['rows']>100000: reason='대용량 상자그림의 bounded 근사 분위수'
         if config.aggregation=='median' and profile['rows']>100000: reason='정확 중앙값의 spill 실행'
@@ -49,14 +50,14 @@ def _query(identifier,spec):
     if backend()=='polars':
         from . import polars_engine as p
         from .relational import describe
-        if not p.unsafe_reason(identifier):
+        if not (spill_reason() or p.unsafe_reason(identifier)):
             columns=describe(identifier)
             selected,limit,window=engine.query_window(columns,spec)
             kind=storage.definition(identifier)['kind']
             row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
             from .features.tables import operations as table_operations
             frame=table_operations.polars_filter(p.source(identifier),spec,columns)
-            total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
+            total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
             if spec.sort or kind!='file':
                 names,descending=table_operations.ordering(spec,columns)
                 frame=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
@@ -70,7 +71,9 @@ def _query(identifier,spec):
 @storage.pinned_entry
 @measured
 def chart(identifier,config):
-    result=_chart(identifier,config)
+    from .features.relationships.execution import scope
+    with scope(identifier,config.related_filters,config.relationship_revision):
+        result=_chart(identifier,config)
     result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
     from .result_basis import capture
     result['basis'] = capture(identifier,'current_query',config.model_dump(),result)
@@ -81,6 +84,8 @@ def chart(identifier,config):
 @measured
 def query(identifier,spec):
     from .result_basis import capture
-    result = _query(identifier,spec)
+    from .features.relationships.execution import scope
+    with scope(identifier,spec.related_filters,spec.relationship_revision):
+        result = _query(identifier,spec)
     result['basis'] = capture(identifier,'current_query',spec.model_dump(),result)
     return result

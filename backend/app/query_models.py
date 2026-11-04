@@ -25,6 +25,11 @@ class CrossFilter(BaseModel):
         return self
 
 
+class RelatedFilter(BaseModel):
+    dataset_id: str = Field(min_length=1, max_length=200)
+    filters: list[CrossFilter] = Field(min_length=1, max_length=100)
+
+
 class JoinKey(BaseModel):
     left: str
     right: str
@@ -61,6 +66,8 @@ class TableFilter(BaseModel):
 
 
 class TableQuery(BaseModel):
+    related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
+    relationship_revision: int | None = Field(default=None, ge=0)
     sort: TableSort | None = None
     table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     columns: list[str] = Field(default_factory=list)

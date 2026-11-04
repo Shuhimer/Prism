@@ -16,11 +16,11 @@ def prepare(identifier: str, config: ChartConfig):
         from .features.visualization.service import prepare
         return prepare(identifier,config)
     with e.session() as connection:
-        filtered=bool(config.cross_filters or (config.filter_column and config.filter_value))
+        filtered=bool(config.cross_filters or config.related_filters or (config.filter_column and config.filter_value))
         count=int(connection.execute(f'SELECT count(*) FROM ({sql})').fetchone()[0]) if filtered else profile['rows']
         result={'kind':config.kind,'source_rows':count,'total_rows':profile['rows'],'truncated':False,'selections':[],'note':'','engine':'duckdb'}
         if count==0:
-            if config.cross_filters: return {**result,'data':[],'empty':True,'note':'선택한 조건에 맞는 데이터가 없습니다.'}
+            if config.cross_filters or config.related_filters: return {**result,'data':[],'empty':True,'note':'선택한 조건에 맞는 데이터가 없습니다.'}
             raise HTTPException(422,'필터 조건에 맞는 데이터가 없습니다.')
         result['x_axis_type']=axis_type(config,columns)
         numeric=[col for col,dtype in columns.items() if e.numeric(dtype)]

@@ -61,7 +61,7 @@ def prepare(identifier,config):
         result.update(source_rows=count,data=data[:limit],truncated=len(data)>limit,note=f'Polars streaming · 전체 행 집계 · 분류 이름순 최대 {limit}개 조합')
         result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
     else:
-        count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or (config.filter_column and config.filter_value) else profile['rows']
+        count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or config.related_filters or (config.filter_column and config.filter_value) else profile['rows']
         result['source_rows']=count
         if count==0: return empty(result,config)
         if config.kind=='heatmap':
@@ -122,5 +122,5 @@ def prepare(identifier,config):
 
 
 def empty(result,config):
-    if config.cross_filters: return {**result,'data':[],'selections':[],'empty':True,'note':'선택한 조건에 맞는 데이터가 없습니다.'}
+    if config.cross_filters or config.related_filters: return {**result,'data':[],'selections':[],'empty':True,'note':'선택한 조건에 맞는 데이터가 없습니다.'}
     raise HTTPException(422,'필터 조건에 맞는 데이터가 없습니다.')

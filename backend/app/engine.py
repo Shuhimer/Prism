@@ -168,7 +168,14 @@ def schema(connection, source: str):
     return {row[0]:row[1] for row in connection.execute(f'DESCRIBE SELECT * FROM ({source})').fetchall()}
 
 
-def source(identifier: str, seen=None) -> str:
+def source(identifier,seen=None):
+    value=_source(identifier,seen)
+    if seen is not None:return value
+    from .features.relationships.execution import sql
+    return sql(identifier,value)
+
+
+def _source(identifier: str, seen=None) -> str:
     from . import storage
     seen = set() if seen is None else set(seen)
     if identifier in seen or len(seen) >= 12:

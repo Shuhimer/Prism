@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo']
 
 
-from .query_models import CrossFilter
+from .query_models import CrossFilter, RelatedFilter
 
 
 def value_condition(column: str, value: str | None):
@@ -23,6 +23,8 @@ def selection(label: str, *conditions):
 
 
 class ChartConfig(BaseModel):
+    related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
+    relationship_revision: int | None = Field(default=None, ge=0)
     kind: ChartKind = 'bar'
     series_mode: Literal['single','group'] = 'single'
     measures: list[str] = Field(default_factory=list,max_length=6)

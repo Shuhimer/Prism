@@ -74,6 +74,13 @@ def apply_filters(frame,conditions,columns):
 
 
 def source(identifier,seen=None):
+    value=_source(identifier,seen)
+    if seen is not None:return value
+    from .features.relationships.execution import polars
+    return polars(identifier,value)
+
+
+def _source(identifier,seen=None):
     seen=set() if seen is None else set(seen)
     if identifier in seen or len(seen)>=12: raise HTTPException(422,'순환 또는 과도하게 깊은 데이터 정의입니다.')
     seen.add(identifier);definition=storage.definition(identifier)

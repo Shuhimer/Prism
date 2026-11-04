@@ -173,3 +173,7 @@ UI의 `AgentHost`는 하나의 React portal 컨테이너를 우측 패널·플�
 클라이언트는 기존 작업 polling으로 실행 내역을 갱신하고 분석 대기 후 이어지는 요청의 공개 맥락에 최근 24개 이벤트를 최대 8,000자로 전달한다. 원래 사용자 목표와 실제 분석 작업 ID도 유지한다. UI는 펼침식 내역과 마지막 이벤트 요약을 표시한다. 서버의 명령 검증은 UI 적용 성공이 아니며, 실제 적용 여부는 기존 클라이언트 결과 표시로 확인한다. 취소/화면 변경/실패 시 마지막 이벤트를 완료로 해석하지 않는다. 모델 호출 6회·도구 12회 및 분석 continuation 제한은 유지한다.
 
 검증: `backend/tests/ai/test_agent_progress.py`(계획→검증 실패→복구→실제 집계 맥락, 실행 중 조회, 추론 원문 비노출, 만료 lease 차단), `frontend/tests/ai/agentWorkflow.test.mjs`(분석 대기 후 계획/결과 맥락 유지), `tools/improvement_acceptance.py --agent-only`(결정적 모델 대역과 실제 API·분석·UI).
+
+## 데이터 관계 도구
+
+`dataset_relationships`는 워크스페이스의 저장된 키 매핑과 방향을 읽고, `recommend_relationships`는 선택 데이터셋의 메타데이터로 후보를 반환합니다. 모델 변경은 데이터 관계 모델 UI에서 검토·저장합니다. 대시보드 차트·표는 관계 경로를 통한 서버 필터를 지원하지만, 저장된 AI 인사이트와 분석 스냅샷은 자동 재생성되지 않습니다.

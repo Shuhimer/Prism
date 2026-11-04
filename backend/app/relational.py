@@ -68,7 +68,7 @@ def table_query(identifier, spec: TableQuery):
     definition=storage.definition(identifier)
     row_order='user_sorted' if spec.sort else 'snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
     if not selected:
-        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else None}
+        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else None}
     with engine.session() as connection:
         # Physical file snapshots have a stable scan order with one reader.
         # Virtual relations need an explicit order over the complete source row,
@@ -77,6 +77,6 @@ def table_query(identifier, spec: TableQuery):
         source=engine.source(identifier)
         names,descending=table_operations.ordering(spec,columns)
         ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
-        total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.table_filters) else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
+        total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
         data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}')
     return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}

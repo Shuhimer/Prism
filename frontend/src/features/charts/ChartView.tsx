@@ -60,13 +60,13 @@ export function ChartView({ compact = false, option, onReady, className = '', on
         callbacks.current.onRangeSelect?.(bounds.map(axis => [...axis as number[]].sort((a, b) => a - b)) as [[number, number], [number, number]]);
       }
     });
-    const observer = new ResizeObserver(() => { gpu.current?.invalidate(); chart.resize(); });
+    const observer = new ResizeObserver(() => { if (!chart.isDisposed()) { gpu.current?.invalidate(); chart.resize(); } });
     observer.observe(container.current);
     const updateTheme = () => { if (!chart.isDisposed()) { const themed = themedChartOption(originalChartOption(chart), readChartTheme()); chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed); } };
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('prism-theme-change', updateTheme);
-    return () => { themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null); gpu.current?.dispose(); gpu.current = null; chart.dispose(); instance.current = null; };
+    return () => { themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede queued progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
   }, []);
   useEffect(() => {
     const chart = instance.current;

@@ -37,6 +37,7 @@ def canonical_filters(filters):
 
 
 def fingerprint(conn,kind,payload):
+    if payload.get('spec',{}).get('related_filters'): return None
     if kind not in {'chart','query'} or int(os.environ.get('PRISM_QUERY_CACHE_SECONDS','60'))<=0:
         return None
     from ..charts import ChartConfig
