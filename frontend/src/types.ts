@@ -45,3 +45,8 @@ export function uuid(): string {
   const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+/** Explicit preferences win; chart widgets show their title by default. */
+export function widgetTitleVisible(widget: Pick<Widget, "kind" | "showTitle">): boolean {
+  return widget.showTitle ?? (widget.kind === undefined || widget.kind === "chart");
+}
