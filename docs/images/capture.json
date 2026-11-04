@@ -514,9 +514,9 @@
         1440,
         1050
       ],
-      "sha256": "27e1c392ed8bdfaf2f8fdd74bd93dfe584df8487356b75b0c943771a82cdf43d",
-      "captured_at": "2026-11-04T07:36:28.690164+00:00",
-      "scope": "Supplemental local API/browser capture of cascading dataset deletion warning and explicit consent; synthetic data."
+      "sha256": "ecb547b790f259736b1a07b60ebba0be3b3c23830d6723edfd252f4132acd7bf",
+      "captured_at": "2026-11-04T08:19:53.105869+00:00",
+      "scope": "Supplemental local API/browser capture of cascade deletion consent and status refresh; synthetic data."
     },
     {
       "path": "docs/images/guide/19-agent-workspace.png",

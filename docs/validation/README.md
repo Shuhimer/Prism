@@ -112,3 +112,5 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 ### 하위 트리 삭제와 우클릭 메뉴
 
 `backend/tests/accounts/test_assets.py`에서 다중 입력의 상위 보존, 직접·간접 하위 삭제, 하위 객체 정리, 보관 이력의 전이 의존성, 확인 후 트리 변경 거절, 도중 실패 시 전체 롤백을 검사한다. `tools/improvement_acceptance.py --dataset-delete-only`는 실제 우클릭 삭제 진입과 경고 동의, 하위 데이터셋의 독립된 휴지통 상태 및 복구를 검사한다. `--agent-only`는 캔버스 객체 우클릭 메뉴의 키보드 이동·닫기, 미배치 이동 및 썸네일에서 재배치를 확인한다.
+
+삭제 동의 회귀 검사: `--dataset-delete-only`는 미리보기 응답에 차단 상태를 주입하여 체크박스·레이블 클릭·Space 토글이 가능하고 삭제 버튼은 비활성화되는지 검사한다. 실제 미리보기로 다시 조회하면 기존 동의가 초기화되고, 재동의 후 정상 삭제할 수 있어야 한다.

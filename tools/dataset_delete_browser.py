@@ -31,7 +31,25 @@ with sync_playwright() as pw:
     board=page.request.put(args.url+'/api/dashboards/delete-reference-qa',data={'name':'Delete protection QA','widgets':[{'id':'delete-reference-widget','datasetId':identifier,'kind':'table','tableColumns':['x','y'],'config':{'title':'Linked table'}}]})
     assert board.ok,board.text()
     page.reload();page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Delete QA dataset');page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click()
-    delete.click();expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
+    # A blocked preview must not disable consent; only actual deletion is blocked.
+    def blocked_preview(route):
+        response=route.fetch();value=response.json();value['blocked']=True
+        route.fulfill(response=response,json=value)
+    page.route('**/deletion-preview?cascade=true',blocked_preview)
+    delete.click()
+    consent=dialog.get_by_role('checkbox',name='하위 데이터셋 전체 삭제 및 연결된 대시보드 객체 제거에 동의합니다.',exact=True)
+    expect(consent).to_be_enabled()
+    dialog.locator('.dataset-detach-option').click();expect(consent).to_be_checked()
+    consent.focus();consent.press('Space');expect(consent).not_to_be_checked()
+    consent.press('Space');expect(consent).to_be_checked()
+    expect(dialog.get_by_role('alert')).to_be_visible()
+    expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
+    page.unroute('**/deletion-preview?cascade=true',blocked_preview)
+    dialog.get_by_role('button',name='삭제 상태 다시 확인',exact=True).click()
+    expect(dialog.get_by_role('alert')).not_to_be_visible()
+    expect(consent).not_to_be_checked()
+    consent.check();expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_enabled()
+
     assert any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

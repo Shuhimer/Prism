@@ -2229,5 +2229,6 @@
   "I understand: delete the entire downstream tree and remove its dashboard widgets": "하위 데이터셋 전체 삭제 및 연결된 대시보드 객체 제거에 동의합니다.",
   "Object actions": "객체 작업",
   "Copy selected text": "선택한 텍스트 복사",
-  "Select all": "전체 선택"
+  "Select all": "전체 선택",
+  "Recheck deletion status": "삭제 상태 다시 확인"
 }

@@ -7,12 +7,14 @@ import './datasetActions.css';
 
 export function DeleteDatasetDialog({dataset,close,onDeleted}:{dataset:{id:string;name:string;managed_source?:unknown};close:()=>void;onDeleted:(ids:string[])=>void}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [refresh,setRefresh]=useState(0);
   const [detach,setDetach]=useState(false),[loading,setLoading]=useState(true);
   const [preview,setPreview]=useState<{token:string;boards:{id:string;name:string;widgets:number}[];history_count:number;downstream:{id:string;name:string;direct:boolean}[];upstream:{id:string;name:string}[];blocked:boolean;permission_blocked:boolean}|null>(null);
   const path=`/assets/${dataset.managed_source?'managed_source':'dataset'}/${encodeURIComponent(dataset.id)}`;
-  useEffect(()=>{const controller=new AbortController();api<NonNullable<typeof preview>>(`${path}/deletion-preview?cascade=true`,{signal:controller.signal}).then(setPreview).catch(error=>{if(!controller.signal.aborted)setError(error.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[path]);
+  useEffect(()=>{setLoading(true);setDetach(false);setError('');setPreview(null);const controller=new AbortController();api<NonNullable<typeof preview>>(`${path}/deletion-preview?cascade=true`,{signal:controller.signal}).then(setPreview).catch(error=>{if(!controller.signal.aborted)setError(error.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[path,refresh]);
   const dialog=useDialogFocus(()=>{if(!busy)close();});
   async function remove(){
+    if(busy||loading||!preview||preview.blocked||((preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&!detach))return;
     setBusy(true);setError('');
     try {
       const result=await api<{deleted_ids:string[]}>(path,{...post({cascade_descendants:true,reference_token:preview?.token}),method:'DELETE'});
@@ -29,9 +31,9 @@ export function DeleteDatasetDialog({dataset,close,onDeleted}:{dataset:{id:strin
       {preview.downstream.length>0&&<p>{t('All datasets below this source will also move to trash, including indirect descendants. Upstream inputs are kept.')}</p>}
       {preview.upstream.length>0&&<p>{t('Input datasets (this dataset is the target; these do not block deletion)')}: {preview.upstream.map(item=>item.name).join(', ')}</p>}
       {preview.blocked&&<p role="alert">{t('Trained models, managed source versions, active jobs or references without edit permission must be resolved first. They cannot be automatically detached.')}</p>}
-      {(preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&<><label className="dataset-detach-option"><input type="checkbox" checked={detach} disabled={busy||preview.blocked} onChange={event=>setDetach(event.target.checked)}/>{t('I understand: delete the entire downstream tree and remove its dashboard widgets')}</label><p>{t('This removes referencing widgets from dashboards and retained dashboard history. Other widgets remain. Restoring the dataset will not restore these connections.')}</p></>}
+      {(preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&<><label className="dataset-detach-option"><input type="checkbox" checked={detach} disabled={busy} onChange={event=>setDetach(event.target.checked)}/>{t('I understand: delete the entire downstream tree and remove its dashboard widgets')}</label><p>{t('This removes referencing widgets from dashboards and retained dashboard history. Other widgets remain. Restoring the dataset will not restore these connections.')}</p></>}
     </section>}
     {error&&<p role="alert" className="error-banner">{error}</p>}
-    <div className="button-row"><button className="button" disabled={busy} onClick={close}>{t('취소')}</button><button className="button" disabled={busy||loading||!preview||preview.blocked||((preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&!detach)} onClick={()=>void remove()}>{busy?t('처리 중…'):t('휴지통으로 이동')}</button></div>
+    <div className="button-row"><button className="button" disabled={busy||loading} onClick={()=>setRefresh(value=>value+1)}>{t('Recheck deletion status')}</button><button className="button" disabled={busy} onClick={close}>{t('취소')}</button><button className="button" disabled={busy||loading||!preview||preview.blocked||((preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&!detach)} onClick={()=>void remove()}>{busy?t('처리 중…'):t('휴지통으로 이동')}</button></div>
   </div></div>,document.body);
 }
