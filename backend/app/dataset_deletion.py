@@ -42,8 +42,11 @@ def plan(conn, kind, identifier, cascade=False):
     linked = lambda widget: isinstance(widget,dict) and widget.get('datasetId') in targets
     table = 'prism_dashboards' if enabled() else 'prism_local_dashboards'
     boards = []
-    blocked = bool(state.get('active_job')) or any(assets.references(conn, target,
-        identifier if kind == 'managed_source' else None, ignore_visual=True, ignore_inputs=True) for target in targets)
+    reasons = {'active_job'} if state.get('active_job') else set()
+    for target in targets:
+        reason=assets.reference_reason(conn,target,identifier if kind=='managed_source' else None,ignore_visual=True,ignore_inputs=True)
+        if reason:reasons.add(reason)
+    blocked = bool(reasons)
     denied = False
     for row in assets.execute(conn, f'SELECT id,name,widgets,revision FROM {table} WHERE workspace=?', (identity().workspace,)).fetchall():
         value = assets.decode(row)
@@ -66,8 +69,8 @@ def plan(conn, kind, identifier, cascade=False):
             histories.append(value)
     targets.sort(); boards.sort(key=lambda b:b['id']); histories.sort(key=lambda h:h['id'])
     signature = hashlib.sha256(json.dumps({'targets':targets,'boards':boards,'histories':histories,
-        'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
-    summary = {'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
+        'reasons':sorted(reasons),'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
+    summary = {'blocking_reasons':sorted(reasons|({'permission'} if denied else set())),'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
         'widgets':sum(linked(w) for w in b['widgets'])} for b in boards],
         'downstream':downstream,'upstream':upstream,'history_count':len(histories),'blocked':blocked or denied,'permission_blocked':denied}
     return summary, boards, histories, matches, linked

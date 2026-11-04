@@ -226,3 +226,25 @@ def test_cascade_uses_historical_transitive_edges_and_rolls_back(client,monkeypa
     assert response.status_code==409
     assert client.get('/api/assets/trash').json()==[]
     assert len(client.get('/api/dashboards').json()[0]['widgets'])==2
+
+
+@pytest.mark.parametrize('scope,blocked,reason',[('data',True,'active_job'),('other',False,None),(None,True,'unscoped_active_job')])
+def test_deletion_blocks_only_related_or_unscoped_jobs(client,scope,blocked,reason):
+    seed_detach()
+    with storage.connect() as conn:
+        conn.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',('running','analysis','running',activity.stamp(),activity.stamp(),None,None))
+        if scope:conn.execute('INSERT INTO job_dataset_pins VALUES (?,?)',('running',json.dumps({'identifier':scope,'_dataset_pins':{}})))
+    preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
+    assert preview['blocked']==blocked
+    assert preview['blocking_reasons']==([reason] if reason else [])
+    result=client.request('DELETE','/api/assets/dataset/data',json={'cascade_descendants':True,'reference_token':preview['token']})
+    assert result.status_code==(409 if blocked else 200)
+
+
+def test_agent_with_dynamic_tools_keeps_conservative_deletion_protection(client):
+    seed_detach()
+    with storage.connect() as conn:
+        conn.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',('agent','agent_chat','running',activity.stamp(),activity.stamp(),None,None))
+        conn.execute('INSERT INTO job_dataset_pins VALUES (?,?)',('agent',json.dumps({'context':{'dataset_id':'other'}})))
+    preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
+    assert preview['blocked'] and preview['blocking_reasons']==['unscoped_active_job']

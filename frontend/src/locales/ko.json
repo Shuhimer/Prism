@@ -2230,5 +2230,12 @@
   "Object actions": "객체 작업",
   "Copy selected text": "선택한 텍스트 복사",
   "Select all": "전체 선택",
-  "Recheck deletion status": "삭제 상태 다시 확인"
+  "Recheck deletion status": "삭제 상태 다시 확인",
+  "Deletion is currently blocked": "현재 삭제할 수 없는 이유",
+  "A job is using this dataset. Wait for it to finish, then recheck.": "삭제 대상 데이터셋을 사용하는 작업이 실행 중입니다. 작업 종료 후 삭제 상태를 다시 확인하세요.",
+  "An active job has no recorded dataset scope. Wait for it to finish, then recheck.": "실행 중인 작업의 데이터셋 사용 범위를 확인할 수 없습니다. 작업 종료 후 삭제 상태를 다시 확인하세요.",
+  "A trained model references this dataset. Remove the model reference first.": "학습 모델이 이 데이터셋을 참조합니다. 모델 참조를 먼저 정리하세요.",
+  "This is a managed source version. Delete it through its managed source.": "SQL 관리 데이터셋의 내부 버전입니다. 해당 관리 데이터셋에서 삭제하세요.",
+  "Retained asset history still references this dataset.": "보관 중인 자산 이력에서 이 데이터셋을 참조합니다.",
+  "You do not have edit permission for a referencing dashboard.": "참조 중인 대시보드의 편집 권한이 없습니다."
 }

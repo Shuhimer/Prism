@@ -95,12 +95,12 @@ def contains(value,identifier):
     if isinstance(value,list):return any(contains(v,identifier) for v in value)
     return False
 
-def references(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inputs=False):
+def reference_reason(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inputs=False):
     """Conservative: retained histories/trashed boards and model/source state also protect data."""
     tables={r['tablename'] for r in conn.execute('SELECT tablename FROM pg_tables WHERE schemaname=current_schema()').fetchall()} if enabled() else {r['name'] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
     dataset_table='prism_datasets' if enabled() else 'datasets'
     conditions='workspace=? AND id<>?' if enabled() else 'id<>?';args=(identity().workspace,identifier) if enabled() else (identifier,)
-    if not ignore_inputs and any(identifier in source_ids(r['definition']) for r in execute(conn,f'SELECT definition FROM {dataset_table} WHERE '+conditions,args).fetchall()):return True
+    if not ignore_inputs and any(identifier in source_ids(r['definition']) for r in execute(conn,f'SELECT definition FROM {dataset_table} WHERE '+conditions,args).fetchall()):return 'dataset_reference'
     for table,column in [('prism_dashboards' if enabled() else 'prism_local_dashboards','widgets'),('prism_managed_sources','state'),('prism_models' if enabled() else 'models','artifact')]:
         if table in tables and not (ignore_visual and table in {'prism_dashboards','prism_local_dashboards'}):
             for r in execute(conn,f'SELECT {column} FROM {table}'+('' if table=='models' else ' WHERE workspace=?'),() if table=='models' else (identity().workspace,)).fetchall():
@@ -108,15 +108,32 @@ def references(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inp
                 if table=='prism_managed_sources':
                     if value['id']==ignore_source:continue
                     value={k:value.get(k) for k in ['current_version_id','versions']}
-                if contains(value,identifier):return True
+                if contains(value,identifier):return 'managed_version' if table=='prism_managed_sources' else 'model_reference' if table in {'models','prism_models'} else 'dashboard_reference'
     histories=execute(conn,"SELECT kind,content FROM prism_asset_versions WHERE workspace=? AND NOT(kind='dataset' AND asset_id=?) AND asset_id<>?"+(" AND kind<>'dashboard'" if ignore_visual else ""),(identity().workspace,identifier,ignore_source or '')).fetchall()
     for row in histories:
         content=json.loads(row['content']) if isinstance(row['content'],str) else row['content']
         if row['kind']=='dataset':
-            if not ignore_inputs and identifier in source_ids(content.get('definition',{})):return True
-        elif contains(content,identifier):return True
-    if enabled():return execute(conn,"SELECT 1 FROM prism_jobs WHERE workspace=? AND status IN ('queued','running') LIMIT 1",(identity().workspace,)).fetchone() is not None
-    return execute(conn,"SELECT 1 FROM jobs WHERE status IN ('queued','running') LIMIT 1").fetchone() is not None
+            if not ignore_inputs and identifier in source_ids(content.get('definition',{})):return 'dataset_history'
+        elif contains(content,identifier):return 'retained_history'
+    if enabled():
+        active=execute(conn,"SELECT kind,payload FROM prism_jobs WHERE workspace=? AND status IN ('queued','running')",(identity().workspace,)).fetchall()
+    else:
+        active=execute(conn,"SELECT j.kind,p.pins AS payload FROM jobs j LEFT JOIN job_dataset_pins p ON p.job_id=j.id WHERE j.status IN ('queued','running')").fetchall()
+    for job in active:
+        payload=job['payload']
+        if isinstance(payload,str):payload=json.loads(payload)
+        if contains(payload,identifier):return 'active_job'
+        # Only skip jobs with explicit dataset scope. Legacy/unscoped work stays protected.
+        scoped_kinds={'analysis','pivot','prepare','prepare_preview','join','predict','agent_prompts'}
+        def scoped(value):
+            if not isinstance(value,dict):return False
+            return any((key in {'identifier','dataset_id','datasetId','left_id','right_id'} and isinstance(item,str) and bool(item)) or scoped(item) or (isinstance(item,list) and any(scoped(v) for v in item)) for key,item in value.items())
+        if job['kind'] not in scoped_kinds or not scoped(payload):return 'unscoped_active_job'
+    return None
+
+
+def references(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inputs=False):
+    return reference_reason(conn,identifier,ignore_source,ignore_visual,ignore_inputs) is not None
 
 class Policy(BaseModel):
     model_config=ConfigDict(extra='forbid')
