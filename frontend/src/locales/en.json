@@ -1314,7 +1314,7 @@
   "일대일": "by one.",
   "일반 대화": "General conversation",
   "일반 데이터셋이 없습니다. SQL 갱신 데이터셋은 갱신 설정에서 관리하세요.": "There is no general dataset.Manage SQL Update dataset in the update settings.",
-  "일부 결과 표시": "Some results indicate.",
+  "일부 결과 표시": "Partial results",
   "일부 수신 거절": "Some rejected.",
   "일시 중지": "Stop time.",
   "일원 ANOVA": "One-way ANOVA",
@@ -2230,5 +2230,8 @@
   "전체 맞춤": "Fit all",
   "자동 배치": "Auto-arrange",
   "GUI 전처리 설정": "GUI preparation settings",
-  "선택 삭제": "Delete selected node"
+  "선택 삭제": "Delete selected node",
+  "위젯 제목 표시": "Show widget title",
+  "적용된 필터": "Active filters",
+  "분석 참고": "Analysis notes"
 }

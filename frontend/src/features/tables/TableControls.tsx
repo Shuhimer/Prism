@@ -13,8 +13,8 @@ function TableViewDialog({ close, children, focusValue }: { close: () => void; c
     {children}
   </section></div>, document.body);
 }
-export function TableControls({ columns, value, onChange, translateHeaders, remote, errorMessage, filterRequest }: {
-  filterRequest?: { column: string; nonce: number } | null;
+export function TableControls({ compact=false, columns, value, onChange, translateHeaders, remote, errorMessage, filterRequest }: {
+  compact?: boolean; filterRequest?: { column: string; nonce: number } | null;
   columns: string[]; value: TableView; onChange: (view: TableView) => void; translateHeaders: boolean; remote: boolean; errorMessage?: string;
 }) {
   const resetButton = useRef<HTMLButtonElement>(null);
@@ -25,7 +25,7 @@ export function TableControls({ columns, value, onChange, translateHeaders, remo
   const options = columns.map(name => ({ value: name, label: translateHeaders ? t(name) : name }));
   const active = value.table_filters.length > 0 || !!value.sort;
   return <div className="table-controls" data-export-ignore="true">
-    <button type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{value.sort && <> · {translateHeaders ? t(value.sort.column) : value.sort.column} {value.sort.direction === 'asc' ? '↑' : '↓'}</>}</span>}</button>
+    {(!compact || active) && <button type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{value.sort && <> · {translateHeaders ? t(value.sort.column) : value.sort.column} {value.sort.direction === 'asc' ? '↑' : '↓'}</>}</span>}</button>}
     {open && <TableViewDialog focusValue={!!column} close={() => setOpen(false)}>
     <div className="table-controls-body">{errorMessage && <p className="context-status error" role="alert">{errorMessage}</p>}<p className="small-note">{remote ? t("Applies to all matching dataset rows on the server.") : t("Applies to the complete result shown by this table.")}</p>
       <form className="table-filter-form" onSubmit={event => { event.preventDefault(); if (!columns.includes(column)) return; onChange({ ...value, table_filters: [...value.table_filters, { column, operator, value: text }] }); setText(''); }}>

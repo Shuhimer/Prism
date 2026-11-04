@@ -44,9 +44,11 @@ def sanitized(board):
         if original.get('placed') is False:
             continue
         # Only fields required for rendering; never copy arbitrary widget JSON.
-        widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide', 'layout') if key in original}
+        widget = {key: copy.deepcopy(original[key]) for key in ('id', 'kind', 'view', 'wide', 'layout', 'showTitle') if key in original}
         if original.get('kind') in {'text', 'markdown', 'image', 'background'}:
             widget['content'] = original['content']
+            title = original.get('config', {}).get('title') if isinstance(original.get('config'), dict) else None
+            if original.get('showTitle') is True and isinstance(title, str): widget['config'] = {'title': title}
             widgets.append(widget)
             continue
         if original.get('kind') == 'agent':

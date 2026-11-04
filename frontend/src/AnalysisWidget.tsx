@@ -1,8 +1,6 @@
 import { ResponseSurface } from './features/analytics/ResponseSurface';
-import { useLocale, translateMessage, t, tx } from './i18n';
-import { formatDate } from './preferences';
+import { useLocale, translateMessage, t } from './i18n';
 import { useEffect, useMemo, useState } from 'react';
-import { ResultBasisView } from './ResultBasis';
 import { api, number } from './api';
 import { ChartView } from './features/charts/ChartView';
 import { chartOption } from './features/charts/localizedChartOptions';
@@ -24,13 +22,11 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
   if (!result) return <Loading text={t("저장된 분석 결과를 불러옵니다…")} />;
   const table = result.tables[widget.sharedBoardId ? 0 : widget.tableIndex || 0];
   return <div style={{ padding: 18 }}>
-    <ResultBasisView basis={result.basis}/>
-    <p className="small-note">{tx("분석 스냅샷 · {0} · {1}행 사용",[formatDate(run!.created_at),number(result.used_rows)])}</p>
-    {widget.view === 'plot' && result.plot?.surface ? <ResponseSurface key={widget.runId} data={result.plot.surface}/> : widget.view === 'plot' && option ? <ChartView option={option} /> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} /> : <>
+    {widget.view === 'plot' && result.plot?.surface ? <ResponseSurface key={widget.runId} data={result.plot.surface}/> : widget.view === 'plot' && option ? <ChartView compact option={option} /> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} /> : <>
       <div className="analysis-metrics">{result.metrics.map(m => <div key={m.label}><span>{m.label}</span><strong>{number(m.value)}</strong></div>)}</div>
 
       {!result.metrics.length && result.tables[0] && <Table columns={result.tables[0].columns} rows={result.tables[0].rows} />}
     </>}
-    {result.notes.map(note => <p key={note} className="small-note">{translateMessage(note)}</p>)}
+    {result.notes.length > 0 && <details className="analysis-notes"><summary>{t("분석 참고")}</summary>{result.notes.map(note => <p key={note} className="small-note">{translateMessage(note)}</p>)}</details>}
   </div>;
 }

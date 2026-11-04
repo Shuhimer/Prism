@@ -11,6 +11,7 @@ import { axisWindow, itemPosition } from './virtualGrid';
 
 export type TableViewport = { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number };
 export type TableProps = {
+  compact?: boolean;
   errorMessage?: string;
   view?: TableView;
   onViewChange?: (view: TableView) => void;
@@ -33,7 +34,7 @@ export type TableProps = {
 const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ compact=false, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
   function columnActions(column:string, doc:Document):ContextAction[] { return [
     {label:t('Ascending'),run:()=>changeView({...view,sort:{column,direction:'asc'}})},
@@ -108,8 +109,8 @@ export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: 
   const visibleRows = Array.from({ length: Math.max(0, rowEnd - rowStart) }, (_, i) => rowStart + i);
   const visibleColumns = Array.from({ length: Math.max(0, columnEnd - columnStart) }, (_, i) => columnStart + i);
   return <div className="virtual-table-container">
-    <TableControls filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
-    {totalRows > 0 && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
+    <TableControls compact={compact} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
+    {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
       <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
       <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
     </form>}

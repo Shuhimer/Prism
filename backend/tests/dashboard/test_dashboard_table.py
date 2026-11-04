@@ -14,9 +14,12 @@ def test_table_widget_save_requires_existing_scoped_columns(monkeypatch):
     monkeypatch.setattr(service.storage, 'get', lambda identifier: {'columns':[{'name':'category'},{'name':'value'}]})
     captured=[]
     monkeypatch.setattr(service.cluster_jobs, 'save_dashboard', lambda *args: captured.append(args) or {'id':args[0]})
-    widget={'id':'table-1','kind':'table','datasetId':'source','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':False}
+    widget={'id':'table-1','kind':'table','datasetId':'source','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':False,'showTitle':True}
     assert service.put_dashboard('board-1', BoardBody(name='Board',widgets=[widget]))['id']=='board-1'
     assert captured[0][2][0]['placed'] is False
+    assert captured[0][2][0]['showTitle'] is True
+    with pytest.raises(HTTPException):
+        service.put_dashboard('board-1', BoardBody(name='Board',widgets=[{**widget,'showTitle':'false'}]))
     for columns in ([], ['secret'], ['category','category'], list(map(str, range(13)))):
         with pytest.raises(HTTPException) as error:
             service.put_dashboard('board-1', BoardBody(name='Board',widgets=[{**widget,'tableColumns':columns}]))
@@ -29,12 +32,13 @@ def test_shared_table_exposes_only_persisted_columns_and_visible_widgets(monkeyp
     from app import storage
     monkeypatch.setattr(storage, 'get', lambda _: {'columns': []})
     widgets=[
-        {'id':'table-1','kind':'table','datasetId':'real-dataset','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':True},
+        {'id':'table-1','kind':'table','datasetId':'real-dataset','config':{'title':'Facts'},'tableColumns':['category','value'],'placed':True,'showTitle':True},
         {'id':'hidden','kind':'table','datasetId':'real-dataset','config':{'title':'Hidden'},'tableColumns':['secret'],'placed':False},
     ]
     board={'id':'board-1','grant_id':'grant-1','name':'Board','revision':2,'workspace':'owner-space','owner_subject':'owner','widgets':widgets}
     visible=shared_boards.sanitized(board)
     assert len(visible['widgets'])==1
+    assert visible['widgets'][0]['showTitle'] is True
     assert visible['widgets'][0]['tableColumns']==['category','value']
     assert 'real-dataset' not in json.dumps(visible)
     assert shared_boards.selectable_columns(widgets,'real-dataset')=={'category':{'in'},'value':{'in'}}

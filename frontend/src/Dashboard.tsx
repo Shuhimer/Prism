@@ -1,3 +1,4 @@
+import { WidgetHeading } from './features/dashboards/WidgetHeading';
 import {DashboardToolbar} from './features/dashboards/DashboardToolbar';
 import type {ReactNode} from 'react';
 import {brushMode,brushSelection,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
@@ -14,11 +15,10 @@ import { CanvasBoard } from './CanvasBoard';
 import { Builder } from './Builder';
 import { TableDialog, TableWidget } from './features/tables/DashboardTable';
 import { ObjectShelf } from './ObjectShelf';
-import { api, number, post } from './api';
+import { api, post } from './api';
 import { ChartView,exportImage,type ChartInstance } from './features/charts/ChartView';
 import { chartOption } from './features/charts/localizedChartOptions';
 import { AgentDialog, AgentWidget } from './features/ai/AgentWidget';
-import { ResultBasisView } from './ResultBasis';
 import { AnalysisWidget } from './AnalysisWidget';
 import { Empty, Loading } from './components';
 import { initialChart, uuid } from './types';
@@ -34,6 +34,7 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
   const dataVersion = useDatasetVersion(widget.datasetId);
   const [data, setData] = useState<ChartResult | null>(null);
   const [error, setError] = useState('');
+  const [selectorOpen, setSelectorOpen] = useState(false);
   const [rangeSelection, setRangeSelection] = useState(false);
   const [brushNotice,setBrushNotice]=useState(false);
   const [retry, setRetry] = useState(0);
@@ -58,20 +59,17 @@ function WidgetCard({ widget, onEdit, onRemove, linking, filters, selected, onSe
     setBrushNotice(!!area&&!choice);
     if(!area||choice)onSelect(choice,false);
   }
-  return <section className={`panel dashboard-widget ${widget.wide ? 'wide' : ''} ${selected ? 'has-selection' : ''}`} data-widget-id={widget.id}>
-    {widget.kind!=='analysis' && data && <ResultBasisView basis={data.basis}/>}
-    <div className="widget-heading"><div><span className="tiny-label">{widget.kind === 'analysis' ? t("분석 결과") : t("차트")}</span><h3>{widget.config.title}</h3></div><div className="widget-tools" data-export-ignore="true"><button className="icon-button" aria-label={tr`${widget.config.title} AI에게 질문`} title={widget.sharedBoardId ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t("이 차트에 질문")} disabled={!!widget.sharedBoardId} onClick={onAgent}>✦</button>
+  return <section className={`panel dashboard-widget ${widget.wide ? 'wide' : ''} ${selected ? 'has-selection' : ''}`} data-widget-id={widget.id} aria-label={widget.config.title}>
+    <WidgetHeading widget={widget}><button className="icon-button" aria-label={tr`${widget.config.title} AI에게 질문`} title={widget.sharedBoardId ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t("이 차트에 질문")} disabled={!!widget.sharedBoardId} onClick={onAgent}>✦</button>
       {linking && mode && <button className={`icon-button ${rangeSelection ? 'range-active' : ''}`} onClick={() => setRangeSelection(!rangeSelection)} aria-pressed={rangeSelection} aria-label={t("Select chart range")} title={mode==='rect'?t("사각형을 드래그해 범위를 선택하세요"):t("Drag across the category or time axis to select a range.")}><Scan size={15} /></button>}
       {editable && <>{widget.kind !== 'analysis' && <button className="icon-button" onClick={onEdit} aria-label={t("차트 편집")}><Pencil size={14} /></button>}<button className="icon-button danger" onClick={onRemove} aria-label={t("차트 삭제")}><Trash2 size={14} /></button></>}
-    </div></div>
-    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} /> : error ? <div className="inline-error" role="alert"><p>{error}</p><button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button>{editable && <button className="text-button" onClick={onEdit}>{t("차트 다시 설정")}<ArrowUpRight size={13} /></button>}</div> : data?.empty ? <div className="linked-empty" role="status"><Filter size={24} /><h3>{t("조건에 맞는 데이터가 없습니다")}</h3><p>{t("상단의 선택 조건을 해제하거나 다른 항목을 선택해 주세요.")}</p></div> : option ? <ChartView onReady={onChart} onParallelRange={linking&&widget.config.kind==='parallel'?(index,range)=>{const dimension=data?.dimensions?.[index];if(!dimension)return;const conditions=(selected?.conditions||[]).filter(c=>c.column!==dimension.name);if(range&&range.length===2&&range.every(Number.isFinite))conditions.push({column:dimension.name,operator:'range',lower:Math.min(...range),upper:Math.max(...range)});onSelect(conditions.length?{label:selectionLabel(conditions,widget.config,data!),conditions}:null,false);}:undefined} option={option} axisSelections={widget.config.kind==='radar'?selections:undefined} onSelect={linking ? choice => onSelect(choice) : undefined} onBrushSelect={linking && mode ? selectBrush : undefined} brushType={mode||undefined} rangeSelection={rangeSelection} selection={selected} /> : <Loading />}
+      {canSelect && <button className="icon-button" aria-label={t("항목 선택")} title={t("항목 선택")} aria-expanded={selectorOpen} onClick={()=>setSelectorOpen(value=>!value)}><MousePointer2 size={14}/></button>}
+    </WidgetHeading>
+    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} /> : error ? <div className="inline-error" role="alert"><p>{error}</p><button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button>{editable && <button className="text-button" onClick={onEdit}>{t("차트 다시 설정")}<ArrowUpRight size={13} /></button>}</div> : data?.empty ? <div className="linked-empty" role="status"><Filter size={24} /><h3>{t("조건에 맞는 데이터가 없습니다")}</h3><p>{t("상단의 선택 조건을 해제하거나 다른 항목을 선택해 주세요.")}</p></div> : option ? <ChartView compact onReady={onChart} onParallelRange={linking&&widget.config.kind==='parallel'?(index,range)=>{const dimension=data?.dimensions?.[index];if(!dimension)return;const conditions=(selected?.conditions||[]).filter(c=>c.column!==dimension.name);if(range&&range.length===2&&range.every(Number.isFinite))conditions.push({column:dimension.name,operator:'range',lower:Math.min(...range),upper:Math.max(...range)});onSelect(conditions.length?{label:selectionLabel(conditions,widget.config,data!),conditions}:null,false);}:undefined} option={option} axisSelections={widget.config.kind==='radar'?selections:undefined} onSelect={linking ? choice => onSelect(choice) : undefined} onBrushSelect={linking && mode ? selectBrush : undefined} brushType={mode||undefined} rangeSelection={rangeSelection} selection={selected} /> : <Loading />}
     {linking && brushNotice && <p role="status" className="small-note">{t('Choose a smaller range or a single item. Empty ranges, over 200 categories and disjoint time buckets cannot be combined into one filter.')}</p>}
     {linking && selected && !canSelect && <button className="text-button" onClick={()=>onSelect(null)}>{t('Clear chart selection')}</button>}
-    {linking && widget.kind!=='analysis' && data && !mode && !selections.some(s=>s.conditions.length) && widget.config.kind!=='sunburst' && <p className="small-note">{t('This aggregate has no source-row selection. Use a linked chart or table to filter the data.')}</p>}
-    {linking && widget.config.kind==='parallel' && <p className="small-note">{t('Drag along an axis to filter its range. Multiple axes are combined with AND.')}</p>}
-    {linking && widget.config.kind==='radar' && <p className="small-note">{t('Click an axis label or choose an item below to filter linked widgets.')}</p>}
-    {canSelect && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? t("축 항목 선택") : t("항목 선택")}</span><select aria-label={tr`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(event.target.value === '' ? null : selections[+event.target.value], false)}><option value="">{t("선택 없음 · 전체 항목")}</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={tr`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
-    <div className="chart-caption"><span>{data ? tr`${number(data.source_rows)} / ${number(data.total_rows ?? data.source_rows)}행 · ${data.note}` : widget.kind === 'analysis' ? t("저장된 실행 결과 · 연동 필터와 독립적") : t("차트 계산 중…")}{data?.truncated ? t(" · 일부 결과 표시") : ''}</span>{selected ? <span className="badge selection-badge">{t("선택 시작 차트")}</span> : filters.length > 0 ? <span className="badge">{t("연동 필터 적용")}</span> : null}</div>
+    {canSelect && selectorOpen && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? t("축 항목 선택") : t("항목 선택")}</span><select aria-label={tr`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(event.target.value === '' ? null : selections[+event.target.value], false)}><option value="">{t("선택 없음 · 전체 항목")}</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={tr`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
+    {(data?.truncated || data?.basis?.sampled || selected || filters.length > 0 || widget.kind==='analysis') && <div className="widget-status" role="status">{data?.basis?.sampled && <span>{t("Sampled result")}</span>}{data?.truncated && <span>{t("일부 결과 표시")}</span>}{widget.kind==='analysis' && <span title={t("저장된 실행 결과 · 연동 필터와 독립적")}>{t("Snapshot")}</span>}{selected ? <span>{t("선택 시작 차트")}</span> : filters.length > 0 ? <span>{t("연동 필터 적용")}</span> : null}</div>}
   </section>;
 }
 
@@ -114,7 +112,7 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   }, [presenting]);
   useEffect(() => {
     if (!presenting) return;
-    const exit = (event: KeyboardEvent) => { if (event.key === 'Escape') onPresentingChange(false); };
+    const exit = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role=dialog][aria-modal=true]')) onPresentingChange(false); };
     window.addEventListener('keydown', exit);
     return () => window.removeEventListener('keydown', exit);
   }, [presenting, onPresentingChange]);
@@ -177,7 +175,7 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
       moreActions={[{label:t("새 대시보드"),run:create},{label:t("Schedule this dashboard"),disabled:!editable||!onSchedule,run:()=>onSchedule?.()},...(onDelete?[{label:t('Delete dashboard'),danger:true,separator:true,disabled:!!board.shared||!!(board.role&&board.role!=='owner'),run:onDelete}]:[])]}/>}
     {!presenting && shelfOpen && <div id="dashboard-object-shelf"><ObjectShelf destination={destination} widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} /></div>}
     <div id="dashboard-export" className="dashboard-export"><div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p></div>
-      {active.length > 0 && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label={t("대시보드 연동 필터")}><div className="link-description"><Link2 size={16} /><span>{linking ? t("항목을 클릭하면 같은 데이터셋의 차트와 테이블이 함께 바뀝니다.") : t("차트 연동이 꺼져 있습니다.")}</span>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />{t("전체 초기화")}</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : linking && <p className="link-hint">{t("Click again to clear · Filters combine with AND · Use")}<Scan size={12} /> {t("Range selection")}</p>}</section>}
+      {active.length > 0 && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label={t("대시보드 연동 필터")}><div className="link-description"><Link2 size={16} /><span>{linking ? t("적용된 필터") : t("차트 연동이 꺼져 있습니다.")}</span>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />{t("전체 초기화")}</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : linking && <p className="link-hint">{t("Click again to clear · Filters combine with AND · Use")}<Scan size={12} /> {t("Range selection")}</p>}</section>}
       {placed.length === 0 && <p className="canvas-empty-hint">{presenting ? t("배치된 위젯가 없습니다. 대시보드로 돌아가 위젯를 배치해 주세요.") : t("미배치 위젯를 캔버스로 끌거나 배치 버튼을 눌러 시작하세요.")}</p>}
       <CanvasBoard widgetActions={widget=>[
         ...(active.some(item=>item.widgetId===widget.id)?[{label:t('Clear chart selection'),run:()=>select(widget,null,false)}]:[]),

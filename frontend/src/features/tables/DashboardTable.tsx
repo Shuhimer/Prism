@@ -1,13 +1,13 @@
+import { WidgetHeading } from '../dashboards/WidgetHeading';
 import { deferredRequest } from '../../lib/async/deferredRequest';
 import { emptyTableView, type TableView } from './tableView';
-import { ResultBasisView } from '../../ResultBasis';
 import type { ResultBasis } from '../../types';
-import { t, tr, tx } from '../../i18n';
+import { t, tr } from '../../i18n';
 import { useDatasetVersion } from '../../DatasetVersions';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useDialogFocus } from '../../useDialogFocus';
-import { Filter, Pencil, Trash2, X } from 'lucide-react';
-import { api, number, post } from '../../api';
+import { ListOrdered, Pencil, Trash2, X } from 'lucide-react';
+import { api, post } from '../../api';
 import { FeatureSelector } from '../../FeatureSelector';
 import { VirtualTable, type TableViewport } from './VirtualTable';
 import { cellSelection } from './tableSelection';
@@ -20,6 +20,7 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
   widget: Widget; filters: CrossFilter[]; selected: ChartSelection | null; linking: boolean; editable: boolean;
   onSelect: (selection: ChartSelection | null) => void; onEdit: () => void; onRemove: () => void;
 }) {
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const [view, setView] = useState<TableView>(emptyTableView);
   const dataVersion = useDatasetVersion(widget.datasetId);
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
@@ -52,11 +53,11 @@ export function TableWidget({ widget, filters, selected, linking, editable, onSe
     if (!linking) return;
     onSelect(cellSelection(column, value, selected, event.ctrlKey || event.metaKey));
   }
-  return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id}>
-    <div className="widget-heading"><div><span className="tiny-label">{tx("데이터 표 · {0}행",[number(page?.total)])}</span><h3>{widget.config.title}</h3></div><div className="widget-tools" data-export-ignore="true">{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</div></div>
-    {page&&<ResultBasisView basis={page.basis}/>}
-    <VirtualTable errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
-    <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(n => n + 1)}>{t("다시 시도")}</button></> : <><Filter size={12} /> {linking ? t("셀 클릭으로 다른 차트 필터 · Ctrl/⌘ 클릭으로 값 여러 개 선택") : t("위젯 연동을 켜면 셀을 선택할 수 있습니다.")}{filters.length > 0 ? t(" · 연동 필터 적용") : ''}</>}</div>
+  return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id} aria-label={widget.config.title}>
+    <WidgetHeading widget={widget}><button className="icon-button" aria-label={t("행 이동")} title={t("행 이동")} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}><ListOrdered size={14}/></button>{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</WidgetHeading>
+    <VirtualTable compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
+    {error && <div className="widget-status" role="alert">{error}<button className="text-button" onClick={() => setRetry(n=>n+1)}>{t("다시 시도")}</button></div>}
+    {(selected || filters.length>0) && <div className="widget-status" role="status">{t("연동 필터 적용")}</div>}
   </section>;
 }
 

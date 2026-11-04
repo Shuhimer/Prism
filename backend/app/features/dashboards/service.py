@@ -22,6 +22,7 @@ def put_dashboard(identifier: str, body: BoardBody):
         raise HTTPException(413, '대시보드 저장 크기 4 MiB를 초과했습니다.')
     for widget in body.widgets:
         if 'placed' in widget and type(widget['placed']) is not bool: raise HTTPException(422, '객체 배치 상태를 확인해 주세요.')
+        if 'showTitle' in widget and type(widget['showTitle']) is not bool: raise HTTPException(422, 'Widget title visibility must be boolean.')
         validate_canvas_layout(widget)
         if validate_canvas_widget(widget): continue
         if not isinstance(widget.get('datasetId'),str) or not isinstance(widget.get('id'),str): raise HTTPException(422,'차트의 데이터셋과 ID를 확인해 주세요.')
