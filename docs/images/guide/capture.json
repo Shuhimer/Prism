@@ -1,5 +1,5 @@
 {
-  "source_commit": "c7de9e0699f2d3de3921da843dda17be5a1ef685",
+  "source_commit": "b203df520bbc3ffbdcfde0fd5979090b599a4421",
   "locale": "ko",
   "theme": "light; report dark",
   "viewport": [
@@ -9,5 +9,108 @@
   "data": "synthetic 1440 rows; actual local API",
   "annotations": "numbered DOM overlays for documentation only",
   "page_errors": [],
-  "working_tree_note": "Captured with uncommitted compact chart builder and analysis UI changes based on c7de9e0."
+  "runtime_source_sha256": "7bb32f01bc6a53fb834b5b14dba7fc4df1bd186d5ed84f01213625c2f927fb57",
+  "source_note": "Captured from working tree changes on base commit b203df5; runtime hash identifies the actual source.",
+  "refreshed_images": [
+    {
+      "path": "docs/images/guide/01-workspace.png",
+      "sha256": "0c38dd85d87f3344fbb22e005be9297a422fc25a6ae51f4c734334152039e112"
+    },
+    {
+      "path": "docs/images/guide/02-data.png",
+      "sha256": "1c37ecc4c463fdc2a97eb682a158a36e27eb396880ec66b0dd0003e21a022955"
+    },
+    {
+      "path": "docs/images/guide/03-filter.png",
+      "sha256": "dbc39d2ea45969205784066a86765e8011378771231c71517c947281aa29a07d"
+    },
+    {
+      "path": "docs/images/guide/04-chart.png",
+      "sha256": "07e2fe1040964cb3695d063c04080c94cbee2fee59719877e04f164490513d27"
+    },
+    {
+      "path": "docs/images/guide/05-analysis.png",
+      "sha256": "25e757066f7cd4109c117d1439c54e25b946a549f5d82fb659eab846366618a9"
+    },
+    {
+      "path": "docs/images/guide/06-graph.png",
+      "sha256": "38a426f828ee74ac4ccb5965fce7ed2f741a7836c7f6f3037cc535e6fe119be1"
+    },
+    {
+      "path": "docs/images/guide/06-settings.png",
+      "sha256": "0891bb11c9674a5e03ce4cf299eae358b6ca0cba4044aebb5cc8969ba6a86f45"
+    },
+    {
+      "path": "docs/images/guide/07-widget-editor.png",
+      "sha256": "d8562091b9fa511053af6af0d72916794089de7c53f90ff4c3234a3c8da3b4e6"
+    },
+    {
+      "path": "docs/images/guide/08-report-dark.png",
+      "sha256": "5a08361fe70710b484463a71aa72e81bccabf39553c3b0290d16e5b524e54569"
+    },
+    {
+      "path": "docs/images/guide/08-report.png",
+      "sha256": "9a1c4341b1a70c67e639fd184f4e48047de9902ceafd2d2cbe6c3376c5578f8d"
+    },
+    {
+      "path": "docs/images/guide/09-schedule.png",
+      "sha256": "d1ccaa5691f2ea0cb73ab7cf27623759b7b80e9f6301b39e95da140fdcf08390"
+    },
+    {
+      "path": "docs/images/guide/10-profile.png",
+      "sha256": "148c7b4002a0d6a75ee0ddd73b6c3f24981f4fdf58fde0f82e03c6afa5950edb"
+    },
+    {
+      "path": "docs/images/guide/11-agent.png",
+      "sha256": "4108e256b21d8ddd2e9b71e7578dc193be384a650fac2218755a5362f5636c03"
+    },
+    {
+      "path": "docs/images/guide/12-linked-filter.png",
+      "sha256": "1041cb43ebb4cdda2b27f833345e8f64c1ed6814fc042feae40d657fb0c78fb4"
+    },
+    {
+      "path": "docs/images/guide/13-ai-model-settings-dark.png",
+      "sha256": "4355101e023ca7208566eede78c416ebbf59f1f0ff4e3e6311dd704943886a1d"
+    },
+    {
+      "path": "docs/images/guide/13-ai-model-settings.png",
+      "sha256": "0206b49327318a046019247a3c74ba56cf2a125976437ee28142e0cebf9d2a60"
+    },
+    {
+      "path": "docs/images/guide/14-ai-model-settings-mobile.png",
+      "sha256": "c2859927dea1098071510268809a916f67631ed7cb038792242593e4e8c8a3b8"
+    },
+    {
+      "path": "docs/images/guide/15-analysis-input-check.png",
+      "sha256": "e6bb086995219861bca69f51dcb84f596b0385ef7097547ae74e15f984504dae"
+    },
+    {
+      "path": "docs/images/guide/16-dataset-delete.png",
+      "sha256": "24c790d9ce049f16df14d5dfe22ed3422caedf300eec512f5249851f3ae5286c"
+    },
+    {
+      "path": "docs/images/guide/17-column-search.png",
+      "sha256": "920a75d3f3e7adbff52a3b2c9f3987dfd0ce0a239f75b03505d8921bc14a6748"
+    },
+    {
+      "path": "docs/images/guide/27-model-reasoning-effort.png",
+      "sha256": "190bb21ccb836ae0202a02754072ed6f9bcd11c2b564ce2a521687a09a63bac1"
+    },
+    {
+      "path": "docs/images/guide/29-builder-compact-dark.png",
+      "sha256": "c8a64b29239dc5b3c7dd364b1c4930836ceec83ba60c9748529d454e0300154e"
+    },
+    {
+      "path": "docs/images/guide/29-builder-compact.png",
+      "sha256": "5e761ebcf1b938c20515209fdc42830feeb621ae8b79d3d73e1c60725f2c9f8d"
+    },
+    {
+      "path": "docs/images/guide/30-analysis-compact-dark.png",
+      "sha256": "919212a8f6d6f74f599cac2da0ce778317c4871637d7f507de52ae628ed77518"
+    },
+    {
+      "path": "docs/images/guide/30-analysis-compact.png",
+      "sha256": "5ca251d6b57525be20e1d4a89818e4120183607713460baf42abe200489b394b"
+    }
+  ]
 }

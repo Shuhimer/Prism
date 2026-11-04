@@ -39,6 +39,10 @@ with sync_playwright() as pw:
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
                 expect(page.locator('.react-flow__node')).to_have_count(3)
                 for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()
+            if name=='mining':
+                checkbox=page.get_by_role('checkbox',name=L('모델 보관 · 전체 행 결과 데이터셋 만들기'),exact=True)
+                box=checkbox.bounding_box();assert 16<=box['width']<=20 and 16<=box['height']<=20,(width,box)
+                assert checkbox.locator('xpath=..').evaluate('(n)=>parseFloat(getComputedStyle(n).fontSize)>=12')
             if width==1440 and name in ['builder','statistics','mining']:
                 panel=page.locator('.config-panel:visible')
                 before=page.locator('.sidebar').bounding_box()
@@ -102,6 +106,7 @@ with sync_playwright() as pw:
             expect(page.get_by_role('button',name=L('설정 닫기'),exact=True)).to_be_in_viewport()
             if name==L('AI 모델 설정'):
                 expect(content.locator('.agent-models-form')).to_be_visible()
+                if width==1440:assert content.locator('.agent-models-form').bounding_box()['width']>=content.bounding_box()['width']*.85
                 content.get_by_label(L('이름'),exact=True).fill('Unsaved model draft')
                 content.evaluate('(n)=>n.scrollTop=n.scrollHeight')
                 expect(content.locator('.agent-models-form button[type=submit]')).to_be_in_viewport()

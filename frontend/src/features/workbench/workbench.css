@@ -20,3 +20,9 @@
 .builder-main .method-picker>summary,.analysis-main .method-picker>summary{padding:14px 18px}
 .builder-main .picker-selected strong,.analysis-main .picker-selected strong{font-size:14px}
 @media(max-width:700px){.workbench-page .page-intro h1{font-size:18px}.analysis-result-actions{padding:0 14px 14px}.toolbar-disclosure-body{width:280px}.workbench-page .workspace-context{font-size:11px}.workbench-page .page-help[open]>p{left:auto;right:0}}
+
+/* Native selection controls must not inherit text-field width or minimum height. */
+.field input:is([type=checkbox],[type=radio]){width:17px;height:17px;min-height:17px;max-width:17px;flex:0 0 17px;padding:0;margin:2px 0;accent-color:var(--accent);box-shadow:none}
+.field>span:has(>input:is([type=checkbox],[type=radio])){display:flex;align-items:flex-start;gap:9px;min-height:32px;font-size:12px;line-height:1.6;text-align:left}
+/* Decorative separators use the quieter token; input boundaries and focus keep their contrast. */
+.panel,.panel .section-heading,.panel .config-title,.panel .config-section,.panel .preview-heading,.panel .chart-caption,.agent-models-card,.agent-models-form{border-color:var(--divider)}

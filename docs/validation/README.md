@@ -131,3 +131,7 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 ### Preparation UX and AI inactivity
 
 `python tools/improvement_acceptance.py --preparation-ux-only` verifies explorer automatic/manual type previews and new-dataset saves, source preservation, 14-digit timestamps, GUI constants, step duplication/collapse, node-menu disclosure and responsive widths. It also runs the existing date-conversion workflow regression. `backend/tests/data/test_preparation.py` includes one-step inference over 305 columns; `backend/tests/ai/test_stream_idle.py` exercises real local SSE streams and Celery routing/limit configuration. Production model and distributed-worker deployment are outside these fixture tests.
+
+### Product Design 검토
+
+[2026-11-04 UI 디자인 검토](product-design-audit.md)는 네 작업의 실제 전후 캡처, Color Picker 기반 색상 쌍 검증, 체크박스 및 모델 설정 레이아웃 수정 범위를 기록한다.

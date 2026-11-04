@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-11-04T13:09:25.217195+00:00",
+  "scope": "Four-step visual audit; synthetic data; local Chromium. Before: b203df5. After: working tree changes in this commit. Accent selection pending; no accent replacement.",
+  "images": [
+    {
+      "path": "docs/images/design-audit/01-explore-after.png",
+      "sha256": "097be80b23537905bd044cfedf95374754b0ea805455ce04d0cd50e709092e76"
+    },
+    {
+      "path": "docs/images/design-audit/01-explore-before.png",
+      "sha256": "7202ff422e2c8379cdacd858943abc3488565be9c265aca68b5b72a47e89b336"
+    },
+    {
+      "path": "docs/images/design-audit/02-prepare-after.png",
+      "sha256": "d1c497245d625b3dfa8419365dd6446aa16d4da6ee5a1055d0b1c95e97ee6ff5"
+    },
+    {
+      "path": "docs/images/design-audit/02-prepare-before.png",
+      "sha256": "890552c038ae4bcbdbdda80018c2add2cba109b99c9b41ee00292b5ecc56e99c"
+    },
+    {
+      "path": "docs/images/design-audit/03-analysis-after.png",
+      "sha256": "3503cfc50262ef6af6fdbffc8d85722bfda34abfda16a6648748cbebfef5b596"
+    },
+    {
+      "path": "docs/images/design-audit/03-analysis-before.png",
+      "sha256": "bb6441eefcd810b6fe15e496569a0f7bb7a8cf0cf79b563d90f288b188fec4ac"
+    },
+    {
+      "path": "docs/images/design-audit/04-model-settings-after.png",
+      "sha256": "c3b488bbd45118813890892dc066a02d721039a3acb9f00e448dedeea5e080d0"
+    },
+    {
+      "path": "docs/images/design-audit/04-model-settings-before.png",
+      "sha256": "323d657fc969151ee8e2708e0d5470b6c0d4fdeed8b40b59d330319e808ca716"
+    }
+  ],
+  "runtime_source_sha256": "7bb32f01bc6a53fb834b5b14dba7fc4df1bd186d5ed84f01213625c2f927fb57",
+  "source_note": "Captured from working tree changes on base commit b203df5; runtime hash identifies the actual source."
+}
