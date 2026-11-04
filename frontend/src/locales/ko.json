@@ -2329,5 +2329,16 @@
   "Supported levels depend on the model and provider. Default omits reasoning_effort; none explicitly requests no reasoning. Higher effort may increase latency and token use. Model discovery does not verify supported levels.": "지원 단계는 모델과 제공업체마다 다릅니다. 기본값은 reasoning_effort를 보내지 않으며, none은 추론하지 않도록 명시적으로 요청합니다. 강도를 높이면 응답 시간과 토큰 사용량이 증가할 수 있습니다. 모델 목록 조회로 지원 단계를 확인할 수는 없습니다.",
   "Dashboard actions": "대시보드 더보기",
   "Analysis result actions": "분석 결과 더보기",
-  "Response settings": "응답 설정"
+  "Response settings": "응답 설정",
+  "Model-dependent. Higher effort may use more time and tokens.": "모델별 지원이 다릅니다. 높을수록 시간·토큰 사용이 늘 수 있습니다.",
+  "Default: 8192, including reasoning and tool arguments. Check provider limits.": "기본 8,192: 추론·도구 인자 포함. 제공업체 한도를 확인하세요.",
+  "Stops after 60 seconds without progress by default; resets while receiving a response.": "기본값은 응답 중단 60초입니다. 응답을 받으면 다시 계산합니다.",
+  "Image support is checked on save. Only verified models receive attachments.": "저장 시 이미지 지원을 확인합니다. 확인된 모델만 첨부 이미지를 받습니다.",
+  "Exclude this model from image requests.": "이미지 요청에는 이 모델을 사용하지 않습니다.",
+  "Model compatibility details": "모델 호환성 안내",
+  "Default omits reasoning_effort; none disables reasoning. Discovery does not verify effort levels. Discovery and validation use request timeouts.": "기본값은 reasoning_effort를 보내지 않으며 none은 추론을 끕니다. 모델 조회로 추론 강도 지원 여부는 확인되지 않습니다. 조회·검증에는 요청 시간 제한이 적용됩니다.",
+  "Drag to pan, scroll to zoom. Connect nodes to change inputs or branch; cycles are blocked.": "드래그로 이동, 휠로 확대합니다. 연결점으로 입력 변경·분기할 수 있으며 순환 연결은 차단됩니다.",
+  "Scroll to explore. Only visible rows and columns are fetched.": "스크롤로 탐색합니다. 보이는 영역의 행·열만 조회합니다.",
+  "Standardizes features and excludes missing rows. Row counts and parameters appear in results.": "변수 표준화·결측 행 제외. 사용 행 수와 매개변수는 결과에 표시합니다.",
+  "Saves row IDs with the snapshot. DBSCAN storage requires at most 10,000 rows.": "스냅샷에 행 ID를 저장합니다. DBSCAN 저장 한도는 10,000행입니다."
 }

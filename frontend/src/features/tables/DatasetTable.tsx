@@ -42,6 +42,6 @@ export function DatasetTable({ dataset }: { dataset: Dataset }) {
   }, [dataset.id, dataVersion, columns, viewport, retry, view]);
   return <div className="dataset-viewport" aria-busy={loading}>
     <Table errorMessage={error} view={view} onViewChange={value => { setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
-    <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button></> : loading ? t("표시 영역을 불러오는 중…") : t("가로·세로 스크롤로 데이터를 탐색합니다. 화면 주변의 행과 열만 조회합니다.")}</div>
+    <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button></> : loading ? t("표시 영역을 불러오는 중…") : t("Scroll to explore. Only visible rows and columns are fetched.")}</div>
   </div>;
 }

@@ -15,6 +15,12 @@ with sync_playwright() as pw:
         if not page.locator('.sidebar').is_visible():page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
         if key in ['Descriptive statistics & distributions','Clustering & dimension reduction'] and page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
         nav.click();page.wait_for_timeout(450)
+    def check_icons():
+        for button in page.locator('.action-icon:visible').all():
+            name=button.get_attribute('aria-label')
+            assert name and button.get_attribute('title')==name
+            assert not button.inner_text().strip()
+            box=button.bounding_box();assert box['width']>=32 and box['height']>=32
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':1050})
         for key,name in [('차트 빌더','builder'),('Descriptive statistics & distributions','statistics'),('Clustering & dimension reduction','mining'),('데이터 탐색','data'),('데이터 연결·준비','modeler'),('대시보드','dashboard')]:
@@ -39,6 +45,14 @@ with sync_playwright() as pw:
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
                 expect(page.locator('.react-flow__node')).to_have_count(3)
                 for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()
+            if name=='modeler':
+                expand=page.get_by_role('button',name=L('Expand graph'),exact=True)
+                expand.focus();expand.press('Enter')
+                collapse=page.get_by_role('button',name=L('Collapse graph'),exact=True)
+                expect(collapse).to_have_attribute('aria-expanded','true')
+                collapse.press('Space');expect(expand).to_have_attribute('aria-expanded','false')
+                page.get_by_role('button',name=L('전체 보기'),exact=True).click()
+            check_icons()
             if name=='mining':
                 checkbox=page.get_by_role('checkbox',name=L('모델 보관 · 전체 행 결과 데이터셋 만들기'),exact=True)
                 box=checkbox.bounding_box();assert 16<=box['width']<=20 and 16<=box['height']<=20,(width,box)
@@ -99,6 +113,7 @@ with sync_playwright() as pw:
             expect(button).to_have_attribute('aria-current','page')
             expect(page.get_by_role('dialog')).to_have_count(1)
             expect(page.get_by_role('button',name=L('설정 닫기'),exact=True)).to_be_in_viewport()
+            check_icons()
             content=page.locator('.settings-content')
             assert content.evaluate('(n)=>n.scrollWidth<=n.clientWidth+1'),(width,name,'content overflow')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)

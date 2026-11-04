@@ -135,3 +135,5 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 ### Product Design 검토
 
 [2026-11-04 UI 디자인 검토](product-design-audit.md)는 네 작업의 실제 전후 캡처, Color Picker 기반 색상 쌍 검증, 체크박스 및 모델 설정 레이아웃 수정 범위를 기록한다.
+
+[아이콘·텍스트 디자인 검토](icon-design-review.md)는 7개 주요 작업 흐름과 공통 아이콘 버튼의 적용·검증 범위를 기록한다.

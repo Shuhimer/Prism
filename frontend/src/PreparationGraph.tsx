@@ -1,3 +1,4 @@
+import { IconAction } from './features/inputs/IconAction';
 import { useLocale, t, tx } from './i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps, type NodeChange } from '@xyflow/react';
@@ -51,7 +52,7 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
     ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
-    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><button className="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{t(expanded?"Collapse graph":"Expand graph")}</button><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>{t("전체 보기")}</button></div></header>
+    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><IconAction label={t(expanded?"Collapse graph":"Expand graph")} icon={expanded?"collapse":"expand"} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}/><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><IconAction label={t("전체 보기")} icon="fit" onClick={()=>void flow.fitView({padding:.2})}/></div></header>
     <div className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
@@ -60,7 +61,7 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
       defaultEdgeOptions={{style:{stroke:'var(--text-muted)',strokeWidth:1.5}}}>
       <Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
     </ReactFlow></div>
-    <p className="small-note">{t("빈 공간을 드래그해 이동하고 휠로 확대합니다. 노드의 연결점을 이어 입력을 변경할 수 있습니다. 한 입력에서 여러 경로로 분기할 수 있으며 순환 연결은 차단됩니다.")}</p>
+    <p className="small-note">{t("Drag to pan, scroll to zoom. Connect nodes to change inputs or branch; cycles are blocked.")}</p>
   </section>;
 }
 export function PreparationGraph(props:Props){return <ReactFlowProvider><Graph {...props}/></ReactFlowProvider>;}
