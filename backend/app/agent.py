@@ -423,16 +423,15 @@ SYSTEM = '''When apply_visualization is available, use it for explicit create, m
 
 
 def provider(messages, tools, deadline):
-    remaining = deadline - time.monotonic()
-    if remaining <= 0: raise HTTPException(504, 'AI 응답 시간이 초과되었습니다.')
     config = _ACTIVE_MODEL.get() or require_enabled()
+    remaining = config['timeout_seconds']
     token_parameter = config.get('token_parameter', os.environ.get('PRISM_AI_TOKEN_PARAMETER', 'max_completion_tokens'))
     if token_parameter not in {'max_completion_tokens', 'max_tokens'}: raise HTTPException(503, 'AI 토큰 설정을 확인해 주세요.')
     try:
         output_tokens = int(config.get('max_output_tokens', os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS', '8192')))
         if not 256 <= output_tokens <= 65536: raise ValueError()
     except (ValueError,TypeError): raise HTTPException(503, 'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
-    payload = {'model': config['model'], 'messages': messages, token_parameter: output_tokens}
+    payload = {'model': config['model'], 'messages': messages, token_parameter: output_tokens, 'stream': True}
     if tools: payload.update(tools=tools, tool_choice='auto')
     from . import ai_models, ai_usage
     admission = ai_usage.reserve()
@@ -443,29 +442,10 @@ def provider(messages, tools, deadline):
             # Environment endpoints are deployment-controlled and may be internal.
             with requests.post(config['base_url'].rstrip('/') + '/chat/completions',
                                headers={'Authorization': 'Bearer ' + config['api_key']},
-                               json=payload, timeout=Timeout(total=remaining, connect=min(10, remaining), read=remaining), stream=True, allow_redirects=False) as response:
+                               json=payload, timeout=Timeout(connect=min(10, remaining), read=remaining), stream=True, allow_redirects=False) as response:
                 if response.status_code != 200: raise ValueError('Provider status')
-                chunks = []; size = 0
-                raw = getattr(response, 'raw', None)
-                def stream():
-                    if raw is None:
-                        yield from response.iter_content(8192)
-                        return
-                    raw.decode_content = True
-                    while True:
-                        budget = deadline - time.monotonic()
-                        if budget <= 0: raise TimeoutError()
-                        try: raw._fp.fp.raw._sock.settimeout(budget)
-                        except AttributeError: pass
-                        chunk = raw.read1(8192)
-                        if not chunk: return
-                        yield chunk
-                for chunk in stream():
-                    if time.monotonic() >= deadline: raise requests.Timeout()
-                    size += len(chunk)
-                    if size > MAX_RESPONSE: raise ValueError('Response size')
-                    chunks.append(chunk)
-                value = json.loads(b''.join(chunks))
+                from .features.ai_stream import read_completion
+                value = read_completion(response, remaining, MAX_RESPONSE)
         message = value['choices'][0]['message']
         if not isinstance(message, dict) or (message.get('content') is not None and not isinstance(message['content'], str)): raise ValueError('Invalid message')
         usage = value.get('usage') or {}
@@ -473,7 +453,7 @@ def provider(messages, tools, deadline):
         message['_admission'] = admission
         message['_finish_reason'] = value['choices'][0].get('finish_reason')
         return message
-    except (requests.Timeout, TimeoutError, TransportTimeout): raise HTTPException(504, 'AI 응답 시간이 초과되었습니다.') from None
+    except (requests.Timeout, TimeoutError, TransportTimeout): raise HTTPException(504, 'AI 모델의 응답이 설정된 시간 동안 중단되었습니다. 다시 시도하거나 응답 대기 시간을 늘려 주세요.') from None
     except (requests.RequestException, TransportError, ValueError, KeyError, IndexError, TypeError, ai_models.ProviderFailure, HTTPException):
         raise HTTPException(502, 'AI 서버 응답을 처리하지 못했습니다. 설정을 확인하고 다시 시도해 주세요.') from None
 
@@ -543,7 +523,8 @@ def _chat(request, config):
         messages.append(assistant_message(response,tool_calls))
         for call in tool_calls:
             calls += 1
-            if calls > MAX_CALLS or time.monotonic() >= deadline: raise HTTPException(504, 'AI 도구 실행 한도를 초과했습니다.')
+            if calls > MAX_CALLS: raise HTTPException(504, 'AI 도구 실행 한도를 초과했습니다.')
+            deadline = time.monotonic() + config['timeout_seconds']
             name = call['function'].get('name')
             try:
                 if name not in selected_tools: raise ValueError('Unknown tool')

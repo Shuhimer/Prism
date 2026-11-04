@@ -223,7 +223,8 @@ class _SafeAdapter(requests.adapters.HTTPAdapter):
 
 def provider_post(config, payload, deadline=None, *, models=False):
     """Bounded, redirect-free JSON provider call, also usable by the agent."""
-    deadline = deadline or time.monotonic() + config['timeout_seconds']
+    streaming = not models and payload.get('stream') is True
+    deadline = (time.monotonic() + config['timeout_seconds']) if streaming else (deadline or time.monotonic() + config['timeout_seconds'])
     url = config['base_url'].rstrip('/') + ('/models' if models else '/chat/completions')
     validate_url(url)
     remaining = deadline - time.monotonic()
@@ -235,9 +236,12 @@ def provider_post(config, payload, deadline=None, *, models=False):
         request=session.get if models else session.post
         kwargs={} if models else {'json':payload}
         headers={'Authorization':'Bearer '+config['api_key']} if config.get('api_key') else {}
-        with request(url, **kwargs, headers=headers, timeout=Timeout(total=remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
+        with request(url, **kwargs, headers=headers, timeout=Timeout(total=None if streaming else remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
             if 300 <= response.status_code < 400:
                 raise HTTPException(422, 'AI API의 다른 주소로 이동하는 응답은 허용하지 않습니다.')
+            if streaming and response.status_code < 400:
+                from .features.ai_stream import read_completion
+                return read_completion(response, config['timeout_seconds'])
             body = bytearray()
             response.raw.decode_content = True
             while True:

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 데이터 탐색에 자동·수동 자료형 보정과 미리보기/새 데이터셋 저장을 추가했습니다. GUI 전처리는 작업 바로 추가, 단계 복제·접기, 상수 계산, 필수 입력 안내와 간결한 노드 메뉴를 제공합니다.
+- AI 응답은 SSE 진행 기준 비활성 타임아웃으로 전환했습니다. 모델이 답변·추론·도구 인자를 보내는 동안 갱신하며, AI 작업의 Celery 전체 시간 제한은 제거하고 일반 작업·도구 실행 제한은 유지합니다.
+
 - Expanded contextual actions for datasets, virtual tables, chart exports and dashboard widget duplication; fixed menu scrolling, keyboard focus and HTTP copy error handling.
 - Added source-aware dashboard brushing for aggregate, temporal, distribution, matrix and geographic charts; connected parallel-axis ranges and radar labels to linked filters. Updated interaction guide and real-browser regressions.
 

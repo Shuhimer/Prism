@@ -14,7 +14,8 @@ def dispatch_once():
         for row in rows:
             try:
                 limit=int(os.environ.get('PRISM_INTERACTIVE_TIME_LIMIT','120') if row['lane']=='interactive' else os.environ.get('PRISM_TASK_TIME_LIMIT','3600'))
-                app.send_task('prism.execute',args=[row['job_id']],queue=row['queue'],retry=False,time_limit=limit)
+                streaming_ai=row['kind'] in {'agent_chat','agent_insight','agent_prompts'}
+                app.send_task('prism.execute_ai' if streaming_ai else 'prism.execute',args=[row['job_id']],queue=row['queue'],retry=False,time_limit=0 if streaming_ai else limit)
                 conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s',(row['outbox_id'],))
             except Exception as exc:
                 scheduling.release(conn,row['job_id'])

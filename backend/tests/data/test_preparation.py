@@ -327,3 +327,11 @@ def test_invalid_temporal_cast_fails_without_silent_nulls(source):
         with pytest.raises(HTTPException) as error:prep.run(data['id'],spec,preview)
         assert error.value.status_code==422
     assert execution.query(data['id'],TableQuery())['rows']==[{'day':'20260131'},{'day':'20260230'}]
+
+
+def test_infer_all_is_one_step_for_wide_text_tables():
+    frame=pl.DataFrame({f'c{i}':['',None,'12'] for i in range(305)}).lazy()
+    result=prep.gui_plan(frame,[prep.Step(kind='infer_all')]).collect()
+    assert len(result.columns)==305
+    assert all(dtype==pl.Int64 for dtype in result.schema.values())
+    assert result['c304'].to_list()==[None,None,12]

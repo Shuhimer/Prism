@@ -12,11 +12,21 @@ app.conf.update(task_serializer='json',accept_content=['json'],result_serializer
     broker_connection_timeout=5,broker_transport_options={'confirm_publish':True,'connect_timeout':5,'read_timeout':10,'write_timeout':10},task_publish_retry=False,
     task_queues=tuple(Queue(name,exchange=Exchange(name,type='direct',durable=True),routing_key=name,durable=True,queue_arguments={'x-queue-type':'quorum'}) for name in ('prism.interactive','prism.batch')),
     task_default_queue='prism.batch',worker_detect_quorum_queues=True,
-    task_time_limit=int(os.environ.get('PRISM_TASK_TIME_LIMIT','3600')),worker_max_tasks_per_child=20)
+    # Per-task limits prevent Billiard's pool default from overriding AI's disabled limit.
+    task_time_limit=None,worker_max_tasks_per_child=20)
 
 
-@app.task(name='prism.execute',acks_late=True,reject_on_worker_lost=True)
+@app.task(name='prism.execute',acks_late=True,reject_on_worker_lost=True,time_limit=int(os.environ.get('PRISM_TASK_TIME_LIMIT','3600')))
 def execute(identifier):
+    return _execute(identifier, execute.request)
+
+
+@app.task(name='prism.execute_ai',acks_late=True,reject_on_worker_lost=True,time_limit=0,soft_time_limit=0)
+def execute_ai(identifier):
+    return _execute(identifier, execute_ai.request)
+
+
+def _execute(identifier, request):
     import logging
     import threading
     import time
@@ -30,7 +40,7 @@ def execute(identifier):
     row=repository.claim(identifier)
     if not row: return
     stop=threading.Event()
-    managed_child=not execute.request.called_directly and not execute.request.is_eager
+    managed_child=not request.called_directly and not request.is_eager
     def renew():
         lease=int(os.environ.get('PRISM_JOB_LEASE_SECONDS','90'))
         interval=max(1,min(5,lease//3))

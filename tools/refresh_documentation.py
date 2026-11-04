@@ -31,6 +31,9 @@ def main():
     run(sys.executable, 'tools/improvement_acceptance.py', '--context-only')
     shutil.copyfile('/tmp/context-menu-review.png', ROOT/'docs/images/guide/22-context-menu.png')
     shutil.copyfile('/tmp/dashboard-brush-review.png', ROOT/'docs/images/guide/23-dashboard-brush.png')
+    run(sys.executable, 'tools/improvement_acceptance.py', '--preparation-ux-only')
+    shutil.copyfile('/tmp/explorer-types.png', ROOT/'docs/images/guide/24-explorer-types.png')
+    shutil.copyfile('/tmp/preparation-convenience.png', ROOT/'docs/images/guide/25-preparation-convenience.png')
     # A commit alone cannot identify a capture made before its changes are committed.
     sources = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'frontend/src', 'backend/app'], cwd=ROOT, text=True).splitlines()
     digest = hashlib.sha256()

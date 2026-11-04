@@ -22,6 +22,7 @@ const nodeTypes={preparation:CardNode};
 type Props={items:Item[];active:string;sourceName:string;busy:boolean;states:Record<string,OutputState>;onSelect:(id:string)=>void;onMove:(id:string,x:number,y:number)=>void;onConnect:(source:string,target:string,side?:'left'|'right')=>void;onLayout:(items:Item[])=>void};
 function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,onLayout}:Props){
   const flow=useReactFlow();
+  const [expanded,setExpanded]=useState(false);
   // Controlled nodes must retain measured dimensions when the recipe recreates them.
   const [measurements,setMeasurements]=useState<Record<string,{width:number;height:number}>>({});
   function measure(changes:NodeChange<Card>[]) {
@@ -50,8 +51,8 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
     ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
-    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>{t("전체 보기")}</button></div></header>
-    <div className="dag-canvas"><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><button className="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{t(expanded?"Collapse graph":"Expand graph")}</button><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><button className="button" onClick={()=>void flow.fitView({padding:.2})}>{t("전체 보기")}</button></div></header>
+    <div className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
       onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}

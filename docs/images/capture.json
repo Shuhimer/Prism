@@ -354,9 +354,9 @@
         1600,
         1080
       ],
-      "sha256": "a7c0414db8aeaec3e0cf563cfe1c767213996e456f5caa6fd52fcb457c51e5b3",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "8de2948e1e32acc8ee2e9b9ccc1e8d92779a25c18c5c49f58dc5a03ab0781f34",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/02-data.png",
@@ -364,9 +364,9 @@
         1600,
         1080
       ],
-      "sha256": "408983882d52473083c81165ff820a947f7468750c786ed4feea6e76d882aa52",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "1c37ecc4c463fdc2a97eb682a158a36e27eb396880ec66b0dd0003e21a022955",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/03-filter.png",
@@ -374,9 +374,9 @@
         1600,
         1080
       ],
-      "sha256": "d7347b9fe21a1ca3908077d750cc0bc2984255f1cfb0c04599ec30f3a4e8228d",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "dbc39d2ea45969205784066a86765e8011378771231c71517c947281aa29a07d",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/04-chart.png",
@@ -384,9 +384,9 @@
         1600,
         1080
       ],
-      "sha256": "66043b981ac82f2b974e1d9d15bc868aad755235b235b71a36fce031e028d658",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "fc4cc96e4eff0578ef5032a50cd01576a1567e9a2d6c5fe9b1a9267e2143ee47",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/05-analysis.png",
@@ -394,9 +394,9 @@
         1600,
         1080
       ],
-      "sha256": "bbecc3aeb381a8c946a3e87945ab5cfe70d3f966725fc65c90d408a36f863853",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "057b1a7a66fb670b1b9fe75a8c1718d3fbeae4992a068a88ae4023c5a90246e7",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/06-graph.png",
@@ -404,19 +404,19 @@
         1600,
         1080
       ],
-      "sha256": "226787466493ceaefaab90b398a3a6877592a944380eb353dcbdbfb3bdb3756c",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "38a426f828ee74ac4ccb5965fce7ed2f741a7836c7f6f3037cc535e6fe119be1",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/06-settings.png",
       "size": [
         1230,
-        734
+        834
       ],
-      "sha256": "51fb4ac177e1877dfa3418a969e4d248824e4e4a95a7715303412ab64371181c",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "0891bb11c9674a5e03ce4cf299eae358b6ca0cba4044aebb5cc8969ba6a86f45",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
@@ -424,9 +424,9 @@
         1600,
         1080
       ],
-      "sha256": "db76b2a5a890a6473b25d29f1ce513be57d72bf85b082bfc5ff362b41e0ab6e8",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "adabb7a28e3ccf483ed83c8503669317f02a58c71f4b494550ab912cab247570",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
@@ -434,9 +434,9 @@
         1600,
         1080
       ],
-      "sha256": "3c65032d8fa45ac998617fa52e521157d73f29f9da7c63f816b116f92d8ee734",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "3ef4b950f19a1b08c3586ecf77ca80567cce992079b86295f4bec452f617bb55",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/08-report.png",
@@ -444,9 +444,9 @@
         1600,
         1080
       ],
-      "sha256": "4f6f385e338055d20d31a48c81ad5d6e72011da63aced96faa1a43474314d5ef",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "7365654a915328e890d432b0d176bdb0f7dfb3e9568753cc113f1a401c97910f",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/09-schedule.png",
@@ -454,9 +454,9 @@
         1600,
         1080
       ],
-      "sha256": "feea1207b1ec61b772a55147eee8e34d2610df382caf680817484a06c75fc8c1",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "d9dea5eb0d4aa01953deb4c932f0a2475879ce491f0ab4f1047f3cf1d26a329a",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/10-profile.png",
@@ -464,9 +464,9 @@
         1600,
         1080
       ],
-      "sha256": "ec0a270f8aaca218e35e3652bfba486472c7e6b68ecbd4a41a8ea35c36732076",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "148c7b4002a0d6a75ee0ddd73b6c3f24981f4fdf58fde0f82e03c6afa5950edb",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/11-agent.png",
@@ -484,9 +484,9 @@
         1600,
         1080
       ],
-      "sha256": "5f3561de5bf74bc18fcc6f99f3801f9bf589ef89156452556b9959caf3e7d5cd",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "166bdfca00b0ee0e3ab7608b6ae7819800516ed7893143b770d64d995e53e242",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
@@ -494,9 +494,9 @@
         1600,
         1080
       ],
-      "sha256": "c3f3b3137382b9daa49828e11a677d546470677af5350282d6ba89d55eff5f45",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "5535dba6b1edf21b9d46b07bbd28a29cc6986eeeb6a531b9021fbfc82f4f4ae3",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
@@ -504,9 +504,9 @@
         1600,
         1080
       ],
-      "sha256": "c52f792f3acd314d21539511c5d7f70abfc3492e4c53ff10d68371a899c2e02b",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "017df052a1834d2e06bad81f27fdde9aeed3dc72a02d25b1f43cea25d89260b2",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -514,9 +514,9 @@
         390,
         844
       ],
-      "sha256": "109544c32e620200cb811b0f7ebe9675db594f7b1d460e592f4a016f793ddeb5",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "48bcbde1d5d609df0d5e938fd358d2e616dcbe544ee58c203c704f34c4fdbe23",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/15-analysis-input-check.png",
@@ -534,9 +534,9 @@
         1600,
         1080
       ],
-      "sha256": "686d963cd47987c119ef7bcecd3efc1b05043017299a29510640d27dbe15279a",
-      "captured_at": "2026-11-04T09:35:27.812673+00:00",
-      "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+      "sha256": "24c790d9ce049f16df14d5dfe22ed3422caedf300eec512f5249851f3ae5286c",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     },
     {
       "path": "docs/images/guide/17-column-search.png",
@@ -607,6 +607,26 @@
       "sha256": "3e0efa755e3f353fabd7893006d17c97d6ebc8e687fb661fe12d874c13b72e70",
       "captured_at": "2026-11-04T10:06:56.021199+00:00",
       "scope": "Supplemental actual local API/browser capture; synthetic 90-row dataset, English UI; context-menu and brushing working-tree changes based on 4c7021b8ddd09a026b91beef36c788e56a0b8019"
+    },
+    {
+      "path": "docs/images/guide/25-preparation-convenience.png",
+      "size": [
+        1440,
+        1000
+      ],
+      "sha256": "240eb692f023ab59378835f34d5838f2b9c28793e6cd47eb2965433490cd1ac9",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+    },
+    {
+      "path": "docs/images/guide/24-explorer-types.png",
+      "size": [
+        1440,
+        1000
+      ],
+      "sha256": "e0a03118d9a63b5a8051d0eb190771c7538006870548e8a871646cf68e91f866",
+      "captured_at": "2026-11-04T11:15:25.296602+00:00",
+      "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",
