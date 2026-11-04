@@ -78,11 +78,14 @@ def prepare(identifier,config):
         if config.kind in {'scatter','bubble'}:
             if config.x not in columns or not (sql.numeric(columns[config.x]) or sql.temporal(columns[config.x])): raise HTTPException(422,'산점도의 X축에는 수치형 또는 날짜·시간 열을 선택해 주세요.')
             points=frame.select(p.coordinate(config.x,columns[config.x]).alias('x'),measure.alias('y'),(p.finite(config.size).abs() if config.size in numeric else pl.lit(1)).alias('size'),(p.category(config.group) if config.group in columns else pl.lit('전체')).alias('group')).filter(pl.col('x').is_not_null() & pl.col('y').is_not_null())
-            data=p.rows(points.limit(5001))
-            if len(data)>5000:
-                data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(5000,by='__hash').drop('__row','__hash'))
+            from .features.visualization.point_budget import budget, overflow, note
+            cap=budget(config)
+            data=p.rows(points.limit(cap+1))
+            if len(data)>cap:
+                overflow(config,cap)
+                data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(cap,by='__hash').drop('__row','__hash'))
                 result['truncated']=True
-            result.update(data=data,note='Polars streaming · 유효한 수치 쌍 · 최대 5,000개 결정적 hash 표본')
+            result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note='Polars streaming · '+note(config,len(data),result['truncated']))
             result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
         elif config.kind=='histogram':
             bounds=p.rows(frame.select(measure.min().alias('lo'),measure.max().alias('hi')))[0]

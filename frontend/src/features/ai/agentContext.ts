@@ -2,7 +2,7 @@ import { t,locale,timezone } from '../../i18n';
 import type { AnalysisResult, Board, ChartConfig, CrossFilter, Dataset, AnalysisConfig } from '../../types';
 export type ScreenContext = { analysis_category?:string;navigation_path?:string[]; preparation?:{recipe:Record<string,unknown>;selected_node:string}; page: string; dataset_id?: string; board_id?: string; text: string; board?: {id:string;name:string;revision?:number;widgets:{id:string;kind:string;datasetId:string;placed?:boolean;config:ChartConfig;layout?:WidgetLayout}[]}; filters?:CrossFilter[]; analysis_config?:AnalysisConfig; widget_id?:string; chart?:ChartConfig; scope?:'main'|'chart'; analysis_job_ids?:string[] };
 type WidgetLayout = {x:number;y:number;w:number;h:number;z:number};
-export type AgentProposal = { type: 'preparation' | 'sql_tuning' | 'chart' | 'dashboard' | 'update_chart' | 'update_dashboard' | 'set_filters'; recipe?:Record<string,unknown>;sql?:string;validation?:string;notes?:string[];preparationBaseline?:string;board_id?:string; widget_id?:string; revision?:number|null; filters?:CrossFilter[]; widget_updates?:{widget_id:string;config?:ChartConfig;layout?:WidgetLayout;placed?:boolean}[]; baseline?:string; chartBaseline?:string; title: string; reason: string; dataset_id: string; charts: ChartConfig[] };
+export type AgentProposal = { execution?:'apply'; applied?:boolean; application_error?:string; type: 'preparation' | 'sql_tuning' | 'chart' | 'dashboard' | 'update_chart' | 'update_dashboard' | 'set_filters'; recipe?:Record<string,unknown>;sql?:string;validation?:string;notes?:string[];preparationBaseline?:string;board_id?:string; widget_id?:string; revision?:number|null; filters?:CrossFilter[]; widget_updates?:{widget_id:string;config?:ChartConfig;layout?:WidgetLayout;placed?:boolean}[]; baseline?:string; chartBaseline?:string; title: string; reason: string; dataset_id: string; charts: ChartConfig[] };
 export type AgentReply = { message: string; proposals: AgentProposal[]; tools: { name: string; summary: string }[]; model: string; model_id?:string;model_rationale?:string; analysis_jobs?: {id:string;kind:string;status:string;dataset_id:string;method:string}[] };
 /** Explicit allowlist: never serialize Dataset.preview, arbitrary UI/DOM, credentials or result tables. */
 export function screenContext(input: { analysisCategory?:string;navigationPath?:string[];page: string; dataset: Dataset | null; config: ChartConfig; board: Board; filters: { datasetId: string; conditions: CrossFilter[] }[]; analysis: AnalysisResult | null; analysisConfig?:AnalysisConfig; widgetId?:string }): ScreenContext {
@@ -17,7 +17,7 @@ export function proposalWidgets(proposal: AgentProposal, id: () => string, place
 
 export const boardSnapshot = (board:Board) => ({id:board.id,name:board.name,revision:board.revision,widgets:board.widgets.slice(0,100).map(w => ({id:w.id,kind:w.kind || 'chart',datasetId:w.datasetId,placed:w.placed !== false,config:w.config,layout:w.layout}))});
 export function assertProposalCurrent(proposal:AgentProposal, current:{board:Board;page:string;datasetId:string;config:ChartConfig}) {
-  if(current.board.role === 'viewer') throw new Error(t("조회 권한에서는 제안을 적용할 수 없습니다."));
+  if(current.board.role === 'viewer' && current.page==='dashboard') throw new Error(t("조회 권한에서는 제안을 적용할 수 없습니다."));
   if(proposal.type === 'update_chart' && !proposal.board_id) {
     if(current.page !== 'builder' || current.datasetId !== proposal.dataset_id || proposal.chartBaseline !== JSON.stringify(current.config)) throw new Error(t("빌더 설정이 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
   } else if(proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
@@ -29,3 +29,7 @@ export function patchBoardWidgets(board:Board, updates:NonNullable<AgentProposal
   return board.widgets.map(widget => {const patch=updates.find(p => p.widget_id === widget.id);return patch ? {...widget,...(patch.config ? {config:{...patch.config}} : {}),...(patch.layout ? {layout:{...patch.layout}} : {}),...(patch.placed != null ? {placed:patch.placed} : {})} : widget;});
 }
 export const boardFingerprint = (board: {id:string;name:string;widgets:unknown[]}) => JSON.stringify({id:board.id,name:board.name,widgets:board.widgets});
+
+export function sameActionContext(sent:ScreenContext,current:ScreenContext){
+  return sent.page===current.page && sent.dataset_id===current.dataset_id && sent.widget_id===current.widget_id && sent.board_id===current.board_id && JSON.stringify(sent.chart)===JSON.stringify(current.chart) && JSON.stringify(sent.filters)===JSON.stringify(current.filters) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
+}

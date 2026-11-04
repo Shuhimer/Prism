@@ -91,3 +91,5 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 좌측 목록 검증(`tools/sidebar_library_browser.py`)은 합성 데이터셋 250개와 대시보드 200개로 가상 스크롤, 마지막 항목 접근, 검색·정렬, 목록 확대·복원, 키보드 탭 전환과 작은 화면 배치를 검사합니다. 합성 목록의 원본 데이터 조회 성능을 측정하는 검사는 아닙니다.
 
 `tools/column_search_browser.py`는 351개 컬럼의 즉시 입력 검색, 한글 조합 중 Enter 보호, 방향키·Enter·Esc·Tab, 다중 컬럼 목록 검색 및 모바일 배치를 검증합니다. `tools/model_registration_browser.py`는 로컬 HTTP 제공자의 모델 조회부터 토큰 암호화 저장·재조회까지 실행하고, 암호화 키 누락 안내도 검증합니다. 실제 사내 모델 서버의 접속 성공을 의미하지 않습니다.
+
+에이전트 현재 화면 적용은 `tools/agent_actions_browser.py`에서 실제 도구 검증 경로, 빌더 생성·수정, 새 대시보드·자동 배치, 서버 저장, 추천·오래된 화면 차단을 확인합니다. 제공자는 결정적 로컬 도구 응답이며 실제 LLM의 지시 준수율을 측정하지 않습니다. 산점도는 `test_point_sampling.py`에서 Polars/DuckDB 및 확장 경로의 전체/샘플/필터/결측/상한을 검증하며, `tools/scatter_scope_browser.py`에서 6,001점의 전체 표시와 대시보드 설정 저장을 검증합니다.

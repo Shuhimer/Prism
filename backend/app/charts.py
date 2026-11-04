@@ -37,7 +37,8 @@ class ChartConfig(BaseModel):
     sort_by: Literal['x','value'] = 'x'
     sort_desc: bool = False
     bandwidth: float = Field(0,ge=0,le=1e12,allow_inf_nan=False)
-    max_points: int = Field(5000,ge=100,le=5000)
+    point_mode: Literal['sample','full'] = 'sample'
+    max_points: int = Field(5000,ge=1,le=1_000_000_000)
 
     @field_validator('time_zone')
     @classmethod

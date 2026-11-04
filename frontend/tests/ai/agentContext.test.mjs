@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/ai/agentContext.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+const {sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const config={kind:'bar',title:'Revenue',x:'region',y:'revenue'};
 const board={id:'board',name:'Report',revision:3,widgets:[{id:'chart',datasetId:'other',config,layout:{x:0,y:0,w:640,h:410,z:1}},{id:'secret-note',kind:'text',content:'secret document',config:{title:'Note'},datasetId:''}]};
 const dataset={id:'data',name:'Sales',rows:2,columns:[{name:'revenue',dtype:'DOUBLE'}],preview:[{revenue:'raw-secret-row'}],token:'secret-token'};
@@ -35,3 +35,5 @@ test('dashboard filters are not silently applied to analysis or preparation scre
  const context=screenContext({...input,page:'statistics',filters:[{datasetId:'data',conditions:[{column:'region',operator:'in',values:['West']}]}]});
  assert.deepEqual(context.filters,[]);
 });
+
+test('automatic actions reject navigation, dataset, filter and chart changes',()=>{const sent=screenContext({...input,page:'builder'});assert.equal(sameActionContext(sent,{...sent}),true);for(const changed of [{...sent,page:'dashboard'},{...sent,dataset_id:'other'},{...sent,chart:{...sent.chart,title:'User changed'}},{...sent,filters:[{column:'region',operator:'in',values:['West']}]}])assert.equal(sameActionContext(sent,changed),false);});

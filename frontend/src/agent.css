@@ -14,3 +14,21 @@
 .agent-panel form textarea{max-height:22dvh}
 .agent-panel form>.agent-prompts{max-height:12dvh;overflow:auto}
 .agent-panel form>.button-row{position:sticky;bottom:0;background:var(--surface);padding-block:4px;z-index:1}
+
+/* Keep the transcript as the primary region; context is available on demand. */
+.agent-panel{padding:16px;gap:10px;overflow:hidden;scrollbar-gutter:auto}
+.agent-panel>header{position:static;padding:0}
+.agent-panel>header .eyebrow{display:none}
+.agent-panel>header h2{margin:0;font-size:18px}
+.agent-settings{flex:0 0 auto;min-width:0;border:1px solid var(--divider);border-radius:8px}
+.agent-settings>summary{cursor:pointer;padding:9px 12px;font-size:12px;color:var(--text-muted)}
+.agent-settings-body{padding:0 12px 12px;max-height:25dvh;overflow:auto;display:grid;gap:10px}
+.agent-settings .agent-context{padding:8px}
+.agent-panel>.agent-conversation{flex:1 1 0;min-height:120px;overscroll-behavior:contain}
+.agent-panel>form{position:static;padding:4px 0 0;max-height:32dvh;overflow:auto}
+.agent-panel form textarea{min-height:64px;max-height:16dvh}
+.agent-panel form>.agent-prompts{max-height:64px;margin-bottom:6px}
+.agent-panel form>.agent-prompts>span{display:none}
+.agent-panel .agent-model-note summary{cursor:pointer}
+.agent-action-status{color:var(--accent);font-weight:600}
+@media(max-height:540px){.agent-panel{overflow:auto}.agent-panel>.agent-conversation{flex:1 0 160px}.agent-panel>form{max-height:none}.agent-settings-body{max-height:120px}}

@@ -11,7 +11,21 @@ class Provider(BaseHTTPRequestHandler):
     def do_GET(self):self.reply({'data':[{'id':'synthetic-text-model'}]} if self.path.endswith('/models') else {'calls':calls})
     def do_POST(self):
         global calls
-        self.rfile.read(int(self.headers['Content-Length']));calls+=1
+        payload=json.loads(self.rfile.read(int(self.headers['Content-Length'])));calls+=1
+        messages=payload.get('messages',[])
+        command=next((m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'].startswith('qa:')),None)
+        if command:
+            if messages[-1].get('role')=='tool':
+                self.reply({'choices':[{'message':{'role':'assistant','content':'Requested workspace action prepared.'}}]});return
+            context=json.loads(next(m['content'].split('Untrusted screen context: ',1)[1] for m in messages if isinstance(m.get('content'),str) and m['content'].startswith('Untrusted screen context: ')))
+            chart={'kind':'bar','x':'group','y':'x','aggregation':'sum','title':'Agent requested chart'}
+            proposal={'type':'chart','dataset_id':context['dataset_id'],'title':'Agent requested chart','reason':'Explicit user request','charts':[chart]}
+            if command=='qa:edit chart':proposal.update(type='update_chart',charts=[{**context['chart'],'title':'Agent edited chart'}])
+            if command=='qa:new dashboard':proposal.update(type='dashboard',title='Agent requested dashboard',charts=[chart,{**chart,'kind':'line','title':'Second chart'}])
+            if command=='qa:stale':time.sleep(1)
+            names=[tool['function']['name'] for tool in payload.get('tools',[])]
+            tool='apply_visualization' if command!='qa:suggest' and 'apply_visualization' in names else 'propose_visualization'
+            self.reply({'choices':[{'message':{'role':'assistant','content':None,'tool_calls':[{'id':'requested-action','type':'function','function':{'name':tool,'arguments':json.dumps(proposal)}}]}}]});return
         self.reply({'choices':[{'message':{'role':'assistant','content':'Saved synthetic explanation with recorded aggregate evidence.'}}],'usage':{'prompt_tokens':100,'completion_tokens':15,'total_tokens':115}})
     def reply(self,value):
         body=json.dumps(value).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
@@ -38,6 +52,8 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
             subprocess.run([sys.executable,str(ROOT/'tools/analysis_inputs_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/scatter_scope_browser.py'),'--url',url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/column_search_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/sidebar_library_browser.py'),'--url',url],check=True,env=env)
         finally:

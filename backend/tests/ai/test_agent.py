@@ -402,3 +402,26 @@ def test_agent_catalog_and_screen_use_same_navigation(dataset, configured, monke
     assert catalog() in captured
     assert any(item.get('analysis_category')=='prediction' for item in captured)
     assert 'private row' not in json.dumps(captured)
+
+
+@pytest.mark.parametrize('allowed',[False,True])
+def test_explicit_ui_action_tool_is_opt_in_and_validated(dataset,configured,monkeypatch,allowed):
+    seen=[]
+    proposal={'type':'chart','dataset_id':dataset,'title':'Requested chart','reason':'Explicit creation request','charts':[{'kind':'bar','x':'group','y':'x','aggregation':'sum','title':'Requested chart'}]}
+    def fake(messages,tools,deadline):
+        seen.append([tool['function']['name'] for tool in tools])
+        if messages[-1]['role']=='tool':return {'content':'Validated UI action ready.'}
+        return {'tool_calls':[{'id':'apply-1','type':'function','function':{'name':'apply_visualization','arguments':json.dumps(proposal)}}]}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat({**request(dataset),'apply_changes':allowed})
+    assert ('apply_visualization' in seen[0]) is allowed
+    assert bool(result['proposals']) is allowed
+    if allowed:assert result['proposals'][0]['execution']=='apply'
+
+
+def test_only_one_ui_application_per_reply(dataset,configured,monkeypatch):
+    proposal={'type':'chart','dataset_id':dataset,'title':'Chart','reason':'Requested','charts':[{'kind':'bar','x':'group','y':'x','aggregation':'sum','title':'Chart'}]}
+    replies=iter([{'tool_calls':[{'id':str(i),'type':'function','function':{'name':'apply_visualization','arguments':json.dumps(proposal)}} for i in range(2)]},{'content':'Ready'}])
+    monkeypatch.setattr(agent,'provider',lambda *a:next(replies))
+    result=agent.chat({**request(dataset),'apply_changes':True})
+    assert len(result['proposals'])==1

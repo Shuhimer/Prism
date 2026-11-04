@@ -65,7 +65,6 @@ def validate(config, columns):
 
 def extended(config,columns):
     return (config.kind in NEW_KINDS or config.time_unit!='raw' or config.x_type!='auto'
-            or config.kind in {'scatter','bubble'} and config.max_points!=5000
             or bool(config.measures) or config.kind=='heatmap' and bool(config.dimensions)
             or config.kind in {'line','area'} and config.series_mode=='group' and bool(config.group)
             or config.kind in TIME_X and engine.temporal(columns.get(config.x,''))
@@ -81,6 +80,7 @@ def catalog():
                        'dimensions':kind in DIMENSIONS,'x_required':kind not in NO_X|{'box','violin'},
                        'group_required':kind in GROUP_REQUIRED,
                        'required_extra':{'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
+                       'point_modes':['sample','full'] if kind in {'scatter','bubble'} else [],
                        'dimension_limit':{'heatmap':20,'parallel':8,'scatter_matrix':5,'sunburst':4}.get(kind),
                        'coordinates': 'longitude [-180,180], latitude [-90,90]' if kind=='geo' else 'numeric or typed time' if kind in POINTS else None} for kind in get_args(ChartKind)],
             'time_units':['raw','hour','day','week','month','quarter','year'],

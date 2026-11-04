@@ -15,6 +15,7 @@ runtime:
   defaultLanguage: system # system, ko, en, ja, zh-CN, de, es, fr, pt, ru, ar, hi, it
   workspaceAdmins: {} # Map workspace IDs to initial administrator subject IDs.
   existingSecret: prism-runtime
+  chartMaxFullPoints: 200000 # Maximum raw scatter/bubble points; never silently sampled in full mode
   aiAllowedHosts: [] # Exact private AI hostnames/IPs; no scheme, port or path
   aiBaseUrl: '' # OpenAI-compatible API root, e.g. https://provider.example/v1
   aiModel: ''

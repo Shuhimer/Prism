@@ -9,7 +9,7 @@ export type ChartKind = typeof chartKinds[number];
 export type ChartConfig = {
   series_mode?:'single'|'group';measures?:string[];dimensions?:string[];secondary_y?:string;lower?:string;upper?:string;target?:string;
   x_type?:'auto'|'category'|'value'|'time';time_unit?:'raw'|'hour'|'day'|'week'|'month'|'quarter'|'year';time_zone?:string;
-  sort_by?:'x'|'value';sort_desc?:boolean;bandwidth?:number;max_points?:number;
+  sort_by?:'x'|'value';sort_desc?:boolean;bandwidth?:number;max_points?:number;point_mode?:'sample'|'full';
 
   kind: ChartKind; title: string; x: string; y: string; group: string; size: string;
   aggregation: 'sum' | 'mean' | 'count' | 'median' | 'min' | 'max'; bins: number; color: string;

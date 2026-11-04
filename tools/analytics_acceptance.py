@@ -77,6 +77,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True)).to_have_attribute('aria-current','page')
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
                     page.get_by_role('button',name='AI 에이전트',exact=True).click()
+                    page.locator('.agent-settings>summary').click()
                     page.locator('.agent-context summary').click()
                     context=json.loads(page.locator('.agent-context pre').inner_text())
                     assert context['analysis_category']=='prediction'

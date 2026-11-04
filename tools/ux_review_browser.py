@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':1440,'height':1050})
     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
     agent=page.get_by_role('dialog',name=L('AI 에이전트'),exact=True)
+    agent.locator('.agent-settings>summary').click()
     agent.locator('.agent-context summary').click()
     for width in [1440,390]:
         page.set_viewport_size({'width':width,'height':700})

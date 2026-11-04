@@ -176,6 +176,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='AI 모델 관리',exact=True).click()
     page.get_by_role('dialog',name='AI 모델 설정',exact=True).wait_for()
     page.keyboard.press('Escape')
+    if page.locator('.agent-settings').get_attribute('open') is None:page.locator('.agent-settings>summary').click()
     page.get_by_label('AI 응답 모델').select_option('vision-model')
     page.get_by_label('에이전트에게 질문').fill('텍스트로 현재 차트를 설명해 주세요')
     page.get_by_role('button',name='보내기',exact=True).click()
@@ -188,6 +189,7 @@ with sync_playwright() as p:
     page.get_by_alt_text('첨부 이미지 1',exact=True).wait_for()
     assert page.get_by_label('AI 응답 모델').input_value()==''
     assert page.locator('option[value="text-model"]').evaluate('(option) => option.disabled')
+    if page.locator('.agent-settings').get_attribute('open') is None:page.locator('.agent-settings>summary').click()
     page.get_by_label('AI 응답 모델').select_option('vision-model')
     page.get_by_role('button',name='보내기',exact=True).click()
     page.get_by_alt_text('사용자가 첨부한 이미지 1',exact=True).wait_for()

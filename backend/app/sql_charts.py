@@ -43,11 +43,14 @@ def prepare(identifier: str, config: ChartConfig):
             size=f'abs({e.finite(config.size)})' if config.size in numeric else '1'
             group=e.category(config.group) if config.group in columns else "'전체'"
             points=f'SELECT {e.coordinate(config.x,columns[config.x])} AS x,{measure} AS y,{size} AS size,{group} AS "group" FROM ({sql}) WHERE {e.coordinate(config.x,columns[config.x])} IS NOT NULL AND {measure} IS NOT NULL'
-            data=e.rows(connection,f'SELECT * FROM ({points}) LIMIT 5001')
-            if len(data)>5000:
-                data=e.rows(connection,f'SELECT * FROM ({points}) USING SAMPLE reservoir(5000 ROWS) REPEATABLE(42)')
+            from .features.visualization.point_budget import budget, overflow, note
+            cap=budget(config)
+            data=e.rows(connection,f'SELECT * FROM ({points}) LIMIT {cap+1}')
+            if len(data)>cap:
+                overflow(config,cap)
+                data=e.rows(connection,f'SELECT * FROM ({points}) USING SAMPLE reservoir({cap} ROWS) REPEATABLE(42)')
                 result['truncated']=True
-            result.update(data=data,note='전체 데이터에서 유효한 수치 쌍 · 최대 5,000개 서버 표본')
+            result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note=note(config,len(data),result['truncated']))
             result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
         elif config.kind=='histogram':
             bounds=e.rows(connection,f'SELECT min({measure}) AS lo,max({measure}) AS hi FROM ({sql})')[0]
