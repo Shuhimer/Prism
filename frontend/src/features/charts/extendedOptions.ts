@@ -78,12 +78,12 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     option.series=years.map((year,i)=>({type:'heatmap',coordinateSystem:'calendar',calendarIndex:i,data:rows.flatMap((r,index)=>r.date.startsWith(year)?[item(r,index,[r.date,r.value])]:[])}));
   }else if(kind==='parallel'){
     delete option.xAxis;delete option.yAxis;delete option.grid;
-    option.parallel={left:80,right:50,top:40,bottom:60};option.parallelAxis=p.dimensions?.map((d,i)=>({dim:i,name:d.name,type:'value',scale:true,axisLabel:d.type==='time'?{formatter:(v:number)=>date(v,d.time_zone)}:{}}));
+    option.parallel={left:80,right:50,top:40,bottom:60};option.parallelAxis=p.dimensions?.map((d,i)=>({id:`prism-dimension-${i}`,realtime:false,dim:i,name:d.name,type:'value',scale:true,axisLabel:d.type==='time'?{formatter:(v:number)=>date(v,d.time_zone)}:{}}));
     option.series=[{type:'parallel',lineStyle:{opacity:.3},data:rows.map((r,i)=>({...item(r,i,r.values),meta:Object.fromEntries((p.dimensions||[]).map((d,j)=>[d.name,d.type==='time'?date(r.values[j],d.time_zone):r.values[j]]))}))}];
   }else if(kind==='scatter_matrix'){
     const dims=p.dimensions||[],n=dims.length;option.grid=[];option.xAxis=[];option.yAxis=[];option.series=[];delete option.legend;
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const index=y*n+x;option.grid.push({left:`${7+x*88/n}%`,top:`${5+y*85/n}%`,width:`${72/n}%`,height:`${65/n}%`});
+      const index=y*n+x;option.grid.push({id:`prism-grid-${index}`,left:`${7+x*88/n}%`,top:`${5+y*85/n}%`,width:`${72/n}%`,height:`${65/n}%`});
       option.xAxis.push({...timeAxis(dims[x].name,dims[x].type,dims[x].time_zone),gridIndex:index,name:x===y?dims[x].name:'',nameGap:15,axisLabel:{...timeAxis('',dims[x].type,dims[x].time_zone).axisLabel,show:y===n-1}});
       option.yAxis.push({...timeAxis(dims[y].name,dims[y].type,dims[y].time_zone),gridIndex:index,name:'',axisLabel:{...timeAxis('',dims[y].type,dims[y].time_zone).axisLabel,show:x===0}});
       option.series.push({type:'scatter',xAxisIndex:index,yAxisIndex:index,symbolSize:3,itemStyle:{opacity:.4},data:rows.map((r,i)=>({...item(r,i,[r.values[x],r.values[y]]),meta:{[dims[x].name]:dims[x].type==='time'?date(r.values[x],dims[x].time_zone):r.values[x],[dims[y].name]:dims[y].type==='time'?date(r.values[y],dims[y].time_zone):r.values[y]}}))});

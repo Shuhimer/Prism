@@ -28,6 +28,9 @@ def main():
     shutil.copyfile('/tmp/agent-composer.png', ROOT/'docs/images/guide/19-agent-workspace.png')
     run(sys.executable, 'tools/improvement_acceptance.py', '--panels-only')
     shutil.copyfile('/tmp/agent-docked-mobile.png', ROOT/'docs/images/guide/21-agent-mobile-panels.png')
+    run(sys.executable, 'tools/improvement_acceptance.py', '--context-only')
+    shutil.copyfile('/tmp/context-menu-review.png', ROOT/'docs/images/guide/22-context-menu.png')
+    shutil.copyfile('/tmp/dashboard-brush-review.png', ROOT/'docs/images/guide/23-dashboard-brush.png')
     # A commit alone cannot identify a capture made before its changes are committed.
     sources = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'frontend/src', 'backend/app'], cwd=ROOT, text=True).splitlines()
     digest = hashlib.sha256()

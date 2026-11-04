@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");options=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -70,7 +70,9 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                     except httpx.HTTPError:pass
                     time.sleep(.1)
                 else:raise RuntimeError('Disposable API startup timed out')
-            if options.ux_only:
+            if options.context_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/context_interactions_browser.py'),'--url',url],check=True,env=env)
+            elif options.ux_only:
                 with httpx.Client(trust_env=False) as client:
                     rows='group,x,y,date\n'+''.join(f'{["A","B","C"][i%3]},{i+1},{i*2+3},2026-10-{i%28+1:02d}\n' for i in range(1200))
                     response=client.post(url+'/api/datasets',files={'file':('UX review.csv',rows,'text/csv')});response.raise_for_status()

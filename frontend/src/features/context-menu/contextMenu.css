@@ -2,3 +2,6 @@
 .app-context-menu button{display:block;width:100%;padding:9px 12px;border:0;border-radius:4px;text-align:left;color:inherit;background:transparent;white-space:normal}
 .app-context-menu button:hover,.app-context-menu button:focus-visible{background:var(--surface-muted,#e5e5e5);outline:2px solid var(--accent,#0078d4);outline-offset:-2px}
 .app-context-menu button:disabled{opacity:.45;cursor:not-allowed}.app-context-menu button.danger{color:var(--danger,#c43b3b)}
+
+.app-context-menu button.context-separator{border-top:1px solid var(--border);border-radius:0;margin-top:4px;padding-top:12px}
+.context-action-error{position:fixed;bottom:20px;left:20px;z-index:10001;max-width:calc(100vw - 40px);padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--danger);border-radius:8px}.context-action-error button{margin-left:12px}

@@ -587,6 +587,26 @@
       "sha256": "6af072e3edff3447484fee9bca8de5e2d75f00f1a8bb8bdb1464033ad758bc9b",
       "captured_at": "2026-11-04T09:35:27.812673+00:00",
       "scope": "Supplemental UX simplification capture from working tree based on fb4e238; actual local API, synthetic data; agent fixtures use deterministic compatible provider."
+    },
+    {
+      "path": "docs/images/guide/22-context-menu.png",
+      "size": [
+        1600,
+        1100
+      ],
+      "sha256": "1e213408338d6a56b9ca0bb6577c5afbeb126d477d1a59915293f8dbc639e387",
+      "captured_at": "2026-11-04T10:06:56.021199+00:00",
+      "scope": "Supplemental actual local API/browser capture; synthetic 90-row dataset, English UI; context-menu and brushing working-tree changes based on 4c7021b8ddd09a026b91beef36c788e56a0b8019"
+    },
+    {
+      "path": "docs/images/guide/23-dashboard-brush.png",
+      "size": [
+        1600,
+        1100
+      ],
+      "sha256": "3e0efa755e3f353fabd7893006d17c97d6ebc8e687fb661fe12d874c13b72e70",
+      "captured_at": "2026-11-04T10:06:56.021199+00:00",
+      "scope": "Supplemental actual local API/browser capture; synthetic 90-row dataset, English UI; context-menu and brushing working-tree changes based on 4c7021b8ddd09a026b91beef36c788e56a0b8019"
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

@@ -1,3 +1,5 @@
+import { useContextMenu, type ContextAction } from '../context-menu/ContextMenu';
+import { copyText } from '../context-menu/clipboard';
 import { Search } from 'lucide-react';
 import { TableControls } from './TableControls';
 import { applyTableView, emptyTableView, nextTableSort, type TableView } from './tableView';
@@ -32,6 +34,16 @@ const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
 export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+  const contextMenu=useContextMenu();
+  function columnActions(column:string, doc:Document):ContextAction[] { return [
+    {label:t('Ascending'),run:()=>changeView({...view,sort:{column,direction:'asc'}})},
+    {label:t('Descending'),run:()=>changeView({...view,sort:{column,direction:'desc'}})},
+    {label:t('Original order'),disabled:!view.sort,run:()=>changeView({...view,sort:null})},
+    {label:t('Filter column'),separator:true,run:()=>setFilterRequest(previous=>({column,nonce:(previous?.nonce||0)+1}))},
+    {label:t('Clear column filters'),disabled:!view.table_filters.some(filter=>filter.column===column),run:()=>changeView({...view,table_filters:view.table_filters.filter(filter=>filter.column!==column)})},
+    {label:t('Copy column name'),separator:true,run:()=>copyText(column,doc)},
+    {label:t('Reset table view'),disabled:!view.sort&&!view.table_filters.length,run:()=>changeView(emptyTableView)},
+  ]; }
   const [filterRequest, setFilterRequest] = useState<{ column: string; nonce: number } | null>(null);
   const [localView, setLocalView] = useState<TableView>(emptyTableView);
   const view = controlledView || localView;
@@ -109,7 +121,7 @@ export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: 
           const column = columns[index - columnOffset];
           const name = (translateHeaders ? t(column) : column) || tr`열 ${index + 1}`;
           const sorted = view.sort?.column === column ? view.sort.direction : null;
-          return <th key={index} role="columnheader" aria-colindex={index + 2} aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
+          return <th onContextMenu={event=>column&&contextMenu(event,columnActions(column,event.currentTarget.ownerDocument))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
             <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
           </th>;
         })}
@@ -125,7 +137,12 @@ export function VirtualTable({ errorMessage, columns, rows: suppliedRows, view: 
               const pending = !row || column === undefined || !Object.hasOwn(row, column);
               const selectable = !!onCellClick && !pending && column !== undefined;
               const chosen = selectable && selectedCells?.column === column && selectedCells.values.some(item => item === (value === null ? null : String(value)));
-              return <td key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={selectable ? 0 : undefined} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
+              return <td onContextMenu={event=>{if(pending)return;const doc=event.currentTarget.ownerDocument;contextMenu(event,[
+                {label:t('Copy cell value'),run:()=>copyText(value===null?'':String(value??''),doc)},
+                {label:t('Filter to this value'),separator:true,disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'is_null':'eq',value:String(value??'')}]})},
+                {label:t('Exclude this value'),disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'not_null':'neq',value:String(value??'')}]})},
+                ...columnActions(column,doc),
+              ]);}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={pending ? undefined : 0} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
             })}
           </tr>;
         })}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Expanded contextual actions for datasets, virtual tables, chart exports and dashboard widget duplication; fixed menu scrolling, keyboard focus and HTTP copy error handling.
+- Added source-aware dashboard brushing for aggregate, temporal, distribution, matrix and geographic charts; connected parallel-axis ranges and radar labels to linked filters. Updated interaction guide and real-browser regressions.
+
 - 화면 상단의 중복 이동·설명·데이터 요약을 정리하고 차트/분석 작업 영역을 앞당겼습니다. 원본 표는 펼칠 때 조회하며, 분석 이론과 대시보드 객체 추가는 필요할 때 펼칩니다.
 - 대시보드 미배치 목록은 필요한 경우 자동으로 열리고, 데이터 최신성·실행 조건·오류 안내는 계속 표시합니다.
 

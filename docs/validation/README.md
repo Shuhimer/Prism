@@ -122,3 +122,7 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 `python tools/improvement_acceptance.py --panels-only`는 목록 높이·숨김 상태 유지, 패널과 작업 영역의 비중첩, 추천 질문의 오버레이 표시, 플로팅/별도 창 전환 시 초안 유지, 별도 창에서 실제 차트 적용, 창 닫힘 복귀·팝업 차단·모바일 분할을 검사한다.
 
 `python tools/improvement_acceptance.py --ux-only`는 1,200행 실제 데이터로 6개 화면, 전체 분석 분류·전처리 모드·설정 탭을 1440/780/390px에서 검사한다. 라이트/다크 캡처, 접힌 원본 표의 지연 조회, 객체 추가 메뉴, 325컬럼 가상 표의 양방향 스크롤·필터·정렬, 키보드 초점과 패널 범위를 확인한다.
+
+### Context menus and chart interactions
+
+`PYTHONPATH=backend POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 python tools/improvement_acceptance.py --context-only` starts a disposable API and uses actual browser pointer/keyboard events to verify dataset navigation, server table filters/sorting, HTTP clipboard fallback, menu bounds/scroll/focus, widget duplication, categorical brushing and clicks, and bidirectional chart/table filters. Additional drag cases cover horizontal, temporal, scatter, parallel, scatter-matrix, geographic and matrix-heatmap axes, plus radar label clicks, PNG export and a simulated viewer-role UI restriction. Fixtures use synthetic data; no production resources are modified. `frontend/tests/charts/chartInteraction.test.mjs` verifies raw predicates, grouped categories, invalid ranges and non-contiguous buckets independently of the renderer.

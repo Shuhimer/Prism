@@ -1,3 +1,4 @@
+import type {BrushArea,BrushMode} from './chartInteraction';
 import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
@@ -15,8 +16,11 @@ import { chartExportOptions, readChartTheme, themedChartOption } from './chartTh
 echarts.use([BarChart, LineChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
-export function ChartView({ option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false }: {
+export function ChartView({ option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {
   option: EChartsOption; onReady?: (chart: ChartInstance | null) => void; className?: string;
+  onParallelRange?:(index:number,range:number[]|null)=>void;
+  axisSelections?:ChartSelection[];
+  onBrushSelect?: (area:BrushArea|null)=>void; brushType?:BrushMode;
   onSelect?: (selection: ChartSelection) => void;
   onRangeSelect?: (bounds: [[number, number], [number, number]] | null) => void;
   selection?: ChartSelection | null; rangeSelection?: boolean;
@@ -32,8 +36,8 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
   const previousOption = useRef<EChartsOption | null>(null);
   const interacting = useRef(false);
   interacting.current = Boolean(selection || rangeSelection);
-  const callbacks = useRef({ onReady, onSelect, onRangeSelect });
-  callbacks.current = { onReady, onSelect, onRangeSelect };
+  const callbacks = useRef({ onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange });
+  callbacks.current = { onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange };
   useEffect(() => {
     if (!container.current) return;
     const chart = echarts.init(container.current, undefined, { renderer: 'canvas' });
@@ -41,15 +45,19 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
     gpu.current = new GpuScatter(chart, container.current, setActiveRenderer);
     callbacks.current.onReady?.(chart);
     chart.on('click', event => {
+      const radarEvent=event as unknown as {componentType?:string;name?:string;radarIndex?:number};
+      if(radarEvent.componentType==='radar'){const radar=(chart.getOption().radar as {indicator?:{name:string}[]}[])?.[radarEvent.radarIndex||0];const index=radar?.indicator?.findIndex(item=>item.name===radarEvent.name)??-1;const choice=callbacks.current.axisSelections?.[index];if(choice?.conditions.length)callbacks.current.onSelect?.(choice);return;}
       const candidate = (event as { data?: { linkedSelection?: ChartSelection } }).data?.linkedSelection;
       if (candidate?.conditions.length) callbacks.current.onSelect?.(candidate);
     });
+    chart.on('axisareaselected', event=>{const value=event as {parallelAxisId?:string;intervals?:number[][]};const index=Number(value.parallelAxisId?.replace('prism-dimension-',''));if(Number.isInteger(index)&&value.intervals&&value.intervals.length<=1)callbacks.current.onParallelRange?.(index,value.intervals[0]||null);});
     chart.on('brushEnd', event => {
-      const area = (event as { areas?: { coordRange?: number[][] }[] }).areas?.[0];
+      const area = (event as { areas?: BrushArea[] }).areas?.[0];
+      if(callbacks.current.onBrushSelect){callbacks.current.onBrushSelect(area||null);return;}
       if (!area) { callbacks.current.onRangeSelect?.(null); return; }
       const bounds = area.coordRange;
-      if (bounds?.length === 2 && bounds.every(axis => axis.length === 2 && axis.every(Number.isFinite))) {
-        callbacks.current.onRangeSelect?.(bounds.map(axis => [...axis].sort((a, b) => a - b)) as [[number, number], [number, number]]);
+      if (bounds?.length === 2 && bounds.every(axis => Array.isArray(axis) && axis.length === 2 && axis.every(Number.isFinite))) {
+        callbacks.current.onRangeSelect?.(bounds.map(axis => [...axis as number[]].sort((a, b) => a - b)) as [[number, number], [number, number]]);
       }
     });
     const observer = new ResizeObserver(() => { gpu.current?.invalidate(); chart.resize(); });
@@ -72,17 +80,18 @@ export function ChartView({ option, onReady, className = '', onSelect, onRangeSe
     const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
     // Next-frame latency includes scheduling; it is not GPU completion time.
     void painted;
-    if (onRangeSelect) {
-      chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? 'rect' : false, brushMode: 'single' } });
+    if (onRangeSelect || onBrushSelect) {
+      chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
       chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
     }
+    if(onParallelRange){const axes=chart.getOption().parallelAxis as {id:string;name:string}[];axes?.forEach(axis=>{const condition=selection?.conditions.find(c=>c.column===axis.name&&c.operator==='range');chart.dispatchAction({type:'axisAreaSelect',parallelAxisId:axis.id,intervals:condition?[[condition.lower,condition.upper]]:[]},{silent:true});});}
     if (selection) {
       const series = chart.getOption().series as { data?: { linkedSelection?: ChartSelection }[] }[];
       series?.forEach((item, seriesIndex) => item.data?.forEach((datum, dataIndex) => {
         if (datum.linkedSelection && selectionMatches(datum.linkedSelection, selection)) chart.dispatchAction({ type: 'highlight', seriesIndex, dataIndex });
       }));
     }
-  }, [language, option, selection, rangeSelection, !!onRangeSelect, rendererMode]);
+  }, [language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
   return <>{scatter && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>{t("차트 렌더러")}<select aria-label={t("차트 렌더러")} value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">{t("자동")}</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? t("WebGL 활성") : t("Canvas 활성")}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} style={{ position: 'relative' }} title={t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다.")} role="img" aria-label={onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트")} /></>;
 }
 
