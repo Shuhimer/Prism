@@ -42,7 +42,7 @@ function acquire(signal?: AbortSignal | null): Promise<() => void> {
     else { waiting.push(entry); signal?.addEventListener('abort', entry.cancel, { once: true }); }
   });
 }
-export async function api<T>(url: string, init?: RequestInit): Promise<T> {
+export async function api<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
   const waitingSince=performance.now();
   const release = interactive(url) ? await acquire(init?.signal) : undefined;
   recordMeasurement('client_queue',performance.now()-waitingSince);
@@ -53,11 +53,12 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
     return value; }
   finally { recordMeasurement('request_and_job_wait',performance.now()-started);release?.(); }
 }
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
   let response: Response;
   for (let attempt = 0; ; attempt++) {
     init?.signal?.throwIfAborted();
-    response = await fetch(`/api${url}`, init);
+    const {onJob: _onJob, ...fetchInit} = init || {};
+    response = await fetch(`/api${url}`, fetchInit);
     if (response.status !== 429 || attempt >= 4) break;
     const retry = Number(response.headers.get('Retry-After'));
     await response.body?.cancel();
@@ -76,7 +77,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const expectsJob = url.includes('background=true') || path === '/imports' || /^\/managed-sources\/[^/]+\/refresh$/.test(path) || /^\/connectors\/(postgres|sql|jdbc|s3|object|table)$/.test(path);
   if (response.status === 202 && !expectsJob) {
     let job: Job;
-    try { job = await waitJob(value as Job, undefined, init?.signal || undefined); }
+    try { job = await waitJob(value as Job, init?.onJob, init?.signal || undefined); }
     catch (error) {
       // Disposable reads can be abandoned; durable uploads/analyses keep running.
       if (interactive(url) && init?.signal?.aborted) {
@@ -121,6 +122,7 @@ export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signa
     interval = next.status === job.status ? Math.min(3000, interval * 1.4) : 700;
     job = next;
   }
+  signal?.throwIfAborted(); onStatus?.(job);
   if (job.status === 'failed') throw new Error(job.error || t("서버 작업을 완료하지 못했습니다."));
   if ((job.status as string) === 'cancelled') throw new ApiError(t("작업이 취소되었습니다."), 409);
   const timings=job.result?.measurements;

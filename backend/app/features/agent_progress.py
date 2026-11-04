@@ -1,0 +1,66 @@
+"""Public execution receipts, never provider reasoning or raw tool arguments."""
+import json
+from datetime import datetime, timezone
+from contextlib import contextmanager
+from contextvars import ContextVar
+from uuid import uuid4
+
+_local_job = ContextVar('agent_progress_job', default=None)
+
+
+@contextmanager
+def job_scope(identifier):
+    token = _local_job.set(identifier)
+    try:
+        yield
+    finally:
+        _local_job.reset(token)
+
+
+def publish(events):
+    from ..cluster.context import enabled, attempt
+    if enabled():
+        current = attempt()
+        if current is None:
+            return
+        from ..cluster import db, repository
+        from psycopg.types.json import Jsonb
+        with db.connection() as conn:
+            repository.guard(conn)
+            conn.execute('UPDATE prism_jobs SET result=%s,updated_at=now() WHERE id=%s',
+                         (Jsonb({'progress': events}), current.job_id))
+    elif _local_job.get():
+        from .. import storage
+        with storage.connect() as conn:
+            conn.execute("UPDATE jobs SET result=?,updated_at=? WHERE id=? AND status='running'",
+                         (json.dumps({'progress': events}), datetime.now(timezone.utc).isoformat(), _local_job.get()))
+
+
+class Progress:
+    def __init__(self):
+        self.events = []
+
+    def add(self, phase, summary, *, tool=None, steps=None):
+        event = {'id': uuid4().hex, 'phase': phase, 'summary': summary}
+        if tool:
+            event['tool'] = tool
+        if steps:
+            event['steps'] = steps
+        self.events.append(event)
+        self.events[:] = self.events[-64:]
+        publish(self.events)
+
+
+def receipt(name, result):
+    """Only factual, allowlisted aggregate counts; no arbitrary model/tool text."""
+    if name == 'dataset_metadata':
+        return f"Metadata checked: {len(result.get('columns', []))} columns; {result.get('rows', 0)} filtered rows."
+    if name == 'run_analysis':
+        return 'Analysis submitted. Results are not yet verified.'
+    if name == 'get_analysis_result':
+        return 'Analysis job status and available result summary checked.'
+    if name == 'apply_visualization':
+        return 'Workspace command validated. Client application is pending.'
+    if name.startswith('propose_'):
+        return 'Draft validated. It has not been applied.'
+    return 'Tool result received and added to the next model step.'

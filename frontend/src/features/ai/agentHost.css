@@ -11,3 +11,8 @@
 .agent-host .agent-prompts>button{width:100%;min-width:0;font-size:13px;padding:10px 12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 
 .agent-display-controls{position:relative;display:inline-flex}.agent-display-warning{position:absolute;right:0;top:calc(100% + 8px);z-index:10;width:min(290px,75vw);padding:10px;background:var(--surface);border:1px solid var(--border);box-shadow:0 4px 15px #0003;border-radius:6px;color:var(--text)}.agent-host .agent-panel>header h2{white-space:nowrap;font-size:16px}
+
+.agent-execution { margin-block: .5rem; }
+.agent-execution summary { cursor: pointer; color: var(--muted); }
+.agent-execution ol { padding-inline-start: 1.4rem; }
+.agent-execution li { margin-block: .55rem; overflow-wrap: anywhere; }

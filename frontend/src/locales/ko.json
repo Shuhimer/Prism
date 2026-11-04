@@ -2310,5 +2310,18 @@
   "Collapse graph": "그래프 작게 보기",
   "Add workflow node": "워크플로우 노드 추가",
   "Choose a source, add steps, preview, then create an output dataset.": "원본 선택 → 작업 추가 → 미리보기 → 결과 데이터셋 생성 순서로 진행하세요.",
-  "Needs setup": "설정 필요"
+  "Needs setup": "설정 필요",
+  "Task plan and execution": "작업 계획 및 실행 내역",
+  "Choosing the next action from the current context and tool results.": "현재 화면과 도구 결과를 바탕으로 다음 작업을 준비합니다.",
+  "Public task plan (proposed steps).": "작업 계획입니다. 아직 실행 완료를 의미하지 않습니다.",
+  "Executing validated tool arguments.": "입력값을 검증한 도구를 실행합니다.",
+  "Tool result received and added to the next model step.": "도구 결과를 확인하고 다음 작업의 맥락에 추가했습니다.",
+  "Analysis submitted. Results are not yet verified.": "분석을 요청했습니다. 결과는 아직 확인되지 않았습니다.",
+  "Analysis job status and available result summary checked.": "분석 작업 상태와 조회 가능한 결과 요약을 확인했습니다.",
+  "Workspace command validated. Client application is pending.": "화면 변경 명령을 검증했습니다. 실제 적용 여부는 아래에서 확인하세요.",
+  "Draft validated. It has not been applied.": "제안을 검증했습니다. 아직 적용하지 않았습니다.",
+  "Tool validation failed. The model will receive recovery instructions.": "도구 검증에 실패했습니다. 오류 수정에 필요한 안내를 모델에 전달합니다.",
+  "Waiting for analysis jobs before continuing the original task.": "분석 완료를 기다린 뒤 원래 요청을 계속 수행합니다.",
+  "Response prepared. Check workspace action receipts for applied changes.": "응답을 준비했습니다. 실제 변경 여부는 화면 적용 결과를 확인하세요.",
+  "Execution limit reached. Completed tool results remain available.": "실행 한도에 도달했습니다. 완료된 도구 결과는 유지됩니다."
 }

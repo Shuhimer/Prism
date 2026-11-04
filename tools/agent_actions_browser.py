@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     menu.press('End');expect(menu.get_by_role('menuitem',name='위젯 삭제',exact=True)).to_be_focused()
     menu.press('Escape');expect(menu).not_to_be_visible()
     widget.locator('.canvas-item-bar').click(button='right')
-    menu.get_by_role('menuitem',name='미배치 위젯로 이동',exact=True).click()
+    menu.get_by_role('menuitem',name='미배치 목록으로 이동',exact=True).click()
     expect(page.locator('.canvas-item')).to_have_count(1)
     shelf=page.locator('.shelf-card').filter(has_text='Agent requested chart')
     shelf.click(button='right')
@@ -100,6 +100,7 @@ with sync_playwright() as pw:
     expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
     expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_have_count(2)
     send('qa:autonomous report')
+    expect(agent.locator('.agent-execution').last).to_be_visible(timeout=20000)
     expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Autonomous computed report',timeout=30000)
     expect(page.locator('.canvas-item')).to_have_count(3)
     expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
@@ -113,6 +114,13 @@ with sync_playwright() as pw:
     assert job['status']=='succeeded' and job['result']['analysis']['tables']
     assert analysis['view']=='table' and analysis['placed']
     assert len([w for w in saved['widgets'] if w['kind']=='chart'])==2
+    execution=agent.locator('.agent-execution').last
+    execution.locator('summary').click()
+    expect(execution.get_by_text('Inspect dataset metadata',exact=True).first).to_be_visible()
+    assert 'PRIVATE_TEST_REASONING' not in agent.inner_text()
+    assert execution.locator('[data-phase=verified]').count()>=4
+    page.screenshot(path='/tmp/agent-execution-progress.png')
+    execution.locator('summary').click()
     page.screenshot(path='/tmp/agent-autonomous-report.png')
     for width,height in [(1440,700),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})

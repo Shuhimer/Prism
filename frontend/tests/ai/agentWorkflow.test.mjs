@@ -20,3 +20,15 @@ test('context change after waiting stops continuation',async()=>{
 test('unknown job and repeated analysis loops cannot trigger unbounded waits',async()=>{
  for(const unknown of [true,false]){let calls=0,waits=0;await assert.rejects(runAgentWorkflow(initial,{ensureCurrent(){},progress(){},wait:async()=>{waits++;},request:async()=>{calls++;return {...reply,analysis_jobs:[{id:'job'}],continuation:{job_ids:[unknown?'foreign':'job'],round:calls}};}}),/limit/);assert.equal(calls,unknown?1:4);assert.equal(waits,unknown?0:3);}
 });
+test('retains public plans and verified evidence across analysis continuation and live polling',async()=>{
+ const seen=[],live=[];let round=0;
+ const first={id:'plan',phase:'plan',summary:'Plan',steps:['Inspect','Analyze','Build']};
+ const second={id:'verified',phase:'verified',summary:'Result checked'};
+ const result=await runAgentWorkflow(initial,{ensureCurrent(){},progress(){},liveProgress:e=>live.push(e),wait:async()=>{},request:async(body,onProgress)=>{
+   seen.push(body);onProgress([round?second:first]);
+   return round++?{...reply,progress:[second]}:{...reply,progress:[first],analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:1}};
+ }});
+ assert.deepEqual(result.progress,[first,second]);assert.deepEqual(live[1],[first,second]);
+ assert.match(seen[1].history.at(-1).content,/Inspect/);
+ assert.equal(seen[1].message,initial.message);
+});

@@ -76,7 +76,9 @@ def _dispatch(identifier,kind,function,args,pins):
             try:
                 with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=? WHERE id=?',('running',now(),identifier))
                 started=time.monotonic()
-                result=function(*args)
+                from .features.agent_progress import job_scope
+                with job_scope(identifier):
+                    result=function(*args)
                 timing={'worker_queue_ms':round((started-admitted_at)*1000,3),'worker_execute_ms':round((time.monotonic()-started)*1000,3)}
                 if kind=='managed_refresh':
                     from . import managed_sources

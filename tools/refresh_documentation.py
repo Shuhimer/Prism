@@ -26,6 +26,7 @@ def main():
     shutil.copyfile('/tmp/dashboard-delete.png', ROOT/'docs/images/guide/20-dashboard-delete.png')
     run(sys.executable, 'tools/improvement_acceptance.py', '--agent-only')
     shutil.copyfile('/tmp/agent-composer.png', ROOT/'docs/images/guide/19-agent-workspace.png')
+    shutil.copyfile('/tmp/agent-execution-progress.png', ROOT/'docs/images/guide/26-agent-execution.png')
     run(sys.executable, 'tools/improvement_acceptance.py', '--panels-only')
     shutil.copyfile('/tmp/agent-docked-mobile.png', ROOT/'docs/images/guide/21-agent-mobile-panels.png')
     run(sys.executable, 'tools/improvement_acceptance.py', '--context-only')

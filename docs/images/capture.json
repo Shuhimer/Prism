@@ -627,6 +627,16 @@
       "sha256": "e0a03118d9a63b5a8051d0eb190771c7538006870548e8a871646cf68e91f866",
       "captured_at": "2026-11-04T11:15:25.296602+00:00",
       "scope": "Supplemental preparation/type-correction UX and AI settings capture; actual local API, synthetic data; working tree based on 1b80672."
+    },
+    {
+      "path": "docs/images/guide/26-agent-execution.png",
+      "size": [
+        1440,
+        1050
+      ],
+      "sha256": "ff62e0deb1e963bd7327e1f822527920a45b93069122a72ca743bd1fb0fb4ccc",
+      "captured_at": "2026-11-04T12:01:08.108407+00:00",
+      "scope": "Supplemental actual local API/browser capture with deterministic model provider and synthetic 12-row dataset; multi-step public execution trace; working tree based on 475ed85. External model quality not verified."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

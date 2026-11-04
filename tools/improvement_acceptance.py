@@ -25,6 +25,10 @@ class Provider(BaseHTTPRequestHandler):
             outputs=[m for m in messages if m.get('role')=='tool']
             ids=context.get('analysis_job_ids',[])
             if not outputs:
+                self.reply({'choices':[{'message':{'role':'assistant','reasoning_content':'PRIVATE_TEST_REASONING','tool_calls':[{'id':'public-plan','type':'function','function':{'name':'plan_task','arguments':json.dumps({'steps':['Inspect dataset metadata','Run and verify statistics','Build charts and analysis dashboard']})}}]}}]});return
+            outputs=[m for m in outputs if m.get('tool_call_id')!='public-plan']
+            time.sleep(1)  # Allow the browser to observe real running-job progress.
+            if not outputs:
                 name='get_analysis_result' if ids else 'dataset_metadata'
                 arguments={'job_id':ids[-1]} if ids else {'dataset_id':context['dataset_id'],'columns':['x','y']}
             elif not ids:
