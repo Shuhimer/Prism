@@ -80,3 +80,12 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 ## UI/UX 상세 점검
 
 설정·분석 메뉴·전처리·대시보드의 점검 항목, 수정 이유와 검증 경계는 [UI/UX 검토](ui-review.md)를 참고하세요.
+
+
+## 분석 입력과 모델 검색 회귀
+
+`backend/tests/analytics/test_all_methods_contract.py`는 카탈로그의 **41개 전체 방법**을 Polars/DuckDB 메타데이터 경로와 정상/결측 데이터의 조합에서 사전 검증 후 실제 실행합니다. 모든 방법에 잘못된 자료형 입력도 주어 실행 전 오류가 나오는지 확인합니다. 별도로 업로드 5개 형식, 늦게 나타나는 값, DOUBLE 플래그 불일치, 날짜·시간대, 전부 결측인 Join 키를 검증합니다.
+
+`tools/analysis_inputs_browser.py`는 빈칸이 섞인 숫자 CSV 업로드 → 대응 검정의 변수 수 오류 표시 → 수정 후 실제 분석까지 실행합니다. HTTP URI 유효성, 모델 목록 선택·직접 입력·선택적 토큰도 검사하며 목록 응답은 합성 응답을 사용합니다. `backend/tests/ai/test_model_discovery.py`는 실제 로컬 HTTP 서버에서 토큰 유무와 리다이렉트 차단을 확인합니다. 상용 모델의 추론 품질 검증은 아닙니다.
+
+좌측 목록 검증(`tools/sidebar_library_browser.py`)은 합성 데이터셋 250개와 대시보드 200개로 가상 스크롤, 마지막 항목 접근, 검색·정렬, 목록 확대·복원, 키보드 탭 전환과 작은 화면 배치를 검사합니다. 합성 목록의 원본 데이터 조회 성능을 측정하는 검사는 아닙니다.

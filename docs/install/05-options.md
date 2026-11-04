@@ -12,7 +12,7 @@
 .venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTPS를 사용한다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
+공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTP 또는 HTTPS를 사용할 수 있다. URI와 선택적인 토큰을 입력한 뒤 모델 목록을 조회하거나 모델 ID를 직접 입력한다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
 
 서버 기본 모델을 사용할 경우 values와 Secret으로 설정할 수도 있다:
 

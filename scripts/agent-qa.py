@@ -169,6 +169,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='에이전트 닫기',exact=True).click()
     assert page.get_by_role('textbox',name='대시보드 이름').input_value()=='AI DEMO 성과 보고'
     assert page.locator('.canvas-item').count()==1
+    page.locator('#library-boards-tab').click()
     page.locator('.board-list button').first.click()
     # Explicit multimodal model is valid even for a text-only question.
     page.get_by_role('button',name='AI 에이전트',exact=True).click()

@@ -47,6 +47,10 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   const [notice, setNotice] = useState('');
   const [deleting, setDeleting] = useState('');
   const [reload, setReload] = useState(0);
+  const [available,setAvailable]=useState<string[]>([]);
+  const [discovering,setDiscovering]=useState(false);
+  const discoveryVersion=useRef(0);
+  async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url:draft.base_url,api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch{if(version!==discoveryVersion.current)return;setAvailable([]);setError(t('Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
   const canManageWorkspace = !!(registry?.can_manage_workspace ?? registry?.is_admin);
   useEffect(() => {
     const controller = new AbortController();
@@ -56,7 +60,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [reload]);
-  function update<K extends keyof Draft>(key: K, value: Draft[K]) { setDraft(previous => ({ ...previous, [key]: value })); }
+  function update<K extends keyof Draft>(key: K, value: Draft[K]) { if(key==='base_url'||key==='api_key'){discoveryVersion.current++;setAvailable([]);setDiscovering(false);} setDraft(previous => ({ ...previous, [key]: value })); }
   function edit(model: AgentModel) {
     setEditing(model); setError(''); setNotice(''); setDeleting('');
     setDraft({ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', token_parameter: model.token_parameter || 'max_tokens', timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only });
@@ -77,7 +81,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
       replace(model); setEditing(null); setDraft(freshDraft()); setNotice(t("모델을 저장했습니다. 이미지 지원 확인 결과를 목록에서 확인하세요."));
     } catch {
       // A remote provider error could contain submitted credentials, so never echo it.
-      setError(t("모델을 저장하지 못했습니다. HTTPS 주소, 모델 ID, 인증 키와 서버 연결을 확인한 뒤 다시 시도해 주세요. 입력한 설정은 유지됩니다."));
+      setError(t("모델을 저장하지 못했습니다. HTTP/HTTPS 주소, 모델 ID, 인증 키와 서버 연결을 확인한 뒤 다시 시도해 주세요. 입력한 설정은 유지됩니다."));
     } finally { setBusy(''); }
   }
   async function probe(model: AgentModel) {
@@ -125,9 +129,12 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
           <fieldset disabled={!!busy || !registry} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 13, minWidth: 0 }}>
             <label className="field"><span>{t("이름")}</span><input ref={nameInput} required maxLength={120} value={draft.name} onChange={event => update('name', event.target.value)} placeholder={t("예: 팀 분석 모델")} /></label>
             <label className="field"><span>{t("사용 범위")}</span><select value={draft.scope} onChange={event => update('scope', event.target.value as Scope)}><option value="personal">{t("개인")}</option>{canManageWorkspace && <option value="workspace">{t("워크스페이스")}</option>}</select><small>{canManageWorkspace ? t("워크스페이스 모델은 관리자만 등록·수정할 수 있습니다.") : t("워크스페이스 모델은 관리자가 등록·수정합니다.")}</small></label>
-            <label className="field"><span>{t("OpenAI 호환 API 기본 주소")}</span><input type="url" required maxLength={2048} pattern="https://.*" value={draft.base_url} onChange={event => update('base_url', event.target.value)} placeholder="https://api.example.com/v1" autoCapitalize="none" spellCheck={false} /><small>{t("HTTPS 주소를 입력하세요. 주소에 인증 키를 넣지 마세요.")}</small></label>
-            <label className="field"><span>{t("모델 ID")}</span><input required maxLength={200} value={draft.model} onChange={event => update('model', event.target.value)} placeholder={t("제공업체의 모델 ID")} autoCapitalize="none" spellCheck={false} /></label>
+            <label className="field"><span>{t("OpenAI 호환 API 기본 주소")}</span><input type="url" required maxLength={2048} pattern="https?://.*" value={draft.base_url} onChange={event => update('base_url', event.target.value)} placeholder="https://api.example.com/v1" autoCapitalize="none" spellCheck={false} /><small>{t("HTTP 또는 HTTPS 주소를 입력하세요. 주소에 인증 키를 넣지 마세요.")}</small></label>
             <label className="field"><span>{editing ? t("새 API 키 (선택)") : t("API 키 (필요한 경우)")}</span><input type="password" maxLength={8192} value={draft.api_key} onChange={event => update('api_key', event.target.value)} autoComplete="new-password" spellCheck={false} /><small>{editing ? t("비워 두면 저장된 인증 키를 그대로 사용합니다.") : t("인증 키는 저장 후 다시 표시하지 않습니다.")}</small></label>
+            <div className="agent-models-actions"><button type="button" className="button" disabled={discovering||!draft.base_url} onClick={()=>void discover()}>{t(discovering?'Loading models…':'Load model list')}</button><small>{t('Select a returned model or enter the model ID directly.')}</small></div>
+            {available.length>0&&<label className="field"><span>{t('Discovered models')}</span><select aria-label={t('Discovered models')} value={available.includes(draft.model)?draft.model:''} onChange={event=>update('model',event.target.value)}><option value="">{t('Select a model')}</option>{available.map(id=><option value={id} key={id}>{id}</option>)}</select></label>}
+            <datalist id={formHeading+'-models'}>{available.map(id=><option value={id} key={id}/>)}</datalist>
+            <label className="field"><span>{t("모델 ID")}</span><input list={formHeading+'-models'} required maxLength={200} value={draft.model} onChange={event => update('model', event.target.value)} placeholder={t("제공업체의 모델 ID")} autoCapitalize="none" spellCheck={false} /></label>
             <label className="field"><span>{t("출력 토큰 제한 매개변수")}</span><select value={draft.token_parameter} onChange={event => update('token_parameter', event.target.value as TokenParameter)}><option value="max_tokens">{t("max_tokens (기본 호환)")}</option><option value="max_completion_tokens">max_completion_tokens</option></select><small>{t("제공업체의 API가 요구하는 매개변수를 선택하세요.")}</small></label>
             <div className="agent-models-form-row"><label className="field"><span>{t("제한 시간 (초)")}</span><input type="number" min={1} max={3600} step={1} required value={draft.timeout_seconds} onChange={event => update('timeout_seconds', event.target.value)} /><small>{t("기본 60초, 최대 3,600초")}</small></label><label className="field"><span>{t("선택 우선순위")}</span><input type="number" min={-1000} max={1000} step={1} required value={draft.priority} onChange={event => update('priority', event.target.value)} /><small>{t("높을수록 먼저 선택")}</small></label></div>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="agent-models-note">{t("용도 태그")}</legend>{(Object.keys(tagNames) as Tag[]).map(tag => <label className="agent-models-check" key={tag}><input type="checkbox" checked={draft.tags.includes(tag)} onChange={event => update('tags', event.target.checked ? [...draft.tags, tag] : draft.tags.filter(value => value !== tag))} />{tagNames[tag]}</label>)}</fieldset>

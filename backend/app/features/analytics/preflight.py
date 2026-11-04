@@ -1,0 +1,145 @@
+"""Read-only validation of selected observations before a training job is submitted."""
+from collections import OrderedDict
+from threading import RLock
+import time
+from ... import storage, engine as e
+
+# Immutable source paths/version IDs are part of SQL; short TTL also bounds externally changed files.
+_cache=OrderedDict()
+_cache_lock=RLock()
+def scan(connection,query):
+    from ...cluster.context import identity
+    principal=identity();key=(principal.workspace,principal.subject,query)
+    with _cache_lock:
+        entry=_cache.get(key)
+        if entry and time.monotonic()-entry[0]<30:
+            _cache.move_to_end(key);return entry[1]
+    result=e.rows(connection,query)
+    with _cache_lock:
+        _cache[key]=(time.monotonic(),result);_cache.move_to_end(key)
+        while len(_cache)>256:_cache.popitem(last=False)
+    return result
+from ...advanced_analysis import REGRESSIONS, CHANGES
+
+CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
+GROUPED={'ttest','anova','mannwhitney','kruskal','levene'}
+MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
+
+@storage.pinned_entry
+def check(identifier,request):
+    profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
+    features=list(dict.fromkeys(request.features));method=request.method;errors=[]
+    def require(ok,message):
+        if not ok:errors.append(message)
+    require(bool(features),'Select at least one numeric feature.')
+    require(all(c in columns and columns[c]['numeric'] for c in features),'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
+    if method in {'correlation','kendall','hotelling','association_rules'}|MINING:require(len(features)>=2,'Select at least two numeric features.')
+    if method in {'paired_t','wilcoxon','kendall'}:require(len(features)==2,'Paired tests require exactly two matched columns.')
+    if method=='friedman':require(len(features)>=3,'Friedman requires at least three matched columns.')
+    if method in CHANGES|{'autoregression'}:require(len(features)==1,'Select exactly one measured feature for ordered analysis.')
+    extras=[]
+    if method in REGRESSIONS|CLASSIFIERS|{'regression','regression_compare','kaplan_meier','cox_ph'}:
+        require(request.target in columns,'Select a target/duration column.')
+        if method not in CLASSIFIERS:require(columns.get(request.target,{}).get('numeric',False),'Target/duration must be numeric.')
+        if method!='kaplan_meier':require(request.target not in features,'Target must not also be a predictor.')
+        extras.append(request.target)
+    if method in GROUPED:
+        require(request.group in columns and not columns.get(request.group,{}).get('numeric',True),'Select a categorical group column.')
+        extras.append(request.group)
+    if method in CHANGES|{'autoregression'}:
+        require(request.order_column in columns and (columns.get(request.order_column,{}).get('numeric') or e.temporal(columns.get(request.order_column,{}).get('dtype',''))),'Select a numeric or temporal order column.')
+        require(request.order_column not in features,'Order column must differ from measured features.')
+        extras.append(request.order_column)
+    if method in {'kaplan_meier','cox_ph'}:
+        require(request.event_column in columns and columns.get(request.event_column,{}).get('numeric',False),'Select a numeric event column (0/1).')
+        require(request.event_column!=request.target,'Duration and event columns must differ.')
+        if method=='cox_ph':require(request.event_column not in features,'Event must not also be a predictor.')
+        extras.append(request.event_column)
+    require(not(request.execution_mode=='sample' and method in CHANGES|{'autoregression','kaplan_meier','cox_ph'}),'Ordered and survival methods require whole-data execution.')
+    require(not request.tuning.enabled or method in REGRESSIONS|CLASSIFIERS|{'autoregression'},'Automatic parameter search is unavailable for this method.')
+    if method=='regression_compare':require(request.observation_unit=='independent','Regression comparison requires independent observations.')
+    streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
+    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed),'This method requires an explicit sample above 100,000 source rows.')
+    if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None}
+    names=list(dict.fromkeys(features+[c for c in extras if c]))
+    conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
+    source=f'({e.source(identifier)}) AS input';where=(' OR ' if method=='descriptive' else ' AND ').join(conditions)
+    with e.session() as connection:
+        if request.execution_mode=='sample':
+            connection.execute('SET threads=1')
+            selected=','.join(e.ident(c) for c in names)
+            source=f'(SELECT {selected} FROM ({e.source(identifier)}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)) AS input'
+        aggregates=['count(*) AS n']+[f'CASE WHEN min({e.ident(c)})<>max({e.ident(c)}) THEN 2 WHEN count({e.ident(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
+        stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
+        n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
+        minimum=30 if method in CLASSIFIERS else 10 if method=='friedman' else max(5,len(features)+2) if method in REGRESSIONS|MINING|{'regression','regression_compare','cox_ph','kaplan_meier'} else 3
+        if method in REGRESSIONS:minimum=20
+        if method in CHANGES:minimum=10
+        if method=='hotelling':minimum=len(features)+2
+        if method=='regression_compare':minimum=max(12,len(features)+4)
+        if method in {'descriptive','association_rules'}:minimum=1
+        require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
+        if method not in {'descriptive','association_rules','kaplan_meier'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        cap=5000 if method=='normality' else 10000 if method in {'dbscan','lof','svr','quantile_regression'} else 20000 if method=='cox_ph' else 100000
+        if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
+            require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
+        if method in {'onesample_t','ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
+        if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
+        if method in GROUPED|CLASSIFIERS:
+            key=request.group if method in GROUPED else request.target
+            groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
+            require(len(groups)==2 if method in {'ttest','mannwhitney'} else 2<=len(groups)<=20,'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
+            minimum_group=5 if method=='kruskal' else 4 if method in CLASSIFIERS else 3 if method=='levene' else 2
+            require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
+            if method in CLASSIFIERS:
+                import math
+                held_out=math.ceil(effective*request.hyperparameters.test_size)
+                require(min(held_out,effective-held_out)>=len(groups),'Train and holdout partitions must each contain every class. Adjust the holdout ratio or use more rows.')
+                if request.tuning.enabled:require(all(math.floor(g['n']*(1-request.hyperparameters.test_size))>=request.tuning.folds for g in groups),'Reduce CV folds or provide more training observations per class.')
+        if method in REGRESSIONS|{'regression','regression_compare'}:
+            count=scan(connection,f'SELECT count(DISTINCT {e.ident(request.target)}) AS n FROM {source} WHERE {where}')[0]['n']
+            require(count>1,'Target must vary across valid observations.')
+        if method=='association_rules':
+            binary=' OR '.join(f'{e.ident(c)} NOT IN (0,1)' for c in features)
+            invalid=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({binary})')[0]['n']
+            require(not invalid,'Association rules require binary 0/1 item indicators.')
+        if method in {'paired_t','wilcoxon'}:
+            difference=f'({e.finite(features[0])})-({e.finite(features[1])})'
+            count=scan(connection,f'SELECT count(DISTINCT ({difference})) AS n FROM {source} WHERE {where}')[0]['n']
+            require(count>1,'Paired differences must vary across observations.')
+        if method=='ecdf' and not(request.execution_mode=='sample' and request.sample_size<=5000):
+            distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {e.ident(features[0])} FROM {source} WHERE {where} LIMIT 5001)')[0]['n']
+            require(distinct<=5000,'ECDF supports at most 5,000 distinct plotted values. Reduce the explicit sample size.')
+        if method=='kmeans':
+            values=','.join(e.ident(c) for c in features)
+            count=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {request.k})')[0]['n']
+            require(request.k<=count,'Cluster count cannot exceed distinct observations.')
+        if method=='hotelling' and n>len(features)+1:
+            import numpy as np
+            covariances=[f'covar_samp({e.finite(a)},{e.finite(b)}) AS c{i}_{j}' for i,a in enumerate(features) for j,b in enumerate(features)]
+            cov=scan(connection,f'SELECT {",".join(covariances)} FROM {source} WHERE {where}')[0]
+            matrix=np.array([[cov[f'c{i}_{j}'] for j in range(len(features))] for i in range(len(features))])
+            require(np.linalg.matrix_rank(matrix)==len(features),'Remove linearly dependent or constant predictors: the covariance matrix is singular.')
+        if method=='friedman':
+            varied=' OR '.join(f'{e.ident(c)}!={e.ident(features[0])}' for c in features[1:])
+            count=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({varied})')[0]['n']
+            require(count>0,'Matched conditions have no within-row differences.')
+        if request.tuning.enabled:require(effective<=20000,'Automatic parameter search supports at most 20,000 observations.')
+        if method in CHANGES|{'autoregression'}:
+            order=e.ident(request.order_column)
+            counts=scan(connection,f'SELECT count(*) AS n,count({order}) AS present,count(DISTINCT {order}) AS unique_n FROM {source}')[0]
+            require(counts['n']==counts['present']==counts['unique_n'],'Order values must be unique and nonmissing.')
+            if method=='autoregression':
+                require(n==counts['n'],'Forecasting does not allow missing or nonfinite measures.')
+                lags=request.hyperparameters.lags
+                require(effective>=max(40,3*lags),'Autoregression requires at least max(40, 3 × lags) complete observations.')
+                require(int((effective-lags)*(1-request.hyperparameters.test_size))>=max(lags+2,request.tuning.folds+2),'Too few training windows for the lag count and holdout ratio.')
+                coordinate=e.coordinate(request.order_column,columns[request.order_column]['dtype'])
+                gaps=scan(connection,f'SELECT min(gap) AS low,max(gap) AS high FROM (SELECT ({coordinate})-lag({coordinate}) OVER(ORDER BY {order}) AS gap FROM {source})')[0]
+                if gaps['low'] is not None:
+                    require(gaps['low']>0 and abs(gaps['high']-gaps['low'])<=1e-8+abs(gaps['low'])*1e-7,'Forecasting requires equally spaced order values. Resample irregular data first.')
+        if method in {'kaplan_meier','cox_ph'}:
+            duration=e.ident(request.target);event=e.ident(request.event_column)
+            invalid=scan(connection,f'SELECT count(*) FILTER(WHERE {duration}<=0 OR {event} NOT IN (0,1)) AS invalid,sum({event}) AS events FROM {source} WHERE {where}')[0]
+            require(invalid['invalid']==0 and (invalid['events'] or 0)>=2,'Survival requires positive durations, binary events and at least two observed events.')
+    return {'valid':not errors,'errors':errors,'valid_rows':n,'warnings':['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.']}

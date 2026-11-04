@@ -1,0 +1,67 @@
+import polars as pl
+import pytest
+from app import imports,storage
+from app.features.datasets.inference import normalize_file
+
+
+def test_full_column_inference_ignores_blanks_and_preserves_identifiers(tmp_path):
+    path=tmp_path/'input.parquet'
+    pl.DataFrame({'number':[None,'','  ','12','3.5'],'integer':['','1',None,'2','3'],'text':['a','',None,' b ','2'],
+        'id':['001','002',None,'',' '],'day':['2026-01-01',None,'','  ','2026-02-02']}).write_parquet(path)
+    normalize_file(path);frame=pl.read_parquet(path)
+    assert frame.schema['number']==pl.Float64 and frame['number'].to_list()==[None,None,None,12,3.5]
+    assert frame.schema['integer']==pl.Int64
+    assert frame['id'].to_list()==['001','002',None,None,None]
+    assert frame['text'].to_list()==['a',None,None,' b ','2']
+    assert frame.schema['day']==pl.Date
+
+
+def test_late_values_are_not_lost_to_csv_inference_sample(tmp_path,monkeypatch):
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    path=tmp_path/'late.csv';path.write_text('value,other\n'+''.join(' ,1\n' for _ in range(21000))+'3.25,2\n')
+    result=imports.ingest('late.csv',path)
+    assert result['columns'][0]['numeric']
+    assert result['columns'][0]['missing']==21000
+
+
+@pytest.mark.parametrize('format',['csv','json','ndjson','xlsx','parquet'])
+def test_upload_formats_ignore_null_and_blank_cells(tmp_path,monkeypatch,format):
+    import pandas as pd
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    frame=pd.DataFrame({'value':[None,'','  ','NULL','3.5','7.25'],'key':['a','b','c','d','e','f']})
+    path=tmp_path/f'input.{format}'
+    if format=='csv':frame.to_csv(path,index=False)
+    elif format=='json':frame.to_json(path,orient='records')
+    elif format=='ndjson':frame.to_json(path,orient='records',lines=True)
+    elif format=='xlsx':frame.to_excel(path,index=False)
+    else:frame.to_parquet(path,index=False)
+    result=imports.ingest(path.name,path,True)
+    col=next(c for c in result['columns'] if c['name']=='value')
+    assert col['numeric'] and col['missing']==4
+
+
+def test_double_metadata_flag_is_reconciled_before_analysis(tmp_path,monkeypatch):
+    import json
+    import pandas as pd
+    from app.analysis import AnalysisConfig
+    from app.sql_analysis import run
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    result=storage.save('double',pd.DataFrame({'x':[1.,2.,3.,4.,5.]}))
+    with storage.connect() as connection:
+        row=connection.execute('SELECT profile_json FROM datasets WHERE id=?',(result['id'],)).fetchone()
+        profile=json.loads(row[0]);profile['columns'][0]['numeric']=False
+        connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile),result['id']))
+    assert storage.get(result['id'])['columns'][0]['numeric']
+    assert run(result['id'],AnalysisConfig(method='onesample_t',features=['x']))['used_rows']==5
+
+
+@pytest.mark.parametrize('value,dtype',[
+    ('2026-01-01T12:34:56',pl.Datetime('us')),
+    ('2026-01-01 12:34:56',pl.Datetime('us')),
+    ('2026-01-01T12:34:56+09:00',pl.Datetime('us','UTC')),
+])
+def test_datetime_inference_preserves_time_and_zone(tmp_path,value,dtype):
+    path=tmp_path/'time.parquet';pl.DataFrame({'time':[None,' ',value]}).write_parquet(path)
+    normalize_file(path);result=pl.read_parquet(path)
+    assert result.schema['time']==dtype
+    assert result['time'].null_count()==2

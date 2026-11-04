@@ -217,6 +217,11 @@ def save(name, frame):
         raise
 
 
+def numeric_profile(profile):
+    from . import engine
+    return {**profile,'columns':[{**column,'numeric':engine.numeric(column['dtype'])} for column in profile.get('columns',[])]}
+
+
 def get(identifier):
     from . import managed_sources,assets
     assets.visible('dataset',identifier)
@@ -234,7 +239,7 @@ def get(identifier):
         from .cluster.repository import dataset_row
         row=dataset_row(identifier)
         if row['definition']['kind'] in {'join','pivot'} or row['definition'].get('preparation'): authorize_payload({'identifier':identifier})
-        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
+        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
@@ -246,7 +251,7 @@ def get(identifier):
         from . import execution
         profile=execution.profile(identifier)
         with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
-    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**profile,'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}
+    return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**numeric_profile(profile),'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}
 
 
 def _list_datasets():

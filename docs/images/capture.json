@@ -1,8 +1,12 @@
 {
-  "captured_at": "2026-11-04T02:06:41.600165+00:00",
-  "base_commit": "db44998ccdf830d411050da099b745afb4efa5d0",
-  "runtime_source_sha256": "10906200e3315e8d886d86caf7e67e8678bc054e65a24dd61d1d1858e20972be",
+  "captured_at": "2026-11-04T02:42:58.388695+00:00",
+  "base_commit": "4ec1b18de59b7cf8950681ace9da94751103c19e",
+  "runtime_source_sha256": "f6bc64e540896420a86ec8eaf8bf969344ac7a2d61ba5a722955ac984c6e7cd6",
   "source_paths": [
+    "backend/app/features/analytics/preflight.py",
+    "backend/app/features/datasets/inference.py",
+    "frontend/src/features/navigation/SidebarLibrary.tsx",
+    "frontend/src/features/navigation/sidebarLibrary.css",
     "backend/app/__init__.py",
     "backend/app/accounts.py",
     "backend/app/activity.py",
@@ -209,7 +213,7 @@
         1600,
         1100
       ],
-      "sha256": "d138bc11eef9e4975be20092dfec0b64d36b6b6d73e075b47bc0e407c09d4520"
+      "sha256": "896dd753971035ea6a13990787d5f8c6360e69095d06813efe98ce811efcd330"
     },
     {
       "path": "docs/images/analytics/navigation-analysis.png",
@@ -217,7 +221,7 @@
         1600,
         1100
       ],
-      "sha256": "05bdd941eab233f031b81a42b140a7616d69cbb9ad6e4bd60b05cb8c86c270b8"
+      "sha256": "e935efdf6c749b189b089715eabfe072dfd658cd89bf84cba3a65192ee5eaadf"
     },
     {
       "path": "docs/images/analytics/navigation-dark.png",
@@ -225,7 +229,7 @@
         1600,
         1100
       ],
-      "sha256": "7f39c72a2e8cc963fa7392deec90580256c01e96e5923b467b1160da7edc1b6e"
+      "sha256": "6a5a1cf3147924741c7654daafeba122d10f6c27f36874ecf439fc24e9a9cf2f"
     },
     {
       "path": "docs/images/analytics/scenario-dashboard.png",
@@ -233,7 +237,7 @@
         1588,
         1244
       ],
-      "sha256": "8d2b760be6ed8795bebc3283caa15e7388ab6376b7042bb2bf03f35cb358776e"
+      "sha256": "5c4a0331e4c6d0b46f36b653f1075c0d28d9cadf43bf11ade22058d29b7ea705"
     },
     {
       "path": "docs/images/analytics/simulation.png",
@@ -241,7 +245,7 @@
         960,
         1287
       ],
-      "sha256": "683fbb79a04580effd7c7ecad7acd6b8450d4d63ed37226a21a3a84f22a1751a"
+      "sha256": "beaab9d55bc426a16d99b1ef8c99667fdb13fd7eeb2afacd37a683ca2101ef4e"
     },
     {
       "path": "docs/images/analytics/surface-3d.png",
@@ -257,7 +261,7 @@
         1588,
         1639
       ],
-      "sha256": "b6888a360f8a914571920edc1dddebd1f79b0474bc0666ad9a0c0484650c0417"
+      "sha256": "0e7ac3b5e151fcf4d04da9587ba62543e2b3371975be129c369fb64be4ab9a09"
     },
     {
       "path": "docs/images/analytics/surface-heatmap.png",
@@ -273,7 +277,7 @@
         1700,
         1150
       ],
-      "sha256": "9fbf089023181d8bb3e0f63738168be109de2b0c8db27bc0083eadbad6cf37f4"
+      "sha256": "9ae24aa5cae6db5a255d766e829921ad9b9badd679a0fd489d131855e8aed281"
     },
     {
       "path": "docs/images/charts/gallery-2.png",
@@ -281,7 +285,7 @@
         1700,
         1150
       ],
-      "sha256": "963b249dca10b1340781a14f0ae02060503da2365e5224629abb937ea121756b"
+      "sha256": "5c71e76e4390711fe9e68cca57a0421af8ed896bf07529123f4751fcf0380bb1"
     },
     {
       "path": "docs/images/charts/gallery-3.png",
@@ -289,7 +293,7 @@
         1700,
         1150
       ],
-      "sha256": "e65d8056628b1c591d50e51aa8dbaed5ba97a4a407b6232aeaa9b19b5719342a"
+      "sha256": "4a9691aeebcfa2ff1c97cf843a16abb3326490149a84b7701afacb73522a59a6"
     },
     {
       "path": "docs/images/charts/gallery-4.png",
@@ -297,7 +301,7 @@
         1700,
         1150
       ],
-      "sha256": "d347ab55f54b32378a43ddca95789d857f96137c8b50db6d920d4b0c6373c00f"
+      "sha256": "e79542e04a66c469026fd8b6c7664a1a27f59c17ce134158d85f1938cad5d86b"
     },
     {
       "path": "docs/images/charts/gallery-5.png",
@@ -305,7 +309,7 @@
         1700,
         1150
       ],
-      "sha256": "61f7bb5f371ff79cd4dd0c90c18cd7b0ef836b9adb4d91397f502b4eef57f30e"
+      "sha256": "b7b291e940b4134f94e5e9123c3ab8c8235b8f759e6fc39c8fc050e2b1e8df23"
     },
     {
       "path": "docs/images/charts/gallery-6.png",
@@ -313,7 +317,7 @@
         1700,
         1150
       ],
-      "sha256": "fb619ec401891b68959f4a57cdf623bf14da47db15139fa8d1604193ed58319c"
+      "sha256": "bb0e0edd4c7d204a7f0c4f8c5013c473155df54af32f6c054734b19c324a46aa"
     },
     {
       "path": "docs/images/charts/gallery-dark.png",
@@ -321,7 +325,7 @@
         1700,
         1150
       ],
-      "sha256": "93c643879b7345b23fca01baea00e0f114651695543eda1c44a309313997457e"
+      "sha256": "72ea01579421bd5aa5d7de1df29fcffa4bee348c619307653596e70a47994b70"
     },
     {
       "path": "docs/images/charts/time-editor.png",
@@ -329,7 +333,7 @@
         1700,
         1150
       ],
-      "sha256": "f7b64bfef87533a441fe9a51a1a8ee6414ea4c8ae630e3e0dec2a9fe100ff847"
+      "sha256": "47b954fb0b87117b89b8fec40a94ba7011db3ce27bbaea67cfd829a3bd7b322b"
     },
     {
       "path": "docs/images/guide/01-workspace.png",
@@ -337,7 +341,7 @@
         1600,
         1080
       ],
-      "sha256": "a35b12918ef7a7acdacdba147ef3e05e8bcfc6300869241203f5c1257fa0d314"
+      "sha256": "11bb402ed8955cc5874e33af058b7c3892c69086307ebf1089132f6f9f9cfe9a"
     },
     {
       "path": "docs/images/guide/02-data.png",
@@ -345,7 +349,7 @@
         1600,
         1080
       ],
-      "sha256": "2554899decfb33ff809ba5a365d02d37a497712a2bc63f891e65446ba074f917"
+      "sha256": "7e9deeadf8bd55f3c5c4c3e1399c7bc7d6f2a81f3e95ca3ac4fe62a6481cbdad"
     },
     {
       "path": "docs/images/guide/03-filter.png",
@@ -353,7 +357,7 @@
         1600,
         1080
       ],
-      "sha256": "ec039854e2cca447a3c022cc67a25ff76e8a4e05b495d4625b35534f1c0a6874"
+      "sha256": "8d84418c58b900e513e24d49d78cd57c4ad9dded14d162daf6818f56f98c8f20"
     },
     {
       "path": "docs/images/guide/04-chart.png",
@@ -361,7 +365,7 @@
         1600,
         1080
       ],
-      "sha256": "f22b7b5cf9eee4e08457b43dc082e43cb2f5a63c1bff88136a5b26ee52d0ae7b"
+      "sha256": "d0d9958448aad75385d8e51ec0f314ee94bcc6174fa1dc162b519d24af0e3392"
     },
     {
       "path": "docs/images/guide/05-analysis.png",
@@ -369,7 +373,7 @@
         1600,
         1080
       ],
-      "sha256": "2ed0757932a42a7e6ff01488b4d91eaff016e76b04623d1a7db968d49eca21ea"
+      "sha256": "0828d7bcb2330abab2775052c115db9da634ffec604b778dbd80eb854f65d48a"
     },
     {
       "path": "docs/images/guide/06-graph.png",
@@ -377,7 +381,7 @@
         1600,
         1080
       ],
-      "sha256": "a350dcaad30b0666e80ce7df5586f07698a404cb019f7b69f979458082f093f3"
+      "sha256": "766ac5b9ffc0efb5b4bd1d621d4fd482f41827fcfd4d5931853912cc88cafe55"
     },
     {
       "path": "docs/images/guide/06-settings.png",
@@ -385,7 +389,7 @@
         1230,
         818
       ],
-      "sha256": "12281325af5c8a343a22aadec38ef20309a8b2a80fa38db11bc6ebbf7bcc9d8d"
+      "sha256": "a9b7888aac84ed123c84c903d7301d27bafa11b16e51c937237cfd68c48be7ee"
     },
     {
       "path": "docs/images/guide/07-widget-editor.png",
@@ -393,7 +397,7 @@
         1600,
         1080
       ],
-      "sha256": "5488391d5efd5ddef54cbe318c8de0e533eb31b0de232a353f8c5efb57372f52"
+      "sha256": "a611e929fc358a35db97deb57601de2cfb5827cf3298d7201ffb100fd3fe5c2e"
     },
     {
       "path": "docs/images/guide/08-report-dark.png",
@@ -401,7 +405,7 @@
         1600,
         1080
       ],
-      "sha256": "8a550be2098bbd5ca2ba92e674c3050a651a850757c63a70d15741edf24d92f2"
+      "sha256": "8496a83b53672cc81f5518db83ca83c628fba790269fc7cd81269bfa290b73e8"
     },
     {
       "path": "docs/images/guide/08-report.png",
@@ -409,7 +413,7 @@
         1600,
         1080
       ],
-      "sha256": "e981dd2621d3909cc755cd9e514ed5ebf94637fb5b835daf1fc6a5643244e61f"
+      "sha256": "3f9654236569e5293afbf4009b416b9b3bb9b4cddcdbb2c24ca81c91e97edd64"
     },
     {
       "path": "docs/images/guide/09-schedule.png",
@@ -417,7 +421,7 @@
         1600,
         1080
       ],
-      "sha256": "e3ed96f69abe46817ea89a1ca22944b3d890cbe648a6235af3d90cad2508118d"
+      "sha256": "b164ce5f49516295a910d6c064faeb78bd9cde8d2330915a0ce2eab75bea7ac5"
     },
     {
       "path": "docs/images/guide/10-profile.png",
@@ -425,7 +429,7 @@
         1600,
         1080
       ],
-      "sha256": "563d62fd1fe20551a4f8aa31a003f19ba034321d27336d449bbd0c503246a676"
+      "sha256": "9811b0730d88e526677b4d52344fb0d26da246cf774acd6b2b4833c80cc82dcb"
     },
     {
       "path": "docs/images/guide/11-agent.png",
@@ -433,7 +437,7 @@
         1600,
         1080
       ],
-      "sha256": "ab3f57691e80ceb0918000727aff3a28caac2033fa59dd11c183dfb52f994342"
+      "sha256": "dc147c83f8431d6552a02beb9dd28fbc32f053da04cecf5eb0ea3c14a5aae5f5"
     },
     {
       "path": "docs/images/guide/12-linked-filter.png",
@@ -441,7 +445,7 @@
         1600,
         1080
       ],
-      "sha256": "4ae963273494a102123f790743aace6996aeb4e51d6585d40cfe0ef29e6d031e"
+      "sha256": "b5bfef14c9c4d2c8fedbec1d86e895ba52ffb72023fba0008aea73369d24fa0d"
     },
     {
       "path": "docs/images/guide/13-ai-model-settings-dark.png",
@@ -449,7 +453,7 @@
         1600,
         1080
       ],
-      "sha256": "e98a04d3701e3d16cc92eaf0a9a8c873053fa4b07faa686082bd15efa4642211"
+      "sha256": "9772ed067678c73ab71bf96cf01c9ba70397d68bb545f1693a845a1e84875547"
     },
     {
       "path": "docs/images/guide/13-ai-model-settings.png",
@@ -457,7 +461,7 @@
         1600,
         1080
       ],
-      "sha256": "57418aa3b3ebb9f6d6886cfce96548dd1d9654851246ec454563884ee15d7d26"
+      "sha256": "ad802c373aeb9ef84177b911a0173b993d4c883aa34dfad0cd843e4d505a583f"
     },
     {
       "path": "docs/images/guide/14-ai-model-settings-mobile.png",
@@ -465,7 +469,15 @@
         390,
         844
       ],
-      "sha256": "8e972fb2a114a9e88392a5d6603823e87a790894a1c6368599dbfc93cf201f17"
+      "sha256": "7a566d41071b01326b251ed2cf8b66cc92c98793331ec9ee4c6ba5662e0fc203"
+    },
+    {
+      "path": "docs/images/guide/15-analysis-input-check.png",
+      "size": [
+        1600,
+        1080
+      ],
+      "sha256": "f37cfd3b8a7d1007ba4e543d48d2609d70a256f1c597c4bdbb38c98468d14dee"
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification."

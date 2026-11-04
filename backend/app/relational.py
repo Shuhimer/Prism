@@ -33,7 +33,7 @@ def create_join(spec: JoinSpec):
         alias=name
         while alias in used: alias='right__'+alias
         aliases[name]=alias; used.add(alias)
-    definition={**spec.model_dump(),'pinned_dependencies':pins,'kind':'join','left_columns':list(left),'right_columns':aliases}
+    definition={**spec.model_dump(),'pinned_dependencies':pins,'kind':'join','null_join_key':any(key.left in left_null or key.right in right_null for key in spec.keys),'left_columns':list(left),'right_columns':aliases}
     return storage.register(spec.name,definition)
 
 

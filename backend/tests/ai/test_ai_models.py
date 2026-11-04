@@ -109,7 +109,7 @@ def test_probe_supported_unknown_and_explicit_rejection(monkeypatch):
     assert original(config)['vision_status'] == 'unsupported'
 
 
-@pytest.mark.parametrize('url,address', [('http://example.com','8.8.8.8'),('https://user:key@example.com','8.8.8.8'),('https://example.com','127.0.0.1'),('https://example.com','169.254.169.254'),('https://example.com','10.0.0.1'),('https://example.com','::1')])
+@pytest.mark.parametrize('url,address', [('ftp://example.com','8.8.8.8'),('https://user:key@example.com','8.8.8.8'),('https://example.com','127.0.0.1'),('https://example.com','169.254.169.254'),('https://example.com','10.0.0.1'),('https://example.com','::1')])
 def test_ssrf(monkeypatch, url, address):
     from importlib import reload
     reload(ai)
@@ -143,3 +143,25 @@ def test_model_specific_token_parameter(monkeypatch):
     assert actual_probe({'model': 'x', 'timeout_seconds': 60, 'token_parameter': 'max_completion_tokens'})['vision_status'] == 'supported'
     assert captured[0]['max_completion_tokens'] == 16
     assert 'max_tokens' not in captured[0]
+
+
+def test_http_and_https_default_ports(monkeypatch):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setattr(ai.socket,'getaddrinfo',lambda *a,**kw:[(2,1,6,'',('8.8.8.8',80))])
+    assert ai.validate_url('http://models.example/v1')[1]==80
+    assert ai.validate_url('https://models.example/v1')[1]==443
+
+
+def test_discovery_redacts_failures_and_accepts_optional_token(monkeypatch):
+    observed=[]
+    def response(config,payload,**kwargs):
+        observed.append((config,kwargs))
+        return {'data':[{'id':'text-model'},{'id':'vision-model'},{'id':'text-model'}]}
+    monkeypatch.setattr(ai,'provider_post',response)
+    assert ai.discover_models(ai.DiscoverModels(base_url='http://models.example/v1'))['models']==['text-model','vision-model']
+    assert observed[0][0]['api_key'] is None and observed[0][1]['models']
+    def error(*args,**kwargs):raise ValueError('secret-key-should-not-escape')
+    monkeypatch.setattr(ai,'provider_post',error)
+    with pytest.raises(HTTPException) as caught:ai.discover_models(ai.DiscoverModels(base_url='http://models.example/v1',api_key='secret-key-should-not-escape'))
+    assert 'secret-key' not in str(caught.value)

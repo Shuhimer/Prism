@@ -25,7 +25,7 @@ def capabilities():
 
 class Step(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'cast', 'rename', 'drop', 'filter', 'unique']
+    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'infer', 'cast', 'rename', 'drop', 'filter', 'unique']
     column: str = Field(default='', max_length=512)
     output: str = Field(default='', max_length=512)
     expression: str = Field(default='', max_length=4000)
@@ -156,7 +156,10 @@ def gui_plan(frame, steps):
         try:
             names=frame.collect_schema().names()
             if step.kind not in {'calculate','filter'} and step.column not in names: raise HTTPException(422,f'컬럼이 없습니다: {step.column}')
-            if step.kind=='drop': frame=frame.drop(step.column)
+            if step.kind=='infer':
+                from .features.datasets.inference import infer_plan
+                frame=infer_plan(frame,[step.column])
+            elif step.kind=='drop': frame=frame.drop(step.column)
             elif step.kind=='unique': frame=frame.unique(subset=[step.column],keep='first',maintain_order=True)
             elif step.kind=='filter': frame=frame.filter(expression(step.expression,names))
             else:

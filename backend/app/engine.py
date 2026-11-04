@@ -70,7 +70,8 @@ def literal(value) -> str:
 
 
 def numeric(dtype: str) -> bool:
-    return any(dtype.upper().startswith(prefix) for prefix in ['TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT','UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','FLOAT','DOUBLE','DECIMAL'])
+    value=dtype.strip().upper()
+    return bool(re.match(r'^(?:U?INT(?:8|16|32|64|128)?|REAL|NUMBER|NUMERIC)(?:$|\(|\[)',value)) or any(value.startswith(prefix) for prefix in ['TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT','UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','FLOAT','DOUBLE','DECIMAL'])
 
 
 def temporal(dtype: str) -> bool:
@@ -193,6 +194,7 @@ def source(identifier: str, seen=None) -> str:
         select = [f'l.{ident(name)} AS {ident(name)}' for name in definition['left_columns']]
         select += [f'r.{ident(original)} AS {ident(alias)}' for original,alias in definition['right_columns'].items()]
         on = ' AND '.join(f'l.{ident(key["left"])} = r.{ident(key["right"])}' for key in definition['keys'])
+        if definition.get('null_join_key'): on='FALSE'
         how = {'inner':'INNER','left':'LEFT','right':'RIGHT','full':'FULL'}[definition['how']]
         return f'SELECT {",".join(select)} FROM ({left}) l {how} JOIN ({right}) r ON {on}'
     if kind == 'pivot':

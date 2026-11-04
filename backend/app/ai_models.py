@@ -1,6 +1,6 @@
 """Workspace/personal provider registry. Credentials leave storage only for execution.
 
-Direct HTTPS connections pin a freshly validated public DNS address while retaining
+Direct HTTP/HTTPS connections pin a freshly validated DNS address; HTTPS retains
 TLS hostname verification. Trusted deployment proxies keep their normal routing;
 proxy administrators must enforce the same destination policy at their resolver.
 
@@ -147,10 +147,10 @@ def _allowed_hosts():
 def validate_url(url):
     try:
         parsed = urlsplit(url)
-        if parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        if parsed.scheme not in {'http','https'} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
             raise ValueError()
         host = parsed.hostname.lower()
-        port = parsed.port or 443
+        port = parsed.port or (443 if parsed.scheme=='https' else 80)
         if not _dns_slots.acquire(timeout=0.1):
             raise ValueError()
         try:
@@ -164,7 +164,7 @@ def validate_url(url):
             raise ValueError()
         return host, port, addresses
     except (ValueError, OSError, FutureTimeout):
-        raise HTTPException(422, 'AI API 주소는 HTTPS와 허용된 공개 목적지를 사용해야 합니다.') from None
+        raise HTTPException(422, 'AI API 주소는 HTTP/HTTPS와 허용된 목적지를 사용해야 합니다.') from None
 
 
 class _PinnedHTTPSConnection(__import__('urllib3').connection.HTTPSConnection):
@@ -174,6 +174,16 @@ class _PinnedHTTPSConnection(__import__('urllib3').connection.HTTPSConnection):
         return create_connection((addresses[0], port), self.timeout, source_address=self.source_address, socket_options=self.socket_options)
 
 
+class _PinnedHTTPConnection(__import__('urllib3').connection.HTTPConnection):
+    def _new_conn(self):
+        from urllib3.util.connection import create_connection
+        host,port,addresses=validate_url('http://' + ('['+self.host+']' if ':' in self.host else self.host) + ':'+str(self.port))
+        return create_connection((addresses[0],port),self.timeout,source_address=self.source_address,socket_options=self.socket_options)
+
+class _PinnedHTTPPool(__import__('urllib3').connectionpool.HTTPConnectionPool):
+    ConnectionCls=_PinnedHTTPConnection
+
+
 class _PinnedHTTPSPool(__import__('urllib3').connectionpool.HTTPSConnectionPool):
     ConnectionCls = _PinnedHTTPSConnection
 
@@ -181,20 +191,24 @@ class _PinnedHTTPSPool(__import__('urllib3').connectionpool.HTTPSConnectionPool)
 class _SafeAdapter(requests.adapters.HTTPAdapter):
     def init_poolmanager(self, *args, **kwargs):
         super().init_poolmanager(*args, **kwargs)
-        self.poolmanager.pool_classes_by_scheme = dict(self.poolmanager.pool_classes_by_scheme, https=_PinnedHTTPSPool)
+        self.poolmanager.pool_classes_by_scheme = dict(self.poolmanager.pool_classes_by_scheme, https=_PinnedHTTPSPool, http=_PinnedHTTPPool)
 
 
-def provider_post(config, payload, deadline=None):
+def provider_post(config, payload, deadline=None, *, models=False):
     """Bounded, redirect-free JSON provider call, also usable by the agent."""
     deadline = deadline or time.monotonic() + config['timeout_seconds']
-    url = config['base_url'].rstrip('/') + '/chat/completions'
+    url = config['base_url'].rstrip('/') + ('/models' if models else '/chat/completions')
     validate_url(url)
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError('Provider deadline expired')
     with requests.Session() as session:
         session.mount('https://', _SafeAdapter(max_retries=0))
-        with session.post(url, json=payload, headers={'Authorization': 'Bearer ' + config.get('api_key', '')}, timeout=Timeout(total=remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
+        session.mount('http://', _SafeAdapter(max_retries=0))
+        request=session.get if models else session.post
+        kwargs={} if models else {'json':payload}
+        headers={'Authorization':'Bearer '+config['api_key']} if config.get('api_key') else {}
+        with request(url, **kwargs, headers=headers, timeout=Timeout(total=remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
             if 300 <= response.status_code < 400:
                 raise HTTPException(422, 'AI API의 다른 주소로 이동하는 응답은 허용하지 않습니다.')
             body = bytearray()
@@ -260,6 +274,25 @@ def probe(config):
 def _editable(row):
     if row['scope'] == 'workspace' and not is_admin():
         raise HTTPException(403, '공용 AI 모델을 변경하려면 관리자 권한이 필요합니다.')
+
+
+class DiscoverModels(BaseModel):
+    base_url: str = Field(min_length=1,max_length=2048)
+    api_key: str | None = Field(default=None,max_length=8192,repr=False)
+    timeout_seconds: int = Field(default=60,ge=1,le=3600)
+
+
+@router.post('/discover')
+def discover_models(request: DiscoverModels):
+    validate_url(request.base_url)
+    try:
+        result=provider_post(request.model_dump(),None,models=True)
+        values=result.get('data',[])
+        if not isinstance(values,list): raise ValueError()
+        names=sorted({row['id'] for row in values if isinstance(row,dict) and isinstance(row.get('id'),str) and 0<len(row['id'])<=200})[:1000]
+        return {'models':names}
+    except Exception:
+        raise HTTPException(422,'Model list could not be loaded. Check the URI/token or enter the model ID manually.') from None
 
 
 @router.get('')

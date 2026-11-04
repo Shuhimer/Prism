@@ -66,6 +66,17 @@ def chart(identifier: str, config: ChartConfig, idempotency_key: str | None = He
     return service.chart(identifier, config)
 
 
+@router.post('/api/datasets/{identifier}/analysis/validate')
+def validate_analysis(identifier: str, config: dict):
+    from ..analytics.preflight import check
+    from pydantic import ValidationError
+    service.get(identifier)
+    try:parsed=AnalysisConfig.model_validate(config)
+    except ValidationError as exc:
+        return {'valid':False,'errors':['.'.join(map(str,item['loc']))+': '+item['msg'] for item in exc.errors(include_input=False)],'warnings':[],'valid_rows':None}
+    return check(identifier,parsed)
+
+
 @router.post('/api/datasets/{identifier}/analysis')
 def analysis(identifier: str, config: AnalysisConfig, background: bool = False, idempotency_key: str | None = Header(default=None)):
     if enabled():
