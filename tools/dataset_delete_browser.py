@@ -5,6 +5,8 @@ parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args
 with sync_playwright() as pw:
     browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1050});errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False)
+    assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
     result=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Delete QA dataset.csv','mimeType':'text/csv','buffer':b'x,y\n1,2\n2,4\n'}})
     assert result.ok,result.text();dataset=result.json();identifier=dataset['id']
     page.goto(args.url);page.locator('#library-data-tab').click()
@@ -31,6 +33,23 @@ with sync_playwright() as pw:
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     expect(dialog.get_by_role('button',name='취소',exact=True)).to_be_in_viewport()
     dialog.get_by_role('button',name='취소',exact=True).click()
+    page.set_viewport_size({'width':1440,'height':1050})
+    child=page.request.post(args.url+'/api/datasets/join',data={'name':'Delete impact child','left_id':identifier,'right_id':identifier,'keys':[{'left':'x','right':'x'}]})
+    assert child.ok,child.text()
+    child_id=child.json()['id']
+    delete.click()
+    expect(dialog).to_contain_text('Delete protection QA')
+    expect(dialog).to_contain_text('Delete impact child')
+    dialog.get_by_role('checkbox',name='참조 연결을 끊고 삭제',exact=True).check()
+    page.screenshot(path='/tmp/dataset-disconnect.png')
+    dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    expect(dialog).not_to_be_visible(timeout=15000)
+    boards=page.request.get(args.url+'/api/dashboards').json()
+    assert next(b for b in boards if b['id']=='delete-reference-qa')['widgets']==[]
+    assert page.request.get(args.url+f'/api/datasets/{child_id}').status==410
+    assert page.request.post(args.url+f'/api/assets/dataset/{identifier}/restore').ok
+    assert page.request.get(args.url+f'/api/datasets/{child_id}').ok
+    assert next(b for b in page.request.get(args.url+'/api/dashboards').json() if b['id']=='delete-reference-qa')['widgets']==[]
     assert not errors,errors
     browser.close()
-    print('PASS: visible dataset delete, cancel, trash, list refresh, restoration, reference protection and mobile dialog')
+    print('PASS: visible dataset delete, cancel, trash, list refresh, restoration, reference protection, explicit detach deletion, retained disconnection on restore and mobile dialog')

@@ -253,3 +253,10 @@ def test_invalid_encryption_key_and_changed_key_are_distinct(monkeypatch):
     monkeypatch.setenv('PRISM_AI_ENCRYPTION_KEY',Fernet.generate_key().decode())
     with pytest.raises(HTTPException) as caught:ai.resolve_model(model_id=registered['id'])
     assert caught.value.headers['X-Prism-Error-Code']=='ai_encryption_mismatch'
+
+
+def test_output_token_budget_roundtrips_and_is_bounded():
+    result=make(max_output_tokens=16384)
+    assert result['max_output_tokens']==16384
+    assert ai.resolve_model()['max_output_tokens']==16384
+    with pytest.raises(ValueError):ai.ModelSettings(name='x',model='x',base_url='https://models.example',max_output_tokens=100000)

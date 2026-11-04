@@ -15,19 +15,34 @@ with sync_playwright() as pw:
     agent=page.locator('.agent-panel')
     expect(agent.locator('.agent-settings')).not_to_have_attribute('open','')
     expect(agent.locator('form')).to_be_visible()
+    expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
     assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>agent.evaluate('(n)=>n.clientHeight')*.5
     def send(command):
         agent.get_by_label('에이전트에게 질문',exact=True).fill(command)
         agent.get_by_role('button',name='보내기',exact=True).click()
-    send('qa:create chart')
+    composer=agent.get_by_label('에이전트에게 질문',exact=True)
+    assert composer.evaluate('(n)=>n.clientHeight')<=50
+    composer.fill('first');composer.press('Shift+Enter');composer.type('second');composer.press('Alt+Enter');composer.type('third')
+    expect(composer).to_have_value('first\nsecond\nthird')
+    composer.fill('\n'.join(['line']*8))
+    assert composer.evaluate('(n)=>n.clientHeight')<=136
+    assert composer.evaluate('(n)=>getComputedStyle(n).overflowY')=='auto'
+    composer.fill('차트 구현해줘')
+    composer.dispatch_event('keydown',{'key':'Enter','isComposing':True,'keyCode':229,'bubbles':True})
+    expect(composer).to_have_value('차트 구현해줘')
+    composer.press('Enter')
     expect(agent.get_by_text('현재 작업 화면에 적용했습니다.',exact=True)).to_have_count(1,timeout=20000)
     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Agent requested chart')
-    send('qa:edit chart')
+    send('차트 제목을 변경해줘')
     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Agent edited chart',timeout=20000)
+    expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=20000)
+    expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
+    page.screenshot(path='/tmp/agent-composer.png')
     send('qa:new dashboard')
     expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Agent requested dashboard',timeout=20000)
     expect(page.locator('.canvas-item')).to_have_count(2)
-    expect(agent.get_by_text('qa:create chart',exact=True)).to_be_visible()
+    expect(agent.get_by_role('button',name='Model suggestion for dashboard',exact=True)).to_be_visible(timeout=20000)
+    expect(agent.get_by_text('차트 구현해줘',exact=True)).to_be_visible()
     send('qa:add chart');expect(page.locator('.canvas-item')).to_have_count(3,timeout=20000)
     expect(agent.get_by_text('현재 작업 화면에 적용했습니다.',exact=True)).to_have_count(4)
     for _ in range(100):
@@ -75,4 +90,4 @@ with sync_playwright() as pw:
         assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>height*.4
         page.screenshot(path=f'/tmp/agent-chat-{width}.png')
     assert not errors,errors
-    browser.close();print('PASS: real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat and responsive composer')
+    browser.close();print('PASS: Enter send, Shift/Alt+Enter newlines, IME guard, 1–5-line scrolling, text-to-action recovery, real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat and responsive composer')

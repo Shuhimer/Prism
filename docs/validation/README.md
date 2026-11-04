@@ -96,3 +96,6 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 
 
 `python tools/improvement_acceptance.py --agent-only`로 에이전트 UI 적용만 독립 실행할 수 있습니다. 실제 차트 생성·수정, 기존 대시보드 제목/차트 수정, 연동 OFF에서 필터 적용, 수동 적용 중복 방지, 응답 대기 및 데이터셋 읽기 중 화면 이동 보호를 검사합니다. `backend/tests/ai/test_agent.py`와 `frontend/tests/ai/agentContext.test.mjs`는 후속 모델 호출 실패에 의한 적용 결과 유실 방지, 실제 적용 이력 전달, 자동 저장 버전 변경과 실제 내용 변경의 구분을 검증합니다. 클러스터 스냅샷 비교의 단위 테스트는 실제 클러스터 배포 검증을 대체하지 않습니다.
+
+
+`python tools/improvement_acceptance.py --dataset-delete-only`는 일반 삭제 보호, 참조 연결 해제, src 하위 조인 영향·복구, 대시보드 객체 제거, 모바일 확인창을 실제 API/브라우저로 검증합니다. 에이전트 독립 검증은 “차트 구현해줘” 요청의 텍스트 답변→실행 재확인→실제 UI 적용, 모델 생성 추천의 화면별 갱신, Enter/Shift+Enter/Alt+Enter·IME·5줄 스크롤을 포함합니다. 응답 잘림 진단, 출력 토큰 설정과 `agent_prompts` worker 분기는 백엔드 AI 모듈 테스트로 검사합니다. 문서의 18/19 캡처는 이 독립 검증에서 생성하며, `refresh_documentation.py`에서도 재생성합니다.

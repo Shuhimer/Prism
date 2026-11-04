@@ -118,6 +118,7 @@ def capture(dataset):
             snap('02-data',[page.get_by_role('button',name='데이터 불러오기',exact=True),page.locator('.dataset-list'),page.locator('.dataset-viewport')])
             page.locator('.page-actions').get_by_role('button',name='데이터셋 삭제',exact=True).click()
             expect(page.get_by_role('dialog',name='데이터셋 삭제',exact=True)).to_be_visible()
+            expect(page.get_by_role('dialog',name='데이터셋 삭제',exact=True)).to_contain_text('참조 대시보드')
             snap('16-dataset-delete')
             page.get_by_role('dialog',name='데이터셋 삭제',exact=True).get_by_role('button',name='취소',exact=True).click()
             page.locator('.dataset-viewport').get_by_role('button',name='지역 필터',exact=True).click()

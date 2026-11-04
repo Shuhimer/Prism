@@ -32,3 +32,8 @@
 .agent-panel .agent-model-note summary{cursor:pointer}
 .agent-action-status{color:var(--accent);font-weight:600}
 @media(max-height:540px){.agent-panel{overflow:auto}.agent-panel>.agent-conversation{flex:1 0 160px}.agent-panel>form{max-height:none}.agent-settings-body{max-height:120px}}
+
+/* One line by default, up to five lines; excess text scrolls inside the composer. */
+.agent-panel form textarea{box-sizing:border-box;line-height:22px;min-height:46px;max-height:136px;resize:none;overflow-y:hidden}
+
+.agent-prompt-status{font-size:11px;color:var(--text-muted);margin:0 0 6px}

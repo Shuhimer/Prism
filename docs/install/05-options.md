@@ -22,6 +22,7 @@ runtime:
   aiModel: provider-model-id
   aiTimeoutSeconds: 60
   aiTokenParameter: max_completion_tokens
+  aiMaxOutputTokens: 8192
 ```
 
 `PRISM_AI_API_KEY`는 Secret에만 둔다. 구형 호환 API에는 `max_tokens`를 선택한다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.

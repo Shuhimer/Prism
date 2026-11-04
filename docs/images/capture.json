@@ -507,7 +507,28 @@
         1080
       ],
       "sha256": "de83a0df493c6002c9ffb4b6a44b14003d1a893bff592b1d2d02a2cfdcc6daa0"
+    },
+    {
+      "path": "docs/images/guide/18-dataset-disconnect.png",
+      "size": [
+        1440,
+        1050
+      ],
+      "sha256": "3cc88bfa34909935164bc679f699af2e8071dcf70f68a1f924456319f3b7d35a",
+      "captured_at": "2026-11-04T06:28:36.203357+00:00",
+      "scope": "Supplemental local API/browser capture from the working tree; synthetic data and deterministic test provider; not a live GLM-5.3 verification."
+    },
+    {
+      "path": "docs/images/guide/19-agent-workspace.png",
+      "size": [
+        1440,
+        1050
+      ],
+      "sha256": "d0fc52324849152f2cb9fa166c47ec2a72ca9d34b14378c030f72c94215c4391",
+      "captured_at": "2026-11-04T06:32:27.130436+00:00",
+      "scope": "Supplemental local API/browser capture from the working tree; synthetic data and deterministic test provider; not a live GLM-5.3 verification."
     }
   ],
-  "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification."
+  "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",
+  "supplemental_note": "Images with individual captured_at fields are later supplemental captures and do not use the earlier full-capture runtime_source_sha256."
 }

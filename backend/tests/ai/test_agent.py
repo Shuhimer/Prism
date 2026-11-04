@@ -235,7 +235,7 @@ def test_older_provider_token_parameter(configured, monkeypatch):
     monkeypatch.setenv('PRISM_AI_TOKEN_PARAMETER', 'max_tokens')
     monkeypatch.setattr(agent.requests, 'post', lambda *args, **kwargs: seen.append(kwargs['json']) or Response())
     agent.provider([], [], time.monotonic() + 2)
-    assert seen[0]['max_tokens'] == 2200 and 'max_completion_tokens' not in seen[0]
+    assert seen[0]['max_tokens'] == 8192 and 'max_completion_tokens' not in seen[0]
 
 
 def test_builder_update_and_image_validation(dataset):
@@ -489,3 +489,76 @@ def test_cluster_autosave_revision_rebases_only_identical_snapshot(dataset,monke
         assert agent.validate_proposal(proposal,context)['widget_id']=='widget'
         row['name']='Another edit'
         with pytest.raises(ValueError,match='Stale revision'):agent.validate_proposal(proposal,context)
+
+
+def test_text_only_claim_is_retried_into_actual_ui_action(dataset,configured,monkeypatch):
+    proposal={'type':'chart','dataset_id':dataset,'title':'Actual chart','reason':'Requested','charts':[{'kind':'bar','x':'group','y':'x','title':'Actual chart'}]}
+    seen=[]
+    def fake(messages,*args):
+        seen.append(messages[-1])
+        if len(seen)==1:return {'content':'I have created your chart.'}
+        return {'tool_calls':[tool('apply_visualization',proposal)]}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat({**request(dataset),'message':'차트 구현해줘','apply_changes':True})
+    assert len(seen)==2 and seen[1]['role']=='system'
+    assert result['proposals'][0]['execution']=='apply'
+    assert result['application_reason'] is None
+
+
+def test_execution_check_is_bounded_and_does_not_invent_actions(dataset,configured,monkeypatch):
+    seen=[]
+    def fake(*args):seen.append(1);return {'content':'A scatter chart shows the relation between two variables.'}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat({**request(dataset),'message':'What is a scatter chart?','apply_changes':True})
+    assert len(seen)==2 and not result['proposals']
+    assert result['application_reason']=='no_action_tool'
+
+
+def test_truncated_model_response_is_not_treated_as_completed_ui_work(dataset,configured,monkeypatch):
+    monkeypatch.setattr(agent,'provider',lambda *args:{'content':None,'_finish_reason':'length'})
+    result=agent.chat({**request(dataset),'message':'차트 구현해줘','apply_changes':True})
+    assert result['application_reason']=='output_limit' and not result['proposals']
+
+
+@pytest.mark.parametrize('prompts',[[],['차트 구현해줘'],['A','B','C']])
+def test_prompt_recommendations_are_model_generated_without_execution(dataset,configured,monkeypatch,prompts):
+    seen=[]
+    def fake(messages,tools,deadline):
+        seen.append((messages,tools))
+        return {'content':json.dumps({'prompts':prompts})}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.recommend_prompts({'context':request(dataset)['context'],'history':[{'role':'user','content':'차트 구현해줘'}]})
+    assert result['prompts']==prompts
+    assert seen[0][1]==[] and '차트 구현해줘' in seen[0][0][-1]['content']
+
+
+@pytest.mark.parametrize('reply',[{'content':'not json'},{'content':'{"prompts":["1","2","3","4"]}'},{'content':'{"prompts":[]}','tool_calls':[{'function':{'name':'apply_visualization'}}]}])
+def test_prompt_recommendations_reject_invalid_output_and_tool_calls(dataset,configured,monkeypatch,reply):
+    monkeypatch.setattr(agent,'provider',lambda *args:reply)
+    with pytest.raises(HTTPException):agent.recommend_prompts({'context':request(dataset)['context']})
+
+
+def test_prompt_recommendations_use_cluster_dispatch_contract(dataset,configured,monkeypatch):
+    monkeypatch.setattr(agent,'provider',lambda *args:{'content':'{"prompts":["차트 구현해줘"]}'})
+    assert 'agent_prompts' in repository.KINDS
+    value=operations.execute('agent_prompts',{'spec':{'context':request(dataset)['context']}})['value']
+    assert value['prompts']==['차트 구현해줘']
+
+
+def test_invalid_environment_output_budget_rejects_before_transport(configured,monkeypatch):
+    monkeypatch.setenv('PRISM_AI_MAX_OUTPUT_TOKENS','2')
+    with pytest.raises(HTTPException) as error:agent.provider([],[],time.monotonic()+2)
+    assert error.value.status_code==503
+
+
+def test_reasoning_provider_tool_continuation_preserves_protocol_not_ui_trace(dataset,configured,monkeypatch):
+    calls=[]
+    def fake(messages,*args):
+        calls.append(1)
+        if len(calls)==1:return {'content':None,'reasoning_content':'provider-owned-continuation','tool_calls':[tool('describe_screen',{})]}
+        assistant=next(m for m in messages if m['role']=='assistant')
+        assert assistant['reasoning_content']=='provider-owned-continuation'
+        return {'content':'Explanation'}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat(request(dataset))
+    assert 'provider-owned-continuation' not in json.dumps(result)

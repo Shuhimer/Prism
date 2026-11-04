@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");options=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -14,8 +14,15 @@ class Provider(BaseHTTPRequestHandler):
         global calls
         payload=json.loads(self.rfile.read(int(self.headers['Content-Length'])));calls+=1
         messages=payload.get('messages',[])
-        command=next((m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'].startswith('qa:')),None)
+        if any(m.get('role')=='system' and m.get('content','').startswith('Generate next user prompts for Prism') for m in messages):
+            context=json.loads(messages[-1]['content']);name=context['context']['page']
+            self.reply({'choices':[{'message':{'role':'assistant','content':json.dumps({'prompts':[f'Model suggestion for {name}',f'Follow-up after {len(context["history"])} turns']})}}]});return
+        aliases={'차트 구현해줘':'qa:create chart','차트 제목을 변경해줘':'qa:edit chart'}
+        command=next((m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and (m['content'].startswith('qa:') or m['content'] in aliases)),None)
+        command=aliases.get(command,command)
         if command:
+            if command=='qa:create chart' and not any(m.get('role')=='system' and m.get('content','').startswith('Execution check:') for m in messages):
+                self.reply({'choices':[{'message':{'role':'assistant','content':'I created your chart.'}}]});return
             if messages[-1].get('role')=='tool':
                 self.reply({'choices':[{'message':{'role':'assistant','content':'Requested workspace action prepared.'}}]});return
             context=json.loads(next(m['content'].split('Untrusted screen context: ',1)[1] for m in messages if isinstance(m.get('content'),str) and m['content'].startswith('Untrusted screen context: ')))
@@ -49,7 +56,9 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                     except httpx.HTTPError:pass
                     time.sleep(.1)
                 else:raise RuntimeError('Disposable API startup timed out')
-            if options.agent_only:
+            if options.dataset_delete_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
+            elif options.agent_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
             else:
                 subprocess.run([sys.executable,str(ROOT/'tools/improvement_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)

@@ -26,7 +26,7 @@ def _execute(kind,payload):
         from .. import managed_sources
         value=managed_sources.run_refresh(payload)
         return {'dataset_id':value['id'],'version_id':value['version_id'],'managed_refresh':value}
-    if kind in {'agent_chat','agent_metadata','agent_insight'}:
+    if kind in {'agent_chat','agent_metadata','agent_insight','agent_prompts'}:
         from ..agent import dispatch
         return {'value':dispatch(kind,payload)}
     if kind=='upload': result=datasets.ingest(payload['filename'],blobs.local(payload['input_object']),False)

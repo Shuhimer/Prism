@@ -60,6 +60,7 @@ class ModelSettings(BaseModel):
     priority: int = Field(default=0, ge=-1000, le=1000)
     text_only: bool = False
     token_parameter: Literal['max_tokens', 'max_completion_tokens'] = 'max_tokens'
+    max_output_tokens: int = Field(default=8192, ge=256, le=65536)
 
 
 def is_admin():

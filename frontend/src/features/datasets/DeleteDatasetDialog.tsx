@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, post } from '../../api';
 import { t } from '../../i18n';
 import type { DatasetInfo } from '../../types';
@@ -7,19 +7,31 @@ import './datasetActions.css';
 
 export function DeleteDatasetDialog({dataset,close,onDeleted}:{dataset:DatasetInfo;close:()=>void;onDeleted:()=>void}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [detach,setDetach]=useState(false),[loading,setLoading]=useState(true);
+  const [preview,setPreview]=useState<{token:string;boards:{id:string;name:string;widgets:number}[];history_count:number;downstream:{id:string;name:string;direct:boolean}[];upstream:{id:string;name:string}[];blocked:boolean;permission_blocked:boolean}|null>(null);
+  const path=`/assets/${dataset.managed_source?'managed_source':'dataset'}/${encodeURIComponent(dataset.id)}`;
+  useEffect(()=>{const controller=new AbortController();api<NonNullable<typeof preview>>(`${path}/deletion-preview`,{signal:controller.signal}).then(setPreview).catch(error=>{if(!controller.signal.aborted)setError(error.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[path]);
   const dialog=useDialogFocus(()=>{if(!busy)close();});
   async function remove(){
     setBusy(true);setError('');
     try {
-      await api(`/assets/${dataset.managed_source?'managed_source':'dataset'}/${encodeURIComponent(dataset.id)}`,{...post({}),method:'DELETE'});
+      await api(path,{...post(detach?{detach_references:true,reference_token:preview?.token}:{}),method:'DELETE'});
       onDeleted();
     } catch(error) {setError((error as Error).message);setBusy(false);}
   }
   return <div className="modal-backdrop"><div ref={dialog} className="dataset-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="dataset-delete-title" aria-describedby="dataset-delete-help" tabIndex={-1}>
     <h2 id="dataset-delete-title">{t('Delete dataset')}</h2><p className="dataset-delete-name">{dataset.name}</p>
     <p id="dataset-delete-help">{t('The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.')}</p>
-    <p>{t('Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.')}</p>
+    {loading?<p role="status">{t('Checking dataset references…')}</p>:preview&&<section>
+      <p>{t('Referenced dashboards')}: {preview.boards.length} · {t('Retained history entries')}: {preview.history_count}</p>
+      {preview.boards.length>0&&<ul className="dataset-delete-references">{preview.boards.map(board=><li key={board.id}>{board.name} · {board.widgets} {t('widgets')}</li>)}</ul>}
+      {preview.downstream.length>0&&<><strong>{t('Affected downstream datasets (this dataset is the source)')}</strong><ul className="dataset-delete-references">{preview.downstream.map(item=><li key={item.id}>{item.name} · {t(item.direct?'Direct dependency':'Indirect dependency')}</li>)}</ul></>}
+      {preview.downstream.length>0&&<p>{t('Deleting this source can make downstream dataset queries and reruns fail. Downstream datasets are kept, and retained references protect the source from permanent cleanup. Restore the source to reconnect them.')}</p>}
+      {preview.upstream.length>0&&<p>{t('Input datasets (this dataset is the target; these do not block deletion)')}: {preview.upstream.map(item=>item.name).join(', ')}</p>}
+      {preview.blocked&&<p role="alert">{t('Trained models, managed source versions, active jobs or references without edit permission must be resolved first. They cannot be automatically detached.')}</p>}
+      {(preview.boards.length>0||preview.history_count>0||preview.downstream.length>0)&&<><label className="dataset-detach-option"><input type="checkbox" checked={detach} disabled={busy||preview.blocked} onChange={event=>setDetach(event.target.checked)}/>{t('Disconnect references and delete')}</label><p>{t('This removes referencing widgets from dashboards and retained dashboard history. Other widgets remain. Restoring the dataset will not restore these connections.')}</p></>}
+    </section>}
     {error&&<p role="alert" className="error-banner">{error}</p>}
-    <div className="button-row"><button className="button" disabled={busy} onClick={close}>{t('취소')}</button><button className="button" disabled={busy} onClick={()=>void remove()}>{busy?t('처리 중…'):t('휴지통으로 이동')}</button></div>
+    <div className="button-row"><button className="button" disabled={busy} onClick={close}>{t('취소')}</button><button className="button" disabled={busy||loading} onClick={()=>void remove()}>{busy?t('처리 중…'):t('휴지통으로 이동')}</button></div>
   </div></div>;
 }

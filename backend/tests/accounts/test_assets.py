@@ -47,3 +47,129 @@ def test_dataset_delete_reference_protection_and_recovery(client):
     assert client.get('/api/datasets/data').status_code==410
     assert client.post('/api/assets/dataset/data/restore').status_code==200
     assert client.get('/api/datasets/data').json()['name']=='new name'
+
+
+def seed_detach():
+    with storage.connect() as conn:
+        conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',('data','source',activity.stamp(),b'',json.dumps({'kind':'file','path':'/not-opened'}),json.dumps({'rows':1,'columns':[]})))
+    linked={'id':'linked','datasetId':'data','config':{'title':'Linked'}}
+    note={'id':'note','kind':'text','content':'Keep me'}
+    old=assets.save_local('board','Board',[linked,note],None)
+    assets.save_local('board','Board',[linked,note],old['revision'])
+
+
+def test_detach_preview_delete_preserves_unrelated_widgets_and_history(client):
+    seed_detach()
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert preview['boards']==[{'id':'board','name':'Board','widgets':1}]
+    assert preview['history_count']==1 and not preview['blocked']
+    result=client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']})
+    assert result.status_code==200,result.text
+    board=client.get('/api/dashboards').json()[0]
+    assert board['revision']==3 and [w['id'] for w in board['widgets']]==['note']
+    with accounts.connection() as conn:
+        history=assets.execute(conn,"SELECT content FROM prism_asset_versions WHERE kind='dashboard'").fetchall()
+        assert len(history)==1
+        assert [w['id'] for w in json.loads(history[0]['content'])['widgets']]==['note']
+    assert client.post('/api/assets/dataset/data/restore').status_code==200
+    assert len(client.get('/api/dashboards').json()[0]['widgets'])==1
+
+
+def test_detach_requires_fresh_confirmation_and_rolls_back(client):
+    seed_detach()
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assets.save_local('board','Changed',[{'datasetId':'data'}],2)
+    result=client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']})
+    assert result.status_code==409
+    assert client.get('/api/datasets/data').status_code==200
+    assert client.get('/api/dashboards').json()[0]['widgets']==[{'datasetId':'data'}]
+    assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True}).status_code==409
+
+
+@pytest.mark.parametrize('blocker',['derived','job'])
+def test_detach_allows_confirmed_source_trash_but_blocks_running_jobs(client,blocker):
+    seed_detach()
+    with storage.connect() as conn:
+        if blocker=='derived':
+            conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',('derived','Derived',activity.stamp(),b'',json.dumps({'kind':'pivot','source_id':'data'}),'{}'))
+        else:
+            conn.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',('active','analysis','running',activity.stamp(),activity.stamp(),None,None))
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert preview['blocked'] == (blocker=='job')
+    response=client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']})
+    assert response.status_code==(409 if blocker=='job' else 200)
+    assert len(client.get('/api/dashboards').json()[0]['widgets'])==(2 if blocker=='job' else 1)
+    if blocker=='derived':
+        with accounts.connection(write=True) as conn:assets.execute(conn,'UPDATE prism_asset_trash SET deleted_at=?',((activity.now()-timedelta(days=3651)).isoformat(),))
+        assert 'data' in assets.collect()['blocked']
+        assert client.post('/api/assets/dataset/data/restore').status_code==200
+
+
+def test_history_only_reference_can_be_detached(client):
+    seed_detach()
+    assets.save_local('board','Board',[],2)
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert preview['boards']==[] and preview['history_count']==2
+    assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']}).status_code==200
+
+
+def test_directional_lineage_lists_downstream_not_output_mentions(client):
+    seed_detach()
+    with storage.connect() as conn:
+        for identifier,definition in [('child',{'kind':'pivot','source_id':'data'}),('grandchild',{'kind':'join','left_id':'child','right_id':'other'}),('parent',{'kind':'file','target_id':'data','outputs':['data'],'description':'data'})]:
+            conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',(identifier,identifier.title(),activity.stamp(),b'',json.dumps(definition),'{}'))
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert preview['downstream']==[{'id':'child','name':'Child','direct':True,'retained_history':False},{'id':'grandchild','name':'Grandchild','direct':False,'retained_history':False}]
+    target=client.get('/api/assets/dataset/grandchild/deletion-preview').json()
+    assert target['downstream']==[] and not target['blocked']
+    assert {row['id'] for row in target['upstream']}=={'child','other'}
+    assert client.request('DELETE','/api/assets/dataset/grandchild',json={}).status_code==200
+
+
+def test_output_mentions_in_parent_history_do_not_block_target_delete(client):
+    seed_detach()
+    with accounts.connection(write=True) as conn:
+        assets.snapshot(conn,'dataset','parent',{'name':'Parent','definition':{'kind':'file','output_id':'data'}})
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert not preview['blocked']
+    assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']}).status_code==200
+
+
+def test_source_trash_blocks_join_until_restore_and_target_deletion_keeps_parents(client):
+    import pandas as pd
+    from app import relational
+    from app.query_models import JoinSpec,JoinKey
+    left=storage.save('Left',pd.DataFrame({'key':[1,2],'value':[10,20]}))
+    right=storage.save('Right',pd.DataFrame({'key':[1,2],'label':['a','b']}))
+    joined=relational.create_join(JoinSpec(left_id=left['id'],right_id=right['id'],keys=[JoinKey(left='key',right='key')]))
+    source=left['id'];target=joined['id']
+    preview=client.get(f'/api/assets/dataset/{source}/deletion-preview').json()
+    assert any(d['id']==target for d in preview['downstream'])
+    assert client.request('DELETE',f'/api/assets/dataset/{source}',json={'detach_references':True,'reference_token':preview['token']}).status_code==200
+    assert client.get(f'/api/datasets/{target}').status_code==410
+    assert client.post(f'/api/assets/dataset/{source}/restore').status_code==200
+    assert client.get(f'/api/datasets/{target}').status_code==200
+    assert client.request('DELETE',f'/api/assets/dataset/{target}',json={}).status_code==200
+    assert client.get(f'/api/datasets/{source}').status_code==200
+    assert client.get(f'/api/datasets/{right["id"]}').status_code==200
+
+
+def test_detach_failure_after_board_update_rolls_back_everything(client):
+    seed_detach()
+    with accounts.connection(write=True) as conn:
+        assets.snapshot(conn,'dashboard','board',{'name':'Legacy','widgets':[],'legacy_reference':'data'})
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']}).status_code==409
+    board=client.get('/api/dashboards').json()[0]
+    assert board['revision']==2 and len(board['widgets'])==2
+    assert client.get('/api/datasets/data').status_code==200
+
+
+def test_detach_permission_denial_exposes_no_board_names(client,monkeypatch):
+    from fastapi import HTTPException
+    seed_detach()
+    def denied(*args,**kwargs):raise HTTPException(403,'Denied')
+    monkeypatch.setattr(assets,'board',denied)
+    preview=client.get('/api/assets/dataset/data/deletion-preview').json()
+    assert preview['permission_blocked'] and preview['boards']==[]
+    assert client.request('DELETE','/api/assets/dataset/data',json={'detach_references':True,'reference_token':preview['token']}).status_code==409

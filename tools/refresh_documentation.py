@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 from PIL import Image
 
@@ -20,6 +21,10 @@ def main():
     run(sys.executable, 'tools/charts_acceptance.py', '--output', 'docs/images/charts')
     run(sys.executable, 'tools/analytics_acceptance.py', '--output', 'docs/images/analytics')
     run(sys.executable, 'tools/analytics_acceptance.py', '--surface', '--navigation', '--output', 'docs/images/analytics')
+    run(sys.executable, 'tools/improvement_acceptance.py', '--dataset-delete-only')
+    shutil.copyfile('/tmp/dataset-disconnect.png', ROOT/'docs/images/guide/18-dataset-disconnect.png')
+    run(sys.executable, 'tools/improvement_acceptance.py', '--agent-only')
+    shutil.copyfile('/tmp/agent-composer.png', ROOT/'docs/images/guide/19-agent-workspace.png')
     # A commit alone cannot identify a capture made before its changes are committed.
     sources = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'frontend/src', 'backend/app'], cwd=ROOT, text=True).splitlines()
     digest = hashlib.sha256()
