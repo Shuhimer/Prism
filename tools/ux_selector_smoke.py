@@ -32,9 +32,10 @@ with sync_playwright() as p:
     assert not page.locator('.picker-body').is_visible()
     assert 'Ridge' in summary.inner_text()
     assert summary.evaluate('(el)=>el===document.activeElement')
-    page.get_by_label('X축 검색').fill('349')
-    assert page.get_by_label('X축',exact=True).input_value()=='column_000'
-    page.get_by_label('X축',exact=True).select_option('column_349')
+    page.get_by_label('X축',exact=True).click()
+    page.keyboard.type('349')
+    assert page.locator('.search-select-popup').get_by_role('option').count()==1
+    page.keyboard.press('Enter')
     assert page.get_by_label('X축',exact=True).input_value()=='column_349'
     page.get_by_label('분석 피처 검색').fill('349')
     page.get_by_role('group',name='분석 피처').get_by_role('checkbox').check()

@@ -8,6 +8,7 @@ import '../../agentModels.css';
 
 // Only locally defined diagnostics are displayed; provider bodies never reach the UI.
 const providerErrors: Record<string,string> = {
+"ai_encryption_unavailable":"To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.","ai_encryption_mismatch":"The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers.",
   "ai_dns_busy": "AI address lookup is busy. Retry shortly.",
   "ai_host_blocked": "This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.",
   "ai_url_invalid": "Use an HTTP/HTTPS API base URL without credentials, query parameters or fragments.",
@@ -31,7 +32,7 @@ export type AgentModel = {
   vision_status: Vision; vision_evidence?: string; vision_checked_at?: string | null;
   has_api_key: boolean; can_edit: boolean;
 };
-type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean };
+type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean; credential_storage_ready?: boolean };
 type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; token_parameter: TokenParameter; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
 const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', token_parameter: 'max_tokens', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
 const tagNames: Record<Tag, string> = { get general(){return t("일반 대화");}, get analysis(){return t("데이터 분석");}, get fast(){return t("빠른 응답");} };
@@ -66,6 +67,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   const [discovering,setDiscovering]=useState(false);
   const discoveryVersion=useRef(0);
   async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url:draft.base_url.trim(),api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch(error){if(version!==discoveryVersion.current)return;setAvailable([]);setError(providerError(error,'Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
+  const tokenStorageBlocked=registry?.credential_storage_ready===false && (!!draft.api_key || !!editing?.has_api_key);
   const canManageWorkspace = !!(registry?.can_manage_workspace ?? registry?.is_admin);
   useEffect(() => {
     const controller = new AbortController();
@@ -88,7 +90,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy || !registry) return;
+    if (busy || !registry || tokenStorageBlocked) return;
     setBusy('save'); setError(''); setNotice('');
     const body = { ...draft, name: draft.name.trim(), model: draft.model.trim(), base_url: draft.base_url.trim(), timeout_seconds: Number(draft.timeout_seconds), priority: Number(draft.priority), api_key: draft.api_key || undefined };
     try {
@@ -146,6 +148,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
             <label className="field"><span>{t("사용 범위")}</span><select value={draft.scope} onChange={event => update('scope', event.target.value as Scope)}><option value="personal">{t("개인")}</option>{canManageWorkspace && <option value="workspace">{t("워크스페이스")}</option>}</select><small>{canManageWorkspace ? t("워크스페이스 모델은 관리자만 등록·수정할 수 있습니다.") : t("워크스페이스 모델은 관리자가 등록·수정합니다.")}</small></label>
             <label className="field"><span>{t("OpenAI 호환 API 기본 주소")}</span><input type="url" required maxLength={2048} pattern="https?://.*" value={draft.base_url} onChange={event => update('base_url', event.target.value)} placeholder="https://api.example.com/v1" autoCapitalize="none" spellCheck={false} /><small>{t("HTTP 또는 HTTPS 주소를 입력하세요. 주소에 인증 키를 넣지 마세요.")}</small></label>
             <label className="field"><span>{editing ? t("새 API 키 (선택)") : t("API 키 (필요한 경우)")}</span><input type="password" maxLength={8192} value={draft.api_key} onChange={event => update('api_key', event.target.value)} autoComplete="new-password" spellCheck={false} /><small>{editing ? t("비워 두면 저장된 인증 키를 그대로 사용합니다.") : t("인증 키는 저장 후 다시 표시하지 않습니다.")}</small></label>
+            {tokenStorageBlocked&&<p role="alert" className="agent-models-message">{t(providerErrors.ai_encryption_unavailable)}</p>}
             <div className="agent-models-actions"><button type="button" className="button" disabled={discovering||!draft.base_url} onClick={()=>void discover()}>{t(discovering?'Loading models…':'Load model list')}</button><small>{t('Select a returned model or enter the model ID directly.')}</small></div>
             {available.length>0&&<label className="field"><span>{t('Discovered models')}</span><select aria-label={t('Discovered models')} value={available.includes(draft.model)?draft.model:''} onChange={event=>update('model',event.target.value)}><option value="">{t('Select a model')}</option>{available.map(id=><option value={id} key={id}>{id}</option>)}</select></label>}
             <datalist id={formHeading+'-models'}>{available.map(id=><option value={id} key={id}/>)}</datalist>
@@ -155,7 +158,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="agent-models-note">{t("용도 태그")}</legend>{(Object.keys(tagNames) as Tag[]).map(tag => <label className="agent-models-check" key={tag}><input type="checkbox" checked={draft.tags.includes(tag)} onChange={event => update('tags', event.target.checked ? [...draft.tags, tag] : draft.tags.filter(value => value !== tag))} />{tagNames[tag]}</label>)}</fieldset>
             <label className="agent-models-check"><input type="checkbox" checked={draft.text_only} onChange={event => update('text_only', event.target.checked)} /><span>{t("텍스트 전용으로 사용")}<br /><small>{t("이미지 지원 모델도 이미지가 포함된 요청에는 선택하지 않습니다.")}</small></span></label>
             <p className="agent-models-note">{t("저장 시 이미지 입력 지원을 자동 확인합니다. 확인된 모델만 사용자가 채팅에 첨부한 이미지를 받을 수 있습니다.")}</p>
-            <div className="agent-models-actions"><button className="button primary" type="submit">{busy === 'save' ? t("저장 및 지원 확인 중…") : editing ? t("변경 저장") : t("모델 등록")}</button>{editing && <button type="button" className="text-button" onClick={newModel}>{t("수정 취소")}</button>}</div>
+            <div className="agent-models-actions"><button className="button primary" type="submit" disabled={tokenStorageBlocked}>{busy === 'save' ? t("저장 및 지원 확인 중…") : editing ? t("변경 저장") : t("모델 등록")}</button>{editing && <button type="button" className="text-button" onClick={newModel}>{t("수정 취소")}</button>}</div>
           </fieldset>
           {busy && <p className="agent-models-note" role="status">{t("서버가 요청을 처리하고 있습니다. 지원 확인에는 최대 60초가 걸릴 수 있습니다.")}</p>}
         </form>

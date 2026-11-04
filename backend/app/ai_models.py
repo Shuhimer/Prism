@@ -78,7 +78,7 @@ def _fernet():
     try:
         return Fernet(os.environ['PRISM_AI_ENCRYPTION_KEY'].encode())
     except (KeyError, ValueError):
-        raise HTTPException(503, 'AI 인증정보를 저장하려면 관리자가 서버 암호화 키를 설정해야 합니다.') from None
+        raise _destination_error('ai_encryption_unavailable', 'To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.', 503) from None
 
 
 def _encrypt(secret):
@@ -91,7 +91,7 @@ def _decrypt(ciphertext):
     try:
         return _fernet().decrypt(ciphertext.encode()).decode()
     except InvalidToken:
-        raise HTTPException(503, '설정된 암호화 키로 AI 인증정보를 읽지 못했습니다. 관리자에게 문의하세요.') from None
+        raise _destination_error('ai_encryption_mismatch', 'The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers.', 503) from None
 
 
 def _rows():
@@ -136,12 +136,25 @@ def _write(row):
 
 
 def _allowed_hosts():
-    raw = os.environ.get('PRISM_AI_ALLOWED_HOSTS', '')
-    try:
-        parsed = json.loads(raw)
-        return {str(v).strip().lower() for v in parsed} if isinstance(parsed, list) else set()
-    except ValueError:
-        return {v.strip().lower() for v in raw.split(',') if v.strip()}
+    # Deployment systems may serialize a scalar again (e.g. Helm toJson).
+    # Accept host/CSV, JSON arrays and quoted strings without requiring shell syntax.
+    value = os.environ.get('PRISM_AI_ALLOWED_HOSTS', '').strip()
+    for _ in range(4):
+        if not isinstance(value, str):
+            break
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == "'":
+            value = value[1:-1]
+            continue
+        try:
+            decoded = json.loads(value)
+        except ValueError:
+            break
+        if decoded == value:
+            break
+        value = decoded
+    values = value if isinstance(value, list) else value.split(',') if isinstance(value, str) else []
+    return {host.strip().lower() for host in values if isinstance(host, str) and host.strip()}
 
 
 def _destination_error(code, message, status=422):
@@ -322,7 +335,12 @@ def discover_models(request: DiscoverModels):
 
 @router.get('')
 def list_models():
-    return {'models': [_public(row) for row in _rows()], 'is_admin': is_admin(), 'can_manage_workspace': is_admin()}
+    try:
+        _fernet()
+        credential_storage_ready = True
+    except HTTPException:
+        credential_storage_ready = False
+    return {'credential_storage_ready': credential_storage_ready, 'models': [_public(row) for row in _rows()], 'is_admin': is_admin(), 'can_manage_workspace': is_admin()}
 
 
 def _save(settings, old=None):

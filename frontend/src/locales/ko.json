@@ -2189,5 +2189,7 @@
   "Delete selected dataset": "선택한 데이터셋 삭제",
   "Dataset deletion requires an administrator.": "데이터셋 삭제는 관리자 권한이 필요합니다.",
   "The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.": "데이터셋을 휴지통으로 이동합니다. 보관 기간이 지나기 전까지 관리자가 설정 → 자산 보존·복구에서 복구할 수 있습니다.",
-  "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.": "대시보드·전처리 결과·보관 이력·실행 중인 작업이 참조하는 데이터셋은 삭제할 수 없습니다. 해당 의존성을 먼저 정리하세요."
+  "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.": "대시보드·전처리 결과·보관 이력·실행 중인 작업이 참조하는 데이터셋은 삭제할 수 없습니다. 해당 의존성을 먼저 정리하세요.",
+  "To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.": "API 토큰을 저장하려면 관리자가 API·워커에 유효한 PRISM_AI_ENCRYPTION_KEY를 설정해야 합니다. 이 키가 없어도 모델 목록 조회는 성공할 수 있습니다.",
+  "The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers.": "서버 암호화 키로 저장된 API 토큰을 복호화할 수 없습니다. 기존 PRISM_AI_ENCRYPTION_KEY를 복원하거나 API·워커에 올바른 키를 설정한 뒤 토큰을 다시 입력하세요."
 }

@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """Disposable real API/browser checks for classification, tuning, scenarios and boards."""
 import argparse,csv,io,json,os,shutil,subprocess,sys,tempfile,time
 from pathlib import Path
@@ -54,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.locator('.sidebar nav').get_by_role('button',name='회귀·분류',exact=True).click()
                 page.locator('.method-picker summary').click()
                 page.get_by_role('button',name='Logistic classification',exact=False).click()
-                page.get_by_label('Class target',exact=True).select_option('renewal')
+                select_value(page.get_by_label('Class target',exact=True),'renewal')
                 page.get_by_role('checkbox',name='usage',exact=True).check();page.get_by_role('checkbox',name='visits',exact=True).check()
                 page.get_by_text('Model parameters and evaluation',exact=True).click()
                 page.get_by_role('checkbox',name='Enable bounded cross-validation search',exact=True).check()
@@ -103,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 scenario.get_by_label('usage',exact=True).fill('8')
                 if SURFACE:
                     scenario.get_by_role('checkbox',name='Vary two predictors together',exact=True).check()
-                    scenario.get_by_label('Probability class',exact=True).select_option('renew')
+                    select_value(scenario.get_by_label('Probability class',exact=True),'renew')
                     scenario.get_by_label('X lower',exact=True).fill('-1')
                 scenario.get_by_role('button',name='Compare predictions',exact=True).click()
                 expect(scenario.get_by_text('Scenario',exact=False).first).to_be_visible()

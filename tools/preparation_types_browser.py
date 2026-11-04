@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """Actual GUI date conversion round trip; disposable local API only."""
 import argparse, json, os, shutil
 from pathlib import Path
@@ -13,10 +14,10 @@ with sync_playwright() as pw:
     assert response.ok,response.text();source=response.json()
     page.goto(args.url)
     page.locator('.sidebar nav').get_by_role('button',name='데이터 연결·준비',exact=True).click()
-    page.get_by_label('전처리 원본 데이터셋',exact=True).select_option(source['id'])
-    page.get_by_label('1단계 작업',exact=True).select_option('cast')
-    page.get_by_label('1단계 대상 컬럼',exact=True).select_option('day')
-    page.get_by_label('변환 자료형',exact=True).select_option('datetime')
+    select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),source['id'])
+    select_value(page.get_by_label('1단계 작업',exact=True),'cast')
+    select_value(page.get_by_label('1단계 대상 컬럼',exact=True),'day')
+    select_value(page.get_by_label('변환 자료형',exact=True),'datetime')
     page.get_by_label('입력 날짜 형식 (선택)',exact=True).fill('')
     page.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('QA parsed dates')
     for width in [1440,780,390]:

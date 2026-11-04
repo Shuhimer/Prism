@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """End-to-end UX acceptance against a disposable API + deterministic local AI provider.
 The provider must expose GET / returning {calls: N}; never point at production.
 """
@@ -55,12 +56,12 @@ with sync_playwright() as pw:
  table_dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
  expect(table_dialog.get_by_label(L('Filter column'),exact=True)).to_have_value('group')
  expect(table_dialog.get_by_label(L('Filter value'),exact=True)).to_be_focused()
- table_dialog.get_by_label(L('Filter condition'),exact=True).select_option('eq')
+ select_value(table_dialog.get_by_label(L('Filter condition'),exact=True),'eq')
  table_dialog.get_by_label(L('Filter value'),exact=True).fill('A')
  table_dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
  expect(table.get_by_role('grid')).to_have_attribute('aria-rowcount','601',timeout=15000)
- table_dialog.get_by_label(L('Sort column'),exact=True).select_option('x')
- table_dialog.get_by_label(L('Sort direction'),exact=True).select_option('desc')
+ select_value(table_dialog.get_by_label(L('Sort column'),exact=True),'x')
+ select_value(table_dialog.get_by_label(L('Sort direction'),exact=True),'desc')
  expect(table.locator('tbody tr').first.locator('td').nth(1)).to_have_text('2,396',timeout=15000)
  table_dialog.get_by_label(L('Filter value'),exact=True).fill('no matching group')
  table_dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
@@ -74,7 +75,7 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='Schedule this dashboard',exact=True).click()
  dialog=page.get_by_role('dialog')
  selector=dialog.get_by_label(L('발송할 대시보드'),exact=True)
- expect(selector).to_have_value(board_id)
+ expect(selector).to_have_attribute('data-value',board_id)
  page.keyboard.press('Escape');expect(dialog).not_to_be_visible()
  # Build -> shelf -> placement keeps the destination board and focuses the object.
  page.locator('.sidebar').get_by_role('button',name=L('차트 빌더'),exact=True).click()

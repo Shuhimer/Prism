@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """Capture the real Korean UI using synthetic data in a disposable local catalog.
 Run after npm run build --prefix frontend. No external model or mail is used.
 """
@@ -123,7 +124,12 @@ def capture(dataset):
             snap('03-filter',[page.get_by_role('dialog')]);page.keyboard.press('Escape')
             go('차트 빌더')
             page.get_by_label('차트 제목',exact=True).fill('지역별 매출 비교')
-            page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True).select_option('지역')
+            select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'지역')
+            page.get_by_role('combobox',name='X축 · 분류 / 수치 / 시간 변수',exact=True).click()
+            page.keyboard.insert_text('매')
+            expect(page.locator('.search-select-popup').get_by_role('option',name='# 매출',exact=True)).to_be_visible()
+            snap('17-column-search')
+            page.keyboard.press('Escape')
             page.locator('.config-panel:visible').scroll_into_view_if_needed()
             snap('04-chart',[page.get_by_label('차트 제목',exact=True),page.get_by_role('button',name='대시보드로 보내기',exact=True)])
             if page.locator('.analysis-navigation').get_attribute('open') is None:page.locator('.analysis-navigation summary').click()
@@ -145,7 +151,7 @@ def capture(dataset):
             snap('15-analysis-input-check',[page.locator('.analysis-preflight')])
 
             go('데이터 연결·준비')
-            page.get_by_label('전처리 원본 데이터셋',exact=True).select_option(dataset)
+            select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),dataset)
             page.get_by_label('결과 컬럼 이름',exact=True).fill('비용')
             page.get_by_label('계산 수식 · 직접 편집 가능',exact=True).fill('col("매출") - col("이익")')
             page.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('비용을 추가한 매출 데이터')

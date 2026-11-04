@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from browser_inputs import select_value
 """Real API/browser test for a multi-source preparation DAG; disposable catalog only."""
 import argparse,csv,io,json
 from pathlib import Path
@@ -15,18 +19,18 @@ with sync_playwright() as pw:
     source=upload('orders.csv',['매출','비용','지역']+[f'feature_{i:03d}' for i in range(301)],[[100+i,40+i,'서울' if i%2==0 else '부산']+[i+j for j in range(301)] for i in range(80)])
     lookup=upload('regions.csv',['지역','그룹'],[['서울','수도권'],['부산','영남']])
     page.goto(args.url);page.get_by_role('button',name='데이터 연결·준비',exact=True).click()
-    page.get_by_label('전처리 원본 데이터셋',exact=True).select_option(source['id'])
+    select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),source['id'])
     page.get_by_label('결과 컬럼 이름',exact=True).fill('이익')
     page.get_by_label('계산 수식 · 직접 편집 가능',exact=True).fill('col("매출") - col("비용")')
     output=page.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True)
     output.fill('DAG 기본 이익')
     page.get_by_role('button',name='데이터셋 소스 추가',exact=True).click()
-    page.get_by_label('추가 소스 데이터셋',exact=True).select_option(lookup['id'])
+    select_value(page.get_by_label('추가 소스 데이터셋',exact=True),lookup['id'])
     expect(page.get_by_label('선택한 노드 이름',exact=True)).to_have_value('regions.csv')
     source_node=page.locator('.react-flow__node').filter(has=page.locator('.dag-card-heading',has_text='regions.csv')).get_attribute('data-id')
     page.get_by_role('button',name='Join 추가',exact=True).click()
-    page.get_by_label('입력 노드',exact=True).select_option('initial')
-    page.get_by_label('오른쪽 입력 노드',exact=True).select_option(source_node)
+    select_value(page.get_by_label('입력 노드',exact=True),'initial')
+    select_value(page.get_by_label('오른쪽 입력 노드',exact=True),source_node)
     page.get_by_role('group',name='왼쪽 Join 키',exact=True).get_by_label('지역',exact=True).check()
     page.get_by_role('group',name='오른쪽 Join 키',exact=True).get_by_label('지역',exact=True).check()
     output.fill('DAG 지역 결합')
@@ -34,11 +38,11 @@ with sync_playwright() as pw:
     page.get_by_role('heading',name='변환 후 표본 · 307개 컬럼').wait_for(timeout=30000)
     join_node=page.locator('.react-flow__node').filter(has=page.locator('.dag-card-heading',has_text='Join')).get_attribute('data-id')
     page.get_by_role('button',name='Concat 추가',exact=True).click()
-    page.get_by_label('오른쪽 입력 노드',exact=True).select_option(join_node)
+    select_value(page.get_by_label('오른쪽 입력 노드',exact=True),join_node)
     output.fill('DAG 누적 이력')
     page.get_by_role('button',name='같은 입력에서 분기',exact=True).click()
     page.get_by_label('선택한 노드 이름',exact=True).fill('수도권 분기')
-    page.get_by_label('1단계 작업',exact=True).select_option('filter')
+    select_value(page.get_by_label('1단계 작업',exact=True),'filter')
     page.get_by_label('필터 조건 · 직접 편집 가능',exact=True).fill('col("그룹") == "수도권"')
     output.fill('DAG 수도권')
     page.get_by_role('button',name='자동 정렬',exact=True).click()

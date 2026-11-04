@@ -1,6 +1,9 @@
 """Run only against a disposable local API. Creates then deletes a disabled test schedule."""
 import argparse
 from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from browser_inputs import select_value
 parser=argparse.ArgumentParser();parser.add_argument('--url',default='http://127.0.0.1:18084');args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 from playwright.sync_api import sync_playwright
@@ -14,8 +17,7 @@ with sync_playwright() as p:
  d.get_by_role('button',name='내 보고서 예약',exact=True).click()
  d.get_by_label('보고서 제목',exact=True).fill('QA 예약 · 자동 발송 안 함')
  select=d.get_by_label('발송할 대시보드',exact=True)
- select.locator('option:not([value=""])').first.wait_for(state='attached')
- select.select_option(select.locator('option:not([value=""])').first.get_attribute('value'))
+ select_value(select,page.request.get(args.url+'/api/dashboards').json()[0]['id'])
  d.get_by_label('수신 메일 주소 (최대 20개)',exact=True).fill('test@example.invalid')
  d.get_by_label('예약 발송 사용',exact=True).uncheck()
  with page.expect_response(lambda r:'/api/report-schedules/' in r.url and r.request.method=='PUT') as response:

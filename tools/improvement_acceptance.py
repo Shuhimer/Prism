@@ -3,11 +3,12 @@ import json,os,subprocess,sys,tempfile,threading,time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import httpx
+from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
-    def do_GET(self):self.reply({'calls':calls})
+    def do_GET(self):self.reply({'data':[{'id':'synthetic-text-model'}]} if self.path.endswith('/models') else {'calls':calls})
     def do_POST(self):
         global calls
         self.rfile.read(int(self.headers['Content-Length']));calls+=1
@@ -19,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
     provider=ThreadingHTTPServer(('127.0.0.1',0),Provider)
     thread=threading.Thread(target=provider.serve_forever,daemon=True);thread.start()
     url='http://127.0.0.1:18088';provider_url=f'http://127.0.0.1:{provider.server_port}'
-    env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'PRISM_AI_API_KEY':'synthetic-ci-key','PRISM_AI_BASE_URL':provider_url,'PRISM_AI_MODEL':'synthetic-text-model','POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
+    env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'PRISM_AI_ALLOWED_HOSTS':'127.0.0.1','PRISM_AI_ENCRYPTION_KEY':Fernet.generate_key().decode(),'PRISM_AI_API_KEY':'synthetic-ci-key','PRISM_AI_BASE_URL':provider_url,'PRISM_AI_MODEL':'synthetic-text-model','POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with (Path(directory)/'api.log').open('w') as log:
         process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18088'],env=env,stdout=log,stderr=log)
         try:
@@ -36,6 +37,8 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
             subprocess.run([sys.executable,str(ROOT/'tools/preparation_types_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/analysis_inputs_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/dataset_delete_browser.py'),'--url',url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+            subprocess.run([sys.executable,str(ROOT/'tools/column_search_browser.py'),'--url',url],check=True,env=env)
             subprocess.run([sys.executable,str(ROOT/'tools/sidebar_library_browser.py'),'--url',url],check=True,env=env)
         finally:
             process.terminate()

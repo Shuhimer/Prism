@@ -2189,5 +2189,7 @@
   "Delete selected dataset": "Delete selected dataset",
   "Dataset deletion requires an administrator.": "Dataset deletion requires an administrator.",
   "The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.": "The dataset will move to trash. Administrators can restore it in Settings → Asset retention and recovery until the retention period expires.",
-  "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.": "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first."
+  "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.": "Datasets referenced by dashboards, preparation outputs, retained history or running jobs cannot be deleted. Remove those dependencies first.",
+  "To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.": "To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.",
+  "The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers.": "The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers."
 }

@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """Real API + browser acceptance and reproducible chart guide screenshots."""
 import argparse,io,json,os,shutil,subprocess,sys,tempfile,time
 from datetime import datetime,timedelta,timezone
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 dialog=page.get_by_role('dialog')
                 # Batch 3 first item is stacked_area, using a typed time X.
                 expect(dialog.get_by_label('시간 집계',exact=True)).to_have_value('day')
-                dialog.get_by_label('시간 집계',exact=True).select_option('week')
+                select_value(dialog.get_by_label('시간 집계',exact=True),'week')
                 dialog.get_by_label('시간대 (IANA)',exact=True).fill('America/New_York')
                 page.wait_for_timeout(1000)
                 expect(dialog.locator('.chart-canvas')).to_have_count(1)
@@ -74,12 +75,12 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 dialog.get_by_role('button',name='저장',exact=True).click()
                 expect(dialog).to_have_count(0)
                 with page.expect_response(lambda r: '/chart' in r.url and r.request.method=='POST' and r.request.post_data_json.get('kind')=='multi_line' and bool(r.request.post_data_json.get('cross_filters'))) as linked:
-                    page.get_by_label('Stacked Area 연동 항목',exact=True).select_option('0')
+                    select_value(page.get_by_label('Stacked Area 연동 항목',exact=True),'0')
                 assert 0<linked.value.json()['source_rows']<n
                 conditions=linked.value.request.post_data_json['cross_filters']
                 assert any(c.get('column')=='time' and c.get('upper_inclusive') is False for c in conditions)
                 with page.expect_response(lambda r: '/chart' in r.url and r.request.method=='POST' and r.request.post_data_json.get('kind')=='multi_line' and not r.request.post_data_json.get('cross_filters')) as cleared:
-                    page.get_by_label('Stacked Area 연동 항목',exact=True).select_option('')
+                    select_value(page.get_by_label('Stacked Area 연동 항목',exact=True),'')
                 assert cleared.value.json()['source_rows']==n
                 page.get_by_role('button',name='다크 테마',exact=True).click()
                 expect(page.locator('html')).to_have_attribute('data-theme','dark')

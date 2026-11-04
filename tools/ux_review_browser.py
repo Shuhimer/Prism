@@ -1,3 +1,4 @@
+from browser_inputs import select_value
 """Read-only UI audit plus disposable wide-table fixture. Use only a temporary local API."""
 import argparse,json,os,shutil,time
 from pathlib import Path
@@ -116,14 +117,14 @@ with sync_playwright() as pw:
     expect(viewport.locator('tbody tr[aria-rowindex="2"] td[aria-colindex="2"]')).to_have_text('0',timeout=15000)
     trigger=viewport.get_by_role('button',name=L('Filter and sort'),exact=True);trigger.click()
     dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
-    dialog.get_by_role('searchbox',name=L('{0} 검색').replace('{0}',L('Filter column')),exact=True).fill('c324')
-    dialog.get_by_label(L('Filter column'),exact=True).select_option('c324')
-    dialog.get_by_label(L('Filter condition'),exact=True).select_option('gt')
+    dialog.get_by_label(L('Filter column'),exact=True).fill('c324')
+    select_value(dialog.get_by_label(L('Filter column'),exact=True),'c324')
+    select_value(dialog.get_by_label(L('Filter condition'),exact=True),'gt')
     dialog.get_by_label(L('Filter value'),exact=True).fill('70')
     dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
     expect(viewport.get_by_role('grid')).to_have_attribute('aria-rowcount','10',timeout=15000)
-    dialog.get_by_label(L('Sort column'),exact=True).select_option('c324')
-    dialog.get_by_label(L('Sort direction'),exact=True).select_option('desc')
+    select_value(dialog.get_by_label(L('Sort column'),exact=True),'c324')
+    select_value(dialog.get_by_label(L('Sort direction'),exact=True),'desc')
     expect(viewport.locator('tbody tr').first.locator('td').first).to_have_text('79',timeout=15000)
     page.keyboard.press('Escape');expect(dialog).not_to_be_visible();expect(trigger).to_be_focused()
     assert viewport.get_by_role('gridcell').count()<300
@@ -134,9 +135,9 @@ with sync_playwright() as pw:
     schema_filter=table.get_by_role('button',name=L('Filter {0}').replace('{0}',L('컬럼 이름')),exact=True)
     schema_filter.click()
     dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
-    expect(dialog.get_by_label(L('Filter column'),exact=True)).to_have_value('컬럼 이름')
+    expect(dialog.get_by_label(L('Filter column'),exact=True)).to_have_attribute('data-value','컬럼 이름')
     expect(dialog.get_by_label(L('Filter value'),exact=True)).to_be_focused()
-    dialog.get_by_label(L('Filter condition'),exact=True).select_option('eq')
+    select_value(dialog.get_by_label(L('Filter condition'),exact=True),'eq')
     dialog.get_by_label(L('Filter value'),exact=True).fill('c324')
     dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
     expect(table.get_by_role('grid')).to_have_attribute('aria-rowcount','2')

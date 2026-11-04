@@ -211,3 +211,45 @@ def test_discovery_provider_status_diagnostics_redact_body(monkeypatch,status,co
     with pytest.raises(HTTPException) as caught:ai.discover_models(ai.DiscoverModels(base_url='http://model.internal/v1'))
     assert caught.value.headers['X-Prism-Error-Code']==code
     assert 'secret-token' not in caught.value.detail
+
+@pytest.mark.parametrize('value',[
+    'aaa.com', ' AAA.com ', 'aaa.com,bbb.com', '["aaa.com"]',
+    '"aaa.com"', '"aaa.com,bbb.com"', "'[\"aaa.com\"]'", "'aaa.com'",
+    json.dumps('["aaa.com"]'),
+])
+def test_allowlist_deployment_string_formats(monkeypatch,value):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS',value)
+    monkeypatch.setattr(ai.socket,'getaddrinfo',lambda *a,**kw:[(2,1,6,'',('10.0.0.20',8000))])
+    assert ai.validate_url('http://aaa.com:8000/v1')[0]=='aaa.com'
+    with pytest.raises(HTTPException) as caught:ai.validate_url('http://not-aaa.com:8000/v1')
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_host_blocked'
+
+
+def test_discovery_success_does_not_imply_credential_storage_ready(monkeypatch):
+    monkeypatch.delenv('PRISM_AI_ENCRYPTION_KEY')
+    monkeypatch.setattr(ai,'provider_post',lambda *a,**kw:{'data':[{'id':'internal-text'}]})
+    assert ai.discover_models(ai.DiscoverModels(base_url='http://models.example/v1',api_key='synthetic-token'))['models']==['internal-text']
+    assert ai.list_models()['credential_storage_ready'] is False
+    with pytest.raises(HTTPException) as caught:make()
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_encryption_unavailable'
+    assert not ai.list_models()['models']
+    # Tokenless providers do not require credential encryption.
+    assert ai.create_model(ai.ModelSettings(name='No token',model='internal-text',base_url='http://models.example/v1'))['has_api_key'] is False
+    monkeypatch.setenv('PRISM_AI_ENCRYPTION_KEY',Fernet.generate_key().decode())
+    assert ai.list_models()['credential_storage_ready'] is True
+    registered=make()
+    assert registered['has_api_key'] is True
+    assert ai.resolve_model(model_id=registered['id'])['api_key']=='super-secret-provider-key'
+
+
+def test_invalid_encryption_key_and_changed_key_are_distinct(monkeypatch):
+    registered=make()
+    monkeypatch.setenv('PRISM_AI_ENCRYPTION_KEY','not-a-fernet-key')
+    assert ai.list_models()['credential_storage_ready'] is False
+    with pytest.raises(HTTPException) as caught:make()
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_encryption_unavailable'
+    monkeypatch.setenv('PRISM_AI_ENCRYPTION_KEY',Fernet.generate_key().decode())
+    with pytest.raises(HTTPException) as caught:ai.resolve_model(model_id=registered['id'])
+    assert caught.value.headers['X-Prism-Error-Code']=='ai_encryption_mismatch'
