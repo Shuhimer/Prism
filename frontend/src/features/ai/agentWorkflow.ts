@@ -1,0 +1,24 @@
+import type {AgentReply,ScreenContext} from './agentContext';
+type Request={message:string;context:ScreenContext;history:{role:'user'|'assistant';content:string}[];apply_changes:boolean;model_id?:string;images?:string[]};
+type Dependencies={request:(body:Request&{continue_analysis:boolean;continuation_round:number})=>Promise<AgentReply>;wait:(id:string)=>Promise<void>;ensureCurrent:()=>void;progress:(reply:AgentReply)=>void};
+/** Yield analysis workers, wait on the client, then resume the original user goal. */
+export async function runAgentWorkflow(initial:Request,deps:Dependencies):Promise<AgentReply>{
+  const jobs=new Map<string,NonNullable<AgentReply['analysis_jobs']>[number]>();
+  const tools:AgentReply['tools']=[];
+  let known=[...(initial.context.analysis_job_ids||[])];
+  for(let round=0;round<=3;round++){
+    deps.ensureCurrent();
+    const reply=await deps.request({...initial,context:{...initial.context,analysis_job_ids:known.slice(-12)},continue_analysis:initial.apply_changes,continuation_round:round});
+    for(const job of reply.analysis_jobs||[])jobs.set(job.id,job);
+    tools.push(...reply.tools);
+    const merged={...reply,analysis_jobs:[...jobs.values()],tools:[...tools]};
+    if(!reply.continuation)return merged;
+    if(!initial.apply_changes||round===3||!reply.continuation.job_ids.length||reply.continuation.job_ids.some(id=>!jobs.has(id)))throw new Error('Automatic workflow limit reached. Completed analyses remain available.');
+    deps.progress(merged);
+    deps.ensureCurrent();
+    await Promise.all(reply.continuation.job_ids.map(deps.wait));
+    deps.ensureCurrent();
+    known=[...new Set([...known,...reply.continuation.job_ids])];
+  }
+  throw new Error('Automatic workflow limit reached. Completed analyses remain available.');
+}

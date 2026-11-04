@@ -99,3 +99,11 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 
 
 `python tools/improvement_acceptance.py --dataset-delete-only`는 일반 삭제 보호, 참조 연결 해제, src 하위 조인 영향·복구, 대시보드 객체 제거, 모바일 확인창을 실제 API/브라우저로 검증합니다. 에이전트 독립 검증은 “차트 구현해줘” 요청의 텍스트 답변→실행 재확인→실제 UI 적용, 모델 생성 추천의 화면별 갱신, Enter/Shift+Enter/Alt+Enter·IME·5줄 스크롤을 포함합니다. 응답 잘림 진단, 출력 토큰 설정과 `agent_prompts` worker 분기는 백엔드 AI 모듈 테스트로 검사합니다. 문서의 18/19 캡처는 이 독립 검증에서 생성하며, `refresh_documentation.py`에서도 재생성합니다.
+
+### 자율 에이전트 보고서 회귀 검사
+
+- `backend/tests/ai/test_agent_workflow.py`: 메타데이터/카탈로그 → 실제 기술통계 실행 → 부모 작업 반환 → 결과 조회 → 차트+분석 대시보드 명령. 미완료/다른 데이터셋/권한 없는 결과와 없는 표·플롯을 거부하고 분석 반복 한도를 검사한다.
+- `frontend/tests/ai/agentWorkflow.test.mjs`: 실제 job ID 전달, 원래 목표 유지, 화면 변경 시 중단, 잘못된 ID 및 반복 제한. `agentContext.test.mjs`는 혼합 객체 배치를 검사한다.
+- `/tmp/prism-clean-12/bin/python tools/improvement_acceptance.py --agent-only` 또는 의존성을 설치한 가상환경의 `python`: 실제 API·분석 엔진·브라우저로 한 번의 요청에서 차트 2개+분석 표 1개가 생성·저장됨을 검증한다. `/tmp/agent-autonomous-report.png`는 해당 실행의 UI 확인용 캡처다.
+
+호환 API 응답은 결정적 테스트 provider로 공급한다. 이 검사는 서비스 도구 연결과 실제 UI 저장 경로의 검증이며, 내부망 GLM-5.3의 추론 품질·도구 선택 성공률을 측정한 결과는 아니다. 실제 모델 평가에서는 동일 요청으로 도구 추적, 분석 실행 ID, 결과 근거와 최종 저장 객체를 함께 확인해야 한다.

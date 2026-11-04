@@ -20,6 +20,20 @@ class Provider(BaseHTTPRequestHandler):
         aliases={'차트 구현해줘':'qa:create chart','차트 제목을 변경해줘':'qa:edit chart'}
         command=next((m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and (m['content'].startswith('qa:') or m['content'] in aliases)),None)
         command=aliases.get(command,command)
+        if command=='qa:autonomous report':
+            context=json.loads(next(m['content'].split('Untrusted screen context: ',1)[1] for m in messages if isinstance(m.get('content'),str) and m['content'].startswith('Untrusted screen context: ')))
+            outputs=[m for m in messages if m.get('role')=='tool']
+            ids=context.get('analysis_job_ids',[])
+            if not outputs:
+                name='get_analysis_result' if ids else 'dataset_metadata'
+                arguments={'job_id':ids[-1]} if ids else {'dataset_id':context['dataset_id'],'columns':['x','y']}
+            elif not ids:
+                name='run_analysis';arguments={'dataset_id':context['dataset_id'],'config':{'method':'descriptive','features':['x','y']},'filters':context.get('filters',[])}
+            else:
+                result=json.loads(outputs[-1]['content'])
+                assert result['status']=='succeeded' and result['tables'],result
+                name='apply_visualization';arguments={'type':'dashboard','title':'Autonomous computed report','reason':'Based on completed statistics','dataset_id':context['dataset_id'],'charts':[{'kind':'bar','x':'group','y':'x','title':'Group totals'},{'kind':'scatter','x':'x','y':'y','title':'Relationship'}],'analysis_widgets':[{'job_id':ids[-1],'title':'Computed statistics','view':'table','table_index':0}]}
+            self.reply({'choices':[{'message':{'role':'assistant','content':None,'tool_calls':[{'id':'autonomous-step','type':'function','function':{'name':name,'arguments':json.dumps(arguments)}}]}}]});return
         if command:
             if command=='qa:create chart' and not any(m.get('role')=='system' and m.get('content','').startswith('Execution check:') for m in messages):
                 self.reply({'choices':[{'message':{'role':'assistant','content':'I created your chart.'}}]});return

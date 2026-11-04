@@ -52,3 +52,8 @@ test('autosave revision changes alone do not invalidate an otherwise identical U
  assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));
  assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...current.board,name:'User renamed'}}));
 });
+
+test('automatic report places charts and real analysis references in separate cells',()=>{
+ let id=0;const widgets=proposalWidgets({dataset_id:'data',charts:[config,config],analysis_widgets:[{job_id:'computed-run',title:'Statistics',view:'table',table_index:0,config}]},()=>String(++id),true);
+ assert.equal(widgets[2].kind,'analysis');assert.equal(widgets[2].runId,'computed-run');assert.equal(widgets[2].view,'table');assert.equal(widgets[2].tableIndex,0);assert.ok(widgets.every(w=>w.placed));assert.ok(widgets[2].layout.y>=widgets[0].layout.y+widgets[0].layout.h);
+});

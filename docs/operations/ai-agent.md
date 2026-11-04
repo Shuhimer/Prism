@@ -80,3 +80,9 @@ Recommended prompts are model-generated through `POST /api/agent/prompts`, dispa
 
 
 When a compatible reasoning provider returns `reasoning_content`, the runner preserves that provider-owned field only in transient assistant messages for subsequent tool rounds. It is not included in chat replies, recommended prompts or stored action history. This supports providers that require continuation fields without exposing internal reasoning in the UI.
+
+## 자동 분석 → 대시보드 진단
+
+한 번의 사용자 요청이 여러 `/agent/chat` 작업으로 나뉠 수 있다. `continuation.job_ids`는 실제 분석 작업이며 부모 에이전트 작업은 먼저 완료되는 것이 정상이다. 클라이언트가 자식 작업 종료 후 `analysis_job_ids`와 함께 원래 요청을 재전송한다. 최대 3회 이어가기 후에는 추가 분석 제출이 비활성화된다. 화면 이동·채팅 닫기는 자동 진행을 중단하지만 이미 제출한 분석을 취소하지 않는다.
+
+`analysis_widgets`는 완료된 같은 데이터셋의 분석만 허용한다. 결과 보존 정책으로 작업이 사라졌거나 접근 권한이 없으면 첨부가 거절된다. 분석 위젯은 고정 실행 결과이며 데이터 필터에 따른 자동 재계산과 구분한다. `continue_analysis` 기본값은 false이므로 기존 API 클라이언트는 수동 결과 확인 흐름을 유지한다.

@@ -83,6 +83,21 @@ with sync_playwright() as pw:
     page.unroute('**/api/datasets/*')
     expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
     expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_have_count(2)
+    send('qa:autonomous report')
+    expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Autonomous computed report',timeout=30000)
+    expect(page.locator('.canvas-item')).to_have_count(3)
+    expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=20000)
+    for _ in range(100):
+        saved=next((b for b in page.request.get(args.url+'/api/dashboards').json() if b['name']=='Autonomous computed report'),None)
+        if saved and len(saved['widgets'])==3:break
+        time.sleep(.1)
+    else:raise AssertionError('Autonomous report not persisted')
+    analysis=next(w for w in saved['widgets'] if w['kind']=='analysis')
+    job=page.request.get(args.url+'/api/jobs/'+analysis['runId']).json()
+    assert job['status']=='succeeded' and job['result']['analysis']['tables']
+    assert analysis['view']=='table' and analysis['placed']
+    assert len([w for w in saved['widgets'] if w['kind']=='chart'])==2
+    page.screenshot(path='/tmp/agent-autonomous-report.png')
     for width,height in [(1440,700),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         expect(agent.get_by_role('button',name='에이전트 닫기',exact=True)).to_be_in_viewport()
@@ -90,4 +105,4 @@ with sync_playwright() as pw:
         assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>height*.4
         page.screenshot(path=f'/tmp/agent-chat-{width}.png')
     assert not errors,errors
-    browser.close();print('PASS: Enter send, Shift/Alt+Enter newlines, IME guard, 1–5-line scrolling, text-to-action recovery, real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat and responsive composer')
+    browser.close();print('PASS: Enter send, Shift/Alt+Enter newlines, IME guard, 1–5-line scrolling, text-to-action recovery, real tool chart create/edit, dashboard create/update/persistence, linking-OFF filter application, manual apply deduplication, response/load stale-context protection, retained chat, responsive composer, autonomous real analysis → charts + analysis dashboard persistence')
