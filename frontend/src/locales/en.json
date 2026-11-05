@@ -2502,5 +2502,13 @@
   "Workflow nodes": "Workflow nodes",
   "Search nodes": "Search nodes",
   "Drag a function onto the canvas, configure it, then connect inputs. Double-click a node to edit. Preview before creating outputs.": "Drag a function onto the canvas, configure it, then connect inputs. Double-click a node to edit. Preview before creating outputs.",
-  "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.": "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input."
+  "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.": "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.",
+  "Sources & joins": "Sources & joins",
+  "Calculate & convert": "Calculate & convert",
+  "Text & names": "Text & names",
+  "Rows & missing values": "Rows & missing values",
+  "Drag or click to add": "Drag or click to add",
+  "No matching nodes": "No matching nodes",
+  "Build your first transformation": "Build your first transformation",
+  "Drag a node from the library to get started.": "Drag a node from the library to get started."
 }

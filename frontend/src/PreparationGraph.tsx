@@ -1,20 +1,21 @@
+import {NodeIcon,nodeAppearance,nodeGroups,nodeGroupLabel} from './features/preparation/nodeAppearance';
 import { IconAction } from './features/inputs/IconAction';
 import { useLocale, t, tx } from './i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps, type NodeChange } from '@xyflow/react';
-import { Code2, Database, SlidersHorizontal, Workflow } from 'lucide-react';
+import { GripVertical, Search, LayoutGrid, Workflow } from 'lucide-react';
 import { canConnect, layoutGraph, inputs } from './preparationGraph';
 import '@xyflow/react/dist/style.css';
 
-type Item={id:string;name:string;mode:string;parent:string;right_parent:string;output_name:string;x:number;y:number};
+type Item={id:string;name:string;mode:string;steps?:{kind:string;column?:string;output?:string}[];parent:string;right_parent:string;output_name:string;x:number;y:number};
 export type OutputState={status:string;error?:string;datasetId?:string;jobId?:string};
-type Card=Node<{title:string;subtitle:string;kind:string;status?:string},'preparation'>;
+type Card=Node<{title:string;subtitle:string;kind:string;operation?:string;status?:string},'preparation'>;
 function CardNode({data,selected}:NodeProps<Card>){
-  const Icon=data.kind==='source'||data.kind==='output'?Database:data.kind==='python'?Code2:data.kind==='join'||data.kind==='concat'?Workflow:SlidersHorizontal;
-  return <div className={`dag-card ${selected?'selected':''} ${data.kind}`}>
+
+  return <div className={`dag-card ${selected?'selected':''} ${data.kind} tone-${nodeAppearance(data.operation||data.kind).group}`}>
     {data.kind!=='source'&&<Handle id="left" type="target" position={Position.Left} style={{top:data.kind==='join'||data.kind==='concat'?'30%':'50%'}} isConnectable={data.kind!=='output'}/>}
     {(data.kind==='join'||data.kind==='concat')&&<Handle id="right" type="target" position={Position.Left} style={{top:'75%'}}/>}
-    <div className="dag-card-heading"><Icon size={17}/><strong>{data.title}</strong></div>
+    <div className="dag-card-heading"><NodeIcon kind={data.operation||data.kind}/><strong>{data.title}</strong></div>
     <span>{data.subtitle}</span>{data.status&&<small className={`dag-status ${data.status}`}>{({queued:t("대기"),running:t("실행 중"),succeeded:t("완료"),failed:t("실패")} as Record<string,string>)[data.status]||data.status}</small>}
     {data.kind!=='output'&&<Handle type="source" position={Position.Right}/>}
   </div>;
@@ -45,7 +46,7 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   const nodes=useMemo<Card[]>(()=>[
     {id:'source',type:'preparation' as const,position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||t("원본 데이터셋"),subtitle:t("원본 · 읽기 전용"),kind:'source'}},
     ...items.flatMap(n=>[
-      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?t("원본 · 데이터셋"):n.mode==='join'?t("결합 · Join"):n.mode==='concat'?t("행 추가 · Concat"):n.mode==='gui'?t("변환 · GUI"):t("변환 · Python"),kind:n.mode}},
+      {id:n.id,type:'preparation' as const,position:{x:n.x,y:n.y},selected:active===n.id,data:{title:n.name,subtitle:n.mode==='source'?t("원본 · 데이터셋"):n.mode==='join'?t("결합 · Join"):n.mode==='concat'?t("행 추가 · Concat"):n.mode==='gui'?t("변환 · GUI"):t("변환 · Python"),kind:n.mode,operation:n.mode==='gui'&&n.steps?.length===1?n.steps[0].kind:n.mode}},
       ...(n.output_name?[{id:`output:${n.id}`,type:'preparation' as const,position:{x:n.x+250,y:n.y+105},draggable:false,data:{title:n.output_name,subtitle:t("출력 · 새 데이터셋"),kind:'output',status:states[n.id]?.status}}]:[]),
     ])].map(node=>({...node,measured:measurements[node.id]})), [items,active,sourceName,states,language,measurements]);
   const edges=items.flatMap(n=>[
@@ -53,15 +54,18 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
     ...(n.output_name?[{id:`result:${n.id}`,source:n.id,target:`output:${n.id}`,type:'smoothstep',markerEnd:{type:MarkerType.ArrowClosed}}]:[]),
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
-    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><IconAction label={t(expanded?"Collapse graph":"Expand graph")} icon={expanded?"collapse":"expand"} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}/><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><IconAction label={t("전체 보기")} icon="fit" onClick={()=>void flow.fitView({padding:.2})}/></div></header>
-    <div className="preparation-workbench"><aside className="preparation-palette" aria-label={t('Workflow nodes')}><input type="search" aria-label={t('Search nodes')} placeholder={t('Search nodes')} value={search} onChange={e=>setSearch(e.target.value)}/>{palette.filter(item=>item.label.toLowerCase().includes(search.toLowerCase())).map(item=><button className="button" key={item.value} disabled={busy||items.length>=40} draggable={!busy&&items.length<40} onDragStart={event=>{event.dataTransfer.setData('application/prism-preparation-node',item.value);event.dataTransfer.effectAllowed='copy';}} onClick={()=>onAdd(item.value)}>{item.label}</button>)}</aside><div onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();const kind=event.dataTransfer.getData('application/prism-preparation-node');if(!busy&&items.length<40&&palette.some(item=>item.value===kind))onAdd(kind,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));}} className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+    <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><IconAction label={t(expanded?"Collapse graph":"Expand graph")} icon={expanded?"collapse":"expand"} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}/><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2,maxZoom:1}),50);}}><LayoutGrid size={15} aria-hidden="true"/>{t("자동 정렬")}</button><IconAction label={t("전체 보기")} icon="fit" onClick={()=>void flow.fitView({padding:.2,maxZoom:1})}/></div></header>
+    <div className="preparation-workbench"><aside className="preparation-palette" aria-label={t('Workflow nodes')}>
+      <div className="preparation-palette-heading"><strong>{t('Workflow nodes')}</strong><span>{t('Drag or click to add')}</span><label className="preparation-node-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search nodes')} placeholder={t('Search nodes')} value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
+      <div className="preparation-palette-groups">{nodeGroups.map(group=>{const matches=palette.filter(item=>nodeAppearance(item.value).group===group&&item.label.toLowerCase().includes(search.toLowerCase()));return matches.length>0&&<section className="preparation-node-group" key={group}><h3>{nodeGroupLabel(group)}</h3>{matches.map(item=><button className="button preparation-palette-item" key={item.value} disabled={busy||items.length>=40} draggable={!busy&&items.length<40} onDragStart={event=>{event.dataTransfer.setData('application/prism-preparation-node',item.value);event.dataTransfer.effectAllowed='copy';}} onClick={()=>onAdd(item.value)}><NodeIcon kind={item.value}/><span>{item.label}</span><GripVertical className="prepare-drag-grip" size={14} aria-hidden="true"/></button>)}</section>})}
+      {!palette.some(item=>item.label.toLowerCase().includes(search.toLowerCase()))&&<p className="small-note" role="status">{t('No matching nodes')}</p>}</div></aside><div onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();const kind=event.dataTransfer.getData('application/prism-preparation-node');if(!busy&&items.length<40&&palette.some(item=>item.value===kind))onAdd(kind,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));}} className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeDoubleClick={(_,n)=>{if(!busy&&n.id!=='source')onEdit(n.id.replace(/^output:/,''));}}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
       onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}
       isValidConnection={c=>canConnect(items,c.source,c.target)}
       defaultEdgeOptions={{style:{stroke:'var(--text-muted)',strokeWidth:1.5}}}>
-      <Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
+      {!items.length&&<div className="preparation-canvas-hint"><Workflow size={24} aria-hidden="true"/><strong>{t('Build your first transformation')}</strong><span>{t('Drag a node from the library to get started.')}</span></div>}<Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
     </ReactFlow></div></div>
     <p className="small-note">{t("Drag to pan, scroll to zoom. Connect nodes to change inputs or branch; cycles are blocked.")}</p>
   </section>;

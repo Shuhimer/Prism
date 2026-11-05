@@ -2617,5 +2617,13 @@
   "Workflow nodes": "전처리 노드",
   "Search nodes": "노드 검색",
   "Drag a function onto the canvas, configure it, then connect inputs. Double-click a node to edit. Preview before creating outputs.": "기능을 캔버스로 끌어 설정한 뒤 입력을 연결하세요. 노드를 더블클릭하면 편집합니다. 출력 생성 전 미리보기로 확인하세요.",
-  "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.": "선택한 노드 뒤에 추가됩니다. 앞 노드를 선택해 분기하거나 연결점을 끌어 입력을 바꾸세요. 노드를 삭제하면 자식은 앞 입력으로 연결됩니다."
+  "New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.": "선택한 노드 뒤에 추가됩니다. 앞 노드를 선택해 분기하거나 연결점을 끌어 입력을 바꾸세요. 노드를 삭제하면 자식은 앞 입력으로 연결됩니다.",
+  "Sources & joins": "소스·결합",
+  "Calculate & convert": "계산·자료형",
+  "Text & names": "문자·이름",
+  "Rows & missing values": "행·결측값",
+  "Drag or click to add": "끌어 놓거나 클릭해서 추가",
+  "No matching nodes": "일치하는 노드가 없습니다.",
+  "Build your first transformation": "첫 전처리를 연결해 보세요",
+  "Drag a node from the library to get started.": "왼쪽 목록에서 필요한 기능을 캔버스로 끌어 놓으세요."
 }
