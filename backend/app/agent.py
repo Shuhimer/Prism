@@ -447,26 +447,45 @@ def provider(messages, tools, deadline):
     from . import ai_models, ai_usage
     admission = ai_usage.reserve()
     try:
-        if config.get('id'):
-            value = ai_models.provider_post(config, payload, deadline=deadline)
-        else:
+        def invoke(request_payload):
+            if config.get('id'):
+                return ai_models.provider_post(config,request_payload,deadline=time.monotonic()+remaining)
             # Environment endpoints are deployment-controlled and may be internal.
             with requests.post(config['base_url'].rstrip('/') + '/chat/completions',
                                headers={'Authorization': 'Bearer ' + config['api_key']},
-                               json=payload, timeout=Timeout(connect=min(10, remaining), read=remaining), stream=True, allow_redirects=False) as response:
-                if response.status_code != 200: raise ValueError('Provider status')
+                               json=request_payload, timeout=Timeout(connect=min(10, remaining), read=remaining), stream=True, allow_redirects=False) as response:
+                if response.status_code != 200:
+                    body=bytearray()
+                    for chunk in response.iter_content(4096):
+                        body.extend(chunk)
+                        if len(body)>MAX_RESPONSE:break
+                    raise ai_models.ProviderFailure(response.status_code,bytes(body).lower())
                 from .features.ai_stream import read_completion
-                value = read_completion(response, remaining, MAX_RESPONSE)
-        message = value['choices'][0]['message']
-        if not isinstance(message, dict) or (message.get('content') is not None and not isinstance(message['content'], str)): raise ValueError('Invalid message')
+                return read_completion(response, remaining, MAX_RESPONSE)
+        try:value=invoke(payload)
+        except ai_models.ProviderFailure as exc:
+            # Retry once only when the provider explicitly rejects streaming.
+            # Never replay requests after timeouts, partial responses or tool execution.
+            if not exc.stream_rejected:raise
+            value=invoke({**payload,'stream':False})
+        from .features.ai_stream import normalize_message
+        message = normalize_message(value['choices'][0]['message'])
         usage = value.get('usage') or {}
+        if not isinstance(usage,dict):raise ValueError('Invalid usage metadata')
         message['_usage'] = {k:v for k,v in usage.items() if k in {'prompt_tokens','completion_tokens','total_tokens'} and isinstance(v,int) and v>=0}
         message['_admission'] = admission
         message['_finish_reason'] = value['choices'][0].get('finish_reason')
         return message
     except (requests.Timeout, TimeoutError, TransportTimeout): raise HTTPException(504, 'AI 모델의 응답이 설정된 시간 동안 중단되었습니다. 다시 시도하거나 응답 대기 시간을 늘려 주세요.') from None
-    except (requests.RequestException, TransportError, ValueError, KeyError, IndexError, TypeError, ai_models.ProviderFailure, HTTPException):
-        raise HTTPException(502, 'AI 서버 응답을 처리하지 못했습니다. 설정을 확인하고 다시 시도해 주세요.') from None
+    except ai_models.ProviderFailure as exc:
+        message={401:'AI 서버 인증에 실패했습니다. 모델 설정의 API 토큰을 확인해 주세요.',403:'AI 서버가 요청 권한을 거부했습니다. 모델 접근 권한을 확인해 주세요.',404:'AI 서버의 모델 또는 API 경로를 찾을 수 없습니다. 모델 ID와 API 주소를 확인해 주세요.',429:'AI 서버의 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.',400:'AI 서버가 요청 형식을 거부했습니다. 모델의 도구·스트리밍·reasoning effort·토큰 파라미터 지원을 확인해 주세요.',422:'AI 서버가 요청 형식을 거부했습니다. 모델의 도구·스트리밍·reasoning effort·토큰 파라미터 지원을 확인해 주세요.'}.get(exc.status,'AI 서버에서 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.')
+        raise HTTPException(502,message) from None
+    except (requests.RequestException, TransportError):
+        raise HTTPException(502,'AI 서버 연결이 중단되었습니다. 연결 상태를 확인하고 다시 시도해 주세요.') from None
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(502,'AI 응답의 JSON 또는 스트림 형식이 올바르지 않거나 응답이 끝나기 전에 연결이 종료되었습니다. 다시 시도해 주세요.') from None
+    except HTTPException:
+        raise HTTPException(502,'AI 서버 연결 정책 또는 요청 설정을 확인해 주세요.') from None
 
 
 @storage.pinned_entry

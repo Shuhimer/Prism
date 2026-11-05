@@ -4,10 +4,11 @@ import {t} from '../../i18n';
 import './agentHost.css';
 type Mode='dock'|'float'|'window';
 /** Move one portal container between hosts without remounting the live conversation. */
-export function AgentHost({children}:{children:(controls:ReactNode)=>ReactNode}){
+export function AgentHost({children,onClose}:{onClose:()=>void;children:(controls:ReactNode)=>ReactNode}){
  const [mode,setMode]=useState<Mode>(()=>{try{return localStorage.getItem('prism.agent.display')==='float'?'float':'dock';}catch{return 'dock';}});
  const [error,setError]=useState('');
  const [container]=useState(()=>{const node=document.createElement('div');node.className='agent-host';return node;});
+ const closeRef=useRef(onClose);closeRef.current=onClose;
  const slot=useRef<HTMLDivElement>(null),popup=useRef<Window|null>(null),cleanup=useRef<()=>void>(()=>{});
  useLayoutEffect(()=>{if(mode!=='window')slot.current?.append(container);},[mode,container]);
  useEffect(()=>()=>{cleanup.current();popup.current?.close();container.remove();},[container]);
@@ -20,7 +21,7 @@ export function AgentHost({children}:{children:(controls:ReactNode)=>ReactNode})
    const sync=()=>{child.document.documentElement.dataset.theme=document.documentElement.dataset.theme||'';child.document.documentElement.lang=document.documentElement.lang;child.document.documentElement.dir=document.documentElement.dir;};sync();
    child.document.title=t('AI 에이전트');
    const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true});
-   const dock=()=>{cleanup.current();cleanup.current=()=>{};slot.current?.append(container);popup.current=null;setMode('dock');};
+   const dock=()=>{cleanup.current();cleanup.current=()=>{};slot.current?.append(container);popup.current=null;closeRef.current();};
    const watch=setInterval(()=>{if(child.closed)dock();},300);
    const parentClose=()=>child.close();child.addEventListener('beforeunload',dock);window.addEventListener('beforeunload',parentClose);
    cleanup.current=()=>{clearInterval(watch);observer.disconnect();child.removeEventListener('beforeunload',dock);window.removeEventListener('beforeunload',parentClose);};

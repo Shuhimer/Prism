@@ -273,6 +273,7 @@ class ProviderFailure(Exception):
     def __init__(self, status, body):
         super().__init__('Provider rejected request')
         self.status = status
+        self.stream_rejected = status in (400,422) and any(term in body for term in (b'stream is not supported',b'streaming is not supported',b'does not support streaming',b"'stream' is not supported",b'unsupported parameter: stream',b"unsupported parameter 'stream'"))
         self.vision_rejected = status in (400, 404, 415, 422) and any(term in body for term in (b'not support image', b'unsupported image', b'does not support image', b'image_url is not supported', b'only text', b'vision is not supported'))
 
 

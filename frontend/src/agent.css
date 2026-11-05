@@ -37,3 +37,10 @@
 .agent-panel form textarea{box-sizing:border-box;line-height:22px;min-height:46px;max-height:136px;resize:none;overflow-y:hidden}
 
 .agent-prompt-status{font-size:11px;color:var(--text-muted);margin:0 0 6px}
+.agent-panel>header{gap:8px;min-width:0}
+.agent-panel>header>div:first-child{min-width:0}
+.agent-panel>header>.button-row{flex-shrink:0;flex-wrap:nowrap}
+.agent-panel>header .icon-button{min-width:34px;min-height:34px;flex-shrink:0}
+.agent-panel .agent-turn-error{margin:6px 0;padding:10px 12px;border:1px solid var(--divider);border-left:3px solid var(--danger);border-radius:8px;background:var(--surface-muted);font-size:12px;line-height:1.6}
+.agent-turn-error>small{color:var(--danger)}.agent-turn-error p{margin:4px 0;white-space:pre-wrap}
+.agent-settings-body .agent-display-controls{display:flex;margin-bottom:10px}

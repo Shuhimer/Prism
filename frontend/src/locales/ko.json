@@ -2642,5 +2642,14 @@
   "Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.": "전체 조회는 원본 100,000행까지입니다. 더 짧은 연속 시간 구간이나 분석 목적에 맞는 코호트를 준비하세요. 무작위 표본은 지원하지 않습니다.",
   "DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.": "DBSCAN 모델 보관은 원본 10,000행 이하의 전체 분석만 지원합니다. 표본 분석을 하려면 모델 보관을 해제하세요.",
   "Normality testing supports at most 10,000 valid observations. Select an explicit sample of up to 10,000 rows.": "정규성 검정은 최대 10,000개 유효 관측값을 지원합니다. 10,000행 이하의 명시적 표본을 선택하세요.",
-  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 10,000 valid rows (Shapiro–Wilk p-values above 5,000 may be inaccurate) and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "전체 조회는 100,000행까지이며 더 큰 데이터는 명시적 표본을 사용합니다. 정규성 검정과 LOF는 유효 관측 10,000행까지입니다. Shapiro–Wilk는 5,000개 초과 시 p-value 정확도가 낮아질 수 있습니다. LOF 이웃 수는 설정 가능하며 유효 행 수로 제한됩니다. 단변량 진단은 첫 수치형 변수를 사용합니다. p-value만으로 실질적 중요성을 판단하지 마세요."
+  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 10,000 valid rows (Shapiro–Wilk p-values above 5,000 may be inaccurate) and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "전체 조회는 100,000행까지이며 더 큰 데이터는 명시적 표본을 사용합니다. 정규성 검정과 LOF는 유효 관측 10,000행까지입니다. Shapiro–Wilk는 5,000개 초과 시 p-value 정확도가 낮아질 수 있습니다. LOF 이웃 수는 설정 가능하며 유효 행 수로 제한됩니다. 단변량 진단은 첫 수치형 변수를 사용합니다. p-value만으로 실질적 중요성을 판단하지 마세요.",
+  "AI 서버 인증에 실패했습니다. 모델 설정의 API 토큰을 확인해 주세요.": "AI 서버 인증에 실패했습니다. 모델 설정의 API 토큰을 확인해 주세요.",
+  "AI 서버가 요청 권한을 거부했습니다. 모델 접근 권한을 확인해 주세요.": "AI 서버가 요청 권한을 거부했습니다. 모델 접근 권한을 확인해 주세요.",
+  "AI 서버의 모델 또는 API 경로를 찾을 수 없습니다. 모델 ID와 API 주소를 확인해 주세요.": "AI 서버의 모델 또는 API 경로를 찾을 수 없습니다. 모델 ID와 API 주소를 확인해 주세요.",
+  "AI 서버의 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.": "AI 서버의 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.",
+  "AI 서버가 요청 형식을 거부했습니다. 모델의 도구·스트리밍·reasoning effort·토큰 파라미터 지원을 확인해 주세요.": "AI 서버가 요청 형식을 거부했습니다. 모델의 도구·스트리밍·reasoning effort·토큰 파라미터 지원을 확인해 주세요.",
+  "AI 서버에서 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.": "AI 서버에서 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+  "AI 서버 연결이 중단되었습니다. 연결 상태를 확인하고 다시 시도해 주세요.": "AI 서버 연결이 중단되었습니다. 연결 상태를 확인하고 다시 시도해 주세요.",
+  "AI 응답의 JSON 또는 스트림 형식이 올바르지 않거나 응답이 끝나기 전에 연결이 종료되었습니다. 다시 시도해 주세요.": "AI 응답의 JSON 또는 스트림 형식이 올바르지 않거나 응답이 끝나기 전에 연결이 종료되었습니다. 다시 시도해 주세요.",
+  "AI 서버 연결 정책 또는 요청 설정을 확인해 주세요.": "AI 서버 연결 정책 또는 요청 설정을 확인해 주세요."
 }

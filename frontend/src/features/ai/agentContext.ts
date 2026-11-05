@@ -39,6 +39,6 @@ export function sameActionContext(sent:ScreenContext,current:ScreenContext){
 }
 
 /** Keep actual client outcomes in follow-up context; model prose is not an execution receipt. */
-export function agentHistory(turns:{role:'user'|'assistant';content:string;reply?:AgentReply}[]) {
-  return turns.slice(-12).map(turn => ({role:turn.role,content:(turn.content.slice(0,4000)+(turn.reply ? '\nWorkspace action receipts (UI state, not server-save confirmation): '+JSON.stringify(turn.reply.proposals.map(p=>({type:p.type,title:p.title,status:p.applied?'applied':p.application_error?'failed':'not_applied',dataset_id:p.dataset_id,board_id:p.board_id,widget_id:p.widget_id}))) : '')).slice(0,8000)}));
+export function agentHistory(turns:{role:'user'|'assistant';content:string;reply?:AgentReply;error?:boolean}[]) {
+  return turns.filter(turn=>!turn.error).slice(-12).map(turn => ({role:turn.role,content:(turn.content.slice(0,4000)+(turn.reply ? '\nWorkspace action receipts (UI state, not server-save confirmation): '+JSON.stringify(turn.reply.proposals.map(p=>({type:p.type,title:p.title,status:p.applied?'applied':p.application_error?'failed':'not_applied',dataset_id:p.dataset_id,board_id:p.board_id,widget_id:p.widget_id}))) : '')).slice(0,8000)}));
 }

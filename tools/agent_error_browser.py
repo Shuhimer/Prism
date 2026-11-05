@@ -1,0 +1,41 @@
+"""Failure history and close controls with mocked provider-facing API responses."""
+import argparse
+from playwright.sync_api import sync_playwright,expect
+parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args=parser.parse_args()
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ page=browser.new_page(viewport={'width':1200,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ me=page.request.get(args.url+'/api/me').json();me['preferences'].update(language='ko',auto_recommend=False)
+ page.request.patch(args.url+'/api/me',data={k:me[k] for k in ['display_name','preferences','revision']})
+ page.route('**/api/agent/status',lambda route:route.fulfill(json={'enabled':True,'model':'test'}))
+ page.route('**/api/agent/prompts',lambda route:route.fulfill(json={'prompts':[]}))
+ calls=[]
+ def respond(route):
+  calls.append(route.request.post_data_json)
+  if len(calls)==1:route.fulfill(status=502,json={'detail':'AI 응답의 JSON 또는 스트림 형식이 올바르지 않습니다.'})
+  else:route.fulfill(json={'message':'정상 응답입니다.','proposals':[],'tools':[],'model':'test'})
+ page.route('**/api/agent/chat',respond)
+ page.goto(args.url+'/?view=work');toggle=page.locator('.top-actions').get_by_role('button',name='AI 에이전트',exact=True);toggle.click()
+ panel=page.get_by_role('complementary',name='AI 에이전트',exact=True)
+ panel.get_by_role('textbox',name='에이전트에게 질문').fill('데이터를 설명해줘');panel.get_by_role('textbox',name='에이전트에게 질문').press('Enter')
+ expect(panel.locator('.agent-conversation [role=alert]')).to_contain_text('JSON',timeout=10000)
+ expect(panel.locator('.inline-error')).to_have_count(0)
+ panel.screenshot(path='docs/images/guide/63-agent-error-history.png')
+ expect(panel.get_by_role('textbox',name='에이전트에게 질문')).to_have_value('데이터를 설명해줘')
+ panel.get_by_role('textbox',name='에이전트에게 질문').press('Enter')
+ expect(panel.locator('.agent-conversation')).to_contain_text('정상 응답입니다.')
+ assert not any('JSON' in entry['content'] for entry in calls[1]['history'])
+ for width in [1200,780,390]:
+  page.set_viewport_size({'width':width,'height':900})
+  close=panel.get_by_role('button',name='에이전트 닫기',exact=True)
+  rect=close.bounding_box();assert rect and rect['x']>=0 and rect['x']+rect['width']<=width+1
+  close.click();expect(panel).to_have_count(0);toggle.click();expect(panel).to_be_visible()
+  expect(panel.locator('.agent-conversation')).to_contain_text('정상 응답입니다.')
+ page.set_viewport_size({'width':1200,'height':900})
+ toggle.click();expect(panel).to_have_count(0);toggle.click()
+ panel.locator('.agent-settings>summary').click()
+ with page.expect_popup() as opened:panel.locator('.agent-display-mode').select_option('window')
+ child=opened.value;expect(child.get_by_role('button',name='에이전트 닫기')).to_be_visible();child.close()
+ expect(page.locator('.agent-host-slot')).to_have_count(0,timeout=5000)
+ assert not errors,errors
+ browser.close();print('PASS: inline error history, retry, excluded error context, close/reopen at three widths, top toggle and separate-window close.')

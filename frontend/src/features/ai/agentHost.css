@@ -16,3 +16,6 @@
 .agent-execution summary { cursor: pointer; color: var(--muted); }
 .agent-execution ol { padding-inline-start: 1.4rem; }
 .agent-execution li { margin-block: .55rem; overflow-wrap: anywhere; }
+/* The fixed top menu must stop at the dock, not cover its close button. */
+@media(min-width:761px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:clamp(360px,30vw,480px)}}
+.agent-host-slot[data-mode=float]{z-index:130}

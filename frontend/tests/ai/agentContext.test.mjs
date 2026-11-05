@@ -43,6 +43,7 @@ test('follow-up history records actual application rather than trusting model pr
  const history=agentHistory([{role:'assistant',content:'Done',reply:{proposals:[{type:'chart',title:'Draft'},{type:'chart',title:'Applied',applied:true},{type:'chart',title:'Failed',application_error:'private error'}]}}]);
  assert.match(history[0].content,/not_applied/);assert.match(history[0].content,/"status":"applied"/);assert.match(history[0].content,/"status":"failed"/);assert.ok(!history[0].content.includes('private error'));
  assert.ok(agentHistory([{role:'user',content:'x'.repeat(9000)}])[0].content.length<=8000);
+ assert.deepEqual(agentHistory([{role:'assistant',content:'local transport error',error:true},{role:'user',content:'Retry'}]),[{role:'user',content:'Retry'}]);
 });
 
 
