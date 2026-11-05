@@ -76,9 +76,16 @@ def _run(identifier, request: AnalysisConfig, filters=None):
         raise HTTPException(422, 'This method does not support automatic parameter search.')
     profile=storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
-    features=list(dict.fromkeys(request.features or numeric[:8]))
-    if not features or any(col not in numeric for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
+    features=list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     request=request.model_copy(update={'features':features})
+    from .features.analytics.feature_policy import INDEPENDENT,feature_policy
+    from .features.analytics.column_batches import run_columns
+    if request.method in INDEPENDENT and len(features)>1:
+        return run_columns(request,lambda spec:_run(identifier,spec,filters))
+    if not features or any(col not in ({c['name'] for c in profile['columns']} if request.method=='descriptive' else numeric) for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
+    policy=feature_policy(request.method)
+    if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
+        raise HTTPException(422,policy['description'])
     source=e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES | {'autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
@@ -106,18 +113,23 @@ def _run(identifier, request: AnalysisConfig, filters=None):
             return clean(value)
         if request.method=='descriptive':
             quantile='approx_quantile' if profile['rows']>100000 else 'quantile_cont'
-            terms=[]
-            for i,col in enumerate(features):
-                v=e.finite(col)
-                for key,expr in {'count':f'count({v})','mean':f'avg({v})','std':f'stddev_samp({v})','min':f'min({v})','25':f'{quantile}({v},0.25)','50':f'{quantile}({v},0.5)','75':f'{quantile}({v},0.75)','max':f'max({v})','skewness':f'skewness({v})'}.items(): terms.append(f'{expr} AS {key if not key.isdigit() else "q"+key}_{i}')
-            record=e.rows(connection,f'SELECT {",".join(terms)} FROM ({source})')[0]
-            rows=[]
-            for i,col in enumerate(features):
-                row={'column':col}
-                for key in ['count','mean','std','min','25','50','75','max','skewness']: row[key+'%' if key.isdigit() else key]=record[f'{key if not key.isdigit() else "q"+key}_{i}']
-                row['missing']=profile['rows']-row['count'];rows.append(row)
-            result['tables']=[table('기술 통계',rows)]
+            rows=[];dtypes={c['name']:c['dtype'] for c in profile['columns']}
+            for offset in range(0,len(features),48):
+                batch=features[offset:offset+48];terms=[]
+                for i,col in enumerate(batch):
+                    v=e.finite(col) if col in numeric else f'CAST({e.ident(col)} AS VARCHAR)'
+                    expressions={'count':f'count({v})','unique':f'approx_count_distinct({v})','min':f'min({v})','max':f'max({v})'}
+                    if col in numeric:expressions.update({'mean':f'avg({v})','std':f'stddev_samp({v})','25':f'{quantile}({v},0.25)','50':f'{quantile}({v},0.5)','75':f'{quantile}({v},0.75)','skewness':f'skewness({v})'})
+                    for key,expr in expressions.items():terms.append(f'{expr} AS {key if not key.isdigit() else "q"+key}_{i}')
+                record=e.rows(connection,f'SELECT {",".join(terms)} FROM ({source})')[0]
+                for i,col in enumerate(batch):
+                    row={'column':col,'dtype':dtypes[col]}
+                    for key in ['count','unique','mean','std','min','25','50','75','max','skewness']:row[key+'%' if key.isdigit() else key]=record.get(f'{key if not key.isdigit() else "q"+key}_{i}')
+                    row['missing']=profile['rows']-row['count'];rows.append(row)
+            result['tables']=[{'title':'기술 통계','columns':list(rows[0]),'rows':rows}]
             result['notes']=['전체 데이터의 서버 집계 · 표준편차 ddof=1 · 결측/무한대 제외', '100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.' if quantile=='approx_quantile' else '정확한 사분위수']
+            result['notes'].append('Distinct counts are approximate. Non-numeric columns report counts, missingness, distinct counts and lexical/date ranges; numeric-only statistics are blank.')
+            result['approximate_unique']=True
             result['approximate_quantiles']=quantile=='approx_quantile'
             return clean(result)
         if request.method=='correlation' and request.correlation=='pearson':

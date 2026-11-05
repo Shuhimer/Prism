@@ -12,3 +12,7 @@
  .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .config-title,
  .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .save-chart { grid-column:1/-1; }
 }
+
+.column-analysis-results { display:grid; gap:16px; }
+.column-analysis-result>.small-note,.column-analysis-result>details { margin:16px 20px; }
+.column-analysis-result>details>summary { cursor:pointer; }

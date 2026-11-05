@@ -1,12 +1,12 @@
 import { t, tr, tx } from './i18n';
-import { useRef, useState } from 'react';
-import { CheckCheck, ChevronLeft, ChevronRight, Filter, Search, Sparkles, X } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
+import { CheckCheck, ChevronLeft, ChevronRight, Filter, Search, X } from 'lucide-react';
 import { addFeatures, removeFeatures } from './features/inputs/featureSelection';
 
 const PAGE_SIZE = 8;
-export function FeatureSelector({ label, options, value, onChange, limit, disabled = false, recommended, recommendationHint, unavailable = {} }: {
+export function FeatureSelector({ label, options, value, onChange, limit, disabled = false, recommendationControl, unavailable = {} }: {
   label: string; options: string[]; value: string[]; onChange: (value: string[]) => void; limit: number; disabled?: boolean;
-  recommended?: string[]; recommendationHint?: string; unavailable?: Record<string,string>;
+  recommendationControl?: ReactNode; unavailable?: Record<string,string>;
 }) {
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -35,7 +35,8 @@ export function FeatureSelector({ label, options, value, onChange, limit, disabl
       {query.trim() && <button type="button" className="text-button" disabled={disabled || !filtered.some(name=>selected.has(name))} onClick={()=>update(removeFeatures(value,filtered))}>{t('Exclude matches')}</button>}
       <button type="button" className="text-button" disabled={disabled || !value.length} onClick={()=>update([])}>{t('Clear all')}</button>
     </div>
-    {recommended && <details className="feature-recommendation"><summary><Sparkles size={14}/>{t('Selection help')}</summary><p className="small-note">{recommendationHint}</p><button type="button" className="text-button" disabled={disabled || !recommended.length} onClick={()=>{const next=recommended.filter(name=>options.includes(name)&&!unavailableReason(name));onChange(next.slice(0,limit));setNotice(next.length>limit);setPage(0);}}>{t('Select usable candidates')}</button><p className="small-note">{t('Replaces the selection using metadata. Complete finite rows and method requirements are checked before running.')}</p></details>}
+    {recommendationControl}
+
     <div className="feature-list" role="group" aria-label={label} tabIndex={disabled?-1:0} onKeyDown={event=>{if(disabled||event.ctrlKey||event.metaKey||event.altKey||event.key===' ')return;if(event.key==='Process'||event.nativeEvent.isComposing){search.current?.focus();return;}if(event.key.length===1){event.preventDefault();setQuery(previous=>previous+event.key);setPage(0);search.current?.focus();}}}>
       {visible.map(name => <label key={name}><input type="checkbox" checked={selected.has(name)} disabled={disabled || (!selected.has(name) && (!!unavailableReason(name) || value.length>=limit))} onChange={event => update(event.target.checked ? addFeatures(value,[name],limit) : value.filter(item => item !== name))} /><span title={name}>{name}{unavailableReason(name)&&<small>{unavailableReason(name)}</small>}</span></label>)}
     </div>

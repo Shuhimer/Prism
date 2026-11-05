@@ -67,6 +67,15 @@ def chart(identifier: str, config: ChartConfig, idempotency_key: str | None = He
     return service.chart(identifier, config)
 
 
+@router.post('/api/datasets/{identifier}/analysis/candidates')
+def analysis_candidates(identifier: str, config: AnalysisConfig, idempotency_key: str | None = Header(default=None)):
+    from ..analytics.feature_candidates import recommend
+    service.get(identifier)
+    if enabled():
+        return enqueue('analysis_candidates', {'identifier':identifier,'spec':config.model_dump()}, idempotency_key)
+    return JSONResponse(jobs.submit('analysis_candidates', recommend, identifier, config), status_code=202)
+
+
 @router.post('/api/datasets/{identifier}/analysis/validate')
 def validate_analysis(identifier: str, config: dict):
     from ..analytics.preflight import check

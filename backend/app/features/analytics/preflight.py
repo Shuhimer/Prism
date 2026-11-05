@@ -30,14 +30,28 @@ MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 def check(identifier,request):
     profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
     features=list(dict.fromkeys(request.features));method=request.method;errors=[];warnings=[];scope=policy(request)
+    from .feature_policy import INDEPENDENT,feature_policy
+    if method=='kaplan_meier':features=[request.target]
+    if method in INDEPENDENT and len(features)>1:
+        checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}))} for name in features]
+        valid=any(item['valid'] for item in checks)
+        failed=[f'{item["column"]}: '+ '; '.join(item['errors']) for item in checks if not item['valid']]
+        return {'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
+            'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':feature_policy(method)}
+
     def require(ok,message):
         if not ok:errors.append(message)
     require(bool(features),'Select at least one numeric feature.')
-    require(all(c in columns and columns[c]['numeric'] for c in features),'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
+    require(all(c in columns and (method=='descriptive' or columns[c]['numeric']) for c in features),'Every selected column must exist.' if method=='descriptive' else 'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
     if method in {'correlation','kendall','hotelling','association_rules'}|MINING:require(len(features)>=2,'Select at least two numeric features.')
     if method in {'paired_t','wilcoxon','kendall'}:require(len(features)==2,'Paired tests require exactly two matched columns.')
     if method=='friedman':require(len(features)>=3,'Friedman requires at least three matched columns.')
     if method in CHANGES|{'autoregression'}:require(len(features)==1,'Select exactly one measured feature for ordered analysis.')
+    input_policy=feature_policy(method)
+    if input_policy['mode']=='paired':require(len(features)==2,input_policy['description'])
+    if input_policy['mode']=='ordered':require(len(features)==1,input_policy['description'])
+    if method=='descriptive':
+        return {'valid':not errors,'errors':errors,'warnings':['Each selected column uses its own valid observations.'],'valid_rows':None,'scope':scope,'feature_policy':input_policy}
     extras=[]
     if method in REGRESSIONS|CLASSIFIERS|{'regression','regression_compare','kaplan_meier','cox_ph'}:
         require(request.target in columns,'Select a target/duration column.')
@@ -63,7 +77,6 @@ def check(identifier,request):
     require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
     if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None,'scope':scope}
-    if method in {'kruskal','normality','ecdf','qq','onesample_t'}:features=features[:1]  # The runtime tests only the first measured feature.
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
     source=f'({e.source(identifier)}) AS input';where=(' OR ' if method=='descriptive' else ' AND ').join(conditions)

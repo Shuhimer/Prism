@@ -64,3 +64,7 @@
 .feature-selector .text-button,.feature-pagination .icon-button { color:var(--accent); background:transparent; border:0; }
 .feature-selector button:disabled { color:var(--text-muted); cursor:default; opacity:.65; }
 .feature-selector .feature-chips button { color:var(--text); background:var(--accent-subtle); border:1px solid var(--divider); }
+
+.feature-evidence { list-style:none; padding:0; margin:8px 0; }
+.feature-evidence li { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--divider); font-size:11px; overflow-wrap:anywhere; }
+.feature-evidence span,.feature-evidence small { color:var(--text-muted); }

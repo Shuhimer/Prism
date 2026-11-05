@@ -15,7 +15,7 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
     api<AnalysisRun>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/analysis` : `/analysis-runs/${widget.runId}`, { signal: controller.signal }).then(setRun).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [widget.sharedBoardId, widget.id, widget.runId]);
-  const result = run?.result;
+  const result = widget.sharedBoardId || widget.columnIndex==null ? run?.result : run?.result.column_results?.[widget.columnIndex]?.result;
   const language=useLocale();
   const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot) : null, [result, widget.config,language]);
   if (error) return <p role="alert" className="inline-error">{error}</p>;

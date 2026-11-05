@@ -568,3 +568,12 @@ def test_agent_navigation_matches_split_data_workflows(dataset,configured,monkey
     assert set(result['navigation']['data_pages'])=={'management','data','modeler','relationships'}
     assert result['navigation']['reporting_page']=='dashboard'
     assert 'top OR left' in result['navigation']['placement']
+
+
+def test_column_result_tool_exposes_indices_without_raw_plots(monkeypatch):
+    source={'method':'qq','column_results':[{'column':'x','status':'succeeded','result':{'metrics':[{'label':'p-value','value':.2}],'plot':{'data':[{'raw':'private-observation'}]}}}]}
+    monkeypatch.setattr(agent.jobs,'get',lambda _: {'id':'run','kind':'analysis','status':'succeeded','error':None,'result':{'analysis':source}})
+    result=agent.analysis_result(agent.AnalysisResultTool(job_id='run'))
+    assert result['column_results'][0]['column_index']==0
+    assert result['column_results'][0]['has_plot']
+    assert 'private-observation' not in json.dumps(result)

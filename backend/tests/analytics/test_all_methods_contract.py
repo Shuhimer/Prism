@@ -36,12 +36,16 @@ def test_every_catalog_method_validates_and_executes(dataset,method):
     result=check(dataset['id'],spec)
     assert result['valid'],result
     result=sql_analysis.run(dataset['id'],spec)
-    assert result['used_rows']>0
+    if result.get('column_results'):
+        assert [entry['column'] for entry in result['column_results']]==spec.features
+        assert all(entry['status']=='succeeded' and entry['result']['used_rows']>0 for entry in result['column_results'])
+        assert result['used_rows'] is None
+    else:assert result['used_rows']>0
     assert result['metrics'] or result['tables'] or result.get('plot')
 
 @pytest.mark.parametrize('method',METHODS)
 def test_every_method_explains_invalid_features_before_execution(dataset,method):
-    result=check(dataset['id'],config(method).model_copy(update={'features':['group']}))
+    result=check(dataset['id'],config(method).model_copy(update={'target':'group'} if method=='kaplan_meier' else {'features':['missing_column']} if method=='descriptive' else {'features':['group']}))
     assert not result['valid'] and result['errors']
 
 

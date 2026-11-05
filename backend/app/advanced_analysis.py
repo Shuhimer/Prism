@@ -36,7 +36,7 @@ def run(frame,request,features,result):
         test=stats.ttest_1samp(x,request.null_mean)
         half=stats.t.ppf(.975,len(x)-1)*stats.sem(x)
         result['metrics']=[metric('평균',x.mean()),metric('평균 95% CI 하한',x.mean()-half),metric('평균 95% CI 상한',x.mean()+half),metric('t',test.statistic),metric('p-value',test.pvalue)]
-        result['notes'].append('첫 변수의 평균을 지정 기준 평균과 양측 비교합니다. 독립 관측·평균의 정규 근사 가정을 확인하세요.')
+        result['notes'].append('해당 변수의 평균을 지정 기준 평균과 양측 비교합니다. 독립 관측·평균의 정규 근사 가정을 확인하세요.')
     elif method in {'paired_t','wilcoxon'}:
         if len(features)!=2: fail('대응 검정에는 동일 행에서 짝지어진 두 변수만 선택하세요.')
         a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy();diff=a-b
@@ -51,7 +51,7 @@ def run(frame,request,features,result):
         if all(np.ptp(g)==0 for g in groups): fail('집단 내 변동이 없습니다.')
         test=stats.levene(*groups,center='median');result['metrics']=[metric('Brown–Forsythe W',test.statistic),metric('p-value',test.pvalue)]
         result.update(used_rows=sum(map(len,groups)),dropped_rows=len(frame)-sum(map(len,groups)))
-        result['notes'].append('첫 변수의 집단별 분산 동질성을 중앙값 중심 Levene(Brown–Forsythe) 방식으로 검정합니다.')
+        result['notes'].append('해당 변수의 집단별 분산 동질성을 중앙값 중심 Levene(Brown–Forsythe) 방식으로 검정합니다.')
     elif method=='friedman':
         if len(features)<3 or len(data)<10: fail('Friedman에는 대응 조건 3개 이상, 완전한 블록 10개 이상이 필요합니다.')
         if (data.nunique(axis=1)==1).all(): fail('조건 간 순위 차이가 없습니다.')

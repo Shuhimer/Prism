@@ -707,6 +707,46 @@
       "sha256": "f33321ad758d8941a55d45001487feb94d4a86d861912303745f1627b11936c4",
       "captured_at": "2026-11-04T12:53:32.970334+00:00",
       "scope": "Actual local API/browser; compact chart builder and analysis working tree based on c7de9e0. Guide synthetic 1440 rows; workbench supplements synthetic 1200 rows. No external model/DB/email verification."
+    },
+    {
+      "path": "docs/images/guide/64-analysis-column-selection-light.png",
+      "size": [
+        1440,
+        1200
+      ],
+      "sha256": "2ee1607ecd367ddfdbaa8f1b6a21961ef6e2df2b560d888ce19554aa9d9ee4a4",
+      "captured_at": "2026-11-05T06:53:30.815764+00:00",
+      "scope": "Synthetic 310-column metadata and mocked candidate response; actual browser layout and selection controls."
+    },
+    {
+      "path": "docs/images/guide/65-analysis-column-selection-dark.png",
+      "size": [
+        1440,
+        1200
+      ],
+      "sha256": "26eb939ed0a04543c6e1a47053d2dab07bcdedb54a7564d664b0a5af3b8135b2",
+      "captured_at": "2026-11-05T06:53:30.815908+00:00",
+      "scope": "Synthetic 310-column metadata and mocked candidate response; actual browser layout and selection controls."
+    },
+    {
+      "path": "docs/images/guide/66-analysis-candidate-evidence.png",
+      "size": [
+        1428,
+        2573
+      ],
+      "sha256": "aa9a18a97621b1a18005c5cf5c0a116ca72af3964d5e53d710e27bdbc020d660",
+      "captured_at": "2026-11-05T06:53:30.816212+00:00",
+      "scope": "Real local metadata/analysis API and job execution with synthetic data; no external AI provider. Working tree based on 76e5dc9."
+    },
+    {
+      "path": "docs/images/guide/67-analysis-per-column.png",
+      "size": [
+        1428,
+        1879
+      ],
+      "sha256": "40670d9a56654cffb90bc22422e96cdb8ca65bfe7b85e1358d108fca3387bd15",
+      "captured_at": "2026-11-05T06:53:30.816563+00:00",
+      "scope": "Real local metadata/analysis API and job execution with synthetic data; no external AI provider. Working tree based on 76e5dc9."
     }
   ],
   "scope": "Actual local API and browser; synthetic data; no external AI, DB or email verification.",

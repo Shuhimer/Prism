@@ -53,10 +53,12 @@ def put_dashboard(identifier: str, body: BoardBody):
                 raise HTTPException(422, '분석 실행의 데이터셋이 일치하지 않습니다.')
             if widget.get('view', 'summary') not in {'summary', 'plot', 'table'}:
                 raise HTTPException(422, '분석 위젯 종류를 확인해 주세요.')
-            if widget.get('view') == 'plot' and not run['result'].get('plot'):
+            from ..analytics.column_batches import select_result
+            selected_result=select_result(run['result'],widget.get('columnIndex'))
+            if widget.get('view') == 'plot' and not selected_result.get('plot'):
                 raise HTTPException(422, '이 분석에는 그림이 없습니다.')
             index = widget.get('tableIndex', 0)
-            if widget.get('view') == 'table' and (type(index) is not int or not 0 <= index < len(run['result']['tables'])):
+            if widget.get('view') == 'table' and (type(index) is not int or not 0 <= index < len(selected_result['tables'])):
                 raise HTTPException(422, '분석 테이블을 확인해 주세요.')
         elif widget.get('kind', 'chart') != 'chart':
             raise HTTPException(422, '지원하지 않는 위젯입니다.')

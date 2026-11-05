@@ -18,7 +18,8 @@ def category_for(method):
 def catalog():
     from ...analysis import AnalysisConfig
     from .scope import policy
-    return {'execution_scopes':{method:policy(AnalysisConfig(method=method)) for category in CATEGORIES for method in category['methods']},'categories':CATEGORIES,'history':{'id':'history','label':'Analysis history & comparison'},
+    from .feature_policy import feature_policy
+    return {'feature_policies':{method:feature_policy(method) for category in CATEGORIES for method in category['methods']},'execution_scopes':{method:policy(AnalysisConfig(method=method)) for category in CATEGORIES for method in category['methods']},'categories':CATEGORIES,'history':{'id':'history','label':'Analysis history & comparison'},
             'workflow':['data','modeler','builder','analysis','dashboard'],
             'navigation':{'analysis_page':'statistics','category_field':'analysis_category','legacy_pages':['statistics','mining']},
             'limits':['Analysis results are saved snapshots, not automatically refitted by dashboard filters.',

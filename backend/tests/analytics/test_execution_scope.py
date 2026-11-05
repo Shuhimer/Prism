@@ -16,7 +16,9 @@ def test_normality_extended_boundary_and_pvalue_warning(n):
     values=np.random.default_rng(4).normal(size=n)
     frame=pd.DataFrame({'x':np.r_[values,np.nan,np.inf],'unused':np.nan})
     spec=AnalysisConfig(method='normality',features=['x','unused'])
-    result=run(frame,spec)
+    batch=run(frame,spec)
+    assert batch['column_results'][1]['status']=='failed'
+    result=batch['column_results'][0]['result']
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter('ignore',UserWarning);expected=stats.shapiro(values)
@@ -24,7 +26,8 @@ def test_normality_extended_boundary_and_pvalue_warning(n):
     assert result['metrics'][1]['value']==pytest.approx(expected.pvalue)
     assert (NORMALITY_WARNING in result['notes'])==(n>5000)
     source=storage.save('normality',frame);validation=check(source['id'],spec)
-    assert validation['valid'] and validation['valid_rows']==n
+    assert validation['valid'] and validation['column_checks'][0]['valid_rows']==n
+    assert not validation['column_checks'][1]['valid']
     assert (NORMALITY_WARNING in validation['warnings'])==(n>5000)
 
 def test_large_normality_population_is_sampled_reproducibly_and_scoped():

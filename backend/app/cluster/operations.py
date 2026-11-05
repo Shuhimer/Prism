@@ -22,6 +22,10 @@ def _execute(kind,payload):
     if kind=='connection_test':
         from ..features.connections.probes import run
         return {'value':run(payload)}
+    if kind=='analysis_candidates':
+        from ..analysis import AnalysisConfig
+        from ..features.analytics.feature_candidates import recommend
+        return {'value':recommend(payload['identifier'], AnalysisConfig(**payload['spec']))}
     if kind=='distribution':
         from ..features.datasets.distributions import DistributionRequest, distribution
         return {'value': distribution(payload['identifier'], DistributionRequest(**payload['spec']), worker=True)}

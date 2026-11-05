@@ -61,8 +61,9 @@ def test_kruskal_excludes_small_groups_and_matches_scipy(tmp_path,monkeypatch):
     frame=pd.DataFrame({'x':a+b+c+[1,2,3,4,1,np.nan,np.inf,2], 'g':['A']*5+['B']*6+['C']*7+[f'small{i}' for i in range(8)]})
     frame['unused']=np.nan
     spec=AnalysisConfig(method='kruskal',features=['x','unused'],group='g')
-    # Runtime must not drop rows because an unused feature is missing.
-    direct=run(frame,spec);expected=stats.kruskal(a,b,c)
+    # Every requested column is attempted; an invalid column cannot erase the valid result.
+    batch=run(frame,spec);assert batch['column_results'][1]['status']=='failed'
+    direct=batch['column_results'][0]['result'];expected=stats.kruskal(a,b,c)
     assert direct['metrics'][1]['value']==pytest.approx(expected.pvalue)
     assert direct['used_rows']==18 and direct['dropped_rows']==8
     assert len(direct['group_selection']['excluded_groups'])==8

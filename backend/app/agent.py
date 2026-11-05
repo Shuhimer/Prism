@@ -159,6 +159,7 @@ class AnalysisWidget(Strict):
     title: str = Field(min_length=1,max_length=120)
     view: Literal['summary','plot','table'] = 'summary'
     table_index: int = Field(default=0,ge=0,le=100)
+    column_index: int | None = Field(default=None,ge=0,le=29)
 
 
 class Proposal(Strict):
@@ -319,6 +320,8 @@ def validate_proposal(value, context=None):
         result=(job.get('result') or {}).get('analysis') or {}
         if job['kind']!='analysis' or job['status']!='succeeded' or result.get('dataset_id')!=proposal.dataset_id:
             raise ValueError('Completed analysis for the selected dataset required')
+        from .features.analytics.column_batches import select_result
+        result=select_result(result,widget.column_index)
         if widget.view=='plot' and not result.get('plot'):raise ValueError('Analysis plot unavailable')
         if widget.view=='table' and widget.table_index>=len(result.get('tables',[])):raise ValueError('Analysis table unavailable')
     for chart in proposal.charts:
@@ -367,6 +370,9 @@ def analysis_result(args):
     source = (job.get('result') or {}).get('analysis')
     if not source: raise ValueError('Analysis result missing')
     result.update({key: source[key] for key in ('dataset_id', 'method', 'parameters', 'source_rows', 'used_rows', 'dropped_rows', 'sampled', 'population_rows', 'sample_rows', 'provenance', 'filters') if key in source})
+    if source.get('column_results'):
+        result['column_results']=[{'column_index':i,'column':entry['column'],'status':entry['status'],'error':entry.get('error'),
+            'metrics':entry.get('result',{}).get('metrics',[]),'has_plot':bool(entry.get('result',{}).get('plot'))} for i,entry in enumerate(source['column_results'])]
     result['metrics'] = source.get('metrics', [])[:30]
     result['notes'] = source.get('notes', [])[:10]
     result['tables'] = []

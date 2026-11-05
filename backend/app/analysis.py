@@ -5,7 +5,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from scipy import stats
 from sklearn.cluster import DBSCAN, KMeans
 from sklearn.decomposition import PCA
@@ -35,7 +35,7 @@ class AnalysisConfig(BaseModel):
     order_column: str = ''
     persist_model: bool = False
     method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
-    features: list[str] = Field(default_factory=list, max_length=30)
+    features: list[str] = Field(default_factory=list)
     target: str = ''
     group: str = ''
     k: int = Field(default=3, ge=2, le=12)
@@ -45,6 +45,12 @@ class AnalysisConfig(BaseModel):
     correlation: Literal['pearson', 'spearman'] = 'pearson'
     execution_mode: Literal['exact', 'sample'] = 'exact'
     sample_size: int = Field(default=50000, ge=5, le=100000)
+
+    @model_validator(mode='after')
+    def bounded_features(self):
+        if self.method!='descriptive' and len(self.features)>30:
+            raise ValueError('At most 30 features are supported for this analysis method.')
+        return self
 
 
 def table(title: str, frame: pd.DataFrame):
@@ -66,9 +72,16 @@ def clean(value):
 
 def run(frame: pd.DataFrame, request: AnalysisConfig):
     numeric = frame.select_dtypes(include='number').columns.tolist()
-    features = list(dict.fromkeys(request.features or numeric[:8]))
-    if not features or any(col not in numeric for col in features):
+    features = list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    from .features.analytics.feature_policy import INDEPENDENT,feature_policy
+    from .features.analytics.column_batches import run_columns
+    if request.method in INDEPENDENT and len(features)>1:
+        return run_columns(request.model_copy(update={'features':features}),lambda spec:run(frame,spec))
+    if not features or any(col not in (frame.columns if request.method=='descriptive' else numeric) for col in features):
         raise HTTPException(422, '분석할 수치형 열을 선택해 주세요.')
+    policy=feature_policy(request.method)
+    if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
+        raise HTTPException(422,policy['description'])
     data = frame[features].replace([np.inf, -np.inf], np.nan)
     complete = data.dropna()
     result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
@@ -86,13 +99,23 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
     if request.method in METHODS:
         return clean(run_advanced(frame, request, features, result))
     if request.method in {'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof'}:
-        from .exploratory import run
-        return clean(run(frame, request, features, result))
+        from .exploratory import run as run_exploratory
+        return clean(run_exploratory(frame, request, features, result))
     if request.method == 'descriptive':
-        description = data.describe().T.reset_index(names='column')
+        description = data.describe(include='all').T.reset_index(names='column')
+        description['dtype']=[str(data[name].dtype) for name in features]
+        description['unique']=data.nunique(dropna=True).values
         description['missing'] = data.isna().sum().values
-        description['skewness'] = data.skew().values
-        result['tables'] = [table('기술 통계', description)]
+        description['skewness'] = [data[name].skew() if pd.api.types.is_numeric_dtype(data[name]) else None for name in features]
+        for index,name in enumerate(features):
+            if not pd.api.types.is_numeric_dtype(data[name]):
+                for key in ['mean','std','25%','50%','75%','skewness']:
+                    if key in description:description.loc[index,key]=None
+                valid=data[name].dropna().astype(str)
+                description.loc[index,'min']=valid.min() if len(valid) else None
+                description.loc[index,'max']=valid.max() if len(valid) else None
+
+        result['tables'] = [{'title':'기술 통계','columns':description.columns.tolist(),'rows':records(description)}]
         result['notes'] = ['각 열의 유효한 수치를 개별 사용합니다. 표준편차는 표본 표준편차(ddof=1)입니다.']
         result['used_rows'] = len(frame)
         result['dropped_rows'] = 0

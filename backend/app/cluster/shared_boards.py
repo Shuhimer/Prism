@@ -274,6 +274,8 @@ def analysis(grant_id: str, widget_id: str):
             raise HTTPException(404, '공유 분석 결과가 없습니다.')
         if source.get('dataset_id') != widget['datasetId']:
             raise HTTPException(404, '공유 분석 결과가 없습니다.')
+        from ..features.analytics.column_batches import select_result
+        source=select_result(source,widget.get('columnIndex'))
         view = widget.get('view', 'summary')
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
         from ..result_basis import public

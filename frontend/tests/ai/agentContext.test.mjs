@@ -58,3 +58,7 @@ test('automatic report places charts and real analysis references in separate ce
  let id=0;const widgets=proposalWidgets({dataset_id:'data',charts:[config,config],analysis_widgets:[{job_id:'computed-run',title:'Statistics',view:'table',table_index:0,config}]},()=>String(++id),true);
  assert.equal(widgets[2].kind,'analysis');assert.equal(widgets[2].runId,'computed-run');assert.equal(widgets[2].view,'table');assert.equal(widgets[2].tableIndex,0);assert.ok(widgets.every(w=>w.placed));assert.ok(widgets[2].layout.y>=widgets[0].layout.y+widgets[0].layout.h);
 });
+test('agent-created analysis widgets retain the selected column result',()=>{
+ const widgets=proposalWidgets({dataset_id:'data',charts:[],analysis_widgets:[{job_id:'run',title:'Column Q-Q',view:'plot',table_index:0,column_index:2,config}]},()=> 'column-widget',false);
+ assert.equal(widgets[0].columnIndex,2);assert.equal(widgets[0].runId,'run');assert.equal(widgets[0].view,'plot');
+});
