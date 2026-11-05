@@ -2473,5 +2473,18 @@
   "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.": "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.",
   "SQL preview": "SQL preview",
   "First 100 rows": "First 100 rows",
-  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged."
+  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.",
+  "Close data registration": "Close data registration",
+  "Choose a connection, test the query, then register your dataset.": "Choose a connection, test the query, then register your dataset.",
+  "Close this form? Unsaved inputs will be cleared. Submitted jobs continue on the server.": "Close this form? Unsaved inputs will be cleared. Submitted jobs continue on the server.",
+  "Continue editing": "Continue editing",
+  "Close form": "Close form",
+  "Back to datasets": "Back to datasets",
+  "Refresh status and history": "Refresh status and history",
+  "Technical details": "Technical details",
+  "New dataset": "New dataset",
+  "Advanced file import": "Advanced file import",
+  "Test your query to preview results": "Test your query to preview results",
+  "No timed schedule · updates when the file is replaced": "No timed schedule · updates when the file is replaced",
+  "No timed schedule": "No timed schedule"
 }

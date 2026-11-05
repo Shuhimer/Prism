@@ -2588,5 +2588,18 @@
   "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.": "최대 100행을 미리 봅니다. SQL이나 매개변수를 변경하면 다시 테스트하세요.",
   "SQL preview": "SQL 미리보기",
   "First 100 rows": "처음 100행",
-  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "새 파일을 선택하고 저장하면 갱신 가능한 데이터셋이 자동 갱신됩니다. 고정 스냅샷은 유지됩니다."
+  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "새 파일을 선택하고 저장하면 갱신 가능한 데이터셋이 자동 갱신됩니다. 고정 스냅샷은 유지됩니다.",
+  "Close data registration": "데이터 등록 닫기",
+  "Choose a connection, test the query, then register your dataset.": "연결을 선택하고 SQL을 테스트한 뒤 데이터셋을 등록하세요.",
+  "Close this form? Unsaved inputs will be cleared. Submitted jobs continue on the server.": "입력한 내용을 지우고 닫을까요? 제출한 작업은 서버에서 계속됩니다.",
+  "Continue editing": "계속 입력",
+  "Close form": "입력창 닫기",
+  "Back to datasets": "데이터 목록으로",
+  "Refresh status and history": "갱신 상태 및 이력",
+  "Technical details": "기술 정보",
+  "New dataset": "새 데이터셋",
+  "Advanced file import": "고급 파일 가져오기",
+  "Test your query to preview results": "SQL 테스트로 결과를 확인하세요",
+  "No timed schedule · updates when the file is replaced": "정기 예약 없음 · 파일 교체 시 자동 반영",
+  "No timed schedule": "정기 예약 없음"
 }

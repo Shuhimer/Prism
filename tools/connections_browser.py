@@ -25,7 +25,6 @@ with sync_playwright() as pw:
  for row in rows:
   if row['alias']=='qa_sales':assert page.request.delete(args.url+'/api/admin/connections/qa_sales',data={'revision':row['revision']}).ok
  page.goto(args.url+'?view=work');navigation_item(page,'데이터 관리').click()
- page.get_by_role('button',name='가져오기 / 연결',exact=True).click();page.get_by_role('button',name='데이터 연결',exact=True).click()
  page.get_by_role('button',name='설정 열기',exact=True).click()
  page.get_by_role('dialog',name='설정',exact=True).get_by_role('button',name='데이터 연결',exact=True).click()
  dialog=page.get_by_role('dialog',name='설정',exact=True)
@@ -42,8 +41,9 @@ with sync_playwright() as pw:
  dialog.get_by_role('button',name='연결 테스트',exact=True).click()
  expect(dialog.get_by_role('status').filter(has_text='연결 테스트 통과')).to_be_visible(timeout=30000)
  snap('connections-light.png')
- # Save must update a mounted import form without browser reload.
+ # Opening registration after saving discovers the new connection without reloading.
  dialog.get_by_role('button',name='설정 닫기',exact=True).click()
+ page.get_by_role('button',name='가져오기 / 연결',exact=True).click()
  page.get_by_role('combobox',name='등록된 연결',exact=True).fill('qa_sales');page.get_by_role('option',name='qa_sales · SQLITE',exact=True).click()
  expect(page.get_by_label('연결·읽기 제한 시간 (초, 기본 60)',exact=True)).to_have_value('90')
  page.get_by_label('결과 데이터셋 이름',exact=True).fill('SQLite 매출 4800행')
@@ -64,6 +64,8 @@ with sync_playwright() as pw:
  expect(page.locator('.modeler-preview')).to_contain_text('4,800행',timeout=30000)
  assert any(row['name']=='SQLite 매출 4800행' and row['rows']==4800 for row in page.request.get(args.url+'/api/datasets').json())
  snap('connections-import.png')
+ page.get_by_role('button',name='데이터 등록 닫기',exact=True).click()
+ page.get_by_role('button',name='입력창 닫기',exact=True).click()
  for name,file in [('데이터 전처리','preparation-light.png'),('차트 빌더','builder-light.png'),('회귀·분류','analysis-light.png'),('데이터 탐색','exploration-light.png'),('데이터 관계 모델','relationships-light.png')]:
   navigation_item(page,name).click();page.wait_for_timeout(800);snap(file)
   if name=='회귀·분류':

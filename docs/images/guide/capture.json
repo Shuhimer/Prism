@@ -241,5 +241,31 @@
         "sha256": "04ac5d8a8f8c660e010165083cddbba8dd60e811e551f5dcc9767a6ee4acafe1"
       }
     ]
+  },
+  "data_management_design": {
+    "captured_at": "2026-11-05",
+    "source": "tools/data_management_design_browser.py",
+    "images": [
+      {
+        "path": "docs/images/guide/54-management-light.png",
+        "sha256": "779e4f50d309d75a99a32b90ca77c887e5de5edd3d0ef07664f475d741e99b71"
+      },
+      {
+        "path": "docs/images/guide/55-management-register.png",
+        "sha256": "83790b054df8595aeb01acd1cbf5fc8d19ba22405dc67d5925efbe3c6951f9f4"
+      },
+      {
+        "path": "docs/images/guide/56-management-mobile-list.png",
+        "sha256": "6c9d39d2f4e013f95340bce3bcb56b77f2aa404d8d1488bfdf2c2e888e7a8483"
+      },
+      {
+        "path": "docs/images/guide/57-management-mobile-detail.png",
+        "sha256": "bfe0184790963661d8636add8b9745a921fe3f2b29f0651d3043d471e71e83f3"
+      },
+      {
+        "path": "docs/images/guide/58-management-dark.png",
+        "sha256": "7eb0c456ab9eaac0cc5f7fd1e2b16280506e26db5454165c7c1a72fe6a60e08e"
+      }
+    ]
   }
 }

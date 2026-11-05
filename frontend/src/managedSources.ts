@@ -1,6 +1,6 @@
 import { t } from './i18n';
 export type ManagedSourceSummary = {
-  id: string; name: string; connection: string; table: string; sql?:string; query_mode?:boolean; timezone?:string;
+  id: string; name: string; connection: string; table: string; sql?:string; query_mode?:boolean; file_refresh?:boolean; timezone?:string;
   current_version_id: string | null;
   status: 'idle' | 'queued' | 'running' | 'succeeded' | 'failed';
   source_as_of: string | null; freshness: 'unknown' | 'stale' | 'fresh';

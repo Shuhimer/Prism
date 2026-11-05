@@ -150,7 +150,7 @@ class Schedule(BaseModel):
 
 
 def summary(state):
-    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')},'query_mode':bool(state.get('sql'))}
+    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
 
 
 @router.post('')
@@ -159,7 +159,7 @@ def create(spec: Create):
     entry = connectors.config().get(spec.connection)
     if not entry or entry.get('kind') not in connectors.SQL_KINDS | {'postgres','jdbc'}:
         raise HTTPException(422, '지원되는 SQL 연결을 선택해 주세요.')
-    state = {**spec.model_dump(), 'id':uuid4().hex, 'owner':identity().subject, 'created_at':now(),
+    state = {**spec.model_dump(), 'source_kind':entry['kind'], 'id':uuid4().hex, 'owner':identity().subject, 'created_at':now(),
              'current_version_id':None, 'status':'idle', 'source_as_of':None, 'freshness':'unknown',
              'last_success_at':None, 'next_due_at':None, 'last_error':None, 'generation':0,
              'active_job':None, 'versions':[], 'history':[]}
