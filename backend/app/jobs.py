@@ -26,7 +26,7 @@ def dataset_references(kind,args):
         refs['sources']=[{'dataset_id':n['dataset_id']} for n in args[1].get('graph',[]) if n.get('mode')=='source' and n.get('dataset_id')]
     if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
     if kind=='join' and args: refs['spec']=args[0].model_dump()
-    if kind=='predict' and len(args)>1: refs['identifier']=args[1]
+    if kind=='predict' and len(args)>1: refs.update(identifier=args[1],model_id=args[0])
     return refs
 
 

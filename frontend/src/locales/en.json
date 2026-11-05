@@ -2491,5 +2491,9 @@
   "Excluded groups": "Excluded groups",
   "Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.": "Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.",
   "Included groups have no variation; the rank test cannot be computed.": "Included groups have no variation; the rank test cannot be computed.",
-  "Kruskal–Wallis supports at most 20 input groups.": "Kruskal–Wallis supports at most 20 input groups."
+  "Kruskal–Wallis supports at most 20 input groups.": "Kruskal–Wallis supports at most 20 input groups.",
+  "Trained models to delete": "Trained models to delete",
+  "These trained models are permanently deleted. Restoring datasets will not restore the models; train them again if needed.": "These trained models are permanently deleted. Restoring datasets will not restore the models; train them again if needed.",
+  "I understand: delete downstream datasets and trained models, and remove connected dashboard widgets": "I understand: delete downstream datasets and trained models, and remove connected dashboard widgets",
+  "Managed source versions, active jobs or references without edit permission must be resolved first.": "Managed source versions, active jobs or references without edit permission must be resolved first."
 }

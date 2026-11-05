@@ -65,3 +65,29 @@ def test_datetime_inference_preserves_time_and_zone(tmp_path,value,dtype):
     normalize_file(path);result=pl.read_parquet(path)
     assert result.schema['time']==dtype
     assert result['time'].null_count()==2
+
+@pytest.mark.parametrize('values,dtype,expected',[
+    (['20261015','20240229'],pl.Date,['2026-10-15','2024-02-29']),
+    (['20261015135204','20240229000000'],pl.Datetime('us'),['2026-10-15 13:52:04','2024-02-29 00:00:00']),
+])
+def test_compact_calendar_values_take_priority_over_numbers(tmp_path,values,dtype,expected):
+    path=tmp_path/'compact.parquet'
+    pl.DataFrame({'time':[None,'',' NULL ','  '+values[0]+'  ',values[1]]}).write_parquet(path)
+    normalize_file(path);result=pl.read_parquet(path)
+    assert result.schema['time']==dtype
+    assert result['time'].null_count()==3
+    assert [str(v) for v in result['time'].drop_nulls()]==expected
+
+@pytest.mark.parametrize('values,dtype',[
+    (['20260229','20261015'],pl.Int64),
+    (['20261015135260','20261015135204'],pl.Int64),
+    (['20261015240000','20261015135204'],pl.Int64),
+    (['20261015','12'],pl.Int64),
+    (['20261015','20261015135204'],pl.Int64),
+    (['01234567','00123456'],pl.String),
+    (['20261015','not a date'],pl.String),
+])
+def test_compact_dates_require_every_value_to_be_valid(tmp_path,values,dtype):
+    path=tmp_path/'mixed.parquet';pl.DataFrame({'value':values}).write_parquet(path)
+    normalize_file(path)
+    assert pl.read_parquet(path).schema['value']==dtype

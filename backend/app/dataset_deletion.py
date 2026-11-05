@@ -42,9 +42,11 @@ def plan(conn, kind, identifier, cascade=False):
     linked = lambda widget: isinstance(widget,dict) and widget.get('datasetId') in targets
     table = 'prism_dashboards' if enabled() else 'prism_local_dashboards'
     boards = []
-    reasons = {'active_job'} if state.get('active_job') else set()
+    from .dataset_model_deletion import referencing,active_reasons
+    models=referencing(conn,targets) if cascade else []
+    reasons = ({'active_job'} if state.get('active_job') else set()) | active_reasons(conn,[m['id'] for m in models])
     for target in targets:
-        reason=assets.reference_reason(conn,target,identifier if kind=='managed_source' else None,ignore_visual=True,ignore_inputs=True)
+        reason=assets.reference_reason(conn,target,identifier if kind=='managed_source' else None,ignore_visual=True,ignore_inputs=True,ignore_models=cascade)
         if reason:reasons.add(reason)
     blocked = bool(reasons)
     denied = False
@@ -69,8 +71,8 @@ def plan(conn, kind, identifier, cascade=False):
             histories.append(value)
     targets.sort(); boards.sort(key=lambda b:b['id']); histories.sort(key=lambda h:h['id'])
     signature = hashlib.sha256(json.dumps({'targets':targets,'boards':boards,'histories':histories,
-        'reasons':sorted(reasons),'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
-    summary = {'blocking_reasons':sorted(reasons|({'permission'} if denied else set())),'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
+        'models':models,'reasons':sorted(reasons),'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
+    summary = {'models':[{'id':m['id'],'name':m['name']} for m in models],'blocking_reasons':sorted(reasons|({'permission'} if denied else set())),'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
         'widgets':sum(linked(w) for w in b['widgets'])} for b in boards],
         'downstream':downstream,'upstream':upstream,'history_count':len(histories),'blocked':blocked or denied,'permission_blocked':denied}
     return summary, boards, histories, matches, linked
@@ -81,7 +83,7 @@ def detach(conn, kind, identifier, token, cascade=False):
     if not token or token != summary['token']:
         raise HTTPException(409, '참조 상태가 변경되었습니다. 삭제 창을 다시 열어 확인하세요.')
     if summary['blocked']:
-        raise HTTPException(409, '학습 모델·SQL 원본·실행 중 작업 또는 편집 권한이 없는 참조는 자동 해제할 수 없습니다.')
+        raise HTTPException(409, 'SQL 원본·실행 중 작업 또는 편집 권한이 없는 참조는 자동 해제할 수 없습니다.')
     table = 'prism_dashboards' if enabled() else 'prism_local_dashboards'
     for value in boards:
         widgets = [w for w in value['widgets'] if not linked(w)]
@@ -101,6 +103,11 @@ def detach(conn, kind, identifier, token, cascade=False):
         if matches(content): raise HTTPException(409, '이전 이력 형식의 참조를 자동 해제할 수 없습니다.')
         assets.execute(conn, 'UPDATE prism_asset_versions SET content=? WHERE workspace=? AND id=?',
             (json.dumps(content, ensure_ascii=False), identity().workspace, value['id']))
+    if cascade:
+        from .dataset_model_deletion import remove
+        remove(conn,summary['models'])
+        for model in summary['models']:
+            accounts.audit(conn,model['id'],'model.delete',{'cascade_root':identifier})
     accounts.audit(conn, identifier, 'asset.detach_references', {'kind':kind,
         'dashboard_count':len(boards),'history_count':len(histories),'affected_datasets':[d['id'] for d in summary['downstream']]})
     return summary

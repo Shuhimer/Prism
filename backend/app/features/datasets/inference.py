@@ -13,7 +13,9 @@ def infer_plan(frame, selected=None):
         for index,name in enumerate(names):
             raw=pl.col(name);text=raw.str.strip_chars();clean=pl.when(text.str.to_lowercase().is_in(['','null'])).then(None).otherwise(text)
             # Leading-zero identifiers stay strings rather than silently losing digits.
-            options=[('integer',clean.cast(pl.Int64,strict=False)),('float',clean.cast(pl.Float64,strict=False)),
+            compact_date=pl.when(clean.str.contains(r'^[1-9][0-9]{7}$')).then(clean).otherwise(None).str.strptime(pl.Date,'%Y%m%d',strict=False)
+            compact_datetime=pl.when(clean.str.contains(r'^[1-9][0-9]{7}(?:[01][0-9]|2[0-3])[0-5][0-9][0-5][0-9]$')).then(clean).otherwise(None).str.strptime(pl.Datetime,'%Y%m%d%H%M%S',strict=False)
+            options=[('compact_date',compact_date),('compact_datetime',compact_datetime),('integer',clean.cast(pl.Int64,strict=False)),('float',clean.cast(pl.Float64,strict=False)),
                      ('boolean',clean.str.to_lowercase().replace_strict({'true':True,'false':False},default=None,return_dtype=pl.Boolean)),
                      ('date',clean.str.strptime(pl.Date,'%Y-%m-%d',strict=False)),
                      ('datetime_tz',clean.str.strptime(pl.Datetime('us','UTC'),'%+',strict=False)),

@@ -124,8 +124,19 @@ def local_conn():
         yield conn
 
 
+def guard_dataset_lifecycle(conn,artifact):
+    from . import assets
+    assets.lock(conn)
+    for key in ('source_dataset_id','source_snapshot_dataset_id','output_dataset_id'):
+        identifier=artifact.get(key)
+        if identifier and (assets.hidden(conn,'dataset',identifier) or assets.hidden(conn,'managed_source',identifier)):
+            raise HTTPException(409,'A model dataset was deleted while training. Retry with an available dataset.')
+
+
 def save_artifact(identifier, name, artifact):
     checked_artifact(artifact)
+    from . import accounts
+    with accounts.connection():pass  # Ensure local lifecycle tables exist before the write transaction.
     payload = canonical(artifact)
     if len(payload) > MAX_ARTIFACT_BYTES: raise HTTPException(413, '모델 artifact 한도를 초과했습니다.')
     digest = hashlib.sha256(payload).hexdigest()
@@ -136,6 +147,7 @@ def save_artifact(identifier, name, artifact):
         job = attempt()
         with db.connection() as conn:
             repository.guard(conn)
+            guard_dataset_lifecycle(conn,artifact)
             prior = conn.execute('SELECT origin_job FROM prism_models WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
             if prior and prior['origin_job'] != job.job_id: raise HTTPException(409, '모델 ID 충돌입니다.')
             conn.execute('''INSERT INTO prism_models(workspace,id,name,artifact,digest,signature,origin_job,fence)
@@ -144,6 +156,7 @@ def save_artifact(identifier, name, artifact):
                 (identity().workspace,identifier,name,Jsonb(artifact),digest,signature,job.job_id,job.fence))
     else:
         with local_conn() as conn:
+            guard_dataset_lifecycle(conn,artifact)
             conn.execute('INSERT INTO models(id,name,artifact,digest,signature) VALUES (?,?,?,?,?)',(identifier,name,payload.decode(),digest,signature))
     return identifier
 

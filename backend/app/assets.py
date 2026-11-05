@@ -95,13 +95,14 @@ def contains(value,identifier):
     if isinstance(value,list):return any(contains(v,identifier) for v in value)
     return False
 
-def reference_reason(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inputs=False):
+def reference_reason(conn,identifier,ignore_source=None,ignore_visual=False,ignore_inputs=False,ignore_models=False):
     """Conservative: retained histories/trashed boards and model/source state also protect data."""
     tables={r['tablename'] for r in conn.execute('SELECT tablename FROM pg_tables WHERE schemaname=current_schema()').fetchall()} if enabled() else {r['name'] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
     dataset_table='prism_datasets' if enabled() else 'datasets'
     conditions='workspace=? AND id<>?' if enabled() else 'id<>?';args=(identity().workspace,identifier) if enabled() else (identifier,)
     if not ignore_inputs and any(identifier in source_ids(r['definition']) for r in execute(conn,f'SELECT definition FROM {dataset_table} WHERE '+conditions,args).fetchall()):return 'dataset_reference'
     for table,column in [('prism_dashboards' if enabled() else 'prism_local_dashboards','widgets'),('prism_managed_sources','state'),('prism_models' if enabled() else 'models','artifact')]:
+        if ignore_models and table in {'models','prism_models'}:continue
         if table in tables and not (ignore_visual and table in {'prism_dashboards','prism_local_dashboards'}):
             for r in execute(conn,f'SELECT {column} FROM {table}'+('' if table=='models' else ' WHERE workspace=?'),() if table=='models' else (identity().workspace,)).fetchall():
                 value=json.loads(r[column]) if isinstance(r[column],str) else r[column]

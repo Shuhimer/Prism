@@ -14,6 +14,9 @@ def source_ids(definition):
             for item in value: add(item)
     if definition.get('kind') == 'join':
         add(definition.get('left_id')); add(definition.get('right_id'))
+    lineage=definition.get('lineage') or {}
+    if isinstance(lineage,dict):
+        add(lineage.get('source_dataset_id'));add(lineage.get('source_snapshot_dataset_id'))
     add(definition.get('source_id')); add(definition.get('source_ids'))
     for dependency in definition.get('pinned_dependencies', []):
         if isinstance(dependency, dict):
