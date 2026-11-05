@@ -1,7 +1,8 @@
+import { PreparationNodeDialog } from './PreparationNodeDialog';
 import { IconAction } from './features/inputs/IconAction';
 import { live, t, tr, tx } from './i18n';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Code2, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Code2, Trash2 } from 'lucide-react';
 import { api, download, number, post, waitJob } from './api';
 import { SelectField, Table } from './components';
 import { DatasetTable } from './features/tables/DatasetTable';
@@ -35,9 +36,11 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
   const [sourceId,setSourceId]=useState(selectedId || datasets[0]?.id || '');
   const version=useDatasetVersion(sourceId);
   const [source,setSource]=useState<Dataset|null>(null),[mode,setMode]=useState<Mode>('gui');
-  const [steps,setSteps]=useState<Step[]>([freshStep()]),[code,setCode]=useState('');
-  const [nodes,setNodes]=useState<Node[]>([{...graphDefaults,id:'initial',parent:'source',output_name:t("전처리 결과"),x:310,y:70,name:t("GUI 전처리"),mode:'gui',steps:[],code:'',timeout_seconds:60}]);
-  const [active,setActive]=useState('initial');
+  const [steps,setSteps]=useState<Step[]>([]),[code,setCode]=useState('');
+  const [nodes,setNodes]=useState<Node[]>([]);
+  const [active,setActive]=useState('source');
+  const [editing,setEditing]=useState(false);
+  const editBackup=useRef<{nodes:Node[];active:string}|null>(null);
   const [timeout,setTimeoutValue]=useState(60);
   const [outputs,setOutputs]=useState<Dataset[]>([]),[outputStates,setOutputStates]=useState<Record<string,OutputState>>({});
   const [python,setPython]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
@@ -61,10 +64,6 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     return()=>controller.abort();
   },[sourceVersions]);
   const changeSteps=(value:Step[])=>{setSteps(value);setPreview(null);setResult(null);};
-  function addQuickStep(kind:string){
-    const step={...freshStep(),kind};
-    changeSteps(steps.length===1&&steps[0].kind==='calculate'&&!steps[0].column&&!steps[0].expression&&!steps[0].output?[step]:[...steps,step]);
-  }
   function stepIssue(step:Step,index:number):string{
     if(!['calculate','filter','infer_all'].includes(step.kind)&&!columnsBefore(index).some(c=>c.value===step.column))return t('Select an available input column.');
     if(['calculate','filter'].includes(step.kind)&&!step.expression.trim())return t('Build or enter an expression.');
@@ -77,11 +76,27 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
   function selectNode(node:Node, all=compiled){
     setNodes(all);setActive(node.id);setMode(node.mode);setSteps(node.steps);setCode(node.code);setTimeoutValue(node.timeout_seconds);
   }
-  function addNode(kind:Mode,branch=false){
-    const parent=active==='source'?'source':branch?(compiled.find(n=>n.id===active)?.parent||'source'):active;
+  function openEditor(id:string){
+    const node=compiled.find(n=>n.id===id);if(!node||busy)return;
+    editBackup.current={nodes:compiled,active};selectNode(node);setEditing(true);
+  }
+  function closeEditor(apply=false){
+    if(busy)return;
+    const backup=editBackup.current;
+    if(!apply&&backup){const previous=backup.nodes.find(n=>n.id===backup.active);if(previous)selectNode(previous,backup.nodes);else{setNodes(backup.nodes);setActive('source');}}
+    else setNodes(compiled);
+    setPreview(null);setResult(null);setEditing(false);editBackup.current=null;
+  }
+  function addNode(value:string,position?:{x:number;y:number}){
+    if(busy||nodes.length>=40)return;
+    const kind:Mode=['source','join','concat','python'].includes(value)?value as Mode:'gui';
+    const operation=kinds.find(item=>item[0]===value);
+    editBackup.current={nodes:compiled,active};
+    const parent=active;
     const parentNode=compiled.find(n=>n.id===parent);
-    const node:Node={...graphDefaults,id:uuid(),parent,output_name:'',x:(parentNode?.x||0)+310,y:compiled.filter(n=>n.parent===parent).length*180+(parentNode?.y||70),name:modeName[kind],mode:kind,steps:kind==='gui'?[freshStep()]:[],code:'',timeout_seconds:60};
-    selectNode(node,[...compiled,node]);setPreview(null);setResult(null);
+    const node:Node={...graphDefaults,id:uuid(),parent,output_name:compiled.length?'':t('전처리 결과'),x:(parentNode?.x||0)+310,y:compiled.filter(n=>n.parent===parent).length*180+(parentNode?.y||70),name:operation?.[1]||modeName[kind],mode:kind,steps:kind==='gui'?[{...freshStep(),kind:operation?.[0]||'calculate'}]:[],code:'',timeout_seconds:60};
+    if(position){node.x=position.x;node.y=position.y;}
+    selectNode(node,[...compiled,node]);setPreview(null);setResult(null);setEditing(true);
   }
   function patchNode(patch:Partial<Node>){setNodes(compiled.map(n=>n.id===active?{...n,...patch}:n));setPreview(null);setResult(null);}
   function connectNodes(parent:string,id:string,side:'left'|'right'='left'){if(!canConnect(compiled,parent,id)){setError(t("순환 연결이나 잘못된 입력은 허용하지 않습니다."));return;}setNodes(compiled.map(n=>n.id===id?{...n,[side==='right'?'right_parent':'parent']:parent}:n));setPreview(null);setError('');}
@@ -176,16 +191,16 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     setCode(pandas ? '# pandas는 메모리에 데이터를 적재합니다.\nimport pandas as pd\ndata = pd.read_parquet("/input/source.parquet")\nresult = data.drop_duplicates()\n' : '# df는 원본을 읽는 Polars LazyFrame입니다.\nimport polars as pl\n'+(numeric?`result = df.with_columns((pl.col(${JSON.stringify(numeric)}) * 1.1).alias("보정값"))\n`:'result = df.unique()\n'));
     setPreview(null);setResult(null);
   }
-  return <div className="preparation">
-    <details className="prepare-help small-note"><summary>{t("Workflow help")}</summary><p>{t("Choose a source, add steps, preview, then create an output dataset.")}</p></details>
+  return <div className="preparation" inert={editing}>
+    <details className="prepare-help small-note"><summary>{t("Workflow help")}</summary><p>{t("Drag a function onto the canvas, configure it, then connect inputs. Double-click a node to edit. Preview before creating outputs.")}</p></details>
     <div className="prepare-source"><SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/></div>
     {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
     <InputStatus datasetId={sourceId} version={version}/>
     {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("원본에서 이 전처리 설정 다시 사용")}</button></div>}
-    <PreparationGraph items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,x,y}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
-    <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source||!nodes.length} onClick={()=>setAgentOpen(true)}>{t("AI 전처리 추천")}</button><details className="prepare-node-menu"><summary>{t("Add workflow node")}</summary><div className="button-row"><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('source')}><Plus size={15}/>{t("데이터셋 소스 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('join')}>{t("Join 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('concat')}>{t("Concat 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('gui')}><Plus size={15}/>{t("GUI 노드 추가")}</button><button className="button" disabled={busy||nodes.length>=40} onClick={()=>addNode('python')}><Plus size={15}/>{t("Python 노드 추가")}</button><button className="button" disabled={busy||!selected||nodes.length>=40} onClick={()=>addNode('gui',true)}>{t("같은 입력에서 분기")}</button></div></details></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
-    <details className="prepare-help"><summary>{t("Workflow help")}</summary><p className="small-note">{t("노드 추가는 선택한 노드 뒤에 연결합니다. 같은 입력에서 분기는 형제 경로를 만듭니다. 삭제한 노드의 자식은 앞 입력으로 다시 연결됩니다. 소스를 삭제하면 기본 원본으로 연결됩니다.")}</p></details>
-    {selected?<section className="dag-inspector" aria-label={t("선택 노드 설정")}><header><strong>{tx("{0} 설정",[modeName[selected.mode]])}</strong><span>{tx("선택 노드 · {0}",[selected.name])}</span></header><div className="prepare-fields">
+    <PreparationGraph palette={[...kinds.map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,x,y}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
+    <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>setAgentOpen(true)}>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}>{t('Node settings')}</button></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
+    <details className="prepare-help"><summary>{t("Workflow help")}</summary><p className="small-note">{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</p></details>
+    {editing&&selected&&<PreparationNodeDialog busy={busy} invalid={mode==='gui'&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i)))} cancel={()=>closeEditor()} apply={()=>closeEditor(true)}><section className="dag-inspector" aria-label={t("선택 노드 설정")}><header><strong>{tx("{0} 설정",[modeName[selected.mode]])}</strong><span>{tx("선택 노드 · {0}",[selected.name])}</span></header><div className="prepare-fields">
     <label className="field"><span>{t("선택한 노드 이름")}</span><input value={selected.name} maxLength={120} disabled={busy} onChange={e=>patchNode({name:e.target.value})}/></label>
     {selected.mode!=='source'&&<SelectField searchable label={t("입력 노드")} value={selected.parent} disabled={busy} options={[{value:'source',label:t("원본 데이터셋")},...compiled.filter(n=>canConnect(compiled,n.id,active)).map(n=>({value:n.id,label:n.name}))]} onChange={parent=>connectNodes(parent,active)}/>}
     <label className="field"><span>{t("출력 데이터셋 이름 (비우면 중간 노드)")}</span><input value={selected.output_name} maxLength={120} disabled={busy} placeholder={t("예: 지역별 매출")} onChange={e=>patchNode({output_name:e.target.value})}/></label></div>
@@ -193,7 +208,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
       <SelectField searchable label={t("오른쪽 입력 노드")} value={selected.right_parent} disabled={busy} options={[{value:'source',label:t("원본 데이터셋")},...compiled.filter(n=>canConnect(compiled,n.id,active)).map(n=>({value:n.id,label:n.name}))]} onChange={parent=>connectNodes(parent,active,'right')}/>
       {mode==='join'?<><div className="prepare-fields"><SelectField label={t("Join 방식")} value={selected.join_how} disabled={busy} options={['left','inner','right','full','semi','anti'].map(value=>({value,label:value}))} onChange={join_how=>patchNode({join_how})}/><SelectField label={t("Join 키 관계 검증")} value={selected.join_validation} disabled={busy} options={[{value:'m:1',label:t("여러 행 : 한 행 (오른쪽 키 고유)")},{value:'1:1',label:t("한 행 : 한 행")},{value:'1:m',label:t("한 행 : 여러 행")},{value:'m:m',label:t("여러 행 : 여러 행 (행 수 증가 가능)")}]} onChange={join_validation=>patchNode({join_validation})}/></div><div className="prepare-source"><FeatureSelector label={t("왼쪽 Join 키")} options={columnsAt(selected.parent)} value={selected.left_keys} onChange={left_keys=>patchNode({left_keys})} limit={20} disabled={busy}/><FeatureSelector label={t("오른쪽 Join 키")} options={columnsAt(selected.right_parent)} value={selected.right_keys} onChange={right_keys=>patchNode({right_keys})} limit={20} disabled={busy}/></div><p className="small-note">{t("선택한 키의 순서대로 짝을 맞춥니다. 오른쪽 중복 컬럼명에는 _right를 붙이며 결측 키는 서로 연결하지 않습니다. 다대다 Join은 결과 행이 크게 늘어날 수 있습니다.")}</p></>:<><SelectField label={t("Concat 컬럼 방식")} value={selected.concat_how} disabled={busy} options={[{value:'matching',label:t("동일 컬럼 이름으로 행 이어 붙이기")},{value:'union',label:t("모든 컬럼 합집합 · 없는 값은 null")}]} onChange={concat_how=>patchNode({concat_how})}/><p className="small-note">{t("위아래로 행을 이어 붙입니다. 컬럼 순서는 이름으로 정렬하며 호환되는 자료형은 승격합니다. 중복 행은 유지합니다.")}</p></>}
     </div>:
-    mode==='gui'? <><div className="prepare-quick" aria-label={t('Quick steps')}><span>{t('Add a common step')}</span>{['calculate','replace','trim','cast','infer_all','filter'].map(kind=><button className="button" disabled={busy||steps.length>=50} key={kind} onClick={()=>addQuickStep(kind)}>{kinds.find(k=>k[0]===kind)?.[1]}</button>)}</div><ol className="prepare-steps">{steps.map((step,index)=><li key={step.id}>
+    mode==='gui'? <><ol className="prepare-steps">{steps.map((step,index)=><li key={step.id}>
       <div className="prepare-step-heading"><strong>{tx("{0}단계",[index+1])}</strong><button className="icon-button" title={tr`${index+1}단계 위로`} aria-label={tr`${index+1}단계 위로`} disabled={busy||index===0} onClick={()=>{const next=[...steps];[next[index-1],next[index]]=[next[index],next[index-1]];changeSteps(next);}}><ArrowUp size={15}/></button><button className="icon-button" title={tr`${index+1}단계 아래로`} aria-label={tr`${index+1}단계 아래로`} disabled={busy||index===steps.length-1} onClick={()=>{const next=[...steps];[next[index+1],next[index]]=[next[index],next[index+1]];changeSteps(next);}}><ArrowDown size={15}/></button><IconAction label={t("Duplicate step")} icon="copy" disabled={busy||steps.length>=50} onClick={()=>changeSteps([...steps.slice(0,index+1),{...step,id:uuid()},...steps.slice(index+1)])}/><button className="icon-button danger" title={tr`${index+1}단계 삭제`} aria-label={tr`${index+1}단계 삭제`} disabled={busy} onClick={()=>changeSteps(steps.filter(s=>s.id!==step.id))}><Trash2 size={15}/></button></div>
       <details className="prepare-step-details" open><summary>{kinds.find(k=>k[0]===step.kind)?.[1]}{step.column?` · ${step.column}`:""}{stepIssue(step,index)&&<small className="prepare-incomplete"> · {t("Needs setup")}</small>}</summary><div className="prepare-fields"><SelectField searchable label={tr`${index+1}단계 작업`} value={step.kind} options={kinds.map(([value,label])=>({value,label}))} onChange={kind=>changeStep(index,{kind})} disabled={busy}/>
       {!['calculate','filter','infer_all'].includes(step.kind)&&<SelectField searchable label={tr`${index+1}단계 대상 컬럼`} value={step.column} options={columnsBefore(index)} onChange={column=>changeStep(index,{column})} disabled={busy}/>}
@@ -207,9 +222,9 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
       {!['drop','rename','filter','unique','infer','infer_all'].includes(step.kind)&&<label className="prepare-check"><input type="checkbox" checked={step.overwrite} onChange={e=>changeStep(index,{overwrite:e.target.checked})} disabled={busy}/>{t("결과 이름이 이미 있으면 해당 컬럼 덮어쓰기 허용")}</label>}
       {step.kind==='unique'&&<p className="small-note">{t("선택 컬럼의 값이 같은 행 중 첫 번째 행을 남깁니다. 다른 컬럼 값이 달라도 제거될 수 있습니다.")}</p>}
       {stepIssue(step,index)&&<p className="prepare-step-hint" role="status">{stepIssue(step,index)}</p>}</details>
-    </li>)}</ol><button className="button" onClick={()=>changeSteps([...steps,freshStep()])} disabled={busy||steps.length>=50}><Plus size={15}/>{t("단계 추가")}</button></>:
+    </li>)}</ol></>:
     <div className="prepare-python"><div className="button-row"><Code2 size={18}/><strong>Python · pandas / Polars</strong><button className="text-button" disabled={busy} onClick={()=>example()}>{t("Polars 예제")}</button><button className="text-button" disabled={busy} onClick={()=>example(true)}>{t("pandas 예제")}</button></div><p className="small-note">{t("df는 앞 노드의 결과를 읽는 Polars LazyFrame입니다. 최종 표를 result에 지정하세요. 파일 경로는 /input/source.parquet이며 읽기 전용입니다. 네트워크·추가 패키지 설치는 지원하지 않습니다. 대용량에는 Polars lazy 연산을 권장합니다.")}</p><label className="field"><span>{t("전처리 Python 코드")}</span><textarea aria-label={t("전처리 Python 코드")} className="prepare-code" spellCheck={false} value={code} maxLength={32000} onChange={e=>{setCode(e.target.value);setPreview(null);setResult(null);}} disabled={busy} placeholder={'result = df.with_columns(\n    (pl.col("매출") - pl.col("비용")).alias("이익")\n)'}/></label><label className="field"><span>{t("Python 실행 제한 시간 (초)")}</span><input type="number" min={1} max={3600} value={timeout} onChange={e=>setTimeoutValue(Number(e.target.value))} disabled={busy}/></label>{!python&&<p className="prepare-warning" role="status">{t("Python은 관리자가 격리 실행 환경을 활성화한 뒤 사용할 수 있습니다. GUI 전처리는 바로 사용할 수 있습니다.")}</p>}</div>}
-    </section>:<div className="dag-source-note">{t("원본이 선택되었습니다. GUI 또는 Python 노드를 추가해 새 경로를 만드세요.")}</div>}
+    {error&&<p className="error-banner" role="alert">{error}</p>}</section></PreparationNodeDialog>}
     <details className="prepare-preview-columns"><summary>{t("미리보기 컬럼 선택 · 비우면 새 컬럼 우선 자동 선택")}</summary><FeatureSelector label={t("미리보기 컬럼")} options={selected?columnsAt(active):previewSchema} value={previewColumns} onChange={value=>{setPreviewColumns(value);setPreview(null);}} limit={50} disabled={busy}/></details>
     <div className="prepare-actions"><button className="button" disabled={busy||!source||!selected||(mode==='gui'&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i))))} onClick={()=>void run(true)}>{t("선택 노드까지 미리보기")}</button><button className="button" disabled={busy||!source||!selected?.output_name.trim()||(mode==='gui'&&steps.some((step,i)=>!!stepIssue(step,i)))} onClick={()=>void run(false)}>{t("선택 출력 생성")}</button><button className="button primary" disabled={busy||!source||!compiled.some(n=>n.output_name.trim())||(mode==='gui'&&!!selected&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i))))} onClick={()=>void run(false,true)}>{t("모든 출력 데이터셋 생성")}</button><IconAction label={t("전처리 설정 다운로드")} icon="download" disabled={busy||!source||!compiled.length} onClick={()=>download(JSON.stringify(recipe(),null,2),'preparation-graph.json')}/></div>
     <p className="small-note">{t("출력별 독립 작업으로 실행하며 성공한 출력은 다른 경로가 실패해도 유지됩니다. 공통 상위 경로는 출력별로 다시 실행됩니다.")}</p>

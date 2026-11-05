@@ -20,10 +20,11 @@ function CardNode({data,selected}:NodeProps<Card>){
   </div>;
 }
 const nodeTypes={preparation:CardNode};
-type Props={items:Item[];active:string;sourceName:string;busy:boolean;states:Record<string,OutputState>;onSelect:(id:string)=>void;onMove:(id:string,x:number,y:number)=>void;onConnect:(source:string,target:string,side?:'left'|'right')=>void;onLayout:(items:Item[])=>void};
-function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,onLayout}:Props){
+type PaletteItem={value:string;label:string};
+type Props={palette:PaletteItem[];onAdd:(kind:string,position?:{x:number;y:number})=>void;onEdit:(id:string)=>void;items:Item[];active:string;sourceName:string;busy:boolean;states:Record<string,OutputState>;onSelect:(id:string)=>void;onMove:(id:string,x:number,y:number)=>void;onConnect:(source:string,target:string,side?:'left'|'right')=>void;onLayout:(items:Item[])=>void};
+function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,onLayout,palette,onAdd,onEdit}:Props){
   const flow=useReactFlow();
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(false),[search,setSearch]=useState('');
   // Controlled nodes must retain measured dimensions when the recipe recreates them.
   const [measurements,setMeasurements]=useState<Record<string,{width:number;height:number}>>({});
   function measure(changes:NodeChange<Card>[]) {
@@ -53,14 +54,15 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
     <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><IconAction label={t(expanded?"Collapse graph":"Expand graph")} icon={expanded?"collapse":"expand"} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}/><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2}),50);}}>{t("자동 정렬")}</button><IconAction label={t("전체 보기")} icon="fit" onClick={()=>void flow.fitView({padding:.2})}/></div></header>
-    <div className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+    <div className="preparation-workbench"><aside className="preparation-palette" aria-label={t('Workflow nodes')}><input type="search" aria-label={t('Search nodes')} placeholder={t('Search nodes')} value={search} onChange={e=>setSearch(e.target.value)}/>{palette.filter(item=>item.label.toLowerCase().includes(search.toLowerCase())).map(item=><button className="button" key={item.value} disabled={busy||items.length>=40} draggable={!busy&&items.length<40} onDragStart={event=>{event.dataTransfer.setData('application/prism-preparation-node',item.value);event.dataTransfer.effectAllowed='copy';}} onClick={()=>onAdd(item.value)}>{item.label}</button>)}</aside><div onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();const kind=event.dataTransfer.getData('application/prism-preparation-node');if(!busy&&items.length<40&&palette.some(item=>item.value===kind))onAdd(kind,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));}} className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+      onNodeDoubleClick={(_,n)=>{if(!busy&&n.id!=='source')onEdit(n.id.replace(/^output:/,''));}}
       onNodeClick={(_,n)=>{if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onNodeDrag={(_,n)=>onMove(n.id,n.position.x,n.position.y)}
       onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}
       isValidConnection={c=>canConnect(items,c.source,c.target)}
       defaultEdgeOptions={{style:{stroke:'var(--text-muted)',strokeWidth:1.5}}}>
       <Background color="var(--divider)" gap={20}/><Controls showInteractive={false}/><MiniMap nodeColor="var(--accent)" maskColor="var(--overlay)" pannable zoomable/>
-    </ReactFlow></div>
+    </ReactFlow></div></div>
     <p className="small-note">{t("Drag to pan, scroll to zoom. Connect nodes to change inputs or branch; cycles are blocked.")}</p>
   </section>;
 }
