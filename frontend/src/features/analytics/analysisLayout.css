@@ -1,0 +1,14 @@
+/* Analysis settings follow the workbench scroll; no second scroll trap beside AI. */
+.analysis-layout > .config-panel { position:static; max-height:none; overflow:visible; scrollbar-gutter:auto; }
+.analysis-layout > .config-panel > .save-chart { position:static; max-height:none; overflow:visible; }
+/* Use available workbench width, not the viewport width occupied by the agent. */
+.app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout { grid-template-columns:minmax(0,1fr); }
+.app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel { grid-row:2; display:block; }
+@media(max-width:950px){.analysis-layout > .config-panel { grid-row:2; display:block; }}
+
+.analysis-layout > .workbench-method-row { grid-column:1/-1; }
+@media(min-width:1101px){
+ .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .config-title,
+ .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .save-chart { grid-column:1/-1; }
+}

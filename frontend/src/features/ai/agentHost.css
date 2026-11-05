@@ -19,3 +19,8 @@
 /* The fixed top menu must stop at the dock, not cover its close button. */
 @media(min-width:761px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:clamp(360px,30vw,480px)}}
 .agent-host-slot[data-mode=float]{z-index:130}
+/* Keep the workbench scrollbar beside its content, not beyond the independent chat. */
+@media(min-width:761px){
+ .app-shell:has(.agent-host-slot[data-mode=dock]) { height:100dvh; min-height:0; overflow:hidden; }
+ .app-shell:has(.agent-host-slot[data-mode=dock]) > .workspace-body { height:100%; min-height:0; overflow:auto; scrollbar-gutter:stable; }
+}

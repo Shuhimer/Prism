@@ -2538,5 +2538,22 @@
   "AI 응답의 JSON 또는 스트림 형식이 올바르지 않거나 응답이 끝나기 전에 연결이 종료되었습니다. 다시 시도해 주세요.": "The AI response was not valid JSON/SSE or the connection ended before completion. Try again.",
   "AI 서버 연결 정책 또는 요청 설정을 확인해 주세요.": "Check the AI server connection policy and request settings.",
   "Previously selected model is unavailable; choose a model.": "Previously selected model is unavailable; choose a model.",
-  "Provider-reported model": "Provider-reported model"
+  "Provider-reported model": "Provider-reported model",
+  "Selected {0} / {1}": "Selected {0} / {1}",
+  "+{0} more": "+{0} more",
+  "Column selection actions": "Column selection actions",
+  "Select matches": "Select matches",
+  "Select all": "Select all",
+  "Exclude matches": "Exclude matches",
+  "Clear all": "Clear all",
+  "Selection help": "Selection help",
+  "Select usable candidates": "Select usable candidates",
+  "Replaces the selection using metadata. Complete finite rows and method requirements are checked before running.": "Replaces the selection using metadata. Complete finite rows and method requirements are checked before running.",
+  "Select numeric columns with non-missing values and variation, excluding the target. Constant columns can still be selected manually.": "Select numeric columns with non-missing values and variation, excluding the target. Constant columns can still be selected manually.",
+  "Target variable": "Target variable",
+  "No non-missing values": "No non-missing values",
+  "{0} columns \u00b7 {1} / {2}": "{0} columns · {1} / {2}",
+  "Previous columns": "Previous columns",
+  "Next columns": "Next columns",
+  "Selection limit: {0}. Narrow the search or remove selected columns.": "Selection limit: {0}. Narrow the search or remove selected columns."
 }
