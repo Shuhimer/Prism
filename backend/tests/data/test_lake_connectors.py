@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 import json
 
 import pyarrow as pa
@@ -17,7 +18,7 @@ def client(tmp_path, monkeypatch):
 
 
 def _configure(monkeypatch, alias, entry):
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS', json.dumps({alias: entry}))
+    configure_connectors(monkeypatch, {alias: entry})
 
 
 def test_delta_real_snapshot(client, tmp_path, monkeypatch):

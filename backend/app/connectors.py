@@ -1,8 +1,8 @@
 """Administrator-configured read-only external sources; materialize immutable datasets."""
-import json
 import os
 import re
 from datetime import timezone
+from contextlib import ExitStack
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
 import boto3
@@ -19,7 +19,6 @@ from .features.connections.repository import credential, aws_credentials
 
 router=APIRouter(prefix='/api/connectors',tags=['connectors'])
 FORMATS={'.csv','.json','.jsonl','.ndjson','.parquet','.xlsx','.xls'}
-ALIAS=re.compile(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$')
 
 class SqlImport(BaseModel):
     connection: str = Field(min_length=1,max_length=64)
@@ -34,18 +33,10 @@ class S3Import(BaseModel):
     timeout_seconds: int = Field(default=60,ge=1,le=3600)
 
 
-def environment_config():
-    try: value=json.loads(os.environ.get('PRISM_EXTERNAL_CONNECTORS','{}'))
-    except (TypeError,ValueError): raise RuntimeError('외부 연결 설정 JSON이 잘못되었습니다.') from None
-    if not isinstance(value,dict): raise RuntimeError('외부 연결 설정 형식을 확인해 주세요.')
-    for alias,entry in value.items():
-        if not ALIAS.fullmatch(alias) or not isinstance(entry,dict) or entry.get('kind') not in {'postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','s3','gcs','azure','https','sftp','jdbc','iceberg','delta','bigquery','athena','rest'}: raise RuntimeError('외부 연결 이름 또는 형식을 확인해 주세요.')
-    return value
-
-
 def config():
     from .features.connections.repository import runtime_entries
-    return {**runtime_entries(), **environment_config()}
+    return runtime_entries()
+
 
 def source(alias,kind):
     entry=config().get(alias)
@@ -179,15 +170,18 @@ def import_relational(spec:dict):
     if not entry or entry.get('kind') not in SQL_KINDS: raise HTTPException(422,'등록된 SQL 연결을 선택해 주세요.')
     source(spec['connection'],entry['kind'])
     if spec['table'] not in entry.get('tables',[]): raise HTTPException(403,'허용된 SQL 테이블을 선택해 주세요.')
-    dsn=credential(entry,'dsn')
     schema_name,table_name=spec['table'].split('.',1)
     if not schema_name or not table_name: raise HTTPException(422,'스키마.테이블 형식을 사용해 주세요.')
-    url=dsn
-    if not url.startswith(DIALECTS[entry['kind']]+'://'): raise HTTPException(503,'SQL 연결 드라이버 설정을 확인해 주세요.')
-    path=temporary('.parquet');writer=None;engine=None
+    path=temporary('.parquet');writer=None;engine=None;resources=ExitStack()
     try:
         timeout=int(spec.get('timeout_seconds',60))
         dialect=entry['kind']
+        if dialect in {'sqlite','duckdb'}:
+            from .features.connections.files import source_url
+            url=resources.enter_context(source_url(entry))
+        else:
+            url=credential(entry,'dsn')
+            if not url.startswith(DIALECTS[dialect]+'://'):raise HTTPException(503,'SQL connection driver mismatch.')
         from .features.connections.drivers import connection_args
         connect_args=connection_args(dialect,timeout)
         engine=create_engine(url,poolclass=NullPool,connect_args=connect_args)
@@ -215,6 +209,7 @@ def import_relational(spec:dict):
     finally:
         if writer: writer.close()
         if engine: engine.dispose()
+        resources.close()
         path.unlink(missing_ok=True)
 
 @router.post('/sql')
@@ -466,3 +461,24 @@ def submit_jdbc(spec:SqlImport,idempotency_key:str|None=Header(default=None)):
         from .api.jobs import enqueue
         return enqueue('connector_jdbc',{'spec':spec.model_dump()},idempotency_key)
     return JSONResponse(jobs.submit('connector_jdbc',import_jdbc,spec.model_dump()),status_code=202)
+
+# SQL datasets use the same registry and queue as table snapshots.
+from .features.connections.query.spec import QuerySpec
+
+@router.post('/query/test')
+def test_query(spec:QuerySpec,idempotency_key:str|None=Header(default=None)):
+    from .features.connections.query.execution import authorize,run
+    authorize(spec)
+    if enabled():
+        from .api.jobs import enqueue
+        return enqueue('connector_query_preview',{'spec':spec.model_dump()},idempotency_key)
+    return JSONResponse(jobs.submit('connector_query_preview',run,spec.model_dump(),True),status_code=202)
+
+@router.post('/query')
+def submit_query(spec:QuerySpec,idempotency_key:str|None=Header(default=None)):
+    from .features.connections.query.execution import authorize,run
+    authorize(spec)
+    if enabled():
+        from .api.jobs import enqueue
+        return enqueue('connector_query',{'spec':spec.model_dump()},idempotency_key)
+    return JSONResponse(jobs.submit('connector_query',run,spec.model_dump()),status_code=202)

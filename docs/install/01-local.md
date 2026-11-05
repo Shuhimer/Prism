@@ -82,31 +82,13 @@ make cluster-down
 
 ## 최소 설치에 DB·S3 연결 추가
 
-최소 설치에서도 외부 데이터 커넥터를 사용할 수 있습니다. 파일 업로드는 별도 등록이 필요 없지만, DB·객체 저장소는 **관리자가 접속할 연결을 먼저 등록**해야 목록에 표시됩니다. 표준 이미지에는 드라이버가 포함됩니다. **설정 → 데이터 연결 → 연결 추가**에서 유형·URI/인증정보·허용 테이블/경로를 입력해 저장하고 테스트합니다. 재시작 없이 데이터 관리의 연결 목록에 반영됩니다. 로컬 인증정보 암호화 키는 데이터 볼륨의 `.connector-key`에 자동 생성되므로 메타데이터와 함께 백업하세요. 앱의 저장용 PostgreSQL/S3를 추가 설치해야 외부 커넥터를 사용할 수 있다는 뜻은 아닙니다.
+최소 설치에서도 **설정 → 데이터 연결 → 연결 추가**에서 DB·스토리지 연결을 등록합니다. 연결은 관리자 UI에서만 관리하며 환경변수로 연결 목록을 등록하지 않습니다.
 
-MySQL 한 곳을 등록하는 예시입니다. `prism-connectors.env`를 만들고 주소·읽기 계정·허용 테이블을 실제 값으로 바꾸세요. 비밀번호의 특수문자는 DSN에 맞게 URL 인코딩합니다. 이 파일은 Git에 올리지 않습니다.
+1. 원하는 워크스페이스를 열고 관리자 설정의 **데이터 연결**을 선택합니다.
+2. 원격 DB 종류를 선택하면 **연결 URI**의 placeholder가 해당 드라이버·포트·접속 형식으로 바뀝니다. 예시를 실제 서버 정보로 바꾸어 입력하세요. 예시 자체가 저장되거나 접속에 사용되지는 않습니다.
+3. SQLite·DuckDB는 URI 대신 DB 파일을 업로드합니다. 나머지 연결은 허용 테이블/경로와 인증정보를 입력하고 **저장 → 연결 테스트**를 실행합니다.
+4. **데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 등록한 연결을 선택해 데이터를 가져옵니다.
 
-```dotenv
-PRISM_EXTERNAL_CONNECTORS={"sales-db":{"kind":"mysql","dsn_env":"PRISM_SALES_DSN","tables":["analytics.orders"]}}
-PRISM_SALES_DSN=mysql+pymysql://prism_reader:CHANGE_ME@mysql.internal:3306/analytics
-```
+앱의 저장용 PostgreSQL/S3를 추가 설치할 필요는 없습니다. 주소는 브라우저가 아니라 앱/워커에서 접근할 수 있어야 합니다. 로컬 인증정보 암호화 키 `.connector-key`는 데이터 볼륨에 자동 생성되므로 메타데이터와 함께 백업하세요.
 
-Docker `--env-file`의 JSON 값에는 바깥쪽 작은따옴표를 붙이지 않습니다. 파일 접근 권한을 제한하고, **앞의 최소 설치 예제와 동일한 컨테이너·볼륨을 사용 중인 경우** 다음처럼 컨테이너만 교체합니다. 기존 데이터가 있는 `prism-local` 볼륨은 유지합니다. 별도 환경변수·마운트·포트를 추가했던 설치라면 해당 실행 옵션도 함께 유지하세요.
-
-```bash
-chmod 600 prism-connectors.env
-docker stop prism-local
-docker rm prism-local
-docker run -d --name prism-local \
-  --read-only \
-  --publish 127.0.0.1:8000:8000 \
-  --env DATA_VIZ_MODE=local \
-  --env-file prism-connectors.env \
-  --mount type=volume,source=prism-local,target=/scratch \
-  prism:local
-curl --fail http://127.0.0.1:8000/api/connectors
-```
-
-목록에 `sales-db`가 나오면 **데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 `MYSQL`, `sales-db`, 허용 테이블을 선택해 가져옵니다. 목록 조회 성공은 실제 DB 인증·테이블 조회 성공과 다르므로 첫 가져오기 결과도 확인합니다. DB 주소는 브라우저가 아니라 컨테이너에서 접근 가능해야 합니다.
-
-PostgreSQL·Oracle 등 DB 10종, S3·GCS·Azure·Lakehouse·REST 설정은 [데이터 연결 가이드](04-connectors.md)와 [연결 JSON 예제](examples/connectors.json)를 참고하세요. S3는 연결 JSON 외에 IAM 역할 또는 AWS 자격증명 체인의 읽기 권한이 필요합니다. 연결별 기본 제한 시간은 60초이며 사용자가 변경할 수 있습니다. cluster 설치에서는 같은 설정을 API와 모든 worker에 적용하고 `workspaces` 허용 목록도 등록합니다.
+DB별 URI 형식, 클라우드 인증, JDBC 드라이버와 클러스터의 공통 암호화 키 준비는 [데이터 연결 설치 안내](04-connectors.md), 화면별 절차는 [연결 사용자 가이드](../product/data-connections.md)를 참고하세요.

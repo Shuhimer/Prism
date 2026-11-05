@@ -75,7 +75,7 @@ async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>v
   }
   const value = await response.json();
   const path = url.split('?')[0];
-  const expectsJob = url.includes('background=true') || path === '/imports' || /^\/managed-sources\/[^/]+\/refresh$/.test(path) || /^\/connectors\/(postgres|sql|jdbc|s3|object|table)$/.test(path);
+  const expectsJob = url.includes('background=true') || path === '/imports' || /^\/managed-sources\/[^/]+\/refresh$/.test(path) || /^\/connectors\/(postgres|sql|jdbc|s3|object|table|query)$/.test(path);
   if (response.status === 202 && !expectsJob) {
     let job: Job;
     try { job = await waitJob(value as Job, init?.onJob, init?.signal || undefined); }

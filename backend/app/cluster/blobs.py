@@ -68,7 +68,7 @@ def local(item):
         if path.exists(): path.touch();return path
         limit=int(os.environ.get('PRISM_CACHE_BYTES',str(8*1024**3)))
         used=sum(p.stat().st_size for p in root.iterdir() if p.is_file() and not p.name.endswith(('.lock','.pin','.partial')))
-        for candidate in sorted((p for p in root.iterdir() if p.is_file() and p.suffix in {'.parquet','.csv','.json','.jsonl','.ndjson','.xlsx','.xls'}),key=lambda p:p.stat().st_mtime):
+        for candidate in sorted((p for p in root.iterdir() if p.is_file() and p.suffix in {'.parquet','.csv','.json','.jsonl','.ndjson','.xlsx','.xls','.sqlite','.duckdb'}),key=lambda p:p.stat().st_mtime):
             if used+item['size']<=limit: break
             if str(candidate) in pins[1]: continue
             try:

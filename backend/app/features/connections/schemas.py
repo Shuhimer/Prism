@@ -10,20 +10,31 @@ NAMES = {'postgres':'PostgreSQL','mysql':'MySQL','mariadb':'MariaDB','oracle':'O
 def field(key,label,type='text',required=False,placeholder=''):
     return dict(key=key,label=label,type=type,required=required,placeholder=placeholder)
 TABLES=field('tables','Allowed tables / resources','lines',True,'analytics.orders')
-FIELDS={k:[TABLES,field('dsn','Connection URI','secret',True,v+'://reader:password@host/database')] for k,v in SQL.items()}
+URI_EXAMPLES = {
+ 'postgres':'postgresql://reader:password@db.example.com:5432/analytics',
+ 'mysql':'mysql+pymysql://reader:password@db.example.com:3306/analytics',
+ 'mariadb':'mysql+pymysql://reader:password@db.example.com:3306/analytics',
+ 'oracle':'oracle+oracledb://reader:password@db.example.com:1521/?service_name=ORCLPDB1',
+ 'sqlserver':'mssql+pyodbc://reader:password@db.example.com:1433/analytics?driver=FreeTDS',
+ 'clickhouse':'clickhousedb://reader:password@db.example.com:8123/analytics',
+ 'trino':'trino://reader@db.example.com:8080/catalog/schema',
+ 'snowflake':'snowflake://reader:password@account/database/schema?warehouse=WH&role=ROLE',
+}
+RESOURCE=field('resource_id','Source concurrency group',placeholder='sales-warehouse')
+FIELDS={k:[TABLES,field('dsn','Connection URI','secret',True,URI_EXAMPLES.get(k,'')),RESOURCE] for k in SQL}
 for kind in ['sqlite','duckdb']:
-    FIELDS[kind][1]['placeholder']=SQL[kind]+':////sources/source.db'
+    FIELDS[kind]=[field('file_name','Database file','file',True),{**TABLES,'required':False},RESOURCE]
 FIELDS.update({
- 's3':[field('bucket','Bucket',required=True),field('prefix','Allowed prefix'),field('region','Region'),field('endpoint_url','Endpoint URL'),field('access_key_id','Access key ID','secret'),field('secret_access_key','Secret access key','secret'),field('session_token','Session token','secret')],
+ 's3':[field('bucket','Bucket',required=True),field('prefix','Allowed prefix'),field('region','Region'),field('endpoint_url','Endpoint URL',placeholder='https://s3.example.com:9000'),field('access_key_id','Access key ID','secret'),field('secret_access_key','Secret access key','secret'),field('session_token','Session token','secret')],
  'gcs':[field('bucket','Bucket',required=True),field('prefix','Allowed prefix')],
- 'azure':[field('container','Container',required=True),field('prefix','Allowed prefix'),field('connection_string','Connection string','secret',True)],
+ 'azure':[field('container','Container',required=True),field('prefix','Allowed prefix'),field('connection_string','Connection string','secret',True,'DefaultEndpointsProtocol=https;AccountName=account;AccountKey=key;EndpointSuffix=core.windows.net')],
  'https':[field('base_url','Base URL',required=True,placeholder='https://files.example.com'),field('prefix','Allowed prefix')],
- 'sftp':[field('host','Host',required=True),field('port','Port','number'),field('username','Username',required=True),field('root','Allowed root'),field('prefix','Allowed prefix'),field('known_hosts_path','Known hosts file',required=True),field('password','Password','secret',True)],
- 'jdbc':[TABLES,field('jar','Registered JAR filename',required=True),field('driver_class','Driver class',required=True),field('jdbc_url','JDBC URL','secret',True,'jdbc:postgresql://host/database'),field('username','Username','secret',True),field('password','Password','secret',True)],
+ 'sftp':[field('host','Host',required=True,placeholder='sftp.example.com'),field('port','Port','number',placeholder='22'),field('username','Username',required=True),field('root','Allowed root'),field('prefix','Allowed prefix'),field('known_hosts_path','Known hosts file',required=True),field('password','Password','secret',True)],
+ 'jdbc':[TABLES,RESOURCE,field('jar','Registered JAR filename',required=True),field('driver_class','Driver class',required=True),field('jdbc_url','JDBC URL','secret',True,'jdbc:postgresql://db.example.com:5432/analytics'),field('username','Username','secret',True),field('password','Password','secret',True)],
  'iceberg':[TABLES,field('catalog_properties','Catalog properties','json',True,'{"type":"rest","uri":"https://catalog.example.com"}'),field('credential','Catalog credential','secret')],
  'delta':[TABLES,field('tables_map','Table locations','json',True,'{"analytics.orders":"s3://bucket/orders"}')],
  'bigquery':[TABLES,field('billing_project','Billing project',required=True),field('location','Location'),field('maximum_bytes_billed','Maximum billed bytes','number')],
- 'athena':[TABLES,field('region','Region',required=True),field('workgroup','Workgroup',required=True),field('output_location','Query result S3 location',required=True)],
+ 'athena':[TABLES,field('region','Region',required=True),field('workgroup','Workgroup',required=True),field('output_location','Query result S3 location',required=True,placeholder='s3://query-results/prism/')],
  'rest':[TABLES,field('base_url','Base URL',required=True,placeholder='https://api.example.com'),field('resources','Resource paths','json',True,'{"orders":"/orders"}'),field('max_pages','Maximum pages','number'),field('token','Bearer token','secret')],
 })
 # JDBC credentials and drivers are separate; drivers remain deployment-controlled.
@@ -53,7 +64,7 @@ def validate(spec, secrets):
         value=spec.settings.get(key)
         if f['required'] and not value:raise HTTPException(422,'Required connection fields are missing.')
         if value is None:continue
-        valid=(isinstance(value,str) and len(value)<=4096) if f['type']=='text' else (type(value) is int and value>0) if f['type']=='number' else (isinstance(value,list) and len(value)<=500 and all(isinstance(v,str) and 0<len(v)<=300 for v in value)) if f['type']=='lines' else isinstance(value,dict)
+        valid=(isinstance(value,str) and len(value)<=4096) if f['type'] in {'text','file'} else (type(value) is int and value>0) if f['type']=='number' else (isinstance(value,list) and len(value)<=500 and all(isinstance(v,str) and 0<len(v)<=300 for v in value)) if f['type']=='lines' else isinstance(value,dict)
         if not valid:raise HTTPException(422,'Invalid connection field type or length.')
     if any(f['required'] and not secrets.get(k) for k,f in private.items()):raise HTTPException(422,'Required connection credentials are missing.')
     for key in ['base_url','endpoint_url']:
@@ -64,7 +75,7 @@ def validate(spec, secrets):
     prefix=spec.settings.get('prefix','')
     if prefix.startswith('/') or '..' in prefix.split('/') or '\\' in prefix:raise HTTPException(422,'Use a relative allowed prefix without parent traversal.')
     if spec.settings.get('port',22)>65535:raise HTTPException(422,'Invalid port.')
-    if spec.kind in SQL and not secrets['dsn'].startswith(SQL[spec.kind]+'://'):raise HTTPException(422,'Connection URI does not match the selected database driver.')
+    if spec.kind in SQL and spec.kind not in {'sqlite','duckdb'} and not secrets['dsn'].startswith(SQL[spec.kind]+'://'):raise HTTPException(422,'Connection URI does not match the selected database driver.')
     if (spec.kind in SQL or spec.kind=='jdbc') and any('.' not in t or not all(t.split('.',1)) for t in spec.settings['tables']):raise HTTPException(422,'Use schema.table for SQL table names.')
     if spec.kind=='s3' and bool(secrets.get('access_key_id'))!=bool(secrets.get('secret_access_key')):raise HTTPException(422,'Provide both S3 access key and secret key, or use deployment identity.')
     if spec.kind in {'delta','rest'}:

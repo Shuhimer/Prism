@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 """Preparation uses real PostgreSQL publication, S3 blobs and pinned parents."""
 import json
 import os
@@ -29,8 +30,8 @@ def test_prepare_job_pins_source_and_revalidates_lineage(managed_database,tmp_pa
         identifier=result['dataset_id']
         assert [r['doubled'] for r in execution.query(identifier,TableQuery())['rows']]==[4,8]
         assert storage.get(identifier)['preparation']['source_version']==physical
-        config=json.loads(os.environ['PRISM_EXTERNAL_CONNECTORS']);config['source']['tables']=[]
-        monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+        config=__import__('app.connectors',fromlist=['config']).config();config['source']['tables']=[]
+        configure_connectors(monkeypatch, config)
         with pytest.raises(HTTPException):execution.query(identifier,TableQuery())
         with pytest.raises(HTTPException):repository.get(job['id'])
         assert identifier not in [d['id'] for d in storage.list_datasets()]
@@ -39,8 +40,8 @@ def test_prepare_job_pins_source_and_revalidates_lineage(managed_database,tmp_pa
 
 
 def test_dag_second_source_pinned_and_permission_revocation(managed_database,tmp_path,monkeypatch):
-    config=json.loads(os.environ['PRISM_EXTERNAL_CONNECTORS']);config['secondary']=dict(config['source'])
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+    config=__import__('app.connectors',fromlist=['config']).config();config['secondary']=dict(config['source'])
+    configure_connectors(monkeypatch, config)
     with storage.use_catalog(tmp_path/'worker.sqlite'),scope('owner','team'):
         left=managed.create(managed.Create(connection='source',table='main.facts',name='left'))
         right=managed.create(managed.Create(connection='secondary',table='main.facts',name='right'))
@@ -58,7 +59,7 @@ def test_dag_second_source_pinned_and_permission_revocation(managed_database,tmp
         identifier=result['dataset_id']
         assert sorted(r['value'] for r in execution.query(identifier,TableQuery())['rows'])==[2,2,4,4]
         assert set(storage.get(identifier)['preparation']['source_versions'])=={left_version,right_version}
-        config['secondary']['tables']=[];monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+        config['secondary']['tables']=[];configure_connectors(monkeypatch, config)
         assert storage.get(left['id'])
         with pytest.raises(HTTPException):execution.query(identifier,TableQuery())
         with pytest.raises(HTTPException):repository.get(job['id'])

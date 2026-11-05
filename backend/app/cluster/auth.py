@@ -107,7 +107,7 @@ class WorkspaceMiddleware:
 
     async def bounded(self,request_scope,receive,send):
         headers={key.decode().lower():value.decode() for key,value in request_scope['headers']}
-        upload=request_scope['method']=='POST' and request_scope['path'] in {'/api/datasets','/api/analyze'}
+        upload=request_scope['method']=='POST' and request_scope['path'] in {'/api/datasets','/api/analyze','/api/admin/connections/files'}
         if upload:
             file_limit=5*1024**2 if request_scope['path']=='/api/analyze' else int(os.environ.get('DATA_VIZ_MAX_UPLOAD_BYTES',str(5*1024**3)))
             limit=file_limit+1024**2  # total multipart envelope, not an additional file allowance

@@ -11,20 +11,30 @@ export function ConnectionSettings() {
   const [catalog, setCatalog] = useState<Catalog | null>(null), [query, setQuery] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null), [baseline, setBaseline] = useState('');
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
+  const [databaseFile,setDatabaseFile]=useState<File|null>(null);
   const [remove, setRemove] = useState(false), [next, setNext] = useState<{row?: Connection} | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => { const abort = new AbortController(); controller.current = abort; void load(abort.signal); return () => abort.abort(); }, []);
   async function load(signal = controller.current?.signal) { try { setCatalog(await api<Catalog>('/admin/connections', { signal })); } catch (e) { if (!signal?.aborted) setError((e as Error).message); } }
   const current = catalog?.connections.find(row => row.alias === draft?.alias && row.revision === draft?.revision);
-  const readonly = current?.origin === 'deployment';
   const type = catalog?.types.find(item => item.kind === draft?.kind);
-  const dirty = !!draft && JSON.stringify(draft) !== baseline;
-  let validation = ''; if (draft && !readonly) try { connectionPayload(draft, type); } catch (e) { validation = (e as Error).message; }
-  function select(row?: Connection) { const value = draftFor(row); setDraft(value); setBaseline(JSON.stringify(value)); setError(''); setMessage(''); setRemove(false); setNext(null); }
+  const dirty = !!draft && (!!databaseFile || JSON.stringify(draft) !== baseline);
+  let validation = ''; if (draft) try { connectionPayload(draft, type); } catch (e) { validation = (e as Error).message; }
+  function select(row?: Connection) { setDatabaseFile(null); const value = draftFor(row); setDraft(value); setBaseline(JSON.stringify(value)); setError(''); setMessage(''); setRemove(false); setNext(null); }
   function choose(row?: Connection) { if (dirty) setNext({ row }); else select(row); }
-  function change(patch: Partial<Draft>) { if (draft) setDraft({ ...draft, ...patch }); setMessage(''); setRemove(false); }
+  function change(patch: Partial<Draft>) { if(patch.kind)setDatabaseFile(null); if (draft) setDraft({ ...draft, ...patch }); setMessage(''); setRemove(false); }
   async function perform(action: () => Promise<void>) { setBusy(true); setError(''); setMessage(''); try { await action(); } catch (e) { if (!controller.current?.signal.aborted) setError((e as Error).message); } finally { setBusy(false); } }
-  async function save() { if (!draft) return; await perform(async () => { const row = await api<Connection>('/admin/connections', { ...post(connectionPayload(draft, type)), signal: controller.current?.signal }); select(row); await load(); window.dispatchEvent(new Event('prism:connections-changed')); setMessage(t('Connection saved. It is now available in Data management.')); }); }
+  async function save() {
+    if(!draft)return;
+    await perform(async()=>{
+      let row:Connection;
+      if(databaseFile){
+        const body=new FormData();body.append('file',databaseFile);body.append('alias',draft.alias);body.append('kind',draft.kind);body.append('revision',String(draft.revision));body.append('timeout_seconds',draft.timeout);body.append('enabled',String(draft.enabled));body.append('resource_id',draft.values.resource_id||'');
+        row=await api<Connection>('/admin/connections/files',{method:'POST',body,signal:controller.current?.signal});
+      } else row=await api<Connection>('/admin/connections',{...post(connectionPayload(draft,type)),signal:controller.current?.signal});
+      select(row);await load();window.dispatchEvent(new Event('prism:connections-changed'));setMessage(t('Connection saved. It is now available in Data management.'));
+    });
+  }
   return <section className="connection-settings" aria-label={t('Data connections')}>
     <div className="section-heading"><h3><Plug size={20} /> {t('Data connections')}</h3><div className="button-row"><IconAction icon="refresh" label={t('새로고침')} disabled={busy} onClick={() => void load()} /><button className="button primary" disabled={busy || !catalog} onClick={() => choose()}><Plus size={16} />{t('Add connection')}</button></div></div>
     <p className="small-note">{t('Register a connection, test access, then import data from Data management.')}</p>
@@ -33,28 +43,28 @@ export function ConnectionSettings() {
       {!catalog.encryption_ready && <p className="settings-note">{t('Set PRISM_CONNECTOR_ENCRYPTION_KEY on the API and all workers to save credentials.')}</p>}
       <label className="field"><span>{t('Search connections')}</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="connection-list" role="list" aria-label={t('Registered connections')}>
-        {catalog.connections.filter(row => `${row.alias} ${row.kind}`.toLowerCase().includes(query.toLowerCase())).map(row => <button role="listitem" key={row.alias} className={`connection-item ${current?.alias === row.alias ? 'selected' : ''}`} disabled={busy} onClick={() => choose(row)}><strong>{row.alias}</strong><span>{catalog.types.find(item => item.kind === row.kind)?.label || row.kind} · {t(row.origin === 'deployment' ? 'Deployment managed' : row.enabled ? 'Enabled' : 'Disabled')}</span></button>)}
+        {catalog.connections.filter(row => `${row.alias} ${row.kind}`.toLowerCase().includes(query.toLowerCase())).map(row => <button role="listitem" key={row.alias} className={`connection-item ${current?.alias === row.alias ? 'selected' : ''}`} disabled={busy} onClick={() => choose(row)}><strong>{row.alias}</strong><span>{catalog.types.find(item => item.kind === row.kind)?.label || row.kind} · {t(row.enabled ? 'Enabled' : 'Disabled')}</span></button>)}
         {!catalog.connections.length && <p>{t('No data connections configured')}</p>}
         {!!catalog.connections.length && !catalog.connections.some(row => `${row.alias} ${row.kind}`.toLowerCase().includes(query.toLowerCase())) && <p>{t('No matching connections.')}</p>}
       </div>
       {next && <div className="settings-confirm" role="alert"><p>{t('Discard unsaved connection changes?')}</p><button className="button" onClick={() => setNext(null)}>{t('취소')}</button><button className="button" onClick={() => select(next.row)}>{t('Discard changes')}</button></div>}
       {draft && <form onSubmit={e => { e.preventDefault(); void save(); }} autoComplete="off">
-        <fieldset disabled={busy || readonly} className="connection-fields">
-          <label className="field"><span>{t('Connection name')} *</span><input aria-label={t('Connection name')} value={draft.alias} disabled={!!draft.revision || readonly} onChange={e => change({ alias: e.target.value })} placeholder="sales_db" maxLength={64}/></label>
-          <SelectField searchable label={t('연결 유형')} value={draft.kind} disabled={!!draft.revision || readonly} options={catalog.types.map(item => ({ value: item.kind, label: `${t(item.group)} · ${item.label}` }))} onChange={kind => { const value = draftFor(undefined, kind); change({ ...value, alias: draft.alias }); }} />
+        <fieldset disabled={busy} className="connection-fields">
+          <label className="field"><span>{t('Connection name')} *</span><input aria-label={t('Connection name')} value={draft.alias} disabled={!!draft.revision} onChange={e => change({ alias: e.target.value })} placeholder="sales_db" maxLength={64}/></label>
+          <SelectField searchable label={t('연결 유형')} value={draft.kind} disabled={!!draft.revision} options={catalog.types.map(item => ({ value: item.kind, label: `${t(item.group)} · ${item.label}` }))} onChange={kind => { const value = draftFor(undefined, kind); change({ ...value, alias: draft.alias }); }} />
           <label className="field"><span>{t('Timeout (seconds)')}</span><input type="number" min={1} max={3600} value={draft.timeout} onChange={e => change({ timeout: e.target.value })}/></label>
           <label className="settings-check"><input type="checkbox" checked={draft.enabled} onChange={e => change({ enabled: e.target.checked })}/>{t('Enabled')}</label>
-          {!readonly && type?.fields.map(field => <label className={`field ${['lines','json'].includes(field.type) ? 'connection-wide' : ''}`} key={field.key}><span>{t(field.label)}{field.required ? ' *' : ''}{field.type === 'secret' && draft.stored.includes(field.key) && <small> · {t('Saved; leave blank to keep')}</small>}</span>
-            {['lines','json'].includes(field.type) ? <textarea rows={field.type === 'json' ? 4 : 3} value={draft.values[field.key] || ''} placeholder={field.placeholder} spellCheck={false} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/> : <input type={field.type === 'secret' ? 'password' : field.type === 'number' ? 'number' : 'text'} autoComplete={field.type === 'secret' ? 'new-password' : 'off'} value={draft.values[field.key] || ''} placeholder={field.placeholder} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/>}
+          {type?.fields.filter(field=>!(field.key==='tables'&&['sqlite','duckdb'].includes(draft.kind)&&!draft.revision)).map(field => <label className={`field ${(['lines','json'].includes(field.type)||['dsn','jdbc_url','connection_string','base_url','endpoint_url'].includes(field.key)) ? 'connection-wide' : ''}`} key={field.key}><span>{t(field.label)}{field.required ? ' *' : ''}{field.type === 'secret' && draft.stored.includes(field.key) && <small> · {t('Saved; leave blank to keep')}</small>}</span>
+            {field.type==='file'?<>{draft.revision&&draft.values.file_name&&!databaseFile?<span>{draft.values.file_name}</span>:<input type="file" accept={draft.kind==='sqlite'?'.db,.sqlite,.sqlite3':'.db,.duckdb'} onChange={e=>{const file=e.target.files?.[0]||null;setDatabaseFile(file);change({values:{...draft.values,file_name:file?.name||''}});}}/>}<small>{t('Upload a complete database snapshot. Tables are listed after saving; local paths are not used.')}</small></>:['lines','json'].includes(field.type) ? <textarea rows={field.type === 'json' ? 4 : 3} value={draft.values[field.key] || ''} placeholder={field.placeholder} spellCheck={false} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/> : <input type={field.type === 'secret' ? 'password' : field.type === 'number' ? 'number' : 'text'} autoComplete={field.type === 'secret' ? 'new-password' : 'off'} value={draft.values[field.key] || ''} placeholder={field.placeholder} title={field.placeholder || undefined} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/>}
           </label>)}
         </fieldset>
-        {readonly ? <p className="settings-note">{t('This connection is managed by deployment configuration. Ask your deployment administrator to change it.')}</p> : <>
+        <>
           <details className="connection-help"><summary>{t('Connection setup help')}</summary><p>{t('Allowed tables: one schema.table per line. BigQuery uses project.dataset.table. Credentials are encrypted and never returned by the API.')}</p><p>{t('Cloud identities, optional drivers, JDBC JAR files and network access must be provisioned on the API and workers.')}</p>{type?.authentication === 'Deployment identity' && <p>{t('This connector uses the deployment cloud identity.')}</p>}<p>{t('Timeout applies to connection and read operations; SDK behavior and cancellation vary by driver.')}</p></details>
           {validation && <p className="small-note" role="status">{t(validation)}</p>}
           <div className="connection-actions"><button className="button primary" disabled={busy || !!validation || (!dirty && !!draft.revision) || (!catalog.encryption_ready && Object.entries(draft.values).some(([key,value]) => !!value && type?.fields.some(f => f.key === key && f.type === 'secret')))}><Check size={16}/>{t('저장')}</button><button type="button" className="button" disabled={busy || dirty || !draft.revision || !draft.enabled} onClick={() => void perform(async () => { const result = await api<{scope:string}>('/admin/connections/' + encodeURIComponent(draft.alias) + '/test', { ...post({ revision:draft.revision }), signal:controller.current?.signal }); setMessage(`${t('Connection test passed')}: ${result.scope}. ${t('Verify full extraction by importing the intended dataset.')}`); })}><FlaskConical size={16}/>{t('Test connection')}</button>{!!draft.revision && <IconAction icon="delete" label={t('Delete connection')} disabled={busy} onClick={() => setRemove(true)}/>}</div>
           {busy && <p role="status">{t('Working…')}</p>}{dirty && <p className="small-note">{t('Save changes before testing.')}</p>}
           {remove && <div className="settings-confirm" role="alert"><p>{t('Delete this connection? Imported snapshots remain available. Connections used by online dataset registrations cannot be deleted; disable them instead.')}</p><button type="button" className="button" onClick={() => setRemove(false)}>{t('취소')}</button><button type="button" className="button danger" disabled={busy} onClick={() => void perform(async () => { await api('/admin/connections/' + encodeURIComponent(draft.alias), { ...post({revision:draft.revision}), method:'DELETE', signal:controller.current?.signal }); setDraft(null); setRemove(false); await load(); window.dispatchEvent(new Event('prism:connections-changed')); setMessage(t('Connection deleted.')); })}>{t('Delete connection')}</button></div>}
-        </>}
+        </>
       </form>}
     </>}
   </section>;

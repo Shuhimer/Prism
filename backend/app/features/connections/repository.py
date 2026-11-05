@@ -61,24 +61,32 @@ def public(row):
     settings=json.loads(row['settings'])
     # Presence flags are stored with settings so listing never decrypts credentials.
     secret_fields=settings.pop('_credential_fields',[])
+    settings.pop('_database_file',None)
     return dict(alias=row['alias'],kind=row['kind'],settings=settings,credential_fields=secret_fields,enabled=bool(row['enabled']),timeout_seconds=row['timeout_seconds'],revision=row['revision'],updated_at=row['updated_at'],origin='managed')
 
-def save(spec):
+def save(spec, *, database_file=None):
     accounts.require_admin()
-    from ...connectors import environment_config
-    if spec.alias in environment_config():raise HTTPException(409,'This alias is deployment-managed. Choose another alias.')
     with connection(write=True) as conn:
         accounts.require_admin_in(conn)
         row=accounts.execute(conn,'SELECT * FROM prism_connections WHERE workspace=? AND alias=?',(identity().workspace,spec.alias)).fetchone()
         if (row['revision'] if row else 0)!=spec.revision:raise HTTPException(409,'Connection changed. Reload before saving.')
         if row and row['kind']!=spec.kind:raise HTTPException(409,'Connection type cannot change; create a new connection.')
-        secrets=decrypt(row) if row else {}
+        secrets=decrypt(row) if row and not database_file else {}
         for key,value in spec.secrets.items():
             if value is None:secrets.pop(key,None)
             elif value:secrets[key]=value
+        stored_file=json.loads(row['settings']).get('_database_file') if row else None
+        if spec.kind in {'sqlite','duckdb'}:
+            if database_file and stored_file:raise HTTPException(409,'Create a new connection to upload another database snapshot.')
+            database_file=database_file or stored_file
+            if not database_file:raise HTTPException(422,'Upload the database file in Settings → Data connections.')
+            if spec.settings.get('file_name')!=database_file['name']:raise HTTPException(422,'The uploaded filename cannot be changed.')
+            tables=spec.settings.get('tables') or database_file['tables']
+            if not isinstance(tables,list) or any(table not in database_file['tables'] for table in tables):raise HTTPException(422,'Choose regular tables present in the uploaded database.')
+            spec.settings['tables']=tables
         validate(spec,secrets)
         credential=cipher(create=True).encrypt(json.dumps(secrets).encode()).decode() if secrets else ''
-        settings=json.dumps({**spec.settings,'_credential_fields':sorted(secrets)})
+        settings=json.dumps({**spec.settings,'_credential_fields':sorted(secrets),**({'_database_file':database_file} if database_file else {})})
         args=(identity().workspace,spec.alias,spec.kind,settings,credential,int(spec.enabled),spec.timeout_seconds,spec.revision+1,accounts.now())
         accounts.execute(conn,'''INSERT INTO prism_connections VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace,alias) DO UPDATE SET settings=excluded.settings,credential=excluded.credential,enabled=excluded.enabled,timeout_seconds=excluded.timeout_seconds,revision=excluded.revision,updated_at=excluded.updated_at''',args)
         accounts.audit(conn,spec.alias,'connection.save',{'kind':spec.kind,'enabled':spec.enabled})
@@ -92,15 +100,26 @@ def remove(alias,revision):
     with managed_sources.connection(readonly=True) as conn:
         refs=managed_sources.execute(conn,'SELECT state FROM prism_managed_sources WHERE workspace=?',(identity().workspace,)).fetchall()
     if any((r['state'] if isinstance(r['state'],dict) else json.loads(r['state'])).get('connection')==alias for r in refs):raise HTTPException(409,'Online datasets use this connection. Remove those source registrations before deleting the connection, or disable it.')
+    removed_file=json.loads(get(alias)['settings']).get('_database_file')
     with connection(write=True) as conn:
         accounts.require_admin_in(conn)
         cursor=accounts.execute(conn,'DELETE FROM prism_connections WHERE workspace=? AND alias=? AND revision=?',(identity().workspace,alias,revision))
         if not cursor.rowcount:raise HTTPException(409,'Connection changed or was removed. Reload before deleting.')
         accounts.audit(conn,alias,'connection.delete',{})
+    from .files import remove_local
+    remove_local(removed_file)
     return {'deleted':True}
 
 def runtime_entries():
-    return {r['alias']:{**public(r)['settings'],'kind':r['kind'],'timeout_seconds':r['timeout_seconds'],'workspaces':[identity().workspace],'resource_id':'connection:'+r['alias'],'_registry_alias':r['alias']} for r in rows() if r['enabled']}
+    result={}
+    for row in rows():
+        if not row['enabled']:continue
+        settings=public(row)['settings']
+        descriptor=json.loads(row['settings']).get('_database_file')
+        group=settings.get('resource_id') or row['alias']
+        result[row['alias']]={**settings,'kind':row['kind'],'timeout_seconds':row['timeout_seconds'],'workspaces':[identity().workspace],'resource_id':'connection:'+identity().workspace+':'+group,'_registry_alias':row['alias'],**({'_database_file':descriptor} if descriptor else {})}
+    return result
+
 
 def credential(entry,field,required=True):
     if entry.get('_registry_alias'):
@@ -108,7 +127,7 @@ def credential(entry,field,required=True):
         if not row['enabled']:raise HTTPException(409,'This connection is disabled.')
         value=decrypt(row).get(field,'')
     else:
-        env=entry.get(field+'_env');value=os.environ.get(env,'') if isinstance(env,str) and env.startswith('PRISM_') else ''
+        raise HTTPException(422,'Choose a connection registered in Settings → Data connections.')
     if required and not value:raise HTTPException(503,'Connection credentials are not configured.')
     return value
 

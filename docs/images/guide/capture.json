@@ -165,8 +165,8 @@
     ]
   },
   "admin_connections_ux": {
-    "captured_at": "2026-11-04T17:23:31.460035+00:00",
-    "source": "working tree after 133e3cc; tools/connections_browser.py",
+    "captured_at": "2026-11-05",
+    "source": "tools/connections_browser.py",
     "viewports": [
       [
         1600,
@@ -187,15 +187,15 @@
     "images": [
       {
         "path": "docs/images/guide/42-connections-light.png",
-        "sha256": "66474f0f23fdb2989509e6f3daff1ee1b16326278dd3724abadefbfcdd49b12d"
+        "sha256": "bebeb3a60354bf75233d0f34dd41020411997620c300059476337c4cc567ea3b"
       },
       {
         "path": "docs/images/guide/43-connections-dark.png",
-        "sha256": "e7180d08530b394617d86f9364b727870db11d3f05cf152036e011ac2492ef52"
+        "sha256": "f2263c446d8ec2676c72b062bae30303eb3602dbbdf8a6abc39dd585a3adf129"
       },
       {
         "path": "docs/images/guide/44-connections-import.png",
-        "sha256": "41f488c1fb76d31544d845d4401e01a33d8013a02fb57563dbab6d271adb7b8c"
+        "sha256": "7a7c34b3764857cd5b3d47f44c5b6173e04e9108e2053e02cbf72d6ef7cfddba"
       },
       {
         "path": "docs/images/guide/45-connections-mobile.png",
@@ -203,23 +203,31 @@
       },
       {
         "path": "docs/images/guide/46-preparation-overview.png",
-        "sha256": "e3bec94a4986e18822d12dec5322ed23f3937530e6d428937eba7053b9c2a538"
+        "sha256": "a617885eb0470c1fd78365af82da0529fa2805b7ddd053163df3c297eff9a82c"
       },
       {
         "path": "docs/images/guide/47-builder-overview.png",
-        "sha256": "0f4b5f910bf287c16386d35b74b3a9eb621bb4885458f079ad5be4852cc462db"
+        "sha256": "4abd3676d3e8f20f9247caafa6cf079979971c40dc66435ba3bf1df772121147"
       },
       {
         "path": "docs/images/guide/48-analysis-overview.png",
-        "sha256": "9a3244ecab42a45a24cf08130910d45e3f53cdb1d543e052da41b4efd9bea48b"
+        "sha256": "55ba1ffe9403f4201bd49b37271be5b27b49099b880bd432adcff4850f42cb11"
       },
       {
         "path": "docs/images/guide/49-dashboard-overview-dark.png",
-        "sha256": "af1ec1940b3573fe104bd98d3e22739b585b02ed5d810aeea9ca347b3bb3e65d"
+        "sha256": "f903ab56796dd380e172eaf30b7b61272575c6f4660fed34deac054493274563"
       },
       {
         "path": "docs/images/guide/50-relationships-overview.png",
-        "sha256": "c812ab2a370ab50e95043d7ae34c664bcda34f9b6b87c87b36a87ce8217efb9a"
+        "sha256": "cc936a1854938a3d5a0f2dd4ed1a70e74df5d13932eb01de181ba964e920b172"
+      },
+      {
+        "path": "docs/images/guide/51-connections-oracle-uri.png",
+        "sha256": "7c9be19162655384bc43b78fd5a2ea26433ac3516d05e5bcc9f00b9c969d27bd"
+      },
+      {
+        "path": "docs/images/guide/52-sql-preview.png",
+        "sha256": "4dff5f19915c5f39976fd000e3739a3afcc52cd9a89179bb961736768aa45f81"
       }
     ]
   }

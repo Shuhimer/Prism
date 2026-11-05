@@ -1,6 +1,6 @@
-export type ConnectionField = { key: string; label: string; type: 'text' | 'secret' | 'number' | 'lines' | 'json'; required: boolean; placeholder: string };
+export type ConnectionField = { key: string; label: string; type: 'text' | 'secret' | 'number' | 'lines' | 'json' | 'file'; required: boolean; placeholder: string };
 export type ConnectionType = { kind: string; label: string; group: string; fields: ConnectionField[]; authentication: string };
-export type Connection = { alias: string; kind: string; settings: Record<string, unknown>; credential_fields: string[]; enabled: boolean; timeout_seconds: number; revision: number; origin: 'managed' | 'deployment' };
+export type Connection = { alias: string; kind: string; settings: Record<string, unknown>; credential_fields: string[]; enabled: boolean; timeout_seconds: number; revision: number; origin: 'managed' };
 export type Draft = { alias: string; kind: string; values: Record<string, string>; stored: string[]; enabled: boolean; timeout: string; revision: number };
 export function draftFor(row?: Connection, kind = 'postgres'): Draft {
   return { alias: row?.alias || '', kind: row?.kind || kind, values: Object.fromEntries(Object.entries(row?.settings || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join('\n') : typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)])), stored: row?.credential_fields || [], enabled: row?.enabled ?? true, timeout: String(row?.timeout_seconds || 60), revision: row?.revision || 0 };

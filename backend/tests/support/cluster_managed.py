@@ -1,4 +1,5 @@
 """Isolated PostgreSQL/S3 fixture and refresh helper shared by cluster suites."""
+from .connectors import configure_connectors
 import json
 import os
 import sqlite3
@@ -33,7 +34,7 @@ def managed_database(tmp_path,monkeypatch):
             conn.executemany('INSERT INTO facts VALUES (?,?)',[(1,2.0),(2,4.0)])
         monkeypatch.setenv('PRISM_TEST_MANAGED_DSN','sqlite:///file:'+str(source)+'?mode=ro&uri=true')
         entry={'kind':'sqlite','dsn_env':'PRISM_TEST_MANAGED_DSN','tables':['main.facts'],'workspaces':['team','other']}
-        monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'source':entry,'alias':entry}))
+        configure_connectors(monkeypatch, {'source':entry,'alias':entry})
         db.migrate()
         try:blobs.client().head_bucket(Bucket=blobs.bucket())
         except Exception:blobs.client().create_bucket(Bucket=blobs.bucket())

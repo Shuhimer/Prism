@@ -1,0 +1,3 @@
+export type SqlParameter={source:'literal'|'today'|'now';type:'text'|'integer'|'number'|'boolean'|'date'|'datetime';value:string;offset_days:number;format:'native'|'iso'|'compact_date'|'compact_datetime'};
+export function parameterNames(sql:string):string[]{const code=sql.replace(/\$([a-zA-Z_]\w*)?\$[\s\S]*?\$\1\$|'(?:''|[^'])*'|"(?:""|[^"])*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g,' ');return [...new Set([...code.matchAll(/(?<!:):([A-Za-z_][A-Za-z0-9_]*)/g)].map(m=>m[1]))];}
+export function defaultParameter(name:string):SqlParameter{return {source:/^(dt|dt_start|dt_end|today)$/.test(name)?'today':name==='now'?'now':'literal',type:'text',value:'',offset_days:name==='dt_end'?1:0,format:'native'};}

@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from psycopg import sql
 from . import db, blobs
 
-MANAGED = {'data', 'uploads', 'exports', 'models'}
+MANAGED = {'data', 'uploads', 'exports', 'models', 'connections'}
 ACTIVE = {'queued', 'running', 'open', 'uploading', 'completing'}
 # Payload-free logs and scalar policies cannot reference blob keys. Do not scan
 # or lock potentially large request histories during object collection.

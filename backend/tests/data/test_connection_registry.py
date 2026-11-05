@@ -53,21 +53,42 @@ def test_workspace_and_permission_boundaries(client):
     with scope('alice','default'):
         with pytest.raises(HTTPException):registry.save(ConnectionSpec(**spec()))
 
-def test_environment_readonly_and_input_validation(client,monkeypatch):
+def test_environment_ignored_and_input_validation(client,monkeypatch):
     monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'sales':{'kind':'postgres','dsn_env':'PRISM_EXISTING_SECRET','tables':['public.orders']}}))
-    assert client.post('/api/admin/connections',json=spec()).status_code==409
-    body=client.get('/api/admin/connections').json()['connections'][0]
-    assert body['origin']=='deployment' and body['settings']=={}
-    assert 'PRISM_EXISTING_SECRET' not in str(body)
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS','{}')
-    for invalid in [spec(settings={'dsn_env':'PRISM_AI_ENCRYPTION_KEY','tables':['x.y']}),spec(settings={'tables':['orders']}),spec(kind='mysql'),spec(settings={'tables':['x.y'],'password':'secret'}),spec(timeout_seconds=0),spec(alias='../other')]:
+    assert client.get('/api/admin/connections').json()['connections']==[]
+    assert client.get('/api/connectors').json()==[]
+    assert client.post('/api/admin/connections',json=spec()).status_code==200
+    assert client.get('/api/admin/connections').json()['connections'][0]['origin']=='managed'
+    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS','invalid JSON is ignored')
+    assert client.get('/api/connectors').status_code==200
+    for invalid in [spec(alias='invalid',settings={'dsn_env':'PRISM_AI_ENCRYPTION_KEY','tables':['x.y']}),spec(alias='invalid',settings={'tables':['orders']}),spec(alias='invalid',kind='mysql'),spec(alias='invalid',settings={'tables':['x.y'],'password':'secret'}),spec(timeout_seconds=0),spec(alias='../other')]:
         assert client.post('/api/admin/connections',json=invalid).status_code==422
+
+
+def test_database_uri_placeholders_are_type_specific(client):
+    from app.features.connections.schemas import SQL, URI_EXAMPLES
+    forms={entry['kind']:entry for entry in client.get('/api/admin/connections').json()['types']}
+    for kind,dialect in SQL.items():
+        if kind in {'sqlite','duckdb'}:
+            assert not any(field['key']=='dsn' for field in forms[kind]['fields'])
+            assert next(field for field in forms[kind]['fields'] if field['key']=='file_name')['type']=='file'
+            continue
+        field=next(field for field in forms[kind]['fields'] if field['key']=='dsn')
+        assert field['placeholder']==URI_EXAMPLES[kind]
+        assert field['placeholder'].startswith(dialect+'://')
+        assert 'value' not in field
+    assert 'service_name=ORCLPDB1' in URI_EXAMPLES['oracle']
+    assert 'driver=FreeTDS' in URI_EXAMPLES['sqlserver']
+    assert 'warehouse=WH&role=ROLE' in URI_EXAMPLES['snowflake']
+    assert 'sqlite' not in URI_EXAMPLES and 'duckdb' not in URI_EXAMPLES
+
 
 def test_sqlite_probe_job_import_and_delete(client,tmp_path):
     path=tmp_path/'source.db'
     with sqlite3.connect(path) as conn:
         conn.execute('CREATE TABLE facts(id INTEGER,value REAL)');conn.execute('INSERT INTO facts VALUES(1,2.5)')
-    result=client.post('/api/admin/connections',json=spec(kind='sqlite',settings={'tables':['main.facts']},secrets={'dsn':f'sqlite:///{path}'}))
+    result=client.post('/api/admin/connections/files',data={'alias':'sales','kind':'sqlite'},files={'file':('source.sqlite',path.read_bytes(),'application/octet-stream')})
+    path.unlink()  # Import succeeds from the service-owned copy.
     assert result.status_code==200,result.text
     response=client.post('/api/admin/connections/sales/test',json={'revision':1})
     assert response.status_code==202,response.text

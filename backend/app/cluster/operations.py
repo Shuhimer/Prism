@@ -15,6 +15,10 @@ def _execute(kind,payload):
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
     from ..charts import ChartConfig
     from . import blobs
+    if kind in {'connector_query','connector_query_preview'}:
+        from ..features.connections.query.execution import run
+        result=run(payload['spec'],kind=='connector_query_preview')
+        return {'value':result} if kind=='connector_query_preview' else {'dataset_id':result['id']}
     if kind=='connection_test':
         from ..features.connections.probes import run
         return {'value':run(payload)}

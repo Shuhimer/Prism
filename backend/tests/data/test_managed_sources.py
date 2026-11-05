@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 from ..support.managed_sources import source, create, refresh
 """Managed SQL source contract against a real local SQLite source."""
 import json
@@ -106,7 +107,7 @@ def test_schedule_due_and_revalidate_source_permission(source,monkeypatch):
     assert state['status']=='succeeded' and state['next_due_at']>m.now()
     m.tick();assert len(m.detail(identifier)['history'])==1
     config=connectors.config();config['source']['tables']=[]
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+    configure_connectors(monkeypatch, config)
     with pytest.raises(HTTPException):m.submit_refresh(identifier)
     with pytest.raises(HTTPException):query(identifier)
 

@@ -24,6 +24,7 @@ dependencies = [
   "PyJWT[crypto]>=2.10,<3",
   "filelock>=3.16,<4",
   "sqlalchemy>=2.0,<2.1",
+  "sqlglot>=27,<28",
   "pymysql>=1.1,<2",
   "oracledb>=3,<4",
   "pyodbc>=5,<6",

@@ -43,7 +43,7 @@ def sql_sources(ids):
         entry=managed_sources.authorize(state)
         # Never expose a DSN, URL, username, secret or environment variable name.
         results.append({'dataset_id':identifier,'sql_source':True,'database_group':managed_sources.resource(entry),
-                        'dialect':entry['kind'],'table':state['table'],'version_id':storage.resolve_identifier(identifier),
+                        'dialect':entry['kind'],'table':state['table'],'sql':state.get('sql'),'parameters':state.get('parameters',{}),'timezone':state.get('timezone','UTC'),'version_id':storage.resolve_identifier(identifier),
                         'columns':[c['name'] for c in dataset['columns'][:350]],'columns_truncated':len(dataset['columns'])>350})
     groups={r['database_group'] for r in results if r['sql_source']}
     return {'sources':results,'same_database':bool(results) and all(r['sql_source'] for r in results) and len(groups)==1,

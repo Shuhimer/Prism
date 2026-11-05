@@ -24,23 +24,13 @@
 
 ## 추가된 레이크·웨어하우스·API 연결
 
-다음 예시를 `PRISM_EXTERNAL_CONNECTORS` JSON에 합친다. 일반 사용자는 관리자가 등록한 별칭과 허용 테이블/리소스만 선택한다. 클러스터에서는 모든 항목에 `workspaces` 배열을 추가하고 worker에도 같은 설정을 배포한다.
+연결 등록과 자격증명 변경은 **설정 → 데이터 연결**에서 수행한다. UI 등록부는 현재 워크스페이스의 메타데이터 DB에 저장되며 API와 worker가 함께 사용한다. 유형별 입력 형식은 [설치 안내](../../install/04-connectors.md)와 [화면 가이드](../../product/data-connections.md)를 참고한다.
 
-```json
-{
-  "ice": {"kind":"iceberg","catalog_properties":{"type":"rest","uri":"https://catalog.example.org"},"credential_env":"PRISM_ICEBERG_CREDENTIAL","tables":["analytics.facts"]},
-  "delta": {"kind":"delta","tables":["facts"],"tables_map":{"facts":"s3://approved-bucket/delta/facts"}},
-  "bq": {"kind":"bigquery","billing_project":"billing-project","location":"US","maximum_bytes_billed":10737418240,"tables":["project.dataset.facts"]},
-  "athena": {"kind":"athena","region":"us-east-1","workgroup":"analytics-readonly","output_location":"s3://approved-query-results/prism/","tables":["AwsDataCatalog.analytics.facts"]},
-  "partner": {"kind":"rest","base_url":"https://partner.example.org/api","token_env":"PRISM_PARTNER_TOKEN","tables":["orders"],"resources":{"orders":"/orders"},"max_pages":10000}
-}
-```
+Iceberg는 PyIceberg catalog가 현재 snapshot ID를 고정하고 Arrow 배치를 읽는다. Delta Lake는 delta-rs가 현재 버전의 파일 집합을 읽는다. 둘 다 원본을 이 앱의 Parquet 데이터셋으로 복사한 뒤 기존 Join·차트·분석·대시보드에 연결한다. Delta 원본에는 object store IAM 권한이 필요하며, 저장소 인증은 실행 환경의 클라우드 ID를 사용한다. Iceberg REST catalog 인증정보는 관리자 UI에서 암호화 저장한다.
 
-Iceberg는 PyIceberg catalog가 현재 snapshot ID를 고정하고 Arrow 배치를 읽는다. Delta Lake는 delta-rs가 현재 버전의 파일 집합을 읽는다. 둘 다 원본을 이 앱의 Parquet 데이터셋으로 복사한 뒤 기존 Join·차트·분석·대시보드에 연결한다. Delta 원본에는 object store IAM 권한이 필요하며, `storage_options`는 관리자 설정만 허용한다. Iceberg REST catalog 인증은 `PRISM_` 비밀 환경변수로 제공한다.
+BigQuery는 ADC/workload identity로 접속하고 허용된 기본 테이블에 대해 `FOR SYSTEM_TIME AS OF` 시점 쿼리를 실행한다. 비용 상한은 관리자의 `maximum_bytes_billed`(기본 10 GiB)이다. 결과는 기본적으로 BigQuery Storage API Arrow 배치로 읽으므로 해당 API 권한이 필요하다. UI 등록의 BigQuery 연결은 Storage API 권한을 준비해야 한다. BigQuery time travel 보존기간 밖 자료, 뷰, 외부 테이블은 이 경로에서 지원하지 않는다. Athena는 허용 테이블만 workgroup에서 조회하고 QueryExecutionId의 페이지 결과를 읽는다. 정수·부동소수·불리언은 원래 타입으로, 기타 스칼라 열은 문자열로 적재한다. 대용량 Athena 쿼리는 페이지 결과 API 특성상 느릴 수 있다. 두 원격 서비스는 실제 계정 통합 시험이 남아 있다.
 
-BigQuery는 ADC/workload identity로 접속하고 허용된 기본 테이블에 대해 `FOR SYSTEM_TIME AS OF` 시점 쿼리를 실행한다. 비용 상한은 관리자의 `maximum_bytes_billed`(기본 10 GiB)이다. 결과는 기본적으로 BigQuery Storage API Arrow 배치로 읽으므로 해당 API 권한이 필요하다. 권한이 없다면 관리자 설정 `use_storage_api:false`로 REST 결과 페이지를 사용할 수 있다. BigQuery time travel 보존기간 밖 자료, 뷰, 외부 테이블은 이 경로에서 지원하지 않는다. Athena는 허용 테이블만 workgroup에서 조회하고 QueryExecutionId의 페이지 결과를 읽는다. 정수·부동소수·불리언은 원래 타입으로, 기타 스칼라 열은 문자열로 적재한다. 대용량 Athena 쿼리는 페이지 결과 API 특성상 느릴 수 있다. 두 원격 서비스는 실제 계정 통합 시험이 남아 있다.
-
-REST는 HTTPS GET 전용이며 관리자 고정 URL·리소스 경로에서 JSON 배열 또는 `{ "items": [...], "next_cursor": "..." }` 응답을 읽는다. `next_cursor`는 같은 URL의 `cursor` 쿼리 매개변수로만 전달한다. 리다이렉트·순환 커서·16 MiB 초과 페이지를 거절하고 Bearer token은 `PRISM_` 환경변수로만 받는다. API가 페이지 사이 원본을 변경하면 일관된 스냅샷을 보장하지 못하므로 제공자 측 snapshot cursor가 필요하다. 이 다섯 유형은 `POST /api/connectors/table`을 사용하고 다른 연결과 동일하게 기본 60초 제한과 작업 대기열을 쓴다.
+REST는 HTTPS GET 전용이며 관리자 고정 URL·리소스 경로에서 JSON 배열 또는 `{ "items": [...], "next_cursor": "..." }` 응답을 읽는다. `next_cursor`는 같은 URL의 `cursor` 쿼리 매개변수로만 전달한다. 리다이렉트·순환 커서·16 MiB 초과 페이지를 거절하고 Bearer token은 관리자 UI에서 암호화해 등록한다. API가 페이지 사이 원본을 변경하면 일관된 스냅샷을 보장하지 못하므로 제공자 측 snapshot cursor가 필요하다. 이 다섯 유형은 `POST /api/connectors/table`을 사용하고 다른 연결과 동일하게 기본 60초 제한과 작업 대기열을 쓴다.
 
 ## SQL 데이터베이스 10종
 
@@ -51,8 +41,8 @@ REST는 HTTPS GET 전용이며 관리자 고정 URL·리소스 경로에서 JSON
 | MariaDB | `mysql+pymysql://` | 드라이버 초기화·허용 경로 시험 |
 | Oracle | `oracle+oracledb://` | Thin 드라이버 초기화·허용 경로 시험 |
 | SQL Server | `mssql+pyodbc://` | 드라이버 초기화·허용 경로 시험. 컨테이너의 FreeTDS ODBC 설치 필요 |
-| SQLite | `sqlite:///` | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
-| DuckDB | `duckdb:///` | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
+| SQLite | 파일 업로드 | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
+| DuckDB | 파일 업로드 | 실제 읽기 전용 파일에서 스냅샷 생성 확인 |
 | ClickHouse | `clickhousedb://` | 드라이버 초기화·허용 경로 시험 |
 | Trino | `trino://` | 드라이버 초기화·허용 경로 시험 |
 | Snowflake | `snowflake://` | SQLAlchemy 2.0 호환 드라이버 초기화·허용 경로 시험 |
@@ -61,19 +51,9 @@ REST는 HTTPS GET 전용이며 관리자 고정 URL·리소스 경로에서 JSON
 
 ## 관리자 등록과 권한
 
-서버의 `PRISM_EXTERNAL_CONNECTORS` JSON에 허용 연결을 등록한다. 자격증명은 별도 `PRISM_` 환경변수나 클라우드 workload identity로 주입한다. 연결 목록 API는 비밀·버킷·접두사·URL을 반환하지 않는다. 클러스터 모드에서는 각 연결의 `workspaces`에 현재 워크스페이스가 포함돼야 목록에 표시되고 실행된다. API와 작업 worker에 동일한 설정·비밀과 파일 권한이 필요하다.
+관리자 UI에 연결 URI·인증정보·허용 테이블을 등록한다. 환경변수 연결 목록은 읽지 않는다. `GET /api/admin/connections`는 폼 스키마와 비밀값을 제거한 설정을 제공하고, 저장은 `POST /api/admin/connections`, 테스트는 `POST /api/admin/connections/{alias}/test`를 사용한다. 일반 사용자는 `GET /api/connectors`의 안전한 별칭·유형·허용 테이블 목록으로 가져온다.
 
-```json
-{
-  "warehouse": {"kind":"mysql","dsn_env":"PRISM_MYSQL_DSN","tables":["analytics.facts"],"workspaces":["workspace-id"]},
-  "events": {"kind":"s3","bucket":"analytics-lake","prefix":"curated/","workspaces":["workspace-id"]},
-  "archive": {"kind":"gcs","bucket":"archive-data","prefix":"exports/","workspaces":["workspace-id"]},
-  "partner": {"kind":"https","base_url":"https://files.example.org/exports","prefix":"approved/","workspaces":["workspace-id"]},
-  "legacy": {"kind":"jdbc","jar":"vendor-driver.jar","driver_class":"org.example.Driver","jdbc_url_env":"PRISM_LEGACY_URL","username_env":"PRISM_LEGACY_USER","password_env":"PRISM_LEGACY_PASSWORD","tables":["PUBLIC.FACTS"],"workspaces":["workspace-id"]}
-}
-```
-
-JDBC는 관리자가 `PRISM_JDBC_DRIVER_DIR`에 JAR를 읽기 전용으로 배치하고 `python tools/register_jdbc_connector.py --help`로 비밀 값 없는 등록 manifest를 만든다. 배포 담당자가 그 manifest를 `PRISM_EXTERNAL_CONNECTORS` 설정으로 반영한다. JAR 실행 코드는 프로세스 안에서 실행되므로 신뢰하는 벤더 드라이버만 등록해야 한다. 일반 사용자는 JAR·URL·드라이버 클래스·자격증명을 API로 전달하거나 수정할 수 없다. H2 JDBC JAR로 실제 2행 스냅샷 생성 시험을 통과했다. 여러 커스텀 JAR의 JVM 클래스 로더 상호작용은 배포별 시험이 필요하다.
+JDBC는 신뢰할 수 있는 공급자의 JAR를 `PRISM_JDBC_DRIVER_DIR`에 읽기 전용으로 배치한 뒤 UI에서 파일명·드라이버 클래스·접속 정보를 지정한다. 일반 사용자는 드라이버나 인증정보를 수정할 수 없다. 여러 JAR의 JVM 클래스 로더 상호작용은 배포별 시험이 필요하다.
 
 ## 제한 시간·스냅샷 계약
 
@@ -83,10 +63,17 @@ SQL은 관리자가 허용한 `스키마.테이블`에서만 읽고 식별자를
 
 기본 상한은 1억 행, 객체·스냅샷 5GiB이다. `PRISM_CONNECTOR_MAX_ROWS`, `PRISM_CONNECTOR_MAX_BYTES`로 조정할 수 있다. 열은 앱 차원 고정 개수 제한 없이 처리하나 행 배치의 셀 수를 제한한다. PostgreSQL NUMERIC/다른 SQL DECIMAL/JDBC DECIMAL은 Float64로 변환하므로 정확한 금액 소수 연산에 이 경로를 그대로 사용하지 않는다. JSON·배열·바이너리 등 평면 스칼라가 아닌 열은 거절한다. 사용자에게는 실행 결과의 데이터셋 ID만 반환하며 기존 차트·Join·통계·마이닝·대시보드에 연결된다.
 
-API: `GET /api/connectors`; `POST /api/connectors/postgres`, `/sql`, `/jdbc`, `/s3`, `/object`. POST는 기존 로컬/클러스터 작업 상태를 반환한다. 원본 credential 회전, JDBC manifest 갱신, workload identity/IAM 부여는 운영 배포 관리 영역이다.
+API: `GET /api/connectors`; `POST /api/connectors/postgres`, `/sql`, `/jdbc`, `/s3`, `/object`. POST는 기존 로컬/클러스터 작업 상태를 반환한다. 연결 credential 교체는 관리자 UI에서 수행한다. JDBC 파일 배포와 workload identity/IAM 부여는 운영 배포 관리 영역이다.
 
 ### Kubernetes에서 JDBC 드라이버 배포
 
-Helm `runtime.jdbcDriverObjects`에 신뢰하는 JAR의 S3 객체 키와 SHA-256을 적는다. 예: `[{key: approved/vendor-driver.jar, sha256: <64자 소문자 해시>}]`. API·worker pod의 init container가 `PRISM_S3_BUCKET`에서 JAR를 받아 해시를 확인하고 `/app/jdbc-drivers` 읽기 전용 경로로 전달한다. 크기 256 MiB를 넘는 JAR는 거절한다. 드라이버는 쿠버네티스 Secret에 바이너리로 넣지 않는다. 배포 예시는 `deploy/helm/prism/values.yaml`을 참조한다. 등록 도구 `tools/register_jdbc_connector.py`의 manifest와 `runtime.existingSecret`의 URL/사용자/비밀번호 환경변수를 배포 담당자가 동기화해야 한다.
+Helm `runtime.jdbcDriverObjects`에 신뢰하는 JAR의 S3 객체 키와 SHA-256을 적는다. 예: `[{key: approved/vendor-driver.jar, sha256: <64자 소문자 해시>}]`. API·worker pod의 init container가 `PRISM_S3_BUCKET`에서 JAR를 받아 해시를 확인하고 `/app/jdbc-drivers` 읽기 전용 경로로 전달한다. 크기 256 MiB를 넘는 JAR는 거절한다. 드라이버는 쿠버네티스 Secret에 바이너리로 넣지 않는다. 배포 예시는 `deploy/helm/prism/values.yaml`을 참조한다. 드라이버 파일 배포 후 연결 정보는 관리자 UI에서 등록한다.
 
 JDBC 재현 테스트: 신뢰하는 H2 JAR가 준비된 경우 `PYTHONPATH=backend .venv/bin/python tools/jdbc_h2_smoke.py --jar <JAR 경로>`를 실행한다. 실제 JDBC 연결, 2행 조회, Parquet 데이터셋 등록을 확인한다. 이 검증은 임의 벤더 JDBC 드라이버의 호환성을 보증하지 않는다.
+
+
+## Parameterized SQL datasets
+
+`features/connections/query/` separates parameter recipes (`spec.py`), SQL AST permissions (`validation.py`), bounded SQLAlchemy extraction (`execution.py`), and JDBC prepared statements (`jdbc.py`). `POST /api/connectors/query/test` queues a 100-row preview; `POST /api/connectors/query` queues a snapshot. Both take connection/name/sql/parameters/timezone/timeout_seconds. `POST /api/managed-sources` also accepts these fields and optional refresh_interval_seconds; legacy table-based requests remain supported.
+
+Parameters are bound values, not identifier substitution. Dynamic recipes resolve in the worker on each run. All table references (including CTEs/subqueries) must belong to the administrator allowlist. SELECT-only AST, safe function vocabulary, read-only uploaded database handles and least-privilege external credentials form separate controls. The preview output cap does not cap source query scan/aggregation cost. External drivers require deployment-level timeout and connectivity validation.

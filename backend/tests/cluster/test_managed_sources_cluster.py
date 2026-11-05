@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 """Real PostgreSQL transactions + S3 immutable blobs; no HTTP ports needed."""
 import json
 import os
@@ -35,8 +36,8 @@ def test_cluster_publish_pin_cache_schema_and_scope(managed_database,tmp_path,mo
         assert m.detail(identifier)['current_version_id']==second
         assert m.detail(identifier)['last_success_at']==last_success
         assert len(storage.list_datasets())==1
-        config=json.loads(os.environ['PRISM_EXTERNAL_CONNECTORS']);config['source']['tables']=[]
-        monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+        config=__import__('app.connectors',fromlist=['config']).config();config['source']['tables']=[]
+        configure_connectors(monkeypatch, config)
         with pytest.raises(HTTPException):repository.get(old_job['id'])
         with pytest.raises(HTTPException):execution.query(first,TableQuery())
     with scope('owner','other'):

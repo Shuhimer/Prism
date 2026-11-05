@@ -13,6 +13,8 @@ def run(payload):
     if row['revision']!=payload['revision']:raise HTTPException(409,'Connection changed. Save and test again.')
     if not row['enabled']:raise HTTPException(409,'Enable the connection before testing.')
     entry={**registry.public(row)['settings'],'kind':row['kind'],'_registry_alias':row['alias']}
+    import json
+    entry['_database_file']=json.loads(row['settings']).get('_database_file')
     try:
         scope=probe(entry,row['timeout_seconds'])
     except ImportError:
@@ -27,6 +29,10 @@ def run(payload):
 
 def probe(entry,timeout):
     kind=entry['kind'];get=lambda field,required=True:registry.credential(entry,field,required)
+    if kind in {'sqlite','duckdb'}:
+        from .files import resolve, inspect_file
+        with resolve(entry.get('_database_file')) as path:inspect_file(path,kind)
+        return 'uploaded database / regular table metadata'
     if kind in SQL:
         if kind=='postgres':
             import psycopg
@@ -36,12 +42,8 @@ def probe(entry,timeout):
                 connection.execute('SELECT 1').fetchone()
         else:
             from sqlalchemy import create_engine, text
-            from sqlalchemy.engine import make_url
             from sqlalchemy.pool import NullPool
             dsn=get('dsn')
-            if kind in {'sqlite','duckdb'}:
-                database=make_url(dsn).database
-                if not database or database==':memory:' or not Path(database).is_file():raise ValueError('Existing database required')
             args=connection_args(kind,timeout)
             engine=create_engine(dsn,connect_args=args,poolclass=NullPool)
             try:

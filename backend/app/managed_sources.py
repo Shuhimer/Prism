@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from .infrastructure.persistence.sqlite import ensure_schema
 from . import storage
 from .cluster.context import identity, enabled, attempt, scope
@@ -100,7 +100,11 @@ def authorize(state, manage=False):
     entry = connectors.config().get(state['connection'])
     if not entry: raise HTTPException(403, '연결 권한이 변경되었습니다.')
     connectors.source(state['connection'], entry['kind'])
-    if state['table'] not in entry.get('tables', []): raise HTTPException(403, 'SQL 테이블 권한이 변경되었습니다.')
+    if state.get('sql'):
+        from .features.connections.query.execution import authorize as authorize_query
+        from .features.connections.query.spec import QuerySpec
+        authorize_query(QuerySpec.model_validate(state))
+    elif state['table'] not in entry.get('tables', []): raise HTTPException(403, 'SQL 테이블 권한이 변경되었습니다.')
     if manage:
         try: admins = json.loads(os.environ.get('PRISM_MANAGED_SOURCE_ADMINS', '[]'))
         except ValueError: admins = []
@@ -113,17 +117,32 @@ def authorize(state, manage=False):
 def resource(entry):
     # Different aliases sharing credentials share a budget. resource_id groups
     # different read-only credentials of one physical source when configured.
-    key = entry.get('resource_id') or entry.get('dsn_env') or entry.get('jdbc_url_env')
+    key = entry.get('resource_id')
     if not isinstance(key, str) or not key: raise HTTPException(422, 'SQL 소스 식별 설정이 필요합니다.')
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+from .features.connections.query.spec import Parameter
+
 class Create(BaseModel):
     connection: str = Field(min_length=1, max_length=64)
-    table: str = Field(min_length=3, max_length=255)
+    table: str = Field(default="", max_length=255)
+    sql: str | None = Field(default=None,max_length=50000)
+    parameters: dict[str,Parameter] = Field(default_factory=dict,max_length=64)
+    timezone: str = "UTC"
     name: str = Field(min_length=1, max_length=120)
     timeout_seconds: int = Field(default=60, ge=1, le=3600)
     refresh_interval_seconds: int | None = Field(default=None, ge=60, le=86400*30)
+
+    @model_validator(mode='after')
+    def query_or_table(self):
+        if self.sql:
+            if self.table: raise ValueError('Choose SQL or a table, not both.')
+            from .features.connections.query.spec import QuerySpec
+            QuerySpec.model_validate(self.model_dump())
+        elif not self.table: raise ValueError('SQL or a registered table is required.')
+        return self
+
 
 
 class Schedule(BaseModel):
@@ -131,7 +150,7 @@ class Schedule(BaseModel):
 
 
 def summary(state):
-    return {key: state.get(key) for key in ('id','name','connection','table','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')}
+    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')},'query_mode':bool(state.get('sql'))}
 
 
 @router.post('')
@@ -248,7 +267,11 @@ def run_refresh(payload):
     token=STRICT.set(True);source_token=REGISTER_SOURCE.set(state['id'])
     try:
         fn=connectors.import_postgres if entry['kind']=='postgres' else connectors.import_jdbc if entry['kind']=='jdbc' else connectors.import_relational
-        result=fn(spec)
+        if state.get('sql'):
+            from .features.connections.query.execution import run as run_query
+            spec.update({key:state[key] for key in ('sql','parameters','timezone')})
+            result=run_query(spec)
+        else: result=fn(spec)
         version=result['id']
         with connection() as conn:
             execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,version,state['id']))
@@ -258,7 +281,7 @@ def run_refresh(payload):
             raise HTTPException(409,'SQL 스키마가 변경되어 새 버전 게시를 거부했습니다. 이전 성공 버전을 유지합니다.')
         return {'id':state['id'],'dataset_id':state['id'],'version_id':version,'schema_signature':signature,
                 'rows':result['rows'],'columns':[{'name':c['name'],'dtype':c['dtype']} for c in result['columns']],
-                'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version']}
+                'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version'],'sql_execution':result.get('sql_execution')}
     except Exception as exc:
         if source_failure_uncertain(exc):
             with connection() as conn:
@@ -295,7 +318,9 @@ def finalize(conn, payload, job_id, result=None, error=None):
     state['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
     for item in state['history']:
         if item['id']==job_id:
-            item.update(status=state['status'],completed_at=now(),error=state['last_error'],version_id=result['version_id'] if result and not error else None);break
+            item.update(status=state['status'],completed_at=now(),error=state['last_error'],version_id=result['version_id'] if result and not error else None)
+            if result and result.get('sql_execution'): item['sql_execution']=result['sql_execution']
+            break
     write(conn,state);execute(conn,'DELETE FROM prism_source_admission WHERE job_id=?',(job_id,));audit(conn,state,event,job_id)
     return True
 

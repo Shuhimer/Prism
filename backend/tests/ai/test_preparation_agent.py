@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 import json
 import pytest
 from app import agent,preparation,preparation_agent as pa,storage
@@ -69,10 +70,10 @@ def test_sql_identity_and_advice_use_real_authorized_sources(source,monkeypatch)
     for sql in ['DELETE FROM main.facts','WITH removed AS (DELETE FROM main.facts RETURNING *) SELECT * FROM removed','SELECT * INTO new_table FROM main.facts']:
         proposal.sql=sql
         with pytest.raises(ValueError):pa.validate_proposal(proposal,screen)
-    config=json.loads(__import__('os').environ['PRISM_EXTERNAL_CONNECTORS']);config['alias']['resource_id']='different-db'
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+    config=__import__('app.connectors',fromlist=['config']).config();config['alias']['resource_id']='different-db'
+    configure_connectors(monkeypatch, config)
     assert not pa.sql_sources([left['id'],right['id']])['same_database']
-    config['alias']['tables']=[];monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps(config))
+    config['alias']['tables']=[];configure_connectors(monkeypatch, config)
     from fastapi import HTTPException
     with pytest.raises(HTTPException):pa.sql_sources([right['id']])
 

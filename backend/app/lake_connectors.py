@@ -26,12 +26,6 @@ def _entry(spec):
     return entry
 
 
-def _credential(env):
-    if not isinstance(env, str) or not env.startswith('PRISM_') or not os.environ.get(env):
-        raise HTTPException(503, '연결 자격증명이 설정되지 않았습니다.')
-    return os.environ[env]
-
-
 def _athena_schema(columns):
     types = {'boolean':pa.bool_(),'tinyint':pa.int64(),'smallint':pa.int64(),'integer':pa.int64(),'int':pa.int64(),'bigint':pa.int64(),'float':pa.float64(),'real':pa.float64(),'double':pa.float64()}
     fields = []

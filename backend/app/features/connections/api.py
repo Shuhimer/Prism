@@ -1,8 +1,8 @@
 """Admin-only connection management; queue payloads contain references, never secrets."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile, Form
 from fastapi.responses import JSONResponse
 from ... import accounts, jobs
-from ...cluster.context import enabled, identity
+from ...cluster.context import enabled
 from . import repository as registry
 from .schemas import ConnectionSpec, Revision, catalog
 
@@ -11,9 +11,12 @@ router=APIRouter(prefix='/api/admin/connections',tags=['connection administratio
 @router.get('')
 def listing():
     accounts.require_admin()
-    from ...connectors import environment_config
-    deployed=[{'alias':alias,'kind':entry['kind'],'origin':'deployment','enabled':True,'revision':0,'settings':{},'credential_fields':[],'timeout_seconds':entry.get('timeout_seconds',60)} for alias,entry in environment_config().items() if not enabled() or identity().workspace in entry.get('workspaces',[])]
-    return {'connections':[registry.public(row) for row in registry.rows()]+deployed,'encryption_ready':registry.encryption_ready(),'types':catalog()}
+    return {'connections':[registry.public(row) for row in registry.rows()],'encryption_ready':registry.encryption_ready(),'types':catalog()}
+
+@router.post('/files')
+def upload_file(file:UploadFile,alias:str=Form(...),kind:str=Form(...),timeout_seconds:int=Form(60,ge=1,le=3600),enabled:bool=Form(True),resource_id:str=Form('',max_length=64),revision:int=Form(0,ge=0)):
+    from .files import upload
+    return upload(file,alias,kind,timeout_seconds,enabled,resource_id,revision)
 
 @router.post('')
 def save(spec:ConnectionSpec):

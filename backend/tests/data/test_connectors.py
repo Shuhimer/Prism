@@ -1,3 +1,4 @@
+from ..support.connectors import configure_connectors
 import io
 import json
 import os
@@ -12,7 +13,7 @@ from app.cluster.context import scope
 @pytest.fixture
 def client(tmp_path,monkeypatch):
     monkeypatch.setattr(storage,'DB_PATH',tmp_path/'sources.sqlite3')
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'warehouse':{'kind':'postgres','dsn_env':'PRISM_TEST_SQL_DSN','tables':['public.facts']},'lake':{'kind':'s3','bucket':'safe-data','prefix':'team-a/'}}))
+    configure_connectors(monkeypatch, {'warehouse':{'kind':'postgres','dsn_env':'PRISM_TEST_SQL_DSN','tables':['public.facts']},'lake':{'kind':'s3','bucket':'safe-data','prefix':'team-a/'}})
     with TestClient(app) as value:yield value
 
 def test_catalog_hides_credentials_and_rejects_unlisted_tables(client):
@@ -26,8 +27,6 @@ def test_catalog_hides_credentials_and_rejects_unlisted_tables(client):
     assert client.post('/api/connectors/postgres',json={'connection':'missing','table':'public.facts','name':'x'}).status_code==422
 
 def test_workspace_scope(client,monkeypatch):
-    from app.features.connections import repository as registry
-    monkeypatch.setattr(registry,'runtime_entries',lambda:{})
     monkeypatch.setenv('DATA_VIZ_MODE','cluster')
     with scope('alice','workspace-a'):
         assert connectors.catalog()==[]
@@ -122,14 +121,14 @@ def test_sqlite_and_duckdb_real_snapshot(tmp_path,monkeypatch,client,kind):
     engine.dispose()
     if kind=='sqlite':uri='sqlite:///file:'+str(source)+'?mode=ro&uri=true'
     monkeypatch.setenv('PRISM_TEST_SOURCE_DSN',uri)
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'source':{'kind':kind,'dsn_env':'PRISM_TEST_SOURCE_DSN','tables':['main.facts']}}))
+    configure_connectors(monkeypatch, {'source':{'kind':kind,'dsn_env':'PRISM_TEST_SOURCE_DSN','tables':['main.facts']}})
     result=connectors.import_relational({'connection':'source','table':'main.facts','name':'facts'})
     assert result['rows']==2
     assert client.get(f'/api/datasets/{result["id"]}').json()['rows']==2
 
 
 def test_timeout_validation_and_jdbc_catalog(client,monkeypatch):
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'driver':{'kind':'jdbc','driver_class':'org.example.Driver','jar':'driver.jar','jdbc_url_env':'PRISM_URL','username_env':'PRISM_USER','password_env':'PRISM_PASSWORD','tables':['analytics.events']}}))
+    configure_connectors(monkeypatch, {'driver':{'kind':'jdbc','driver_class':'org.example.Driver','jar':'driver.jar','jdbc_url_env':'PRISM_URL','username_env':'PRISM_USER','password_env':'PRISM_PASSWORD','tables':['analytics.events']}})
     assert [{k:v for k,v in item.items() if k!='capabilities'} for item in client.get('/api/connectors').json()]==[{'name':'driver','kind':'jdbc','tables':['analytics.events']}]
     assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.private','name':'x'}).status_code==403
     assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.events','name':'x','timeout_seconds':0}).status_code==422
@@ -151,7 +150,7 @@ def test_https_object_allowlist_and_timeout(client,monkeypatch):
         return response()
     import requests
     monkeypatch.setattr(requests,'get',get)
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({'web':{'kind':'https','base_url':'https://data.example/exports','prefix':'curated/'}}))
+    configure_connectors(monkeypatch, {'web':{'kind':'https','base_url':'https://data.example/exports','prefix':'curated/'}})
     result=connectors.import_object({'connection':'web','key':'facts.csv','name':'HTTPS facts','timeout_seconds':17})
     assert result['rows']==2
     with pytest.raises(HTTPException):connectors.import_object({'connection':'web','key':'../private.csv','name':'x'})
@@ -160,7 +159,7 @@ def test_https_object_allowlist_and_timeout(client,monkeypatch):
 
 def test_all_connector_kinds_are_catalogued_without_secret_fields(client,monkeypatch):
     kinds=['postgres','mysql','mariadb','oracle','sqlserver','sqlite','duckdb','clickhouse','trino','snowflake','jdbc','s3','gcs','azure','https','sftp']
-    monkeypatch.setenv('PRISM_EXTERNAL_CONNECTORS',json.dumps({kind:{'kind':kind,'dsn_env':'PRISM_SECRET','tables':['public.facts'],'bucket':'private'} for kind in kinds}))
+    configure_connectors(monkeypatch, {kind:{'kind':kind,'dsn_env':'PRISM_SECRET','tables':['public.facts'],'bucket':'private'} for kind in kinds})
     result=client.get('/api/connectors')
     assert result.status_code==200
     assert {item['kind'] for item in result.json()}==set(kinds)

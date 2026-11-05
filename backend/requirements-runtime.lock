@@ -127,3 +127,4 @@ zstandard==0.25.0
 
 playwright==1.62.0
 pyee==13.0.1
+sqlglot==27.29.0

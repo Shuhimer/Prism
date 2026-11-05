@@ -86,7 +86,7 @@ def _dispatch(identifier,kind,function,args,pins):
                         if not managed_sources.finalize(conn,args[0],identifier,result=result): raise HTTPException(409,'오래된 작업 게시를 거부했습니다.')
                         conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'dataset_id':result['id'],'version_id':result['version_id']}),identifier))
                 else:
-                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind in {'prepare_preview','report_delivery','distribution','connection_test'} else {'dataset_id':result['id']}
+                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind in {'prepare_preview','report_delivery','distribution','connection_test','connector_query_preview'} else {'dataset_id':result['id']}
                     payload['measurements']=timing
                     with storage.connect() as conn: conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps(payload,allow_nan=False),identifier))
             except BaseException as exc:
