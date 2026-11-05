@@ -87,7 +87,9 @@ def test_routing_and_vision(monkeypatch):
 def test_insights_exclude_personal():
     make()
     assert ai.resolve_model(task='insight') is not None
-    assert ai.resolve_model(task='insight', allow_personal=False) is None
+    with pytest.raises(HTTPException) as error:
+        ai.resolve_model(task='insight', allow_personal=False)
+    assert error.value.status_code == 422
     shared = make(scope='workspace')
     assert ai.resolve_model(task='insight', allow_personal=False)['id'] == shared['id']
 
@@ -300,3 +302,38 @@ def test_reasoning_effort_rejects_unknown_and_legacy_omits_parameter(monkeypatch
     token=agent._ACTIVE_MODEL.set(ai.resolve_model(saved['id']))
     try: agent.provider([],[],time.monotonic()+60)
     finally: agent._ACTIVE_MODEL.reset(token)
+
+
+def test_explicit_model_is_not_replaced_by_environment_or_priority(monkeypatch):
+    from app import agent
+    monkeypatch.setenv('PRISM_AI_MODEL', 'gpt-4o')
+    selected = ai.create_model(ai.ModelSettings(name='GLM', model='glm-5.3', base_url='https://models.example/v1'))
+    make(priority=100, tags=['analysis'])
+    config = agent.require_enabled(model_id=selected['id'], message='analyze data')
+    assert config['model'] == 'glm-5.3'
+    captured = []
+    def post(config, payload, **kwargs):
+        captured.append(payload)
+        return {'model':'gateway-alias','choices':[{'message':{'content':'ok'}}]}
+    monkeypatch.setattr(ai, 'provider_post', post)
+    token = agent._ACTIVE_MODEL.set(config)
+    try:
+        result = agent.provider([{'role':'user','content':'hello'}], [], time.monotonic()+60)
+    finally:
+        agent._ACTIVE_MODEL.reset(token)
+    assert captured[0]['model'] == 'glm-5.3'
+    assert result['_provider_model'] == 'gateway-alias'
+    with pytest.raises(HTTPException) as error:
+        agent.require_enabled(model_id='deleted-model')
+    assert error.value.status_code == 404
+
+
+def test_queued_chat_and_prompts_pin_selected_model(monkeypatch):
+    from app import agent
+    selected = make()
+    monkeypatch.setattr(agent, 'enqueue', lambda kind, payload: payload)
+    context = agent.ScreenContext(page='builder')
+    chat = agent.post_chat(agent.ChatRequest(message='Create a chart',context=context))
+    prompts = agent.post_prompts(agent.PromptRequest(context=context))
+    assert chat['spec']['model_id'] == selected['id']
+    assert prompts['spec']['model_id'] == selected['id']

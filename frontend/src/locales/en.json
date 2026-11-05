@@ -2536,5 +2536,7 @@
   "AI 서버에서 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.": "The AI server returned an error. Try again later.",
   "AI 서버 연결이 중단되었습니다. 연결 상태를 확인하고 다시 시도해 주세요.": "The AI connection was interrupted. Check connectivity and try again.",
   "AI 응답의 JSON 또는 스트림 형식이 올바르지 않거나 응답이 끝나기 전에 연결이 종료되었습니다. 다시 시도해 주세요.": "The AI response was not valid JSON/SSE or the connection ended before completion. Try again.",
-  "AI 서버 연결 정책 또는 요청 설정을 확인해 주세요.": "Check the AI server connection policy and request settings."
+  "AI 서버 연결 정책 또는 요청 설정을 확인해 주세요.": "Check the AI server connection policy and request settings.",
+  "Previously selected model is unavailable; choose a model.": "Previously selected model is unavailable; choose a model.",
+  "Provider-reported model": "Provider-reported model"
 }

@@ -282,7 +282,7 @@ def test_shared_insight_resolves_model_in_owner_scope(monkeypatch):
     monkeypatch.setattr(shared_boards, 'cluster_only', lambda: None)
     monkeypatch.setattr(shared_boards.db, 'connection', connection)
     monkeypatch.setattr(shared_boards, 'access', lambda *args, **kwargs: board)
-    monkeypatch.setattr(agent, 'require_enabled', lambda **kwargs: seen.append((identity().workspace, identity().subject, kwargs)))
+    monkeypatch.setattr(agent, 'require_enabled', lambda **kwargs: seen.append((identity().workspace, identity().subject, kwargs)) or {'id':'shared-model'})
     monkeypatch.setattr(shared_boards.repository, 'submit', lambda *args, **kwargs: dict(id='job', kind='agent_insight', status='queued', created_at='', updated_at='', error=None, result=None))
     with scope('guest', 'recipient-space'):
         response = shared_boards.agent_insight('grant', 'ai', shared_boards.InsightBody())

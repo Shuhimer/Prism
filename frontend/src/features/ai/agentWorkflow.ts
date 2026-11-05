@@ -6,10 +6,12 @@ export async function runAgentWorkflow(initial:Request,deps:Dependencies):Promis
   const jobs=new Map<string,NonNullable<AgentReply['analysis_jobs']>[number]>();
   const tools:AgentReply['tools']=[];
   const progress:NonNullable<AgentReply['progress']>=[];
+  let modelId=initial.model_id;
   let known=[...(initial.context.analysis_job_ids||[])];
   for(let round=0;round<=3;round++){
     deps.ensureCurrent();
-    const reply=await deps.request({...initial,history:progress.length?[...initial.history.slice(-11),{role:'assistant',content:('Public execution context (plans are intentions, receipts are tool observations): '+JSON.stringify(progress.slice(-24))).slice(0,8000)}]:initial.history,context:{...initial.context,analysis_job_ids:known.slice(-12)},continue_analysis:initial.apply_changes,continuation_round:round},events=>deps.liveProgress?.([...progress,...events]));
+    const reply=await deps.request({...initial,model_id:modelId,history:progress.length?[...initial.history.slice(-11),{role:'assistant',content:('Public execution context (plans are intentions, receipts are tool observations): '+JSON.stringify(progress.slice(-24))).slice(0,8000)}]:initial.history,context:{...initial.context,analysis_job_ids:known.slice(-12)},continue_analysis:initial.apply_changes,continuation_round:round},events=>deps.liveProgress?.([...progress,...events]));
+    if(!modelId&&reply.model_id)modelId=reply.model_id;
     for(const job of reply.analysis_jobs||[])jobs.set(job.id,job);
     tools.push(...reply.tools);
     progress.push(...reply.progress||[]);

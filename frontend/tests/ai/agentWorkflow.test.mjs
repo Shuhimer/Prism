@@ -32,3 +32,15 @@ test('retains public plans and verified evidence across analysis continuation an
  assert.match(seen[1].history.at(-1).content,/Inspect/);
  assert.equal(seen[1].message,initial.message);
 });
+
+test('pins automatic selection across continuations and preserves explicit selection',async()=>{
+ for(const selected of [undefined,'explicit-glm']){
+  const requests=[];
+  await runAgentWorkflow({...initial,model_id:selected},{ensureCurrent(){},progress(){},wait:async()=>{},request:async body=>{
+   requests.push(body);
+   return requests.length===1?{...reply,model_id:'auto-deepseek',analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:1}}:reply;
+  }});
+  assert.equal(requests[0].model_id,selected);
+  assert.equal(requests[1].model_id,selected||'auto-deepseek');
+ }
+});

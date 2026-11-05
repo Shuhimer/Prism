@@ -29,7 +29,7 @@ def read_completion(response, idle_seconds, limit=512_000):
     events=None
     expires=time.monotonic()+idle_seconds
     pending=bytearray();body=bytearray();data_lines=[]
-    message={'role':'assistant','content':''};calls={};usage={};finish=None;done=False
+    message={'role':'assistant','content':''};calls={};usage={};finish=None;done=False;provider_model=None
     wire_size=0;text_size=0
     def chunks():
         if raw is None:
@@ -45,11 +45,12 @@ def read_completion(response, idle_seconds, limit=512_000):
             yield chunk
             if raw.length_remaining==0 or raw.closed:return
     def consume(data):
-        nonlocal done,finish,usage,expires,text_size
+        nonlocal done,finish,usage,expires,text_size,provider_model
         if data.strip()==b'[DONE]':done=True;return
         if not data.strip():return
         event=json.loads(data)
         if not isinstance(event,dict) or event.get('error'):raise ValueError('Provider stream error')
+        if isinstance(event.get('model'),str):provider_model=event['model'][:200]
         if event.get('usage'):usage=event['usage']
         for choice in event.get('choices') or []:
             if choice.get('index',0)!=0:continue
@@ -107,4 +108,4 @@ def read_completion(response, idle_seconds, limit=512_000):
     if data_lines:consume(b'\n'.join(data_lines))
     if not done and not finish:raise ValueError('Incomplete provider stream')
     if calls:message['tool_calls']=[calls[i] for i in sorted(calls)]
-    return {'choices':[{'message':message,'finish_reason':finish}],'usage':usage}
+    return {'choices':[{'message':message,'finish_reason':finish}],'usage':usage,'model':provider_model}

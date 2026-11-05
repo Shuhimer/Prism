@@ -120,6 +120,7 @@ class MetadataRequest(Strict):
 
 
 class InsightRequest(Strict):
+    model_id: str | None = Field(default=None, min_length=1, max_length=200)
     columns: list[str] = Field(min_length=1, max_length=32)
     prompt: str = Field(default='Explain the selected statistics and current filters.', min_length=1, max_length=4000)
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
@@ -473,6 +474,7 @@ def provider(messages, tools, deadline):
         usage = value.get('usage') or {}
         if not isinstance(usage,dict):raise ValueError('Invalid usage metadata')
         message['_usage'] = {k:v for k,v in usage.items() if k in {'prompt_tokens','completion_tokens','total_tokens'} and isinstance(v,int) and v>=0}
+        message['_provider_model']=safe_text(value['model'])[:200] if isinstance(value.get('model'),str) else None
         message['_admission'] = admission
         message['_finish_reason'] = value['choices'][0].get('finish_reason')
         return message
@@ -523,16 +525,17 @@ def _chat(request, config):
                for name, (model, description) in selected_tools.items()]
     from .features.agent_progress import Progress, receipt
     progress = Progress()
-    proposals = []; trace = []; calls = 0; analysis_jobs = []; action_retry = False
+    proposals = []; trace = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None
     def reply(message, reason=None):
         return {'message': safe_text(message), 'proposals': proposals, 'analysis_jobs': analysis_jobs,
                 'progress': progress.events, 'tools': trace, 'model': config['model'], 'model_id': config.get('id'),
-                'model_rationale': config.get('rationale', ''),
+                'model_rationale': config.get('rationale', ''),'provider_model':provider_model,
                 'application_reason': reason or (('tool_validation_failed' if any(t['summary'].startswith('Rejected') for t in trace) else 'no_action_tool') if action_retry and not any(p.get('execution')=='apply' for p in proposals) and not analysis_jobs else None)}
 
     for _ in range(6):
         progress.add('model', 'Choosing the next action from the current context and tool results.')
         response = provider(messages, schemas, deadline)
+        provider_model=response.get('_provider_model')
         if response.get('_finish_reason') == 'length':
             return reply('Model response reached its output token limit. Increase the model output token limit and retry.', 'output_limit')
         tool_calls = response.get('tool_calls') or []
@@ -649,7 +652,7 @@ def _chat(request, config):
 @storage.pinned_entry
 def insight(identifier, request, *, allow_personal=True):
     request = InsightRequest.model_validate(request)
-    config = require_enabled(task='insight', message=request.prompt, allow_personal=allow_personal)
+    config = require_enabled(model_id=request.model_id,task='insight', message=request.prompt, allow_personal=allow_personal)
     token = _ACTIVE_MODEL.set(config)
     try: return _insight(identifier, request, config)
     finally: _ACTIVE_MODEL.reset(token)
@@ -723,14 +726,16 @@ def status():
 
 @router.post('/api/agent/prompts')
 def post_prompts(body: PromptRequest):
-    require_enabled(model_id=body.model_id)
+    config=require_enabled(model_id=body.model_id,task='general')
+    if config.get('id'):body=body.model_copy(update={'model_id':config['id']})
     if body.context.dataset_id: storage.get(body.context.dataset_id)
     return enqueue('agent_prompts', {'spec':body.model_dump()})
 
 
 @router.post('/api/agent/chat')
 def post_chat(body: ChatRequest):
-    require_enabled(model_id=body.model_id, has_images=bool(body.images), message=body.message)
+    config=require_enabled(model_id=body.model_id, has_images=bool(body.images), message=body.message)
+    if config.get('id'):body=body.model_copy(update={'model_id':config['id']})
     if body.context.dataset_id: storage.get(body.context.dataset_id)
     return enqueue('agent_chat', {'spec': body.model_dump()})
 
@@ -743,7 +748,8 @@ def post_metadata(identifier: str, body: MetadataRequest):
 
 @router.post('/api/datasets/{identifier}/agent-insight')
 def post_insight(identifier: str, body: InsightRequest):
-    require_enabled(task='insight', message=body.prompt)
+    config=require_enabled(model_id=body.model_id,task='insight', message=body.prompt)
+    if config.get('id'):body=body.model_copy(update={'model_id':config['id']})
     validate_columns(identifier, body.columns)
     return enqueue('agent_insight', {'identifier': identifier, 'spec': body.model_dump()})
 

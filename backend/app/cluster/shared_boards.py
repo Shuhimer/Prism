@@ -310,7 +310,8 @@ def agent_insight(grant_id: str, widget_id: str, body: InsightBody):
             raise HTTPException(422, '공유 대시보드에 표시된 열로만 필터를 적용할 수 있습니다.')
         spec = InsightRequest(columns=widget['agentColumns'], prompt=widget.get('agentPrompt', 'Explain the selected statistics and current filters.'), filters=body.filters)
         with scope(board['owner_subject'], board['workspace']):
-            require_enabled(task='insight', allow_personal=False)
+            config=require_enabled(task='insight', allow_personal=False)
+            if config.get('id'):spec=spec.model_copy(update={'model_id':config['id']})
             job = repository.submit('agent_insight', {'identifier': widget['datasetId'], 'spec': spec.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
         conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))

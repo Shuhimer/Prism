@@ -407,6 +407,7 @@ def reprobe_model(identifier: str):
 
 def resolve_model(model_id=None, has_images=False, task='general', message='', allow_personal=True):
     rows = _rows()
+    registry_available=bool(rows)
     if not allow_personal:
         rows = [row for row in rows if row['scope'] == 'workspace']
     if model_id:
@@ -414,6 +415,7 @@ def resolve_model(model_id=None, has_images=False, task='general', message='', a
         if not rows:
             raise HTTPException(404, 'AI 모델 설정을 찾을 수 없습니다.')
     elif not rows:
+        if registry_available:raise HTTPException(422,'공유 AI 설명에 사용할 공용 모델이 없습니다. 관리자가 워크스페이스 모델을 등록해야 합니다.')
         return None
     candidates = []
     tag = 'analysis' if task in ('analysis', 'insight') or any(word in message.lower() for word in ('analy', '통계', '분석', 'trend', 'correlation')) else 'fast' if task == 'metadata' or any(word in message.lower() for word in ('quick', 'fast', '간단', '빠르')) else 'general'
