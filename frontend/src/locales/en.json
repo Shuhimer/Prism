@@ -2486,5 +2486,10 @@
   "Advanced file import": "Advanced file import",
   "Test your query to preview results": "Test your query to preview results",
   "No timed schedule · updates when the file is replaced": "No timed schedule · updates when the file is replaced",
-  "No timed schedule": "No timed schedule"
+  "No timed schedule": "No timed schedule",
+  "Kruskal–Wallis excludes groups with fewer than 5 valid values in the first numeric feature. At least two groups must remain. Excluded groups are shown before execution and in the result.": "Kruskal–Wallis excludes groups with fewer than 5 valid values in the first numeric feature. At least two groups must remain. Excluded groups are shown before execution and in the result.",
+  "Excluded groups": "Excluded groups",
+  "Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.": "Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.",
+  "Included groups have no variation; the rank test cannot be computed.": "Included groups have no variation; the rank test cannot be computed.",
+  "Kruskal–Wallis supports at most 20 input groups.": "Kruskal–Wallis supports at most 20 input groups."
 }

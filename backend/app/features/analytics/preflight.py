@@ -28,7 +28,7 @@ MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 @storage.pinned_entry
 def check(identifier,request):
     profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
-    features=list(dict.fromkeys(request.features));method=request.method;errors=[]
+    features=list(dict.fromkeys(request.features));method=request.method;errors=[];warnings=[]
     def require(ok,message):
         if not ok:errors.append(message)
     require(bool(features),'Select at least one numeric feature.')
@@ -61,6 +61,7 @@ def check(identifier,request):
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
     require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed),'This method requires an explicit sample above 100,000 source rows.')
     if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None}
+    if method=='kruskal':features=features[:1]  # The runtime tests only the first measured feature.
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
     source=f'({e.source(identifier)}) AS input';where=(' OR ' if method=='descriptive' else ' AND ').join(conditions)
@@ -87,10 +88,25 @@ def check(identifier,request):
         if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
         if method in GROUPED|CLASSIFIERS:
             key=request.group if method in GROUPED else request.target
-            groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
-            require(len(groups)==2 if method in {'ttest','mannwhitney'} else 2<=len(groups)<=20,'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
-            minimum_group=5 if method=='kruskal' else 4 if method in CLASSIFIERS else 3 if method=='levene' else 2
-            require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
+            if method=='kruskal':
+                grouped=f'SELECT {e.ident(key)} AS label,count({e.finite(features[0])}) AS n FROM {source} WHERE {e.ident(key)} IS NOT NULL GROUP BY {e.ident(key)}'
+                all_groups=scan(connection,grouped+' LIMIT 21')
+                require(len(all_groups)<=20,'Kruskal–Wallis supports at most 20 input groups.')
+                groups=[g for g in all_groups if g['n']>=5]
+                excluded=[g for g in all_groups if g['n']<5]
+                require(len(groups)>=2,'Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.')
+                n=sum(g['n'] for g in groups)
+                if excluded:
+                    warnings.append('Groups excluded (fewer than 5 valid rows): '+', '.join(f"{g['label']} ({g['n']})" for g in excluded)+'. Results apply only to included groups.')
+                if groups:
+                    retained=f'{e.ident(key)} IN (SELECT {e.ident(key)} FROM {source} GROUP BY {e.ident(key)} HAVING count({e.finite(features[0])})>=5)'
+                    variation=scan(connection,f'SELECT min({e.finite(features[0])}) AS lo,max({e.finite(features[0])}) AS hi FROM {source} WHERE {retained}')[0]
+                    require(variation['lo']!=variation['hi'],'Included groups have no variation; the rank test cannot be computed.')
+            else:
+                groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
+                require(len(groups)==2 if method in {'ttest','mannwhitney'} else 2<=len(groups)<=20,'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
+                minimum_group=4 if method in CLASSIFIERS else 3 if method=='levene' else 2
+                require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
             if method in CLASSIFIERS:
                 import math
                 held_out=math.ceil(effective*request.hyperparameters.test_size)
@@ -142,4 +158,4 @@ def check(identifier,request):
             duration=e.ident(request.target);event=e.ident(request.event_column)
             invalid=scan(connection,f'SELECT count(*) FILTER(WHERE {duration}<=0 OR {event} NOT IN (0,1)) AS invalid,sum({event}) AS events FROM {source} WHERE {where}')[0]
             require(invalid['invalid']==0 and (invalid['events'] or 0)>=2,'Survival requires positive durations, binary events and at least two observed events.')
-    return {'valid':not errors,'errors':errors,'valid_rows':n,'warnings':['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.']}
+    return {'valid':not errors,'errors':errors,'valid_rows':n,'warnings':warnings+['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.']}

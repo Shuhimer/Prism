@@ -37,17 +37,28 @@ def run(frame, request, features, result):
             result['notes'].append('귀무가설: 정규분포에서 추출되었습니다. 큰 p-value는 정규성의 증명이 아닙니다. Q-Q 그림과 함께 판단하세요.')
     elif method in {'mannwhitney','kruskal'}:
         if request.group not in frame or pd.api.types.is_numeric_dtype(frame[request.group]): raise HTTPException(422,'범주형 집단 열을 선택해 주세요.')
-        groups=[]; labels=[]
-        for label, part in frame.loc[frame[request.group].notna()].groupby(request.group,sort=False):
+        groups=[]; labels=[]; excluded=[]
+        parts=frame.loc[frame[request.group].notna()].groupby(request.group,sort=False,observed=True)
+        if method=="kruskal" and parts.ngroups>20: raise HTTPException(422,"Kruskal–Wallis supports at most 20 input groups.")
+        for label, part in parts:
             group=part[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy()
+            if method=='kruskal' and len(group)<5:
+                excluded.append({'group':str(label),'valid_rows':len(group),'reason':'Fewer than 5 valid rows'})
+                continue
             if len(group)<(5 if method=='kruskal' else 2): raise HTTPException(422,'각 집단에는 Kruskal–Wallis 5개, Mann–Whitney 2개 이상의 유효값이 필요합니다.')
             labels.append(str(label));groups.append(group)
+        if method=='kruskal' and len(groups)<2: raise HTTPException(422,'Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.')
         if not 2<=len(groups)<=20 or (method=='mannwhitney' and len(groups)!=2): raise HTTPException(422,'Mann–Whitney는 정확히 2집단, Kruskal–Wallis는 2~20집단이 필요합니다.')
         if np.ptp(np.concatenate(groups))==0: raise HTTPException(422,'모든 관측값이 같아 순위 검정을 계산할 수 없습니다.')
         test=stats.mannwhitneyu(*groups,alternative='two-sided',method='asymptotic') if method=='mannwhitney' else stats.kruskal(*groups)
         result['metrics']=[{'label':'검정 통계량','value':test.statistic},{'label':'p-value','value':test.pvalue}]
         if method=='mannwhitney': result['metrics'].append({'label':'P(A>B)+0.5P(A=B)','value':test.statistic/(len(groups[0])*len(groups[1]))})
         result['tables']=[table('집단별 순위 검정 요약',pd.DataFrame([{'group':label,'count':len(g),'median':np.median(g)} for label,g in zip(labels,groups)]))]
+        if method=='kruskal':
+            result['group_selection']={'minimum_valid_rows':5,'included_groups':labels,'excluded_groups':excluded}
+            if excluded:
+                result['tables'].append(table('Excluded groups',pd.DataFrame(excluded)))
+                result['notes'].append('Groups with fewer than 5 finite observations were excluded: '+', '.join(f"{g['group']} ({g['valid_rows']})" for g in excluded)+'. Results apply only to the included groups, not all original groups.')
         result['used_rows']=sum(map(len,groups));result['dropped_rows']=len(frame)-result['used_rows']
         result['notes'].append('분포·순위를 비교하며 분포 모양 가정 없이 단순한 중앙값 차이 검정으로 해석할 수 없습니다. 동률 보정 사용; Mann–Whitney는 연속성 보정 점근 양측 검정입니다. Kruskal 유의 결과만으로 차이가 있는 집단 쌍을 특정할 수 없습니다.')
     else:

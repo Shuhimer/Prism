@@ -2601,5 +2601,10 @@
   "Advanced file import": "고급 파일 가져오기",
   "Test your query to preview results": "SQL 테스트로 결과를 확인하세요",
   "No timed schedule · updates when the file is replaced": "정기 예약 없음 · 파일 교체 시 자동 반영",
-  "No timed schedule": "정기 예약 없음"
+  "No timed schedule": "정기 예약 없음",
+  "Kruskal–Wallis excludes groups with fewer than 5 valid values in the first numeric feature. At least two groups must remain. Excluded groups are shown before execution and in the result.": "첫 수치형 변수의 유효값이 5개 미만인 집단은 제외합니다. 2개 이상의 집단이 남아야 하며, 제외 집단은 실행 전과 결과에 표시됩니다.",
+  "Excluded groups": "제외된 집단",
+  "Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.": "제외 후 유효값이 5개 이상인 집단이 최소 2개 필요합니다.",
+  "Included groups have no variation; the rank test cannot be computed.": "포함된 집단의 모든 값이 같아 순위 검정을 계산할 수 없습니다.",
+  "Kruskal–Wallis supports at most 20 input groups.": "Kruskal–Wallis는 입력 집단을 최대 20개까지 지원합니다."
 }
