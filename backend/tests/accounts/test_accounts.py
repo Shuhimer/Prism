@@ -70,7 +70,7 @@ def test_admin_configuration_excludes_connection_secrets(catalog,monkeypatch):
 def test_navigation_preferences_are_exclusive_persistent_and_validated(catalog):
     with TestClient(app) as client:
         original=client.get('/api/me').json()
-        assert original['preferences']['navigation_position']=='left'
+        assert original['preferences']['navigation_position']=='top'
         assert original['preferences']['show_library'] is True
         for position,visible in [('top',False),('left',False),('top',True)]:
             current=client.get('/api/me').json()

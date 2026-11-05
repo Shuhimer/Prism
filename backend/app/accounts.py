@@ -50,7 +50,7 @@ class Preferences(BaseModel):
     theme:Literal['system','light','dark']='system'
     timezone:str=Field(default='default',max_length=100)
     default_page:Literal['management','data','modeler','relationships','builder','dashboard','statistics','mining']='builder'
-    navigation_position:Literal['left','top']='left'
+    navigation_position:Literal['left','top']='top'
     show_library:bool=True
     auto_recommend:bool=False
     @field_validator('timezone')

@@ -265,7 +265,7 @@ function App() {
         {page === 'dashboard' && <><span className="menu-label">{t("현재 대시보드")}</span><button disabled={!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPNG}>{t("대시보드 PNG")}</button><button onClick={() => { downloadJSON({ version: 1, ...board }, `${board.name}.json`); setShowExport(false); }}>{t("대시보드 설정 JSON")}</button><button disabled={!board.widgets.some(item => item.placed !== false)} onClick={() => { setShowExport(false); window.print(); }}>{t("인쇄 / PDF 저장")}</button></>}
         {['statistics', 'mining'].includes(page) && <><span className="menu-label">{t("분석 결과")}</span><button disabled={!result} onClick={() => { downloadJSON(result, 'analysis-result.json'); setShowExport(false); }}>{t("전체 결과 JSON")}</button></>}
       </div></>}</div>;
-  const navigationPosition=profile?.preferences.navigation_position||'left';
+  const navigationPosition=profile?.preferences.navigation_position||'top';
   const showLibrary=profile?.preferences.show_library!==false;
   const previousLibrary=useRef(showLibrary);
   useEffect(()=>{if(previousLibrary.current===showLibrary)return;previousLibrary.current=showLibrary;const frame=requestAnimationFrame(()=>document.querySelector<HTMLElement>(showLibrary?'.sidebar-library input[type=search]':'.library-edge-handle')?.focus());return()=>cancelAnimationFrame(frame);},[showLibrary]);
