@@ -42,6 +42,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
     result = _run(identifier, request, filters)
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
+    from .features.analytics.scope import policy
+    result['execution_scope']={**policy(request),'mode':request.execution_mode,'population_rows':result.get('population_rows',result['source_rows']),'requested_sample_rows':request.sample_size if request.execution_mode=='sample' else None,'sampled_rows':result.get('sample_rows'),'used_rows':result['used_rows'],'excluded_rows':result['dropped_rows'],'sampling_method':'reservoir without replacement, seed 42' if request.execution_mode=='sample' else None}
     result['provenance'] = {
         'schema_version': 1,
         'definition_sha256': hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest(),
@@ -155,6 +157,8 @@ def _run(identifier, request: AnalysisConfig, filters=None):
         if request.method=='regression': return regression(connection,source,profile,request)
         if profile['rows']>100000:
             if request.method in {'kmeans','pca'}: return incremental(connection,source,profile,request)
+            from .features.analytics.scope import policy
+            if not policy(request)['sampling']:raise HTTPException(422,'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
             raise HTTPException(422,'이 알고리즘의 전체 데이터 학습은 100,000행 이하에서 지원합니다. 명시적인 표본 모드를 선택해 주세요. 대규모 K-Means/PCA는 배치 스트리밍을 지원합니다.')
         # Only bounded training data is converted to a dataframe.
         frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) LIMIT 100001').fetchdf()

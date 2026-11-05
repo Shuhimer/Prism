@@ -61,7 +61,7 @@ export const methods = [
 
   { method: 'ecdf', get label(){return t("누적분포 (ECDF)");}, get desc(){return t("구간 설정 없이 관측값의 누적 비율 비교");}, icon: ChartSpline, mining: false },
   { method: 'qq', get label(){return t("정규 Q-Q 그림");}, get desc(){return t("이론 정규 분위수와 관측 분위수 비교");}, icon: ScatterChart, mining: false },
-  { method: 'normality', get label(){return t("정규성 검정");}, get desc(){return t("Shapiro–Wilk · 3~5,000개 유효 관측");}, icon: TestTubeDiagonal, mining: false },
+  { method: 'normality', get label(){return t("정규성 검정");}, get desc(){return t("Shapiro–Wilk · 3–10,000 valid observations");}, icon: TestTubeDiagonal, mining: false },
   { method: 'mannwhitney', label: 'Mann–Whitney U', get desc(){return t("두 독립 집단의 순위 기반 분포 비교");}, icon: TestTubeDiagonal, mining: false },
   { method: 'kruskal', label: 'Kruskal–Wallis', get desc(){return t("여러 독립 집단의 순위 기반 비교");}, icon: Split, mining: false },
   { method: 'lof', label: 'Local Outlier Factor', get desc(){return t("주변 관측의 밀도와 비교한 국소 이상치");}, icon: ScanSearch, mining: true },

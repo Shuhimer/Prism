@@ -2625,5 +2625,22 @@
   "Drag or click to add": "끌어 놓거나 클릭해서 추가",
   "No matching nodes": "일치하는 노드가 없습니다.",
   "Build your first transformation": "첫 전처리를 연결해 보세요",
-  "Drag a node from the library to get started.": "왼쪽 목록에서 필요한 기능을 캔버스로 끌어 놓으세요."
+  "Drag a node from the library to get started.": "왼쪽 목록에서 필요한 기능을 캔버스로 끌어 놓으세요.",
+  "Explicit sample analysis": "명시적 표본 분석",
+  "Sample rows (maximum {0})": "표본 행 수 (최대 {0})",
+  "Dataset: {0} rows.": "데이터셋: {0}행.",
+  "Whole-data execution uses server aggregation or batch processing.": "전체 데이터는 서버 집계 또는 배치 처리합니다.",
+  "Whole-data loading: up to {0} source rows; analysis: up to {1} valid rows.": "전체 조회 한도: 원본 {0}행 · 분석 한도: 유효 관측 {1}행.",
+  "Random sample: up to {0} of {1} rows, without replacement (seed 42). Missing/nonfinite values are excluded after sampling; results describe the sample.": "전체 {1}행에서 최대 {0}행을 비복원 무작위 추출합니다(seed 42). 추출 후 결측·무한대를 제외하며 결과는 표본에 대한 분석입니다.",
+  "For larger datasets, select explicit sampling (up to {0} rows). Sampling is never enabled silently.": "더 큰 데이터는 명시적 표본 분석을 선택하세요(최대 {0}행). 자동으로 표본 분석으로 바꾸지 않습니다.",
+  "Random sampling is disabled for ordered and survival analyses. Prepare a smaller contiguous time window or a scientifically defined cohort; arbitrary downsampling may bias results.": "시간 순서·생존분석은 무작위 표본을 지원하지 않습니다. 더 짧은 연속 시간 구간이나 분석 목적에 맞는 코호트를 준비하세요. 임의로 행을 줄이면 결과가 편향될 수 있습니다.",
+  "Automatic parameter search: at most {0} observations.": "하이퍼파라미터 자동 탐색: 최대 {0}개 관측값.",
+  "Normality: the first numeric feature, 3–10,000 valid values. Shapiro–Wilk p-values above 5,000 may be inaccurate; use Q–Q plots as well. To stay within the p-value accuracy guidance, sample at most 5,000 rows.": "정규성 검정: 첫 수치형 변수의 유효값 3~10,000개. Shapiro–Wilk는 5,000개 초과 시 p-value 정확도가 낮아질 수 있으므로 Q–Q 그림도 함께 확인하세요. p-value 정확도 제한을 피하려면 표본을 5,000행 이하로 지정하세요.",
+  "ECDF plots at most 5,000 distinct values. A sample of up to 5,000 rows avoids exceeding this plotting limit.": "ECDF는 최대 5,000개 고유값을 그립니다. 표본을 5,000행 이하로 선택하면 그림 한도를 넘지 않습니다.",
+  "Shapiro–Wilk p-values above 5,000 valid observations may be inaccurate. Interpret with Q–Q plots; large samples can detect practically small departures.": "Shapiro–Wilk는 유효 관측 5,000개 초과 시 p-value 정확도가 낮아질 수 있습니다. Q–Q 그림과 함께 판단하세요. 대규모 표본은 실질적으로 작은 차이도 유의하게 검출할 수 있습니다.",
+  "Shapiro–Wilk · 3–10,000 valid observations": "Shapiro–Wilk · 유효 관측 3~10,000개",
+  "Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.": "전체 조회는 원본 100,000행까지입니다. 더 짧은 연속 시간 구간이나 분석 목적에 맞는 코호트를 준비하세요. 무작위 표본은 지원하지 않습니다.",
+  "DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.": "DBSCAN 모델 보관은 원본 10,000행 이하의 전체 분석만 지원합니다. 표본 분석을 하려면 모델 보관을 해제하세요.",
+  "Normality testing supports at most 10,000 valid observations. Select an explicit sample of up to 10,000 rows.": "정규성 검정은 최대 10,000개 유효 관측값을 지원합니다. 10,000행 이하의 명시적 표본을 선택하세요.",
+  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 10,000 valid rows (Shapiro–Wilk p-values above 5,000 may be inaccurate) and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "전체 조회는 100,000행까지이며 더 큰 데이터는 명시적 표본을 사용합니다. 정규성 검정과 LOF는 유효 관측 10,000행까지입니다. Shapiro–Wilk는 5,000개 초과 시 p-value 정확도가 낮아질 수 있습니다. LOF 이웃 수는 설정 가능하며 유효 행 수로 제한됩니다. 단변량 진단은 첫 수치형 변수를 사용합니다. p-value만으로 실질적 중요성을 판단하지 마세요."
 }

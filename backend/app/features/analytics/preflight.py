@@ -3,6 +3,7 @@ from collections import OrderedDict
 from threading import RLock
 import time
 from ... import storage, engine as e
+from .scope import policy, NORMALITY_WARNING
 
 # Immutable source paths/version IDs are part of SQL; short TTL also bounds externally changed files.
 _cache=OrderedDict()
@@ -28,7 +29,7 @@ MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 @storage.pinned_entry
 def check(identifier,request):
     profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
-    features=list(dict.fromkeys(request.features));method=request.method;errors=[];warnings=[]
+    features=list(dict.fromkeys(request.features));method=request.method;errors=[];warnings=[];scope=policy(request)
     def require(ok,message):
         if not ok:errors.append(message)
     require(bool(features),'Select at least one numeric feature.')
@@ -59,9 +60,10 @@ def check(identifier,request):
     require(not request.tuning.enabled or method in REGRESSIONS|CLASSIFIERS|{'autoregression'},'Automatic parameter search is unavailable for this method.')
     if method=='regression_compare':require(request.observation_unit=='independent','Regression comparison requires independent observations.')
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
-    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed),'This method requires an explicit sample above 100,000 source rows.')
-    if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None}
-    if method=='kruskal':features=features[:1]  # The runtime tests only the first measured feature.
+    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
+    require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
+    if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None,'scope':scope}
+    if method in {'kruskal','normality','ecdf','qq','onesample_t'}:features=features[:1]  # The runtime tests only the first measured feature.
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
     source=f'({e.source(identifier)}) AS input';where=(' OR ' if method=='descriptive' else ' AND ').join(conditions)
@@ -81,9 +83,10 @@ def check(identifier,request):
         if method in {'descriptive','association_rules'}:minimum=1
         require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
         if method not in {'descriptive','association_rules','kaplan_meier'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
-        cap=5000 if method=='normality' else 10000 if method in {'dbscan','lof','svr','quantile_regression'} else 20000 if method=='cox_ph' else 100000
+        cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
+        if method=='normality' and effective>5000:warnings.append(NORMALITY_WARNING)
         if method in {'onesample_t','ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
         if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
         if method in GROUPED|CLASSIFIERS:
@@ -158,4 +161,4 @@ def check(identifier,request):
             duration=e.ident(request.target);event=e.ident(request.event_column)
             invalid=scan(connection,f'SELECT count(*) FILTER(WHERE {duration}<=0 OR {event} NOT IN (0,1)) AS invalid,sum({event}) AS events FROM {source} WHERE {where}')[0]
             require(invalid['invalid']==0 and (invalid['events'] or 0)>=2,'Survival requires positive durations, binary events and at least two observed events.')
-    return {'valid':not errors,'errors':errors,'valid_rows':n,'warnings':warnings+['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.']}
+    return {'valid':not errors,'errors':errors,'valid_rows':n,'scope':scope,'warnings':warnings+['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.']}

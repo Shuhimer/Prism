@@ -33,7 +33,7 @@ def test_lof_detects_isolated_point():
     assert result['tables'][0]['rows'][-1]['label']==-1
     assert result['used_rows']==101
 
-@pytest.mark.parametrize('method,size',[('normality',5001),('ecdf',5001),('lof',10001)])
+@pytest.mark.parametrize('method,size',[('normality',10001),('ecdf',5001),('lof',10001)])
 def test_bounds_are_explicit(method,size):
     with pytest.raises(HTTPException):run(pd.DataFrame({'x':np.arange(size),'y':np.arange(size)}),AnalysisConfig(method=method,features=['x','y']))
 

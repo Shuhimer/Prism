@@ -1,4 +1,5 @@
 """Bounded distribution diagnostics, rank tests and local density outliers."""
+import warnings
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -31,8 +32,13 @@ def run(frame, request, features, result):
             result['plot'] = {'kind':'scatter','x_label':'표준 정규 이론 분위수','y_label':features[0],'data':[{'x':float(theoretical[i]),'y':float(observed[i]),'group':'정규 Q-Q','size':1} for i in indexes]}
             result['notes'].append('X=표준 정규 이론 분위수, Y=관측 분위수. 직선에서 벗어나는 모양으로 꼬리·비대칭을 검토합니다. 그림은 최대 5,000점이며 검정이 아닙니다.')
         else:
-            if len(valid)>5000: raise HTTPException(422, 'Shapiro–Wilk p-value 정확도를 위해 유효 관측값 5,000개 이하로 명시적 표본을 선택해 주세요.')
-            test=stats.shapiro(valid)
+            if len(valid)>10000: raise HTTPException(422, 'Normality testing supports at most 10,000 valid observations. Select an explicit sample of up to 10,000 rows.')
+            if len(valid)>5000:
+                from .features.analytics.scope import NORMALITY_WARNING
+                result['notes'].append(NORMALITY_WARNING)
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore',message='scipy.stats.shapiro: For N > 5000.*',category=UserWarning)
+                test=stats.shapiro(valid)
             result['metrics']=[{'label':'Shapiro–Wilk W','value':test.statistic},{'label':'p-value','value':test.pvalue}]
             result['notes'].append('귀무가설: 정규분포에서 추출되었습니다. 큰 p-value는 정규성의 증명이 아닙니다. Q-Q 그림과 함께 판단하세요.')
     elif method in {'mannwhitney','kruskal'}:

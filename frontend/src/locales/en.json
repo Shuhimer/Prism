@@ -2510,5 +2510,22 @@
   "Drag or click to add": "Drag or click to add",
   "No matching nodes": "No matching nodes",
   "Build your first transformation": "Build your first transformation",
-  "Drag a node from the library to get started.": "Drag a node from the library to get started."
+  "Drag a node from the library to get started.": "Drag a node from the library to get started.",
+  "Explicit sample analysis": "Explicit sample analysis",
+  "Sample rows (maximum {0})": "Sample rows (maximum {0})",
+  "Dataset: {0} rows.": "Dataset: {0} rows.",
+  "Whole-data execution uses server aggregation or batch processing.": "Whole-data execution uses server aggregation or batch processing.",
+  "Whole-data loading: up to {0} source rows; analysis: up to {1} valid rows.": "Whole-data loading: up to {0} source rows; analysis: up to {1} valid rows.",
+  "Random sample: up to {0} of {1} rows, without replacement (seed 42). Missing/nonfinite values are excluded after sampling; results describe the sample.": "Random sample: up to {0} of {1} rows, without replacement (seed 42). Missing/nonfinite values are excluded after sampling; results describe the sample.",
+  "For larger datasets, select explicit sampling (up to {0} rows). Sampling is never enabled silently.": "For larger datasets, select explicit sampling (up to {0} rows). Sampling is never enabled silently.",
+  "Random sampling is disabled for ordered and survival analyses. Prepare a smaller contiguous time window or a scientifically defined cohort; arbitrary downsampling may bias results.": "Random sampling is disabled for ordered and survival analyses. Prepare a smaller contiguous time window or a scientifically defined cohort; arbitrary downsampling may bias results.",
+  "Automatic parameter search: at most {0} observations.": "Automatic parameter search: at most {0} observations.",
+  "Normality: the first numeric feature, 3–10,000 valid values. Shapiro–Wilk p-values above 5,000 may be inaccurate; use Q–Q plots as well. To stay within the p-value accuracy guidance, sample at most 5,000 rows.": "Normality: the first numeric feature, 3–10,000 valid values. Shapiro–Wilk p-values above 5,000 may be inaccurate; use Q–Q plots as well. To stay within the p-value accuracy guidance, sample at most 5,000 rows.",
+  "ECDF plots at most 5,000 distinct values. A sample of up to 5,000 rows avoids exceeding this plotting limit.": "ECDF plots at most 5,000 distinct values. A sample of up to 5,000 rows avoids exceeding this plotting limit.",
+  "Shapiro–Wilk p-values above 5,000 valid observations may be inaccurate. Interpret with Q–Q plots; large samples can detect practically small departures.": "Shapiro–Wilk p-values above 5,000 valid observations may be inaccurate. Interpret with Q–Q plots; large samples can detect practically small departures.",
+  "Shapiro–Wilk · 3–10,000 valid observations": "Shapiro–Wilk · 3–10,000 valid observations",
+  "Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.": "Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.",
+  "DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.": "DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.",
+  "Normality testing supports at most 10,000 valid observations. Select an explicit sample of up to 10,000 rows.": "Normality testing supports at most 10,000 valid observations. Select an explicit sample of up to 10,000 rows.",
+  "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 10,000 valid rows (Shapiro–Wilk p-values above 5,000 may be inaccurate) and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance.": "Whole-data analysis supports up to 100,000 rows or an explicit sample; normality testing supports 10,000 valid rows (Shapiro–Wilk p-values above 5,000 may be inaccurate) and LOF supports 10,000 complete rows. LOF neighbors are configurable (default 20), capped by available rows. Univariate diagnostics use the first numeric feature. A p-value alone does not establish practical importance."
 }
