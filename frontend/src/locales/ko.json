@@ -2587,5 +2587,6 @@
   "Register dataset": "데이터셋 등록",
   "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.": "최대 100행을 미리 봅니다. SQL이나 매개변수를 변경하면 다시 테스트하세요.",
   "SQL preview": "SQL 미리보기",
-  "First 100 rows": "처음 100행"
+  "First 100 rows": "처음 100행",
+  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "새 파일을 선택하고 저장하면 갱신 가능한 데이터셋이 자동 갱신됩니다. 고정 스냅샷은 유지됩니다."
 }

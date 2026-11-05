@@ -59,6 +59,7 @@ with sync_playwright() as pw:
  page.get_by_role('textbox',name='값',exact=True).fill('2026-01-01')
  page.get_by_role('button',name='SQL 테스트',exact=True).click()
  expect(page.get_by_role('button',name='데이터셋 등록',exact=True)).to_be_enabled(timeout=30000)
+ page.get_by_role('checkbox',name='갱신 가능한 SQL 데이터셋으로 등록',exact=True).uncheck()
  page.get_by_role('button',name='데이터셋 등록',exact=True).click()
  expect(page.locator('.modeler-preview')).to_contain_text('4,800행',timeout=30000)
  assert any(row['name']=='SQLite 매출 4800행' and row['rows']==4800 for row in page.request.get(args.url+'/api/datasets').json())

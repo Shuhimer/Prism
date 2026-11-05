@@ -261,6 +261,9 @@ def run_refresh(payload):
         if state['generation']!=payload['generation'] or state['current_version_id']!=payload['expected_version']:
             raise HTTPException(409,'오래된 갱신 작업은 게시할 수 없습니다.')
         if state['active_job']!=job_id: raise HTTPException(409,'갱신 작업 소유권이 변경되었습니다.')
+        entry=authorize(state,True)
+        if entry['kind'] in {'sqlite','duckdb'}:
+            state['last_file_revision']=entry.get('_revision',0)
         state['status']='running';state['history'][0]['status']='running';write(conn,state);audit(conn,state,'refresh_started',job_id)
     entry=authorize(state,True)
     spec={key:state[key] for key in ('connection','table','name','timeout_seconds')}
@@ -356,6 +359,18 @@ def tick():
         from . import assets,accounts
         with scope(state['owner'],row['workspace']),accounts.connection() as conn:
             if assets.hidden(conn,'managed_source',state['id']):continue
+        # File replacement is a durable refresh trigger, including uploads while
+        # another version is running. Compare again after that attempt completes.
+        if not state['active_job'] and ('last_file_revision' in state or state['current_version_id']):
+            from . import connectors
+            with scope(state['owner'],row['workspace']):
+                entry=connectors.config().get(state['connection'])
+                if entry and entry['kind'] in {'sqlite','duckdb'} and entry.get('_revision',0)>state.get('last_file_revision',0):
+                    with connection() as conn:
+                        current=read(conn,state['id'])
+                        if not current['active_job'] and entry['_revision']>current.get('last_file_revision',0):
+                            current['next_due_at']=now();write(conn,current)
+                        state=current
         if not state['next_due_at'] or state['next_due_at']>now() or state['active_job']: continue
         with scope(state['owner'],row['workspace']):
             try: submit_refresh(state['id'],due_only=True)

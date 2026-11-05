@@ -77,7 +77,15 @@ def save(spec, *, database_file=None):
             elif value:secrets[key]=value
         stored_file=json.loads(row['settings']).get('_database_file') if row else None
         if spec.kind in {'sqlite','duckdb'}:
-            if database_file and stored_file:raise HTTPException(409,'Create a new connection to upload another database snapshot.')
+            if database_file and stored_file:
+                previous=json.loads(row['settings'])
+                allowed=previous.get('tables',[])
+                if not set(allowed).issubset(database_file['tables']):
+                    raise HTTPException(422,'The replacement must contain all currently allowed tables. The existing file is unchanged.')
+                # Do not silently grant access to newly uploaded tables.
+                spec.settings['tables']=allowed
+                from .files import retire_local
+                retire_local(stored_file)
             database_file=database_file or stored_file
             if not database_file:raise HTTPException(422,'Upload the database file in Settings → Data connections.')
             if spec.settings.get('file_name')!=database_file['name']:raise HTTPException(422,'The uploaded filename cannot be changed.')
@@ -117,7 +125,7 @@ def runtime_entries():
         settings=public(row)['settings']
         descriptor=json.loads(row['settings']).get('_database_file')
         group=settings.get('resource_id') or row['alias']
-        result[row['alias']]={**settings,'kind':row['kind'],'timeout_seconds':row['timeout_seconds'],'workspaces':[identity().workspace],'resource_id':'connection:'+identity().workspace+':'+group,'_registry_alias':row['alias'],**({'_database_file':descriptor} if descriptor else {})}
+        result[row['alias']]={**settings,'kind':row['kind'],'timeout_seconds':row['timeout_seconds'],'workspaces':[identity().workspace],'resource_id':'connection:'+identity().workspace+':'+group,'_registry_alias':row['alias'],'_revision':row['revision'],**({'_database_file':descriptor} if descriptor else {})}
     return result
 
 

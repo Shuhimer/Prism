@@ -230,5 +230,16 @@
         "sha256": "4dff5f19915c5f39976fd000e3739a3afcc52cd9a89179bb961736768aa45f81"
       }
     ]
+  },
+  "database_file_refresh": {
+    "captured_at": "2026-11-05",
+    "source": "tools/file_database_refresh_browser.py",
+    "verified": "UI file replacement; same managed dataset ID changes from 1 to 3 rows",
+    "images": [
+      {
+        "path": "docs/images/guide/53-database-file-refresh.png",
+        "sha256": "04ac5d8a8f8c660e010165083cddbba8dd60e811e551f5dcc9767a6ee4acafe1"
+      }
+    ]
   }
 }

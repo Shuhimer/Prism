@@ -2472,5 +2472,6 @@
   "Register dataset": "Register dataset",
   "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.": "Test shows up to 100 rows. Changing SQL or parameters requires another test before registration.",
   "SQL preview": "SQL preview",
-  "First 100 rows": "First 100 rows"
+  "First 100 rows": "First 100 rows",
+  "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.": "Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged."
 }

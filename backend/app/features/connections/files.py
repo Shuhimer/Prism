@@ -50,6 +50,7 @@ def upload(file,alias,kind,timeout_seconds=60,is_enabled=True,resource_id='',rev
     # Validate names/timeout before receiving another durable object.
     try:spec=ConnectionSpec(alias=alias,kind=kind,timeout_seconds=timeout_seconds,enabled=is_enabled,revision=revision)
     except ValueError:raise HTTPException(422,'Invalid connection name or timeout.') from None
+    cleanup_retired()
     staging=folder()/(uuid4().hex+('.sqlite' if kind=='sqlite' else '.duckdb'))
     limit=int(os.environ.get('DATA_VIZ_MAX_UPLOAD_BYTES',str(5*1024**3)))
     descriptor=None;committed=False;size=0
@@ -102,3 +103,27 @@ def remove_local(descriptor):
     if enabled() or not descriptor:return
     name=descriptor.get('local_name','')
     if name and Path(name).name==name:(folder()/name).unlink(missing_ok=True)
+
+
+def retire_local(descriptor):
+    """Give readers holding the old immutable descriptor a full grace period."""
+    if enabled() or not descriptor:return
+    name=descriptor.get('local_name','')
+    if name and Path(name).name==name:
+        path=folder()/name
+        if path.exists():os.utime(path,None)
+
+
+def cleanup_retired():
+    """Only unreferenced local versions older than 24h; S3 uses its collector."""
+    if enabled():return
+    import json,time
+    from .repository import connection
+    with connection() as conn:
+        rows=conn.execute('SELECT settings FROM prism_connections').fetchall()
+    current={json.loads(row['settings']).get('_database_file',{}).get('local_name') for row in rows}
+    for path in folder().iterdir():
+        try:
+            if path.suffix in {'.sqlite','.duckdb'} and path.name not in current and path.stat().st_mtime<time.time()-86400:
+                path.unlink(missing_ok=True)
+        except FileNotFoundError:pass  # Another uploader may already have collected it.
