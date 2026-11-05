@@ -2610,5 +2610,6 @@
   "Trained models to delete": "함께 삭제할 학습 모델",
   "These trained models are permanently deleted. Restoring datasets will not restore the models; train them again if needed.": "학습 모델은 영구 삭제됩니다. 데이터셋을 복구해도 모델은 복구되지 않으며, 필요하면 다시 학습해야 합니다.",
   "I understand: delete downstream datasets and trained models, and remove connected dashboard widgets": "하위 데이터셋과 학습 모델 삭제 및 연결된 대시보드 객체 제거에 동의합니다.",
-  "Managed source versions, active jobs or references without edit permission must be resolved first.": "SQL 원본 버전, 실행 중인 작업 또는 편집 권한이 없는 참조를 먼저 정리해야 합니다."
+  "Managed source versions, active jobs or references without edit permission must be resolved first.": "SQL 원본 버전, 실행 중인 작업 또는 편집 권한이 없는 참조를 먼저 정리해야 합니다.",
+  "Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows.": "선택 시 입력 스냅샷과 전체 행 결과 데이터셋을 추가 저장합니다. 분석·대시보드 결과만 필요하면 해제하세요. DBSCAN: 최대 10,000행."
 }

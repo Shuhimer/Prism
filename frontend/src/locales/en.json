@@ -2495,5 +2495,6 @@
   "Trained models to delete": "Trained models to delete",
   "These trained models are permanently deleted. Restoring datasets will not restore the models; train them again if needed.": "These trained models are permanently deleted. Restoring datasets will not restore the models; train them again if needed.",
   "I understand: delete downstream datasets and trained models, and remove connected dashboard widgets": "I understand: delete downstream datasets and trained models, and remove connected dashboard widgets",
-  "Managed source versions, active jobs or references without edit permission must be resolved first.": "Managed source versions, active jobs or references without edit permission must be resolved first."
+  "Managed source versions, active jobs or references without edit permission must be resolved first.": "Managed source versions, active jobs or references without edit permission must be resolved first.",
+  "Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows.": "Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows."
 }

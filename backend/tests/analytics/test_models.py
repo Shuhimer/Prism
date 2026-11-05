@@ -182,3 +182,18 @@ def test_cluster_signing_key_is_required_and_has_minimum_length(monkeypatch):
     assert models.signing_key()==key.encode()
     assert models.signing_key()==key.encode()
     assert not (storage.catalog_path().parent/'.model-signing-key').exists()
+
+@pytest.mark.parametrize('method',['descriptive','normality','regression','kmeans','pca','isolation_forest','dbscan'])
+def test_default_analysis_repeats_without_creating_snapshot_datasets(method):
+    source=data()
+    def stored_datasets():
+        with storage.connect() as conn:return [tuple(row) for row in conn.execute('SELECT id,definition FROM datasets ORDER BY id')]
+    before=stored_datasets()
+    files_before={str(p):p.stat().st_size for p in storage.catalog_path().parent.rglob('*.parquet')}
+    request=AnalysisConfig(method=method,features=['x','z'],target='y')
+    for _ in range(2):
+        result=sql_analysis.run(source['id'],request)
+        assert result['dataset_id']==source['id'] and result['basis']
+        assert 'model_id' not in result and 'source_snapshot_dataset_id' not in result and 'output_dataset_id' not in result
+    assert stored_datasets()==before
+    assert {str(p):p.stat().st_size for p in storage.catalog_path().parent.rglob('*.parquet')}==files_before
