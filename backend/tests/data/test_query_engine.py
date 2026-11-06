@@ -209,11 +209,14 @@ def test_incremental_learning_consumes_even_one_row_final_batch(method):
     assert len(response.json()['plot']['data'])<=5000
 
 
-def test_large_nonincremental_model_requires_explicit_sampling():
+def test_large_nonincremental_model_uses_automatic_or_explicit_sampling():
     stream=io.BytesIO();pd.DataFrame({'x':range(100001),'y':range(100001)}).to_parquet(stream,index=False)
     dataset=client.post('/api/datasets',files={'file':('large.parquet',stream.getvalue())}).json()
     body={'method':'isolation_forest','features':['x','y']}
-    assert client.post(f"/api/datasets/{dataset['id']}/analysis",json=body).status_code==422
+    automatic=client.post(f"/api/datasets/{dataset['id']}/analysis",json=body)
+    assert automatic.status_code==200,automatic.text
+    assert automatic.json()['sampled'] is True
+    assert 0 < automatic.json()['sample_rows'] < automatic.json()['source_rows'] == 100001
     body.update(execution_mode='sample',sample_size=1000)
     response=client.post(f"/api/datasets/{dataset['id']}/analysis",json=body)
     assert response.status_code==200,response.text

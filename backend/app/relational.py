@@ -79,4 +79,4 @@ def table_query(identifier, spec: TableQuery):
         ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
         total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
         data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}')
-    return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}
+    return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}

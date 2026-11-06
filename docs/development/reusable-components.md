@@ -1,0 +1,42 @@
+# 모듈과 컴포넌트 재사용
+
+기능별 디렉터리는 모듈 경계입니다. 디렉터리 분리만으로 다른 프로젝트에 바로 설치 가능한 패키지가 되는 것은 아닙니다. 현재는 기능 모듈과 서비스 연결 어댑터를 나누는 구조이며, 전체 서비스를 독립 배포 라이브러리로 패키징한 상태는 아닙니다.
+
+## 표 기능의 경계
+
+| 계층 | 위치 | 계약·의존성 |
+| --- | --- | --- |
+| 프런트엔드 도메인 규칙 | `frontend/src/features/tables/tableView.ts` | 정렬 우선순위·필터·자료형 분류. 외부 import 없음. `TableCell`, `TableView`, `applyTableView`, `nextTableSort`, `setTableSort`, `filterOperators` export |
+| 우클릭 동작 구성 | `frontend/src/features/tables/tableActions.ts` | 위 도메인 모듈만 사용. 번역·복사·필터 열기·상태 변경 함수를 주입하여 메뉴 동작 배열 반환 |
+| 정렬 편집기 | `frontend/src/features/tables/TableSortEditor.tsx` | controlled React 컴포넌트. 값·컬럼·컬럼명 표시 함수·변경 콜백을 props로 받음. API·저장 기능 없음 |
+| 가상 표 | `frontend/src/features/tables/VirtualTable.tsx` | 데이터·컬럼·자료형·viewport 콜백·선택 콜백으로 로컬/서버 표 공용 렌더링 |
+| 조회 어댑터 | `frontend/src/features/tables/DatasetTable.tsx`, `frontend/src/features/tables/DashboardTable.tsx` | 서비스 API, 권한 있는 공유 조회, 버전 변경, 취소·오류·재시도 연결 |
+| 백엔드 요청 계약 | `backend/app/features/tables/models.py` | Pydantic만 사용. 저장소·HTTP 의존 없음. 필터 연산자, 정렬 방향, 최대 5개·중복 금지 검증 |
+| 백엔드 실행 어댑터 | `backend/app/features/tables/operations.py` | 검증한 계약을 Polars·DuckDB 연산으로 변환. 서비스 engine과 HTTP 오류를 사용하므로 다른 저장소로 가져갈 때 교체 |
+
+`query_models.py`는 기존 import 경로 호환을 위해 표 모델을 다시 export합니다. 신규 표 모델 구현은 표 기능 디렉터리에서 관리합니다. 기존 단일 정렬 객체 요청과 새로운 정렬 배열 요청을 모두 수용합니다.
+
+## 다른 프로젝트에서 사용하는 방법
+
+순수 규칙만 필요하면 `tableView.ts`를 가져와 `TableView`와 행 배열을 전달하면 됩니다. 우클릭 메뉴가 필요하면 `tableActions.ts`를 함께 가져와 호스트의 번역·클립보드·상태 변경 함수를 연결합니다. 메뉴의 실제 렌더링 프레임워크를 강제하지 않습니다.
+
+```ts
+const view = {sort: null, table_filters: []};
+const first = setTableSort(view, 'region', 'asc');
+const second = setTableSort(first, 'revenue', 'desc');
+const displayedRows = applyTableView(rows, second);
+```
+
+React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, 공통 CSS 토큰, 대화상자 포커스 및 우클릭 provider 의존성도 연결해야 합니다. `DatasetTable`을 그대로 복사하여 기존 서비스 URL·권한 처리가 새 프로젝트에 남게 하지 말고 새 API 어댑터를 작성하세요. 대용량 서버 표에는 `applyTableView`로 현재 페이지만 정렬하지 않고 서버에 전체 조건을 전달합니다.
+
+백엔드에서는 표 모델만 가져오면 Pydantic 이외의 런타임 의존성이 없습니다. 실행 어댑터는 컬럼 허용 범위, 안전한 리터럴 처리, 원천 자료형, 전체 행 정렬 후 투영·페이징을 보장해야 합니다. 다중 정렬 뒤 전체 컬럼의 tie-break 순서를 유지하여 별도 viewport 조회의 행이 섞이지 않도록 합니다.
+
+## 개발 기준과 검증
+
+- 도메인 로직에 API·컴포넌트·전역 상태를 섞지 않습니다.
+- UI는 props와 콜백으로 동작하고 저장·권한·조회는 어댑터에서 담당합니다.
+- 프런트엔드 표 테스트는 `npm run test:tables --prefix frontend`로 실행합니다.
+- 백엔드 표 계약·양 엔진 회귀는 `PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/dashboard/test_table_view.py`로 실행합니다.
+- 실제 UI 연동은 `tools/table_interactions_acceptance.py`와 `tools/ux_release_acceptance.py`로 확인합니다.
+
+서비스의 다른 기능에도 같은 경계를 적용합니다. 기존 최상위 오케스트레이터와 서비스 전용 UI 의존성이 남아 있으므로 모든 파일이 독립 패키지라고 가정하지 않습니다. 새 기능과 수정 기능부터 이 경계를 지키고 공용 도메인 코드의 복제 대신 재사용을 우선합니다.

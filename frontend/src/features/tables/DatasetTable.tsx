@@ -41,7 +41,7 @@ export function DatasetTable({ dataset }: { dataset: Dataset }) {
     );
   }, [dataset.id, dataVersion, columns, viewport, retry, view]);
   return <div className="dataset-viewport" aria-busy={loading}>
-    <Table errorMessage={error} view={view} onViewChange={value => { setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
+    <Table columnTypes={Object.fromEntries(dataset.columns.map(column=>[column.name,column.dtype]))} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
     <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button></> : loading ? t("표시 영역을 불러오는 중…") : t("Scroll to explore. Only visible rows and columns are fetched.")}</div>
   </div>;
 }

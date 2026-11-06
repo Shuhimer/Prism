@@ -1,4 +1,5 @@
 """Validated, declarative query plans; never accept raw SQL from clients."""
+from .features.tables.models import TableSort, TableFilter, TableOrdering, table_sorts
 import math
 from typing import Literal
 from pydantic import BaseModel, Field, model_validator
@@ -54,21 +55,9 @@ class PivotSpec(BaseModel):
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
-class TableSort(BaseModel):
-    column: str = Field(min_length=1, max_length=10000)
-    direction: Literal['asc', 'desc'] = 'asc'
-
-
-class TableFilter(BaseModel):
-    column: str = Field(min_length=1, max_length=10000)
-    operator: Literal['contains', 'eq', 'neq', 'gt', 'lt', 'is_null', 'not_null'] = 'contains'
-    value: str = Field(default='', max_length=1000)
-
-
-class TableQuery(BaseModel):
+class TableQuery(TableOrdering):
     related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
     relationship_revision: int | None = Field(default=None, ge=0)
-    sort: TableSort | None = None
     table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     columns: list[str] = Field(default_factory=list)
     column_offset: int = Field(default=0, ge=0)

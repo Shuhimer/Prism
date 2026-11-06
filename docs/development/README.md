@@ -189,3 +189,7 @@ make cluster-down
 `features/datasets/distribution.ts`는 자료형 분류·검색·원래 순번 보존과 조회 분모 기반 결측률을 계산합니다. 기존 가상 범위·요청 풀을 재사용하고, 필터 변경으로 선택 컬럼을 바꾸지 않습니다. 명시적 선택 이동은 필터를 초기화하고 해당 카드에 스크롤·포커스를 복원합니다.
 
 `features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](../validation/ux-remaining-candidates.md)를 참고하세요.
+
+## 모듈·컴포넌트 재사용
+
+[재사용 경계와 표 모듈 계약](reusable-components.md)에서 순수 규칙, controlled UI, 서비스 어댑터의 역할과 다른 프로젝트로 가져갈 때 필요한 의존성을 확인합니다.

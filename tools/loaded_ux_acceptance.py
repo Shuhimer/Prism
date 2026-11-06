@@ -281,10 +281,12 @@ def main():
         ) as response:
             viewport.locator(".table-condition-chip").filter(has_text="region").click()
         spec = response.value.request.post_data_json
-        assert spec["table_filters"][0]["column"] == "cost" and spec["sort"] == {
-            "column": "revenue",
-            "direction": "desc",
-        }
+        assert spec["table_filters"][0]["column"] == "cost" and spec["sort"] == [
+            {
+                "column": "revenue",
+                "direction": "desc",
+            }
+        ]
         expect(viewport.locator(".table-controls-trigger")).to_be_focused()
         viewport.locator(".table-sort-chip").click()
         expect(viewport.locator(".table-condition-chip")).to_have_count(1)

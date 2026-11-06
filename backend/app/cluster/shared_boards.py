@@ -6,6 +6,7 @@ Expensive charts stay on workers; scoped polling rechecks revocation/revision.
 """
 import copy
 import hashlib
+from ..query_models import TableOrdering, table_sorts
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -128,10 +129,9 @@ class ChartBody(BaseModel):
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
 
 
-class TableBody(BaseModel):
+class TableBody(TableOrdering):
     related_filters: list[RelatedFilter] = Field(default_factory=list,max_length=20)
     relationship_revision: int | None = Field(default=None,ge=0)
-    sort: TableSort | None = None
     table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
     model_config = ConfigDict(extra='forbid')
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
@@ -215,7 +215,7 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
 
 def validate_table_view(widget, body):
     columns = set(widget['tableColumns'])
-    requested = [v.column for v in body.table_filters] + ([body.sort.column] if body.sort else [])
+    requested = [v.column for v in body.table_filters] + [item.column for item in table_sorts(body)]
     if any(column not in columns for column in requested):
         raise HTTPException(422, 'Only this shared table’s visible columns can be filtered or sorted.')
 

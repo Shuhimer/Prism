@@ -153,8 +153,8 @@ with sync_playwright() as pw:
     dialog.get_by_label(L('Filter value'),exact=True).fill('70')
     dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
     expect(viewport.get_by_role('grid')).to_have_attribute('aria-rowcount','10',timeout=15000)
-    select_value(dialog.get_by_label(L('Sort column'),exact=True),'c324')
-    select_value(dialog.get_by_label(L('Sort direction'),exact=True),'desc')
+    select_value(dialog.get_by_label(L('Add sort column'),exact=True),'c324')
+    select_value(dialog.get_by_label(L('Sort direction: {0}').replace('{0}','c324'),exact=True),'desc')
     expect(viewport.locator('tbody tr').first.locator('td').first).to_have_text('79',timeout=15000)
     page.keyboard.press('Escape');expect(dialog).not_to_be_visible();expect(trigger).to_be_focused()
     assert viewport.get_by_role('gridcell').count()<300

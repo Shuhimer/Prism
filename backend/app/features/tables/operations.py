@@ -1,18 +1,30 @@
 """Validated table-view operations, applied before projection and viewport slicing."""
 import math
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException
 from ... import engine
+from .models import table_sorts
 
 
 def validate(spec, columns):
-    for column in [v.column for v in spec.table_filters] + ([spec.sort.column] if spec.sort else []):
+    for column in [v.column for v in spec.table_filters] + [item.column for item in table_sorts(spec)]:
         if column not in columns:
             raise HTTPException(422, 'Unknown table filter or sort column.')
 
 
 def operand(condition, dtype):
-    if condition.operator in {'eq', 'neq', 'gt', 'lt'} and engine.numeric(dtype):
+    if condition.operator in {'eq', 'neq', 'gt', 'gte', 'lt', 'lte'}:
+        try:
+            if 'TIMESTAMP' in dtype.upper() or 'DATETIME' in dtype.upper():
+                return datetime.fromisoformat(condition.value.replace('Z', '+00:00'))
+            if dtype.upper() == 'DATE': return date.fromisoformat(condition.value)
+            if 'BOOL' in dtype.upper():
+                if condition.value.lower() not in {'true', 'false'}: raise ValueError()
+                return condition.value.lower() == 'true'
+        except ValueError:
+            raise HTTPException(422, 'A valid date, datetime or boolean filter value is required.')
+    if condition.operator in {'eq', 'neq', 'gt', 'gte', 'lt', 'lte'} and engine.numeric(dtype):
         try:
             if any(part in dtype.upper() for part in ('FLOAT', 'DOUBLE', 'REAL')):
                 value = float(condition.value)
@@ -28,9 +40,10 @@ def operand(condition, dtype):
 
 def ordering(spec, columns):
     # Full-row tie breakers keep independently fetched column windows aligned.
-    if not spec.sort: return list(columns), [False] * len(columns)
-    names = [spec.sort.column] + [c for c in columns if c != spec.sort.column]
-    return names, [spec.sort.direction == 'desc'] + [False] * (len(names) - 1)
+    items = table_sorts(spec)
+    names = [item.column for item in items]
+    rest = [c for c in columns if c not in names]
+    return names + rest, [item.direction == 'desc' for item in items] + [False] * len(rest)
 
 
 def sql_where(spec, columns):
@@ -42,10 +55,13 @@ def sql_where(spec, columns):
         text = f'CAST({col} AS VARCHAR)'
         if condition.operator == 'is_null': clause = f'{col} IS NULL'
         elif condition.operator == 'not_null': clause = f'{col} IS NOT NULL'
-        elif condition.operator == 'contains': clause = f'contains(lower({text}), lower({engine.literal(value)}))'
+        elif condition.operator in {'contains', 'not_contains', 'starts_with', 'ends_with'}:
+            function = {'contains':'contains', 'not_contains':'contains', 'starts_with':'starts_with', 'ends_with':'ends_with'}[condition.operator]
+            clause = f'{function}(lower({text}), lower({engine.literal(value)}))'
+            if condition.operator == 'not_contains': clause = f'NOT ({clause})'
         else:
-            comparison = {'eq': '=', 'neq': '<>', 'gt': '>', 'lt': '<'}[condition.operator]
-            left = f'TRY_CAST({col} AS DOUBLE)' if isinstance(value, float) else col if isinstance(value, Decimal) else text
+            comparison = {'eq': '=', 'neq': '<>', 'gt': '>', 'gte': '>=', 'lt': '<', 'lte': '<='}[condition.operator]
+            left = f'TRY_CAST({col} AS DOUBLE)' if isinstance(value, float) else col if isinstance(value, (Decimal, date, bool)) else text
             literal = str(value) if isinstance(value, Decimal) else engine.literal(value)
             clause = f'{left} {comparison} {literal}'
         clauses.append(clause)
@@ -62,9 +78,15 @@ def polars_filter(frame, spec, columns):
         text = col.cast(p.pl.String, strict=False)
         if condition.operator == 'is_null': predicate = col.is_null()
         elif condition.operator == 'not_null': predicate = col.is_not_null()
-        elif condition.operator == 'contains': predicate = text.str.to_lowercase().str.contains(value.lower(), literal=True)
+        elif condition.operator in {'contains', 'not_contains', 'starts_with', 'ends_with'}:
+            lower = text.str.to_lowercase()
+            if condition.operator in {'contains', 'not_contains'}:
+                predicate = lower.str.contains(value.lower(), literal=True)
+                if condition.operator == 'not_contains': predicate = ~predicate
+            elif condition.operator == 'starts_with': predicate = lower.str.starts_with(value.lower())
+            else: predicate = lower.str.ends_with(value.lower())
         else:
-            left = col.cast(p.pl.Float64, strict=False) if isinstance(value, float) else col if isinstance(value, Decimal) else text
-            predicate = {'eq': lambda: left == value, 'neq': lambda: left != value, 'gt': lambda: left > value, 'lt': lambda: left < value}[condition.operator]()
+            left = col.cast(p.pl.Float64, strict=False) if isinstance(value, float) else col if isinstance(value, (Decimal, date, bool)) else text
+            predicate = {'eq': lambda: left == value, 'neq': lambda: left != value, 'gt': lambda: left > value, 'gte': lambda: left >= value, 'lt': lambda: left < value, 'lte': lambda: left <= value}[condition.operator]()
         frame = frame.filter(predicate)
     return frame

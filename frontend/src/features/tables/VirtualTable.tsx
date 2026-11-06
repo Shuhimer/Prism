@@ -1,17 +1,21 @@
-import { useContextMenu, type ContextAction } from '../context-menu/ContextMenu';
+import {columnActions, cellActions, type TableActionContext} from './tableActions';
+import { useContextMenu } from '../context-menu/ContextMenu';
 import { copyText } from '../context-menu/clipboard';
 import { Search } from 'lucide-react';
 import { TableControls } from './TableControls';
-import { applyTableView, emptyTableView, nextTableSort, type TableView } from './tableView';
+import { applyTableView, emptyTableView, nextTableSort, tableSorts, tableColumnKind, MAX_SORT_COLUMNS, type TableView } from './tableView';
 import { t, tr, tx } from '../../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { number } from '../../api';
+import {formatNumber} from './numberFormat';
+import {locale} from '../../i18n';
+const number=(value:unknown)=>formatNumber(value,locale());
 import type { Cell } from '../../types';
 import { axisWindow, itemPosition } from './virtualGrid';
 
 export type TableViewport = { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number };
 export type TableProps = {
   compact?: boolean;
+  columnTypes?: Record<string, string>;
   errorMessage?: string;
   view?: TableView;
   onViewChange?: (view: TableView) => void;
@@ -34,20 +38,16 @@ export type TableProps = {
 const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ compact=false, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ compact=false, columnTypes={}, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
-  function columnActions(column:string, doc:Document):ContextAction[] { return [
-    {label:t('Ascending'),run:()=>changeView({...view,sort:{column,direction:'asc'}})},
-    {label:t('Descending'),run:()=>changeView({...view,sort:{column,direction:'desc'}})},
-    {label:t('Original order'),disabled:!view.sort,run:()=>changeView({...view,sort:null})},
-    {label:t('Filter column'),separator:true,run:()=>setFilterRequest(previous=>({column,nonce:(previous?.nonce||0)+1}))},
-    {label:t('Clear column filters'),disabled:!view.table_filters.some(filter=>filter.column===column),run:()=>changeView({...view,table_filters:view.table_filters.filter(filter=>filter.column!==column)})},
-    {label:t('Copy column name'),separator:true,run:()=>copyText(column,doc)},
-    {label:t('Reset table view'),disabled:!view.sort&&!view.table_filters.length,run:()=>changeView(emptyTableView)},
-  ]; }
+  function actionContext(column:string,doc:Document):TableActionContext {
+    return {view,column,change:changeView,t,copy:text=>copyText(text,doc),filter:()=>setFilterRequest(previous=>({column,nonce:(previous?.nonce||0)+1}))};
+  }
   const [filterRequest, setFilterRequest] = useState<{ column: string; nonce: number } | null>(null);
   const [localView, setLocalView] = useState<TableView>(emptyTableView);
   const view = controlledView || localView;
+  const sorts = tableSorts(view);
+  const kinds = Object.fromEntries(columns.map(column => [column, tableColumnKind(columnTypes[column], suppliedRows.map(row => row[column]))]));
   const remote = !!onViewportChange;
   const rows = useMemo(() => remote ? suppliedRows : applyTableView(suppliedRows, view), [remote, suppliedRows, view]);
   const totalRows = remote ? suppliedTotal : rows.length;
@@ -136,7 +136,7 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
     if(node){const left=nextColumn*COLUMN;if(left<node.scrollLeft)node.scrollLeft=left;else if(left+COLUMN>node.scrollLeft+viewport.width-INDEX)node.scrollLeft=left+COLUMN-viewport.width+INDEX;measure();}
   }
   return <div className="virtual-table-container">
-    <TableControls compact={compact} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
+    <TableControls compact={compact} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
     {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
       <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
       <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
@@ -148,9 +148,10 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
         {visibleColumns.map(index => {
           const column = columns[index - columnOffset];
           const name = (translateHeaders ? t(column) : column) || tr`열 ${index + 1}`;
-          const sorted = view.sort?.column === column ? view.sort.direction : null;
-          return <th onContextMenu={event=>column&&contextMenu(event,columnActions(column,event.currentTarget.ownerDocument))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
-            <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
+          const priority = sorts.findIndex(item => item.column === column);
+          const sorted = priority >= 0 ? sorts[priority].direction : null;
+          return <th onContextMenu={event=>column&&contextMenu(event,columnActions(actionContext(column,event.currentTarget.ownerDocument)))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={priority === 0 ? sorted === 'asc' ? 'ascending' : 'descending' : priority > 0 ? 'other' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
+            <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column || (priority < 0 && sorts.length >= MAX_SORT_COLUMNS)} title={sorts.length >= MAX_SORT_COLUMNS && priority < 0 ? t("Up to 5 sort columns. Remove a sort to add another.") : tr`Sort by ${name}`} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted ? `${priority + 1}${sorted === 'asc' ? '↑' : '↓'}` : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
           </th>;
         })}
       </tr></thead>
@@ -165,12 +166,7 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
               const pending = !row || column === undefined || !Object.hasOwn(row, column);
               const selectable = !!onCellClick && !pending && column !== undefined;
               const chosen = selectable && selectedCells?.column === column && selectedCells.values.some(item => item === (value === null ? null : String(value)));
-              return <td onContextMenu={event=>{if(pending)return;const doc=event.currentTarget.ownerDocument;contextMenu(event,[
-                {label:t('Copy cell value'),run:()=>copyText(value===null?'':String(value??''),doc)},
-                {label:t('Filter to this value'),separator:true,disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'is_null':'eq',value:String(value??'')}]})},
-                {label:t('Exclude this value'),disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'not_null':'neq',value:String(value??'')}]})},
-                ...columnActions(column,doc),
-              ]);}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} data-cell-row={index} data-cell-column={columnIndex} tabIndex={pending ? undefined : tabCell.row===index&&tabCell.column===columnIndex ? 0 : -1} onFocus={()=>setFocusedCell({row:index,column:columnIndex})} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={event => { cellKeyboard(event,index,columnIndex); if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCellClick(column!, value as Cell, event); } }} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
+              return <td onContextMenu={event=>{if(pending)return;const doc=event.currentTarget.ownerDocument;contextMenu(event,cellActions(actionContext(column,doc),value as Cell,kinds[column]));}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} data-cell-row={index} data-cell-column={columnIndex} tabIndex={pending ? undefined : tabCell.row===index&&tabCell.column===columnIndex ? 0 : -1} onFocus={()=>setFocusedCell({row:index,column:columnIndex})} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={event => { cellKeyboard(event,index,columnIndex); if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCellClick(column!, value as Cell, event); } }} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
             })}
           </tr>;
         })}

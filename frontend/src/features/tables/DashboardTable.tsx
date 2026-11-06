@@ -15,7 +15,7 @@ import { cellSelection } from './tableSelection';
 import { SelectField } from '../../components';
 import type { Cell, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } from '../../types';
 
-type QueryResult = { basis?:ResultBasis; rows: Record<string, Cell>[]; total_rows: number; columns: string[] };
+type QueryResult = { column_types?: Record<string,string>; basis?:ResultBasis; rows: Record<string, Cell>[]; total_rows: number; columns: string[] };
 
 export function TableWidget({ widget, filters, relatedFilters, relationshipRevision, selected, linking, editable, onSelect, onEdit, onRemove }: {
   widget: Widget; filters: CrossFilter[]; relatedFilters:RelatedFilter[];relationshipRevision?:number; selected: ChartSelection | null; linking: boolean; editable: boolean;
@@ -28,7 +28,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
   const relatedVersion=relatedFilters.length?JSON.stringify(versions):"";
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
   const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 20, columnStart: 0, columnEnd: 6 });
-  const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number;basis?:ResultBasis } | null>(null);
+  const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number;columnTypes?:Record<string,string>;basis?:ResultBasis } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -45,7 +45,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
     return deferredRequest(
       signal => api<QueryResult>(endpoint, { ...post(widget.sharedBoardId ? body : { ...body, columns: names }), signal }),
       {
-        success: result => setPage({ rows: result.rows, offset: viewport.rowStart, total: result.total_rows, basis: result.basis }),
+        success: result => setPage({ rows: result.rows, offset: viewport.rowStart, total: result.total_rows, basis: result.basis, columnTypes:result.column_types }),
         failure: reason => setError(reason instanceof Error ? reason.message : t("표를 조회하지 못했습니다.")),
         settled: () => setLoading(false),
       }, 120,
@@ -59,7 +59,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
   }
   return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id} aria-label={widget.config.title}>
     <WidgetHeading widget={widget}><button className="icon-button" aria-label={t("행 이동")} title={t("행 이동")} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}><ListOrdered size={14}/></button>{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</WidgetHeading>
-    <VirtualTable compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
+    <VirtualTable columnTypes={page?.columnTypes} compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
     {error && <div className="widget-status" role="alert">{error}<button className="text-button" onClick={() => setRetry(n=>n+1)}>{t("다시 시도")}</button></div>}
     {(selected || filters.length>0 || relatedFilters.length>0) && <div className="widget-status" role="status">{t("연동 필터 적용")}</div>}
   </section>;

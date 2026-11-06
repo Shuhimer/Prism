@@ -63,7 +63,7 @@ def _query(identifier,spec):
                 frame=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
                 if spec.sort: row_order='user_sorted'
             data=p.rows(frame.select(selected).slice(spec.offset,limit+1)) if selected else []
-            return {'columns':selected,'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
+            return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
     from .relational import table_query
     return {**table_query(identifier,spec),'engine':'duckdb'}
 

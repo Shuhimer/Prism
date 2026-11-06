@@ -91,3 +91,41 @@ def test_table_http_and_preview_keep_exact_integer_tokens(source,monkeypatch,eng
         assert response['rows'][2]['measure']==2.5
         selected=client.post(f'/api/datasets/{data["id"]}/query',json={'filters':[{'column':'id','operator':'in','values':[response['rows'][2]['id']]}]}).json()
         assert selected['rows']==[{'id':'9007199254740993','measure':2.5}]
+
+@pytest.mark.parametrize('engine', ['polars', 'duckdb'])
+def test_multi_sort_priority_projection_and_nulls(source, monkeypatch, engine):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE', engine)
+    spec = TableQuery(columns=['id'], sort=[{'column':'label','direction':'asc'}, {'column':'amount','direction':'desc'}], limit=120)
+    result = execution.query(source['id'],spec)
+    expected = sorted(range(120),key=lambda i:("50%_'quoted'" if i==8 else 'Alpha' if i%2 else 'Beta',i))
+    assert [row['id'] for row in result['rows']] == expected
+    assert result['column_types']['id'] in {'BIGINT','INTEGER'}
+    projected = execution.query(source['id'],TableQuery(columns=['amount'],sort=spec.sort,offset=37,limit=7))
+    assert [row['amount'] for row in projected['rows']] == [1000-i for i in expected[37:44]]
+
+
+@pytest.mark.parametrize('engine', ['polars', 'duckdb'])
+def test_typed_filter_operators(source,monkeypatch,engine):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE', engine)
+    for condition, expected in [
+        ({'column':'label','operator':'not_contains','value':"%_'"},119),
+        ({'column':'label','operator':'starts_with','value':'ALP'},60),
+        ({'column':'label','operator':'ends_with','value':'ETA'},59),
+        ({'column':'amount','operator':'gte','value':'999'},2),
+        ({'column':'when','operator':'lte','value':'2026-01-02T00:00:00'},2),
+    ]:
+        result=execution.query(source['id'],TableQuery(table_filters=[condition]))
+        assert result['total_rows']==expected
+    for value in ['not a date','2026-99-01']:
+        with pytest.raises(HTTPException):
+            execution.query(source['id'],TableQuery(table_filters=[{'column':'when','operator':'eq','value':value}]))
+
+
+def test_sort_validation_and_shared_permission_for_every_priority():
+    from pydantic import ValidationError
+    for cls in [TableQuery,TableBody]:
+        with pytest.raises(ValidationError):cls(sort=[{'column':str(i)} for i in range(6)])
+        with pytest.raises(ValidationError):cls(sort=[{'column':'same'},{'column':'same','direction':'desc'}])
+        assert len(cls(sort=[{'column':str(i)} for i in range(5)]).sort)==5
+    with pytest.raises(HTTPException):
+        validate_table_view({'tableColumns':['shown']},TableBody(sort=[{'column':'shown'},{'column':'hidden'}]))
