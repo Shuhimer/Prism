@@ -25,9 +25,8 @@ export function FeatureRecommendations({datasetId,config,disabled,onSelect}:{dat
  }
  const filtered=result?.candidates.filter(c=>c.column.toLocaleLowerCase().includes(query.toLocaleLowerCase()))||[];
  const pages=Math.max(1,Math.ceil(filtered.length/5)),current=Math.min(page,pages-1);
- return <details className="feature-recommendation"><summary><Sparkles size={14}/>{t('Selection help')}</summary>
-  <p className="small-note">{t('Ranks all columns using saved statistics. Missing statistics are built once; role-specific valid counts are checked when needed.')}</p>
-  <button type="button" className="text-button" disabled={disabled||busy} onClick={recommend}>{t(busy?'Assessing all columns…':'Select usable candidates')}</button>
+ return <div className="feature-recommendation">
+  <button type="button" className="text-button feature-auto-select" disabled={disabled||busy} onClick={recommend}><Sparkles size={14} aria-hidden="true"/>{t(busy?'Assessing all columns…':'Auto select')}</button>
   {busy&&<button type="button" className="text-button" onClick={()=>{pending.current?.abort();setBusy(false);}}>{t('취소')}</button>}
   {error&&<p role="alert" className="small-note">{error}</p>}
   {result&&<><p role="status" className="small-note">{tx('Assessed {0} columns · recommended {1}',[result.candidates.length,result.selected.length])}</p>
@@ -36,5 +35,5 @@ export function FeatureRecommendations({datasetId,config,disabled,onSelect}:{dat
     <ul className="feature-evidence">{filtered.slice(current*5,(current+1)*5).map(c=><li key={c.column}><strong>{c.column}</strong><span>{t(result.selected.includes(c.column)?'Recommended':c.eligible?'Candidate':'Excluded')} · {c.dtype} · {tx('Score {0}',[number(c.score)])}</span><span>{tx('Finite {0} · with role columns {1} · distinct {2} · std {3}',[number(c.count),number(c.joint_count),`${c.unique_approximate?'≈':''}${number(c.unique_count)}`,number(c.std)])}</span><small>{c.reasons.map(reason=>t(reasons[reason]||reason)).join(' · ')}</small></li>)}</ul>
     <div className="feature-pagination"><span>{current+1} / {pages}</span><div><button type="button" className="icon-button" disabled={current===0} aria-label={t('Previous columns')} onClick={()=>setPage(current-1)}><ChevronLeft size={16}/></button><button type="button" className="icon-button" disabled={current===pages-1} aria-label={t('Next columns')} onClick={()=>setPage(current+1)}><ChevronRight size={16}/></button></div></div>
    </details></>}
- </details>;
+ </div>;
 }

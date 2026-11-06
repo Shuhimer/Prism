@@ -3038,5 +3038,6 @@
   "대시보드가 변경되었습니다. 다시 확인해 주세요.": "The dashboard has changed. Review it again.",
   "Default: 16384, including reasoning and tool arguments. Check provider limits.": "Default: 16384, including reasoning and tool arguments. Check provider limits.",
   "Maximum context window": "Maximum context window",
-  "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated."
+  "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.",
+  "Auto select": "Auto select"
 }

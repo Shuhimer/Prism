@@ -3038,5 +3038,6 @@
   "선택 삭제": "선택 삭제",
   "Default: 16384, including reasoning and tool arguments. Check provider limits.": "기본 8,192: 추론·도구 인자 포함. 제공업체 한도를 확인하세요.",
   "Maximum context window": "최대 컨텍스트 윈도우",
-  "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "기본값: 1M (1,048,576토큰). 대화·도구가 80%에 도달하면 자동 요약합니다. 토큰 수는 추정될 수 있습니다."
+  "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "기본값: 1M (1,048,576토큰). 대화·도구가 80%에 도달하면 자동 요약합니다. 토큰 수는 추정될 수 있습니다.",
+  "Auto select": "자동 선택"
 }
