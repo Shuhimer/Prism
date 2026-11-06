@@ -41,6 +41,9 @@ def run(frame,request,features,result):
     # Deployment fit uses all observed history only after evaluation is complete.
     from sklearn.base import clone
     final=clone(model).fit(x,target)
+    from .estimators import record as record_estimator
+    record_estimator(result,final)
+    result['applied_parameters']['parameters'].update(lags=h.lags,horizon=h.horizon)
     history=y.tolist();forecast=[]
     for step in range(1,h.horizon+1):
         value=float(final.predict(np.array(history[-lags:][::-1]).reshape(1,-1))[0])

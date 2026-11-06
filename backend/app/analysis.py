@@ -52,7 +52,7 @@ class AnalysisConfig(BaseModel):
     min_samples: int = Field(default=5, ge=2, le=100)
     contamination: float = Field(default=.05, gt=0, le=.5)
     correlation: Literal['pearson', 'spearman'] = 'pearson'
-    execution_mode: Literal['exact', 'sample'] = 'exact'
+    execution_mode: Literal['auto', 'exact', 'sample', 'latest'] = 'auto'
     sample_size: int = Field(default=50000, ge=5, le=100000)
 
     @model_validator(mode='after')
@@ -92,11 +92,22 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request.model_copy(update={'features':features}),lambda spec:run(frame,spec))
+    if request.execution_mode in {'auto','latest','sample'}:
+        from .features.analytics.adaptive import prepare_frame, annotate as annotate_selection
+        effective=request.model_copy(update={'execution_mode':'exact','features':features})
+        if request.method=='ruptures':
+            from .features.analytics.adaptive import guard
+            guard(request,len(frame))
+            value=run(frame,effective);value['parameters']['execution_mode']=request.execution_mode;return value
+        selected,selection=prepare_frame(frame,request.model_copy(update={'features':features}))
+        return annotate_selection(run(selected,effective),selection,request,selected)
     if not features or any(col not in (frame.columns if request.method=='descriptive' else numeric) for col in features):
         raise HTTPException(422, '분석할 수치형 열을 선택해 주세요.')
     policy=feature_policy(request.method)
     if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
         raise HTTPException(422,policy['description'])
+    from .features.analytics.estimators import validate as validate_estimator
+    validate_estimator(request,features)
     data = frame[features].replace([np.inf, -np.inf], np.nan)
     complete = data.dropna()
     result = {'parameters': {**request.model_dump(), 'features': features}, 'method': request.method, 'source_rows': len(frame), 'used_rows': len(complete),
@@ -139,6 +150,8 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             raise HTTPException(422, '상관 분석은 2개 이상의 수치형 열이 필요합니다.')
         corr = data.corr(method=request.correlation, min_periods=3)
         result['tables'] = [table('상관계수', corr.reset_index(names='column'))]
+        observed=data.notna().astype('int64')
+        result['tables'].append(table('Pairwise observation counts',observed.T.dot(observed).reset_index(names='column')))
         result['plot'] = {'kind': 'heatmap', 'labels': features, 'data': [[i, j, clean(corr.iloc[j, i])] for i in range(len(features)) for j in range(len(features))]}
         result['notes'] = ['각 열 쌍의 유효값을 사용합니다. 표본이 3개 미만이거나 상수인 열 쌍은 상관계수를 계산하지 않습니다.']
         result['used_rows'] = len(frame)
@@ -187,6 +200,8 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
                requested_test_fraction=request.hyperparameters.test_size,
                reason=None if len(joined)>=20 else 'fewer_than_20_complete_rows')
         model = LinearRegression().fit(train_x, train_y)
+        from .features.analytics.estimators import record as record_estimator
+        record_estimator(result,model)
         prediction = model.predict(test_x)
         result['used_rows'] = len(joined)
         result['dropped_rows'] = len(frame) - len(joined)
@@ -204,7 +219,8 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         if request.method == 'kmeans':
             if request.k >= len(complete) or request.k > len(np.unique(scaled, axis=0)):
                 raise HTTPException(422, '군집 수는 유효 행 수보다 작고 고유 관측값 수 이하여야 합니다.')
-            model = KMeans(n_clusters=request.k, random_state=request.hyperparameters.seed, n_init=request.hyperparameters.n_init, max_iter=request.hyperparameters.max_iter).fit(scaled)
+            from .features.analytics.estimators import kmeans_options
+            model = KMeans(**kmeans_options(request)).fit(scaled)
             labels = model.labels_
             metrics = [{'label': '군집 수', 'value': request.k}, {'label': 'Inertia', 'value': model.inertia_}]
             if 1 < len(set(labels)) < len(labels):
@@ -214,19 +230,27 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             # Limit neighbor-search memory for interactive local runs.
             if len(complete) > 10_000:
                 raise HTTPException(422, 'DBSCAN은 메모리 사용량을 위해 10,000행 이하 데이터로 실행해 주세요.')
-            labels = DBSCAN(eps=request.eps, min_samples=request.min_samples).fit_predict(scaled)
+            from .features.analytics.estimators import neighbor_options
+            model=DBSCAN(eps=request.eps,min_samples=request.min_samples,**neighbor_options(request.hyperparameters)).fit(scaled)
+            labels=model.labels_
             result['metrics'] = [{'label': '군집 수', 'value': len(set(labels) - {-1})}, {'label': '노이즈 행', 'value': int((labels == -1).sum())}]
             result['notes'].append('군집 -1은 노이즈입니다. eps는 표준화 공간의 거리입니다.')
         elif request.method == 'pca':
-            model = PCA(n_components=2, random_state=42).fit(scaled)
+            model = PCA(n_components=request.hyperparameters.pca_components).fit(scaled)
             projected = model.transform(scaled)
-            result['metrics'] = [{'label': 'PC1 설명 분산', 'value': model.explained_variance_ratio_[0]}, {'label': 'PC2 설명 분산', 'value': model.explained_variance_ratio_[1]}]
-            result['tables'] = [table('성분 가중치', pd.DataFrame({'feature': features, 'PC1': model.components_[0], 'PC2': model.components_[1]}))]
+            result['metrics'] = [{'label':f'PC{j+1} 설명 분산','value':v} for j,v in enumerate(model.explained_variance_ratio_)]
+            result['tables'] = [table('성분 가중치', pd.DataFrame({'feature':features,**{f'PC{j+1}':v for j,v in enumerate(model.components_)}}))]
             result['plot'] = {'kind': 'scatter', 'data': [{'x': float(row[0]), 'y': float(row[1]), 'group': 'PCA', 'size': 1} for row in projected[:5000]]}
+            from .features.analytics.estimators import record as record_estimator
+            record_estimator(result,model)
             return clean(result)
         else:
-            labels = IsolationForest(contamination=request.contamination, random_state=request.hyperparameters.seed, n_estimators=request.hyperparameters.n_estimators, n_jobs=1).fit_predict(scaled)
+            from .features.analytics.estimators import isolation_options
+            model=IsolationForest(**isolation_options(request,len(scaled))).fit(scaled)
+            labels=model.predict(scaled)
             result['metrics'] = [{'label': '이상치', 'value': int((labels == -1).sum())}, {'label': '정상', 'value': int((labels == 1).sum())}]
+        from .features.analytics.estimators import record as record_estimator
+        record_estimator(result,model)
         output = complete.copy()
         row_name = 'source_row'
         while row_name in output:

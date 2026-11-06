@@ -8,6 +8,8 @@
 | 데이터 탐색·차트·보고서 작성 | [화면으로 따라 하는 사용자 가이드](product/user-guide.md) |
 | 차트 종류·입력·시간 집계 | [34종 차트 가이드](product/charts.md) |
 | 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md) |
+| 분석별 자동 표본·최근 구간 처리 | [입력 범위와 결과 해석](product/analysis-scope.md) |
+| 모델 설정 변경·실험 | [하이퍼파라미터 화면 가이드](product/model-parameters.md) |
 | 시계열 구간 변화와 알고리즘 선택 | [다중 변화점 탐지 (ruptures)](product/change-points.md) |
 | 다중 소스·GUI·Python 준비 | [전처리 워크플로우](product/data-preparation.md) |
 | 연결 지원과 최신성 | [커넥터 보장 범위](product/connector-guarantees.md), [SQL 스냅샷 갱신](product/sql-refresh.md) |

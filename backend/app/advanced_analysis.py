@@ -1,3 +1,4 @@
+from .features.analytics.estimators import forest_options,boosting_options,svr_options,record as record_estimator
 """Explicit bounded statistical inference, holdout regression and ordered shift diagnostics."""
 import numpy as np
 import pandas as pd
@@ -91,10 +92,10 @@ def regression(frame,request,features,result):
         'elasticnet':lambda:ElasticNet(alpha=request.alpha,l1_ratio=h.l1_ratio,max_iter=h.max_iter),
         'huber':lambda:HuberRegressor(alpha=request.alpha,epsilon=h.epsilon,max_iter=h.max_iter),
         'quantile_regression':lambda:QuantileRegressor(quantile=request.quantile,alpha=request.alpha,solver='highs'),
-        'random_forest_regression':lambda:RandomForestRegressor(n_estimators=h.n_estimators,max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,n_jobs=1,random_state=h.seed),
-        'gradient_boosting_regression':lambda:HistGradientBoostingRegressor(max_iter=min(h.max_iter,200),max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,learning_rate=h.learning_rate,random_state=h.seed),
-        'svr':lambda:SVR(C=request.alpha,kernel='rbf',gamma=h.gamma,epsilon=h.svr_epsilon,cache_size=128),
-        'pls_regression':lambda:PLSRegression(n_components=min(h.components,len(features)),scale=False),
+        'random_forest_regression':lambda:RandomForestRegressor(**forest_options(h)),
+        'gradient_boosting_regression':lambda:HistGradientBoostingRegressor(**boosting_options(h)),
+        'svr':lambda:SVR(**svr_options(request)),
+        'pls_regression':lambda:PLSRegression(n_components=min(h.components or 2,len(features)),scale=False),
     }
     model=make_pipeline(StandardScaler(),models[request.method]())
     import warnings
@@ -112,6 +113,7 @@ def regression(frame,request,features,result):
     if request.method=='quantile_regression':result['metrics'].append(metric('Pinball loss',mean_pinball_loss(ytest,prediction,alpha=request.quantile)))
     indexes=np.linspace(0,len(prediction)-1,min(5000,len(prediction)),dtype=int)
     result['plot']={'kind':'scatter','x_label':'실제 목표 값','y_label':'예측 값','data':[{'x':float(ytest.iloc[i]),'y':float(prediction[i]),'size':1,'group':'홀드아웃'} for i in indexes]}
+    record_estimator(result,model)
     estimator=model.steps[-1][1]
     if hasattr(estimator,'coef_') and np.asarray(estimator.coef_).size==len(features):
         result['tables'] += [table('표준화 변수 공간의 계수',pd.DataFrame({'feature':features,'coefficient':np.asarray(estimator.coef_).reshape(-1)}))]

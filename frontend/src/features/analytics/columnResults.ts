@@ -17,10 +17,11 @@ export function selectedColumnIndex(result: AnalysisResult) {
 }
 export function comparisonPresentation(table:ResultTable,translate:(value:string)=>string):ResultTable {
   if (table.title!=='Per-column results') return table;
-  const metadata=new Set(['column','status','used_rows','dropped_rows','error']);
-  const columns=['column',...table.columns.filter(key=>!metadata.has(key)),...['used_rows','dropped_rows','status','error'].filter(key=>table.columns.includes(key))];
+  const metadata=new Set(['column','status','used_rows','dropped_rows','error','selection_method','selected_rows']);
+  const columns=['column',...table.columns.filter(key=>!metadata.has(key)),...['used_rows','dropped_rows','selection_method','selected_rows','status','error'].filter(key=>table.columns.includes(key))];
   const rows=table.rows.map(row=>({...Object.fromEntries(columns.map(key=>[key,row[key]??null])),
     status:row.status==='failed'?translate('Failed'):row.status==='succeeded'?translate('Succeeded'):row.status??null,
+    ...(row.selection_method?{selection_method:translate(({pairwise_uniform:'Pairwise correlation sample',pairwise_all:'All pairwise-valid observations',uniform:'Random observation sample',subject_uniform:'Uniform subject cohort sample',stratified:'Group/class-stratified sample',latest:'Latest ordered window',full:'Whole-data analysis',valid_only:'All complete observations'} as Record<string,string>)[String(row.selection_method)]||String(row.selection_method))}:{}),
     error:row.error?translate(String(row.error)):null}));
   return {...table,columns,rows};
 }

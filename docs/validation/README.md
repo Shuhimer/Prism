@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 분석별 자동 처리·하이퍼파라미터 | [양 엔진·실제 모델·화면 입력 검증](analysis-controls.md) |
 | ruptures 다중 변화점 | [알고리즘·입력·Agent·대시보드·테마 검증](change-points.md) |
 | 전체 UI 상세 재점검 | [화면별 판단·개선·검증](ux-detail-followup.md) |
 | 예측 시뮬레이션 사용성 | [화면 검토·개선·브라우저 검증](simulation-design-review.md) |

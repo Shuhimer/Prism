@@ -30,7 +30,7 @@ def encode(pipeline, x, features, target, classification=False):
     elif hasattr(model,'estimators_'):
         state.update(kind='forest',trees=[tree_state(t.tree_,classification) for t in model.estimators_])
     elif hasattr(model,'support_vectors_'):
-        state.update(kind='svr',vectors=model.support_vectors_.tolist(),dual=model.dual_coef_[0].tolist(),gamma=float(model._gamma),intercept=float(model.intercept_[0]))
+        state.update(kind='svr',vectors=model.support_vectors_.tolist(),dual=model.dual_coef_[0].tolist(),gamma=float(model._gamma),intercept=float(model.intercept_[0]),kernel=model.kernel,degree=int(model.degree),coef0=float(model.coef0))
     elif hasattr(model,'coef_'):
         # Derive the affine map through predict for PLS, including internal centering.
         if model.__class__.__name__=='PLSRegression':
@@ -57,11 +57,21 @@ def predict(state, values):
     if kind=='linear':raw=np.asarray(state['coef'])@x+state['intercept']
     elif kind=='forest':raw=np.mean([tree_predict(t,x.astype(np.float32)) for t in state['trees']],axis=0)
     elif kind=='histogram':raw=np.asarray(state['intercept']).ravel()+np.sum([[tree_predict(t,x) for t in stage] for stage in state['trees']],axis=0)
-    elif kind=='svr':raw=np.dot(np.exp(-state['gamma']*np.sum((np.asarray(state['vectors'])-x)**2,axis=1)),state['dual'])+state['intercept']
+    elif kind=='svr':
+        vectors=np.asarray(state['vectors']);kernel=state.get('kernel','rbf')
+        with np.errstate(over='ignore',invalid='ignore'):
+            dot=vectors@x
+            if kernel=='rbf':weights=np.exp(-state['gamma']*np.sum((vectors-x)**2,axis=1))
+            elif kernel=='linear':weights=dot
+            elif kernel=='poly':weights=(state['gamma']*dot+state.get('coef0',0))**state.get('degree',3)
+            elif kernel=='sigmoid':weights=np.tanh(state['gamma']*dot+state.get('coef0',0))
+            else:raise HTTPException(422,'Unsupported SVR scenario kernel.')
+            raw=np.dot(weights,state['dual'])+state['intercept']
     elif kind=='cox':
         risk=float(np.exp(np.clip(np.asarray(state['coef'])@x,-40,40)))
         return {'prediction':float(np.exp(-state['cumulative_hazard']*risk)),'relative_risk':risk}
     else:raise HTTPException(422,'Unsupported scenario model.')
+    if not np.isfinite(np.asarray(raw,dtype=float)).all():raise HTTPException(422,'Scenario produces nonfinite predictions. Reduce the input range or adjust model parameters.')
     if state['classification']:
         if kind=='forest':prob=np.asarray(raw)
         elif len(state['classes'])==2:

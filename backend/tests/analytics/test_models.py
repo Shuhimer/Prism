@@ -197,3 +197,11 @@ def test_default_analysis_repeats_without_creating_snapshot_datasets(method):
         assert 'model_id' not in result and 'source_snapshot_dataset_id' not in result and 'output_dataset_id' not in result
     assert stored_datasets()==before
     assert {str(p):p.stat().st_size for p in storage.catalog_path().parent.rglob('*.parquet')}==files_before
+
+
+def test_sample_training_uses_complete_rows_before_reservoir():
+    rng=np.random.default_rng(42)
+    x=np.full(12000,np.nan);x[-50:]=rng.normal(size=50)
+    source=storage.save('sparse model',pd.DataFrame({'x':x,'z':rng.normal(size=12000)}))
+    result=models.train(source['id'],AnalysisConfig(method='kmeans',features=['x','z'],execution_mode='sample',sample_size=50))
+    assert result['model_training']['used_rows']==50

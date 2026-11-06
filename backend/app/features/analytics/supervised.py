@@ -1,3 +1,4 @@
+from .estimators import forest_options,boosting_options,record as record_estimator
 """Training-only parameter selection and held-out classification evaluation."""
 import numpy as np
 import pandas as pd
@@ -27,8 +28,8 @@ def fit(model, x, y, request, result, classification=False, temporal=False):
     if 'alpha' in params:grid['model__alpha']=[request.alpha*.1,request.alpha,request.alpha*10]
     if 'C' in params:grid['model__C']=[request.alpha*.1,request.alpha,request.alpha*10]
     if 'max_depth' in params:grid['model__max_depth']=sorted({max(1,request.hyperparameters.max_depth//2),request.hyperparameters.max_depth})
-    if 'learning_rate' in params:grid['model__learning_rate']=[.03,.1,.2]
-    if 'n_components' in params:grid['model__n_components']=list(range(1,min(x.shape[1],request.hyperparameters.components)+1))
+    if 'learning_rate' in params:grid['model__learning_rate']=sorted({max(.001,request.hyperparameters.learning_rate/3),request.hyperparameters.learning_rate,min(1.,request.hyperparameters.learning_rate*3)})
+    if 'n_components' in params:grid['model__n_components']=list(range(1,min(x.shape[1],request.hyperparameters.components or 2)+1))
     if not grid:raise HTTPException(422,'No supported search space for this method.')
     cv=TimeSeriesSplit(folds) if temporal else (StratifiedKFold(folds,shuffle=True,random_state=request.hyperparameters.seed) if classification else KFold(folds,shuffle=True,random_state=request.hyperparameters.seed))
     quantile = request.method == 'quantile_regression'
@@ -56,12 +57,13 @@ def run(frame, request, features, result):
     weight=None if h.class_weight=='none' else 'balanced'
     model={
         'logistic_classification':lambda:LogisticRegression(C=request.alpha,max_iter=h.max_iter,class_weight=weight,random_state=h.seed),
-        'random_forest_classification':lambda:RandomForestClassifier(n_estimators=h.n_estimators,max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,class_weight=weight,n_jobs=1,random_state=h.seed),
-        'gradient_boosting_classification':lambda:HistGradientBoostingClassifier(max_iter=min(h.max_iter,200),max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,learning_rate=h.learning_rate,class_weight=weight,random_state=h.seed),
+        'random_forest_classification':lambda:RandomForestClassifier(**forest_options(h,True),class_weight=weight),
+        'gradient_boosting_classification':lambda:HistGradientBoostingClassifier(**boosting_options(h),class_weight=weight),
     }[request.method]()
     record(result, request, kind='holdout', split='stratified_random_holdout',
            train_rows=len(xt), test_rows=len(xv), seed=h.seed, requested_test_fraction=h.test_size)
     fitted=fit(model,xt,yt,request,result,classification=True)
+    record_estimator(result,fitted)
     pred=fitted.predict(xv);proba=fitted.predict_proba(xv);classes=fitted.classes_.tolist()
     result.update(used_rows=len(data),dropped_rows=len(frame)-len(data))
     result['metrics']=[{'label':k,'value':float(v)} for k,v in {'Accuracy':accuracy_score(yv,pred),'Balanced accuracy':balanced_accuracy_score(yv,pred),'Macro F1':f1_score(yv,pred,average='macro',zero_division=0),'Log loss':log_loss(yv,proba,labels=classes)}.items()]

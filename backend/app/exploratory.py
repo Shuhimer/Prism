@@ -70,8 +70,10 @@ def run(frame, request, features, result):
     else:
         complete=frame[features].replace([np.inf,-np.inf],np.nan).dropna()
         if len(features)<2 or not 5<=len(complete)<=10000 or (complete.nunique()<2).all(): raise HTTPException(422,'LOF는 수치 변수 2개 이상, 변동이 있는 완전한 행 5~10,000개가 필요합니다.')
-        model=LocalOutlierFactor(n_neighbors=min(request.hyperparameters.neighbors,len(complete)-1),contamination=request.contamination,n_jobs=1)
+        from .features.analytics.estimators import neighbor_options,record as record_estimator
+        model=LocalOutlierFactor(n_neighbors=min(request.hyperparameters.neighbors,len(complete)-1),contamination=request.contamination,**neighbor_options(request.hyperparameters))
         labels=model.fit_predict(StandardScaler().fit_transform(complete))
+        record_estimator(result,model)
         result.update(used_rows=len(complete),dropped_rows=len(frame)-len(complete))
         result['metrics']=[{'label':'이상치','value':int((labels==-1).sum())},{'label':'이웃 수','value':model.n_neighbors_}]
         result['tables']=[table('LOF 점수 (처음 1,000행)',pd.DataFrame({'source_row':complete.index.to_numpy()+1,'label':labels,'LOF':-model.negative_outlier_factor_}))]

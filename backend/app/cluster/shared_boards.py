@@ -290,6 +290,12 @@ def analysis(grant_id: str, widget_id: str):
         evidence = public_evaluation(source.get('evaluation'))
         if evidence is not None:
             result['evaluation'] = evidence
+        from ..features.analytics.adaptive import public_receipt
+        from ..features.analytics.estimators import public_parameters
+        receipt=public_receipt(source.get('automatic_selection'))
+        if receipt is not None:result['automatic_selection']=receipt
+        applied=public_parameters(source.get('applied_parameters'))
+        if applied is not None:result['applied_parameters']=applied
         if view == 'plot':
             result['plot'] = source.get('plot')
         elif view == 'table':

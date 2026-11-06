@@ -1,3 +1,4 @@
+from .features.analytics.estimators import kmeans_options,isolation_options,neighbor_options,validate as validate_estimator
 """Service-created, authenticated JSON models and complete snapshot predictions.
 
 No Python objects are deserialized. Fitted parameters are allowlisted, validated,
@@ -97,7 +98,9 @@ def checked_artifact(value):
             if not 2 <= len(centers) <= 12: raise HTTPException(409, '군집 수가 올바르지 않습니다.')
             array('centers', (len(centers), n))
         elif method == 'pca':
-            array('components', (2,n)); array('pca_mean', (n,))
+            components=value['parameters'].get('components',[])
+            if not isinstance(components,(list,tuple)) or not 2<=len(components)<=min(10,n):raise HTTPException(409,'Invalid PCA component count')
+            array('components', (len(components),n)); array('pca_mean', (n,))
         elif method == 'isolation_forest':
             trees = value['parameters'].get('trees', [])
             if not isinstance(trees,list) or not 1 <= len(trees) <= 100: raise HTTPException(409, '모델 트리 수가 올바르지 않습니다.')
@@ -245,12 +248,12 @@ def snapshot(identifier, prefix):
     return path,column,profile
 
 
-def batches(path,columns=None):
+def batches(path,columns=None,batch_size=8192):
     file=pq.ParquetFile(path)
     width=len(columns) if columns else len(file.schema_arrow)
     # Wide output snapshots use smaller batches, while model feature-only passes
     # preserve the existing 8,192-row incremental-learning semantics.
-    size=min(8192,max(1,262144//max(1,width)))
+    size=batch_size if columns is not None and width<=32 else min(batch_size,max(1,262144//max(1,width)))
     yield from file.iter_batches(batch_size=size,columns=columns)
 
 
@@ -267,7 +270,8 @@ def training_data(path,features,request):
     if request.execution_mode=='sample':
         with e.session() as conn:
             conn.execute('SET threads=1')
-            query=f'SELECT {",".join(e.ident(n) for n in names)} FROM read_parquet({e.literal(path)}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'
+            valid=' AND '.join(f'{e.finite(n)} IS NOT NULL' for n in names)
+            query=f'SELECT {",".join(e.ident(n) for n in names)} FROM (SELECT * FROM read_parquet({e.literal(path)}) WHERE {valid}) AS complete_training_rows USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'
             frame=conn.execute(query).fetchdf()
         data=frame.apply(__import__('pandas').to_numeric,errors='coerce').to_numpy(dtype=float)
         data=data[np.isfinite(data).all(axis=1)]
@@ -305,18 +309,19 @@ def fit(path,features,request,rows):
         for batch in batches(path,features):
             data,valid=numeric_batch(batch,features);data=data[valid]
             if len(data): scaler.partial_fit(data);used+=len(data)
-        minimum=request.k if method=='kmeans' else 2
+        minimum=request.k if method=='kmeans' else request.hyperparameters.pca_components
         if used<max(5,minimum): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
-        model=MiniBatchKMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,n_init=request.hyperparameters.n_init,batch_size=8192) if method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
-        pending=np.empty((0,len(features)))
-        for batch in batches(path,features):
-            data,valid=numeric_batch(batch,features);data=data[valid]
-            if not len(data): continue
-            scaled=scaler.transform(data)
-            if len(pending)>=minimum and len(scaled)>=minimum:
-                model.partial_fit(pending);pending=scaled
-            else: pending=np.concatenate([pending,scaled])
-        if len(pending): model.partial_fit(pending)
+        model=MiniBatchKMeans(**kmeans_options(request,True)) if method=='kmeans' else IncrementalPCA(n_components=request.hyperparameters.pca_components,batch_size=request.hyperparameters.batch_size)
+        for epoch in range(request.hyperparameters.kmeans_batch_passes if method=='kmeans' else 1):
+            pending=np.empty((0,len(features)))
+            for batch in batches(path,features,request.hyperparameters.batch_size):
+                data,valid=numeric_batch(batch,features);data=data[valid]
+                if not len(data):continue
+                scaled=scaler.transform(data)
+                if len(pending)>=minimum and len(scaled)>=minimum:
+                    model.partial_fit(pending);pending=scaled
+                else:pending=np.concatenate([pending,scaled])
+            if len(pending):model.partial_fit(pending)
     else:
         data=training_data(path,features,request)
         if len(data)<5: raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
@@ -331,17 +336,17 @@ def fit(path,features,request,rows):
         if method=='kmeans':
             from sklearn.cluster import KMeans
             if request.k>len(np.unique(scaled,axis=0)): raise HTTPException(422,'고유 관측값보다 군집이 많습니다.')
-            model=KMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,n_init=request.hyperparameters.n_init,max_iter=request.hyperparameters.max_iter).fit(scaled)
+            model=KMeans(**kmeans_options(request)).fit(scaled)
         elif method=='pca':
             from sklearn.decomposition import PCA
-            model=PCA(n_components=2,random_state=42).fit(scaled)
+            model=PCA(n_components=request.hyperparameters.pca_components,random_state=request.hyperparameters.seed).fit(scaled)
         elif method=='isolation_forest':
             from sklearn.ensemble import IsolationForest
-            model=IsolationForest(contamination=request.contamination,random_state=request.hyperparameters.seed,n_estimators=request.hyperparameters.n_estimators,n_jobs=1).fit(scaled)
+            model=IsolationForest(**isolation_options(request,len(scaled))).fit(scaled)
         else:
             from sklearn.cluster import DBSCAN
             if request.execution_mode!='exact' or rows>10000: raise HTTPException(422,'DBSCAN 전체 행 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
-            labels=DBSCAN(eps=request.eps,min_samples=request.min_samples).fit_predict(scaled)
+            labels=DBSCAN(eps=request.eps,min_samples=request.min_samples,**neighbor_options(request.hyperparameters)).fit_predict(scaled)
             return {},used,labels
     parameters={'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist()}
     if method=='kmeans': parameters['centers']=model.cluster_centers_.tolist()
@@ -369,7 +374,7 @@ def infer(artifact,data):
         return {'cluster':np.argmin(distance,axis=1)}
     if method=='pca':
         projected=(scaled-np.array(p['pca_mean']))@np.array(p['components']).T
-        return {'PC1':projected[:,0],'PC2':projected[:,1]}
+        return {f'PC{i+1}':projected[:,i] for i in range(projected.shape[1])}
     if method=='isolation_forest':
         scaled=scaled.astype(np.float32)
         depth=np.zeros(len(data))
@@ -394,7 +399,7 @@ def write_output(path,artifact,row_id,dbscan_labels=None):
         candidate='analysis_'+name
         while candidate in source_names: candidate='_'+candidate
         return candidate
-    result_names={name:safe_name(name) for name in {'status','prediction','cluster','PC1','PC2','anomaly_score','label'}}
+    result_names={name:safe_name(name) for name in ({'status','prediction','cluster','anomaly_score','label'}|{f'PC{i+1}' for i in range(10)})}
     try:
         for batch in batches(path):
             data,valid=numeric_batch(batch,artifact['features'])
@@ -425,8 +430,14 @@ def train(identifier,request):
     if request.method not in KINDS: raise HTTPException(422,'모델 저장은 회귀·군집·PCA·이상치 분석에서 지원합니다.')
     signing_key()  # fail before expensive work if deployment is not configured
     profile=storage.get(identifier)
+    if request.execution_mode=='auto':
+        from .features.analytics.scope import policy
+        limits=policy(request)
+        mode='exact' if limits['streamed'] or profile['rows']<=min(limits['source_limit'] or 100000,limits['valid_limit'] or 100000) else 'sample'
+        request=request.model_copy(update={'execution_mode':mode,'sample_size':min(request.sample_size,limits['sample_limit'])})
     numeric=[c['name'] for c in profile['columns'] if c['numeric']]
     features=list(dict.fromkeys(request.features or numeric[:8]))
+    validate_estimator(request,features)
     if any(f not in numeric for f in features): raise HTTPException(422,'모델 수치형 변수를 확인해 주세요.')
     if request.method!='regression' and len(features)<2: raise HTTPException(422,'모델에는 수치형 변수가 두 개 이상 필요합니다.')
     if request.method=='regression' and (request.target not in numeric or request.target in features): raise HTTPException(422,'회귀 목표 변수를 확인해 주세요.')

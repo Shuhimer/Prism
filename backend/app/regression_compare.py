@@ -32,6 +32,7 @@ def run(frame, request, features, result):
                      'R2':float(r2_score(y.iloc[test],pred)) if y.iloc[test].nunique()>1 else None,
                      'train_n':len(train),'test_n':len(test)})
         if hasattr(model,'named_steps'):scalers[name]=model.named_steps['standardscaler'].mean_.tolist()
+    result['applied_parameters']={'estimator':'Shared holdout OLS / Ridge','parameters':{'ridge_alpha':request.alpha}}
     fingerprint=hashlib.sha256(hash_pandas_object(values,index=True).values.tobytes()).hexdigest()
     result.update(used_rows=len(valid),dropped_rows=len(frame)-len(valid),
         tables=[{'title':'Shared holdout comparison','columns':list(rows[0]),'rows':rows}],metrics=[],

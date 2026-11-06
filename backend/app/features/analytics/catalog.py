@@ -17,10 +17,11 @@ def category_for(method):
 
 def catalog():
     from ...analysis import AnalysisConfig
-    from .scope import policy
+    from .scope import policy,automatic_strategy
     from .feature_policy import feature_policy
-    return {'feature_policies':{method:feature_policy(method) for category in CATEGORIES for method in category['methods']},'execution_scopes':{method:policy(AnalysisConfig(method=method)) for category in CATEGORIES for method in category['methods']},'categories':CATEGORIES,'history':{'id':'history','label':'Analysis history & comparison'},
+    from .parameters import catalog as parameter_catalog
+    return {'parameter_controls':parameter_catalog(),'feature_policies':{method:feature_policy(method) for category in CATEGORIES for method in category['methods']},'automatic_strategies':{method:automatic_strategy(AnalysisConfig(method=method)) for category in CATEGORIES for method in category['methods']},'execution_scopes':{method:policy(AnalysisConfig(method=method)) for category in CATEGORIES for method in category['methods']},'categories':CATEGORIES,'history':{'id':'history','label':'Analysis history & comparison'},
             'workflow':['data','modeler','builder','analysis','dashboard'],
             'navigation':{'analysis_page':'statistics','category_field':'analysis_category','legacy_pages':['statistics','mining']},
-            'limits':['Analysis results are saved snapshots, not automatically refitted by dashboard filters.',
+            'limits':['Automatic mode selects a complete-row sample, within-group/class sample, or latest chronological window according to method; inspect automatic_selection and do not claim whole-population inference from a subset.', 'Analysis results are saved snapshots, not automatically refitted by dashboard filters.',
                       'Prediction simulation is available only when a saved run contains a supported predictor.']}

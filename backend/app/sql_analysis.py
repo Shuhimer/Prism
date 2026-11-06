@@ -1,3 +1,4 @@
+from .features.analytics.estimators import kmeans_options,record as record_estimator,validate as validate_estimator
 from .measurements import measured
 """Native aggregate statistics and bounded/streaming model execution."""
 import math
@@ -42,10 +43,14 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
     from .features.analytics.evaluation import enforce, annotate
     enforce(request)
     result = annotate(_run(identifier, request, filters), request)
+    if request.execution_mode=='auto' and 'automatic_selection' not in result and request.method!='ruptures' and not result.get('column_results'):
+        from .features.analytics.adaptive import Selection
+        result['automatic_selection']=Selection('full',result['source_rows'],result['source_rows'],result['source_rows'],None).receipt()
+    result['parameters']['execution_mode']=request.execution_mode
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
     from .features.analytics.scope import policy
-    result['execution_scope']={**policy(request),'mode':request.execution_mode,'population_rows':result.get('population_rows',result['source_rows']),'requested_sample_rows':request.sample_size if request.execution_mode=='sample' else None,'sampled_rows':result.get('sample_rows'),'used_rows':result['used_rows'],'excluded_rows':result['dropped_rows'],'sampling_method':'reservoir without replacement, seed 42' if request.execution_mode=='sample' else None}
+    result['execution_scope']={**policy(request),'mode':request.execution_mode,'effective_mode':result.get('automatic_selection',{}).get('effective_mode',request.execution_mode),'selection':result.get('automatic_selection'),'population_rows':result.get('population_rows',result['source_rows']),'requested_sample_rows':request.sample_size if request.execution_mode=='sample' else None,'sampled_rows':result.get('sample_rows'),'used_rows':result['used_rows'],'excluded_rows':result['dropped_rows'],'sampling_method':result.get('automatic_selection',{}).get('strategy') if result.get('sampled') and request.execution_mode in {'auto','sample'} else 'reservoir without replacement, seed 42' if request.execution_mode=='sample' else None}
     result['provenance'] = {
         'schema_version': 1,
         'definition_sha256': hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest(),
@@ -73,15 +78,27 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
     result['basis'] = capture(identifier, 'fixed_analysis', {**request.model_dump(), 'filters': [f.model_dump() for f in filters]}, result)
     if request.persist_model:
         from . import models
-        result.update(models.train(identifier, request))
+        training=request.model_copy(update={'execution_mode':result.get('automatic_selection',{}).get('effective_mode','exact') if request.execution_mode in {'auto','sample'} else request.execution_mode,'sample_size':result.get('sample_rows') or request.sample_size})
+        result.update(models.train(identifier, training))
         result['notes'].append('저장 모델은 고정된 원본 스냅샷의 학습 범위로 별도 재학습합니다. 위 평가 지표는 기존 분석 평가이며, 저장 모델의 전체행 출력은 파생 데이터셋에서 확인하세요.')
     return result
 
 
-def _run(identifier, request: AnalysisConfig, filters=None):
+def _run(identifier, request: AnalysisConfig, filters=None, source_override=None, profile_override=None):
+    value=_execute(identifier,request,filters,source_override,profile_override)
+    if request.execution_mode in {'auto','latest','sample'}:
+        value['parameters']['execution_mode']=request.execution_mode
+        if request.method!='ruptures' and not value.get('column_results') and 'automatic_selection' not in value:
+            from .features.analytics.adaptive import Selection
+            value['automatic_selection']=Selection('full',value['source_rows'],value.get('used_rows') or value['source_rows'],value['source_rows'],None).receipt()
+            if request.method in {'descriptive','correlation'}:value['automatic_selection'].update(eligible_rows=None,excluded_invalid_rows=None)
+    return value
+
+
+def _execute(identifier, request: AnalysisConfig, filters=None, source_override=None, profile_override=None):
     if request.tuning.enabled and request.method not in {'logistic_classification','random_forest_classification','gradient_boosting_classification','autoregression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
         raise HTTPException(422, 'This method does not support automatic parameter search.')
-    profile=storage.get(identifier)
+    profile=profile_override or storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
     features=list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     request=request.model_copy(update={'features':features})
@@ -93,9 +110,9 @@ def _run(identifier, request: AnalysisConfig, filters=None):
     policy=feature_policy(request.method)
     if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
         raise HTTPException(422,policy['description'])
-    source=e.source(identifier)
+    source=source_override or e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
-    if request.method in CHANGES | {'ruptures','autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
+    if request.method in CHANGES | {'ruptures','autoregression'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
     from .features.analytics.service import METHODS as new_methods
     extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
@@ -109,15 +126,22 @@ def _run(identifier, request: AnalysisConfig, filters=None):
             profile = {**profile, 'rows': count}
             if not count and (request.execution_mode == 'sample' or request.method not in {'descriptive', 'correlation'}):
                 raise HTTPException(422, '필터 범위에 분석할 행이 없습니다.')
+        validate_estimator(request,features)
+        if request.execution_mode in {'auto','latest','sample'}:
+            from .features.analytics.adaptive import prepare_sql, annotate as annotate_selection
+            effective=request.model_copy(update={'execution_mode':'exact'})
+            if request.method=='ruptures':
+                from .features.analytics.adaptive import guard
+                guard(request,profile['rows'])
+                request=effective
+            else:
+                selected,selection=prepare_sql(connection,source,request,profile)
+                if selection.strategy=='full':
+                    request=effective
+                else:
+                    frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({selected}) LIMIT {selection.selected+1}').fetchdf()
+                    return clean(annotate_selection(run_frame(frame,effective),selection,request,frame))
         result=result_base(profile,request)
-        if request.execution_mode=='sample':
-            connection.execute('SET threads=1')
-            sampled=f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)'
-            frame=connection.execute(sampled).fetchdf()
-            value=run_frame(frame,request)
-            value.update({'sampled':True,'sample_rows':len(frame),'population_rows':profile['rows'],'source_rows':profile['rows'],'engine':'duckdb'})
-            value['notes'].insert(0,f'명시적 표본 분석: 전체 {profile["rows"]:,}행 중 {len(frame):,}행. 제외 행 수는 표본 내 결측 행입니다. 전체 데이터의 정확한 모델 결과가 아닙니다.')
-            return clean(value)
         if request.method=='descriptive':
             quantile='approx_quantile' if profile['rows']>100000 else 'quantile_cont'
             rows=[];dtypes={c['name']:c['dtype'] for c in profile['columns']}
@@ -232,6 +256,7 @@ def regression(connection,source,profile,request):
     score=e.rows(connection,f'SELECT avg(pow({target}-({prediction}),2)) AS mse,var_pop({target}) AS variance FROM ({test})')[0]
     points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
     result=result_base(profile,request)
+    result['applied_parameters']={'estimator':'OLS sufficient statistics','parameters':{'fit_intercept':True}}
     result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', f'결정적 hash 홀드아웃 약 {h.test_size:.0%} 평가 · seed={h.seed}' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
     from .features.analytics.evaluation import record
     record(result, request, kind='holdout' if holdout else 'training',
@@ -261,22 +286,23 @@ def incremental(connection,source,profile,request):
     if summary['n']<max(5,request.k if request.method=='kmeans' else 5): raise HTTPException(422,'유효한 학습 행이 부족합니다.')
     means=np.array([summary[f'm{i}'] for i in range(len(features))]);scales=np.array([summary[f's{i}'] or 1 for i in range(len(features))])
     if all(not summary[f's{i}'] for i in range(len(features))): raise HTTPException(422,'변수에 변동이 없습니다.')
-    model=MiniBatchKMeans(n_clusters=request.k,random_state=request.hyperparameters.seed,batch_size=8192,n_init=request.hyperparameters.n_init) if request.method=='kmeans' else IncrementalPCA(n_components=2,batch_size=8192)
+    model=MiniBatchKMeans(**kmeans_options(request,True)) if request.method=='kmeans' else IncrementalPCA(n_components=request.hyperparameters.pca_components,batch_size=request.hyperparameters.batch_size)
     def batches():
-        reader=connection.execute(base).fetch_record_batch(rows_per_batch=8192)
+        reader=connection.execute(base).fetch_record_batch(rows_per_batch=request.hyperparameters.batch_size)
         for batch in reader:
             raw=np.column_stack([batch.column(i).to_numpy(zero_copy_only=False) for i in range(len(features))])
             yield raw,(raw-means)/scales
-    pending=None
     trained_rows=0
-    minimum=request.k if request.method=='kmeans' else 2
-    for raw,scaled in batches():
-        if pending is None: pending=scaled
-        elif len(scaled)<minimum: pending=np.concatenate([pending,scaled])
-        else:
-            model.partial_fit(pending);trained_rows+=len(pending);pending=scaled
-    if pending is not None:
-        model.partial_fit(pending);trained_rows+=len(pending)
+    minimum=request.k if request.method=='kmeans' else request.hyperparameters.pca_components
+    passes=request.hyperparameters.kmeans_batch_passes if request.method=='kmeans' else 1
+    for epoch in range(passes):
+        pending=None
+        for raw,scaled in batches():
+            if pending is None:pending=scaled
+            elif len(scaled)<minimum:pending=np.concatenate([pending,scaled])
+            else:
+                model.partial_fit(pending);trained_rows+=len(pending);pending=scaled
+        if pending is not None:model.partial_fit(pending);trained_rows+=len(pending)
     row_name='source_row'
     while row_name in features: row_name='_'+row_name
     cluster_name='analysis_cluster'
@@ -294,13 +320,14 @@ def incremental(connection,source,profile,request):
             for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(projected[i,0]),'y':float(projected[i,1]),'group':'PCA','size':1})
         ordinal+=len(raw)
     result=result_base(profile,request)
-    result.update(training_rows=trained_rows,used_rows=summary['n'],dropped_rows=profile['rows']-summary['n'],plot={'kind':'scatter','data':points},notes=[f'전체 유효 행을 8,192행 배치로 처리 · 전체 데이터의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · {row_name}는 유효 행 처리 순서입니다.'])
+    record_estimator(result,model,batch=True,passes=passes)
+    result.update(training_rows=trained_rows,used_rows=summary['n'],dropped_rows=profile['rows']-summary['n'],plot={'kind':'scatter','data':points},notes=[f'전체 유효 행을 {request.hyperparameters.batch_size:,}행 배치로 처리 · 전체 데이터의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · {row_name}는 유효 행 처리 순서입니다.'])
     if request.method=='kmeans':
         result['algorithm']='MiniBatchKMeans';result['notes'].append('대용량에서는 MiniBatchKMeans를 사용합니다. 전체 Lloyd K-Means와 동일한 중심을 보장하지 않습니다.')
         result['metrics']=[{'label':'군집 수','value':len(groups)},{'label':'Inertia','value':inertia}]
         result['tables']=[table('군집별 행 수',[{'group':key,'count':value} for key,value in sorted(groups.items())]),table('행별 결과 (처음 1,000개 유효 행)',output)]
     else:
         result['algorithm']='IncrementalPCA';result['notes'].append('IncrementalPCA는 배치 근사이며 전체 SVD PCA와 동일한 성분을 보장하지 않습니다.')
-        result['metrics']=[{'label':'PC1 설명 분산','value':float(model.explained_variance_ratio_[0])},{'label':'PC2 설명 분산','value':float(model.explained_variance_ratio_[1])}]
-        result['tables']=[table('성분 가중치',[{'feature':name,'PC1':float(model.components_[0,i]),'PC2':float(model.components_[1,i])} for i,name in enumerate(features)])]
+        result['metrics']=[{'label':f'PC{j+1} 설명 분산','value':float(v)} for j,v in enumerate(model.explained_variance_ratio_)]
+        result['tables']=[table('성분 가중치',[{'feature':name,**{f'PC{j+1}':float(v[i]) for j,v in enumerate(model.components_)}} for i,name in enumerate(features)])]
     return clean(result)

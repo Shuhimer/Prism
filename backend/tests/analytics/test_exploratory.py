@@ -35,7 +35,7 @@ def test_lof_detects_isolated_point():
 
 @pytest.mark.parametrize('method,size',[('normality',10001),('ecdf',5001),('lof',10001)])
 def test_bounds_are_explicit(method,size):
-    with pytest.raises(HTTPException):run(pd.DataFrame({'x':np.arange(size),'y':np.arange(size)}),AnalysisConfig(method=method,features=['x','y']))
+    with pytest.raises(HTTPException):run(pd.DataFrame({'x':np.arange(size),'y':np.arange(size)}),AnalysisConfig(method=method,features=['x','y'],execution_mode='exact'))
 
 @pytest.mark.parametrize('method',['ecdf','qq','normality','mannwhitney','kruskal','lof'])
 def test_api_saved_result_and_dataset_projection(tmp_path,monkeypatch,method):

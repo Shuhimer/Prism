@@ -53,7 +53,7 @@ def input_rows(settings, total):
     )
 
 
-def ordered_source(connection, source, request, columns, reader=None):
+def ordered_source(connection, source, request, columns, reader=None, limit=None):
     """Validate the population order before selecting a deterministic latest window."""
     from ... import engine as e
 
@@ -82,9 +82,9 @@ def ordered_source(connection, source, request, columns, reader=None):
     )[0]
     if not counts["n"] == counts["present"] == counts["unique_n"]:
         raise HTTPException(422, "Order values must be unique and nonmissing.")
-    if request.change_points.overflow == "latest":
+    if limit is not None or request.change_points.overflow == "latest":
         descending = ",".join(f"{e.ident(c)} DESC" for c in orders)
-        source = f"SELECT * FROM ({source}) AS ordered_population ORDER BY {descending} LIMIT {window_limit(request.change_points)}"
+        source = f"SELECT * FROM ({source}) AS ordered_population ORDER BY {descending} LIMIT {limit or window_limit(request.change_points)}"
     return source
 
 

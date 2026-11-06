@@ -29,11 +29,15 @@ def run_columns(request, execute):
     for entry in entries:
         child=entry.get('result',{})
         rows.append({'column':entry['column'],'status':entry['status'],'used_rows':child.get('used_rows'),'dropped_rows':child.get('dropped_rows'),
+            **({'selection_method':child['automatic_selection']['strategy'],'selected_rows':child['automatic_selection']['selected_rows']} if child.get('automatic_selection') else {}),
             **{metric['label']:metric['value'] for metric in child.get('metrics',[])},'error':entry.get('error')})
         tables.extend({**table,'title':entry['column']+' · '+table['title']} for table in child.get('tables',[]))
     first=successful[0]['result']
     columns=list(dict.fromkeys(key for row in rows for key in row))
     return {**{key:first[key] for key in ('source_rows','sampled','sample_rows','population_rows','engine') if key in first},
+        **({'automatic_selection':{'strategy':'per_column','effective_mode':'per_column','columns':[{ 'column':entry['column'],**entry['result']['automatic_selection']} for entry in successful if entry['result'].get('automatic_selection')]}} if any(entry['result'].get('automatic_selection') for entry in successful) else {}),
+        'sampled':any(entry['result'].get('sampled',False) for entry in successful),
+        'sample_rows':None,
         'method':request.method,'parameters':request.model_dump(),'used_rows':None,'dropped_rows':None,'row_accounting':'per_column',
         'metrics':[],'plot':None,'tables':[{'title':'Per-column results','columns':columns,'rows':rows}]+tables,'column_results':entries,
         'notes':['Each column is analyzed independently; valid and excluded rows are reported per column. Failed columns are shown, not silently dropped.',

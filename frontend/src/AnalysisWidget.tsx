@@ -1,3 +1,4 @@
+import {ScopeReceipt} from './features/analytics/ScopeReceipt';
 import { comparisonPresentation } from './features/analytics/columnResults';
 import { supportTable } from './features/analytics/inputSupport';
 import { EvaluationDetails } from './features/analytics/EvaluationDetails';
@@ -27,6 +28,7 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
   const table = selectedTable && supportTable(comparisonPresentation(selectedTable,translateMessage),t);
   const summaryTable = result.tables[0] && comparisonPresentation(result.tables[0],translateMessage);
   return <div className={`analysis-widget ${widget.view==='plot'?'analysis-widget-plot':''}`} style={{ padding: 18 }}>
+    {result.automatic_selection&&result.automatic_selection.strategy!=='full'&&<ScopeReceipt compact value={result.automatic_selection}/>}
     {widget.view === 'plot' && result.plot?.surface ? <ResponseSurface key={widget.runId} data={result.plot.surface}/> : widget.view === 'plot' && option ? <ChartView compact option={option} /> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} translateHeaders={selectedTable?.title==='Per-column results'} /> : <>
       <div className="analysis-metrics">{result.metrics.map(m => <div key={m.label}><span>{t(m.label)}</span><strong>{number(m.value)}</strong></div>)}</div>
 

@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   page.screenshot(path=f'/tmp/workbench-builder-{theme}.png')
  navigation_item(page,L('Descriptive statistics & distributions')).click()
  history=page.locator('.toolbar-disclosure');expect(history).not_to_have_attribute('open','')
- expect(page.get_by_text('Model parameters and evaluation',exact=True)).not_to_be_visible()
+ expect(page.get_by_text(L('Model parameters and evaluation'),exact=True)).not_to_be_visible()
  run=page.get_by_role('button',name='분석 실행',exact=True);expect(run).to_be_enabled(timeout=15000);run.click()
  expect(page.locator('.analysis-meta')).to_be_visible(timeout=30000)
  page.get_by_role('button',name='분석 결과 더보기',exact=True).click()
@@ -47,6 +47,6 @@ with sync_playwright() as pw:
  page.set_viewport_size({'width':1600,'height':1080})
  navigation_item(page,L('Regression & classification')).click()
  page.locator('.method-picker:visible .picker-options button').filter(has=page.get_by_text('Ridge 회귀',exact=True)).click()
- page.get_by_text('Model parameters and evaluation',exact=True).click();page.get_by_label('Holdout fraction',exact=True).fill('0.3');expect(page.get_by_label('Holdout fraction',exact=True)).to_have_value('0.3')
+ page.get_by_text(L('Evaluation and reproducibility'),exact=True).click();page.get_by_label(L('Holdout fraction'),exact=True).fill('0.3');expect(page.get_by_label(L('Holdout fraction'),exact=True)).to_have_value('0.3')
  assert not errors,errors
  browser.close();print('PASS: chart PNG, real analysis, JSON/CSV downloads, dashboard send, history restore, keyboard close, parameter editing and responsive layouts')

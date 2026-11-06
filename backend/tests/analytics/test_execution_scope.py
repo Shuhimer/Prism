@@ -32,7 +32,7 @@ def test_normality_extended_boundary_and_pvalue_warning(n):
 
 def test_large_normality_population_is_sampled_reproducibly_and_scoped():
     source=storage.save('large',pd.DataFrame({'x':np.random.default_rng(5).normal(size=120000)}))
-    exact=AnalysisConfig(method='normality',features=['x'])
+    exact=AnalysisConfig(method='normality',features=['x'],execution_mode='exact')
     assert not check(source['id'],exact)['valid']
     spec=exact.model_copy(update={'execution_mode':'sample','sample_size':10000})
     assert check(source['id'],spec)['valid']
@@ -40,14 +40,14 @@ def test_large_normality_population_is_sampled_reproducibly_and_scoped():
     assert first['metrics']==second['metrics']
     assert first['execution_scope']['population_rows']==120000
     assert first['execution_scope']['sampled_rows']==first['used_rows']==10000
-    assert first['execution_scope']['sampling_method']=='reservoir without replacement, seed 42'
+    assert first['execution_scope']['sampling_method']=='uniform'
     small=storage.save('small',pd.DataFrame({'x':range(30)}))
     assert sql_analysis.run(small['id'],spec)['used_rows']==30
 
 @pytest.mark.parametrize('method',['normality','dbscan','lof','svr','quantile_regression'])
 def test_ten_thousand_row_methods_offer_a_working_sample(method):
     rng=np.random.default_rng(9);source=storage.save('limits',pd.DataFrame({'x':rng.normal(size=10001),'z':rng.normal(size=10001),'y':rng.normal(size=10001)}))
-    request=AnalysisConfig(method=method,features=['x','z'],target='y')
+    request=AnalysisConfig(method=method,features=['x','z'],target='y',execution_mode='exact')
     result=check(source['id'],request)
     assert not result['valid'] and result['scope']['sample_limit']==10000
     sampled=request.model_copy(update={'execution_mode':'sample','sample_size':10000})
@@ -55,7 +55,7 @@ def test_ten_thousand_row_methods_offer_a_working_sample(method):
 
 def test_ecdf_sample_avoids_distinct_value_plot_limit():
     source=storage.save('ecdf',pd.DataFrame({'x':range(10001)}))
-    request=AnalysisConfig(method='ecdf',features=['x'])
+    request=AnalysisConfig(method='ecdf',features=['x'],execution_mode='exact')
     assert not check(source['id'],request)['valid']
     assert policy(request)['sample_limit']==5000
     sampled=request.model_copy(update={'execution_mode':'sample','sample_size':5000})
@@ -64,11 +64,12 @@ def test_ecdf_sample_avoids_distinct_value_plot_limit():
 
 @pytest.mark.parametrize('method',['cusum','pettitt','autoregression','kaplan_meier','cox_ph'])
 def test_ordered_and_survival_limits_do_not_recommend_random_sampling(method):
-    request=AnalysisConfig(method=method,features=['x'],order_column='time',target='duration',event_column='event')
+    request=AnalysisConfig(method=method,features=['x'],order_column='time',target='duration',event_column='event',execution_mode='exact')
     source=storage.save('ordered',pd.DataFrame({'x':range(100001),'time':range(100001),'duration':range(1,100002),'event':1}))
     result=check(source['id'],request)
-    assert not result['valid'] and not result['scope']['sampling']
-    assert any('random sampling is not supported' in e for e in result['errors'])
+    assert not result['valid']
+    assert result['scope']['sampling']==(method in {'kaplan_meier','cox_ph'})
+    assert any('sample' in e.lower() or 'sampling' in e.lower() for e in result['errors'])
 
 def test_tuning_and_catalog_expose_execution_limits():
     from app.features.analytics.catalog import catalog

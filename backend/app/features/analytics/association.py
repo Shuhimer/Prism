@@ -8,7 +8,9 @@ def run(frame,request,features,result):
     if len(features)<2:raise HTTPException(422,'Select at least two binary item indicator columns.')
     data=frame[features].dropna()
     if not len(data) or not np.isin(data.to_numpy(),[0,1]).all():raise HTTPException(422,'Each row must be a transaction; columns must be 0/1 item indicators. Missing transactions are excluded.')
-    h=request.hyperparameters;matrix=data.to_numpy(dtype=bool);frequent={};rules=[]
+    h=request.hyperparameters
+    result['applied_parameters']={'estimator':'Apriori','parameters':{'min_support':h.min_support,'min_confidence':h.min_confidence,'max_itemset':h.max_itemset}}
+    matrix=data.to_numpy(dtype=bool);frequent={};rules=[]
     for size in range(1,h.max_itemset+1):
         for items in combinations(range(len(features)),size):
             if size>1 and any(tuple(part) not in frequent for part in combinations(items,size-1)):continue

@@ -35,6 +35,7 @@ def run(frame,request,features,result):
         loss=-(event@eta-np.sum(deaths*(np.log(np.maximum(risk,1e-300))+shift)))+penalty*np.dot(beta,beta)/2
         grad=-events_x+np.sum(deaths[:,None]*risk_x/np.maximum(risk[:,None],1e-300),axis=0)+penalty*beta
         return loss,grad
+    result['applied_parameters']={'estimator':'CoxPH (Breslow)','parameters':{'alpha':request.alpha,'max_iter':request.hyperparameters.max_iter,'survival_time':request.hyperparameters.survival_time}}
     fit=minimize(objective,np.zeros(x.shape[1]),jac=True,method='L-BFGS-B',options={'maxiter':request.hyperparameters.max_iter,'maxls':40})
     if not fit.success or not np.isfinite(fit.x).all():raise HTTPException(422,'Cox model did not converge. Increase regularization or simplify predictors.')
     eta=x@fit.x;shift=float(eta.max());risk=np.cumsum(np.exp(eta-shift)[::-1])[::-1][start]

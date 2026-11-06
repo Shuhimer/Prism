@@ -55,7 +55,7 @@ export const methods = [
   { method: 'quantile_regression', get label(){return t("분위수 회귀");}, get desc(){return t("조건부 분위수 예측");}, icon: Sigma, mining: false },
   { method: 'random_forest_regression', get label(){return t("Random Forest 회귀");}, get desc(){return t("비선형 트리 앙상블 예측");}, icon: ScanSearch, mining: true },
   { method: 'gradient_boosting_regression', get label(){return t("Gradient Boosting 회귀");}, get desc(){return t("히스토그램 기반 부스팅 예측");}, icon: ScanSearch, mining: true },
-  { method: 'svr', get label(){return t("Support Vector 회귀");}, get desc(){return t("RBF 커널 비선형 예측");}, icon: ScanSearch, mining: true },
+  { method: 'svr', get label(){return t("Support Vector 회귀");}, get desc(){return t("Configurable kernel regression");}, icon: ScanSearch, mining: true },
   { method: 'pls_regression', get label(){return t("PLS 회귀");}, get desc(){return t("다중공선성 자료의 잠재성분 회귀");}, icon: Sigma, mining: false },
   { method: 'cusum', get label(){return t("회고적 CUSUM");}, get desc(){return t("순서에 따른 평균 이동 후보 탐색");}, icon: ScanSearch, mining: true },
   { method: 'pettitt', get label(){return t("Pettitt 변화점");}, get desc(){return t("순위 기반 단일 위치 변화 탐색");}, icon: ScanSearch, mining: true },

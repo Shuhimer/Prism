@@ -42,3 +42,13 @@
 
 .analysis-meta { flex-wrap:wrap; }
 .analysis-meta>span { overflow-wrap:anywhere; max-width:100%; }
+
+.analysis-scope-receipt { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:8px 0; font-size:11px; color:var(--text-muted); }
+.analysis-scope-receipt strong { color:var(--text); font-weight:600; }
+
+.applied-model-parameters { margin:16px 20px; font-size:12px; }
+.applied-model-parameters>summary { cursor:pointer; }
+.applied-model-parameters dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px 20px; }
+.applied-model-parameters dl>div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); padding:4px 0; min-width:0; }
+.applied-model-parameters dt { overflow-wrap:anywhere; color:var(--text-muted); }
+.applied-model-parameters dd { margin:0; overflow-wrap:anywhere; }

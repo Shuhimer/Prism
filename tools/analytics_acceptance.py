@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
+LABELS=json.loads((ROOT/'frontend/src/locales/ko.json').read_text());L=lambda key:LABELS.get(key,key)
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/analytics')
 parser.add_argument('--surface',action='store_true')
@@ -57,10 +58,9 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.get_by_role('button',name='Logistic classification',exact=False).click()
                 select_value(page.get_by_label('Class target',exact=True),'renewal')
                 page.get_by_role('checkbox',name='usage',exact=True).check();page.get_by_role('checkbox',name='visits',exact=True).check()
-                page.get_by_text('Model parameters and evaluation',exact=True).click()
-                page.get_by_role('checkbox',name='Enable bounded cross-validation search',exact=True).check()
-                page.get_by_label('CV folds',exact=True).fill('2');page.get_by_label('Maximum candidates',exact=True).fill('2')
-                page.get_by_label('Maximum iterations',exact=True).fill('200')
+                page.get_by_role('checkbox',name=L('Enable bounded cross-validation search'),exact=True).check()
+                page.get_by_label(L('CV folds'),exact=True).fill('2');page.get_by_label(L('Maximum candidates'),exact=True).fill('2')
+                page.get_by_label('최대 반복 수',exact=True).fill('200')
                 page.get_by_role('button',name='분석 실행',exact=True).click()
                 page.get_by_role('heading',name='Prediction simulation',exact=True).wait_for(timeout=30000)
                 if NAVIGATION:

@@ -47,6 +47,15 @@ frontend/src/
 - 양방향 재export나 과거 경로용 중복 구현을 추가하지 않는다. 이동 시 실제 import와 테스트 경로를 수정한다.
 - `cluster`의 workspace·fencing·transaction 경계는 공통화 명목으로 생략하지 않는다.
 
+## 분석 입력·설정 공통 경계
+
+- `features/analytics/adaptive.py`: SQL 사전 검증·실행과 DataFrame의 방법별 전체/표본/최근 구간 선택. `scope.py`의 예산·`column_batches.py`의 컬럼별 독립 실행을 공유합니다.
+- `parameters.py`: 모델별 컨트롤 카탈로그. `estimators.py`: 적합 옵션 공통화·조합 검증·최종 적용 설정 기록. `schema.py`의 범위와 실제 추정기 생성에 함께 반영합니다.
+- 프런트엔드 `CommonModelOptions`와 `NumericParameter`: 모델별 조건부 컨트롤과 숫자 편집. 미완성 숫자는 `numericValidity`에서 차단하여 JSON null과 혼동하지 않습니다.
+- 결과의 `automatic_selection`과 `applied_parameters`는 Agent·대시보드에서도 사용합니다. 공유 응답은 표시용 스칼라만 전달하며 모델 상태를 노출하지 않습니다.
+
+관련 테스트: `backend/tests/analytics/test_adaptive_scope.py`, `test_parameter_controls.py`, `test_models.py`, `frontend/tests/ui/numericValidity.test.mjs`. 실제 화면 재현은 [분석 입력·모델 설정 검증](../validation/analysis-controls.md)을 참고하세요.
+
 ## 연결과 스키마 수명
 
 `storage.connect()`와 `models.local_conn()`은 context manager다. 반드시 `with`로 사용하며 종료 시 commit 또는 rollback 후 연결을 닫는다. 연결을 블록 밖으로 반환하거나 재사용하지 않는다. 로컬 기능 스키마 초기화는 업무 트랜잭션 전에 수행한다.

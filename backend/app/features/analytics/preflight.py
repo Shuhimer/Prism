@@ -27,15 +27,15 @@ GROUPED={'ttest','anova','mannwhitney','kruskal','levene'}
 MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
 @storage.pinned_entry
-def check(identifier,request):
+def check(identifier,request,source_override=None,profile_override=None):
     from .evaluation import validation_policy
     validation = validation_policy(request)
-    profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
+    profile=profile_override or storage.get(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
     features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
     from .feature_policy import INDEPENDENT,feature_policy
     if method=='kaplan_meier':features=[request.target]
     if method in INDEPENDENT and len(features)>1:
-        checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}))} for name in features]
+        checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}),source_override,profile_override)} for name in features]
         valid=any(item['valid'] for item in checks)
         failed=[f'{item["column"]}: '+ '; '.join(item['errors']) for item in checks if not item['valid']]
         return {'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
@@ -54,6 +54,10 @@ def check(identifier,request):
     if input_policy['mode']=='ordered':require(len(features)==1,input_policy['description'])
     if method=='descriptive':
         return {'valid':not errors,'errors':errors,'warnings':['Each selected column uses its own valid observations.'],'valid_rows':None,'scope':scope,'feature_policy':input_policy}
+    from .estimators import validate as validate_estimator
+    from fastapi import HTTPException
+    try:validate_estimator(request,features)
+    except HTTPException as exc:errors.append(str(exc.detail))
     extras=[]
     if method in REGRESSIONS|CLASSIFIERS|{'regression','regression_compare','kaplan_meier','cox_ph'}:
         require(request.target in columns,'Select a target/duration column.')
@@ -74,8 +78,30 @@ def check(identifier,request):
         require(request.event_column!=request.target,'Duration and event columns must differ.')
         if method=='cox_ph':require(request.event_column not in features,'Event must not also be a predictor.')
         extras.append(request.event_column)
-    require(not(request.execution_mode=='sample' and method in CHANGES|{'ruptures','autoregression','kaplan_meier','cox_ph'}),'Ordered and survival methods require whole-data execution.')
+    require(not(request.execution_mode=='sample' and method in CHANGES|{'ruptures','autoregression'}),'Ordered and survival methods require whole-data execution.')
     require(not request.tuning.enabled or method in REGRESSIONS|CLASSIFIERS|{'autoregression'},'Automatic parameter search is unavailable for this method.')
+    if request.execution_mode in {'auto','latest','sample'}:
+        from fastapi import HTTPException
+        if errors:return {'valid':False,'errors':errors,'warnings':warnings,'valid_rows':None,'scope':scope}
+        effective=request.model_copy(update={'execution_mode':'exact','features':features})
+        if method=='ruptures':
+            from .adaptive import guard
+            try:guard(request,profile['rows'])
+            except HTTPException as exc:return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
+            checked=check(identifier,effective,source_override,profile_override)
+            checked['scope']=scope
+            return checked
+        from .adaptive import prepare_sql,messages
+        from fastapi import HTTPException
+        try:
+            with e.session() as connection:
+                selected,selection=prepare_sql(connection,dataset_source,request.model_copy(update={'features':features}),profile,scan)
+            checked=check(identifier,effective,selected,{**profile,'rows':selection.selected})
+            checked['scope']=scope
+            checked['automatic_selection']=selection.receipt()
+            if selection.strategy!='full':checked['warnings'][0:0]=messages(selection,request)
+            return checked
+        except HTTPException as exc:return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
     require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed and method!='ruptures'), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
@@ -87,23 +113,20 @@ def check(identifier,request):
     if errors:return {'valid':False,'errors':errors,'warnings':warnings,'valid_rows':None,'scope':scope}
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
-    source=f'({e.source(identifier)}) AS input';where=(' OR ' if method in {'descriptive','correlation'} else ' AND ').join(conditions)
+    source=f'({dataset_source}) AS input';where=(' OR ' if method in {'descriptive','correlation'} else ' AND ').join(conditions)
     selected_rows=profile['rows']
     with e.session() as connection:
+        if source_override is not None:connection.execute('SET threads=1')
         if method=='ruptures':
             from .change_points import ordered_source
             from fastapi import HTTPException
             try:
-                window=ordered_source(connection,e.source(identifier),request,columns,scan)
+                window=ordered_source(connection,dataset_source,request,columns,scan)
             except HTTPException as exc:
                 return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
             source=f'({window}) AS input'
             selected_rows=input_rows(request.change_points,profile['rows'])
             if request.change_points.overflow=='latest':warnings.append('The most recent ordered rows are analyzed; older rows outside the configured window are excluded.')
-        if request.execution_mode=='sample':
-            connection.execute('SET threads=1')
-            selected=','.join(e.ident(c) for c in names)
-            source=f'(SELECT {selected} FROM ({e.source(identifier)}) USING SAMPLE reservoir({request.sample_size} ROWS) REPEATABLE(42)) AS input'
         aggregates=['count(*) AS n']+[f'CASE WHEN min({e.ident(c)})<>max({e.ident(c)}) THEN 2 WHEN count({e.ident(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
         stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
         n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
