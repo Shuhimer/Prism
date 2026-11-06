@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     draft.get_by_role('button',name='미배치 위젯에 추가',exact=True).click()
     expect(draft.get_by_role('button',name='미배치 위젯에 추가',exact=True)).to_have_count(0)
     expect(page.locator('.canvas-item')).to_have_count(3)
-    with page.expect_request(lambda request:request.url.endswith('/api/agent/chat')):send('qa:stale')
+    with page.expect_request(lambda request:request.method=='POST' and request.url.endswith('/api/agent/runs')):send('qa:stale')
     navigation_item(page,'데이터 탐색').click()
     expect(agent.get_by_text('요청 후 화면이 변경되었거나 자동 적용할 수 없습니다. 제안을 확인한 뒤 직접 적용하세요.',exact=True)).to_be_visible(timeout=20000)
     held=[]
