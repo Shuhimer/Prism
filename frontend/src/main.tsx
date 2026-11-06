@@ -239,15 +239,17 @@ function App() {
     const world = node.querySelector<HTMLElement>('.canvas-world');
     setShowExport(false); setNotice(t("대시보드 이미지를 생성하고 있습니다…"));
     try {
-      const bounds = canvasBounds(board.widgets);
+      const reading=!!node.querySelector('.report-reading');
+      const bounds = reading?{x:0,y:0,w:node.clientWidth,h:node.scrollHeight}:canvasBounds(board.widgets);
       const minX = bounds.x, minY = bounds.y;
-      const width = Math.max(800, bounds.w), height = Math.max(500, bounds.h);
+      const width = Math.max(reading?320:800, bounds.w), height = Math.max(500, bounds.h);
       if (width > 8192 || height > 8192) throw new Error(t("캔버스가 이미지 최대 범위를 초과했습니다. 배치를 나누어 내보내 주세요."));
       const previous = { node: node.style.width, width: stage?.style.width, height: stage?.style.height, overflow: stage?.style.overflow, transform: world?.style.transform };
       let uri: string;
       try {
         node.classList.add('exporting');
         node.style.width = `${width}px`;
+        if(reading&&node.scrollHeight>8192)throw new Error(t("캔버스가 이미지 최대 범위를 초과했습니다. 배치를 나누어 내보내 주세요."));
         if (stage && world) { stage.style.width = `${width}px`; stage.style.height = `${height}px`; stage.style.overflow = 'visible'; world.style.transform = `translate(${-minX}px, ${-minY}px) scale(1)`; }
         uri = await toPng(node, { pixelRatio: Math.max(width, height) > 4096 ? 1 : 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || getComputedStyle(document.body).backgroundColor, skipFonts: true, filter: item => !(item instanceof HTMLElement && item.dataset.exportIgnore === 'true') });
       } finally {

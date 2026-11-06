@@ -1,55 +1,47 @@
-import { useEffect, useId, useState } from 'react';
-import { api, number, post } from '../../api';
-import { SelectField, Table } from '../../components';
-import { useDatasetVersion } from '../../DatasetVersions';
-import { t } from '../../i18n';
-import { deferredRequest } from '../../lib/async/deferredRequest';
-import { selectedWorkspace } from '../home/workspaceUrl';
-import type { Dataset } from '../../types';
-import { distributionRows, type Distribution } from './distribution';
+import {useId,useRef,useState} from 'react';
+import {number} from '../../api';
+import {Table} from '../../components';
+import {ChevronUp} from 'lucide-react';
+import {useDatasetVersion} from '../../DatasetVersions';
+import {t} from '../../i18n';
+import {selectedWorkspace} from '../home/workspaceUrl';
+import type {Dataset} from '../../types';
+import {distributionRows,type Distribution} from './distribution';
+import type {DistributionEntry} from './distributionPool';
+import {useDistributions} from './useDistributions';
+import {DistributionColumnList} from './DistributionColumnList';
 import './datasetExplorer.css';
-
-type ResultState = { key: string; result?: Distribution; error?: string };
-export function DatasetExplorer({ dataset }: { dataset: Dataset }) {
-  const defaultColumn = dataset.columns.find(item => item.numeric)?.name ?? dataset.columns[0]?.name ?? '';
-  const [selection, setSelection] = useState({ datasetId: dataset.id, column: defaultColumn });
-  const column = selection.datasetId === dataset.id && dataset.columns.some(item => item.name === selection.column) ? selection.column : selection.datasetId !== dataset.id ? defaultColumn : '';
-  const version = useDatasetVersion(dataset.id);
-  const key = JSON.stringify([selectedWorkspace(), dataset.id, version, dataset.managed_source?.current_version_id, column]);
-  const [state, setState] = useState<ResultState | null>(null);
-  const [retry, setRetry] = useState(0);
-  const captionId = useId();
-  useEffect(() => {
-    if (!column) return;
-    setState(null);
-    return deferredRequest(
-      signal => api<Distribution>(`/datasets/${encodeURIComponent(dataset.id)}/distribution`, { ...post({ column, bins: 12, top_n: 10 }), signal }),
-      {
-        success: result => {
-          if (result.dataset_id !== dataset.id || result.column !== column) {
-            setState({ key, error: t('The distribution did not match the selected dataset and column. Please retry.') });
-          } else setState({ key, result });
-        },
-        failure: () => setState({ key, error: t('Unable to load this distribution. Check access to the dataset and try again.') }),
-        settled: () => {},
-      }, 100,
-    );
-  }, [key, retry]);
-  const current = state?.key === key ? state : null;
-  const result = current?.result;
-  const loading = !!column && !current;
+export function DatasetExplorer({dataset}:{dataset:Dataset}){
+  const version=useDatasetVersion(dataset.id);
+  const [selection,setSelection]=useState({datasetId:dataset.id,column:dataset.columns[0]?.name||''});
+  const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
+  const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id]);
+  return <DistributionBrowser key={identity} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})}/>;
+}
+function DistributionBrowser({dataset,column,onColumn}:{dataset:Dataset;column:string;onColumn:(column:string)=>void}){
+  const root=useRef<HTMLDivElement>(null);
+  function choose(name:string,reveal=false){onColumn(name);if(reveal&&window.matchMedia('(max-width:600px)').matches)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));}
+  function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
+  const [visible,setVisible]=useState<string[]>([]);
+  const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean));
+  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)}/></div>;
+}
+function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}){
+  const captionId=useId();
+  const key=column;
+  const current=entry?.error?{error:t('Unable to load this distribution. Check access to the dataset and try again.')}:null;
+  const result=entry?.value;
+  const loading=!!column&&!entry;
   const rows = result?.status === 'ready' ? distributionRows(result) : [];
   const values = rows.filter(row => row.role === 'value' || row.role === 'other');
   const peak = Math.max(1, ...values.map(row => row.count));
   const label = (row: (typeof rows)[number]) => row.role === 'value' ? result?.kind === 'categorical' ? JSON.stringify(row.label) : row.label : t(row.label);
-  return <section className="dataset-explorer" aria-label={t('Column distributions')}>
-    <div className="explorer-controls">
-      <SelectField searchable label={t('Column distribution')} value={column} empty={t('Choose a column to see its distribution')} options={dataset.columns.map(item => ({ value: item.name, label: `${item.name} · ${item.dtype}` }))} onChange={value => setSelection({ datasetId: dataset.id, column: value })}/>
-      <p className="explorer-identity"><span>{t('Dataset')}</span><strong>{dataset.name}</strong></p>
-    </div>
+  return <section className="distribution-detail" aria-label={t('Column distributions')}>
+    <button type="button" className="text-button distribution-back" onClick={onBack}><ChevronUp size={14}/>{t('Back to columns')}</button>
+    <header className="explorer-detail-heading"><h3>{column}</h3><span>{dataset.columns.find(item=>item.name===column)?.dtype}</span></header>
     <div role="status" className={loading?'small-note':'visually-hidden'}>{!column ? t('Choose a column to see its distribution.') : loading ? t('Loading distribution…') : current?.error ? t('Distribution could not be loaded.') : result?.status === 'unavailable' ? t('Distribution unavailable for this column.') : t('Distribution loaded.')}</div>
     <div className="explorer-results" aria-busy={loading}>
-      {current?.error && <p>{current.error} <button className="button" onClick={() => setRetry(value => value + 1)}>{t('다시 시도')}</button></p>}
+      {current?.error && <p>{current.error} <button className="button" onClick={() => retry()}>{t('다시 시도')}</button></p>}
       {result?.status === 'unavailable' && <p>{t('This column is not included in the available bounded preview. A distribution is unavailable.')}</p>}
       {result?.status === 'ready' && <>
         <div id={captionId} className="explorer-coverage"><strong>{result.coverage === 'full' ? t('All rows') : t('First-row preview')}</strong>{' · '}{t('Analyzed rows')}: {number(result.analyzed_rows)} / {result.total_rows === null ? t('Unknown total') : number(result.total_rows)}<details><summary>{t('Distribution scope')}</summary>{t('Percentage denominator: all analyzed rows, including missing and invalid values.')} ({number(result.denominator)}){result.coverage === 'first_rows_preview' && <><br/>{t('The first rows may not represent the full dataset. This is not a random sample.')}</>}</details></div>

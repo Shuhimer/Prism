@@ -46,7 +46,7 @@ with sync_playwright() as pw:
  navigation_item(page,'데이터 탐색').click();page.get_by_role('button',name='분포',exact=True).click()
  expect(page.locator('.explorer-histogram')).to_be_visible();expect(page.locator('.explorer-coverage')).to_contain_text('1,000');expect(page.locator('.explorer-coverage')).to_contain_text('4,800')
  page.screenshot(path=str(out/'distribution-numeric.png'))
- selector=page.get_by_role('combobox',name='분포 컬럼',exact=True);selector.fill('region');page.get_by_role('option',name='region · VARCHAR',exact=True).click()
+ page.get_by_role('searchbox',name='컬럼 검색',exact=True).fill('region');page.locator('.distribution-column-card').filter(has_text='region').click()
  expect(page.locator('.explorer-categories')).to_contain_text('서울');expect(page.locator('.explorer-categories')).to_contain_text('25%')
  page.get_by_text('분포 값',exact=True).click();expect(page.locator('.explorer-values').get_by_role('grid')).to_be_visible()
  page.screenshot(path=str(out/'distribution-categorical.png'))

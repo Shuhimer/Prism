@@ -1,0 +1,162 @@
+{
+  "captured_at": "2026-11-06T14:13:15.840351+00:00",
+  "base_commit": "774bbbc37329669875c2cc9e17c2da7f8f694d05",
+  "command": ".venv/bin/python tools/ux_candidates_browser.py --url http://127.0.0.1:18120 --output /tmp/prism-ux-followup/screens",
+  "locale": "ko",
+  "synthetic_data": true,
+  "results": {
+    "source_rows": 2400,
+    "columns": 312,
+    "initial_distribution_queries": [
+      "metric_000",
+      "metric_001",
+      "metric_002",
+      "metric_003",
+      "metric_004",
+      "metric_005",
+      "metric_006"
+    ],
+    "total_distribution_queries": 17,
+    "unrendered_columns_not_queried": true,
+    "selected_preview_deduplicated": true,
+    "error_retry": true,
+    "reading_widgets": 11,
+    "linked_rows": 800,
+    "board_layout_unchanged": true,
+    "reading_png_size": [
+      1532,
+      4999
+    ],
+    "page_errors": [],
+    "screenshots": [
+      {
+        "file": "01-distribution-light.png",
+        "note": "312 columns in source order; visible-only query; reused detail",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "67397aa949b7ccc2386470d1577d26f9b88bb91ffb67b573bd9d79b394336002"
+      },
+      {
+        "file": "02-distribution-dark.png",
+        "note": "Same distributions in dark theme",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "55be3a1839e23c08729f0648a9d15d7143f8808f3bb788742170d4aaca0af85a"
+      },
+      {
+        "file": "03-distribution-last.png",
+        "note": "Virtual list reaches the final columns and categorical proportions",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "aa3e7039b8bf8c309839849af5eb9851450ffec30d9778f09d96cb9900e1552d"
+      },
+      {
+        "file": "04-distribution-mobile.png",
+        "note": "Search and selected detail on a narrow viewport",
+        "width": 390,
+        "height": 844,
+        "sha256": "b984262a02a20ff1e226da0b4a05a7ed12a9031e50091d6e34201b4ba4c4471d"
+      },
+      {
+        "file": "05-chart-editor-desktop.png",
+        "note": "Larger sticky preview and persistent save action",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "593fccc8408b11e5e37be7bc88c143ebc1fa95df1df208f9970c8ba8ef1d30e1"
+      },
+      {
+        "file": "06-chart-editor-scrolled.png",
+        "note": "One content scroll, preview remains visible at lower controls",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "d738a7968400d999d30174cf4a4eb8854abf9575e300169912cb793faf45ab37"
+      },
+      {
+        "file": "07-chart-editor-short.png",
+        "note": "Save action remains visible on a short desktop viewport",
+        "width": 1440,
+        "height": 650,
+        "sha256": "c1db2f84b950d7bad347279be89bacd7031072ae359d528af7398db0fc487f20"
+      },
+      {
+        "file": "08-chart-editor-mobile.png",
+        "note": "Narrow editor preserves its footer action",
+        "width": 390,
+        "height": 844,
+        "sha256": "cd81617ffbb9b52c320813e7c6a0439e944ed7f9023eeddb46a28999ddc855ab"
+      },
+      {
+        "file": "09-mobile-reading.png",
+        "note": "Default narrow report: readable vertical widgets, same interactive filters",
+        "width": 390,
+        "height": 844,
+        "sha256": "09473e9a65590f924437ac1ae0b1fcb4c704153a36ea3e437ab2e1071870b3ff"
+      },
+      {
+        "file": "10-mobile-canvas.png",
+        "note": "Explicit canvas view preserves the authored layout",
+        "width": 390,
+        "height": 844,
+        "sha256": "8927c218e4cdfe1d03f12cab7ca18ca8c8eb62330a5bf25ae75072d104bed41d"
+      },
+      {
+        "file": "11-reading-linked-table.png",
+        "note": "Reading view carries the selected region into the table and other charts",
+        "width": 390,
+        "height": 844,
+        "sha256": "ba6706c8ce17421d6983b93649c656925bd937c42f0407987c02d2d0fe746357"
+      },
+      {
+        "file": "12-desktop-reading.png",
+        "note": "Reading view is also available explicitly on desktop",
+        "width": 1600,
+        "height": 1050,
+        "sha256": "afe87fe8f5c6fa7b79a996cbe26401be42f161856332fd81915b28d25d182879"
+      }
+    ]
+  },
+  "runtime_source_sha256": {
+    "frontend/src/Builder.tsx": "7d04e459b39be1a0d08fb8ad5d6d42b0b735765d3e97e4ed1b0f4b0a40d14973",
+    "frontend/src/Dashboard.tsx": "f45f0b51c511f453fb2a8eed71d8b0e7ae37b341653725393d8bc44326c9d138",
+    "frontend/src/canvas.css": "34856892c8892da367ec6dc95bbec7a2a584efe0706f3db4cceff1504e52536f",
+    "frontend/src/canvasLayout.ts": "4b4a4ec731441c6adc3f0d7b2ad7d9c6791606affb862879a1b8ec03d1973a04",
+    "frontend/src/features/dashboards/DashboardToolbar.tsx": "857f7b89de7a0f689e774ed5567376e652cca17f59e5dc9395a193dc6788c0ed",
+    "frontend/src/features/dashboards/DeleteBoardDialog.tsx": "476e4e54256816c1a421bb325092678e7f7f60dcff749a944567def159ce52e2",
+    "frontend/src/features/dashboards/ReportDataStatus.tsx": "9220860c9cbdf80e1a514c5b841892ee36836d7fb4b0afb2e5d43a53c44be5d4",
+    "frontend/src/features/dashboards/ReportView.tsx": "deec3898d14996a22f92c3e44bab0054c2181377465702ef2156659a73e0793a",
+    "frontend/src/features/dashboards/WidgetHeading.tsx": "2385f6cdbd2276c19021c1d2e2577feade6162d0ec1261ebb2b044772174fdaf",
+    "frontend/src/features/dashboards/reportDataStatus.ts": "fcbe49a4b2f7d2400b1ef2135cfbd606578a5f17172ddc4c92b3ccc6e4d97af9",
+    "frontend/src/features/dashboards/reportView.css": "a5bddf33f8cc0525e590612be9307a9f5acee2f00ca8ff6c14ab3108ff57f9a8",
+    "frontend/src/features/datasets/DataManagement.tsx": "f09273fc39fbf8a20906e3dddedd6269b9afed5351ac5463c1a98b7696d1a9a2",
+    "frontend/src/features/datasets/DatasetExplorer.tsx": "0b8dd526160bacd5f6c65f17bb7b78f10d7accc908ed82a5122f920e9912353a",
+    "frontend/src/features/datasets/DatasetQualitySummary.tsx": "fea1b5aa7a504080dfb7c24cdaa40499f66c97f2a7d298b8c82a094b5c175820",
+    "frontend/src/features/datasets/DeleteDatasetDialog.tsx": "d1419f3c1e8e917c354571c12a07f7549e25cff75d26e1da5881cc4206021235",
+    "frontend/src/features/datasets/DistributionColumnList.tsx": "b37ded2ea4d50f1a90ba51192bde337bb7633b86f26bfeaf1fc74aa8ac22256f",
+    "frontend/src/features/datasets/SourceDrawer.tsx": "cf8c4160e03e3427094a4339d223d4e4768897c09c2e95df3d84afa76516519c",
+    "frontend/src/features/datasets/SourceSchemaChange.tsx": "e3591fb43cccc6dc46d65559b94c75ae201d22c1a3769e4ed585ceff1ea255b8",
+    "frontend/src/features/datasets/TypeCorrection.tsx": "a7f9a5a59a1073402d4bd47fd75e589cc8fda50f236f4e895a3cc7a1e68ab874",
+    "frontend/src/features/datasets/dataManagement.css": "5ce17ede294c1ce43ae020393dab154bbcf194df1fd55f84bbdfbbb342078e01",
+    "frontend/src/features/datasets/datasetActions.css": "d5931f57e441b49900240346d8d26f26f44aa11bcfb1ff7ec492bbcdeeefaa0d",
+    "frontend/src/features/datasets/datasetExplorer.css": "a8618cfb830411f951eae7c2b759d576b94fd73a69075e3b927cbdbbb8464f7b",
+    "frontend/src/features/datasets/distribution.ts": "f78f2dc3fcaffb8648d0ebf55a8141cf1b4a8c74f65f19db7e5a95a544829a0d",
+    "frontend/src/features/datasets/distributionPool.ts": "db410e1d6765471a65b3b3f45c4727bf685a253190393506677f6d834c1a0b95",
+    "frontend/src/features/datasets/distributionWindow.ts": "6560a74160e6a278a390481fe9fcee9ebab501704ff4670405e0383755a7f799",
+    "frontend/src/features/datasets/managementModel.ts": "de4011eb7ce777338bab7171c16289f9051c68d9389f3f95f0dc27b152cf1917",
+    "frontend/src/features/datasets/quality.ts": "29e6efbe7dff80f4e8b80e6e3db54b0c6aaa00734d349286a9743500423a35b1",
+    "frontend/src/features/datasets/typeCorrection.css": "548de8c0f871c31097fad84c02ec07a1332a4af43e969c46ef5d757a6d076bb4",
+    "frontend/src/features/datasets/useDistributions.ts": "dcefeaa7ad9ee3bcb42c7bbf33cfadb9a892c929ad81d7bbbdbc55a3856d678c",
+    "frontend/src/locales/ar.json": "4e577a13b56f76f36c28c4a83cb377d37e95e4d51477a96fe45393e8e1718ded",
+    "frontend/src/locales/de.json": "7d90f09e98330ad9a50ed89a07718199ea9217ffed4bd794068bcab41c44c635",
+    "frontend/src/locales/en.json": "866f2ea83cc8439bdeff84d558a593eba4a5be4b9f371e1e6825d5dd6ed85770",
+    "frontend/src/locales/es.json": "874954b26d8734379e119244d0206a0763132a452b0fcaa92358c5a00d8b5017",
+    "frontend/src/locales/fr.json": "04569cc157495d33c4eb32b719999583ab73679951436a6597e002afd0e97cf9",
+    "frontend/src/locales/hi.json": "f8ca431be77dac0c107ba292dffa9e43161c10e4bb2c817736cb22af6d523d71",
+    "frontend/src/locales/it.json": "c5abc7fdd280ba23329e383bd5106133c7f8f90673b63524c08a9739717a0c3f",
+    "frontend/src/locales/ja.json": "684f1e2efb393e3e6f44ee7dc6198aefea2d3498b92149d67447d810ce4d87f6",
+    "frontend/src/locales/ko.json": "05d0d240d47ccabd456779083bf8b97cfeea8329e2535478542107b900683f17",
+    "frontend/src/locales/pt.json": "39a6d525b30f1beef2ff885a0cce606379d28dfc799685098ba8f951f73b2f5e",
+    "frontend/src/locales/ru.json": "ff4567accd7adb966e5fb17646cbd5466b4c89b7c17942837f84b975dcdfbde5",
+    "frontend/src/locales/zh-CN.json": "1f65ad8877355487606559c3aec187bdbbc58b77301d085ad97bafab338fc6e8",
+    "frontend/src/main.tsx": "aa90224b5f9219c7d5d1cad2c07e22f477104517b59912a1c736bd5c2bab17f8"
+  }
+}

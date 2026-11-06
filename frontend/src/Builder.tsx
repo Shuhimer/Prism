@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import {MetricPicker} from './features/metrics/MetricPicker';
 import {metricChartKinds,type MetricVersion} from './features/metrics/model';
 import {useContextMenu} from './features/context-menu/ContextMenu';
@@ -15,7 +16,7 @@ import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
 
-export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart }: { dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
+export function Builder({ dataset, config, setConfig, onSave, boards, boardId, setBoardId, editing, onChart, actionsTarget }: { actionsTarget?:HTMLElement|null; dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
   const contextMenu=useContextMenu();
   const dataVersion = useDatasetVersion(dataset?.id || '');
   const [result, setResult] = useState<ChartResult | null>(null);
@@ -43,6 +44,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result,language]);
   const temporal = (dtype: string) => /^(DATE$|TIMESTAMP)/i.test(dtype);
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
+  const saveActions=<div className="save-chart">{!editing&&<SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<button className="button primary full" onClick={onSave} disabled={!result || loading || !!error || boards.find(b => b.id === boardId)?.role === 'viewer'}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button>{!editing&&<p className="small-note">{t("보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.")}</p>}</div>;
   return <div className="builder-layout">
     <div className="builder-main">
       <section tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!result||loading||!!error||!dataset||boards.find(b=>b.id===boardId)?.role==='viewer',run:onSave},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} title={t("차트 이미지 내보내기")} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t('PNG 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'svg')}])} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
@@ -64,7 +66,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
       </div>
       <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
       <div className="config-section"><span className="config-label">{t("차트 컬러")}</span><div className="color-swatches">{['#6c5ce7', '#38b9a0', '#68a6f1', '#f2ad58', '#e67b9e', '#334155'].map(color => <button key={color} style={{ background: color }} aria-label={tr`차트 색상 ${color}`} aria-pressed={config.color === color} onClick={() => change('color', color)}>{config.color === color && <Check size={14} />}</button>)}<input type="color" aria-label={t("사용자 지정 색상")} value={config.color} onChange={e => change('color', e.target.value)} /></div></div>
-      </details><div className="save-chart"><SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} /><button className="button primary full" onClick={onSave} disabled={!result || loading || !!error || boards.find(b => b.id === boardId)?.role === 'viewer'}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button><p className="small-note">{t("보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.")}</p></div>
+      </details>{actionsTarget?createPortal(saveActions,actionsTarget):saveActions}
     </aside>
   </div>;
 }

@@ -121,6 +121,12 @@ python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
 
 `ui_detail_audit.py`는 동일 임시 API에서 42개 분석을 실제 실행·복원하고, 34종 차트 편집창·전처리 노드·21종 연결 폼·설정 하단을 추가 촬영한다. `--sections data,preparation,analysis,charts,dashboard,agent,settings`로 범위를 지정할 수 있다. PNG·DOM snapshot·result.json·오프라인 index.html을 생성하며 실패 흐름은 별도로 기록한다. `ui_audit_regressions.py`는 포털 비활성 상태·자료형 배치·분포 숫자·분석 이력 닫기와 325컬럼 양축 가상 스크롤을 검사한다. [실제 점검과 한계](../validation/ui-detail-audit.md)를 참고한다.
 
+## 컬럼 분포와 보고 레이아웃
+
+`features/datasets/distributionPool.ts`는 UI 범위의 요청 동시성·LRU·취소를, `useDistributions`는 실제 API와 React 생명주기를, `DistributionColumnList`는 가상 목록과 미니 분포를 담당합니다. 캐시는 워크스페이스·데이터 버전별로 분리하며 서버의 1,000행 관측 범위를 바꾸지 않습니다.
+
+`features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](../validation/exploration-reporting.md)을 참고하세요.
+
 ## 전체 회귀와 실제 인프라 검사
 
 ```bash

@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| UI 감사 후속 개선 | [지연 분포·편집창·모바일 보고 검증](exploration-reporting.md) |
 | 전체 UI 기능별 상세 촬영 | [42개 분석·34개 차트·설정·팝업의 검토와 수정](ui-detail-audit.md) |
 | 분석별 자동 처리·하이퍼파라미터 | [양 엔진·실제 모델·화면 입력 검증](analysis-controls.md) |
 | ruptures 다중 변화점 | [알고리즘·입력·Agent·대시보드·테마 검증](change-points.md) |

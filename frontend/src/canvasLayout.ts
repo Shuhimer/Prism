@@ -57,3 +57,11 @@ export function fitCanvasWidth(bounds: {x:number;y:number;w:number;h:number}, wi
   const zoom=Math.max(1,width)/Math.max(1,bounds.w);
   return {zoom,pan:{x:-bounds.x*zoom,y:-bounds.y*zoom}};
 }
+
+/** Visual reading order; leaves the saved layout and its layer order intact. */
+export function readingOrder(widgets:Widget[]):Widget[]{
+  return widgets.map((widget,index)=>({widget,index,rect:widgetRect(widget,index)}))
+    .filter(({widget})=>widget.placed!==false&&widget.kind!=='background')
+    .sort((a,b)=>a.rect.y-b.rect.y||a.rect.x-b.rect.x||a.rect.z-b.rect.z||a.index-b.index)
+    .map(({widget})=>widget);
+}

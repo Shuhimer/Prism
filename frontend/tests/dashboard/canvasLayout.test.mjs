@@ -77,3 +77,18 @@ test('report width fit fills the viewport and preserves negative coordinates',()
  assert.deepEqual(short,tall);assert.equal(tall.zoom,.8);assert.equal(tall.pan.x,80);assert.equal(tall.pan.y,32);
  assert.equal(fitCanvasWidth({x:0,y:0,w:400,h:300},1200).zoom,3);
 });
+
+test('reading order is a non-mutating projection with decorations and shelf excluded', async()=>{
+  const {readingOrder}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  const widgets=[
+    {id:'right',layout:{x:600,y:0,w:300,h:300,z:2}},
+    {id:'lower',layout:{x:0,y:400,w:300,h:300,z:3}},
+    {id:'left',layout:{x:0,y:0,w:300,h:300,z:1}},
+    {id:'hidden',placed:false,layout:{x:0,y:-900,w:300,h:300,z:4}},
+    {id:'background',kind:'background',layout:{x:0,y:-1000,w:300,h:300,z:0}},
+  ];
+  const before=JSON.stringify(widgets);
+  assert.deepEqual(readingOrder(widgets).map(widget=>widget.id),['left','right','lower']);
+  assert.equal(JSON.stringify(widgets),before);
+  assert.deepEqual(readingOrder([{id:'legacy1'},{id:'legacy2'}]).map(widget=>widget.id),['legacy1','legacy2']);
+});

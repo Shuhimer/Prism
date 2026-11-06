@@ -3238,5 +3238,15 @@
   "grouped": "grouped",
   "Evaluation uses an independent-observation holdout. Fitted coefficients are not significance tests.": "Evaluation uses an independent-observation holdout. Fitted coefficients are not significance tests.",
   "Neighbors are capped at the analyzed row count minus one. Applied settings show the actual value.": "Neighbors are capped at the analyzed row count minus one. Applied settings show the actual value.",
-  "Configurable kernel regression": "Configurable kernel regression"
+  "Configurable kernel regression": "Configurable kernel regression",
+  "Report layout": "Report layout",
+  "Canvas": "Canvas",
+  "Reading view": "Reading view",
+  "Use canvas view to see background layers.": "Use canvas view to see background layers.",
+  "Browse column distributions": "Browse column distributions",
+  "Search columns": "Search columns",
+  "{0} of {1} columns": "{0} of {1} columns",
+  "No matching columns.": "No matching columns.",
+  "Select for details": "Select for details",
+  "Back to columns": "Back to columns"
 }
