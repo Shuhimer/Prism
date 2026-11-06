@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  assert page.request.patch(args.url+'/api/me',data={k:me[k] for k in ['display_name','preferences','revision']}).ok
  r=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Analysis scope QA.csv','mimeType':'text/csv','buffer':('x,y\n'+''.join(f'{i},{i%13}\n' for i in range(12000))).encode()}});assert r.ok,r.text()
  page.goto(args.url+'/?view=work');navigation_item(page,'기술통계·분포').click()
- page.locator('.method-picker>summary').click();page.locator('.picker-grid button').filter(has_text='정규성 검정').click()
+ page.locator('.method-picker:visible .picker-grid button').filter(has_text='정규성 검정').click()
  scope=page.locator('.analysis-execution-scope')
  expect(scope).to_contain_text('10,000',timeout=15000);expect(scope).to_contain_text('5,000')
  expect(page.get_by_role('button',name='분석 실행',exact=True)).to_be_disabled()

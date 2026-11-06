@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  assert next(row for row in result['tables'][0]['rows'] if row['column']=='category')['count']==60
  selector.get_by_role('button',name='전체 해제',exact=True).click()
  for i in range(3):selector.locator('.feature-list input').nth(i).check()
- p.locator('.method-picker>summary').click();p.locator('.picker-grid button').filter(has_text='정규성 검정').click()
+ p.locator('.method-picker:visible .picker-grid button').filter(has_text='정규성 검정').click()
  expect(execute).to_be_enabled(timeout=30000);execute.click()
  expect(p.locator('.column-analysis-result')).to_have_count(3,timeout=30000)
  expect(p.locator('.column-analysis-result').first).to_contain_text('Holm 보정')

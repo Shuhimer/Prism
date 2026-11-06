@@ -3041,5 +3041,6 @@
   "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.",
   "Auto select": "Selecionar automaticamente",
   "Start connection": "Start connection",
-  "Connection target": "Connection target"
+  "Connection target": "Connection target",
+  "검색": "Search"
 }

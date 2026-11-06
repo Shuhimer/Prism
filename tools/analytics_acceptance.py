@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
                 navigation_item(page,'회귀·분류').click()
-                page.locator('.method-picker summary').click()
+
                 page.get_by_role('button',name='Logistic classification',exact=False).click()
                 select_value(page.get_by_label('Class target',exact=True),'renewal')
                 page.get_by_role('checkbox',name='usage',exact=True).check();page.get_by_role('checkbox',name='visits',exact=True).check()
@@ -69,9 +69,9 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     page.locator('.workspace-context').get_by_role('button',name='분석',exact=True).click()
                     expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
                     navigation_item(page,'통계검정').click()
-                    page.locator('.method-picker summary').click()
+
                     expect(page.get_by_role('button',name='Logistic classification',exact=False)).to_have_count(0)
-                    page.locator('.method-picker summary').click()
+
                     navigation_item(page,'분석 이력·비교').click()
                     page.get_by_role('button',name='분석 열기',exact=True).first.click()
                     expect(navigation_item(page,'회귀·분류')).to_have_attribute('aria-current','page')

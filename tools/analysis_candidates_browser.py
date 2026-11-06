@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  data='early_sparse,record_id,constant,binary,best_last\n'+'\n'.join(f'{i if i<5 else ""},{i},3,{i%2},{i%13+(i%7)*.2}' for i in range(100))
  response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Model-aware candidates.csv','mimeType':'text/csv','buffer':data.encode()}});assert response.ok,response.text()
  page.goto(args.url+'/?view=work');navigation_item(page,'기술통계·분포').click()
- page.locator('.method-picker>summary').click();page.locator('.picker-grid button').filter(has_text='정규성 검정').click()
+ page.locator('.method-picker:visible .picker-grid button').filter(has_text='정규성 검정').click()
  selector=page.locator('.feature-selector')
  selector.get_by_role('button',name='자동 선택',exact=True).click()
  expect(selector.locator('.feature-toolbar')).to_contain_text('4 / 30',timeout=30000)
@@ -21,12 +21,12 @@ with sync_playwright() as pw:
  assert selector.locator('.feature-list input:checked').count()==4
  # Paired test policy chooses two instead of a generic 30.
  navigation_item(page,'통계검정').click()
- page.locator('.method-picker>summary').click();page.locator('.picker-grid button').filter(has_text='대응 t 검정').click()
+ page.locator('.method-picker:visible .picker-grid button').filter(has_text='대응 t 검정').click()
  selector.get_by_role('button',name='자동 선택',exact=True).click()
  expect(selector.locator('.feature-toolbar')).to_contain_text('2 / 2',timeout=30000)
  # The normality capture documents a real completed candidate assessment.
  navigation_item(page,'기술통계·분포').click()
- page.locator('.method-picker>summary').click();page.locator('.picker-grid button').filter(has_text='정규성 검정').click()
+ page.locator('.method-picker:visible .picker-grid button').filter(has_text='정규성 검정').click()
  selector.get_by_role('button',name='자동 선택',exact=True).click()
  expect(selector.locator('.feature-recommendation')).to_contain_text('전체 5개 평가 · 4개 추천',timeout=30000)
  selector.get_by_text('추천·제외 근거',exact=True).click()

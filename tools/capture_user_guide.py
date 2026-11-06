@@ -143,8 +143,8 @@ def capture(dataset):
             page.locator('.analysis-results').evaluate('(e)=>e.scrollIntoView({block:"start"})')
             snap('05-analysis',[page.get_by_role('button',name='분석 실행',exact=True),page.locator('.analysis-results')])
             go('통계검정')
-            page.locator('.method-picker summary').click()
-            page.locator('.picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
+
+            page.locator('.method-picker:visible .picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
             page.get_by_role('checkbox',name='이익',exact=True).uncheck()
             expect(page.locator('.analysis-preflight .error-banner')).to_be_visible(timeout=15000)
             expect(page.get_by_role('button',name='분석 실행',exact=True)).to_be_disabled()

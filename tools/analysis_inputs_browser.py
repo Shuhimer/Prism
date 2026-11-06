@@ -14,8 +14,8 @@ with sync_playwright() as pw:
     assert next(c for c in dataset['columns'] if c['name']=='x')['numeric']
     page.goto(args.url.rstrip('/')+'/?view=work')
     navigation_item(page,'통계검정').click()
-    page.locator('.method-picker summary').click()
-    page.locator('.picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
+
+    page.locator('.method-picker:visible .picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
     run=page.get_by_role('button',name='분석 실행',exact=True)
     expect(page.locator('.analysis-preflight')).to_contain_text('exactly two',timeout=15000)
     expect(run).to_be_disabled()

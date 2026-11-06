@@ -1,5 +1,5 @@
 """Interactive selector regression against the local Vite dev server."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1100,'height':900})
@@ -23,15 +23,13 @@ with sync_playwright() as p:
       }
       createRoot(host).render(h(Test));
     }''')
-    summary=page.locator('.method-picker summary')
-    assert not page.locator('.picker-body').is_visible()
-    summary.focus();page.keyboard.press('Enter')
+    expect(page.locator('.picker-options')).to_be_visible()
     page.get_by_label('통계 방법 검색').fill('ridge')
     assert page.locator('.picker-grid button').count()==1
     page.locator('.picker-grid button').click()
-    assert not page.locator('.picker-body').is_visible()
-    assert 'Ridge' in summary.inner_text()
-    assert summary.evaluate('(el)=>el===document.activeElement')
+    expect(page.locator('.picker-grid button')).to_have_attribute('aria-pressed','true')
+    assert 'Ridge' in page.locator('.picker-selected').inner_text()
+    page.get_by_label('통계 방법 검색').fill('')
     page.get_by_label('X축',exact=True).click()
     page.keyboard.type('349')
     assert page.locator('.search-select-popup').get_by_role('option').count()==1
