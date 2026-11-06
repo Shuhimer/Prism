@@ -140,6 +140,12 @@ def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = F
     import numpy as np
     import polars as pl
 
+    from ...execution import backend
+    reason=p.unsafe_reason(resolved) if backend()=='polars' else None
+    if backend()=='duckdb' or reason:
+        from .distribution_sql import summarize as sql_summary
+        return {'dataset_id':identifier,'version_id':resolved,'column':spec.column,'status':'ready',
+                **sql_summary(resolved,spec),'fallback_reason':reason}
     frame = p.source(resolved, seen=set())
     schema = frame.collect_schema()
     if spec.column not in schema:
@@ -179,6 +185,7 @@ def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = F
         "column": spec.column,
         "kind": "numeric" if numeric else "categorical",
         "status": "ready",
+        "engine": "polars",
         "total_rows": total,
         "observation_basis": mode,
         "requested_rows": None if mode == "all" else spec.row_limit,

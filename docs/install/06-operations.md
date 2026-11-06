@@ -229,3 +229,11 @@ chart에는 `pre-rollback`/`post-rollback` migration hook이 없다. rollback �
 ## 설치 산출물 보관
 
 운영 인계에는 실제 서비스 버전, values, 비밀이 없는 연결 목록, Secret 저장 위치/담당자, DNS/TLS, 용량과 알림 임계치, 백업·복구 결과, 선택 기능별 인수 결과를 남긴다. 비밀번호·토큰·개인 데이터는 문서에 복사하지 않는다. 전체 해체 시 Helm release 삭제와 DB/PVC/S3 삭제를 분리하고, 보존 데이터의 최종 백업과 삭제 범위를 확인한다.
+
+## 스케줄러 진행 지표와 짧은 GC 트랜잭션
+
+최신 이미지의 기존 PostgreSQL migration 경로가 `prism_component_progress`를 생성합니다. API·worker·dispatcher는 같은 버전으로 갱신합니다. 추가 외부 서비스는 필요하지 않습니다.
+
+운영자 전용 전역 metrics CLI에서 `source_scheduler_success_age_seconds`, `source_scheduler_stale`, `source_scheduler_stalled_replicas`를 확인합니다. 일반 사용자의 워크스페이스 상태 응답에는 전역 진행 정보를 포함하지 않습니다. 기본 성공 지연 경보 기준은 60초이며 dispatcher 환경의 `PRISM_ALERT_SOURCE_SCHEDULER_SECONDS`로 조정합니다. 전역 metrics를 실행하는 환경에도 같은 값을 지정하세요. 다른 replica가 정상이어도 멈춘 replica 수를 별도로 볼 수 있습니다. dispatcher 프로세스가 살아 있다는 사실만으로 원천 스케줄러 정상 여부를 판단하지 않습니다.
+
+GC의 적용은 객체마다 기존 참조 채택 잠금을 재취득하고 최신 참조·활성 공간·객체 ETag/버전을 확인합니다. 객체 저장소 호출은 connect/read timeout 각 1초와 재시도 0회이며, 객체별 DB 스캔에 짧은 예산을 둡니다. 큰 카탈로그에서는 보류 또는 timeout 종료될 수 있습니다. `deferred`와 `max_lock_seconds`를 확인하세요. 엄밀한 5초 SLA는 아니며 전체 객체 목록 수집 비용도 남습니다. 기존 dry-run·grace·백업 및 운영 점검 절차는 유지합니다. 상세 변경은 [구현 검증](../validation/service-improvements-d854190.md)을 참고하세요.

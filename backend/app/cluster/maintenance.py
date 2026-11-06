@@ -6,6 +6,7 @@ analysis job or model is deleted by this command. Inbox data is operator-owned.
 import argparse
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from psycopg import sql
 from . import db, blobs
@@ -36,12 +37,17 @@ def tables(conn):
     return [row['tablename'] for row in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'prism_%' ORDER BY tablename").fetchall() if row['tablename'] not in NON_REFERENCES]
 
 
-def references(conn, names, now):
+def references(conn, names, now, deadline=None):
     import hashlib
     protected, active = set(), set()
     for name in names:
+        if deadline:
+            remaining=deadline-time.monotonic()
+            if remaining<=0:raise TimeoutError('GC reference scan budget exhausted')
+            conn.execute("SELECT set_config('statement_timeout',%s,true)",(str(max(1,int(remaining*1000))),))
         query = sql.SQL('SELECT row_to_json(t) AS row FROM {} t').format(sql.Identifier(name))
         for record in conn.execute(query):
+            if deadline and time.monotonic()>deadline:raise TimeoutError('GC reference scan budget exhausted')
             row = record['row']
             # Closed direct-upload sessions are not permanent retention roots.
             # Completed job payloads already protect their accepted descriptor.
@@ -62,8 +68,9 @@ def eligible(key):
 def collect(*, apply=False, grace_seconds=86400, limit=100, now=None, workspace=None):
     """Recheck references under write-blocking locks immediately before deletion.
 
-    The caller must schedule apply during a maintenance window. The small batch
-    limit bounds the period during which metadata mutations wait on these locks.
+    Apply rechecks under the original adoption fence for each object separately.
+    Database scan and object-store deadlines bound each transaction; large
+    catalogs that exceed the budget are deferred rather than deleted unsafely.
     ``now`` is injectable for real-object age tests, never exposed by the CLI.
     """
     if grace_seconds < 3600 or not 1 <= limit <= 1000:
@@ -77,38 +84,50 @@ def collect(*, apply=False, grace_seconds=86400, limit=100, now=None, workspace=
     for page in client.get_paginator('list_objects_v2').paginate(Bucket=blobs.bucket(), Prefix=scan_prefix):
         inventory.extend(item for item in page.get('Contents', []) if eligible(item['Key']) and item['LastModified'] < cutoff)
     report = {'dry_run': not apply, 'grace_seconds': grace_seconds, 'candidates': [], 'deleted': [], 'protected': 0, 'changed': 0}
-    with db.connection() as conn:
-        if apply:
-            conn.execute("SET LOCAL lock_timeout='5s'")
-            conn.execute('SELECT pg_advisory_xact_lock(74213179)')
-            conn.execute('SELECT pg_advisory_xact_lock(74213177)')
-        names = tables(conn)
-        if apply:
-            # Prevent a previously unreferenced old object from being adopted
-            # while deletion is in progress. Active writers are protected below.
-            for name in names:
-                conn.execute(sql.SQL('LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE').format(sql.Identifier(name)))
-        protected, active = references(conn, names, now)
-        for item in sorted(inventory, key=lambda row: row['Key']):
-            key = item['Key']
+    # Dry-run takes no mutation locks. Apply rechecks one object per short
+    # transaction, so network latency is never multiplied by the whole batch.
+    if not apply:
+        with db.connection() as conn:protected,active=references(conn,tables(conn),now)
+        for item in sorted(inventory,key=lambda row:row['Key']):
+            key=item['Key']
             if key in protected or any(key.startswith(prefix) for prefix in active):
-                report['protected'] += 1
-                continue
-            if len(report['candidates']) >= limit:
-                break
-            report['candidates'].append({'key': key, 'size': item['Size'], 'etag': item['ETag']})
-            if apply:
-                # A unique immutable service key should not change, but fail
-                # closed if a non-service writer replaced it after inventory.
-                head = client.head_object(Bucket=blobs.bucket(), Key=key)
-                if head['ETag'] != item['ETag'] or head['LastModified'] >= cutoff:
-                    report['changed'] += 1
-                    continue
-                request = {'Bucket': blobs.bucket(), 'Key': key}
-                if head.get('VersionId'):
-                    request['VersionId'] = head['VersionId']
+                report['protected']+=1;continue
+            report['candidates'].append({'key':key,'size':item['Size'],'etag':item['ETag']})
+            if len(report['candidates'])>=limit:break
+        return report
+    report['deferred']=0;report['max_lock_seconds']=0
+    client=blobs.client(timeout_seconds=1)
+    for item in sorted(inventory,key=lambda row:row['Key']):
+        if len(report['candidates'])>=limit:break
+        started=time.monotonic();deadline=started+5
+        try:
+            with db.connection() as conn:
+                conn.execute("SET LOCAL lock_timeout='1s'")
+                conn.execute("SET LOCAL statement_timeout='5s'")
+                conn.execute('SELECT pg_advisory_xact_lock(74213179)')
+                conn.execute('SELECT pg_advisory_xact_lock(74213177)')
+                names=tables(conn)
+                for name in names:
+                    if time.monotonic()>=deadline:raise TimeoutError('GC lock budget exhausted')
+                    conn.execute(sql.SQL('LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE').format(sql.Identifier(name)))
+                protected,active=references(conn,names,now,deadline=deadline-2.1)
+                key=item['Key']
+                if key in protected or any(key.startswith(prefix) for prefix in active):
+                    report['protected']+=1;continue
+                if time.monotonic()>deadline-2.1:raise TimeoutError('GC reference scan budget exhausted')
+                report['candidates'].append({'key':key,'size':item['Size'],'etag':item['ETag']})
+                head=client.head_object(Bucket=blobs.bucket(),Key=key)
+                if head['ETag']!=item['ETag'] or head['LastModified']>=cutoff:
+                    report['changed']+=1;continue
+                request={'Bucket':blobs.bucket(),'Key':key}
+                if head.get('VersionId'):request['VersionId']=head['VersionId']
                 client.delete_object(**request)
                 report['deleted'].append(key)
+        except TimeoutError:
+            report['deferred']+=1
+            break
+        finally:
+            report['max_lock_seconds']=max(report['max_lock_seconds'],round(time.monotonic()-started,3))
     return report
 
 

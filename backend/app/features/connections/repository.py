@@ -19,7 +19,7 @@ def migrate(conn):conn.execute(SCHEMA)
 def connection(write=False):
     if not enabled():
         with storage.connect() as conn:ensure_schema(conn,'data-connections-v1',SCHEMA)
-    with accounts.connection(write=write) as conn:yield conn
+    with accounts.connection(write=write,resource='connectors' if write else None) as conn:yield conn
 
 def encryption_ready():
     if not enabled():return True

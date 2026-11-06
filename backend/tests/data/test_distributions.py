@@ -233,6 +233,7 @@ def test_worker_projects_arbitrary_virtual_column(monkeypatch):
     from app import polars_engine
     from app.cluster import repository
 
+    monkeypatch.setattr(polars_engine,"unsafe_reason",lambda *_:None)
     monkeypatch.setattr(d.assets, "visible", lambda *_: None)
     monkeypatch.setattr(storage, "resolve_identifier", lambda identifier: identifier)
     monkeypatch.setattr(storage, "definition", lambda _: {"kind": "join"})
@@ -404,3 +405,28 @@ def test_materialized_non_head_queries_use_persistent_jobs(local, monkeypatch, m
     spec = d.DistributionRequest(column="x", mode=mode)
     assert dataset_distribution(dataset["id"], spec).status_code == 202
     assert submitted == [("distribution", d.distribution_job, dataset["id"], spec)]
+
+
+@pytest.mark.parametrize('mode',['all','random','first','last'])
+def test_distribution_spill_engine_preserves_scope_and_counts(local,monkeypatch,mode):
+    from app import polars_engine
+    data=storage.save('spill',pd.DataFrame({'x':list(range(300))+[None]*10,'category':['a']*100+['b']*200+[None]*10}))
+    spec=d.DistributionRequest(column='x',mode=mode,row_limit=70,bins=7)
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    normal=d.distribution(data['id'],spec)
+    monkeypatch.setattr(polars_engine,'unsafe_reason',lambda *_:'forced spill fixture')
+    spill=d.distribution(data['id'],spec)
+    assert spill['engine']=='duckdb' and spill['fallback_reason']=='forced spill fixture'
+    for key in ['total_rows','analyzed_rows','missing_count','invalid_count','valid_count','bins','coverage']:
+        assert spill[key]==normal[key],key
+
+
+def test_spill_join_random_columns_share_canonical_observations(local,monkeypatch):
+    from app import relational,polars_engine
+    from app.query_models import JoinSpec
+    left=storage.save('left',pd.DataFrame({'key':list(range(1000))[::-1],'a':list(range(1000))[::-1]}))
+    right=storage.save('right',pd.DataFrame({'key':range(1000),'b':range(1000)}))
+    joined=relational.create_join(JoinSpec(name='sample join',left_id=left['id'],right_id=right['id'],keys=[{'left':'key','right':'key'}]))
+    monkeypatch.setattr(polars_engine,'unsafe_reason',lambda *_:'forced join spill')
+    results=[d.distribution(joined['id'],d.DistributionRequest(column=column,mode='random',row_limit=50)) for column in ['a','b','a']]
+    assert results[0]['bins']==results[1]['bins']==results[2]['bins']

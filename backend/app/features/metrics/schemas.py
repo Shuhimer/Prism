@@ -17,6 +17,9 @@ class Definition(BaseModel):
     unit: str = Field(default='', max_length=80)
     dataset_id: str = Field(min_length=1, max_length=200)
     physical_version_id: str | None = Field(default=None, min_length=1, max_length=200)
+    calculation: Literal['aggregate','distinct_count','ratio'] = 'aggregate'
+    denominator: str = Field(default='',max_length=10000)
+    denominator_aggregation: Literal['sum','count'] = 'sum'
     measure: str = Field(min_length=1, max_length=10000)
     aggregation: Literal['sum', 'mean', 'count', 'median', 'min', 'max'] = 'sum'
     filters: list[CrossFilter] = Field(default_factory=list, max_length=80)

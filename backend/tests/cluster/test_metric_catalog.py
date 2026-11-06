@@ -17,9 +17,9 @@ from app.features.metrics.schemas import Definition
 
 
 @pytest.fixture
-def metric_database(monkeypatch):
-    base=os.environ.get('PRISM_TEST_DATABASE_URL')
-    if not base:pytest.skip('Set PRISM_TEST_DATABASE_URL for an isolated PostgreSQL schema')
+def metric_database(monkeypatch,cluster):
+    base=cluster['config']['PRISM_DATABASE_URL']
+    assert base, 'Disposable PostgreSQL configuration is required'
     namespace='metric_'+uuid4().hex
     with psycopg.connect(base,autocommit=True) as conn:
         conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(namespace)))

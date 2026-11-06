@@ -1,3 +1,4 @@
+import {formatNumber} from './features/tables/numberFormat';
 import { scopedApiUrl } from './features/home/workspaceUrl';
 import { recordMeasurement } from './measurements';
 import { locale, t, tr, translateMessage } from './i18n';
@@ -102,7 +103,7 @@ async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>v
 export function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
-export const number = (value: unknown) => typeof value === 'number' ? value.toLocaleString(locale(), { maximumFractionDigits: 3 }) : value === null || value === undefined ? '—' : String(value);
+export const number = (value: unknown) => formatNumber(value,locale());
 export function download(content: BlobPart, filename: string, mime = 'application/json') {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const anchor = document.createElement('a');

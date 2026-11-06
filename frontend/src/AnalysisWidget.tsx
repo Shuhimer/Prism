@@ -1,3 +1,4 @@
+import {ResultBasisView} from './ResultBasis';
 import {ScopeReceipt} from './features/analytics/ScopeReceipt';
 import { comparisonPresentation } from './features/analytics/columnResults';
 import { supportTable } from './features/analytics/inputSupport';
@@ -34,6 +35,7 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
 
       {!result.metrics.length && summaryTable && <Table columns={summaryTable.columns} rows={summaryTable.rows} translateHeaders={summaryTable.title==='Per-column results'} />}
     </>}
+    <ResultBasisView basis={result.basis||run?.result.basis}/>
     <EvaluationDetails result={result}/>
     {result.notes.length > 0 && <details className="analysis-notes"><summary>{t("분석 참고")}</summary>{result.notes.map(note => <p key={note} className="small-note">{translateMessage(note)}</p>)}</details>}
   </div>;

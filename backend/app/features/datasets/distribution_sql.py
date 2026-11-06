@@ -1,0 +1,53 @@
+"""Spill-capable distribution summaries with the same observation contract."""
+import numpy as np
+from ... import engine
+
+
+def summarize(identifier,spec):
+    from ... import storage
+    columns={c['name']:c['dtype'] for c in storage.get(identifier)['columns']}
+    if spec.column not in columns:
+        from fastapi import HTTPException
+        raise HTTPException(422,'Unknown distribution column')
+    numeric=engine.numeric(columns[spec.column])
+    raw_source=engine.source(identifier)
+    source=f'SELECT {engine.ident(spec.column)} AS value FROM ({raw_source})'
+    materialized=storage.definition(identifier)['kind']=='file'
+    with engine.session() as conn:
+        conn.execute('SET preserve_insertion_order=true')
+        total=conn.execute(f'SELECT count(*) FROM ({source})').fetchone()[0]
+        mode=('random' if total>100000 else 'all') if spec.mode=='auto' else spec.mode
+        n=min(total,spec.row_limit);selected=source
+        if mode!='all' and n<total:
+            # Joins/pivots do not preserve input order. Use the same canonical
+            # whole-row order for every column so sampled indices stay aligned.
+            order='' if materialized else 'ORDER BY '+','.join(engine.ident(name) for name in columns)
+            indexed=f'SELECT {engine.ident(spec.column)} AS value,row_number() OVER ({order})-1 AS ordinal FROM ({raw_source})'
+            if mode=='random':
+                indices=np.random.default_rng(42).choice(total,size=n,replace=False).tolist()
+                conn.execute(f'CREATE TEMP TABLE observed AS SELECT value FROM ({indexed}) WHERE ordinal IN (SELECT unnest(?::BIGINT[]))',[indices])
+            else:
+                condition=f'ordinal<{n}' if mode=='first' else f'ordinal>={total-n}'
+                conn.execute(f'CREATE TEMP TABLE observed AS SELECT value FROM ({indexed}) WHERE {condition}')
+            selected='SELECT value FROM observed'
+        valid='value IS NOT NULL AND isfinite(TRY_CAST(value AS DOUBLE))' if numeric else 'value IS NOT NULL'
+        stats=conn.execute(f'SELECT count(*),count(*) FILTER(WHERE value IS NULL),count(*) FILTER(WHERE {valid})'+(f',min(value) FILTER(WHERE {valid}),max(value) FILTER(WHERE {valid})' if numeric else '')+f' FROM ({selected})').fetchone()
+        count,missing,usable=stats[:3]
+        result={'total_rows':total,'observation_basis':mode,'requested_rows':None if mode=='all' else spec.row_limit,
+                'coverage':'full' if count==total else 'partial','kind':'numeric' if numeric else 'categorical',
+                'analyzed_rows':count,'denominator':count,'missing_count':missing,'invalid_count':count-missing-usable,
+                'valid_count':usable,'bins':[],'categories':[],'other_count':0,'engine':'duckdb'}
+        if not usable:return result
+        if numeric:
+            low,high=map(float,stats[3:])
+            if low==high:result['bins']=[{'lower':low,'upper':high,'upper_inclusive':True,'count':usable}]
+            else:
+                edges=sorted(set([low]+[low*(1-i/spec.bins)+high*(i/spec.bins) for i in range(1,spec.bins)]+[high]))
+                expressions=[f'count(*) FILTER(WHERE {valid} AND value>={engine.literal(lower)} AND value{ "<=" if i==len(edges)-2 else "<"}{engine.literal(upper)})' for i,(lower,upper) in enumerate(zip(edges,edges[1:]))]
+                counts=conn.execute('SELECT '+','.join(expressions)+f' FROM ({selected})').fetchone()
+                result['bins']=[{'lower':lower,'upper':upper,'upper_inclusive':i==len(edges)-2,'count':counts[i]} for i,(lower,upper) in enumerate(zip(edges,edges[1:]))]
+        else:
+            ranked=conn.execute(f'SELECT CAST(value AS VARCHAR),count(*) AS n FROM ({selected}) WHERE {valid} GROUP BY 1 ORDER BY n DESC,1 LIMIT {spec.top_n}').fetchall()
+            result['categories']=[{'value':v,'count':n,'percentage':n/count*100} for v,n in ranked]
+            result['other_count']=usable-sum(n for _,n in ranked)
+        return result

@@ -20,6 +20,12 @@ def normalize_message(value):
     if not isinstance(value,dict):raise ValueError('Invalid message')
     result=dict(value)
     if result.get('content') is not None:result['content']=text_content(result['content'])
+    calls=result.get('tool_calls')
+    if calls is not None:
+        if not isinstance(calls,list):raise ValueError('Invalid tool calls')
+        for item in calls:
+            if not isinstance(item,dict):raise ValueError('Invalid tool call')
+            if item.get('function') is not None and not isinstance(item['function'],dict):raise ValueError('Invalid tool function')
     return result
 
 
@@ -51,20 +57,28 @@ def read_completion(response, idle_seconds, limit=512_000):
         event=json.loads(data)
         if not isinstance(event,dict) or event.get('error'):raise ValueError('Provider stream error')
         if isinstance(event.get('model'),str):provider_model=event['model'][:200]
-        if event.get('usage'):usage=event['usage']
-        for choice in event.get('choices') or []:
+        if event.get('usage') is not None:
+            if not isinstance(event['usage'],dict):raise ValueError('Invalid usage')
+            usage=event['usage']
+        choices=event.get('choices')
+        if choices is None:choices=[]
+        if not isinstance(choices,list):raise ValueError('Invalid choices')
+        for choice in choices:
+            if not isinstance(choice,dict):raise ValueError('Invalid choice')
             if choice.get('index',0)!=0:continue
-            delta=choice.get('delta') or choice.get('message') or {}
+            delta=choice.get('delta') if choice.get('delta') is not None else choice.get('message')
+            delta={} if delta is None else normalize_message(delta)
             progress=False
             for key in ('content','reasoning_content','reasoning'):
                 text=text_content(delta.get(key))
                 if text:
                     message[key]=message.get(key,'')+text;text_size+=len(text.encode('utf-8'));progress=True
             for item in delta.get('tool_calls') or []:
+                function=item.get('function') or {}
                 index=item.get('index',0)
                 if not isinstance(index,int) or not 0<=index<32:raise ValueError('Invalid tool index')
                 call=calls.setdefault(index,{'id':'','type':'function','function':{'name':'','arguments':''}})
-                for key,value,target in [('id',item.get('id'),call),('name',(item.get('function') or {}).get('name'),call['function']),('arguments',(item.get('function') or {}).get('arguments'),call['function'])]:
+                for key,value,target in [('id',item.get('id'),call),('name',function.get('name'),call['function']),('arguments',function.get('arguments'),call['function'])]:
                     if value:
                         if not isinstance(value,str):raise ValueError('Invalid tool fragment')
                         # Some compatible servers repeat stable IDs/names in each delta.
@@ -103,7 +117,14 @@ def read_completion(response, idle_seconds, limit=512_000):
             if done:break
         if len(pending)>limit:raise ValueError('Provider event exceeds limit')
         if done:break
-    if events is False:return json.loads(body)
+    if events is False:
+        value=json.loads(body)
+        if not isinstance(value,dict) or not isinstance(value.get('choices'),list):raise ValueError('Invalid completion')
+        for choice in value['choices']:
+            if not isinstance(choice,dict):raise ValueError('Invalid choice')
+            for field in ('message','delta'):
+                if field in choice:choice[field]=normalize_message(choice[field])
+        return value
     if pending:line(bytes(pending))
     if data_lines:consume(b'\n'.join(data_lines))
     if not done and not finish:raise ValueError('Incomplete provider stream')

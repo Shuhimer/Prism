@@ -213,3 +213,23 @@ def test_relationship_snapshot_is_descriptive_and_reauthorized(data):
     with storage.connect() as conn:conn.execute('DELETE FROM datasets WHERE id=?',(other,))
     with pytest.raises(HTTPException) as error:service.get(metric['id'],1)
     assert error.value.status_code==404
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+def test_ratio_is_ratio_of_aggregates_and_distinct_is_exact(data,monkeypatch,backend):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    ratio=save(data,calculation='ratio',denominator='cost')
+    result=client.post(f'/api/datasets/{data}/chart',json={'kind':'bar','x':'region','y':'revenue','metric':{'id':ratio['id'],'version':1}})
+    assert result.status_code==200,result.text
+    assert [r['value'] for r in result.json()['data']]==[10,10]
+    distinct=save(data,calculation='distinct_count',measure='region',grain_columns=[])
+    result=client.post(f'/api/datasets/{data}/chart',json={'kind':'bar','x':'region','y':'region','aggregation':'count','metric':{'id':distinct['id'],'version':1}})
+    assert result.status_code==200,result.text
+    assert [r['value'] for r in result.json()['data']]==[1,1]
+
+
+def test_zero_denominator_is_missing_and_ratio_regroups_correctly(data):
+    dataset=storage.save('ratios',pd.DataFrame({'g':['a','a','b'],'n':[1.,9.,5.],'d':[1.,99.,0.]}))['id']
+    metric=save(dataset,calculation='ratio',measure='n',denominator='d',grain_columns=[])
+    result=execution.chart(dataset,ChartConfig(kind='bar',x='g',y='n',metric={'id':metric['id'],'version':1}))
+    values={r['label']:r['value'] for r in result['data']}
+    assert values['a']==pytest.approx(.1) and values['b'] is None

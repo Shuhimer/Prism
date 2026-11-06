@@ -11,6 +11,7 @@ from ...query_models import JoinSpec, PivotSpec, TableQuery, ImportSpec
 from ...cluster.context import enabled
 from ...api.jobs import enqueue
 from . import service
+from ..tables.wire import dataset_response,table_response
 from .distributions import DistributionRequest, distribution, distribution_job
 
 router = APIRouter(tags=['datasets'])
@@ -44,7 +45,7 @@ async def upload_dataset(file: UploadFile, background: bool = False, idempotency
         except BaseException:
             path.unlink(missing_ok=True)
             raise
-    return await run_in_threadpool(service.ingest, filename, path, True)
+    return dataset_response(await run_in_threadpool(service.ingest, filename, path, True))
 
 
 @router.post('/api/demo')
@@ -56,7 +57,7 @@ def demo(idempotency_key: str | None = Header(default=None)):
 
 @router.get('/api/datasets/{identifier}')
 def dataset(identifier: str):
-    return service.get(identifier)
+    return dataset_response(service.get(identifier))
 
 
 @router.post('/api/datasets/{identifier}/chart')
@@ -125,7 +126,7 @@ def join_datasets(spec: JoinSpec, background: bool = False, idempotency_key: str
         return enqueue('join', {'spec': spec.model_dump()}, idempotency_key)
     if background:
         return JSONResponse(jobs.submit('join', service.join, spec), status_code=202)
-    return service.join(spec)
+    return dataset_response(service.join(spec))
 
 
 @router.post('/api/datasets/{identifier}/pivot')
@@ -135,7 +136,7 @@ def pivot_dataset(identifier: str, spec: PivotSpec, background: bool = False, id
         return enqueue('pivot', {'identifier': identifier, 'spec': spec.model_dump()}, idempotency_key)
     if background:
         return JSONResponse(jobs.submit('pivot', service.pivot, identifier, spec), status_code=202)
-    return service.pivot(identifier, spec)
+    return dataset_response(service.pivot(identifier, spec))
 
 
 @router.post('/api/datasets/{identifier}/query')
@@ -143,7 +144,7 @@ def query_dataset(identifier: str, spec: TableQuery, idempotency_key: str | None
     if enabled():
         service.get(identifier)
         return enqueue('query', {'identifier': identifier, 'spec': spec.model_dump()}, idempotency_key)
-    return service.query(identifier, spec)
+    return table_response(service.query(identifier, spec))
 
 
 @router.get('/api/datasets/{identifier}/definition')

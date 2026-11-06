@@ -75,10 +75,15 @@ def chart(identifier,config):
     from .features.metrics.service import bound
     with bound(identifier,config) as (effective,metric):
         with scope(identifier,effective.related_filters,effective.relationship_revision):
-            result=_chart(identifier,effective)
+            if metric and metric.get('calculation','aggregate')!='aggregate':
+                from . import sql_charts
+                result=sql_charts.prepare(identifier,effective)
+                result['note']+=' · Typed KPI aggregate (DuckDB spill); zero denominator is missing'
+            else:result=_chart(identifier,effective)
         result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
         if metric:
             result['metric']={key:metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
+            result['metric'].update({key:metric.get(key) for key in ('created_at','calculation','denominator','denominator_aggregation')})
         from .result_basis import capture
         result['basis'] = capture(identifier,'current_query',effective.model_dump(),result)
     return result

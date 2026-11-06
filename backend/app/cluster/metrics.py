@@ -12,6 +12,8 @@ router = APIRouter(prefix='/api/operations', tags=['operations'])
 
 def snapshot(workspace=None):
     with db.connection() as conn:
+        from .component_progress import snapshot as scheduler_progress
+        progress=scheduler_progress(conn) if workspace is None else {}
         rows = conn.execute('SELECT status,count(*) AS n FROM prism_jobs WHERE (%s::text IS NULL OR workspace=%s) GROUP BY status',(workspace,workspace)).fetchall()
         counts = {row['status']:row['n'] for row in rows}
         waiting = conn.execute("SELECT coalesce(max(extract(epoch FROM now()-created_at)),0) AS age FROM prism_jobs WHERE status='queued' AND (%s::text IS NULL OR workspace=%s)",(workspace,workspace)).fetchone()['age']
@@ -19,7 +21,7 @@ def snapshot(workspace=None):
         expired = conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status='running' AND lease_until<now() AND (%s::text IS NULL OR workspace=%s)",(workspace,workspace)).fetchone()['n']
         failed = conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status='failed' AND updated_at>now()-interval '1 hour' AND (%s::text IS NULL OR workspace=%s)",(workspace,workspace)).fetchone()['n']
         runs = conn.execute("SELECT state,count(*) AS n,coalesce(sum(calls),0) AS calls,coalesce(sum(tokens),0) AS tokens,coalesce(max(phase),0) AS phase,coalesce(max(extract(epoch FROM now()-updated_at::timestamptz)),0) AS age FROM prism_agent_runs WHERE (%s::text IS NULL OR workspace=%s) GROUP BY state",(workspace,workspace)).fetchall()
-    values = {'jobs':counts,'oldest_queued_seconds':float(waiting),'pending_outbox':outbox['n'],
+    values = {**progress,'jobs':counts,'oldest_queued_seconds':float(waiting),'pending_outbox':outbox['n'],
               'oldest_outbox_seconds':max(0,float(outbox['age'])),'expired_leases':expired,'failed_last_hour':failed,
               'agent_runs':{row['state']:int(row['n']) for row in runs},
               'agent_retained_calls':sum(int(row['calls']) for row in runs),
@@ -40,6 +42,8 @@ def snapshot(workspace=None):
         values['disk_used_ratio']=(disk.total-disk.free)/disk.total
         if values['disk_used_ratio']>=float(os.environ.get('PRISM_ALERT_DISK_RATIO','.85')):
             alerts.append({'metric':'disk_used_ratio','value':values['disk_used_ratio'],'threshold':.85,'severity':'warning'})
+    if values.get('source_scheduler_stale'):
+        alerts.append({'metric':'source_scheduler_stale','value':1,'threshold':1,'severity':'warning'})
     return {**values,'alerts':alerts}
 
 

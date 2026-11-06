@@ -178,3 +178,49 @@ def test_busy_due_schedules_do_not_hide_ready_schedule(client,monkeypatch):
     with accounts.connection() as conn:
         delivery=reports.execute(conn,'SELECT schedule_id FROM prism_report_deliveries WHERE id=?',(launched[0],)).fetchone()
     assert delivery['schedule_id']=='due-20'
+
+
+def test_admin_transfer_checks_revision_recipients_and_active_owner(client,monkeypatch):
+    saved=schedule(client)
+    with scope('new-owner','local'):accounts.me()
+    # Local installation has no external account ACL. Isolate the edit-access
+    # boundary here; real workspace grants are covered by cluster share tests.
+    checked=[];original=assets.board
+    def edit_access(conn,identifier,action='view',**kw):
+        if action=='edit' and reports.identity().subject=='new-owner':checked.append(identifier);return {'id':identifier}
+        return original(conn,identifier,action,**kw)
+    monkeypatch.setattr(assets,'board',edit_access)
+    request={'owner':'new-owner','revision':saved['revision'],'recipients_confirmed':False}
+    assert client.post('/api/admin/report-schedules/schedule/transfer',json=request).status_code==422
+    request['recipients_confirmed']=True
+    result=client.post('/api/admin/report-schedules/schedule/transfer',json=request)
+    assert result.status_code==200,result.text
+    assert result.json()['owner']=='new-owner' and not result.json()['enabled']
+    assert checked==['board']
+    assert client.post('/api/admin/report-schedules/schedule/transfer',json=request).status_code==409
+    assert client.get('/api/report-schedules').json()==[]
+    with scope('new-owner','local'):
+        assert reports.schedules()[0]['owner']=='new-owner'
+        with pytest.raises(HTTPException):reports.transfer_schedule('schedule',reports.TransferSchedule(owner='local',revision=2,recipients_confirmed=True))
+
+
+def test_transfer_refuses_active_delivery_missing_edit_access_and_inactive_member(client,monkeypatch):
+    saved=schedule(client)
+    with scope('candidate','local'):accounts.me()
+    request={'owner':'candidate','revision':saved['revision'],'recipients_confirmed':True}
+    with accounts.connection(write=True) as conn:delivery=reports.enqueue(conn,reports.own(conn,'schedule'))
+    assert client.post('/api/admin/report-schedules/schedule/transfer',json=request).status_code==409
+    with accounts.connection(write=True) as conn:reports.execute(conn,"UPDATE prism_report_deliveries SET status='sent' WHERE id=?",(delivery,))
+    # Local mode intentionally has no per-user board ACL; inject a denied edit
+    # boundary here while preserving the real account/transaction/HTTP path.
+    original=assets.board
+    def denied(conn,identifier,action='view',**kw):
+        if action=='edit' and reports.identity().subject=='candidate':raise HTTPException(403,'Edit access required')
+        return original(conn,identifier,action,**kw)
+    monkeypatch.setattr(assets,'board',denied)
+    assert client.post('/api/admin/report-schedules/schedule/transfer',json=request).status_code==403
+    with accounts.connection(write=True) as conn:reports.execute(conn,"UPDATE prism_accounts SET status='suspended' WHERE subject='candidate'")
+    assert client.post('/api/admin/report-schedules/schedule/transfer',json=request).status_code==422
+    with accounts.connection() as conn:
+        assert reports.execute(conn,'SELECT status FROM prism_report_deliveries WHERE id=?',(delivery,)).fetchone()['status']=='sent'
+        assert reports.own(conn,'schedule')['revision']==saved['revision']

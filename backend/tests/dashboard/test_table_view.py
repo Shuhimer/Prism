@@ -72,3 +72,22 @@ def test_integer_filters_preserve_values_above_double_precision(source, monkeypa
     data = storage.save('integer precision', pd.DataFrame({'big': pd.Series([9007199254740992,9007199254740993],dtype='int64')}))
     result = execution.query(data['id'],TableQuery(table_filters=[{'column':'big','operator':'eq','value':'9007199254740993'}]))
     assert result['rows'] == [{'big':9007199254740993}]
+
+
+@pytest.mark.parametrize('engine',['polars','duckdb'])
+def test_table_http_and_preview_keep_exact_integer_tokens(source,monkeypatch,engine):
+    import polars as pl
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.features.datasets.api import router
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',engine)
+    data=storage.save('wire integers',pl.DataFrame({'id':pl.Series([9007199254740992,9007199254740993,-9007199254740993],dtype=pl.Int64),'measure':[1.5,2.5,3.5]}).to_pandas())
+    app=FastAPI();app.include_router(router)
+    with TestClient(app) as client:
+        preview=client.get(f'/api/datasets/{data["id"]}').json()['preview']
+        assert preview[1]['id']=='9007199254740993'
+        response=client.post(f'/api/datasets/{data["id"]}/query',json={'columns':['id','measure'],'sort':{'column':'id','direction':'asc'}}).json()
+        assert [r['id'] for r in response['rows']]==['-9007199254740993','9007199254740992','9007199254740993']
+        assert response['rows'][2]['measure']==2.5
+        selected=client.post(f'/api/datasets/{data["id"]}/query',json={'filters':[{'column':'id','operator':'in','values':[response['rows'][2]['id']]}]}).json()
+        assert selected['rows']==[{'id':'9007199254740993','measure':2.5}]

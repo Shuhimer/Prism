@@ -7,7 +7,7 @@ from app.cluster import db,blobs,maintenance,metrics
 from app.cluster.context import scope
 
 
-def test_gc_dry_run_apply_and_active_workspace_protection(cluster):
+def test_gc_dry_run_apply_and_active_workspace_protection(cluster,monkeypatch):
     workspace='gc-'+uuid4().hex
     with scope('operator',workspace):
         prefix=blobs.prefix();client=blobs.client();bucket=blobs.bucket()
@@ -29,7 +29,14 @@ def test_gc_dry_run_apply_and_active_workspace_protection(cluster):
         blocked=maintenance.collect(apply=True,now=future,limit=1000,workspace=workspace)
         assert not any(key in blocked['deleted'] for key in keys.values())
         with db.connection() as conn: conn.execute("UPDATE prism_jobs SET status='failed' WHERE id=%s",(active,))
+        transactions=[];original=maintenance.references
+        def checked(conn,*args,**kwargs):
+            transactions.append(str(conn.execute('SELECT pg_current_xact_id() AS id').fetchone()['id']))
+            return original(conn,*args,**kwargs)
+        monkeypatch.setattr(maintenance,'references',checked)
         applied=maintenance.collect(apply=True,now=future,limit=1000,workspace=workspace)
+        assert len(transactions)>=2 and len(set(transactions))==len(transactions)
+        assert applied['max_lock_seconds']>0 and applied['deferred']==0
         assert keys['orphan'] in applied['deleted']
         assert keys['active'] in applied['deleted']
         assert client.head_object(Bucket=bucket,Key=keys['referenced'])['ContentLength']==7

@@ -65,7 +65,8 @@ def validate(graph):
 
 def save(graph):
     validate(graph)
-    with accounts.connection(write=True) as conn:
+    with accounts.connection(write=True,resource='relationships') as conn:
+        accounts.assert_active(conn)
         row=accounts.execute(conn,'SELECT revision FROM prism_relationship_models WHERE workspace=?',(identity().workspace,)).fetchone()
         if (row['revision'] if row else 0)!=graph.revision: raise HTTPException(409,'Relationships changed. Reload before saving.')
         value=graph.model_dump(exclude={'revision'})

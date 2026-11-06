@@ -98,6 +98,9 @@ def audit(conn, state, event, job=None):
 
 
 def authorize(state, manage=False):
+    if state.get('source_kind')=='preparation':
+        from .features.datasets.renewable import authorize as authorize_preparation
+        return authorize_preparation(state,manage)
     from . import connectors
     entry = connectors.config().get(state['connection'])
     if not entry: raise HTTPException(403, '연결 권한이 변경되었습니다.')
@@ -154,7 +157,7 @@ class Schedule(BaseModel):
 
 
 def summary(state):
-    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at','schema_change','incremental','incremental_state')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
+    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at','schema_change','incremental','incremental_state','source_kind','preparation_source','last_input_versions')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
 
 
 @router.post('')
@@ -176,6 +179,17 @@ def create(spec: Create):
         execute(conn, 'INSERT INTO prism_managed_sources VALUES (?,?,?)', (identity().workspace,state['id'],pack(state)))
         audit(conn,state,'created')
     return state
+
+
+@router.post('/from-preparation')
+def create_preparation(body:dict):
+    from .features.datasets.renewable import Create,create
+    from pydantic import ValidationError
+    try:
+        spec=Create.model_validate(body)
+    except ValidationError as error:
+        raise HTTPException(422, detail=error.errors(include_context=False)) from error
+    return create(spec)
 
 
 @router.get('')
@@ -236,7 +250,12 @@ def reserve(conn, state, job_id):
     state['generation']+=1;state['source_execution_uncertain']=False;state['active_job']=job_id;state['status']='queued';state['last_error']=None;state['schema_change']=None;state['incremental_error']=None
     state['history'] = ([{'id':job_id,'status':'queued','created_at':now(),'completed_at':None,'error':None,'version_id':None}]+state['history'])[:100]
     write(conn,state);audit(conn,state,'refresh_queued',job_id)
-    return {'job_id':job_id,'source_id':state['id'],'generation':state['generation'],'expected_version':state['current_version_id']}
+    payload={'job_id':job_id,'source_id':state['id'],'generation':state['generation'],'expected_version':state['current_version_id']}
+    if state.get('source_kind')=='preparation':
+        from .features.datasets.renewable import input_versions
+        payload['input_versions']=input_versions(state)
+        payload['_execution_pins']=payload['input_versions']
+    return payload
 
 
 class Refresh(BaseModel):
@@ -268,7 +287,7 @@ def submit_refresh(identifier, due_only=False, full_reconcile=False):
             result={'id':job_id,'kind':'managed_refresh','status':'queued','created_at':now(),'updated_at':now(),'result':None,'error':None}
     if not enabled():
         from . import jobs
-        try: jobs.start_job(job_id,'managed_refresh',run_refresh,payload)
+        try: jobs.start_job(job_id,'managed_refresh',run_refresh,payload,pins=payload.get('input_versions'))
         except BaseException:
             with connection() as conn: finalize(conn,payload,job_id,error=ERROR)
             raise
@@ -297,7 +316,10 @@ def run_refresh(payload):
     token=STRICT.set(True);source_token=REGISTER_SOURCE.set(state['id'])
     try:
         fn=connectors.import_postgres if entry['kind']=='postgres' else connectors.import_jdbc if entry['kind']=='jdbc' else connectors.import_relational
-        if state.get('incremental'):
+        if state.get('source_kind')=='preparation':
+            from .features.datasets.renewable import run as run_preparation
+            result=run_preparation(state,payload)
+        elif state.get('incremental'):
             from .features.datasets.incremental import run as run_incremental
             result=run_incremental(state,full_reconcile=bool(payload.get('full_reconcile')))
         elif state.get('sql'):
@@ -306,8 +328,9 @@ def run_refresh(payload):
             result=run_query(spec)
         else: result=fn(spec)
         version=result['id']
-        with connection() as conn:
-            execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,version,state['id']))
+        if version!=state.get('initial_snapshot_id'):
+            with connection() as conn:
+                execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,version,state['id']))
         signature=schema_signature(version)
         expected=state['versions'][0]['schema_signature'] if state['versions'] else None
         if expected is not None and signature != [tuple(v) for v in expected]:
@@ -324,7 +347,7 @@ def run_refresh(payload):
         return {'id':state['id'],'dataset_id':state['id'],'version_id':version,'schema_signature':signature,
                 'rows':result['rows'],'columns':[{'name':c['name'],'dtype':c['dtype']} for c in result['columns']],
                 'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version'],'sql_execution':result.get('sql_execution'),
-                **{key:result[key] for key in ('no_change','incremental_state','incremental_refresh') if key in result}}
+                **{key:result[key] for key in ('no_change','incremental_state','incremental_refresh','input_versions') if key in result}}
     except Exception as exc:
         from .features.datasets.incremental import SchemaChange, IncrementalError
         if isinstance(exc,IncrementalError):
@@ -367,7 +390,9 @@ def finalize(conn, payload, job_id, result=None, error=None):
         version={k:result[k] for k in ('version_id','rows','columns','schema_signature')};version['created_at']=now()
         if not result.get('no_change'):state['versions']=([version]+state['versions'])[:assets.policy(conn)['history_count']+1]
         if result.get('incremental_state'):state['incremental_state']=result['incremental_state']
-        execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,result['version_id'],state['id']))
+        if result.get('input_versions'):state['last_input_versions']=result['input_versions']
+        if result['version_id']!=state.get('initial_snapshot_id'):
+            execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,result['version_id'],state['id']))
         state['status']='succeeded';state['last_error']=None;state['schema_change']=None
         event='refresh_published'
     else:

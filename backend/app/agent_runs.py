@@ -384,22 +384,43 @@ def resume(identifier:str):
     advance(identifier)
     return public(get(identifier))
 
+class ApplicationAck(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    application_ids:list[str]=Field(min_length=1,max_length=8)
+
+
 @router.post('/{identifier}/complete',response_model=RunView)
-def complete(identifier:str):
+def complete(identifier:str,body:ApplicationAck|None=None):
     row=get(identifier)
+    proposals=row['reply'].get('proposals',[])
+    if body is None:
+        if len(proposals)>1:raise HTTPException(422,'Acknowledge each proposal by application ID.')
+        selected=[p.get('application_id') for p in proposals]
+    else:selected=body.application_ids
+    known={p.get('application_id') for p in proposals}
+    if len(selected)!=len(set(selected)) or any(value not in known for value in selected):
+        raise HTTPException(422,'Unknown or duplicate application ID.')
     receipts=[]
-    for proposal in row['reply'].get('proposals',[]):
-        if proposal.get('type')=='dashboard':
+    for proposal in proposals:
+        if proposal.get('application_id') in selected and proposal.get('type')=='dashboard':
             from .features.dashboards import service
             expected='agent-'+proposal['application_id']
             board=next((item for item in service.get_dashboards() if item['id']==expected),None)
             if board is None:raise HTTPException(409,'The dashboard has not been saved. Review and apply the result first.')
             receipts.append({'kind':'dashboard','id':board['id'],'revision':board.get('revision')})
     with connection(write=True) as conn:
+        accounts.assert_active(conn)
         row=read(conn,identifier)
-        if row['state']=='completed':return public(row)
-        if row['state']!='ready':raise HTTPException(409,'Task is not awaiting application.')
-        accounts.execute(conn,"UPDATE prism_agent_runs SET state='completed',reply=?,revision=revision+1,updated_at=? WHERE id=?",(dump({**row['reply'],'applied_assets':receipts}),now(),identifier))
+        if row['state'] not in {'ready','completed'}:raise HTTPException(409,'Task is not awaiting application.')
+        reply=row['reply']
+        for proposal in reply.get('proposals',[]):
+            if proposal.get('application_id') in selected:
+                proposal['applied']=True
+                proposal['acknowledgment']='saved_dashboard' if proposal.get('type')=='dashboard' else 'workspace_applied'
+        assets={item['id']:item for item in reply.get('applied_assets',[])}
+        assets.update({item['id']:item for item in receipts});reply['applied_assets']=list(assets.values())
+        state='completed' if all(p.get('applied') for p in reply.get('proposals',[])) else 'ready'
+        accounts.execute(conn,"UPDATE prism_agent_runs SET state=?,reply=?,revision=revision+1,updated_at=? WHERE id=?",(state,dump(reply),now(),identifier))
     return public(get(identifier))
 
 @router.delete('/{identifier}')

@@ -107,8 +107,13 @@ def own(conn,identifier):
     if not row or row['owner']!=identity().subject:raise HTTPException(404,'내 보고서 예약을 찾을 수 없습니다.')
     return row
 @router.get('/report-schedules')
-def schedules():
-    with accounts.connection() as conn:rows=execute(conn,'SELECT * FROM prism_report_schedules WHERE workspace=? AND owner=? ORDER BY next_due_at LIMIT 200',(identity().workspace,identity().subject)).fetchall()
+def schedules(all_users:bool=False,search:str=''):
+    if len(search)>200:raise HTTPException(422,'Schedule search is too long.')
+    if all_users:accounts.require_admin()
+    with accounts.connection() as conn:
+        where='workspace=?' if all_users else 'workspace=? AND owner=?'
+        args=(identity().workspace,) if all_users else (identity().workspace,identity().subject)
+        rows=execute(conn,'SELECT * FROM prism_report_schedules WHERE '+where+' AND lower(CAST(settings AS TEXT)) LIKE ? ORDER BY next_due_at LIMIT 200',(*args,'%'+search.strip().lower()+'%')).fetchall()
     return [schedule_public(r) for r in rows]
 @router.put('/report-schedules/{identifier}')
 def save_schedule(identifier:str,spec:Schedule):
@@ -122,6 +127,34 @@ def save_schedule(identifier:str,spec:Schedule):
         execute(conn,'INSERT INTO prism_report_schedules VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET board_id=excluded.board_id,settings=excluded.settings,next_due_at=excluded.next_due_at,revision=excluded.revision,enabled=excluded.enabled',(identifier,identity().workspace,identity().subject,spec.board_id,json.dumps(value),next_due(value),revision,int(spec.enabled)))
         accounts.audit(conn,identifier,'report_schedule.save',{'enabled':spec.enabled})
         return schedule_public(execute(conn,'SELECT * FROM prism_report_schedules WHERE id=?',(identifier,)).fetchone())
+class TransferSchedule(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    owner:str=Field(min_length=1,max_length=200)
+    revision:int=Field(ge=1)
+    recipients_confirmed:bool
+    resume:bool=False
+
+
+@router.post('/admin/report-schedules/{identifier}/transfer')
+def transfer_schedule(identifier:str,spec:TransferSchedule):
+    accounts.require_admin()
+    with accounts.connection(write=True) as conn:
+        accounts.require_admin_in(conn);assets.lock(conn)
+        row=execute(conn,'SELECT * FROM prism_report_schedules WHERE workspace=? AND id=?',(identity().workspace,identifier)).fetchone()
+        if not row:raise HTTPException(404,'Report schedule not found.')
+        if row['revision']!=spec.revision:raise HTTPException(409,'Schedule changed. Reload before transfer.')
+        if not spec.recipients_confirmed:raise HTTPException(422,'Review recipients before transferring this schedule.')
+        member=execute(conn,'SELECT status FROM prism_accounts WHERE workspace=? AND subject=?',(identity().workspace,spec.owner)).fetchone()
+        if not member or member['status']!='active':raise HTTPException(422,'Select an active workspace member.')
+        if execute(conn,"SELECT 1 FROM prism_report_deliveries WHERE workspace=? AND schedule_id=? AND status IN ('queued','rendering','sending') LIMIT 1",(identity().workspace,identifier)).fetchone():
+            raise HTTPException(409,'Wait for active report deliveries before transferring ownership.')
+        with scope(spec.owner,identity().workspace):assets.board(conn,row['board_id'],'edit')
+        settings=json.loads(row['settings']);settings['enabled']=spec.resume
+        execute(conn,'UPDATE prism_report_schedules SET owner=?,settings=?,enabled=?,revision=revision+1,next_due_at=? WHERE workspace=? AND id=?',
+                (spec.owner,json.dumps(settings),int(spec.resume),next_due(settings),identity().workspace,identifier))
+        accounts.audit(conn,identifier,'report_schedule.transfer',{'previous_owner':row['owner'],'new_owner':spec.owner,'resume':spec.resume})
+        return schedule_public(execute(conn,'SELECT * FROM prism_report_schedules WHERE workspace=? AND id=?',(identity().workspace,identifier)).fetchone())
+
 @router.delete('/report-schedules/{identifier}')
 def remove_schedule(identifier:str):
     with accounts.connection(write=True) as conn:

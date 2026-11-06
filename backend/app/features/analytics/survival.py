@@ -21,7 +21,8 @@ def run(frame,request,features,result):
         rows=[{'time':float(time),'at_risk':int(n),'events':int(d),'survival':float(s),'greenwood_se':float(s*np.sqrt(v))} for time,n,d,s,v in zip(times,at_risk,deaths,survival,variance)]
         idx=np.linspace(0,len(rows)-1,min(1000,len(rows)),dtype=int)
         result['tables']=[{'title':'Kaplan–Meier (up to 1,000 time points)','columns':list(rows[0]),'rows':[rows[i] for i in idx]}]
-        result['plot']={'kind':'scatter','data':[{'x':r['time'],'y':r['survival'],'group':'Survival probability','size':1} for r in rows[::max(1,len(rows)//5000)][:5000]]}
+        result['plot']={'kind':'scatter','data':[{'x':r['time'],'y':r['survival'],'group':'Survival probability','size':1} for r in (rows[i] for i in np.linspace(0,len(rows)-1,min(5000,len(rows)),dtype=int))]}
+        if len(rows)>5000:result['notes'].append('The survival plot shows up to 5,000 points across the complete follow-up interval; estimation uses all selected observations.')
         result['notes'].append('Right-censored Kaplan–Meier. At a tied time, events are processed before censoring. Greenwood standard error; points are survival estimates, not a fitted continuous trend.')
         return result
     if request.target in features or request.event_column in features:raise HTTPException(422,'Duration/event must not also be predictors.')

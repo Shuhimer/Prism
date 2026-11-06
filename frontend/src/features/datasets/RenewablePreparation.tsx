@@ -1,0 +1,8 @@
+import {useState} from 'react';
+import {api,post} from '../../api';
+import {t} from '../../i18n';
+export function RenewablePreparation({datasetId,onCreated}:{datasetId:string;onCreated:()=>Promise<void>}){
+ const [open,setOpen]=useState(false),[seconds,setSeconds]=useState(60),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ async function save(){setBusy(true);setMessage('');try{await api('/managed-sources/from-preparation',post({dataset_id:datasetId,refresh_interval_seconds:seconds}));await onCreated();setOpen(false);setMessage(t('Renewable preparation dataset created. The original snapshot is unchanged.'));}catch(e){setMessage(e instanceof Error?e.message:t('Request failed.'));}finally{setBusy(false);}}
+ return <details open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t('Automatically rebuild preparation')}</summary><p className="small-note">{t('Create a new renewable dataset from this saved preparation recipe. Inputs are pinned per build; failed or incompatible builds keep the last successful version.')}</p><label className="field"><span>{t('Input check interval (seconds)')}</span><input type="number" min={60} max={2592000} value={seconds} onChange={e=>setSeconds(Number(e.target.value))}/></label><label className="settings-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{t('Repeat the saved recipe using updated inputs. Preserve the original snapshot.')}</label><button type="button" className="button" disabled={busy||!consent||!Number.isInteger(seconds)||seconds<60||seconds>2592000} onClick={()=>void save()}>{t('Create renewable dataset')}</button>{message&&<p role="status">{message}</p>}</details>;
+}

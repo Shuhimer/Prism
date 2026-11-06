@@ -34,7 +34,7 @@ def submit(kind,payload,key=None,conn=None,identifier=None):
     payload=prepare_payload(kind,dict(payload))
     from ..features.metrics.service import prepare_payload as metric_payload
     payload=metric_payload(kind,payload)
-    pins={**storage.capture_pins(payload),**payload.pop('_metric_pins',{})}
+    pins={**storage.capture_pins(payload),**payload.pop('_execution_pins',{}),**payload.pop('_metric_pins',{})}
     if pins: payload['_dataset_pins']=pins
     who=identity();digest=fingerprint(kind,payload)
     with (nullcontext(conn) if conn is not None else db.connection()) as conn:

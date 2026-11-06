@@ -10,6 +10,8 @@ async function load() {
   const helperURL = 'data:text/javascript;base64,' + Buffer.from(helper).toString('base64');
   let source = await readFile(new URL('../../src/api.ts', import.meta.url), 'utf8');
   source = source.replace("'./features/home/workspaceUrl'", JSON.stringify(helperURL));
+  const numberSource = ts.transpileModule(await readFile(new URL('../../src/features/tables/numberFormat.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
+  source = source.replace("'./features/tables/numberFormat'", JSON.stringify('data:text/javascript;base64,' + Buffer.from(numberSource).toString('base64')));
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js) + `\n//${Math.random()}`).toString('base64')}`);
 }

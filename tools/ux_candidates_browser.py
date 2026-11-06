@@ -1,3 +1,4 @@
+import os
 """Real UI regression checks for lazy distributions, chart editing and report reading.
 
 Requires a disposable loopback API. Creates only synthetic data and a test board.
@@ -24,7 +25,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path="/usr/bin/chromium",
+            executable_path=os.environ.get("PRISM_CHROMIUM_PATH","/usr/bin/chromium"),
             args=["--no-sandbox"],
             ignore_default_args=["--hide-scrollbars"],
         )

@@ -174,3 +174,45 @@ def test_shared_scenario_only_projects_selected_table(monkeypatch):
     result=shared.analysis('grant','widget')['result']
     assert result['tables']==[tables[1]]
     assert 'simulation' not in result and 'parameters' not in result
+
+@pytest.mark.parametrize('n',[5000,5001,6000,10001])
+def test_km_plot_covers_complete_followup(n):
+    frame=pd.DataFrame({'duration':np.arange(1,n+1),'event':np.ones(n)})
+    result=run(frame,AnalysisConfig(method='kaplan_meier',target='duration',event_column='event'))
+    points=result['plot']['data'];times=[p['x'] for p in points]
+    assert len(points)==min(n,5000) and times==sorted(set(times))
+    assert times[0]==1 and times[-1]==n
+    assert max(np.diff(times))<=np.ceil(n/4999)
+    for point in points:assert point['y']==pytest.approx((n-point['x'])/n,abs=1e-10)
+    assert result['used_rows']==n and result['tables'][0]['rows'][-1]['time']==n
+
+
+def test_logistic_final_convergence_warning_is_retained(monkeypatch):
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    original=LogisticRegression.fit
+    def warn_fit(self,*args,**kwargs):
+        fitted=original(self,*args,**kwargs)
+        warnings.warn('deterministic final-fit diagnostic',ConvergenceWarning)
+        return fitted
+    monkeypatch.setattr(LogisticRegression,'fit',warn_fit)
+    rng=np.random.default_rng(1);x=rng.normal(size=(100,2))
+    frame=pd.DataFrame({'x':x[:,0],'z':x[:,1],'target':np.where(x[:,0]>0,'yes','no')})
+    result=run(frame,AnalysisConfig(method='logistic_classification',features=['x','z'],target='target',alpha=100000,observation_unit='independent',hyperparameters={'max_iter':20}))
+    assert any('Final model optimization did not converge' in note for note in result['notes'])
+    assert result['evaluation']['evaluation_kind']=='holdout'
+
+
+def test_search_fold_warnings_do_not_claim_final_fit_failure(monkeypatch,data):
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    from app.features.analytics import supervised
+    original=supervised.RandomizedSearchCV.fit
+    def search_fit(self,*args,**kwargs):
+        result=original(self,*args,**kwargs)
+        warnings.warn('fold fixture',ConvergenceWarning)
+        return result
+    monkeypatch.setattr(supervised.RandomizedSearchCV,'fit',search_fit)
+    result=run(data,AnalysisConfig(method='random_forest_classification',features=['x','z'],target='class',observation_unit='independent',hyperparameters={'n_estimators':10},tuning={'enabled':True,'folds':2,'trials':2}))
+    assert any('search folds did not converge' in note for note in result['notes'])
+    assert not any('Final model optimization did not converge' in note for note in result['notes'])

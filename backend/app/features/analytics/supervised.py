@@ -1,5 +1,7 @@
 from .estimators import forest_options,boosting_options,record as record_estimator
 """Training-only parameter selection and held-out classification evaluation."""
+import warnings
+from sklearn.exceptions import ConvergenceWarning
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException
@@ -15,9 +17,16 @@ CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_
 
 def fit(model, x, y, request, result, classification=False, temporal=False):
     pipeline=Pipeline([('scale',StandardScaler()),('model',model)])
+    def final_fit(estimator):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always',ConvergenceWarning)
+            estimator.fit(x,y)
+        if any(issubclass(item.category,ConvergenceWarning) for item in caught):
+            note='Final model optimization did not converge. Review regularization, feature scales and iteration limits before using predictions.'
+            if note not in result['notes']:result['notes'].append(note)
+        return estimator
     if not request.tuning.enabled:
-        pipeline.fit(x,y)
-        return pipeline
+        return final_fit(pipeline)
     if len(x)>20000:
         raise HTTPException(422,'Automatic search is limited to 20,000 training rows. Select an explicit sample first.')
     folds=request.tuning.folds
@@ -35,12 +44,16 @@ def fit(model, x, y, request, result, classification=False, temporal=False):
     quantile = request.method == 'quantile_regression'
     scoring = 'balanced_accuracy' if classification else 'neg_mean_pinball_loss' if quantile else 'neg_root_mean_squared_error'
     scorer = make_scorer(mean_pinball_loss, alpha=request.quantile, greater_is_better=False) if quantile else scoring
-    search=RandomizedSearchCV(pipeline,grid,n_iter=min(request.tuning.trials,int(np.prod([len(v) for v in grid.values()]))),cv=cv,scoring=scorer,random_state=request.hyperparameters.seed,n_jobs=1,error_score='raise',return_train_score=False)
-    search.fit(x,y)
+    search=RandomizedSearchCV(pipeline,grid,n_iter=min(request.tuning.trials,int(np.prod([len(v) for v in grid.values()]))),cv=cv,scoring=scorer,random_state=request.hyperparameters.seed,n_jobs=1,error_score='raise',return_train_score=False,refit=False)
+    with warnings.catch_warnings(record=True) as search_warnings:
+        warnings.simplefilter('always',ConvergenceWarning)
+        search.fit(x,y)
+    if any(issubclass(item.category,ConvergenceWarning) for item in search_warnings):
+        result['notes'].append('Some parameter-search folds did not converge; this does not establish nonconvergence of the final fitted model.')
     result['tables'].append({'title':'Training-only parameter search','columns':['parameters','cv_score','rank'],'rows':[{'parameters':str(p),'cv_score':float(score),'rank':int(rank)} for p,score,rank in zip(search.cv_results_['params'],search.cv_results_['mean_test_score'],search.cv_results_['rank_test_score'])]})
     result['search']={'best_parameters':search.best_params_,'cv_score':float(search.best_score_),'folds':folds,'trials':len(search.cv_results_['params']),'scoring':scoring}
     result['notes'].append('Parameter search uses training folds only; final holdout is untouched. The reported CV selection score is maximized; quantile regression uses negative pinball loss and other regressions use negative RMSE. Search space is bounded, not an exhaustive optimum.')
-    return search.best_estimator_
+    return final_fit(pipeline.set_params(**search.best_params_))
 
 
 def run(frame, request, features, result):

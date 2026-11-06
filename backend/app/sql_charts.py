@@ -99,6 +99,8 @@ def prepare(identifier: str, config: ChartConfig):
             aggregation={'sum':'sum','mean':'avg','count':'count','median':'median','min':'min','max':'max'}[config.aggregation]
             value=f'{aggregation}({measure})'
             if config.aggregation=='sum': value=f'coalesce({value},0)'
+            from .features.metrics.expressions import sql as metric_sql
+            value=metric_sql(config.y,value)
             grouped=f'SELECT {",".join(keys)},{value} AS value FROM ({sql}) GROUP BY {",".join(groups)}'
             limit=20 if config.kind=='radar' else 200
             negative='bool_or(value<0) OVER ()' if config.kind in {'pie','donut','treemap','funnel','radar'} else 'FALSE'

@@ -21,10 +21,10 @@ def prefix(): return 'workspaces/'+hashlib.sha256(identity().workspace.encode())
 def bucket(): return os.environ['PRISM_S3_BUCKET']
 
 
-@lru_cache(maxsize=2)
-def client(public=False):
+@lru_cache(maxsize=4)
+def client(public=False,timeout_seconds=None):
     return boto3.client('s3',endpoint_url=os.environ.get('PRISM_S3_PUBLIC_ENDPOINT' if public else 'PRISM_S3_ENDPOINT') or None,
-        config=Config(signature_version='s3v4',connect_timeout=5,read_timeout=60,retries={'max_attempts':3},s3={'addressing_style':os.environ.get('PRISM_S3_ADDRESSING_STYLE','auto')}))
+        config=Config(signature_version='s3v4',connect_timeout=timeout_seconds or 5,read_timeout=timeout_seconds or 60,retries={'max_attempts':0 if timeout_seconds else 3},s3={'addressing_style':os.environ.get('PRISM_S3_ADDRESSING_STYLE','auto')}))
 
 
 def checked(item):

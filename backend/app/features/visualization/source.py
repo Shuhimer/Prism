@@ -17,7 +17,8 @@ class Source:
     def measure(self,column,aggregation=None):
         aggregation=aggregation or self.config.aggregation
         value=e.finite(column) if e.numeric(self.columns[column]) else e.ident(column)
-        return f'{ {"mean":"avg"}.get(aggregation,aggregation)}({value})'
+        from ..metrics.expressions import sql as metric_sql
+        return metric_sql(column,f'{ {"mean":"avg"}.get(aggregation,aggregation)}({value})')
     def coordinate(self,column):return e.coordinate(column,self.columns[column])
     def x(self):
         if self.axis=='category':return e.category(self.config.x)

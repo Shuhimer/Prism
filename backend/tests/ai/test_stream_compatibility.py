@@ -51,3 +51,16 @@ def test_only_explicit_stream_rejection_retries_once(monkeypatch,rejected):
             with pytest.raises(HTTPException) as error:agent.provider([],[],time.monotonic()+5)
             assert 'secret-key' not in error.value.detail and len(calls)==1
     finally:agent._ACTIVE_MODEL.reset(token)
+
+@pytest.mark.parametrize('payload',[
+ {'choices':[1]}, {'choices':{}}, {'choices':[{'delta':1}]},
+ {'choices':[{'delta':{'tool_calls':[1]}}]},
+ {'choices':[{'delta':{'tool_calls':[{'function':1}]}}]},
+ {'choices':[{'delta':{'tool_calls':'bad'}}]},
+ {'choices':[{'message':1}]},
+])
+@pytest.mark.parametrize('stream',[True,False])
+def test_malformed_nested_provider_shapes_are_normalized(payload,stream):
+    body=json.dumps(payload).encode()
+    if stream:body=b'data: '+body+b'\n\ndata: [DONE]\n\n'
+    with pytest.raises(ValueError):read_completion(Response(body),5)

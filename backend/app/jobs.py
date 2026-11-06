@@ -13,6 +13,8 @@ EXECUTOR=ThreadPoolExecutor(max_workers=2,thread_name_prefix='prism-job')
 PENDING=threading.BoundedSemaphore(8)
 PREVIEW_EXECUTOR=ThreadPoolExecutor(max_workers=1,thread_name_prefix='prism-preview')
 PREVIEW_PENDING=threading.BoundedSemaphore(4)
+_LOCAL_WORK={}
+_LOCAL_WORK_LOCK=threading.Lock()
 
 def pending(kind): return PREVIEW_PENDING if kind in LIGHT else PENDING
 
@@ -95,6 +97,14 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
     who=identity()
     if kind=='managed_refresh': args[0]['job_id']=identifier
     admitted_at=time.monotonic()
+    key=(str(path),identifier);cleanup_lock=threading.Lock();cleaned=False
+    def cleanup():
+        nonlocal cleaned
+        with cleanup_lock:
+            if cleaned:return
+            cleaned=True
+        with _LOCAL_WORK_LOCK:_LOCAL_WORK.pop(key,None)
+        release();pending(kind).release()
     def work():
         with storage.use_catalog(path),scope(who.subject,who.workspace),storage.pin_scope(pins):
             try:
@@ -129,9 +139,15 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
                 from . import activity
                 try:activity.safe_record('job',kind,get(identifier)['status'])
                 finally:
-                    release()
-                    pending(kind).release()
-    (PREVIEW_EXECUTOR if kind in LIGHT else EXECUTOR).submit(work)
+                    cleanup()
+    with _LOCAL_WORK_LOCK:_LOCAL_WORK[key]={'cleanup':cleanup,'future':None}
+    try:
+        future=(PREVIEW_EXECUTOR if kind in LIGHT else EXECUTOR).submit(work)
+        with _LOCAL_WORK_LOCK:
+            if key in _LOCAL_WORK:_LOCAL_WORK[key]['future']=future
+    except BaseException:
+        with _LOCAL_WORK_LOCK:_LOCAL_WORK.pop(key,None)
+        raise
 
 
 def get(identifier):
@@ -181,8 +197,21 @@ def recover_interrupted():
 def cancel_agent(identifier):
     """Stop queued/local agent work at its next cooperative boundary."""
     job = get(identifier)  # Recheck access in the caller's workspace.
+    if job['kind']=='distribution':
+        with storage.connect() as conn:
+            changed=conn.execute("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=? AND status='queued'",(now(),identifier)).rowcount
+        if not changed:
+            current=get(identifier)
+            if current['status']=='running':raise HTTPException(409,'Running native distribution queries cannot be interrupted; queued work can be cancelled.')
+            return current
+        with _LOCAL_WORK_LOCK:entry=_LOCAL_WORK.get((str(storage.catalog_path()),identifier))
+        if entry:
+            future=entry['future']
+            if future is not None:future.cancel()
+            entry['cleanup']()
+        return get(identifier)
     if not job['kind'].startswith('agent_'):
-        raise HTTPException(409, 'Local cancellation is supported for AI agent jobs only.')
+        raise HTTPException(409, 'Local cancellation is supported for AI agent and queued distribution jobs only.')
     with storage.connect() as conn:
         conn.execute("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=? AND status IN ('queued','running')", (now(), identifier))
     return get(identifier)

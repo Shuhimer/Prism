@@ -53,3 +53,17 @@ def test_dashboard_completion_requires_saved_stable_application_id(source,config
     assert result['state']=='completed'
     assert result['reply']['applied_assets']==[{'kind':'dashboard','id':board['id'],'revision':board['revision']}]
     assert runs.complete(row['id'])['state']=='completed'
+
+
+def test_partial_proposal_ack_does_not_complete_unapplied_sibling(source,configured,monkeypatch):
+    row=seed(monkeypatch)
+    proposals=[{'type':'chart','application_id':f'{row["id"]}-{i}'} for i in range(2)]
+    runs.update(row['id'],row['revision'],state='ready',reply={'proposals':proposals})
+    with pytest.raises(HTTPException):runs.complete(row['id'])
+    first=runs.complete(row['id'],runs.ApplicationAck(application_ids=[proposals[0]['application_id']]))
+    assert first['state']=='ready'
+    assert first['reply']['proposals'][0]['applied']
+    assert not first['reply']['proposals'][1].get('applied')
+    assert runs.complete(row['id'],runs.ApplicationAck(application_ids=[proposals[0]['application_id']]))['state']=='ready'
+    with pytest.raises(HTTPException):runs.complete(row['id'],runs.ApplicationAck(application_ids=['other-run']))
+    assert runs.complete(row['id'],runs.ApplicationAck(application_ids=[proposals[1]['application_id']]))['state']=='completed'

@@ -23,12 +23,19 @@ def infer_plan(frame, selected=None):
             candidates[name]=(clean,options)
             probes += [clean.count().alias(f'{index}:n'),clean.str.contains(r'^[-+]?0\d').any().alias(f'{index}:zero')]
             probes += [expr.count().alias(f'{index}:{kind}') for kind,expr in options]
+            # Float inference must not silently merge integer identifiers. Int64
+            # is still exact; check this only when falling through to Float64.
+            integer_token=clean.str.contains(r'^[+-]?\d+$').fill_null(False)
+            exact=clean.cast(pl.Int128,strict=False)
+            floated=clean.cast(pl.Float64,strict=False).cast(pl.Int128,strict=False)
+            probes.append((integer_token & (exact.is_null() | floated.is_null() | (exact!=floated))).any().alias(f'{index}:lossy_float'))
         stats=pe.collect(frame.select(probes)).row(0,named=True)
         for index,name in enumerate(names):
             clean,options=candidates[name];count=stats[f'{index}:n'];value=pl.lit(None) if not count else None
             if count:
                 for kind,expr in options:
                     if kind in {'integer','float'} and stats[f'{index}:zero']:continue
+                    if kind=='float' and stats[f'{index}:lossy_float']:continue
                     if stats[f'{index}:{kind}']==count:value=expr;break
             # Keep meaningful original whitespace in genuinely textual columns.
             if value is None:value=pl.when(pl.col(name).str.strip_chars().str.to_lowercase().is_in(['','null'])).then(None).otherwise(pl.col(name))

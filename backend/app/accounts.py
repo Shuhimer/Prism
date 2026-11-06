@@ -29,11 +29,16 @@ def now():return datetime.now(timezone.utc).isoformat()
 def execute(conn,sql,args=()):return conn.execute(sql.replace('?','%s') if enabled() else sql,args)
 
 @contextmanager
-def connection(write=False):
+def connection(write=False,resource=None):
     if enabled():
         from .cluster import db
         with db.connection() as conn:
-            if write:conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('accounts:'+identity().workspace,))
+            if write:
+                gate='accounts:'+identity().workspace
+                if resource:
+                    conn.execute('SELECT pg_advisory_xact_lock_shared(hashtextextended(%s,0))',(gate,))
+                    conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(gate+':'+resource,))
+                else:conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(gate,))
             yield conn
     else:
         with storage.connect() as conn:

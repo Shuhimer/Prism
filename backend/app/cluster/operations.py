@@ -53,6 +53,9 @@ def _execute(kind,payload):
     elif kind=='pivot': result=datasets.pivot(payload['identifier'],PivotSpec(**payload['spec']))
     elif kind in {'chart','query'}:
         result=datasets.chart(payload['identifier'],ChartConfig(**payload['spec'])) if kind=='chart' else datasets.query(payload['identifier'],TableQuery(**payload['spec']))
+        if kind=='query':
+            from ..features.tables.wire import table_response
+            result=table_response(result)
         return {'value':result}
     elif kind=='analysis':
         from ..analysis import AnalysisConfig

@@ -3,3 +3,8 @@
 .metric-disclosure{margin-inline-start:auto}.metric-picker[open]>summary .metric-disclosure{transform:rotate(180deg)}
 
 .metric-snapshot-consent{display:flex;gap:8px;align-items:flex-start;margin-block:10px;font-size:12px;line-height:1.5}.metric-snapshot-consent input{width:auto;flex:0 0 auto;margin-top:3px}.metric-mapping-note p{line-height:1.5;margin-block:6px}
+
+.metric-provenance { position: relative; }
+.metric-provenance > summary { cursor: pointer; list-style: none; padding: 4px 7px; }
+.metric-provenance > .panel { position: absolute; right: 0; top: 100%; z-index: 30; width: min(320px, 65vw); max-height: 240px; overflow: auto; overflow-wrap: anywhere; padding: 12px; }
+.metric-provenance p { margin: 6px 0; font-size: 12px; }

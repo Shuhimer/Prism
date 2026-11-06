@@ -1,0 +1,73 @@
+{
+  "baseline": "d854190",
+  "date": "2026-11-06",
+  "script": "tools/review_application_browser.py",
+  "language": "ko",
+  "theme": "light",
+  "viewport": {
+    "width": 1600,
+    "height": 1050
+  },
+  "fixture": "2 typed Int64 identifier rows and two deterministic persisted chart proposals; no external model called",
+  "scope": "Regression proof, not a populated report design example. Captured current built application with synthetic persisted proposals.",
+  "built_assets": [
+    {
+      "file": "assets/ar-CyoIqkZ4.js",
+      "sha256": "1087728e556ced17528da5ec88ac9f9aea1441a50e7a2b290110ba71944e7d54"
+    },
+    {
+      "file": "assets/de-C4eyONB7.js",
+      "sha256": "e0ad1e656eeb80e05306052b8cf1d976a453c731df01d91edd5dbc265b573dc3"
+    },
+    {
+      "file": "assets/es-DOj0sTB4.js",
+      "sha256": "d9fc6ba227b9be52631252f6ab46d4fc3e3e8151c8d845af0d2e8852f3678b08"
+    },
+    {
+      "file": "assets/fr-CCEeTnKo.js",
+      "sha256": "411a7724d5c6294a32e13170f35f5793175f0cbdbc68ec6623aee11c176c2d80"
+    },
+    {
+      "file": "assets/hi-hgErO4J9.js",
+      "sha256": "8eabdbe2b5b5992013d94fe2a1768c0b22b99f4b187e27621d0ba4325fe75be8"
+    },
+    {
+      "file": "assets/index-BbpCP2Qs.js",
+      "sha256": "8b7db18b8cc7d73070826a31608890912569c826f7920df5e113f57ea2ed9997"
+    },
+    {
+      "file": "assets/it-B24hCCBW.js",
+      "sha256": "0ac90bce4f5fde2c277f48f996baa6a234a657e943ab1cd9fe71f50c0c37896b"
+    },
+    {
+      "file": "assets/ja-CdgCKNe5.js",
+      "sha256": "373744496199ffa260e89b90a525e408b3ea298ade64574279a0fadaaad4fa41"
+    },
+    {
+      "file": "assets/ko-C9a6twkG.js",
+      "sha256": "18c65bc603d4b23e560479e220c10ac0a9f14b86c608d3ca82ece394ce574722"
+    },
+    {
+      "file": "assets/pt-ghkEHJ5S.js",
+      "sha256": "dc8574160a9d44dff2c94c4fb6a029ca3cbb3c192bb8d3b8ed5cc31ed73213c3"
+    },
+    {
+      "file": "assets/ru-ds1PPQa0.js",
+      "sha256": "ee885b401c4ee2b8c4e32f64ffc5db65716b23e4405e3281b757523a7a70e7b6"
+    },
+    {
+      "file": "assets/zh-CN-CEkTLDza.js",
+      "sha256": "fef95ad0303f5422c56a478602a1b4ab3acf1b9f2d5bc15c14640f34bc9acbaf"
+    }
+  ],
+  "images": [
+    {
+      "file": "exact-identity.png",
+      "sha256": "7f5d278ad7f5d02a41abf5a19617b2d5f2a338a35c642223c02404f1fd5c683a"
+    },
+    {
+      "file": "proposal-acknowledgments.png",
+      "sha256": "08f4e45f43e3a1fd62acb5778207b7825d1d9ff9f9c147b643b2c958abe99b42"
+    }
+  ]
+}

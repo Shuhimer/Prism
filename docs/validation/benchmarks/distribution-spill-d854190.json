@@ -1,0 +1,47 @@
+{
+  "scope": "Synthetic local engine calls; warm shared cache; process cumulative peak RSS, not per-query memory; no HTTP/cluster/network S3 measurement; no speedup claim.",
+  "query_memory_per_active_query": "256MB",
+  "query_threads": 2,
+  "measurements": [
+    {
+      "dataset": "joined",
+      "requests": 1,
+      "wall_seconds": 1.216,
+      "process_peak_rss_kib": 317236,
+      "physical_read_blocks": 0,
+      "analyzed_rows_per_request": 1000001,
+      "engine": "duckdb",
+      "fallback_reason": "큰 join build-side의 디스크 spill"
+    },
+    {
+      "dataset": "joined",
+      "requests": 3,
+      "wall_seconds": 1.304,
+      "process_peak_rss_kib": 368748,
+      "physical_read_blocks": 0,
+      "analyzed_rows_per_request": 1000001,
+      "engine": "duckdb",
+      "fallback_reason": "큰 join build-side의 디스크 spill"
+    },
+    {
+      "dataset": "pivoted",
+      "requests": 1,
+      "wall_seconds": 0.104,
+      "process_peak_rss_kib": 368748,
+      "physical_read_blocks": 696,
+      "analyzed_rows_per_request": 250001,
+      "engine": "duckdb",
+      "fallback_reason": "큰 pivot group-state의 디스크 spill"
+    },
+    {
+      "dataset": "pivoted",
+      "requests": 3,
+      "wall_seconds": 0.223,
+      "process_peak_rss_kib": 368748,
+      "physical_read_blocks": 0,
+      "analyzed_rows_per_request": 250001,
+      "engine": "duckdb",
+      "fallback_reason": "큰 pivot group-state의 디스크 spill"
+    }
+  ]
+}

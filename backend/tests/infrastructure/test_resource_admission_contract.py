@@ -123,3 +123,15 @@ def test_concurrent_release_is_once_and_snapshot_contains_no_identity(local_queu
     assert snapshot['reserved_units'] == {'preview': 0, 'batch': 0}
     assert 'private-workspace' not in str(snapshot) and 'private-user' not in str(snapshot)
     assert not local_queue.owners
+
+
+def test_distribution_cancel_releases_reservations_before_executor_drain(local_queue,monkeypatch):
+    held=HeldExecutor();monkeypatch.setattr(jobs,'PREVIEW_EXECUTOR',held)
+    calls=[]
+    job=jobs.submit('distribution',lambda:calls.append('must not execute'))
+    assert jobs.cancel_agent(job['id'])['status']=='cancelled'
+    assert local_queue.snapshot()['reserved_units']['preview']==0
+    free_slot('distribution')
+    held.work()
+    assert not calls
+    free_slot('distribution')

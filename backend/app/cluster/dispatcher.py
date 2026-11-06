@@ -4,7 +4,7 @@ import os
 import signal
 import threading
 import time
-from . import db,repository,scheduling,dispatcher_health
+from . import db,repository,scheduling,dispatcher_health,component_progress
 from .queue import app
 
 
@@ -49,8 +49,17 @@ def source_scheduler(stop):
     from .. import managed_sources
     interval=max(1,float(os.environ.get('PRISM_SOURCE_SCHEDULE_SECONDS','5')))
     while not stop.is_set():
-        try: managed_sources.tick()
-        except Exception: logging.getLogger(__name__).exception('Managed source scheduler iteration failed')
+        try:
+            try:component_progress.mark('running')
+            except Exception:logging.getLogger(__name__).warning('Source progress recording unavailable')
+            managed_sources.tick()
+        except Exception:
+            try:component_progress.mark('failed')
+            except Exception:pass
+            logging.getLogger(__name__).exception('Managed source scheduler iteration failed')
+        else:
+            try:component_progress.mark('succeeded')
+            except Exception:logging.getLogger(__name__).warning('Source progress recording unavailable')
         stop.wait(interval)
 
 

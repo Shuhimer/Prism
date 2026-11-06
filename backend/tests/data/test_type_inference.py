@@ -104,3 +104,29 @@ def test_typed_parquet_preserves_numeric_identifiers_and_literal_null(tmp_path,m
     pl.DataFrame({'id':['123','456'],'text':['NULL','null']}).write_parquet(path)
     result=imports.ingest('typed',path,remove)
     assert all(not col['numeric'] and col['missing']==0 for col in result['columns'])
+
+@pytest.mark.parametrize('values',[
+    ['9223372036854775808','9223372036854775809'],
+    ['-9223372036854775809','-9223372036854775810'],
+    ['9007199254740992','9007199254740993','1.5'],
+    ['-9007199254740992','-9007199254740993','-1.5'],
+    ['1'+'0'*45,'2'+'0'*45],
+])
+def test_unsafe_float_inference_preserves_source_tokens(tmp_path,values):
+    path=tmp_path/'exact.parquet'
+    pl.DataFrame({'id':values+[None,' ']}).write_parquet(path)
+    normalize_file(path)
+    result=pl.read_parquet(path)
+    assert result.schema['id']==pl.String
+    assert result['id'].to_list()==values+[None,None]
+    assert result['id'].n_unique()==len(values)+1
+
+
+def test_csv_persists_distinct_overflow_keys(tmp_path,monkeypatch):
+    from app import polars_engine
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    path=tmp_path/'keys.csv';path.write_text('key,measure\n9223372036854775808,1.5\n9223372036854775809,2.5\n')
+    dataset=imports.ingest('keys.csv',path)
+    frame=polars_engine.collect(polars_engine.source(dataset['id']))
+    assert frame['key'].to_list()==['9223372036854775808','9223372036854775809']
+    assert frame['measure'].dtype==pl.Float64

@@ -60,7 +60,7 @@ def dispatch_rows(conn,limit=20):
     conn.execute('SELECT pg_advisory_xact_lock(74213179)')
     conn.execute('DELETE FROM prism_dispatch_reservations WHERE expires_at<=now()')
     conn.execute("UPDATE prism_outbox o SET delivered_at=now() FROM prism_jobs j WHERE o.job_id=j.id AND o.delivered_at IS NULL AND j.status IN ('succeeded','failed','cancelled')")
-    candidates=conn.execute('''
+    candidate_sql='''
       WITH pending AS (
         SELECT o.id AS outbox_id,j.workspace,j.actor,j.kind,j.id AS job_id,o.queue,j.created_at,
           CASE WHEN j.kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END AS lane,
@@ -70,23 +70,32 @@ def dispatch_rows(conn,limit=20):
           AND j.status='queued' AND NOT EXISTS
             (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id))
       SELECT p.* FROM pending p LEFT JOIN prism_workspace_schedule s ON s.workspace=p.workspace AND s.lane=p.lane
-      WHERE p.rank=1 ORDER BY s.last_dispatch NULLS FIRST,p.created_at,p.outbox_id LIMIT 1000
-    ''').fetchall()
+      WHERE p.rank=1 ORDER BY s.last_dispatch NULLS FIRST,p.created_at,p.outbox_id LIMIT %s OFFSET %s
+    '''
+    cursor=conn.cursor(name='prism_dispatch_candidates')
+    cursor.execute(candidate_sql.replace(' LIMIT %s OFFSET %s',''))
+    def pages():
+        while True:
+            batch=cursor.fetchmany(1000)
+            if not batch:return
+            yield from batch
     rows=[]
-    for candidate in candidates:
-        if len(rows)>=limit: break
-        held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
-          (CASE WHEN kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END)=%s AND
-          ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
-            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',(candidate['workspace'],candidate['lane'])).fetchall()
-        if units(candidate['kind'])>resource_capacity(candidate['kind']):
-            conn.execute("UPDATE prism_jobs SET error=%s WHERE id=%s AND status='queued'",('Configured execution credits are below this operation cost. Increase the lane budget or cancel this job.',candidate['job_id']))
-            continue
-        if sum(row['n'] for row in held)>=capacity(candidate['kind']): continue
-        if sum(row['n']*units(row['kind']) for row in held)+units(candidate['kind'])>resource_capacity(candidate['kind']): continue
-        if sum(row['n'] for row in held if row['actor']==candidate['actor'])>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2): continue
-        conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))
-        conn.execute('''INSERT INTO prism_workspace_schedule(workspace,lane) VALUES (%s,%s)
-            ON CONFLICT(workspace,lane) DO UPDATE SET last_dispatch=now()''',(candidate['workspace'],candidate['lane']))
-        rows.append(candidate)
+    try:
+        for candidate in pages():
+            if len(rows)>=limit: break
+            held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
+              (CASE WHEN kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END)=%s AND
+              ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
+                (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',(candidate['workspace'],candidate['lane'])).fetchall()
+            if units(candidate['kind'])>resource_capacity(candidate['kind']):
+                conn.execute("UPDATE prism_jobs SET error=%s WHERE id=%s AND status='queued'",('Configured execution credits are below this operation cost. Increase the lane budget or cancel this job.',candidate['job_id']))
+                continue
+            if sum(row['n'] for row in held)>=capacity(candidate['kind']): continue
+            if sum(row['n']*units(row['kind']) for row in held)+units(candidate['kind'])>resource_capacity(candidate['kind']): continue
+            if sum(row['n'] for row in held if row['actor']==candidate['actor'])>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2): continue
+            conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))
+            conn.execute('''INSERT INTO prism_workspace_schedule(workspace,lane) VALUES (%s,%s)
+                ON CONFLICT(workspace,lane) DO UPDATE SET last_dispatch=now()''',(candidate['workspace'],candidate['lane']))
+            rows.append(candidate)
+    finally:cursor.close()
     return rows

@@ -31,7 +31,7 @@ def connection(write=False):
         if not write:
             yield conn
             return
-    with accounts.connection(write=True) as conn:
+    with accounts.connection(write=True,resource='metrics') as conn:
         yield conn
 
 
@@ -110,14 +110,19 @@ def _prepare(spec):
         if spec.physical_version_id is not None and spec.physical_version_id != physical:
             raise HTTPException(409, 'The source version changed. Review the current dataset before creating this metric version.')
         columns = {c['name']: c['dtype'] for c in profile['columns']}
-        if spec.measure not in columns or (spec.aggregation != 'count' and not engine.numeric(columns[spec.measure])):
+        if spec.measure not in columns or (spec.calculation!='distinct_count' and spec.aggregation != 'count' and not engine.numeric(columns[spec.measure])):
             raise HTTPException(422, 'Select an existing numeric measure, or any existing column for count.')
+        if spec.calculation=='ratio':
+            if spec.aggregation not in {'sum','count'} or spec.denominator not in columns:
+                raise HTTPException(422,'Ratios require SUM/COUNT numerator and an existing denominator.')
+            if spec.denominator_aggregation=='sum' and not engine.numeric(columns[spec.denominator]):
+                raise HTTPException(422,'Ratio SUM denominator must be numeric.')
         if any(name not in columns for name in spec.grain_columns):
             raise HTTPException(422, 'A declared row grain key is not in this dataset.')
         definition = storage.definition(spec.dataset_id)
         if definition['kind'] == 'join' and not spec.grain_columns:
             raise HTTPException(422, 'Joined metrics require row grain keys to check duplicated measures before saving.')
-        config = ChartConfig(y=spec.measure, aggregation=spec.aggregation, cross_filters=spec.filters,
+        config = ChartConfig(y=spec.measure, aggregation='count' if spec.calculation=='distinct_count' else spec.aggregation, cross_filters=spec.filters,
                              filter_column=spec.filter_column, filter_op=spec.filter_op, filter_value=spec.filter_value)
         # SQL is constructed only from existing identifiers and typed filters.
         _, _, sql = context(spec.dataset_id, config)
@@ -146,7 +151,7 @@ def _prepare(spec):
         return {**spec.model_dump(), 'physical_version_id': physical, 'dataset_pins': pins,
                 'relationship_snapshot': relationships, 'relationship_revision': relation_revision,
                 'grain_verified': bool(spec.grain_columns),
-                'scope_note': 'Fixed source version; count counts non-null measure values. Relationships describe filter paths and never join rows. '+
+                'scope_note': 'Fixed source version. '+({'distinct_count':'Distinct non-null measure values. ','ratio':'Ratio of aggregate numerator to aggregate denominator; zero denominator is missing. '}.get(spec.calculation,'Count counts non-null measure values. '))+'Relationships describe filter paths and never join rows. '+
                     ('Declared row grain keys were checked within the fixed metric population.' if spec.grain_columns else 'Source-row grain; business entity uniqueness has not been verified.')}
 
 
@@ -200,7 +205,7 @@ def chart_config(value, config):
     filters = [*value['filters'], *[x.model_dump() for x in config.cross_filters]]
     if len(filters)>100:
         raise HTTPException(422, 'Metric and interactive filters together must not exceed 100 conditions.')
-    return ChartConfig(**{**config.model_dump(), 'y': value['measure'], 'aggregation': value['aggregation'],
+    return ChartConfig(**{**config.model_dump(), 'y': value['measure'], 'aggregation': 'count' if value.get('calculation')=='distinct_count' else value['aggregation'],
         'cross_filters': filters, 'filter_column': value['filter_column'], 'filter_op': value['filter_op'], 'filter_value': value['filter_value']})
 
 
@@ -216,7 +221,8 @@ def bound(identifier, config):
     # chart was admitted when the logical source had a newer current version.
     with storage.pin_scope({**(storage._pins.get() or {}), **value['dataset_pins']}):
         effective = chart_config(value, config)
-        yield effective, value
+        from .expressions import bind
+        with bind(value):yield effective, value
 
 
 def prepare_payload(kind, payload):

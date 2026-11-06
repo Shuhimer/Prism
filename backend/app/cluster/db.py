@@ -61,7 +61,7 @@ INSERT INTO prism_schema VALUES (1) ON CONFLICT DO NOTHING;
 
 def migration_registry():
     """Ordered additive migrations; registration also makes readiness require them."""
-    from . import sharing, cache, scheduling, uploads
+    from . import sharing, cache, scheduling, uploads, component_progress
     from .. import models, ai_models, managed_sources, accounts, activity, assets, report_delivery, localization
     # Ordered, transactionally recorded expand migrations. Existing v2 stores
     # upgrade without changing published IDs or queued job payloads.
@@ -71,7 +71,7 @@ def migration_registry():
     from ..features.connections import repository as connections
     return (('data-connections-v1', connections.migrate), ('sharing-v2', sharing.migrate), ('query-cache-v1', cache.migrate),
               ('scheduling-v1', scheduling.migrate), ('uploads-v1', uploads.migrate),
-              ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate), ('accounts-v1', accounts.migrate), ('activity-v1', activity.migrate), ('retention-cursors-v1', activity.migrate_retention_cursors), ('assets-v1', assets.migrate), ('report-delivery-v1', report_delivery.migrate), ('localization-v1', localization.migrate), ('dataset-semantics-v1', dataset_context.migrate), ('ai-call-budget-v1', ai_usage.migrate), ('dataset-relationships-v1', relationships.migrate), ('ai-egress-policy-v1', ai_policy.migrate), ('agent-runs-v1', agent_runs.migrate), ('workspace-metrics-v1', business_metrics.migrate))
+              ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate), ('accounts-v1', accounts.migrate), ('activity-v1', activity.migrate), ('retention-cursors-v1', activity.migrate_retention_cursors), ('assets-v1', assets.migrate), ('report-delivery-v1', report_delivery.migrate), ('localization-v1', localization.migrate), ('dataset-semantics-v1', dataset_context.migrate), ('ai-call-budget-v1', ai_usage.migrate), ('dataset-relationships-v1', relationships.migrate), ('ai-egress-policy-v1', ai_policy.migrate), ('agent-runs-v1', agent_runs.migrate), ('workspace-metrics-v1', business_metrics.migrate), ('component-progress-v1', component_progress.migrate))
 
 
 def migrate():

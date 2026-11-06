@@ -92,7 +92,7 @@ export function AgentPanel({ displayControls, openAnalysis, context, close, appl
             await actions.current.apply(proposal,'current',c.signal);proposal.applied=true;
           } catch(error){proposal.application_error=error instanceof Error?error.message:t('Application failed.');}
         }
-        if(reply.run_id&&requestedActions.length&&requestedActions.every(p=>p.applied))await api(`/agent/runs/${reply.run_id}/complete`,post({}));
+        if(reply.run_id&&requestedActions.some(p=>p.applied))await api(`/agent/runs/${reply.run_id}/complete`,post({application_ids:requestedActions.filter(p=>p.applied).map(p=>p.application_id)}));
         if(reply.question&&resumeInfo)resumeInfo.model_id=reply.model_id||resumeInfo.model_id;
         record(reply);
         if(pendingQuestion?.reply?.question)setTurns(previous=>previous.map(turn=>turn.id===pendingQuestion.id&&turn.reply?.question?{...turn,reply:{...turn.reply,question:{...turn.reply.question,answered:value}}}:turn)); } }
@@ -113,7 +113,7 @@ export function AgentPanel({ displayControls, openAnalysis, context, close, appl
       if(version!==generation.current)return;
       if(run.state==='cancelled'&&reply.question)reply.question={...reply.question,dismissed:true};
       // Recovered work is reviewed against its original screen before application.
-      reply.proposals=(reply.proposals||[]).map(p=>({...p,applied:run.state==='completed'||p.applied,baseline:run.request.context.board?boardFingerprint(run.request.context.board):undefined,chartBaseline:JSON.stringify(run.request.context.chart),preparationBaseline:JSON.stringify(run.request.context.preparation)}));
+      reply.proposals=(reply.proposals||[]).map(p=>({...p,applied:!!p.applied,baseline:run.request.context.board?boardFingerprint(run.request.context.board):undefined,chartBaseline:JSON.stringify(run.request.context.chart),preparationBaseline:JSON.stringify(run.request.context.preparation)}));
       setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',content:reply.message,reply,resume:reply.question?{message:run.request.message,context:run.request.context,user_answers:run.request.user_answers||[],model_id:run.request.model_id}:undefined}]);
     }catch(error){if(!c.signal.aborted)setError(error instanceof Error?error.message:t('Application failed.'));}
     finally{if(version===generation.current)setBusy(false);}
@@ -122,7 +122,7 @@ export function AgentPanel({ displayControls, openAnalysis, context, close, appl
     if(busy||proposal.applied)return;
     const version=++generation.current,c=new AbortController();controller.current=c;
     setBusy(true);setError('');
-    try {await actions.current.apply(proposal,target,c.signal);proposal.applied=true;delete proposal.application_error;const run=turns.find(turn=>turn.reply?.proposals.includes(proposal))?.reply?.run_id;if(run)await api(`/agent/runs/${run}/complete`,post({}));}
+    try {await actions.current.apply(proposal,target,c.signal);proposal.applied=true;delete proposal.application_error;const run=turns.find(turn=>turn.reply?.proposals.includes(proposal))?.reply?.run_id;if(run)await api(`/agent/runs/${run}/complete`,post({application_ids:[proposal.application_id]}));}
     catch(error){proposal.application_error=error instanceof Error?error.message:t('Application failed.');}
     finally {setTurns(previous=>[...previous]);if(version===generation.current)setBusy(false);}
   }

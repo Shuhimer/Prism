@@ -71,3 +71,9 @@ PYTHONPATH=backend python -m app.activity --workspace analytics-team --apply --l
 
 
 데이터셋 삭제 미리보기는 `GET /api/assets/{dataset|managed_source}/{id}/deletion-preview`를 사용한다. 응답은 참조 대시보드, 보관 이력 수, `downstream`/`upstream`, 차단 여부와 검증 토큰을 포함한다. `DELETE` 요청에 `detach_references: true`와 `reference_token`을 명시해야 연결 해제를 수행한다. 자산 잠금과 동일 트랜잭션에서 참조 상태를 재검증하고 객체/이력을 수정한 뒤 휴지통에 넣는다. 실패하면 모두 롤백한다. 대시보드 revision을 증가시켜 오래된 클라이언트의 덮어쓰기를 막으며 `asset.detach_references` 감사 이벤트에 영향 범위를 기록한다. 해제한 대시보드 이력은 데이터셋 복구로 되돌아오지 않는다.
+
+## 스케줄 소유권 이전
+
+관리자는 보고서 설정에서 워크스페이스 스케줄을 검색하고 활성 사용자에게 이전할 수 있습니다. 새 소유자의 대시보드 편집 권한, 최신 revision과 수신자 재확인이 필요합니다. queued/rendering/sending 발송이 있으면 이전을 거부합니다. 기본은 일시정지이며 향후 발송 재개는 명시적으로 선택합니다. 이미 생성된 발송 이력과 과거 소유자는 유지하고 과거 발송을 재실행하지 않습니다. SMTP 목적지 승인 정책은 변경하지 않았습니다. [사용 방법](../product/reusable-results.md#보고서-스케줄-담당자-변경)
+
+객체 GC는 객체별 트랜잭션으로 잠금을 짧게 유지하면서 기존 참조 재검사와 활성 공간 보호를 유지합니다. 배치 전체가 하나의 잠금을 유지하지 않습니다. 큰 카탈로그·느린 객체 저장소에서는 보류나 오류가 발생할 수 있으며 dry-run 결과가 이후 적용 시 삭제 보장은 아닙니다.
