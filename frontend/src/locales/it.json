@@ -3039,5 +3039,7 @@
   "Default: 16384, including reasoning and tool arguments. Check provider limits.": "Default: 16384, including reasoning and tool arguments. Check provider limits.",
   "Maximum context window": "Maximum context window",
   "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.",
-  "Auto select": "Selezione automatica"
+  "Auto select": "Selezione automatica",
+  "Start connection": "Start connection",
+  "Connection target": "Connection target"
 }
