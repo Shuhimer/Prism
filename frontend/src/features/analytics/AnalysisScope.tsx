@@ -6,7 +6,7 @@ export type ExecutionScope={source_limit:number|null;valid_limit:number|null;sam
 export function AnalysisScope({config,scope,rows,change}:{config:AnalysisConfig;scope?:ExecutionScope;rows:number;change:(value:Partial<AnalysisConfig>)=>void}){
  const sample=config.execution_mode==='sample';
  return <div className="analysis-execution-scope">
-  <SelectField label={t('처리 범위')} value={config.execution_mode||'exact'} onChange={value=>change({execution_mode:value as 'exact'|'sample',sample_size:Math.min(config.sample_size||50000,scope?.sample_limit||100000)})} options={[{value:'exact',label:t('전체 데이터 · 백엔드 처리')},...(scope?.sampling===false?[]:[{value:'sample',label:t('Explicit sample analysis')}])]} />
+  <SelectField label={t('처리 범위')} value={config.execution_mode||'exact'} onChange={value=>change({execution_mode:value as 'exact'|'sample',sample_size:Math.min(config.sample_size||50000,scope?.sample_limit||100000)})} options={[{value:'exact',label:t('전체 데이터 · 백엔드 처리')},...((config.method==='ruptures'||scope?.sampling===false)?[]:[{value:'sample',label:t('Explicit sample analysis')}])]} />
   {sample&&<label className="field"><span>{tx('Sample rows (maximum {0})',[number(scope?.sample_limit||100000)])}</span><input type="number" min={5} max={scope?.sample_limit||100000} value={config.sample_size??50000} onChange={e=>change({sample_size:Number(e.target.value)})}/></label>}
   {scope&&<div className="small-note" role="note">
    <p>{tx('Dataset: {0} rows.',[number(rows)])} {scope.streamed?t('Whole-data execution uses server aggregation or batch processing.'):tx('Whole-data loading: up to {0} source rows; analysis: up to {1} valid rows.',[number(scope.source_limit),number(scope.valid_limit)])}</p>

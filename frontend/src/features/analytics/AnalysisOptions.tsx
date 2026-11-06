@@ -1,3 +1,4 @@
+import {ChangePointOptions} from './ChangePointOptions';
 import {OrderColumns} from './OrderColumns';
 import { t } from '../../i18n';
 import { SelectField } from '../../components';
@@ -15,6 +16,7 @@ export type Hyperparameters = {
 };
 export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void}) {
   const method=config.method,h=config.hyperparameters||{};
+  if(method==='ruptures')return <ChangePointOptions config={config} dataset={dataset} change={change}/>;
   const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
   const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><label className="field" key={key}><span>{t(label)}</span><input type="number" value={h[key]??initial} min={min} max={max} step={step} onChange={e=>{if(e.target.value!==''&&e.currentTarget.checkValidity())set(key,+e.target.value);}} /></label>;
   const tunable=classifiers.includes(method)||regressors.includes(method)||method==='autoregression';

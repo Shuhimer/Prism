@@ -91,3 +91,13 @@ test('mobile monthly time axis shows compact month context without changing sour
   const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:320,height:350});
   try {chart.setOption(option);const svg=chart.renderToSVGString();assert.match(svg,/2026/);assert.doesNotMatch(svg,/00:00:00\.000/);assert.deepEqual(option.series[0].data.map(item=>item.value[0]),dates);} finally {chart.dispose();}
 });
+
+test('change boundaries render between observation steps and survive SVG export', () => {
+  const payload={kind:'line',x_axis_type:'value',x_label:'Observation step',y_label:'reading',change_points:[80.5,160.5],data:[{x:1,value:0},{x:80,value:0},{x:81,value:7},{x:160,value:7},{x:161,value:-4},{x:240,value:-4}]};
+  const option=chartOption({kind:'line',x:'time',y:'reading'},payload);
+  assert.deepEqual(option.series[0].markLine.data,[{xAxis:80.5},{xAxis:160.5}]);
+  assert.equal(option.series[0].markLine.silent,true);
+  assert.equal(option.xAxis.type,'value');
+  const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:900,height:500});
+  try{chart.setOption(option);const svg=chart.renderToSVGString();assert.match(svg,/stroke-dasharray/);assert.ok(!svg.includes('var(--'));}finally{chart.dispose();}
+});

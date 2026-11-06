@@ -26,6 +26,11 @@ export function supportFields(value?: JointSupport) {
   return {support_status:value?.status||'unknown',support_reason:value?.reason||'not_recorded',support_distance:value?.distance??null};
 }
 export function supportTable(table:{title?:string;columns:string[];rows:Record<string,Cell|undefined>[]},translate:(key:string)=>string) {
+  if(['Change-point boundaries','Segment summaries'].includes(table.title||'')){
+    const labels:Record<string,string>={last_before_step:'Before boundary (step)',first_after_step:'After boundary (step)',last_before_key:'Before boundary (order key)',first_after_key:'After boundary (order key)',segment:'Segment',column:'Measured column',start_step:'Start step',end_step:'End step',rows:'Segment rows',mean:'Segment mean',std:'Segment standard deviation (population)'};
+    const name=(key:string)=>translate(labels[key]||key);
+    return {columns:table.columns.map(name),rows:table.rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[name(key),value??null])))};
+  }
   if (!['Scenario prediction','Prediction sensitivity','Two-predictor response grid'].includes(table.title||'') || !table.columns.includes('support_status')) return {columns:table.columns,rows:table.rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key,value??null])))};
   const names:Record<string,string>={support_status:translate('Input combination'),support_reason:translate('Diagnostic reason'),support_distance:translate('Joint distance')};
   return {columns:table.columns.map(key=>names[key]||key),rows:table.rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[

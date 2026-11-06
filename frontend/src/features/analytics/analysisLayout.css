@@ -33,3 +33,9 @@
 .column-analysis-results>* { min-width:0;max-width:100%; }
 
 .order-column-row{display:flex;align-items:end;gap:8px;margin-bottom:8px}.order-column-row>.field{flex:1;min-width:0;margin:0}.order-column-row>.button-row{flex-wrap:nowrap;gap:2px;margin-bottom:3px}.order-column-row .icon-button{min-width:24px;padding:4px}
+
+.change-point-options { display:grid; gap:12px; min-width:0; }
+.change-point-options>.small-note { margin:0; }
+.change-point-advanced>summary { cursor:pointer; font-size:12px; font-weight:600; }
+.change-point-advanced>.field { margin-top:12px; }
+.change-point-advanced .settings-check { display:flex; gap:8px; align-items:center; margin-top:12px; }

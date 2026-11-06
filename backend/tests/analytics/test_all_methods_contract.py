@@ -25,6 +25,7 @@ def config(method):
     if method in CLASSIFIERS:values['target']='class'
     if method in GROUPED:values['group']='group'
     if method in CHANGES|{'autoregression'}:values.update(features=['w'] if method=='autoregression' else ['x'],order_column='order')
+    if method=='ruptures':values.update(order_column='order',features=['w'])
     if method=='friedman':values['features']=['x','z','w']
     if method=='association_rules':values['features']=['a','b']
     if method in {'kaplan_meier','cox_ph'}:values.update(target='duration',event_column='event')

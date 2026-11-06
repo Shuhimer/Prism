@@ -55,6 +55,7 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         'physical_version_id': storage.resolve_identifier(identifier),
         'dataset_pins': dict(storage._pins.get() or {}),
     }
+    if request.method=='ruptures':result['provenance']['versions']['ruptures']=importlib.metadata.version('ruptures')
     if 'evaluation' in result:
         result['evaluation']['physical_version_id'] = result['provenance']['physical_version_id']
         result['evaluation']['dataset_pins'] = result['provenance']['dataset_pins']
@@ -94,7 +95,7 @@ def _run(identifier, request: AnalysisConfig, filters=None):
         raise HTTPException(422,policy['description'])
     source=e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
-    if request.method in CHANGES | {'autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
+    if request.method in CHANGES | {'ruptures','autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
     from .features.analytics.service import METHODS as new_methods
     extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
@@ -173,11 +174,16 @@ def _run(identifier, request: AnalysisConfig, filters=None):
                 result['tables'].append(welch_effect(rows))
             return clean(result)
         if request.method=='regression': return regression(connection,source,profile,request)
-        if profile['rows']>100000:
+        if profile['rows']>100000 and request.method!='ruptures':
             if request.method in {'kmeans','pca'}: return incremental(connection,source,profile,request)
             from .features.analytics.scope import policy
             if not policy(request)['sampling']:raise HTTPException(422,'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
             raise HTTPException(422,'이 알고리즘의 전체 데이터 학습은 100,000행 이하에서 지원합니다. 명시적인 표본 모드를 선택해 주세요. 대규모 K-Means/PCA는 배치 스트리밍을 지원합니다.')
+        if request.method=='ruptures':
+            from .features.analytics.change_points import row_limit
+            limit=row_limit(request.change_points)
+            count=e.rows(connection,f'SELECT count(*) AS n FROM (SELECT 1 FROM ({source}) LIMIT {limit+1})')[0]['n']
+            if count>limit:raise HTTPException(422,f'Change-point analysis supports at most {limit} rows. Prepare a contiguous time window or aggregate first.')
         # Only bounded training data is converted to a dataframe.
         frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) LIMIT 100001').fetchdf()
         if len(frame)>100000: raise HTTPException(422,'학습 한도를 초과했습니다. 표본 모드를 사용해 주세요.')

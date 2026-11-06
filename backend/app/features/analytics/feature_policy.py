@@ -6,6 +6,7 @@ MULTI={'correlation','hotelling','association_rules','kmeans','pca','dbscan','is
 
 
 def feature_policy(method):
+    if method=='ruptures':return {'mode':'ordered_joint','minimum':1,'maximum':10,'description':'Joint offline change-point segmentation of 1–10 measured columns. Supply separate order columns; no random sampling or missing observations.'}
     if method=='descriptive':return {'mode':'descriptive','minimum':1,'maximum':None,'description':'Each selected column is summarized according to its data type. Select all columns without a 30-column limit.'}
     if method in INDEPENDENT:return {'mode':'independent','minimum':1,'maximum':30,'description':'Each selected column is analyzed separately. Results and invalid-column reasons are listed per column; test p-values include Holm correction.'}
     if method in PAIRED:return {'mode':'paired','minimum':2,'maximum':2,'description':'Exactly two columns form one paired or bivariate analysis; rows must refer to matched observations.'}

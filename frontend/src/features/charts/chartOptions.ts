@@ -105,5 +105,6 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const axis=option[key];
     if(axis && !Array.isArray(axis) && axis.type==='time') axis.axisLabel={...axis.axisLabel,hideOverlap:true,formatter:{year:'{yyyy}',month:'{MMM} {yyyy}',day:'{MMM} {d}',hour:'{HH}:{mm}',minute:'{HH}:{mm}',second:'{HH}:{mm}:{ss}',millisecond:'{HH}:{mm}:{ss}.{SSS}'}};
   }
+  if(payload.change_points?.length&&Array.isArray(option.series))option.series=option.series.map(series=>({...series,markLine:{silent:true,symbol:['none','none'],label:{show:false},lineStyle:{type:'dashed',color,opacity:.65},data:payload.change_points!.map(x=>({xAxis:x}))}}));
   return option;
 }

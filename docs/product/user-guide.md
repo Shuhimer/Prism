@@ -231,7 +231,7 @@ Join·Concat·Pivot은 결과 데이터셋을 만드는 전처리 작업입니�
 
 [간결한 분석 화면](../images/guide/30-analysis-compact.png) · [다크 테마](../images/guide/30-analysis-compact-dark.png): 합성 데이터 1,200행의 실제 분석 결과입니다.
 
-분류·생존·시계열·연관규칙, 하이퍼파라미터와 예측 시뮬레이션은 [분석 상세 가이드](analytics.md)를 참고하세요. 총 41개 방법의 결과를 대시보드에 연결할 수 있습니다.
+분류·생존·시계열·연관규칙, 하이퍼파라미터와 예측 시뮬레이션은 [분석 상세 가이드](analytics.md)를 참고하세요. 총 42개 방법의 결과를 대시보드에 연결할 수 있습니다. 시계열의 여러 구간 변화를 찾으려면 [다중 변화점 탐지 (ruptures)](change-points.md)를 사용하세요.
 
 
 [![매출과 이익의 기술 통계 실행 결과](../images/guide/05-analysis.png)](../images/guide/05-analysis.png)

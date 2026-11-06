@@ -63,7 +63,7 @@ def check(identifier,request):
     if method in GROUPED:
         require(request.group in columns and not columns.get(request.group,{}).get('numeric',True),'Select a categorical group column.')
         extras.append(request.group)
-    if method in CHANGES|{'autoregression'}:
+    if method in CHANGES|{'autoregression','ruptures'}:
         orders=request.order_keys
         require(bool(orders) and len(set(orders))==len(orders) and all(c in columns for c in orders),'Select distinct order columns.')
         require(bool(orders) and (columns.get(orders[0],{}).get('numeric') or e.temporal(columns.get(orders[0],{}).get('dtype',''))),'Select a numeric or temporal order column.')
@@ -74,11 +74,16 @@ def check(identifier,request):
         require(request.event_column!=request.target,'Duration and event columns must differ.')
         if method=='cox_ph':require(request.event_column not in features,'Event must not also be a predictor.')
         extras.append(request.event_column)
-    require(not(request.execution_mode=='sample' and method in CHANGES|{'autoregression','kaplan_meier','cox_ph'}),'Ordered and survival methods require whole-data execution.')
+    require(not(request.execution_mode=='sample' and method in CHANGES|{'ruptures','autoregression','kaplan_meier','cox_ph'}),'Ordered and survival methods require whole-data execution.')
     require(not request.tuning.enabled or method in REGRESSIONS|CLASSIFIERS|{'autoregression'},'Automatic parameter search is unavailable for this method.')
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
-    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
+    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed and method!='ruptures'), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
+    if method=='ruptures':
+        from .change_points import validate
+        from fastapi import HTTPException
+        try:validate(request,profile['rows'],len(features))
+        except HTTPException as exc:errors.append(str(exc.detail))
     if errors:return {'valid':False,'errors':errors,'warnings':warnings,'valid_rows':None,'scope':scope}
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
@@ -114,6 +119,7 @@ def check(identifier,request):
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
+        if method=='ruptures':require(n==profile['rows'],'Change-point analysis requires complete finite measures; prepare missing values first.')
         if method=='normality' and effective>5000:warnings.append(NORMALITY_WARNING)
         if method in {'onesample_t','ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
         if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
@@ -172,7 +178,7 @@ def check(identifier,request):
             count=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({varied})')[0]['n']
             require(count>0,'Matched conditions have no within-row differences.')
         if request.tuning.enabled:require(effective<=20000,'Automatic parameter search supports at most 20,000 observations.')
-        if method in CHANGES|{'autoregression'}:
+        if method in CHANGES|{'autoregression','ruptures'}:
             orders=request.order_keys
             order=','.join(e.ident(c) for c in orders)
             complete=' AND '.join(f'{e.ident(c)} IS NOT NULL'+(f' AND isfinite({e.ident(c)})' if columns[c].get('numeric') else '') for c in orders)

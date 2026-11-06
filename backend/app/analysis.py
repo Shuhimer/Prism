@@ -22,7 +22,10 @@ from .features.analytics.schema import Hyperparameters, Tuning
 from .features.analytics.simulation import ScenarioRequest
 
 
+from .features.analytics.change_points import ChangePointSettings
+
 class AnalysisConfig(BaseModel):
+    change_points: ChangePointSettings = Field(default_factory=ChangePointSettings)
     scenario_run_id: str = Field(default='', max_length=100)
     scenario: ScenarioRequest | None = None
     hyperparameters: Hyperparameters = Field(default_factory=Hyperparameters)
@@ -40,7 +43,7 @@ class AnalysisConfig(BaseModel):
         return self.order_columns or ([self.order_column] if self.order_column else [])
 
     persist_model: bool = False
-    method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
+    method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures']
     features: list[str] = Field(default_factory=list)
     target: str = ''
     group: str = ''

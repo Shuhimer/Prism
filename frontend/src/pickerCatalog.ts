@@ -26,6 +26,7 @@ const chartGroups: Record<ChartKind, string> = {
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
 const analysisGroups: Record<AnalysisMethod, string> = {
+  get ruptures(){return t('변화 탐지');},
   get logistic_classification(){return t("Classification");},
   get random_forest_classification(){return t("Classification");},
   get gradient_boosting_classification(){return t("Classification");},

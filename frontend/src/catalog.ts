@@ -34,6 +34,7 @@ export const methods = [
   { method: 'logistic_classification', get label(){return t("Logistic classification");}, get desc(){return t("Binary or multiclass probabilities");}, icon: Sigma, mining: true },
   { method: 'random_forest_classification', get label(){return t("Random Forest classification");}, get desc(){return t("Tree ensemble class prediction");}, icon: Sigma, mining: true },
   { method: 'gradient_boosting_classification', get label(){return t("Gradient Boosting classification");}, get desc(){return t("Histogram gradient boosting classes");}, icon: Sigma, mining: true },
+  { method:'ruptures',get label(){return t('Multiple change points (ruptures)');},get desc(){return t('Detect joint shifts in time segments · PELT and five other algorithms');},icon:ScanSearch,mining:true },
   { method: 'autoregression', get label(){return t("Autoregressive forecast");}, get desc(){return t("Regular time series, chronological evaluation");}, icon: Sigma, mining: true },
   { method: 'association_rules', get label(){return t("Apriori association rules");}, get desc(){return t("Binary transaction items: support, confidence, lift");}, icon: Sigma, mining: true },
   { method: 'kaplan_meier', get label(){return t("Kaplan–Meier survival");}, get desc(){return t("Right-censored survival estimates");}, icon: Sigma, mining: false },

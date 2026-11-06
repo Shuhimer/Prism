@@ -139,11 +139,11 @@ make cluster-down
 
 검증: `PYTHONPATH=backend pytest backend/tests/analytics -q`. 실제 화면 검사는 프런트엔드 빌드 후 `python tools/analytics_acceptance.py`로 수행한다(Playwright·Chromium 필요). 임시 로컬 API/저장소와 합성 400행만 사용하고 문서의 분석 화면을 `.tools/acceptance/analytics/`에 저장한다. 가이드 갱신은 `--output docs/images/analytics`를 명시한다.
 
-두 변수 시뮬레이션은 `scenario.surface` 객체를 추가로 받는다: `x`, `y`, `x_lower`, `x_upper`, `y_lower`, `y_upper`, `points`(축별 2~21), 분류의 `class_label`, `display`(heatmap/surface), `rotation`(0~360), `elevation`(15~75). 모든 범위는 유한하고 증가해야 하며 두 축은 다른 저장 설명변수여야 한다. `response_surface.py`가 최대 441개 예측을 계산하고 `plot.surface`와 결과 표에 저장한다. 모델 상태는 공유 응답에서 제외하고 격자 표시 데이터만 공개한다. 프런트엔드 `ResponseSurface.tsx`는 분석·시뮬레이션·일반/공유 보드에서 같은 SVG 렌더러를 사용한다.
+두 변수 시뮬레이션은 `scenario.surface` 객체를 추가로 받는다: `x`, `y`, `x_lower`, `x_upper`, `y_lower`, `y_upper`, `points`(축별 2~21), 분류의 `class_label`, `display`(heatmap/surface), `rotation`(0~360), `elevation`(15~75). 모든 범위는 유한하고 증가해야 하며 두 축은 다른 저장 설명변수여야 한다. `response_surface.py`가 최대 442개 예측을 계산하고 `plot.surface`와 결과 표에 저장한다. 모델 상태는 공유 응답에서 제외하고 격자 표시 데이터만 공개한다. 프런트엔드 `ResponseSurface.tsx`는 분석·시뮬레이션·일반/공유 보드에서 같은 SVG 렌더러를 사용한다.
 
 ## 메뉴·AI 분석 카탈로그
 
-`features/analytics/catalog.py`는 41개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, `analysis_catalog`와 `supported_features`는 agent에 동일 내용을 제공한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
+`features/analytics/catalog.py`는 42개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, `analysis_catalog`와 `supported_features`는 agent에 동일 내용을 제공한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
 
 `ScreenContext.analysis_category`와 `navigation_path`는 현재 위치를 전달하는 비신뢰 입력이며 권한 근거가 아니다. 데이터셋·컬럼·필터 검증은 기존 도구에서 계속 수행한다. 대시보드 필터를 다른 페이지의 agent 요청에 암묵적으로 승계하지 않는다. `AgentAnalysis`의 상세 열기는 실제 job ID·데이터셋·방법으로 이력 화면을 복원한다.
 
@@ -160,3 +160,7 @@ make cluster-down
 ## Agent 실행 API 타입 계약
 
 새 실행 API의 응답은 `backend/app/features/agent_support/run_contracts.py`에서 검증한다. 변경 후 저장소 루트에서 `python tools/generate_agent_contract.py`로 프런트엔드 타입을 생성한다. CI는 `python tools/generate_agent_contract.py --check`로 생성물이 최신인지 검사한다. 기존 대화 payload의 상세 타입은 별도 계약을 유지한다.
+
+### ruptures 분석 모듈
+
+`features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](../validation/change-points.md)를 참고하세요.

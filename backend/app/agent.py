@@ -442,6 +442,12 @@ def analysis_result(args):
             columns = table.get('columns', [])[:20]
             result['tables'].append({'title': table.get('title', ''), 'columns': columns,
                                      'rows': [{key: row.get(key) for key in columns} for row in table.get('rows', [])[:40]]})
+    if source['method']=='ruptures':
+        # Segment summaries are aggregates. Boundary keys may identify observations.
+        result['segmentation']=source.get('segmentation',{})
+        for table in source.get('tables',[]):
+            if table.get('title')=='Segment summaries':
+                result['tables'].append({**table,'rows':table.get('rows',[])[:40]})
     result['scope'] = 'Only computed aggregate summaries; plots and individual observations are excluded. Tables and notes may be truncated.'
     return result
 

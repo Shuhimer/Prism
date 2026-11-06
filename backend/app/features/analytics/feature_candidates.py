@@ -18,7 +18,7 @@ def required_roles(request):
     roles=[]
     if request.method in SUPERVISED|{'kaplan_meier'}:roles.append(request.target)
     if request.method in GROUPED:roles.append(request.group)
-    if request.method in CHANGES|{'autoregression'}:roles.extend(request.order_keys)
+    if request.method in CHANGES|{'autoregression','ruptures'}:roles.extend(request.order_keys)
     if request.method in {'kaplan_meier','cox_ph'}:roles.append(request.event_column)
     return roles
 
@@ -30,6 +30,7 @@ def rank(columns, stats, rows, request):
     roles=set(required_roles(request))
     if method=='kaplan_meier':roles.discard(request.target)
     min_rows=30 if method in CLASSIFIERS else 20 if method in REGRESSIONS else 10 if method in CHANGES|{'friedman'} else 5 if method in MINING|SUPERVISED|{'kaplan_meier'} else 0 if method=='descriptive' else 1 if method=='association_rules' else 3
+    if method=='ruptures':min_rows=2*request.change_points.min_size
     if method=='kmeans':min_rows=max(min_rows,request.k+1)
     candidates=[]
     for column in columns:
@@ -42,6 +43,7 @@ def rank(columns, stats, rows, request):
         elif method=='kaplan_meier' and name!=request.target:excluded.append('duration_only')
         else:
             if joint<min_rows:excluded.append('insufficient_valid_values')
+            if method=='ruptures' and joint<rows:excluded.append('complete_ordered_values_required')
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
             constant=(low is None or low==high) if column['numeric'] else unique<=1
             if constant and method!='descriptive':excluded.append('no_variation')

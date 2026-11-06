@@ -96,6 +96,7 @@ def test_all_methods_api_projection_and_board(tmp_path,monkeypatch,data,method):
         dataset=uploaded.json()['id']
         features=['x','z'];target='y';event='';order=''
         if method.endswith('_classification'):target='class'
+        if method=='ruptures':order='order'
         if method in {'cusum','pettitt'}:features=['x'];order='order'
         if method=='friedman':features=['x','z','w']
         if method=='autoregression':features=['y'];target='';order='order'

@@ -1,0 +1,72 @@
+{
+  "captured_at": "2026-11-06T11:18:00.930397+00:00",
+  "base_commit": "0f23be432a243803acce833353f328f12febb788",
+  "runtime_source_sha256": "feb7c35d0e5463bac7e5572abfda7c9ff4ffc5e721a86ae506e1928e6282cf65",
+  "source_paths": [
+    "backend/app/features/analytics/change_points.py",
+    "backend/app/analysis.py",
+    "backend/app/sql_analysis.py",
+    "frontend/src/features/analytics/ChangePointOptions.tsx",
+    "frontend/src/features/charts/chartOptions.ts",
+    "frontend/src/features/charts/ChartView.tsx",
+    "frontend/src/features/charts/localizedChartOptions.ts",
+    "frontend/src/Analysis.tsx",
+    "frontend/src/AnalysisWidget.tsx",
+    "frontend/src/locales/ko.json"
+  ],
+  "command": ".venv/bin/python tools/change_points_browser.py",
+  "viewport": {
+    "width": 1700,
+    "height": 1100
+  },
+  "data": {
+    "synthetic": true,
+    "rows": 240,
+    "measures": 2,
+    "order_columns": [
+      "time",
+      "sequence"
+    ],
+    "seed": 28,
+    "expected_breakpoints": [
+      80,
+      160
+    ]
+  },
+  "browser_result": {
+    "page_errors": [],
+    "breakpoints": [
+      80,
+      160
+    ],
+    "ordered_rows": 240,
+    "features": 2,
+    "dashboard_views": [
+      "plot",
+      "summary",
+      "table"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "screenshots": [
+    {
+      "file": "01-configuration.png",
+      "sha256": "fa50fb756c82a2b94f9c573b543038386d404b63e7ee08dea147b0ab9b7a7211"
+    },
+    {
+      "file": "02-result.png",
+      "sha256": "0cf42b929ca987d5f5228f9439d4bee395b9c75d7c115575dd6a6ce334861839"
+    },
+    {
+      "file": "03-dashboard.png",
+      "sha256": "6704ed7d7f81ecccd5225c10fe517325f1617f478a576da7637c3df7a7bf304f"
+    },
+    {
+      "file": "04-dashboard-dark.png",
+      "sha256": "775a8ce39a0396d9f5e7421e3e8c05d5364407a0e1fca8d9b6045ddf2f6a353b"
+    }
+  ]
+}

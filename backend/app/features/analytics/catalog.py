@@ -4,7 +4,7 @@ CATEGORIES = [
     {'id':'testing','label':'Statistical tests','methods':['onesample_t','ttest','paired_t','anova','mannwhitney','wilcoxon','kruskal','levene','friedman','hotelling']},
     {'id':'relationships','label':'Correlation & associations','methods':['correlation','kendall','association_rules']},
     {'id':'prediction','label':'Regression & classification','methods':['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression','regression_compare','logistic_classification','random_forest_classification','gradient_boosting_classification']},
-    {'id':'temporal','label':'Time series & change detection','methods':['autoregression','cusum','pettitt']},
+    {'id':'temporal','label':'Time series & change detection','methods':['autoregression','cusum','pettitt','ruptures']},
     {'id':'clustering','label':'Clustering & dimension reduction','methods':['kmeans','dbscan','pca']},
     {'id':'anomalies','label':'Anomaly detection','methods':['isolation_forest','lof']},
     {'id':'survival','label':'Survival analysis','methods':['kaplan_meier','cox_ph']},
