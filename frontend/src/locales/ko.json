@@ -3047,5 +3047,12 @@
   "Slider": "슬라이더",
   "No matching predictors.": "조건에 맞는 독립변수가 없습니다.",
   "Inputs changed. Compare predictions to update the chart.": "입력값이 변경되었습니다. 예측 비교를 실행하면 차트가 갱신됩니다.",
-  "Adjust predictors and compare predictions to see the result here.": "독립변수를 조정하고 예측 비교를 실행하면 여기에 결과가 표시됩니다."
+  "Adjust predictors and compare predictions to see the result here.": "독립변수를 조정하고 예측 비교를 실행하면 여기에 결과가 표시됩니다.",
+  "Time / order columns": "시간 / 순서 컬럼",
+  "Order column": "순서 컬럼",
+  "Move up": "위로",
+  "Move down": "아래로",
+  "Remove order column": "순서 컬럼 삭제",
+  "Add order column": "순서 컬럼 추가",
+  "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first.": "위에서부터 우선순위에 따라 오름차순으로 정렬합니다. 첫 컬럼은 수치·시간형이어야 하며 조합은 중복·결측이 없어야 합니다. 복합 순서의 예측은 시간 간격이 아닌 관측 순번 기준입니다. 서로 다른 시계열은 먼저 필터링하세요."
 }

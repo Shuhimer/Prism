@@ -453,7 +453,7 @@ class AnalysisTool(Strict):
 
 
 def submit_analysis(args):
-    profile, available = validate_columns(args.dataset_id, list(dict.fromkeys(args.config.features + [c for c in (args.config.target, args.config.group, args.config.order_column, args.config.event_column) if c])))
+    profile, available = validate_columns(args.dataset_id, list(dict.fromkeys(args.config.features + args.config.order_keys + [c for c in (args.config.target, args.config.group, args.config.order_column, args.config.event_column) if c])))
     if args.config.persist_model: raise ValueError('Agent analysis cannot persist models')
     numeric = {c['name'] for c in profile['columns'] if engine.numeric(c['dtype'])}
     if args.config.method != 'descriptive' and any(c not in numeric for c in args.config.features): raise ValueError('Numeric features required')

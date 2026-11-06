@@ -33,6 +33,12 @@ class AnalysisConfig(BaseModel):
     quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
     null_mean: float = Field(default=0, allow_inf_nan=False)
     order_column: str = ''
+    order_columns: list[str] = Field(default_factory=list, max_length=16)
+
+    @property
+    def order_keys(self):
+        return self.order_columns or ([self.order_column] if self.order_column else [])
+
     persist_model: bool = False
     method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt']
     features: list[str] = Field(default_factory=list)

@@ -1,3 +1,4 @@
+import {OrderColumns} from './OrderColumns';
 import { t } from '../../i18n';
 import { SelectField } from '../../components';
 import type { AnalysisConfig, Dataset } from '../../types';
@@ -24,7 +25,7 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
   return <div className="config-section">
     {classifiers.includes(method)&&<SelectField searchable label={t('Class target')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
     {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={targets.filter(c=>dataset?.columns.find(d=>d.name===c.value)?.numeric)} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={targets} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
-    {method==='autoregression'&&<SelectField searchable label={t('Time / order column')} value={config.order_column||''} options={targets} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>}
+    {method==='autoregression'&&<OrderColumns config={config} dataset={dataset} change={change}/>}
     {hasParameters&&<details><summary>{t('Model parameters and evaluation')}</summary>
       <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>
       {splitParameters&&<>{numeric('test_size','Holdout fraction',.25,.1,.4,.05)}{numeric('seed','Random seed',42,0,2147483647)}</>}

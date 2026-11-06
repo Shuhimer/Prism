@@ -64,9 +64,11 @@ def check(identifier,request):
         require(request.group in columns and not columns.get(request.group,{}).get('numeric',True),'Select a categorical group column.')
         extras.append(request.group)
     if method in CHANGES|{'autoregression'}:
-        require(request.order_column in columns and (columns.get(request.order_column,{}).get('numeric') or e.temporal(columns.get(request.order_column,{}).get('dtype',''))),'Select a numeric or temporal order column.')
-        require(request.order_column not in features,'Order column must differ from measured features.')
-        extras.append(request.order_column)
+        orders=request.order_keys
+        require(bool(orders) and len(set(orders))==len(orders) and all(c in columns for c in orders),'Select distinct order columns.')
+        require(bool(orders) and (columns.get(orders[0],{}).get('numeric') or e.temporal(columns.get(orders[0],{}).get('dtype',''))),'Select a numeric or temporal order column.')
+        require(not any(c in features for c in orders),'Order column must differ from measured features.')
+        extras.extend(orders)
     if method in {'kaplan_meier','cox_ph'}:
         require(request.event_column in columns and columns.get(request.event_column,{}).get('numeric',False),'Select a numeric event column (0/1).')
         require(request.event_column!=request.target,'Duration and event columns must differ.')
@@ -171,18 +173,22 @@ def check(identifier,request):
             require(count>0,'Matched conditions have no within-row differences.')
         if request.tuning.enabled:require(effective<=20000,'Automatic parameter search supports at most 20,000 observations.')
         if method in CHANGES|{'autoregression'}:
-            order=e.ident(request.order_column)
-            counts=scan(connection,f'SELECT count(*) AS n,count({order}) AS present,count(DISTINCT {order}) AS unique_n FROM {source}')[0]
+            orders=request.order_keys
+            order=','.join(e.ident(c) for c in orders)
+            complete=' AND '.join(f'{e.ident(c)} IS NOT NULL'+(f' AND isfinite({e.ident(c)})' if columns[c].get('numeric') else '') for c in orders)
+            counts=scan(connection,f'SELECT count(*) AS n,count(*) FILTER(WHERE {complete}) AS present,count(DISTINCT ({order})) AS unique_n FROM {source}')[0]
             require(counts['n']==counts['present']==counts['unique_n'],'Order values must be unique and nonmissing.')
             if method=='autoregression':
                 require(n==counts['n'],'Forecasting does not allow missing or nonfinite measures.')
                 lags=request.hyperparameters.lags
                 require(effective>=max(40,3*lags),'Autoregression requires at least max(40, 3 × lags) complete observations.')
                 require(int((effective-lags)*(1-request.hyperparameters.test_size))>=max(lags+2,request.tuning.folds+2),'Too few training windows for the lag count and holdout ratio.')
-                coordinate=e.coordinate(request.order_column,columns[request.order_column]['dtype'])
-                gaps=scan(connection,f'SELECT min(gap) AS low,max(gap) AS high FROM (SELECT ({coordinate})-lag({coordinate}) OVER(ORDER BY {order}) AS gap FROM {source})')[0]
-                if gaps['low'] is not None:
-                    require(gaps['low']>0 and abs(gaps['high']-gaps['low'])<=1e-8+abs(gaps['low'])*1e-7,'Forecasting requires equally spaced order values. Resample irregular data first.')
+                if len(orders)==1:
+                    coordinate=e.coordinate(orders[0],columns[orders[0]]['dtype'])
+                    gaps=scan(connection,f'SELECT min(gap) AS low,max(gap) AS high FROM (SELECT ({coordinate})-lag({coordinate}) OVER(ORDER BY {order}) AS gap FROM {source})')[0]
+                    if gaps['low'] is not None:
+                        require(gaps['low']>0 and abs(gaps['high']-gaps['low'])<=1e-8+abs(gaps['low'])*1e-7,'Forecasting requires equally spaced order values. Resample irregular data first.')
+                else:warnings.append('Composite order forecasts observation steps, not elapsed time. Filter independent series before analysis.')
         if method in {'kaplan_meier','cox_ph'}:
             duration=e.ident(request.target);event=e.ident(request.event_column)
             invalid=scan(connection,f'SELECT count(*) FILTER(WHERE {duration}<=0 OR {event} NOT IN (0,1)) AS invalid,sum({event}) AS events FROM {source} WHERE {where}')[0]

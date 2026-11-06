@@ -3047,5 +3047,12 @@
   "Slider": "Slider",
   "No matching predictors.": "No matching predictors.",
   "Inputs changed. Compare predictions to update the chart.": "Inputs changed. Compare predictions to update the chart.",
-  "Adjust predictors and compare predictions to see the result here.": "Adjust predictors and compare predictions to see the result here."
+  "Adjust predictors and compare predictions to see the result here.": "Adjust predictors and compare predictions to see the result here.",
+  "Time / order columns": "Time / order columns",
+  "Order column": "Order column",
+  "Move up": "Move up",
+  "Move down": "Move down",
+  "Remove order column": "Remove order column",
+  "Add order column": "Add order column",
+  "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first.": "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first."
 }

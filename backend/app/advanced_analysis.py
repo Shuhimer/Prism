@@ -125,12 +125,14 @@ def regression(frame,request,features,result):
 
 def change(frame,request,features,result):
     if request.execution_mode=='sample': fail('변화 탐지에는 전체 분석을 사용하세요.')
-    if len(features)!=1 or request.order_column not in frame or request.order_column==features[0]: fail('변화 탐지에는 수치 변수 하나와 다른 순서 열이 필요합니다.')
-    sequence=frame[[request.order_column,features[0]]].copy()
-    if sequence[request.order_column].isna().any() or sequence[request.order_column].duplicated().any(): fail('순서 열은 결측·중복 없이 유일해야 합니다.')
-    if not (pd.api.types.is_numeric_dtype(sequence[request.order_column]) or pd.api.types.is_datetime64_any_dtype(sequence[request.order_column])): fail('순서 열은 수치형 또는 날짜·시간형이어야 합니다.')
-    if pd.api.types.is_numeric_dtype(sequence[request.order_column]) and not np.isfinite(sequence[request.order_column]).all(): fail('순서 열에는 유한한 값이 필요합니다.')
-    sequence=sequence.sort_values(request.order_column).replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,sequence)
+    orders=request.order_keys
+    if len(features)!=1 or not orders or len(set(orders))!=len(orders) or any(c not in frame or c in features for c in orders):fail('Select one measure and distinct order columns.')
+    sequence=frame[orders+[features[0]]].copy()
+    if sequence[orders].isna().any().any() or sequence.duplicated(orders).any():fail('Combined order values must be unique and complete.')
+    if not (pd.api.types.is_numeric_dtype(sequence[orders[0]]) or pd.api.types.is_datetime64_any_dtype(sequence[orders[0]])):fail('The first order column must be numeric or temporal.')
+    for c in orders:
+        if pd.api.types.is_numeric_dtype(sequence[c]) and not np.isfinite(sequence[c]).all():fail('Order values must be finite.')
+    sequence=sequence.sort_values(orders,kind='stable').replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,sequence)
     x=sequence[features[0]].to_numpy(dtype=float);n=len(x)
     if n<10 or np.std(x)==0: fail('변화 탐지는 변동이 있는 유효 관측 10개 이상이 필요합니다.')
     if request.method=='pettitt':
@@ -140,7 +142,7 @@ def change(frame,request,features,result):
     result['metrics']=[metric('최대 변화 점수',float(np.abs(score[split-1]))),metric('분할 이전 유효 행 수',split),metric('이전 평균',x[:split].mean()),metric('이후 평균',x[split:].mean())]
     if request.method=='pettitt':
         result['metrics'].append(metric('근사 p-value',min(1.,2*np.exp(-6*score[split-1]**2/(n**3+n**2)))))
-    result['tables']=[table('변화 후보 경계',pd.DataFrame([{'last_before':str(sequence.iloc[split-1,0]),'first_after':str(sequence.iloc[split,0])}]))]
+    result['tables']=[table('변화 후보 경계',pd.DataFrame([{'last_before':str(tuple(sequence[c].iloc[split-1] for c in orders)) if len(orders)>1 else str(sequence.iloc[split-1,0]),'first_after':str(tuple(sequence[c].iloc[split] for c in orders)) if len(orders)>1 else str(sequence.iloc[split,0])}]))]
     indexes=np.linspace(0,n-1,min(5000,n),dtype=int)
     result['plot']={'kind':'line','x_axis_type':'value','x_label':'정렬 후 유효 관측 순번','y_label':'변화 점수','data':[{'x':int(i+1),'label':str(i+1),'value':float(score[i])} for i in indexes]}
     result['notes'].append('순서 열 오름차순, 결측 측정 제외 후 단일 변화 후보를 찾습니다. 불규칙 시간 간격을 동일 간격으로 재표본화하지 않습니다. 그림은 최대 5,000점입니다. 후보는 확정된 변화가 아니며 다중 변화점·온라인 경보를 제공하지 않습니다.')

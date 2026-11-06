@@ -96,7 +96,7 @@ def _run(identifier, request: AnalysisConfig, filters=None):
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES | {'autoregression','kaplan_meier','cox_ph'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
     from .features.analytics.service import METHODS as new_methods
-    extras=([request.target, request.order_column, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+([request.order_column] if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
+    extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]

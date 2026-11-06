@@ -18,7 +18,7 @@ def required_roles(request):
     roles=[]
     if request.method in SUPERVISED|{'kaplan_meier'}:roles.append(request.target)
     if request.method in GROUPED:roles.append(request.group)
-    if request.method in CHANGES|{'autoregression'}:roles.append(request.order_column)
+    if request.method in CHANGES|{'autoregression'}:roles.extend(request.order_keys)
     if request.method in {'kaplan_meier','cox_ph'}:roles.append(request.event_column)
     return roles
 

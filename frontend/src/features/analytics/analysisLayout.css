@@ -31,3 +31,5 @@
 .column-result-notes { margin-top:12px; }
 .column-analysis-results { grid-template-columns:minmax(0,1fr);min-width:0; }
 .column-analysis-results>* { min-width:0;max-width:100%; }
+
+.order-column-row{display:flex;align-items:end;gap:8px;margin-bottom:8px}.order-column-row>.field{flex:1;min-width:0;margin:0}.order-column-row>.button-row{flex-wrap:nowrap;gap:2px;margin-bottom:3px}.order-column-row .icon-button{min-width:24px;padding:4px}
