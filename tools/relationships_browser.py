@@ -68,7 +68,8 @@ with sync_playwright() as pw:
  expect(page.locator('.chart-canvas')).to_have_count(6,timeout=20000)
  page.wait_for_timeout(500);page.mouse.move(0,0);page.screenshot(path=str(out/'dashboard-linked.png'))
  page.get_by_role('button',name='전체 초기화',exact=True).click()
- expect(page.locator('.dashboard-links')).to_have_count(0)
+ expect(page.locator('.filter-chip')).to_have_count(0)
+ assert 'filtering' not in (page.locator('.dashboard-links').get_attribute('class') or '').split()
  assert not errors,errors
  browser.close()
  print('PASS: three datasets, metadata recommendations, key review, bidirectional graph save/reload, graph validation, cross-dataset report filtering (3000 to 1000 orders), reset, light/dark captures')

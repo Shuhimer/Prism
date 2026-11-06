@@ -111,11 +111,15 @@ make check
 
 ```bash
 python tools/ui_layout_browser.py --url http://127.0.0.1:8000 --output /tmp/prism-layout-audit
+python tools/ui_detail_audit.py --url http://127.0.0.1:8000 --output /tmp/prism-ui-detail
+python tools/ui_audit_regressions.py --url http://127.0.0.1:8000 --output /tmp/prism-ui-regressions
 python tools/ui_layout_interactions_browser.py --url http://127.0.0.1:8000
 python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
 ```
 
 첫 도구는 기능 메뉴·분석 8개 분류·설정 16개 메뉴를 1440/780/390px에서 선택하고 캡처·가로 넘침·JavaScript 오류를 기록한다. 두 번째 도구는 같은 API의 점검 대시보드에서 폭 맞춤, AI 패널 열기/닫기, 수동 확대 유지, 전처리 그래프 배치와 탐색 탭을 확인한다. 캡처는 사람이 확인해야 하며, 외부 연결과 모든 분석 알고리즘의 실행 성공을 의미하지 않는다.
+
+`ui_detail_audit.py`는 동일 임시 API에서 42개 분석을 실제 실행·복원하고, 34종 차트 편집창·전처리 노드·21종 연결 폼·설정 하단을 추가 촬영한다. `--sections data,preparation,analysis,charts,dashboard,agent,settings`로 범위를 지정할 수 있다. PNG·DOM snapshot·result.json·오프라인 index.html을 생성하며 실패 흐름은 별도로 기록한다. `ui_audit_regressions.py`는 포털 비활성 상태·자료형 배치·분포 숫자·분석 이력 닫기와 325컬럼 양축 가상 스크롤을 검사한다. [실제 점검과 한계](../validation/ui-detail-audit.md)를 참고한다.
 
 ## 전체 회귀와 실제 인프라 검사
 

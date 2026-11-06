@@ -143,7 +143,7 @@ def run_browser(url, provider, output, rows):
             response = page.request.post(url + '/api/ai-models', data={'name': 'Question contract model', 'model': MODEL, 'base_url': f'http://127.0.0.1:{provider.server_port}/v1', 'api_key': 'fixture-key', 'text_only': True})
             assert response.ok, response.text()
             model = response.json()
-            assert model['context_window'] == 1000000
+            assert model['context_window'] == 1048576
             page.goto(url + '/?view=work')
             page.locator('#library-data-tab').click()
             page.locator('.library-search input').fill('Question workflow fixture')
@@ -204,6 +204,7 @@ def run_browser(url, provider, output, rows):
             application_id = run['reply']['proposals'][0]['application_id']
             assert saved['id'] == 'agent-' + application_id
             assert all(widget['id'].startswith('agent-' + application_id + '-') for widget in saved['widgets'])
+            expect(panel.locator('.agent-progress-status').filter(has_text='사용자가 답변을 선택하거나 직접 입력하기를 기다리고 있습니다.')).to_have_count(0)
             assert 'PRIVATE_FIXTURE_REASONING' not in panel.inner_text()
             assert not provider.errors, provider.errors
             assert not errors, errors

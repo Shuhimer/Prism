@@ -36,7 +36,7 @@
 input,select,textarea{color:var(--text);background-color:var(--surface);caret-color:var(--accent)}
 input::placeholder,textarea::placeholder{color:var(--text-muted);opacity:1}
 option{color:var(--text);background:var(--surface)}
-.app-shell button:disabled,.app-shell .button:disabled{opacity:1;color:var(--text-muted);background-color:var(--surface-muted);border-color:var(--border);box-shadow:none}
+button:disabled,.button:disabled,.button:disabled:hover,.icon-button:disabled:hover{opacity:1;color:var(--text-muted);background-color:var(--surface-muted);border-color:var(--border);box-shadow:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 input:focus,select:focus,textarea:focus{border-color:var(--focus)!important;box-shadow:none}
 .theme-controls{display:flex;align-items:center;gap:5px}
