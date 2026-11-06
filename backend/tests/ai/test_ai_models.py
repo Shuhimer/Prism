@@ -96,7 +96,8 @@ def test_insights_exclude_personal():
 
 def test_probe_supported_unknown_and_explicit_rejection(monkeypatch):
     original = __import__('importlib').reload(ai).probe
-    monkeypatch.setattr(ai, 'provider_post', lambda *a, **kw: {'choices':[{'message':{'content':'red'}}]})
+    monkeypatch.setattr(ai, '_vision_challenge', lambda: ('test-image', {'left':'red','right':'blue'}))
+    monkeypatch.setattr(ai, 'provider_post', lambda *a, **kw: {'choices':[{'message':{'content':'{"left":"red","right":"blue"}'}}]})
     config = {'model':'x', 'timeout_seconds':60}
     assert original(config)['vision_status'] == 'supported'
     def timeout(*a, **kw):
@@ -138,12 +139,13 @@ def test_model_specific_token_parameter(monkeypatch):
     captured = []
     def provider(config, payload, **kwargs):
         captured.append(payload)
-        return {'choices': [{'message': {'content': 'red'}}]}
+        return {'choices': [{'message': {'content': '{"left":"red","right":"blue"}'}}]}
     from importlib import reload
     actual_probe = reload(ai).probe
+    monkeypatch.setattr(ai, '_vision_challenge', lambda: ('test-image', {'left':'red','right':'blue'}))
     monkeypatch.setattr(ai, 'provider_post', provider)
     assert actual_probe({'model': 'x', 'timeout_seconds': 60, 'token_parameter': 'max_completion_tokens'})['vision_status'] == 'supported'
-    assert captured[0]['max_completion_tokens'] == 16
+    assert captured[0]['max_completion_tokens'] == 2048
     assert 'max_tokens' not in captured[0]
 
 
@@ -348,3 +350,34 @@ def test_context_window_is_saved_and_legacy_defaults_are_public():
         data=json.loads(row[0]);data.pop('context_window')
         conn.execute('UPDATE prism_ai_models SET settings=? WHERE id=?',(json.dumps(data),saved['id']))
     assert ai.resolve_model(saved['id'])['context_window']==1000000
+
+
+def test_vision_challenge_is_valid_image_and_matches_regions():
+    import base64
+    from io import BytesIO
+    from PIL import Image
+    colors={'red':(255,0,0),'blue':(0,0,255),'green':(0,180,0),'yellow':(255,255,0),'black':(0,0,0),'white':(255,255,255)}
+    encoded, expected=ai._vision_challenge()
+    image=Image.open(BytesIO(base64.b64decode(encoded)))
+    assert image.size==(128,64)
+    assert expected['left']!=expected['right']
+    assert image.getpixel((32,32))==colors[expected['left']]
+    assert image.getpixel((96,32))==colors[expected['right']]
+
+
+def test_vision_probe_accepts_text_blocks_and_rejects_wrong_colors(monkeypatch):
+    from importlib import reload
+    reload(ai)
+    monkeypatch.setattr(ai,'_vision_challenge',lambda:('test-image',{'left':'yellow','right':'blue'}))
+    captured=[]
+    def provider(config,payload,**kwargs):
+        captured.append(payload)
+        return {'choices':[{'message':{'content':[{'type':'text','text':'```json\n{"left":"Yellow","right":"Blue"}\n```'}]}}]}
+    monkeypatch.setattr(ai,'provider_post',provider)
+    assert ai.probe({'model':'vision-test','timeout_seconds':60})['vision_status']=='supported'
+    assert captured[0]['messages'][0]['content'][1]['image_url']['url'].startswith('data:image/png;base64,')
+    assert 'yellow' not in captured[0]['messages'][0]['content'][0]['text'].split('Use English')[0]
+    monkeypatch.setattr(ai,'provider_post',lambda *a,**kw:{'choices':[{'message':{'content':'{"left":"red","right":"blue"}'}}]})
+    assert ai.probe({'model':'vision-test','timeout_seconds':60})['vision_status']=='unknown'
+    monkeypatch.setattr(ai,'provider_post',lambda *a,**kw:{'choices':[{'finish_reason':'length','message':{'content':''}}]})
+    assert 'output budget' in ai.probe({'model':'vision-test','timeout_seconds':60})['vision_evidence']

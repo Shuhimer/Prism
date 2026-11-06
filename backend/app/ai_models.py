@@ -12,7 +12,7 @@ local mode is administrative. PRISM_AI_ALLOWED_HOSTS is an administrator JSON
 list (or comma-separated list) of exact hosts permitted to resolve privately.
 PostgreSQL metadata is created by cluster.db migration ai-models-v1; local mode
 uses the existing SQLite catalog. The supported vision result records a bounded
-known-color image heuristic, not a claim about general vision accuracy.
+two-region image analysis check, not a claim about general vision accuracy.
 """
 import ipaddress
 import json
@@ -291,22 +291,52 @@ class ProviderFailure(Exception):
         self.vision_rejected = status in (400, 404, 415, 422) and any(term in body for term in (b'not support image', b'unsupported image', b'does not support image', b'image_url is not supported', b'only text', b'vision is not supported'))
 
 
-# Known 64x64 red PNG; never fetch an arbitrary external probe image.
-_PROBE_IMAGE = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAb0lEQVR4nO3PAQkAAAyEwO9feoshgnABdLep8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3IPanc8OLDQitxAAAAAElFTkSuQmCC'
+def _vision_challenge():
+    """Two random color regions: answer cannot be inferred from the prompt."""
+    import base64
+    import secrets
+    import struct
+    import zlib
+    colors = {'red': (255, 0, 0), 'blue': (0, 0, 255), 'green': (0, 180, 0),
+              'yellow': (255, 255, 0), 'black': (0, 0, 0), 'white': (255, 255, 255)}
+    left, right = secrets.SystemRandom().sample(list(colors), 2)
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    row = b'\x00' + bytes(colors[left]) * 64 + bytes(colors[right]) * 64
+    png = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 128, 64, 8, 2, 0, 0, 0))
+           + chunk(b'IDAT', zlib.compress(row * 64)) + chunk(b'IEND', b''))
+    return base64.b64encode(png).decode(), {'left': left, 'right': right}
+
+
+def _vision_answer(content):
+    import re
+    if isinstance(content, list):
+        content = ''.join(part.get('text', '') for part in content if isinstance(part, dict) and part.get('type') in ('text', 'output_text'))
+    if not isinstance(content, str):
+        return None
+    match = re.search(r'\{[^{}]*\}', content)
+    if not match:
+        return None
+    try:
+        value = json.loads(match.group())
+        return {key: str(value[key]).strip().lower() for key in ('left', 'right')}
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def probe(config):
     status, evidence = 'unknown', 'Provider vision capability could not be verified.'
     try:
+        image, expected = _vision_challenge()
         result = provider_post(config, {'model': config['model'], 'messages': [{'role': 'user', 'content': [
-            {'type': 'text', 'text': 'What is the dominant color of this image? Reply with one color word.'},
-            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + _PROBE_IMAGE}}]}], config.get('token_parameter', 'max_tokens'): 16},
+            {'type': 'text', 'text': 'Analyze the attached image. Identify the color of its left half and right half. Reply with a JSON object with keys left and right. Use English color names: red, blue, green, yellow, black, white.'},
+            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + image}}]}], config.get('token_parameter', 'max_tokens'): 2048},
             deadline=time.monotonic() + min(55, config['timeout_seconds']))
         answer = result['choices'][0]['message']['content']
-        if isinstance(answer, str) and answer.lower().strip().strip('.!`\"\'') == 'red':
-            status, evidence = 'supported', 'Image input was accepted and the known color was identified; this heuristic does not prove general vision quality.'
+        if _vision_answer(answer) == expected:
+            status, evidence = 'supported', 'The attached test image was analyzed and both region colors were identified correctly. This does not prove general vision quality.'
         else:
-            evidence = 'Image request returned an unverified answer.'
+            evidence = ('Image probe exhausted its output budget; support remains unverified.' if result['choices'][0].get('finish_reason') == 'length' else 'Image analysis did not identify both region colors; support remains unverified.')
     except ProviderFailure as exc:
         if exc.vision_rejected:
             status, evidence = 'unsupported', 'Provider explicitly rejected image input.'
