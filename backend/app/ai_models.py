@@ -63,7 +63,7 @@ class ModelSettings(BaseModel):
     token_parameter: Literal['max_tokens', 'max_completion_tokens'] = 'max_tokens'
     reasoning_effort: Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] | None = None
     context_window: int = Field(default=1000000, ge=8192, le=2097152)
-    max_output_tokens: int = Field(default=8192, ge=256, le=65536)
+    max_output_tokens: int = Field(default=16384, ge=256, le=65536)
 
     @model_validator(mode='after')
     def context_budget(self):

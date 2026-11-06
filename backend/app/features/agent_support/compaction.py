@@ -32,12 +32,12 @@ def estimate(messages,tools,usage=None):
 
 def needs_compaction(messages,tools,config,usage=None):
     maximum=int(config.get('context_window',1000000))
-    return estimate(messages,tools,usage)+int(config.get('max_output_tokens',8192))>=maximum*.8
+    return estimate(messages,tools,usage)+int(config.get('max_output_tokens',16384))>=maximum*.8
 
 
 def summarize(messages,config,invoke):
     maximum=int(config.get('context_window',1000000))
-    allowance=min(int(config.get('max_output_tokens',8192)),8192,max(256,maximum//8))
+    allowance=min(int(config.get('max_output_tokens',16384)),8192,max(256,maximum//8))
     chunk_bytes=max(1024,min(max(24000,maximum//8),int(maximum*.6)-allowance-2000))
     transcript=[]
     for message in messages:

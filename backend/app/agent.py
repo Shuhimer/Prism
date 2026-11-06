@@ -217,7 +217,7 @@ def require_enabled(model_id=None, has_images=False, task='chat', message='', al
     if not config['enabled']: raise HTTPException(503, 'AI 서버 설정이 필요합니다.')
     if has_images: raise HTTPException(422, '이미지 지원이 확인된 모델을 선택해 주세요.')
     try:
-        output_limit=int(os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS','8192'))
+        output_limit=int(os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS','16384'))
         if not 256<=output_limit<=65536:raise ValueError()
     except (ValueError,TypeError):raise HTTPException(503,'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
     return {**config, 'context_window':1000000,'max_output_tokens':output_limit, 'id': None, 'base_url': os.environ['PRISM_AI_BASE_URL'], 'api_key': os.environ['PRISM_AI_API_KEY'], 'rationale': 'Server default text model'}
@@ -527,7 +527,7 @@ def provider(messages, tools, deadline):
     token_parameter = config.get('token_parameter', os.environ.get('PRISM_AI_TOKEN_PARAMETER', 'max_completion_tokens'))
     if token_parameter not in {'max_completion_tokens', 'max_tokens'}: raise HTTPException(503, 'AI 토큰 설정을 확인해 주세요.')
     try:
-        output_tokens = int(config.get('max_output_tokens', os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS', '8192')))
+        output_tokens = int(config.get('max_output_tokens', os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS', '16384')))
         if not 256 <= output_tokens <= 65536: raise ValueError()
     except (ValueError,TypeError): raise HTTPException(503, 'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
     payload = {'model': config['model'], 'messages': messages, token_parameter: output_tokens, 'stream': True}
@@ -654,7 +654,7 @@ def _chat(request, config):
             if isinstance(response.get('content'),str):response={**response,'content':safe_text(response['content'])}
             return response
         finally:_ACTIVE_MODEL.reset(token)
-    proposals = []; trace = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None
+    proposals = []; trace = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None; output_retries=0
     def reply(message, reason=None):
         return {'task_references':references,'task_summary':task_summary,'message': safe_text(message), 'proposals': proposals, 'analysis_jobs': analysis_jobs,
                 'progress': progress.events, 'tools': trace, 'model': config['model'], 'model_id': config.get('id'),
@@ -678,7 +678,22 @@ def _chat(request, config):
         if isinstance(used,int) and used>0:context_usage={'tokens':used,'bytes':wire_size(messages,schemas)}
         provider_model=response.get('_provider_model')
         if response.get('_finish_reason') == 'length':
-            return reply('Model response reached its output token limit. Increase the model output token limit and retry.', 'output_limit')
+            # Nothing from a truncated response is executable, even if a tool
+            # argument happens to parse. Retry from the last verified state.
+            if output_retries >= 2 or round_index >= MAX_ROUNDS-1:
+                return reply('Model response reached its output token limit. Increase the model output token limit and retry.', 'output_limit')
+            output_retries += 1
+            progress.add('model', 'Output limit reached; retrying a smaller step from verified results.')
+            messages.append({'role':'system','content':
+                'The last generation reached its output token limit and was discarded. '
+                'No tool calls or actions from that generation were executed. '
+                'Continue from the verified tool results already in this conversation. '
+                'Reduce this turn to ONE small complete tool call with concise arguments, or a concise final answer. '
+                'Split discovery and analysis into separate turns; request fewer columns or smaller summaries. '
+                'Do not repeat already completed operations. For a dashboard, create a small useful set of widgets '
+                'within one complete validated command rather than an oversized report. '
+                'Do not continue partial JSON or claim discarded work was completed.'})
+            continue
         tool_calls = response.get('tool_calls') or []
         if not isinstance(tool_calls, list) or len(tool_calls) > MAX_CALLS: raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
         if not tool_calls:

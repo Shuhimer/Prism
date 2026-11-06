@@ -2956,7 +2956,6 @@
   "Analysis result actions": "Analysis result actions",
   "Response settings": "Response settings",
   "Model-dependent. Higher effort may use more time and tokens.": "Model-dependent. Higher effort may use more time and tokens.",
-  "Default: 8192, including reasoning and tool arguments. Check provider limits.": "Default: 8192, including reasoning and tool arguments. Check provider limits.",
   "Stops after 60 seconds without progress by default; resets while receiving a response.": "Stops after 60 seconds without progress by default; resets while receiving a response.",
   "Image support is checked on save. Only verified models receive attachments.": "Image support is checked on save. Only verified models receive attachments.",
   "Exclude this model from image requests.": "Exclude this model from image requests.",
@@ -3036,5 +3035,6 @@
   "Current workspace: running jobs and pending dispatch reservations.": "Current workspace: running jobs and pending dispatch reservations.",
   "Deployment limits": "Deployment limits",
   "{0} 데이터셋이 준비되었습니다.": "Dataset {0} is ready.",
-  "대시보드가 변경되었습니다. 다시 확인해 주세요.": "The dashboard has changed. Review it again."
+  "대시보드가 변경되었습니다. 다시 확인해 주세요.": "The dashboard has changed. Review it again.",
+  "Default: 16384, including reasoning and tool arguments. Check provider limits.": "Default: 16384, including reasoning and tool arguments. Check provider limits."
 }

@@ -229,7 +229,7 @@ def test_older_provider_token_parameter(configured, monkeypatch):
     monkeypatch.setenv('PRISM_AI_TOKEN_PARAMETER', 'max_tokens')
     monkeypatch.setattr(agent.requests, 'post', lambda *args, **kwargs: seen.append(kwargs['json']) or Response())
     agent.provider([], [], time.monotonic() + 2)
-    assert seen[0]['max_tokens'] == 8192 and 'max_completion_tokens' not in seen[0]
+    assert seen[0]['max_tokens'] == 16384 and 'max_completion_tokens' not in seen[0]
 
 
 def test_builder_update_and_image_validation(dataset):
@@ -579,3 +579,43 @@ def test_column_result_tool_exposes_indices_without_raw_plots(monkeypatch):
     assert result['column_results'][0]['column_index']==0
     assert result['column_results'][0]['has_plot']
     assert 'private-observation' not in json.dumps(result)
+
+
+def test_output_limit_recovers_without_executing_truncated_calls(dataset,configured,monkeypatch):
+    seen=[]
+    def fake(messages,*args):
+        seen.append(json.loads(json.dumps(messages)))
+        if len(seen)==1:
+            return {'_finish_reason':'length','content':'DISCARDED_PARTIAL_TEXT',
+                    'tool_calls':[tool('dataset_metadata',{'dataset_id':dataset,'columns':['x']})]}
+        assert not any('DISCARDED_PARTIAL_TEXT' in str(m) for m in messages)
+        assert 'ONE small complete tool call' in messages[-1]['content']
+        return {'content':'A short complete answer.'}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat(request(dataset))
+    assert len(seen)==2 and result['message']=='A short complete answer.'
+    assert not result['tools'] and not result['proposals']
+    assert result['application_reason'] is None
+
+
+def test_output_limit_recovery_is_bounded(dataset,configured,monkeypatch):
+    seen=[]
+    def fake(*args):
+        seen.append(1)
+        return {'_finish_reason':'length','tool_calls':[tool('dataset_metadata',{'dataset_id':dataset,'columns':['x']})]}
+    monkeypatch.setattr(agent,'provider',fake)
+    result=agent.chat(request(dataset))
+    assert len(seen)==3
+    assert result['application_reason']=='output_limit'
+    assert not result['tools'] and not result['proposals']
+
+
+def test_output_limit_recovers_to_complete_ui_action(dataset,configured,monkeypatch):
+    proposal={'type':'chart','title':'Recovered chart','dataset_id':dataset,'charts':[{'kind':'bar','x':'group','y':'x'}],'reason':'Verified columns'}
+    responses=iter([{'_finish_reason':'length','tool_calls':[tool('apply_visualization',proposal)]},
+                    {'tool_calls':[tool('apply_visualization',proposal)]}])
+    monkeypatch.setattr(agent,'provider',lambda *args:next(responses))
+    result=agent.chat({**request(dataset),'apply_changes':True})
+    assert len(result['proposals'])==1
+    assert result['proposals'][0]['execution']=='apply'
+    assert len([t for t in result['tools'] if t['name']=='apply_visualization'])==1

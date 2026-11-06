@@ -2331,7 +2331,6 @@
   "Analysis result actions": "분석 결과 더보기",
   "Response settings": "응답 설정",
   "Model-dependent. Higher effort may use more time and tokens.": "모델별 지원이 다릅니다. 높을수록 시간·토큰 사용이 늘 수 있습니다.",
-  "Default: 8192, including reasoning and tool arguments. Check provider limits.": "기본 8,192: 추론·도구 인자 포함. 제공업체 한도를 확인하세요.",
   "Stops after 60 seconds without progress by default; resets while receiving a response.": "기본값은 응답 중단 60초입니다. 응답을 받으면 다시 계산합니다.",
   "Image support is checked on save. Only verified models receive attachments.": "저장 시 이미지 지원을 확인합니다. 확인된 모델만 첨부 이미지를 받습니다.",
   "Exclude this model from image requests.": "이미지 요청에는 이 모델을 사용하지 않습니다.",
@@ -3036,5 +3035,6 @@
   "대시보드가 변경되었습니다. 다시 확인해 주세요.": "대시보드가 변경되었습니다. 다시 확인해 주세요.",
   "자동 배치": "자동 배치",
   "GUI 전처리 설정": "GUI 전처리 설정",
-  "선택 삭제": "선택 삭제"
+  "선택 삭제": "선택 삭제",
+  "Default: 16384, including reasoning and tool arguments. Check provider limits.": "기본 8,192: 추론·도구 인자 포함. 제공업체 한도를 확인하세요."
 }
