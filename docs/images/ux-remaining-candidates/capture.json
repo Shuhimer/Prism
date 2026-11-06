@@ -1,0 +1,213 @@
+{
+  "captured_at": "2026-11-06T15:07:41.082818+00:00",
+  "base_commit": "7408107362d1b6a8e37840673806beec7905a2f5",
+  "command": ".venv/bin/python tools/ux_remaining_candidates_browser.py --url http://127.0.0.1:18130",
+  "locale": "ko",
+  "synthetic_data": true,
+  "results": {
+    "rows": 600,
+    "columns": 26,
+    "type_filter_and_recovery": true,
+    "keyboard_navigation": true,
+    "observed_missing_percent": 50,
+    "analysis_contract_preserved": true,
+    "builder_jumps_without_chart_remount": true,
+    "page_errors": [],
+    "screenshots": [
+      {
+        "file": "01-distribution-light.png",
+        "note": "Source ordinal, selected check and analyzed-row missing percentage",
+        "width": 1440,
+        "height": 1000,
+        "sha256": "81ae62fdf539e8794985265e9f50662c1e3c46237e6d35d99794e040ea236874"
+      },
+      {
+        "file": "02-temporal-filter.png",
+        "note": "Type filter preserves selected detail and source ordinal",
+        "width": 1440,
+        "height": 1000,
+        "sha256": "7b7c6276fd2e638d186c643963290d1765362efac0b3f4a03c6ca271a38d38f2"
+      },
+      {
+        "file": "03-distribution-dark.png",
+        "note": "Dark theme and focus/selection contrast",
+        "width": 1440,
+        "height": 1000,
+        "sha256": "43d9101429143a81cf0cf4db3060d16f5e655ca0785ec8753a604cfb68ed04c7"
+      },
+      {
+        "file": "04-analysis-short.png",
+        "note": "Short visible input rule; long explanation retained under existing help",
+        "width": 1440,
+        "height": 1000,
+        "sha256": "946bb817c400dbb842a053d66fd426809cf21113828a77d269967bbb128b154a"
+      },
+      {
+        "file": "05-analysis-help.png",
+        "note": "Expanded input contract and theory/reference remain accessible",
+        "width": 1440,
+        "height": 1000,
+        "sha256": "9e991e96fc8840da5032b27a9c3e47b59d57a4099f7f76a71c37c46e1b66f70e"
+      },
+      {
+        "file": "06-mobile-settings.png",
+        "note": "One-click settings access without hiding/remounting the preview",
+        "width": 390,
+        "height": 844,
+        "sha256": "bdc990f84d75ea40e9fae1481eee153499dd4f791366172b86468309a0853078"
+      },
+      {
+        "file": "07-mobile-preview.png",
+        "note": "Back to the same chart with edited title preserved",
+        "width": 390,
+        "height": 844,
+        "sha256": "ecb113698c7350e85b076d3905c3b530760367bd84292bfb0b16a83d2cf1cfdd"
+      },
+      {
+        "file": "08-mobile-dark.png",
+        "note": "Mobile dark-theme section navigation",
+        "width": 390,
+        "height": 844,
+        "sha256": "91f555ae5c59f90a150f0fda9b1a36f3eec54118eb284cee42a6cf40658fe9dc"
+      },
+      {
+        "file": "09-tablet-settings.png",
+        "note": "Tablet settings access below fixed application header",
+        "width": 780,
+        "height": 1000,
+        "sha256": "818927d0ae9f67138608c4e98592214aa838f85de7d18ea7a2b54901a12f3549"
+      }
+    ]
+  },
+  "before_screenshots": [
+    {
+      "file": "before-02-analysis.png",
+      "sha256": "0dd028dbc0736448b363e9e881e3cd73dbc776bd41cb6a390f0b44517c672e12"
+    },
+    {
+      "file": "before-03-builder-mobile.png",
+      "sha256": "0ed33f6b4fd3cf36f4613ddd8f41ea192041e2778a7f684f0ceb455eb64b3015"
+    }
+  ],
+  "runtime_source_sha256": {
+    "frontend/src/Analysis.tsx": "d0ff86f8c7c94e26dcf1afa5200599f3018e5378f4c3735d5eb996b3adcf93a8",
+    "frontend/src/Builder.tsx": "5cc384c27351f3f48ab68630a5978370cf8340853ea3261188b749bfb6149d89",
+    "frontend/src/features/analytics/MethodGuidance.tsx": "1265d715751fc76941a016a675f4e0173ee8251cd5069d3b50307a4937db7689",
+    "frontend/src/features/analytics/analysisLayout.css": "2b89040c7630e60c07f9ee361fb6bb4f3bcbaeda904f9f97a004ad614fbc271a",
+    "frontend/src/features/charts/BuilderSectionNavigation.tsx": "1f95ae374abceacfaebf9b066f61d2e3047701aa9675cd53ad614b9c0459f8a7",
+    "frontend/src/features/charts/builderNavigation.css": "e6dec0815530c62b087a1cf87e292b5b14c8a895aab3d456308079a4f4f7aadf",
+    "frontend/src/features/datasets/DistributionColumnList.tsx": "e8efc5f6ed67c376318df8d8999ea71fcdd12ae91d036f821a83cec135f32b8a",
+    "frontend/src/features/datasets/datasetExplorer.css": "9d7aa85931fd05c27ac36760dc1af2d7a8c1fb88f52ceb1205f92da864d7ee8a",
+    "frontend/src/features/datasets/distribution.ts": "bff727b72f343e053afa9341c8f4dcb3d2b1e6cad792de7c9acdcbd6890e50f1",
+    "frontend/src/locales/ar.json": "ecc91ece56202eb9731a2398e77a5748641e37db3e939edacdb66a0d52f2c064",
+    "frontend/src/locales/de.json": "6bb83ef2b5127257d656afe2e6768e5e6052108e4f76cfd59308ee4091bd3286",
+    "frontend/src/locales/en.json": "7e1036a3fff1c045b22c9bc2186590a39a3095059d7f4e2c72c65151fd138c2c",
+    "frontend/src/locales/es.json": "d4221a6033b5abf1be8c8f3599512b7160bfeb63c4c5f55397283c014f3350bc",
+    "frontend/src/locales/fr.json": "9f689d16e1a260f4a81555286d2d375b03f2ae059023c6302972ed1f0eb8e9d3",
+    "frontend/src/locales/hi.json": "08bc2d3ef2b79246bac20b2b0406f0df3e194bb5d481e642871220c7282460b8",
+    "frontend/src/locales/it.json": "d3e8542b5a1c6c4143516a899ffe9dc6cf2d861f4156cc07437df1f589bc1b6e",
+    "frontend/src/locales/ja.json": "383aba5ac3eb74814920a1d9d9631aca41c6d9a1e4a241bf8689764af882509c",
+    "frontend/src/locales/ko.json": "07bf52168d57ef381aa311392dc8ae158ec0be0143ae9e0b990cfeff7160fefd",
+    "frontend/src/locales/pt.json": "b30caae28ec8a288613cd037ec1e6dd6837f8476e979ecb234914113120cb9bd",
+    "frontend/src/locales/ru.json": "8bc9a4edf3874ae341e5549cdb0ab6b72794d93054e895f7a5234bfaa68e0377",
+    "frontend/src/locales/zh-CN.json": "6b22d4aa963d5a9c010133eb4548a284065eb7e21113d64864b502369c41d342"
+  },
+  "existing_regression": {
+    "source_rows": 2400,
+    "columns": 312,
+    "initial_distribution_queries": [
+      "metric_000",
+      "metric_001",
+      "metric_002",
+      "metric_003",
+      "metric_004",
+      "metric_005"
+    ],
+    "total_distribution_queries": 17,
+    "unrendered_columns_not_queried": true,
+    "selected_preview_deduplicated": true,
+    "error_retry": true,
+    "reading_widgets": 11,
+    "linked_rows": 800,
+    "board_layout_unchanged": true,
+    "reading_png_size": [
+      1532,
+      4999
+    ],
+    "page_errors": [],
+    "screenshots": [
+      {
+        "file": "01-distribution-light.png",
+        "note": "312 columns in source order; visible-only query; reused detail",
+        "width": 1600,
+        "height": 1050
+      },
+      {
+        "file": "02-distribution-dark.png",
+        "note": "Same distributions in dark theme",
+        "width": 1600,
+        "height": 1050
+      },
+      {
+        "file": "03-distribution-last.png",
+        "note": "Virtual list reaches the final columns and categorical proportions",
+        "width": 1600,
+        "height": 1050
+      },
+      {
+        "file": "04-distribution-mobile.png",
+        "note": "Search and selected detail on a narrow viewport",
+        "width": 390,
+        "height": 844
+      },
+      {
+        "file": "05-chart-editor-desktop.png",
+        "note": "Larger sticky preview and persistent save action",
+        "width": 1600,
+        "height": 1050
+      },
+      {
+        "file": "06-chart-editor-scrolled.png",
+        "note": "One content scroll, preview remains visible at lower controls",
+        "width": 1600,
+        "height": 1050
+      },
+      {
+        "file": "07-chart-editor-short.png",
+        "note": "Save action remains visible on a short desktop viewport",
+        "width": 1440,
+        "height": 650
+      },
+      {
+        "file": "08-chart-editor-mobile.png",
+        "note": "Narrow editor preserves its footer action",
+        "width": 390,
+        "height": 844
+      },
+      {
+        "file": "09-mobile-reading.png",
+        "note": "Default narrow report: readable vertical widgets, same interactive filters",
+        "width": 390,
+        "height": 844
+      },
+      {
+        "file": "10-mobile-canvas.png",
+        "note": "Explicit canvas view preserves the authored layout",
+        "width": 390,
+        "height": 844
+      },
+      {
+        "file": "11-reading-linked-table.png",
+        "note": "Reading view carries the selected region into the table and other charts",
+        "width": 390,
+        "height": 844
+      },
+      {
+        "file": "12-desktop-reading.png",
+        "note": "Reading view is also available explicitly on desktop",
+        "width": 1600,
+        "height": 1050
+      }
+    ]
+  }
+}

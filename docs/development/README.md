@@ -183,3 +183,9 @@ make cluster-down
 ### ruptures 분석 모듈
 
 `features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](../validation/change-points.md)를 참고하세요.
+
+### 탐색·설정 후속 UX
+
+`features/datasets/distribution.ts`는 자료형 분류·검색·원래 순번 보존과 조회 분모 기반 결측률을 계산합니다. 기존 가상 범위·요청 풀을 재사용하고, 필터 변경으로 선택 컬럼을 바꾸지 않습니다. 명시적 선택 이동은 필터를 초기화하고 해당 카드에 스크롤·포커스를 복원합니다.
+
+`features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](../validation/ux-remaining-candidates.md)를 참고하세요.

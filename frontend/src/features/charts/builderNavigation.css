@@ -1,0 +1,14 @@
+.builder-section-nav{display:none}
+@media(max-width:950px){
+ .builder-section-nav{display:flex;grid-column:1/-1;gap:8px;position:sticky;top:64px;z-index:20;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 2px 8px var(--shadow)}
+ .builder-section-nav>.button{flex:1;min-height:36px}
+ .builder-layout>.config-panel,.builder-layout>.builder-main>.chart-preview{scroll-margin-top:124px}
+ .app-shell[data-navigation=top] .builder-section-nav{top:64px}
+ .chart-dialog .builder-section-nav{display:none}
+}
+@media(max-width:700px){
+ .builder-section-nav{top:56px}
+ .app-shell[data-navigation=top] .builder-section-nav{top:92px}
+ .app-shell[data-navigation=top] .builder-layout>.config-panel,.app-shell[data-navigation=top] .builder-layout>.builder-main>.chart-preview{scroll-margin-top:150px}
+}
+@media print{.builder-section-nav{display:none}}

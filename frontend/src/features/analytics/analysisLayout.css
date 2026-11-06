@@ -52,3 +52,7 @@
 .applied-model-parameters dl>div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); padding:4px 0; min-width:0; }
 .applied-model-parameters dt { overflow-wrap:anywhere; color:var(--text-muted); }
 .applied-model-parameters dd { margin:0; overflow-wrap:anywhere; }
+
+.analysis-input-rule{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.6;margin:8px 0;color:var(--text)}
+.analysis-input-rule>svg{flex-shrink:0;margin-top:2px;color:var(--text-muted)}
+.analysis-method-guidance>.method-help{margin:6px 0 12px}.analysis-method-guidance>.method-help>.small-note{margin:8px 0}

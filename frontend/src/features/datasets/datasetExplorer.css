@@ -32,3 +32,9 @@
 .distribution-scope-controls select,.distribution-scope-controls input{height:34px;width:100%;max-width:220px}
 .distribution-scope-controls .small-note{flex-basis:100%;margin:0}
 @media(max-width:600px){.distribution-scope-controls{margin:0 14px 6px}.distribution-scope-controls label{min-width:0;flex:1}.distribution-scope-controls input{max-width:100%}}
+
+.distribution-type-filter{margin:10px 0 0;gap:3px}.distribution-type-filter>span{color:var(--text-muted)}
+.distribution-column-count{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.distribution-column-count>.icon-button{height:28px;width:28px}
+.distribution-card-meta{display:flex;justify-content:space-between;gap:6px}.distribution-card-meta>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.distribution-card-meta>span:last-child{flex-shrink:0}
+.distribution-column-label>svg{flex-shrink:0;color:var(--accent)}

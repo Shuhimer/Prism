@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/datasets/distribution.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { distributionRows,defaultDistributionScope,distributionBasis } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { distributionRows,defaultDistributionScope,distributionBasis,filterDistributionColumns,distributionMissingPercent } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const base = { denominator: 10, missing_count: 2, invalid_count: 1, other_count: 0, bins: [], categories: [] };
 test('numeric table retains exact boundaries and accounts for missing and invalid outside bins', () => {
   const rows = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: .00001, upper: .00002, count: 3, upper_inclusive: false }, { lower: .00002, upper: .00003, count: 4, upper_inclusive: true }] });
@@ -35,4 +35,20 @@ test('default scope uses all rows through 100,000 and a 10,000 row sample above 
 test('partial window labels distinguish random, head and tail without claiming chronological order',()=>{
   for(const [mode,label] of [['random','Random sample'],['first','First N rows'],['last','Last N rows']])assert.equal(distributionBasis({coverage:'partial',observation_basis:mode}),label);
   assert.equal(distributionBasis({coverage:'full',observation_basis:'random'}),'All rows');
+});
+
+test('type filtering retains source order, ordinals and original column objects',()=>{
+  const columns=[{name:'value',numeric:true,dtype:'DOUBLE'},{name:'day',numeric:false,dtype:'DATE'},{name:'group',numeric:false,dtype:'VARCHAR'},{name:'nested',numeric:false,dtype:'LIST'},{name:'late',numeric:true,dtype:'DECIMAL(18,2)'}];
+  const original=structuredClone(columns);
+  assert.deepEqual(filterDistributionColumns(columns,'','numeric').map(item=>item.index),[0,4]);
+  assert.equal(filterDistributionColumns(columns,' DAY ','temporal')[0].column,columns[1]);
+  assert.equal(filterDistributionColumns(columns,'VARCHAR','categorical')[0].index,2);
+  assert.equal(filterDistributionColumns(columns,'','other')[0].index,3);
+  assert.equal(filterDistributionColumns(columns,'group','numeric').length,0);
+  assert.deepEqual(columns,original);
+});
+test('distribution missing rate uses the actual observation denominator and preserves zero',()=>{
+  assert.equal(distributionMissingPercent({missing_count:25,denominator:100}),25);
+  assert.equal(distributionMissingPercent({missing_count:0,denominator:50}),0);
+  assert.equal(distributionMissingPercent({missing_count:0,denominator:0}),null);
 });

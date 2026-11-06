@@ -3259,5 +3259,20 @@
   "Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.": "Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.",
   "A random sample may differ from the full distribution.": "A random sample may differ from the full distribution.",
   "Source-order subsets may not represent the full dataset. This is not a random sample.": "Source-order subsets may not represent the full dataset. This is not a random sample.",
-  "Random rows without replacement. Stored datasets use the same sampled rows across columns.": "Random rows without replacement. Stored datasets use the same sampled rows across columns."
+  "Random rows without replacement. Stored datasets use the same sampled rows across columns.": "Random rows without replacement. Stored datasets use the same sampled rows across columns.",
+  "Column type": "Column type",
+  "All types": "All types",
+  "Text / category": "Text / category",
+  "Other types": "Other types",
+  "Locate selected column": "Locate selected column",
+  "Missing {0}%": "Missing {0}%",
+  "Missing values in the analyzed rows: {0} / {1}": "Missing values in the analyzed rows: {0} / {1}",
+  "Chart builder sections": "Chart builder sections",
+  "Type-aware summaries · all columns allowed": "Type-aware summaries · all columns allowed",
+  "Analyze each column separately · up to {0} columns": "Analyze each column separately · up to {0} columns",
+  "Select exactly two matched columns": "Select exactly two matched columns",
+  "One measured column · order columns selected separately": "One measured column · order columns selected separately",
+  "Joint measured columns: {0}–{1} · order columns selected separately": "Joint measured columns: {0}–{1} · order columns selected separately",
+  "Duration and event columns · no predictors required": "Duration and event columns · no predictors required",
+  "Joint analysis · select {0}–{1} columns": "Joint analysis · select {0}–{1} columns"
 }

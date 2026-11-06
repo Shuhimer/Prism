@@ -1,3 +1,15 @@
+import type {Column} from '../../types';
+export type DistributionColumnType='numeric'|'categorical'|'temporal'|'other';
+export function distributionColumnType(column:Pick<Column,'numeric'|'dtype'>):DistributionColumnType {
+  if(/^(DATE|DATETIME|TIMESTAMP|TIME)(\b|\()/i.test(column.dtype))return 'temporal';
+  if(column.numeric)return 'numeric';
+  return /^(VARCHAR|CHAR|TEXT|STRING|UTF8|BOOLEAN|BOOL|CATEGORICAL|ENUM)(\b|\()/i.test(column.dtype)?'categorical':'other';
+}
+export function filterDistributionColumns(columns:Column[],query:string,type:DistributionColumnType|'all'){
+ const needle=query.toLocaleLowerCase().trim();
+ return columns.map((column,index)=>({column,index})).filter(({column})=>(type==='all'||distributionColumnType(column)===type)&&`${column.name} ${column.dtype}`.toLocaleLowerCase().includes(needle));
+}
+export function distributionMissingPercent(result:Pick<Distribution,'missing_count'|'denominator'>){return result.denominator>0?100*result.missing_count/result.denominator:null;}
 export function defaultDistributionScope(rows:number):DistributionScope{return {mode:rows>100000?'random':'all',row_limit:10000};}
 export type DistributionScope = {mode:'all'|'random'|'first'|'last';row_limit:number};
 export function distributionBasis(result: Pick<Distribution,'coverage'|'observation_basis'>){
