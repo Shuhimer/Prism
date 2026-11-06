@@ -90,6 +90,24 @@ make check
 
 없는 모듈은 오류로 종료하며 빈 테스트 실행을 성공으로 간주하지 않는다. Node 테스트 파일은 중첩 모듈 경로에서 수집한다. `npm test`로 전체를, `npm run test:tables`처럼 기능별로도 실행한다. 새 기능 폴더는 공통 실행기가 자동 발견하며 npm 별칭은 필요 시 추가한다.
 
+## Agent 질문·분석·보고서 통합 계약
+
+`python tools/agent_questions_browser.py`는 자체 임시 데이터 디렉터리·API·SSE 제공자를 생성하고 종료 시 정리한다. 기존 서버 주소나 보드는 필요하지 않다. 프런트엔드 빌드와 Playwright Chromium이 필요하며, 브라우저 경로는 `PRISM_CHROMIUM_PATH`, 시스템 Chromium, Playwright 설치본 순으로 선택한다. 기본 fixture는 30,000행·300열이며 페이지 새로고침 후 질문 복원·추천 답변·직접 입력·실제 분석·차트 2개와 분석 표의 대시보드 저장을 검사한다. `--rows 600`으로 빠른 로컬 점검을 할 수 있다. 결과·스크린샷·trace·API 로그는 기본 `.tools/acceptance/agent-questions/`에 저장한다. `make browser-check`와 CI browser job에 포함된다.
+
+`backend/tests/ai/test_agent_http_integration.py`는 로컬 HTTP/SSE 제공자와 실제 API·작업 큐를 통해 분할 tool-call 인자, 모델 고정, 질문 재개, 실분석 결과 참조를 검사한다. 제공자의 답변은 결정적 fixture이므로 실제 GLM/DeepSeek 등의 도구 선택 품질이나 운영 성능을 보증하지 않는다. 자세한 범위는 [Agent 계약 검증](../validation/agent-contract-e2e.md)을 참고한다.
+
+## UI 배치 회귀 검사
+
+빌드한 프런트엔드를 제공하는 **폐기 가능한 로컬 API**에서 실행한다. 아래 도구는 합성 데이터셋과 점검 대시보드를 생성하고 개인 설정을 변경하므로 운영 서버에 실행하지 않는다. Chromium과 Playwright가 필요하다.
+
+```bash
+python tools/ui_layout_browser.py --url http://127.0.0.1:8000 --output /tmp/prism-layout-audit
+python tools/ui_layout_interactions_browser.py --url http://127.0.0.1:8000
+python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
+```
+
+첫 도구는 기능 메뉴·분석 8개 분류·설정 16개 메뉴를 1440/780/390px에서 선택하고 캡처·가로 넘침·JavaScript 오류를 기록한다. 두 번째 도구는 같은 API의 점검 대시보드에서 폭 맞춤, AI 패널 열기/닫기, 수동 확대 유지, 전처리 그래프 배치와 탐색 탭을 확인한다. 캡처는 사람이 확인해야 하며, 외부 연결과 모든 분석 알고리즘의 실행 성공을 의미하지 않는다.
+
 ## 전체 회귀와 실제 인프라 검사
 
 ```bash
@@ -130,3 +148,15 @@ make cluster-down
 `ScreenContext.analysis_category`와 `navigation_path`는 현재 위치를 전달하는 비신뢰 입력이며 권한 근거가 아니다. 데이터셋·컬럼·필터 검증은 기존 도구에서 계속 수행한다. 대시보드 필터를 다른 페이지의 agent 요청에 암묵적으로 승계하지 않는다. `AgentAnalysis`의 상세 열기는 실제 job ID·데이터셋·방법으로 이력 화면을 복원한다.
 
 전체 시스템의 책임과 잔여 개선은 [서비스 아키텍처](../architecture/service.md)를 따른다. `contracts/test_architecture.py`는 runtime→tests/HTTP 진입점, 테스트 파일 간 import, 확장 시각화→구형 aggregator 역참조를 검사한다.
+
+## 출력 격리 및 대용량 조회 회귀
+
+- `backend/tests/data/test_python_output_boundary.py`: 제한 바이트 전송, 특수 파일 차단, Kubernetes Job의 쓰기 마운트 분리.
+- `backend/tests/data/test_preparation.py`: `PRISM_RUN_PYTHON_CONTAINER_TESTS=1`로 실행 이미지 기반 실제 Docker 검증(실행 변수는 해당 fixture 참조).
+- `backend/tests/dashboard/test_point_sample_cache.py`: 필터·버전 격리, 권한 재검증, 프로세스 간 표본 재사용, 디스크 예산.
+- `backend/tests/cluster/test_cache_scheduling.py`: 실제 PostgreSQL에서 캐시 접수 독립성·miss 잠금 해제·전체 할당량.
+- `tools/charts_acceptance.py --port 18117 --output /tmp/prism-chart-review`: 다른 개발 서버와 충돌하지 않는 포트로 34종 차트와 시간축·필터 연동을 검증한다. 기본 포트는 18091이다.
+
+## Agent 실행 API 타입 계약
+
+새 실행 API의 응답은 `backend/app/features/agent_support/run_contracts.py`에서 검증한다. 변경 후 저장소 루트에서 `python tools/generate_agent_contract.py`로 프런트엔드 타입을 생성한다. CI는 `python tools/generate_agent_contract.py --check`로 생성물이 최신인지 검사한다. 기존 대화 payload의 상세 타입은 별도 계약을 유지한다.

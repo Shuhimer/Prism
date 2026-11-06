@@ -1,12 +1,15 @@
+import type {DatasetQuality} from './features/datasets/quality';
 import { t } from './i18n';
 import type { ManagedSourceSummary } from './managedSources';
 export type Cell = string | number | boolean | null;
 export type Column = { name: string; dtype: string; numeric: boolean; missing: number; unique: number; unique_approximate?: boolean };
 export type DatasetInfo = { classification?: 'source' | 'derived' | 'unknown'; lineage?: { operation: 'join' | 'pivot' | 'preparation' | null; parents: { id: string; name: string }[]; status: 'complete' | 'partial' | 'unknown' }; id: string; name: string; created_at: string; rows: number; column_count: number; managed_source?: ManagedSourceSummary; pinned_dependencies?: { dataset_id: string; version_id: string }[]; kind?: 'file' | 'join' | 'pivot' };
-export type Dataset = Omit<DatasetInfo, 'column_count'> & { columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
+export type Dataset = Omit<DatasetInfo, 'column_count'> & { quality?:DatasetQuality; columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
 export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'] as const;
 export type ChartKind = typeof chartKinds[number];
 export type ChartConfig = {
+  metric?:{id:string;version:number};
+  cross_filters?:CrossFilter[];
   series_mode?:'single'|'group';measures?:string[];dimensions?:string[];secondary_y?:string;lower?:string;upper?:string;target?:string;
   x_type?:'auto'|'category'|'value'|'time';time_unit?:'raw'|'hour'|'day'|'week'|'month'|'quarter'|'year';time_zone?:string;
   sort_by?:'x'|'value';sort_desc?:boolean;bandwidth?:number;max_points?:number;point_mode?:'sample'|'full';
@@ -27,7 +30,7 @@ export type AnalysisConfig = { hyperparameters?: import('./features/analytics/An
 export type ResultTable = { title: string; columns: string[]; rows: Record<string, Cell>[] };
 export type AnalysisRun = { id: string; created_at: string; result: AnalysisResult };
 export type AnalysisRunInfo = { id: string; created_at: string; dataset_id: string; method: AnalysisMethod; parameters: AnalysisConfig };
-export type AnalysisResult = { column_results?: {column:string;status: string;error?:string;result?:AnalysisResult}[]; simulation?: import('./features/analytics/ScenarioPanel').ScenarioModel; basis?:ResultBasis; model_id?: string; output_dataset_id?: string; source_snapshot_dataset_id?: string; dataset_id?: string; provenance?: { schema_version: number; definition_sha256: string; seed: number; versions: Record<string, string>; snapshot: boolean }; parameters: AnalysisConfig; method: AnalysisMethod; source_rows: number; used_rows: number|null; dropped_rows: number|null; tables: ResultTable[]; metrics: { label: string; value: number | null }[]; plot: ChartResult | null; notes: string[] };
+export type AnalysisResult = { evaluation?: import('./features/analytics/evaluation').EvaluationEvidence; column_results?: {column:string;status: string;error?:string;result?:AnalysisResult}[]; simulation?: import('./features/analytics/ScenarioPanel').ScenarioModel; basis?:ResultBasis; model_id?: string; output_dataset_id?: string; source_snapshot_dataset_id?: string; dataset_id?: string; provenance?: { schema_version: number; definition_sha256: string; seed: number; versions: Record<string, string>; snapshot: boolean }; parameters: AnalysisConfig; method: AnalysisMethod; source_rows: number; used_rows: number|null; dropped_rows: number|null; tables: ResultTable[]; metrics: { label: string; value: number | null }[]; plot: ChartResult | null; notes: string[] };
 export const initialChart: ChartConfig = { kind: 'bar', get title(){return t("카테고리별 매출");}, x: '', y: '', group: '', size: '', aggregation: 'sum', bins: 15, color: '#6c5ce7', filter_column: '', filter_op: 'contains', filter_value: '' };
 export type Job = { poll_url?: string; cancel_url?: string; id: string; kind: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; created_at: string; updated_at: string; result: { measurements?:{worker_queue_ms?:number;worker_execute_ms?:number;submission_to_attempt_ms?:number|null}; dataset_id?: string; analysis?: AnalysisResult; value?: unknown; download_url?: string; filename?: string } | null; error: string | null };
 

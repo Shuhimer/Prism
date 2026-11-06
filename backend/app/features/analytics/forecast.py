@@ -24,6 +24,11 @@ def run(frame,request,features,result):
     x=np.array([y[i-lags:i][::-1] for i in range(lags,len(y))]);target=y[lags:]
     split=int(len(x)*(1-h.test_size))
     if split<max(lags+2,request.tuning.folds+2):raise HTTPException(422,'Too few training windows for the selected lag count.')
+    from .evaluation import record
+    record(result, request, kind='holdout', split='chronological_one_step',
+           train_rows=split, test_rows=len(x)-split, requested_test_fraction=h.test_size,
+           order_column=request.order_column, training_window_end=str(order.iloc[lags+split-1]),
+           test_window_start=str(order.iloc[lags+split]), deployment_refit_rows=len(x))
     model=fit(Ridge(alpha=request.alpha),x[:split],target[:split],request,result,temporal=True)
     prediction=model.predict(x[split:]);baseline=x[split:,0]
     result['metrics']=[{'label':name,'value':float(value)} for name,value in {'Chronological one-step RMSE':np.sqrt(mean_squared_error(target[split:],prediction)),'Chronological one-step MAE':mean_absolute_error(target[split:],prediction),'Last-value baseline RMSE':np.sqrt(mean_squared_error(target[split:],baseline))}.items()]

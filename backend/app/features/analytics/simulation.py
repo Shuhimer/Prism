@@ -15,6 +15,8 @@ def tree_state(tree, classification=False):
 def encode(pipeline, x, features, target, classification=False):
     scaler,model=pipeline.steps[0][1],pipeline.steps[-1][1]
     state={'version':1,'features':features,'target':target,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),'baseline':np.median(np.asarray(x),axis=0).tolist(),'minimum':np.min(np.asarray(x),axis=0).tolist(),'maximum':np.max(np.asarray(x),axis=0).tolist(),'classification':classification}
+    from .input_support import summarize
+    state['input_support'] = summarize(x)
     if classification:state['classes']=model.classes_.tolist()
     if hasattr(model,'_predictors'):
         trees=[]
@@ -98,12 +100,15 @@ def simulate(state, request):
     features=state['features']
     if set(request.values)!=set(features):raise HTTPException(422,'Supply exactly the recorded predictor columns.')
     values=[request.values[k] for k in features]
+    from .input_support import diagnose, NOTE
     def row(v):
         result=predict(state,v)
+        result['joint_support'] = diagnose(state.get('input_support'), v)
         if isinstance(result['prediction'],float) and not np.isfinite(result['prediction']):raise HTTPException(422,'Prediction overflow. Use finite values closer to the training range.')
         if any(not np.isfinite(v) for v in result.get('probabilities',{}).values()):raise HTTPException(422,'Non-finite class probabilities. Use inputs closer to the training range.')
         return result
     result={'baseline':row(state['baseline']),'scenario':row(values),'baseline_values':dict(zip(features,state['baseline'])),'outside_training_range':[f for i,f in enumerate(features) if not state['minimum'][i]<=values[i]<=state['maximum'][i]],'curve':[],'notes':['Model prediction sensitivity only; not a causal effect. Other predictors are held fixed. Correlated or extrapolated inputs may be unrealistic.']}
+    result['notes'].append(NOTE)
     if request.vary:
         if request.vary not in features or request.lower is None or request.upper is None or request.lower>=request.upper:raise HTTPException(422,'Choose a predictor and an increasing finite range.')
         i=features.index(request.vary)

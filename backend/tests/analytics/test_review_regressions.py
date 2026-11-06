@@ -64,3 +64,32 @@ def test_local_analysis_history_restores_saved_result_without_recomputation(monk
         restored = client.get('/api/analysis-runs/'+identifier)
         assert restored.status_code == 200
         assert restored.json()['result'] == job['result']['analysis']
+
+
+@pytest.mark.parametrize('method',['ttest','anova'])
+@pytest.mark.parametrize('label,missing',[('None',None),('nan',np.nan)])
+def test_missing_group_does_not_join_literal_label(method,label,missing):
+    from app.analysis import run
+    result=run(pd.DataFrame({'value':[1.,2.,3.,4.,100.,200.], 'group':[label,label,'B','B',missing,missing]}),AnalysisConfig(method=method,features=['value'],group='group'))
+    row=next(r for r in result['tables'][0]['rows'] if r['group']==label)
+    assert row['count']==2 and row['mean']==1.5
+    assert result['dropped_rows']==2
+
+
+def test_correlation_preflight_accepts_pairwise_complete_observations():
+    from app.features.analytics.preflight import check
+    data=storage.save('pairwise',pd.DataFrame({'a':[1.,2.,3.,1.,2.,3.,None,None,None], 'b':[1.,2.,3.,None,None,None,1.,2.,3.], 'c':[None,None,None,1.,2.,3.,1.,2.,3.]}))
+    result=check(data['id'],AnalysisConfig(method='correlation',features=['a','b','c']))
+    assert result['valid'],result
+    assert any('3 of 3' in w for w in result['warnings'])
+
+
+def test_quantile_search_uses_requested_pinball_loss():
+    from sklearn.linear_model import QuantileRegressor
+    from app.features.analytics.supervised import fit
+    rng=np.random.default_rng(42);x=pd.DataFrame({'x':rng.normal(size=60)});y=x['x']+rng.exponential(size=60)
+    request=AnalysisConfig(method='quantile_regression',quantile=.9,tuning={'enabled':True,'folds':3,'trials':2})
+    result={'tables':[],'notes':[]}
+    fit(QuantileRegressor(quantile=.9,solver='highs'),x,y,request,result)
+    assert result['search']['scoring']=='neg_mean_pinball_loss'
+    assert result['search']['cv_score']<=0

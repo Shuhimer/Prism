@@ -1,10 +1,12 @@
-"""Opt-in, full SQL snapshots with durable logical identity and fenced publication.
+"""Managed SQL snapshots with durable logical identity and fenced publication.
 
-No direct query, incremental ingestion, source-as-of or freshness SLA is implied.
+Full refresh is default; integer-cursor append-only extraction is an opt-in pilot.
+No CDC, direct query, source-as-of or freshness SLA is implied.
 """
 import contextvars
 import hashlib
 import json
+import logging
 import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -123,8 +125,10 @@ def resource(entry):
 
 
 from .features.connections.query.spec import Parameter
+from .features.datasets.incremental import Incremental
 
 class Create(BaseModel):
+    incremental: Incremental | None = None
     connection: str = Field(min_length=1, max_length=64)
     table: str = Field(default="", max_length=255)
     sql: str | None = Field(default=None,max_length=50000)
@@ -150,7 +154,7 @@ class Schedule(BaseModel):
 
 
 def summary(state):
-    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
+    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at','schema_change','incremental','incremental_state')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
 
 
 @router.post('')
@@ -164,6 +168,9 @@ def create(spec: Create):
              'last_success_at':None, 'next_due_at':None, 'last_error':None, 'generation':0,
              'active_job':None, 'versions':[], 'history':[]}
     authorize(state, True); resource(entry)
+    if state.get('incremental'):
+        from .features.datasets.incremental import validate_columns
+        validate_columns(state,entry)
     if spec.refresh_interval_seconds: state['next_due_at'] = now()
     with connection() as conn:
         execute(conn, 'INSERT INTO prism_managed_sources VALUES (?,?,?)', (identity().workspace,state['id'],pack(state)))
@@ -194,6 +201,21 @@ def detail(identifier: str):
     return state
 
 
+@router.get('/{identifier}/schema-change')
+def schema_change(identifier: str):
+    from . import assets
+    assets.visible('managed_source',identifier)
+    state=detail(identifier)
+    from .features.datasets.source_changes import impact
+    with connection(readonly=True) as conn:
+        versions=[row['version_id'] for row in execute(conn,
+            'SELECT version_id FROM prism_managed_versions WHERE workspace=? AND source_id=?',
+            (identity().workspace,identifier)).fetchall()]
+    return {'source_id':identifier,'current_version_id':state['current_version_id'],
+            'schema_change':state.get('schema_change'), 'impact':impact(identifier,versions),
+            'policy':'strict','recovery':'Restore the source schema and retry, or register the changed query as a new dataset.'}
+
+
 @router.patch('/{identifier}')
 def schedule(identifier: str, spec: Schedule):
     with connection() as conn:
@@ -211,18 +233,22 @@ def reserve(conn, state, job_id):
     existing=execute(conn,'SELECT job_id FROM prism_source_admission WHERE resource=?',(key,)).fetchone()
     if existing: raise HTTPException(409,'같은 SQL 소스의 갱신이 진행 중입니다.')
     execute(conn,'INSERT INTO prism_source_admission VALUES (?,?,?,?)',(key,identity().workspace,state['id'],job_id))
-    state['generation']+=1;state['source_execution_uncertain']=False;state['active_job']=job_id;state['status']='queued';state['last_error']=None
+    state['generation']+=1;state['source_execution_uncertain']=False;state['active_job']=job_id;state['status']='queued';state['last_error']=None;state['schema_change']=None;state['incremental_error']=None
     state['history'] = ([{'id':job_id,'status':'queued','created_at':now(),'completed_at':None,'error':None,'version_id':None}]+state['history'])[:100]
     write(conn,state);audit(conn,state,'refresh_queued',job_id)
     return {'job_id':job_id,'source_id':state['id'],'generation':state['generation'],'expected_version':state['current_version_id']}
 
 
+class Refresh(BaseModel):
+    full_reconcile: bool = False
+
+
 @router.post('/{identifier}/refresh')
-def refresh(identifier: str):
-    return JSONResponse(submit_refresh(identifier),status_code=202)
+def refresh(identifier: str, spec: Refresh = Refresh()):
+    return JSONResponse(submit_refresh(identifier,full_reconcile=spec.full_reconcile),status_code=202)
 
 
-def submit_refresh(identifier, due_only=False):
+def submit_refresh(identifier, due_only=False, full_reconcile=False):
     from . import assets
     assets.visible('managed_source',identifier)
     with connection() as conn:
@@ -231,6 +257,7 @@ def submit_refresh(identifier, due_only=False):
         if due_only and (not state['next_due_at'] or state['next_due_at']>now()): return None
         job_id=uuid4().hex
         payload=reserve(conn,state,job_id)
+        if full_reconcile:payload['full_reconcile']=True
         if enabled():
             from .cluster import repository
             result=repository.submit('managed_refresh',payload,conn=conn,identifier=job_id)
@@ -270,7 +297,10 @@ def run_refresh(payload):
     token=STRICT.set(True);source_token=REGISTER_SOURCE.set(state['id'])
     try:
         fn=connectors.import_postgres if entry['kind']=='postgres' else connectors.import_jdbc if entry['kind']=='jdbc' else connectors.import_relational
-        if state.get('sql'):
+        if state.get('incremental'):
+            from .features.datasets.incremental import run as run_incremental
+            result=run_incremental(state,full_reconcile=bool(payload.get('full_reconcile')))
+        elif state.get('sql'):
             from .features.connections.query.execution import run as run_query
             spec.update({key:state[key] for key in ('sql','parameters','timezone')})
             result=run_query(spec)
@@ -281,11 +311,36 @@ def run_refresh(payload):
         signature=schema_signature(version)
         expected=state['versions'][0]['schema_signature'] if state['versions'] else None
         if expected is not None and signature != [tuple(v) for v in expected]:
+            from .features.datasets.source_changes import schema_diff
+            change={'detected_at':now(),'job_id':job_id,'base_version_id':payload['expected_version'],
+                    'candidate_version_id':version,'policy':'strict',
+                    'diff':schema_diff(expected,signature)}
+            with connection() as conn:
+                current=read(conn,state['id'])
+                if current['generation']==payload['generation'] and current['active_job']==job_id:
+                    current['schema_change']=change;write(conn,current)
+                    audit(conn,current,'refresh_schema_changed',job_id)
             raise HTTPException(409,'SQL 스키마가 변경되어 새 버전 게시를 거부했습니다. 이전 성공 버전을 유지합니다.')
         return {'id':state['id'],'dataset_id':state['id'],'version_id':version,'schema_signature':signature,
                 'rows':result['rows'],'columns':[{'name':c['name'],'dtype':c['dtype']} for c in result['columns']],
-                'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version'],'sql_execution':result.get('sql_execution')}
+                'source_id':state['id'],'generation':payload['generation'],'expected_version':payload['expected_version'],'sql_execution':result.get('sql_execution'),
+                **{key:result[key] for key in ('no_change','incremental_state','incremental_refresh') if key in result}}
     except Exception as exc:
+        from .features.datasets.incremental import SchemaChange, IncrementalError
+        if isinstance(exc,IncrementalError):
+            with connection() as conn:
+                current=read(conn,state['id'])
+                if current['generation']==payload['generation'] and current['active_job']==job_id:
+                    current['incremental_error']=str(exc.detail)[:500];write(conn,current)
+        if isinstance(exc,SchemaChange):
+            from .features.datasets.source_changes import schema_diff
+            expected=state['versions'][0]['schema_signature']
+            with connection() as conn:
+                current=read(conn,state['id'])
+                if current['generation']==payload['generation'] and current['active_job']==job_id:
+                    current['schema_change']={'detected_at':now(),'job_id':job_id,'base_version_id':payload['expected_version'],
+                        'candidate_version_id':None,'policy':'strict','diff':schema_diff(expected,exc.signature)}
+                    write(conn,current);audit(conn,current,'refresh_schema_changed',job_id)
         if source_failure_uncertain(exc):
             with connection() as conn:
                 current=read(conn,state['id'])
@@ -307,15 +362,18 @@ def finalize(conn, payload, job_id, result=None, error=None):
         if state['current_version_id']!=payload['expected_version']: raise HTTPException(409,'기준 버전이 변경되었습니다.')
         authorize(state,True)
         from . import assets
-        if state['current_version_id']:assets.snapshot(conn,'managed_source',state['id'],{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at']})
+        if state['current_version_id'] and not result.get('no_change'):assets.snapshot(conn,'managed_source',state['id'],{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at'],'incremental_state':state.get('incremental_state')})
         state['current_version_id']=result['version_id'];state['last_success_at']=now()
         version={k:result[k] for k in ('version_id','rows','columns','schema_signature')};version['created_at']=now()
-        state['versions']=([version]+state['versions'])[:assets.policy(conn)['history_count']+1]
+        if not result.get('no_change'):state['versions']=([version]+state['versions'])[:assets.policy(conn)['history_count']+1]
+        if result.get('incremental_state'):state['incremental_state']=result['incremental_state']
         execute(conn,'INSERT INTO prism_managed_versions VALUES (?,?,?) ON CONFLICT DO NOTHING',(identity().workspace,result['version_id'],state['id']))
-        state['status']='succeeded';state['last_error']=None
+        state['status']='succeeded';state['last_error']=None;state['schema_change']=None
         event='refresh_published'
     else:
-        state['status']='failed';state['last_error']=ERROR;event='refresh_failed'
+        state['status']='failed';state['last_error']=state.get('incremental_error') or ERROR;event='refresh_failed'
+        if (state.get('schema_change') or {}).get('job_id')==job_id:
+            state['last_error']='SQL 스키마가 변경되어 새 버전 게시를 거부했습니다. 스키마 차이를 확인하세요. 이전 성공 버전을 유지합니다.'
     state['active_job']=None
     interval=state['refresh_interval_seconds']
     state['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
@@ -323,6 +381,8 @@ def finalize(conn, payload, job_id, result=None, error=None):
         if item['id']==job_id:
             item.update(status=state['status'],completed_at=now(),error=state['last_error'],version_id=result['version_id'] if result and not error else None)
             if result and result.get('sql_execution'): item['sql_execution']=result['sql_execution']
+            if result and result.get('incremental_refresh'):item['incremental_refresh']=result['incremental_refresh']
+            if (state.get('schema_change') or {}).get('job_id')==job_id: item['schema_change']=state['schema_change']
             break
     write(conn,state);execute(conn,'DELETE FROM prism_source_admission WHERE job_id=?',(job_id,));audit(conn,state,event,job_id)
     return True
@@ -350,38 +410,80 @@ def resolve(identifier):
     return identifier,None
 
 
+def scheduled_candidates(limit=100):
+    """Reserve bounded eligible work, rotating sources and workspaces durably.
+
+    The checkpoint is only scheduling fairness metadata, not an execution claim;
+    submit_refresh still rechecks due time and source admission under its lock.
+    """
+    limit=max(1,min(1000,limit))
+    if not enabled():
+        # Legacy local catalogs may not have opened the connection registry yet.
+        from .features.connections import repository as connections
+        with connections.connection(): pass
+    with connection() as conn:
+        rows=execute(conn,"""WITH eligible AS (
+            SELECT s.workspace,s.id,s.state,
+                row_number() OVER (PARTITION BY s.workspace ORDER BY
+                    COALESCE(s.state->>'scheduler_checked_at',''),s.id) AS rank
+            FROM prism_managed_sources s
+            LEFT JOIN prism_connections c ON c.workspace=s.workspace AND c.alias=s.state->>'connection'
+            WHERE s.state->>'active_job' IS NULL
+                AND NOT EXISTS (SELECT 1 FROM prism_asset_trash t
+                    WHERE t.workspace=s.workspace AND t.kind='managed_source' AND t.asset_id=s.id)
+                AND ((s.state->>'next_due_at' IS NOT NULL AND s.state->>'next_due_at'<=?) OR
+                    (c.enabled=1 AND c.kind IN ('sqlite','duckdb')
+                     AND (s.state->>'last_file_revision' IS NOT NULL OR s.state->>'current_version_id' IS NOT NULL)
+                     AND c.revision>COALESCE(CAST(s.state->>'last_file_revision' AS INTEGER),0))))
+            SELECT s.workspace,s.id,s.state FROM prism_managed_sources s
+            JOIN eligible e ON e.workspace=s.workspace AND e.id=s.id
+            ORDER BY e.rank,COALESCE(e.state->>'scheduler_checked_at',''),s.workspace,s.id
+            LIMIT ?"""+(' FOR UPDATE OF s SKIP LOCKED' if enabled() else ''),(now(),limit)).fetchall()
+        checked=now()
+        for row in rows:
+            state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
+            state['scheduler_checked_at']=checked
+            execute(conn,'UPDATE prism_managed_sources SET state=? WHERE workspace=? AND id=?',
+                    (pack(state),row['workspace'],row['id']))
+    return rows
+
+
 def tick():
-    """One scheduler tick; DB reservation makes multiple dispatchers safe."""
-    with connection(readonly=True) as conn:
-        rows=execute(conn,'SELECT workspace,state FROM prism_managed_sources').fetchall()
-    for row in rows:
-        state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
-        from . import assets,accounts
-        with scope(state['owner'],row['workspace']),accounts.connection() as conn:
-            if assets.hidden(conn,'managed_source',state['id']):continue
-        # File replacement is a durable refresh trigger, including uploads while
-        # another version is running. Compare again after that attempt completes.
-        if not state['active_job'] and ('last_file_revision' in state or state['current_version_id']):
-            from . import connectors
-            with scope(state['owner'],row['workspace']):
-                entry=connectors.config().get(state['connection'])
-                if entry and entry['kind'] in {'sqlite','duckdb'} and entry.get('_revision',0)>state.get('last_file_revision',0):
-                    with connection() as conn:
-                        current=read(conn,state['id'])
-                        if not current['active_job'] and entry['_revision']>current.get('last_file_revision',0):
-                            current['next_due_at']=now();write(conn,current)
-                        state=current
-        if not state['next_due_at'] or state['next_due_at']>now() or state['active_job']: continue
+    for row in scheduled_candidates():
+        try: schedule_candidate(row)
+        except Exception:
+            logging.getLogger(__name__).exception('Managed source scheduling failed: %s/%s',row['workspace'],row['id'])
+
+
+def schedule_candidate(row):
+    state=row['state'] if isinstance(row['state'],dict) else json.loads(row['state'])
+    from . import assets,accounts
+    with scope(state['owner'],row['workspace']),accounts.connection() as conn:
+        if assets.hidden(conn,'managed_source',state['id']):return
+    # File replacement is a durable refresh trigger, including uploads while
+    # another version is running. Compare again after that attempt completes.
+    if not state['active_job'] and ('last_file_revision' in state or state['current_version_id']):
+        from . import connectors
         with scope(state['owner'],row['workspace']):
-            try: submit_refresh(state['id'],due_only=True)
-            except HTTPException as exc:
-                if exc.status_code==409: continue
+            entry=connectors.config().get(state['connection'])
+            if entry and entry['kind'] in {'sqlite','duckdb'} and entry.get('_revision',0)>state.get('last_file_revision',0):
                 with connection() as conn:
                     current=read(conn,state['id'])
-                    current['status']='failed';current['last_error']=ERROR
-                    interval=current['refresh_interval_seconds']
-                    current['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
-                    write(conn,current);audit(conn,current,'scheduled_refresh_denied')
+                    if not current['active_job'] and entry['_revision']>current.get('last_file_revision',0):
+                        current['next_due_at']=now();write(conn,current)
+                    state=current
+    if not state['next_due_at'] or state['next_due_at']>now() or state['active_job']: return
+    with scope(state['owner'],row['workspace']):
+        try: submit_refresh(state['id'],due_only=True)
+        except HTTPException as exc:
+            if exc.status_code==409: return
+            with connection() as conn:
+                current=read(conn,state['id'])
+                current['status']='failed';current['last_error']=ERROR
+                interval=current['refresh_interval_seconds']
+                current['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=interval)).isoformat() if interval else None
+                write(conn,current);audit(conn,current,'scheduled_refresh_denied')
+
 
 
 def recover_local():

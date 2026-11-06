@@ -4,8 +4,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import pytest
-from app import agent,ai_models
+from app import agent,ai_models,storage
 from fastapi import HTTPException
+
+
+@pytest.fixture(autouse=True)
+def isolated_catalog(tmp_path,monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    with storage.use_catalog(tmp_path/'stream.sqlite'):
+        yield
 
 
 @pytest.fixture
@@ -34,7 +41,11 @@ def test_live_content_reasoning_and_tools_extend_deadline(provider_server,monkey
     state,url=provider_server
     monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS','127.0.0.1');monkeypatch.setenv('NO_PROXY','127.0.0.1')
     monkeypatch.setattr('app.ai_usage.reserve',lambda:None)
-    config={'base_url':url,'api_key':'test','model':'test','timeout_seconds':.5,**({'id':'registered'} if registered else {})}
+    config={'base_url':url,'api_key':'test','model':'test','timeout_seconds':.5}
+    if registered:
+        monkeypatch.setattr(ai_models,'probe',lambda config:{'vision_status':'unknown'})
+        model=ai_models.create_model(ai_models.ModelSettings(name='Stream fixture',base_url=url,model='test',timeout_seconds=1))
+        config={**ai_models.resolve_model(model['id']),'timeout_seconds':.5}
     state['events']=[(.15,event({'reasoning_content':'thinking'})),(.15,event({'content':'Hello '})),(.15,event({'content':'world'})),(.15,event({'tool_calls':[{'index':0,'id':'call1','function':{'name':'describe_screen','arguments':'{'}}]})),(.15,event({'tool_calls':[{'index':0,'function':{'arguments':'}'}}]},'tool_calls')),(0,b'data: [DONE]\n\n')]
     token=agent._ACTIVE_MODEL.set(config)
     try:
@@ -71,7 +82,7 @@ def test_dispatch_preserves_normal_limits_but_routes_streaming_ai(monkeypatch):
         def execute(self,*args):pass
     monkeypatch.setattr(dispatcher.db,'connection',lambda:nullcontext(Connection()))
     rows=[{'kind':kind,'lane':'batch','job_id':str(i),'outbox_id':i,'queue':'prism.batch'} for i,kind in enumerate(['agent_chat','agent_insight','agent_prompts','prepare'])]
-    monkeypatch.setattr(dispatcher.scheduling,'dispatch_rows',lambda conn:rows)
+    monkeypatch.setattr(dispatcher.scheduling,'dispatch_rows',lambda conn,limit: [rows.pop(0)] if rows else [])
     published=[];monkeypatch.setattr(dispatcher.app,'send_task',lambda *args,**kwargs:published.append((args,kwargs)))
     assert dispatcher.dispatch_once()==4
     assert all(args[0]=='prism.execute_ai' and kwargs['time_limit']==0 for args,kwargs in published[:3])

@@ -101,5 +101,9 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
       option.series = [{ ...(option.series as object[])[0], label: { show: false }, center: ['50%', '42%'], radius: config.kind === 'donut' ? ['42%', '68%'] : '68%' }];
     }
   }
+  for (const key of ['xAxis','yAxis'] as const) {
+    const axis=option[key];
+    if(axis && !Array.isArray(axis) && axis.type==='time') axis.axisLabel={...axis.axisLabel,hideOverlap:true,formatter:{year:'{yyyy}',month:'{MMM} {yyyy}',day:'{MMM} {d}',hour:'{HH}:{mm}',minute:'{HH}:{mm}',second:'{HH}:{mm}:{ss}',millisecond:'{HH}:{mm}:{ss}.{SSS}'}};
+  }
   return option;
 }

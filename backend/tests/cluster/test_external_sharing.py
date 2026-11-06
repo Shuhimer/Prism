@@ -55,7 +55,10 @@ def test_external_widget_scope_filters_polling_and_revocation(cluster):
         assert invited.status_code == 200, invited.text
         grant = invited.json()['guests'][0]
         share_path = '/api/shared-dashboards/' + grant['id']
-        assert grant['url'] == '/?shared=' + grant['id']
+        from urllib.parse import parse_qs,urlsplit
+        shared_url=urlsplit(grant['url'])
+        assert shared_url.path=='/'
+        assert parse_qs(shared_url.query)=={'shared':[grant['id']],'workspace':[recipient_workspace]}
         assert wrong_subject.get(share_path).status_code == 404
         assert wrong_subject.get('/api/shared-dashboards').json() == []
         shared = guest.get(share_path)

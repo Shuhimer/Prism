@@ -43,6 +43,8 @@ def source(alias,kind):
     from .cluster.context import identity
     if entry and enabled() and identity().workspace not in entry.get('workspaces',[]): raise HTTPException(403,'이 워크스페이스에 허용되지 않은 연결입니다.')
     if not entry or entry.get('kind')!=kind: raise HTTPException(422,'등록된 연결을 선택해 주세요.')
+    from .features.connections.repository import require_cloud_access
+    require_cloud_access(entry)
     return entry
 
 @router.get('')
@@ -185,7 +187,9 @@ def import_relational(spec:dict):
         from .features.connections.drivers import connection_args
         connect_args=connection_args(dialect,timeout)
         engine=create_engine(url,poolclass=NullPool,connect_args=connect_args)
-        with engine.connect() as conn:
+        with engine.connect() as conn, ExitStack() as execution_resources:
+            from .features.connections.drivers import execution_deadline
+            execution_deadline(conn,dialect,timeout,execution_resources)
             cols=inspect(conn).get_columns(table_name,schema=schema_name)
             arrow=relational_schema(cols)
             preparer=engine.dialect.identifier_preparer
@@ -265,6 +269,8 @@ def import_object(spec:dict):
     entry=config().get(spec['connection'])
     if not entry or entry.get('kind') not in OBJECT_KINDS: raise HTTPException(422,'등록된 객체 연결을 선택해 주세요.')
     kind=entry['kind'];source(spec['connection'],kind)
+    from .features.connections.repository import require_cloud_access
+    require_cloud_access(entry)
     key=PurePosixPath(spec['key'])
     if '%' in spec['key'] or '\\' in spec['key'] or any(ord(char)<32 for char in spec['key']): raise HTTPException(422,'객체 경로를 확인해 주세요.')
     if key.is_absolute() or '..' in key.parts or key.suffix.lower() not in FORMATS: raise HTTPException(422,'허용된 객체 경로와 파일 형식을 선택해 주세요.')

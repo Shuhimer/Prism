@@ -1,0 +1,6 @@
+.analysis-evaluation { margin:12px 0; color:var(--text-muted); font-size:12px; min-width:0; }
+.analysis-evaluation>summary { cursor:pointer; overflow-wrap:anywhere; }
+.analysis-evaluation>dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:8px 16px; margin:12px 0 0; }
+.analysis-evaluation>dl>div { min-width:0; }
+.analysis-evaluation dt { font-weight:400; }
+.analysis-evaluation dd { margin:2px 0 0; color:var(--text); overflow-wrap:anywhere; }

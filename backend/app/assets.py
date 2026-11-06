@@ -110,6 +110,13 @@ def reference_reason(conn,identifier,ignore_source=None,ignore_visual=False,igno
                     if value['id']==ignore_source:continue
                     value={k:value.get(k) for k in ['current_version_id','versions']}
                 if contains(value,identifier):return 'managed_version' if table=='prism_managed_sources' else 'model_reference' if table in {'models','prism_models'} else 'dashboard_reference'
+    if not ignore_inputs and 'prism_metric_versions' in tables:
+        for row in execute(conn,'SELECT definition FROM prism_metric_versions WHERE workspace=?',(identity().workspace,)).fetchall():
+            value=json.loads(row['definition'])
+            # Explicitly trashed sources may expire normally; retaining a broken
+            # metric definition must not defeat the user's cascading deletion.
+            if hidden(conn,'dataset',value['dataset_id']) or hidden(conn,'managed_source',value['dataset_id']):continue
+            if identifier==value.get('dataset_id') or identifier==value.get('physical_version_id') or identifier in value.get('dataset_pins',{}).values():return 'metric_reference'
     histories=execute(conn,"SELECT kind,content FROM prism_asset_versions WHERE workspace=? AND NOT(kind='dataset' AND asset_id=?) AND asset_id<>?"+(" AND kind<>'dashboard'" if ignore_visual else ""),(identity().workspace,identifier,ignore_source or '')).fetchall()
     for row in histories:
         content=json.loads(row['content']) if isinstance(row['content'],str) else row['content']
@@ -262,7 +269,9 @@ def restore_version(kind:Literal['dashboard','dataset','managed_source'],identif
 def collect(limit=100):
     with accounts.connection(write=True) as conn:
         lock(conn);p=policy(conn);cutoff=(activity.now()-timedelta(days=p['trash_days'])).isoformat()
-        rows=execute(conn,'SELECT * FROM prism_asset_trash WHERE workspace=? AND deleted_at<? ORDER BY deleted_at LIMIT ?',(identity().workspace,cutoff,limit)).fetchall();deleted=[];blocked=[]
+        rows=activity.retention_page(conn,'asset_trash',
+            "SELECT *,deleted_at AS retention_stamp,kind||':'||asset_id AS retention_key FROM prism_asset_trash WHERE workspace=? AND deleted_at<?",
+            (identity().workspace,cutoff),limit,True);deleted=[];blocked=[]
         for row in rows:
             kind= row['kind'];identifier=row['asset_id']
             if kind=='managed_source':
@@ -294,8 +303,9 @@ def restore_source_version(identifier,content):
         version=content.get('version_id') or content.get('current_version_id')
         if not version:raise HTTPException(409,'성공한 데이터가 없는 버전입니다.')
         dataset(conn,version)
-        snapshot(conn,'managed_source',identifier,{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at']})
+        snapshot(conn,'managed_source',identifier,{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at'],'incremental_state':state.get('incremental_state')})
         state['current_version_id']=version;state['last_success_at']=content.get('last_success_at');state['status']='succeeded';state['freshness']='stale'
+        if state.get('incremental'):state['incremental_state']=content.get('incremental_state')
         managed_sources.write(conn,state);accounts.audit(conn,identifier,'asset.restore_version',{'kind':'managed_source'})
     return {'restored':True,'version_id':version}
 
@@ -315,6 +325,8 @@ def delete_physical(conn,identifier):
 
 def prune_source_versions(conn):
     from . import managed_sources
+    from .features.datasets.run_references import retained_dataset_ids
+    run_versions=retained_dataset_ids(conn)
     p=policy(conn);cutoff=(activity.now()-timedelta(days=p['trash_days'])).isoformat()
     for row in execute(conn,'SELECT state FROM prism_managed_sources WHERE workspace=?',(identity().workspace,)).fetchall():
         state=json.loads(row['state']) if isinstance(row['state'],str) else row['state']
@@ -325,7 +337,7 @@ def prune_source_versions(conn):
         table='prism_datasets' if enabled() else 'datasets'
         rows=execute(conn,f'SELECT d.id FROM {table} d JOIN prism_managed_versions v ON v.version_id=d.id WHERE v.workspace=? AND v.source_id=? AND d.created_at<? LIMIT 100',(identity().workspace,state['id'],cutoff)).fetchall()
         for version in rows:
-            if version['id'] in kept or references(conn,version['id'],state['id']):continue
+            if version['id'] in kept or version['id'] in run_versions or references(conn,version['id'],state['id']):continue
             delete_physical(conn,version['id']);execute(conn,'DELETE FROM prism_managed_versions WHERE workspace=? AND version_id=?',(identity().workspace,version['id']))
 
 

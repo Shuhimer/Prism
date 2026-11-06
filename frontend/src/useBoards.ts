@@ -112,6 +112,36 @@ export function useBoards() {
   }
 
 
+  /** Agent application waits for durable acknowledgement before reporting success. */
+  async function persistAgentBoard(next:Board,signal?:AbortSignal,isNew=false){
+    if(saving.current||loading.current||paused.current||mode==='loading')throw new Error(t('저장 또는 불러오기가 끝난 뒤 다시 시도해 주세요.'));
+    const original=latest.current.find(board=>board.id===next.id);
+    const originalContent=original?content(original):undefined;
+    saving.current=true;
+    try{
+      let result:Board|undefined;
+      if(isNew){
+        // Stable application IDs recover a create response lost after commit.
+        result=(await api<Board[]>('/dashboards',{signal})).find(value=>value.id===next.id);
+      }
+      if(!result){
+        const revision=revisions.current.get(next.id)??null;
+        if(!isNew&&next.revision!=null&&revision!==next.revision)throw new Error(t('대시보드가 변경되었습니다. 다시 확인해 주세요.'));
+        result=await api<Board>(`/dashboards/${encodeURIComponent(next.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:next.name,widgets:next.widgets,revision}),signal});
+      }
+      revisions.current.set(result.id,result.revision!);saved.current.set(result.id,content(result));
+      const confirmed=result;
+      setBoards(previous=>{
+        const found=previous.find(board=>board.id===confirmed.id);
+        const updated=found?previous.map(board=>board.id===confirmed.id?(originalContent!==undefined&&content(board)!==originalContent?{...board,revision:confirmed.revision,role:confirmed.role,visibility:confirmed.visibility}:confirmed):board):[...previous,confirmed];
+        latest.current=updated;return updated;
+      });
+      setSyncState(t('서버 저장 완료'));setSyncError('');
+      return confirmed;
+    }finally{saving.current=false;}
+  }
+
+
   useEffect(() => {
     if (mode === 'loading') return;
     if (paused.current) return;
@@ -156,5 +186,5 @@ export function useBoards() {
     }, delay);
     return () => clearTimeout(timer);
   }, [boards, mode, retryVersion]);
-  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard };
+  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard };
 }

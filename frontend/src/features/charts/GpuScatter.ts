@@ -9,6 +9,50 @@ export function gpuScatterEligible(option: EChartsOption, interacting = false, t
   const series = (Array.isArray(option.series) ? option.series : [option.series]).filter(Boolean) as Series[];
   return !interacting && series.length > 0 && series.every(item => item.type === 'scatter' && (!item.coordinateSystem || item.coordinateSystem==='cartesian2d') && !item.xAxisIndex && !item.yAxisIndex) && series.reduce((n, item) => n + (item.data?.length || 0), 0) >= threshold;
 }
+// Isolate ECharts internals behind feature checks. Its own affine matrix is
+// absent for nonlinear/broken scales; unknown renderer versions use public APIs.
+type ScatterRuntime = {
+  coordinateSystem?: { type?: string; _transform?: number[]; getAxis: (axis: string) => { scale: { type: string; getExtent: () => number[] } }; getArea: () => { x: number; y: number; width: number; height: number } };
+  getData?: () => { indexOfRawIndex: (index: number) => number; getItemVisual: (index: number, key: string) => Record<string, unknown>; getVisual: (key: string) => unknown };
+};
+export function scatterAccess(chart: EChartsType, seriesIndex: number) {
+  let runtime: ScatterRuntime | undefined;
+  try { runtime = (chart as unknown as { getModel?: () => { getSeriesByIndex: (index: number) => ScatterRuntime } }).getModel?.().getSeriesByIndex(seriesIndex); } catch { /* Public API fallback. */ }
+  let project: ((x: number, y: number) => number[] | null) | undefined;
+  let color: ((index: number) => unknown) | undefined;
+  try {
+    const coord = runtime?.coordinateSystem;
+    const matrix = coord?._transform;
+    if (coord?.type === 'cartesian2d' && matrix?.length === 6 && matrix.every(Number.isFinite)
+      && ['x', 'y'].every(axis => ['interval', 'time'].includes(coord.getAxis(axis).scale.type))) {
+      const area = coord.getArea();
+      const m = matrix.slice();
+      const x = coord.getAxis('x').scale.getExtent(), y = coord.getAxis('y').scale.getExtent();
+      const probes = [[x[0], y[0]], [x[1], y[1]], [x[0] / 2 + x[1] / 2, y[0] / 2 + y[1] / 2]];
+      // Validate the captured transform against the public API before using it.
+      const valid = probes.every(value => {
+        const pixel = chart.convertToPixel({ seriesIndex }, value) as number[];
+        const px = m[0] * value[0] + m[2] * value[1] + m[4], py = m[1] * value[0] + m[3] * value[1] + m[5];
+        return pixel?.length === 2 && Number.isFinite(px) && Number.isFinite(py) && Math.abs(px - pixel[0]) < 1e-6 && Math.abs(py - pixel[1]) < 1e-6;
+      });
+      if (valid && [area.x, area.y, area.width, area.height].every(Number.isFinite) && area.width > 0 && area.height > 0) {
+        project = (x, y) => {
+          const px = m[0] * x + m[2] * y + m[4], py = m[1] * x + m[3] * y + m[5];
+          return px >= area.x && px <= area.x + area.width && py >= area.y && py <= area.y + area.height ? [px, py] : null;
+        };
+      }
+    }
+  } catch { /* Missing or incompatible runtime shape: public coordinate fallback. */ }
+  try {
+    const data = runtime?.getData?.(), drawType = data?.getVisual('drawType');
+    if (data && typeof data.indexOfRawIndex === 'function' && typeof data.getItemVisual === 'function' && typeof drawType === 'string') {
+      // Match getVisual's raw→filtered index lookup, including visualMap and
+      // per-datum colors. Never infer uniform color from a sample of points.
+      color = index => data.getItemVisual(data.indexOfRawIndex(index), 'style')?.[drawType];
+    }
+  } catch { /* Public visual fallback. */ }
+  return { project, color };
+}
 const originals = new WeakMap<EChartsType, EChartsOption>();
 export const originalChartOption = (chart: EChartsType): EChartsOption => {
   const current = chart.getOption() as EChartsOption, original = originals.get(chart);
@@ -21,7 +65,8 @@ export class GpuScatter {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext | null = null;
   private geometry: Float32Array | null = null;
-  private indices: [number, number][] = [];
+  private indices: Int32Array[] = [];
+  private colorContext: CanvasRenderingContext2D | null = null;
   private previousHoverIndex = -1;
   private program: WebGLProgram | null = null;
   private buffer: WebGLBuffer | null = null;
@@ -94,32 +139,43 @@ export class GpuScatter {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.geometry = null; this.canvas.width = w; this.canvas.height = h; }
     this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`;
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const points: number[] = [];
     const series = (Array.isArray(this.option.series) ? this.option.series : [this.option.series]) as Series[];
-    const ctx = document.createElement('canvas').getContext('2d')!;
+    const ctx = this.colorContext ||= document.createElement('canvas').getContext('2d')!;
     const colors = new Map<string, Uint8ClampedArray>();
-    const legends = this.chart.getOption().legend as { selected?: Record<string, boolean> }[] | undefined;
     const maxSize = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
     const geometryChanged = !this.geometry;
     if (!this.geometry) {
-    this.indices = [];
-    series.forEach((item, seriesIndex) => item.data?.forEach((datum, dataIndex) => {
+    const legends = this.chart.getOption().legend as { selected?: Record<string, boolean> }[] | undefined;
+    const points = new Float32Array(series.reduce((count, item) => count + (item.data?.length || 0), 0) * 7);
+    let pointCount = 0;
+    this.indices = series.map(item => new Int32Array(item.data?.length || 0).fill(-1));
+    series.forEach((item, seriesIndex) => {
       if (item.name && legends?.some(legend => legend.selected?.[item.name!] === false)) return;
+      const access = scatterAccess(this.chart, seriesIndex);
+      item.data?.forEach((datum, dataIndex) => {
       const record = datum as { value?: number[]; itemStyle?: { color?: string; opacity?: number } };
       const value = Array.isArray(datum) ? datum as number[] : record.value;
       if (!value || !Number.isFinite(value[0]) || !Number.isFinite(value[1])) return;
-      const pixel = this.chart.convertToPixel({ seriesIndex }, value) as number[];
-      if (!pixel || !this.chart.containPixel({ gridIndex: 0 }, pixel)) return;
+      const pixel = access.project ? access.project(value[0], value[1]) : this.chart.convertToPixel({ seriesIndex }, value) as number[];
+      if (!pixel || (!access.project && !this.chart.containPixel({ gridIndex: 0 }, pixel))) return;
       // ECharts resolves palette and per-point colors, including legend filtering.
-      const fill = this.chart.getVisual({ seriesIndex, dataIndex }, 'color') as string | undefined;
+      const fill = (access.color ? access.color(dataIndex) : this.chart.getVisual({ seriesIndex, dataIndex }, 'color')) as string | undefined;
       if (!fill) return;
       let rgba = colors.get(fill);
       if (!rgba) { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = fill; ctx.fillRect(0, 0, 1, 1); rgba = ctx.getImageData(0, 0, 1, 1).data; colors.set(fill, rgba); }
       const size = typeof item.symbolSize === 'function' ? item.symbolSize(value) : item.symbolSize ?? 8;
-      this.indices.push([seriesIndex, dataIndex]);
-      points.push(pixel[0] / width * 2 - 1, 1 - pixel[1] / height * 2, Math.min(maxSize, size * ratio), rgba[0] / 255, rgba[1] / 255, rgba[2] / 255, rgba[3] / 255 * (record.itemStyle?.opacity ?? item.itemStyle?.opacity ?? 1));
-    }));
-    this.geometry = new Float32Array(points);
+      this.indices[seriesIndex][dataIndex] = pointCount;
+      const offset = pointCount++ * 7;
+      points[offset] = pixel[0] / width * 2 - 1;
+      points[offset + 1] = 1 - pixel[1] / height * 2;
+      points[offset + 2] = Math.min(maxSize, size * ratio);
+      points[offset + 3] = rgba[0] / 255;
+      points[offset + 4] = rgba[1] / 255;
+      points[offset + 5] = rgba[2] / 255;
+      points[offset + 6] = rgba[3] / 255 * (record.itemStyle?.opacity ?? item.itemStyle?.opacity ?? 1);
+      });
+    });
+    this.geometry = points.subarray(0, pointCount * 7);
     }
     const vertices = this.geometry;
     gl.useProgram(this.program);
@@ -127,7 +183,7 @@ export class GpuScatter {
     const outline = ctx.getImageData(0, 0, 1, 1).data; gl.uniform3f(gl.getUniformLocation(this.program, 'outline'), outline[0] / 255, outline[1] / 255, outline[2] / 255);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     if (geometryChanged) { gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW); this.previousHoverIndex = -1; }
-    const hoveredIndex = this.hovered ? this.indices.findIndex(item => item[0] === this.hovered![0] && item[1] === this.hovered![1]) : -1;
+    const hoveredIndex = this.hovered ? (this.indices[this.hovered[0]]?.[this.hovered[1]] ?? -1) : -1;
     if (hoveredIndex !== this.previousHoverIndex) {
       if (this.previousHoverIndex >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, (this.previousHoverIndex * 7 + 2) * 4, new Float32Array([vertices[this.previousHoverIndex * 7 + 2]]));
       if (hoveredIndex >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, (hoveredIndex * 7 + 2) * 4, new Float32Array([Math.min(maxSize, vertices[hoveredIndex * 7 + 2] + 3 * ratio)]));

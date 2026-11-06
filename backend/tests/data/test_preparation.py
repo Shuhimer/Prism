@@ -173,6 +173,8 @@ def test_kubernetes_job_contract_omits_service_credentials(tmp_path,monkeypatch)
         def delete(self,url,json,timeout):captured['deleted']=True;return Response(200,{})
         def close(self):pass
     monkeypatch.setattr(requests,'Session',Session)
+    (tmp_path/'run-random/input').mkdir(parents=True)
+    (tmp_path/'run-random/input/spec.json').write_text('{"max_output_bytes":1048576}')
     assert runner.kubernetes_job(tmp_path/'run-random',60)
     job=captured['job'];pod=job['spec']['template']['spec'];container=pod['containers'][0]
     assert job['spec']['activeDeadlineSeconds']==90 and job['spec']['backoffLimit']==0
@@ -181,6 +183,15 @@ def test_kubernetes_job_contract_omits_service_credentials(tmp_path,monkeypatch)
     assert container['securityContext']['readOnlyRootFilesystem']
     assert container['volumeMounts'][0]['readOnly'] and container['volumeMounts'][0]['subPath']=='run-random/input'
     assert 'memory' in container['resources']['limits'] and captured['deleted']
+    assert all(m['name']!='data' or m.get('readOnly') for m in container['volumeMounts'])
+    exporter=pod['containers'][1]
+    assert exporter['args']==['--export','1048576','70']
+    assert exporter['volumeMounts'][0]['readOnly']
+    assert exporter['volumeMounts'][1]['subPath']=='run-random/output'
+    volumes={v['name']:v for v in pod['volumes']}
+    assert volumes['scratch']['emptyDir']=={'medium':'Memory','sizeLimit':'2097152'}
+    assert volumes['tmp']['emptyDir']['medium']=='Memory'
+    assert pod['shareProcessNamespace'] is False
 
 
 def test_workflow_gui_order_and_failure_atomicity(source):
@@ -335,3 +346,107 @@ def test_infer_all_is_one_step_for_wide_text_tables():
     assert len(result.columns)==305
     assert all(dtype==pl.Int64 for dtype in result.schema.values())
     assert result['c304'].to_list()==[None,None,12]
+
+
+def test_python_many_output_files_are_bounded_without_host_writes(docker_source,monkeypatch):
+    monkeypatch.setenv('PRISM_PYTHON_PREP_MAX_BYTES',str(1024*1024))
+    code='''from pathlib import Path
+import errno, os
+paths=[]
+try:
+    for i in range(64):
+        path=Path('/output')/str(i)
+        paths.append(path)
+        path.write_bytes(b'x'*(256*1024))
+    raise AssertionError('Output filesystem had no aggregate quota')
+except OSError as exc:
+    assert exc.errno==errno.ENOSPC
+    assert sum(p.stat().st_size for p in paths if p.exists()) <= 2*1024*1024
+finally:
+    for path in paths: path.unlink(missing_ok=True)
+assert 'export' not in os.listdir('/')
+result=df
+'''
+    result=prep.run(docker_source['id'],recipe(docker_source,[],mode='python',code=code).model_dump(),True)
+    assert len(result['rows'])==3
+
+
+def test_python_symlink_result_never_reaches_host(docker_source):
+    code='''import os
+from pathlib import Path
+Path('/output/result.parquet').symlink_to('/input/source.parquet')
+Path('/output/status.json').write_text('{"ok":true}')
+Path('/output/.done').write_text('1')
+import time
+time.sleep(3)
+result=df
+'''
+    count=len(storage.list_datasets())
+    with pytest.raises(HTTPException):
+        prep.run(docker_source['id'],recipe(docker_source,[],mode='python',code=code).model_dump())
+    assert len(storage.list_datasets())==count
+
+
+@pytest.mark.parametrize('status',['[]','null','true','"invalid"'])
+def test_python_malformed_failure_status_remains_validation_error(source,monkeypatch,status):
+    from app import python_preparation as runner
+    monkeypatch.setenv('PRISM_PYTHON_PREP_BACKEND','docker')
+    monkeypatch.setenv('PRISM_PYTHON_PREP_IMAGE','test-only')
+    def failed(folder,seconds):
+        (folder/'output/status.json').write_text(status)
+        return False
+    monkeypatch.setattr(runner,'docker_run',failed)
+    with pytest.raises(HTTPException) as error:
+        prep.run(source['id'],recipe(source,[],mode='python',code='result=df').model_dump())
+    assert error.value.status_code==422
+
+
+def test_quality_uses_cached_input_and_registration_output_statistics(source,monkeypatch):
+    calls=[]
+    original=execution.profile
+    def measured(identifier):
+        calls.append(identifier)
+        return original(identifier)
+    monkeypatch.setattr(execution,'profile',measured)
+    request=recipe(source,[{'kind':'fill_null','column':'결측','value':0},
+                           {'kind':'calculate','output':'new','expression':'col("매출") * 2'},
+                           {'kind':'drop','column':'비용'}])
+    result=prep.run(source['id'],request.model_dump())
+    assert calls==[result['id']]  # existing output profiling only; never re-scan the input
+    quality=result['quality']
+    assert quality==storage.get(result['id'])['quality']
+    assert quality['scope']=='full_output' and quality['method']=='cached_version_statistics'
+    assert quality['output']['version_id']==result['id']
+    assert quality['node_level_validation'] is False and quality['rules_evaluated'] is False
+    comparison=quality['comparisons'][0]
+    assert comparison['version_id']==source['id'] and comparison['row_delta']==0
+    assert comparison['added_columns']==['new'] and comparison['removed_columns']==['비용']
+    assert next(c for c in comparison['columns'] if c['name']=='결측')['missing_delta']==-1
+
+
+def test_quality_old_missing_input_cache_does_not_trigger_another_scan(source,monkeypatch):
+    from app.features.datasets.quality import enrich
+    definition={'preparation':{'source_version':source['id']},'pinned_dependencies':[
+        {'dataset_id':source['id'],'version_id':source['id']}]}
+    with storage.connect() as conn:conn.execute('UPDATE datasets SET profile_json=NULL WHERE id=?',(source['id'],))
+    monkeypatch.setattr(execution,'profile',lambda _:pytest.fail('quality must not scan uncached inputs'))
+    result=enrich({'rows':1,'columns':[]},definition)
+    assert result['quality']['inputs'][0]['status']=='unavailable'
+    assert result['quality']['comparisons']==[]
+
+
+def test_preview_quality_never_claims_full_validation(source):
+    request=recipe(source,[{'kind':'trim','column':'지역'}])
+    result=prep.run(source['id'],request.model_dump(),True)
+    assert result['quality']['scope']=='preview_sample'
+    assert result['quality']['full_data_validated'] is False
+
+
+def test_quality_survives_cached_statistics_upgrade(source):
+    from app.features.datasets.statistics import ensure
+    result=prep.run(source['id'],recipe(source,[{'kind':'trim','column':'지역'}]).model_dump())
+    with storage.connect() as conn:
+        row=conn.execute('SELECT profile_json FROM datasets WHERE id=?',(result['id'],)).fetchone()
+        profile=json.loads(row[0]);profile['statistics_version']=0
+        conn.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile),result['id']))
+    assert ensure(result['id'])['quality']==result['quality']

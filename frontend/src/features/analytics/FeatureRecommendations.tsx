@@ -26,7 +26,7 @@ export function FeatureRecommendations({datasetId,config,disabled,onSelect}:{dat
  const filtered=result?.candidates.filter(c=>c.column.toLocaleLowerCase().includes(query.toLocaleLowerCase()))||[];
  const pages=Math.max(1,Math.ceil(filtered.length/5)),current=Math.min(page,pages-1);
  return <details className="feature-recommendation"><summary><Sparkles size={14}/>{t('Selection help')}</summary>
-  <p className="small-note">{t('Ranks all columns using finite counts, distinct counts and scale-free spread for the current analysis method. Runs on the server; may take time for large datasets.')}</p>
+  <p className="small-note">{t('Ranks all columns using saved statistics. Missing statistics are built once; role-specific valid counts are checked when needed.')}</p>
   <button type="button" className="text-button" disabled={disabled||busy} onClick={recommend}>{t(busy?'Assessing all columns…':'Select usable candidates')}</button>
   {busy&&<button type="button" className="text-button" onClick={()=>{pending.current?.abort();setBusy(false);}}>{t('취소')}</button>}
   {error&&<p role="alert" className="small-note">{error}</p>}

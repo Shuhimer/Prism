@@ -20,7 +20,7 @@ def run(frame, request, features, result):
     values = frame[features+[request.target]].replace([np.inf,-np.inf],np.nan)
     valid = np.flatnonzero(values.notna().all(axis=1).to_numpy())
     if len(valid) < max(12, len(features)+4): raise HTTPException(422, 'Insufficient complete rows for shared train/test evaluation.')
-    train, test = train_test_split(valid, test_size=.25, random_state=42)
+    train, test = train_test_split(valid, test_size=request.hyperparameters.test_size, random_state=request.hyperparameters.seed)
     x,y = values[features],values[request.target]
     rows=[];scalers={}
     for name, model in [('OLS',make_pipeline(StandardScaler(),LinearRegression())),
@@ -37,8 +37,12 @@ def run(frame, request, features, result):
         tables=[{'title':'Shared holdout comparison','columns':list(rows[0]),'rows':rows}],metrics=[],
         evaluation={'schema_version':1,'population_sha256':fingerprint,'train_positions':train.tolist(),
                     'test_positions':test.tolist(),'valid_positions':valid.tolist(),'scaler_train_means':scalers,
-                    'split':'independent_random_holdout','seed':42,'test_fraction':.25},
+                    'split':'independent_random_holdout','seed':request.hyperparameters.seed,'test_fraction':request.hyperparameters.test_size},
         notes=['OLS, Ridge and the training-mean baseline use identical complete rows and holdout membership. Scaling is fitted on training rows only.',
                'Independent observations are user-declared. A single holdout does not establish a winner, causality or uncertainty in future performance. R2 is undefined for a constant test target.',
                'Existing upstream preprocessing may already contain leakage. Use only transformations that did not learn from held-out outcomes.'])
+    from .features.analytics.evaluation import record
+    record(result, request, kind='holdout', split='independent_random_holdout',
+           train_rows=len(train), test_rows=len(test), seed=request.hyperparameters.seed,
+           requested_test_fraction=request.hyperparameters.test_size)
     return result

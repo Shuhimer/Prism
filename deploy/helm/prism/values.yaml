@@ -47,6 +47,10 @@ runtime:
   queryCacheResultBytes: '1048576'
   workspaceRunningInteractive: 1
   workspaceRunningBatch: 1
+  workspaceInteractiveUnits: 8 # Operation credits, not an RSS/memory limit
+  workspaceBatchUnits: 8
+  actorRunningPerLane: 2
+  actorMaxJobs: 10
   directUploadEnabled: false
   maxUploadSessions: 8
   uploadIdleTimeoutSeconds: 30
@@ -55,6 +59,12 @@ serviceAccount:
   create: true
   name: ''
   annotations: {}
+scheduling:
+  topologySpread:
+    enabled: false
+    topologyKey: kubernetes.io/hostname
+    maxSkew: 1
+    whenUnsatisfiable: ScheduleAnyway # DoNotSchedule requires sufficient matching nodes.
 api:
   replicas: 2
   resources:
@@ -69,6 +79,8 @@ api:
 workers:
   interactive:
     replicas: 2
+    terminationGracePeriodSeconds: null # Default: runtime.taskTimeLimit + 60; Celery warm shutdown.
+    podDisruptionBudget: {enabled: false, maxUnavailable: 1}
     queue: prism.interactive
     resources:
       requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
@@ -78,6 +90,8 @@ workers:
     queueLength: 2
   batch:
     replicas: 2
+    terminationGracePeriodSeconds: null
+    podDisruptionBudget: {enabled: false, maxUnavailable: 1}
     queue: prism.batch
     resources:
       requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
@@ -92,6 +106,13 @@ keda:
   cooldownPeriod: 300
 dispatcher:
   replicas: 2
+  terminationGracePeriodSeconds: 60
+  podDisruptionBudget: {enabled: false, maxUnavailable: 1}
+  probes:
+    enabled: true
+    maxAgeSeconds: 120
+    livenessEnabled: false # Enable after measuring longest healthy iteration; not dependency health.
+    livenessMaxAgeSeconds: 300
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: '1', memory: 512Mi}

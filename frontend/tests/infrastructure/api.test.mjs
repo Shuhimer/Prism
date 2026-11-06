@@ -105,3 +105,56 @@ test('API scope follows this tab and explicit home selections, never a shared co
   await api('/dashboards?__workspace=sales');
   assert.deepEqual(calls,['/api/datasets?__workspace=research','/api/dashboards?__workspace=sales']);
 });
+
+test('long auxiliary jobs retain a bounded lane while dashboard queries proceed', async () => {
+  const { api } = await load();
+  const calls=[];
+  globalThis.fetch=async url=>{
+    calls.push(url);
+    if(url.endsWith('/cancel'))return json({status:'cancelled'});
+    if(url.includes('agent-insight'))return json({id:'slow',status:'running'},202);
+    return json({ok:true});
+  };
+  const controllers=Array.from({length:3},()=>new AbortController());
+  const requests=controllers.map((controller,i)=>api(`/datasets/${i}/agent-insight`,{signal:controller.signal}));
+  const rejected=requests.map(request=>assert.rejects(request,{name:'AbortError'}));
+  try {
+    await tick();
+    assert.equal(calls.filter(url=>url.includes('agent-insight')).length,2);
+    assert.deepEqual(await api('/datasets/visual/chart'),{ok:true});
+    assert.ok(calls.includes('/api/datasets/visual/chart'));
+    assert.ok(!calls.includes('/api/datasets/2/agent-insight'));
+  } finally {
+    controllers.forEach(controller=>controller.abort());
+    await Promise.all(rejected);
+  }
+});
+
+test('pre-admission queue capacity 503 retries the same POST and succeeds once', async () => {
+  const { api, post } = await load();
+  const calls=[];
+  globalThis.fetch=async (url, init)=>{
+    calls.push([url,init.method,init.body]);
+    return calls.length===1 ? json({detail:'queue full'},503,{'Retry-After':'.001','X-Prism-Error-Code':'queue_capacity'}) : json({id:'admitted',status:'queued'},202);
+  };
+  const payload={method:'descriptive',features:['amount']};
+  assert.deepEqual(await api('/datasets/a/analysis?background=true',post(payload)),{id:'admitted',status:'queued'});
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[0],calls[1]);
+});
+
+test('unmarked service unavailable is not retried for mutations', async () => {
+  const { api, post } = await load();
+  let count=0;
+  globalThis.fetch=async ()=>{count++;return json({detail:'worker failed'},503,{'Retry-After':'2'});};
+  await assert.rejects(api('/datasets/a/analysis?background=true',post({method:'descriptive'})),error=>error.status===503);
+  assert.equal(count,1);
+});
+
+test('queue capacity retries are bounded and preserve the final error code', async () => {
+  const { api, post } = await load();
+  let count=0;
+  globalThis.fetch=async ()=>{count++;return json({detail:'queue full'},503,{'Retry-After':'.001','X-Prism-Error-Code':'queue_capacity'});};
+  await assert.rejects(api('/datasets/a/analysis?background=true',post({method:'descriptive'})),error=>error.status===503&&error.code==='queue_capacity');
+  assert.equal(count,5);
+});

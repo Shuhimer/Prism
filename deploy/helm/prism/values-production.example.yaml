@@ -27,6 +27,12 @@ runtime:
 serviceAccount:
   create: true
   annotations: {} # configure your provider's workload identity; no static keys
+scheduling:
+  topologySpread:
+    enabled: true
+    topologyKey: kubernetes.io/hostname
+    maxSkew: 1
+    whenUnsatisfiable: ScheduleAnyway # Soft distribution; validate node/AZ placement separately.
 api:
   replicas: 2
   hpa:
@@ -36,10 +42,13 @@ api:
 workers:
   interactive:
     replicas: 2
+    podDisruptionBudget: {enabled: true, maxUnavailable: 1}
   batch:
     replicas: 2
+    podDisruptionBudget: {enabled: true, maxUnavailable: 1}
 dispatcher:
   replicas: 2
+  podDisruptionBudget: {enabled: true, maxUnavailable: 1}
 keda:
   enabled: false # install/validate CRDs and broker authentication before enabling
 ingress:

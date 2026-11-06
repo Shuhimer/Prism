@@ -157,3 +157,24 @@ def test_report_preserves_saved_language_and_timezone_after_profile_change(clien
     with accounts.connection(write=True) as conn:identifier=reports.enqueue(conn,reports.own(conn,'schedule'))
     assert reports.run(identifier)['status']=='sent'
     assert captured[0][2:]==('ja','America/New_York')
+
+
+def test_busy_due_schedules_do_not_hide_ready_schedule(client,monkeypatch):
+    schedule(client)
+    launched=[]
+    monkeypatch.setattr(reports,'start_local',launched.append)
+    old=(activity.now()-timedelta(hours=2)).isoformat()
+    recent=(activity.now()-timedelta(hours=1)).isoformat()
+    with accounts.connection(write=True) as conn:
+        template=reports.own(conn,'schedule')
+        for index in range(21):
+            identifier=f'due-{index}'
+            reports.execute(conn,'INSERT INTO prism_report_schedules VALUES (?,?,?,?,?,?,?,?)',
+                (identifier,template['workspace'],template['owner'],template['board_id'],template['settings'],old if index<20 else recent,1,1))
+            if index<20:
+                reports.enqueue(conn,reports.own(conn,identifier))
+    reports.tick()
+    assert len(launched)==1
+    with accounts.connection() as conn:
+        delivery=reports.execute(conn,'SELECT schedule_id FROM prism_report_deliveries WHERE id=?',(launched[0],)).fetchone()
+    assert delivery['schedule_id']=='due-20'

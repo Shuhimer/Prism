@@ -22,7 +22,11 @@ def selection(label: str, *conditions):
     return {'label': label, 'conditions': list(conditions)}
 
 
+from .features.metrics.schemas import MetricReference
+
+
 class ChartConfig(BaseModel):
+    metric: MetricReference | None = None
     related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
     relationship_revision: int | None = Field(default=None, ge=0)
     kind: ChartKind = 'bar'

@@ -24,7 +24,15 @@ spec:
       serviceAccountName: {{ include "prism.sa" $root }}
       automountServiceAccountToken: {{ and $root.Values.pythonPreparation.enabled (eq $role "worker-batch") }}
       imagePullSecrets: {{ toYaml $root.Values.imagePullSecrets | nindent 8 }}
-      terminationGracePeriodSeconds: {{ if hasPrefix "worker" $role }}{{ add $root.Values.runtime.taskTimeLimit 60 }}{{ else }}60{{ end }}
+      terminationGracePeriodSeconds: {{ default (ternary (add $root.Values.runtime.taskTimeLimit 60) 60 (hasPrefix "worker" $role)) $settings.terminationGracePeriodSeconds }}
+      {{- if $root.Values.scheduling.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ $root.Values.scheduling.topologySpread.maxSkew }}
+          topologyKey: {{ $root.Values.scheduling.topologySpread.topologyKey | quote }}
+          whenUnsatisfiable: {{ $root.Values.scheduling.topologySpread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels: {app.kubernetes.io/instance: {{ $root.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+      {{- end }}
       securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
       initContainers:
         - name: scratch
@@ -57,6 +65,27 @@ spec:
           livenessProbe: {httpGet: {path: /api/health, port: http}, periodSeconds: 20, timeoutSeconds: 5}
           {{- else if eq $role "dispatcher" }}
           command: [python, -m, app.cluster.dispatcher]
+          {{- if $settings.probes.enabled }}
+          startupProbe:
+            exec:
+              command: [python, -m, app.cluster.dispatcher_health, --max-age, {{ $settings.probes.maxAgeSeconds | quote }}]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [python, -m, app.cluster.dispatcher_health, --max-age, {{ $settings.probes.maxAgeSeconds | quote }}]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          {{- if $settings.probes.livenessEnabled }}
+          livenessProbe:
+            exec:
+              command: [python, -m, app.cluster.dispatcher_health, --max-age, {{ $settings.probes.livenessMaxAgeSeconds | quote }}]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          {{- end }}
+          {{- end }}
           {{- else }}
           command: [celery, -A, app.cluster.queue:app, worker, --loglevel=INFO, --concurrency=1, --queues, {{ $settings.queue | quote }}, --hostname, '{{ $role }}@%h']
           startupProbe:

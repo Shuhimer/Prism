@@ -16,19 +16,26 @@ function delay(ms: number, signal?: AbortSignal | null) {
   });
 }
 type Waiting = { start: () => void; cancel: () => void };
-let active = 0;
-const waiting: Waiting[] = [];
-function acquire(signal?: AbortSignal | null): Promise<() => void> {
+// Keep long AI/connection operations from occupying all dashboard slots.
+// Each lane remains bounded through job polling, so submissions cannot flood
+// the server queue merely because its initial response is asynchronous.
+const lanes = {
+  visual: { active: 0, limit: 4, waiting: [] as Waiting[] },
+  auxiliary: { active: 0, limit: 2, waiting: [] as Waiting[] },
+};
+const auxiliary = (url: string) => /(?:agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
+function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promise<() => void> {
+  const waiting = lane.waiting;
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const entry: Waiting = {
       start: () => {
         signal?.removeEventListener('abort', entry.cancel);
-        active++;
+        lane.active++;
         let released = false;
         resolve(() => {
           if (released) return;
-          released = true; active--;
+          released = true; lane.active--;
           waiting.shift()?.start();
         });
       },
@@ -39,13 +46,13 @@ function acquire(signal?: AbortSignal | null): Promise<() => void> {
         reject(abortError());
       },
     };
-    if (active < 4) entry.start();
+    if (lane.active < lane.limit) entry.start();
     else { waiting.push(entry); signal?.addEventListener('abort', entry.cancel, { once: true }); }
   });
 }
 export async function api<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
   const waitingSince=performance.now();
-  const release = interactive(url) ? await acquire(init?.signal) : undefined;
+  const release = interactive(url) ? await acquire(auxiliary(url) ? lanes.auxiliary : lanes.visual, init?.signal) : undefined;
   recordMeasurement('client_queue',performance.now()-waitingSince);
   const started=performance.now();
   try { const value=await request<T>(url, init);
@@ -60,7 +67,8 @@ async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>v
     init?.signal?.throwIfAborted();
     const {onJob: _onJob, ...fetchInit} = init || {};
     response = await fetch(scopedApiUrl(url), fetchInit);
-    if (response.status !== 429 || attempt >= 4) break;
+    const retryable = response.status === 429 || (response.status === 503 && response.headers.get('X-Prism-Error-Code') === 'queue_capacity');
+    if (!retryable || attempt >= 4) break;
     const retry = Number(response.headers.get('Retry-After'));
     await response.body?.cancel();
     await delay(Math.min(10000, Math.max(500, (Number.isFinite(retry) && retry > 0 ? retry : 2 ** attempt) * 1000)), init?.signal);

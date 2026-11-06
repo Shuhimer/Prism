@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "rows": 100000000,
+  "fact_columns": 4,
+  "logical_users": 4,
+  "concurrent_processes": 2,
+  "execution_engine": "polars",
+  "transport": "direct service functions; no HTTP, tenant-isolation, broker or admission benchmark",
+  "wall_seconds": 7.498,
+  "results": [
+    {
+      "user": 0,
+      "passed": true,
+      "duration_seconds": 3.752,
+      "peak_process_rss_mib": 315.05,
+      "timings_seconds": {
+        "filtered_join_chart": 3.173,
+        "bounded_table_page": 0.522
+      }
+    },
+    {
+      "user": 1,
+      "passed": true,
+      "duration_seconds": 3.711,
+      "peak_process_rss_mib": 317.62,
+      "timings_seconds": {
+        "filtered_join_chart": 3.101,
+        "bounded_table_page": 0.553
+      }
+    },
+    {
+      "user": 2,
+      "passed": true,
+      "duration_seconds": 2.869,
+      "peak_process_rss_mib": 317.62,
+      "timings_seconds": {
+        "filtered_join_chart": 2.358,
+        "bounded_table_page": 0.499
+      }
+    },
+    {
+      "user": 3,
+      "passed": true,
+      "duration_seconds": 2.222,
+      "peak_process_rss_mib": 315.05,
+      "timings_seconds": {
+        "filtered_join_chart": 1.751,
+        "bounded_table_page": 0.459
+      }
+    }
+  ]
+}

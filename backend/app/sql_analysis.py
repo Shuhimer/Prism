@@ -39,7 +39,9 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
             raise HTTPException(422, 'Saved scenarios require scenario values and cannot override dataset filters.')
         from .features.analytics.scenarios import saved_result
         return saved_result(identifier, request)
-    result = _run(identifier, request, filters)
+    from .features.analytics.evaluation import enforce, annotate
+    enforce(request)
+    result = annotate(_run(identifier, request, filters), request)
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
     from .features.analytics.scope import policy
@@ -53,6 +55,10 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         'physical_version_id': storage.resolve_identifier(identifier),
         'dataset_pins': dict(storage._pins.get() or {}),
     }
+    if 'evaluation' in result:
+        result['evaluation']['physical_version_id'] = result['provenance']['physical_version_id']
+        result['evaluation']['dataset_pins'] = result['provenance']['dataset_pins']
+        result['evaluation']['definition_sha256'] = result['provenance']['definition_sha256']
     if filters:
         result['filters'] = [item.model_dump() for item in filters]
         result['population_rows'] = result['source_rows']
@@ -185,12 +191,16 @@ def regression(connection,source,profile,request):
     values=[e.finite(col) for col in features];target=e.finite(request.target)
     valid=' AND '.join(f'{value} IS NOT NULL' for value in values+[target])
     base=f'SELECT * FROM ({source}) WHERE {valid}'
-    split=f'hash({",".join(values+[target])})%4'
-    counts=e.rows(connection,f'SELECT count(*) AS n,count(*) FILTER (WHERE {split}<>0) AS train,count(*) FILTER (WHERE {split}=0) AS test FROM ({base})')[0]
+    h=request.hyperparameters
+    # Hash membership is deterministic within the recorded DuckDB version.
+    # Equal predictor/target tuples stay together; fractions are approximate.
+    split=f'hash({h.seed},{",".join(values+[target])})%1000000'
+    threshold=round(h.test_size*1000000)
+    counts=e.rows(connection,f'SELECT count(*) AS n,count(*) FILTER (WHERE {split}>={threshold}) AS train,count(*) FILTER (WHERE {split}<{threshold}) AS test FROM ({base})')[0]
     if counts['n']<max(5,len(features)+2): raise HTTPException(422,'회귀 분석에 사용할 유효 데이터가 부족합니다.')
     holdout=counts['n']>=20 and counts['train']>=len(features)+2 and counts['test']>=2
-    train=f'SELECT * FROM ({base})'+(f' WHERE {split}<>0' if holdout else '')
-    test=f'SELECT * FROM ({base})'+(f' WHERE {split}=0' if holdout else '')
+    train=f'SELECT * FROM ({base})'+(f' WHERE {split}>={threshold}' if holdout else '')
+    test=f'SELECT * FROM ({base})'+(f' WHERE {split}<{threshold}' if holdout else '')
     terms=[f'avg({target}) AS my',f'var_pop({target}) AS vy']
     for i,x in enumerate(values):
         terms += [f'avg({x}) AS m{i}',f'covar_pop({x},{target}) AS cy{i}']
@@ -211,9 +221,21 @@ def regression(connection,source,profile,request):
     score=e.rows(connection,f'SELECT avg(pow({target}-({prediction}),2)) AS mse,var_pop({target}) AS variance FROM ({test})')[0]
     points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
     result=result_base(profile,request)
-    result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', '결정적 hash 홀드아웃 약 25% 평가' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
+    result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', f'결정적 hash 홀드아웃 약 {h.test_size:.0%} 평가 · seed={h.seed}' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
+    from .features.analytics.evaluation import record
+    record(result, request, kind='holdout' if holdout else 'training',
+           split='deterministic_hash_holdout' if holdout else 'resubstitution',
+           train_rows=counts['train'] if holdout else counts['n'],
+           test_rows=counts['test'] if holdout else counts['n'], seed=h.seed,
+           requested_test_fraction=h.test_size, hash_algorithm='duckdb_hash_mod_1000000',
+           reason=None if holdout else 'insufficient_hash_holdout',
+           membership='Equal predictor/target tuples share a partition; requested fraction is approximate.')
     bounds=e.rows(connection,'SELECT '+','.join(f'min({v}) AS lo{i},max({v}) AS hi{i}' for i,v in enumerate(values))+f' FROM ({train})')[0]
     result['simulation']={'version':1,'kind':'linear','classification':False,'features':features,'target':request.target,'mean':[0.0]*len(features),'scale':[1.0]*len(features),'baseline':[float(summary[f"m{i}"]) for i in range(len(features))],'minimum':[bounds[f"lo{i}"] for i in range(len(features))],'maximum':[bounds[f"hi{i}"] for i in range(len(features))],'coef':coefficients.tolist(),'intercept':float(intercept)}
+    from .features.analytics.input_support import from_moments
+    result['simulation']['input_support'] = from_moments(
+        counts['train'] if holdout else counts['n'],
+        [summary[f'm{i}'] for i in range(len(values))], matrix)
     return clean(result)
 
 

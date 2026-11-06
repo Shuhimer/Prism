@@ -71,6 +71,12 @@ def clean(value):
 
 
 def run(frame: pd.DataFrame, request: AnalysisConfig):
+    from .features.analytics.evaluation import enforce, annotate
+    enforce(request)
+    return annotate(_run(frame, request), request)
+
+
+def _run(frame: pd.DataFrame, request: AnalysisConfig):
     numeric = frame.select_dtypes(include='number').columns.tolist()
     features = list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     from .features.analytics.feature_policy import INDEPENDENT,feature_policy
@@ -136,7 +142,7 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
             raise HTTPException(422, 'Welch t 검정에는 정확히 두 집단이 필요합니다.')
         if not 2 <= len(labels) <= 20:
             raise HTTPException(422, '집단은 2~20개여야 합니다.')
-        groups = [frame.loc[frame[request.group].astype(str).eq(label), features[0]].replace([np.inf, -np.inf], np.nan).dropna().to_numpy() for label in labels]
+        groups = [frame.loc[frame[request.group].notna() & frame[request.group].astype(str).eq(label), features[0]].replace([np.inf, -np.inf], np.nan).dropna().to_numpy() for label in labels]
         if any(len(group) < 2 for group in groups):
             raise HTTPException(422, '각 집단에 유효한 관측값이 2개 이상 필요합니다.')
         if all(np.var(group) == 0 for group in groups):
@@ -160,11 +166,17 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
         if y.nunique() < 2:
             raise HTTPException(422, '목표 변수에 변동이 있어야 합니다.')
         if len(joined) >= 20:
-            train_x, test_x, train_y, test_y = train_test_split(x, y, test_size=.25, random_state=42)
-            scope = '홀드아웃 25% 평가'
+            train_x, test_x, train_y, test_y = train_test_split(x, y, test_size=request.hyperparameters.test_size, random_state=request.hyperparameters.seed)
+            scope = f'홀드아웃 {request.hyperparameters.test_size:.0%} 평가 · seed={request.hyperparameters.seed}'
         else:
             train_x, test_x, train_y, test_y = x, x, y, y
             scope = '학습 데이터 평가 · 표본 20개 미만'
+        from .features.analytics.evaluation import record
+        record(result, request, kind='holdout' if len(joined)>=20 else 'training',
+               split='random_holdout' if len(joined)>=20 else 'resubstitution',
+               train_rows=len(train_x), test_rows=len(test_x), seed=request.hyperparameters.seed,
+               requested_test_fraction=request.hyperparameters.test_size,
+               reason=None if len(joined)>=20 else 'fewer_than_20_complete_rows')
         model = LinearRegression().fit(train_x, train_y)
         prediction = model.predict(test_x)
         result['used_rows'] = len(joined)

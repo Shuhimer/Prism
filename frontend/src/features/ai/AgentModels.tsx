@@ -5,9 +5,12 @@ import type { FormEvent } from 'react';
 import { api, ApiError } from '../../api';
 import { useDialogFocus } from '../../useDialogFocus';
 import '../../agentModels.css';
+import { AgentPolicy } from './AgentPolicy';
 
 // Only locally defined diagnostics are displayed; provider bodies never reach the UI.
 const providerErrors: Record<string,string> = {
+  "ai_personal_blocked":"Personal AI models are disabled by workspace policy.",
+  "ai_destination_blocked":"This AI destination is not approved by workspace policy.",
 "ai_encryption_unavailable":"To save an API token, an administrator must configure a valid PRISM_AI_ENCRYPTION_KEY on API and worker services. Model discovery can succeed without this key.","ai_encryption_mismatch":"The server encryption key cannot decrypt the saved API token. Restore the original PRISM_AI_ENCRYPTION_KEY or enter the token again after configuring the correct key on API and workers.",
   "ai_dns_busy": "AI address lookup is busy. Retry shortly.",
   "ai_host_blocked": "This AI address resolves to a private or reserved network. Ask the administrator to add the exact hostname or IP (without scheme, port or path) to PRISM_AI_ALLOWED_HOSTS on API and worker services.",
@@ -29,13 +32,13 @@ type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 type Vision = 'supported' | 'unsupported' | 'unknown';
 export type AgentModel = {
   id: string; name: string; scope: Scope; base_url: string; model: string;
-  reasoning_effort?: ReasoningEffort | null; token_parameter?: TokenParameter; max_output_tokens?:number; timeout_seconds: number; tags: Tag[]; priority: number; text_only: boolean;
+  reasoning_effort?: ReasoningEffort | null; token_parameter?: TokenParameter; max_output_tokens?:number; context_window?:number; timeout_seconds: number; tags: Tag[]; priority: number; text_only: boolean;
   vision_status: Vision; vision_evidence?: string; vision_checked_at?: string | null;
   has_api_key: boolean; can_edit: boolean;
 };
 type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean; credential_storage_ready?: boolean };
-type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; reasoning_effort: ReasoningEffort | ''; token_parameter: TokenParameter; max_output_tokens:string; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
-const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', reasoning_effort: '', token_parameter: 'max_tokens', max_output_tokens:'8192', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
+type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; reasoning_effort: ReasoningEffort | ''; token_parameter: TokenParameter; max_output_tokens:string; context_window:string; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
+const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', reasoning_effort: '', token_parameter: 'max_tokens', max_output_tokens:'8192', context_window:'1000000', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
 const tagNames: Record<Tag, string> = { get general(){return t("일반 대화");}, get analysis(){return t("데이터 분석");}, get fast(){return t("빠른 응답");} };
 const visionNames: Record<Vision, string> = { get supported(){return t("이미지 지원 확인");}, get unsupported(){return t("이미지 미지원");}, get unknown(){return t("이미지 지원 확인 필요");} };
 function checkedAt(value?: string | null) {
@@ -67,7 +70,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   const [available,setAvailable]=useState<string[]>([]);
   const [discovering,setDiscovering]=useState(false);
   const discoveryVersion=useRef(0);
-  async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base_url:draft.base_url.trim(),api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch(error){if(version!==discoveryVersion.current)return;setAvailable([]);setError(providerError(error,'Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
+  async function discover(){const version=++discoveryVersion.current;setDiscovering(true);setError('');try{const result=await api<{models:string[]}>('/ai-models/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:draft.scope,base_url:draft.base_url.trim(),api_key:draft.api_key||undefined,timeout_seconds:Number(draft.timeout_seconds)})});if(version!==discoveryVersion.current)return;setAvailable(result.models);if(!result.models.length)setNotice(t('No models returned. Enter a model ID manually.'));}catch(error){if(version!==discoveryVersion.current)return;setAvailable([]);setError(providerError(error,'Model list could not be loaded. Check the URI/token or enter the model ID manually.'));}finally{if(version===discoveryVersion.current)setDiscovering(false);}}
   const tokenStorageBlocked=registry?.credential_storage_ready===false && (!!draft.api_key || !!editing?.has_api_key);
   const canManageWorkspace = !!(registry?.can_manage_workspace ?? registry?.is_admin);
   useEffect(() => {
@@ -81,7 +84,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   function update<K extends keyof Draft>(key: K, value: Draft[K]) { if(key==='base_url'||key==='api_key'){discoveryVersion.current++;setAvailable([]);setDiscovering(false);} setDraft(previous => ({ ...previous, [key]: value })); }
   function edit(model: AgentModel) {
     setEditing(model); setError(''); setNotice(''); setDeleting('');
-    setDraft({ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', reasoning_effort: model.reasoning_effort || '', token_parameter: model.token_parameter || 'max_tokens', max_output_tokens:String(model.max_output_tokens??8192), timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only });
+    setDraft({ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', reasoning_effort: model.reasoning_effort || '', token_parameter: model.token_parameter || 'max_tokens', max_output_tokens:String(model.max_output_tokens??8192), context_window:String(model.context_window??1000000), timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only });
     nameInput.current?.focus();
   }
   function newModel() { setEditing(null); setDraft(freshDraft()); setError(''); setNotice(''); nameInput.current?.focus(); }
@@ -93,7 +96,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
     event.preventDefault();
     if (busy || !registry || tokenStorageBlocked) return;
     setBusy('save'); setError(''); setNotice('');
-    const body = { ...draft, reasoning_effort: draft.reasoning_effort || null, name: draft.name.trim(), model: draft.model.trim(), base_url: draft.base_url.trim(), max_output_tokens:Number(draft.max_output_tokens), timeout_seconds: Number(draft.timeout_seconds), priority: Number(draft.priority), api_key: draft.api_key || undefined };
+    const body = { ...draft, reasoning_effort: draft.reasoning_effort || null, name: draft.name.trim(), model: draft.model.trim(), base_url: draft.base_url.trim(), max_output_tokens:Number(draft.max_output_tokens), context_window:Number(draft.context_window), timeout_seconds: Number(draft.timeout_seconds), priority: Number(draft.priority), api_key: draft.api_key || undefined };
     try {
       const model = await api<AgentModel>(editing ? `/ai-models/${encodeURIComponent(editing.id)}` : '/ai-models', { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       replace(model); setEditing(null); setDraft(freshDraft()); setNotice(t("모델을 저장했습니다. 이미지 지원 확인 결과를 목록에서 확인하세요."));
@@ -122,6 +125,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
       <header className="agent-models-heading"><div><h2 id={heading}>{t("AI 모델 설정")}</h2><p className="agent-models-note">{t("OpenAI 호환 모델을 여러 개 등록하고 용도에 맞게 사용하세요. 개인 모델은 본인만, 워크스페이스 모델은 구성원이 함께 사용합니다.")}</p></div>{close && <button className="button" onClick={close} aria-label={t("AI 모델 설정 닫기")}>{t("닫기")}</button>}</header>
       {error && <p className="agent-models-message" role="alert">{error}</p>}
       {notice && <p className="agent-models-message" role="status">{notice}</p>}
+      <AgentPolicy onChanged={onChanged}/>
       <div className="agent-models-layout">
         <section aria-label={t("등록된 AI 모델")} aria-busy={loading}>
           <div className="agent-models-card-head"><h3>{t("등록된 모델")}</h3><button className="text-button" disabled={loading || !!busy} onClick={() => setReload(value => value + 1)}>{t("새로고침")}</button></div>
@@ -157,7 +161,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
             <section className="agent-models-form-section" aria-label={t("Response settings")}><h4>{t("Response settings")}</h4><label className="field"><span>{t("출력 토큰 제한 매개변수")}</span><select value={draft.token_parameter} onChange={event => update('token_parameter', event.target.value as TokenParameter)}><option value="max_tokens">{t("max_tokens (기본 호환)")}</option><option value="max_completion_tokens">max_completion_tokens</option></select><small>{t("제공업체의 API가 요구하는 매개변수를 선택하세요.")}</small></label>
             <div className="agent-models-form-row"><label className="field"><span>{t('Reasoning effort')}</span><select aria-label={t('Reasoning effort')} value={draft.reasoning_effort} onChange={event=>update('reasoning_effort',event.target.value as ReasoningEffort | '')}><option value="">{t('Provider default (omit parameter)')}</option>{(['none','minimal','low','medium','high','xhigh'] as const).map(effort=><option key={effort} value={effort}>{effort}</option>)}</select><small>{t('Model-dependent. Higher effort may use more time and tokens.')}</small></label>
             <label className="field"><span>{t('Maximum output tokens')}</span><input type="number" min={256} max={65536} step={1} required value={draft.max_output_tokens} onChange={event=>update('max_output_tokens',event.target.value)}/><small>{t('Default: 8192, including reasoning and tool arguments. Check provider limits.')}</small></label>
-            </div><div className="agent-models-form-row"><label className="field"><span>{t("Response inactivity timeout (seconds)")}</span><input type="number" min={1} max={3600} step={1} required value={draft.timeout_seconds} onChange={event => update('timeout_seconds', event.target.value)} /><small>{t("Stops after 60 seconds without progress by default; resets while receiving a response.")}</small></label><label className="field"><span>{t("선택 우선순위")}</span><input type="number" min={-1000} max={1000} step={1} required value={draft.priority} onChange={event => update('priority', event.target.value)} /><small>{t("높을수록 먼저 선택")}</small></label></div>
+            <label className="field"><span>{t('Maximum context tokens')}</span><input type="number" min={8192} max={2097152} step={1} required value={draft.context_window} onChange={event=>update('context_window',event.target.value)}/><small>{t('Automatically summarize at 80%, including tools and reserved output. Token counts may be estimated for compatible APIs.')}</small></label></div><div className="agent-models-form-row"><label className="field"><span>{t("Response inactivity timeout (seconds)")}</span><input type="number" min={1} max={3600} step={1} required value={draft.timeout_seconds} onChange={event => update('timeout_seconds', event.target.value)} /><small>{t("Stops after 60 seconds without progress by default; resets while receiving a response.")}</small></label><label className="field"><span>{t("선택 우선순위")}</span><input type="number" min={-1000} max={1000} step={1} required value={draft.priority} onChange={event => update('priority', event.target.value)} /><small>{t("높을수록 먼저 선택")}</small></label></div>
             <details className="agent-models-note"><summary>{t('Model compatibility details')}</summary><p>{t('Default omits reasoning_effort; none disables reasoning. Discovery does not verify effort levels. Discovery and validation use request timeouts.')}</p></details></section><fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="agent-models-note">{t("용도 태그")}</legend>{(Object.keys(tagNames) as Tag[]).map(tag => <label className="agent-models-check" key={tag}><input type="checkbox" checked={draft.tags.includes(tag)} onChange={event => update('tags', event.target.checked ? [...draft.tags, tag] : draft.tags.filter(value => value !== tag))} />{tagNames[tag]}</label>)}</fieldset>
             <label className="agent-models-check"><input type="checkbox" checked={draft.text_only} onChange={event => update('text_only', event.target.checked)} /><span>{t("텍스트 전용으로 사용")}<br /><small>{t("Exclude this model from image requests.")}</small></span></label>
             <p className="agent-models-note">{t("Image support is checked on save. Only verified models receive attachments.")}</p>

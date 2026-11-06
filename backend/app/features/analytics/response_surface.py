@@ -4,6 +4,7 @@ from fastapi import HTTPException
 
 
 def evaluate(state, spec, values, predict):
+    from .input_support import fields, diagnose, NOTE
     features = state['features']
     if spec.x == spec.y or spec.x not in features or spec.y not in features:
         raise HTTPException(422, 'Choose two distinct recorded predictors.')
@@ -26,11 +27,15 @@ def evaluate(state, spec, values, predict):
             output = predict(inputs)
             value = output['probabilities'][spec.class_label] if classes else output['prediction']
             outside = any(not state['minimum'][i] <= v <= state['maximum'][i] for i, v in enumerate(inputs))
-            cells.append({'x': x, 'y': y, 'value': value, 'extrapolated': outside})
+            cells.append({'x': x, 'y': y, 'value': value, 'extrapolated': outside,
+                          **fields(output.get('joint_support') or diagnose(state.get('input_support'),inputs))})
     return {'x_label': spec.x, 'y_label': spec.y,
             'value_label': f'P({spec.class_label})' if classes else state['target'],
             'class_label': spec.class_label, 'display': spec.display,
             'rotation': spec.rotation, 'elevation': spec.elevation,
             'xs': xs, 'ys': ys, 'cells': cells,
+            'joint_support_note': NOTE,
+            'joint_support_counts': {status: sum(c['support_status']==status for c in cells)
+                                     for status in ('outside','within_summary','unknown')},
             'minimum': 0.0 if classes else min(c['value'] for c in cells),
             'maximum': 1.0 if classes else max(c['value'] for c in cells)}

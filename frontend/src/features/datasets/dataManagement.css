@@ -6,3 +6,11 @@
 @media(max-width:800px){.management-grid{grid-template-columns:minmax(0,1fr)}.management-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.management-filters>.field:first-child{grid-column:1/-1}.management-assets{max-height:none}.management-toolbar{align-items:flex-start}.management-toolbar>span{display:none}.management-grid[data-detail-open=false]>.management-detail{display:none}.management-grid[data-detail-open=true]>.management-catalog{display:none}.management-back{display:flex;margin-bottom:16px}.management-drawer-body{padding:12px}.management-drawer>header{padding:16px}.management-drawer .modeler-grid{grid-template-columns:1fr}}
 
 .workspace-body:has(.data-management) .page-heading .button{background:var(--button-surface);color:var(--text);border-color:var(--border)}
+
+/* Keep origin visible beside the name, independent of selection. */
+.management-asset .management-asset-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;width:100%;min-width:0;color:var(--text)}
+.management-asset-heading strong{min-width:0;flex:1 1 120px}
+.management-asset .management-origin-tag{display:inline-flex;flex:0 0 auto;border:1px solid var(--border);border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600;line-height:1.5;color:var(--text);background:var(--surface-muted);white-space:nowrap}
+.management-asset .management-origin-tag[data-origin=derived]{color:var(--accent);border-color:var(--accent);background:var(--accent-subtle)}
+
+.management-quality,.management-schema-change{margin-block:12px;padding:10px 12px;border:1px solid var(--divider);border-radius:8px;overflow-wrap:anywhere}.management-quality summary,.management-schema-change summary{cursor:pointer;font-weight:600}.management-quality p,.management-schema-change p{font-size:12px;line-height:1.6}.management-quality details{margin-block:8px}.management-schema-change>summary{color:var(--warning,var(--text))}

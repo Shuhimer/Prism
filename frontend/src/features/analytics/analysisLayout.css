@@ -16,3 +16,18 @@
 .column-analysis-results { display:grid; gap:16px; }
 .column-analysis-result>.small-note,.column-analysis-result>details { margin:16px 20px; }
 .column-analysis-result>details>summary { cursor:pointer; }
+
+/* Batch diagnostics use one comparison, then one selected column's details. */
+.column-analysis-results { margin:16px 20px; gap:12px; }
+.column-analysis-results>.section-heading { padding:0; min-height:32px; }
+.column-analysis-results>.section-heading h3 { margin:0; font-size:14px; }
+.column-analysis-selected { min-width:0; }
+.column-analysis-selected>summary,.column-analysis-selected details>summary { cursor:pointer; }
+.column-analysis-selected>.field { margin:12px 0; max-width:420px; }
+.column-result-toolbar { display:flex;align-items:end;gap:12px;flex-wrap:wrap; }
+.column-result-toolbar>.field { flex:1;min-width:180px;max-width:420px; }
+.column-result-table { margin:12px 0; }
+.column-result-table>.button-row { margin:8px 0; }
+.column-result-notes { margin-top:12px; }
+.column-analysis-results { grid-template-columns:minmax(0,1fr);min-width:0; }
+.column-analysis-results>* { min-width:0;max-width:100%; }

@@ -14,7 +14,9 @@ with sync_playwright() as p:
     context=browser.new_context(locale='ko-KR',viewport={'width':1600,'height':1100},accept_downloads=True)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+os.environ['PRISM_TEST_TOKEN']}))
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-    page.goto(BASE,wait_until='networkidle')
+    page.goto(BASE+'/?view=work',wait_until='networkidle')
+    if not page.locator('.dataset-item').count():
+        page.get_by_role('button',name='데이터셋·대시보드 목록 표시',exact=True).click()
     page.locator('.dataset-item').filter(has_text='scatter.csv').click()
     page.locator('.method-picker:visible summary').click()
     page.locator('.picker-grid:visible button').filter(has=page.get_by_text('산점도',exact=True)).click()
@@ -43,7 +45,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(ARTIFACTS/'prism-webgl-scatter.png'),full_page=True)
     for label,suffix in [('PNG 이미지','png'),('SVG 벡터 이미지','svg')]:
         page.get_by_role('button',name='차트 이미지 내보내기',exact=True).click()
-        with page.expect_download() as download: page.get_by_role('button',name=label,exact=True).click()
+        with page.expect_download() as download: page.get_by_role('menuitem',name=label,exact=True).click()
         destination=ARTIFACTS/f'prism-webgl-export.{suffix}';download.value.save_as(destination)
         if suffix=='svg':
             text=destination.read_text();assert text.count('<path')+text.count('<circle')>1000

@@ -17,7 +17,9 @@ from app.cluster.context import scope,Attempt
 @pytest.fixture
 def database(monkeypatch):
     if os.environ.get('PRISM_RUN_CLUSTER_TESTS')!='1': pytest.skip('Requires local PostgreSQL infrastructure')
-    config=json.loads((Path(__file__).resolve().parents[3]/'.cluster-local/env.json').read_text())
+    config=({'DATA_VIZ_MODE':'cluster','PRISM_DATABASE_URL':os.environ['PRISM_TEST_DATABASE_URL']}
+            if os.environ.get('PRISM_TEST_DATABASE_URL') else
+            json.loads((Path(__file__).resolve().parents[3]/'.cluster-local/env.json').read_text()))
     base=config['PRISM_DATABASE_URL'];schema='cache_test_'+uuid4().hex
     with psycopg.connect(base,autocommit=True) as conn: conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     if db.pool.cache_info().currsize:
@@ -166,3 +168,164 @@ def test_subscriber_waiting_for_finish_reuses_newly_committed_result(database):
             pending=pool.submit(subscribe)
             with pytest.raises(TimeoutError): pending.result(timeout=.1)
         assert pending.result(timeout=5)['id']==job['id']
+
+
+def test_cached_read_does_not_wait_for_global_admission(database):
+    seed_dataset()
+    with scope('alice','team'):
+        job=repository.submit('chart',payload())
+        finish(job)
+    def read():
+        with scope('alice','team'):return repository.submit('chart',payload('different title'))
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        with db.connection() as blocker:
+            blocker.execute('SELECT pg_advisory_xact_lock(74213178)')
+            result=workers.submit(read).result(timeout=3)
+            assert result['id']==job['id']
+
+
+def test_cache_miss_releases_job_lock_before_admission(database,monkeypatch):
+    seed_dataset()
+    with scope('alice','team'):
+        job=repository.submit('chart',payload());finish(job)
+    with db.connection() as conn:conn.execute("UPDATE prism_query_cache SET expires_at=now()-interval '1 second'")
+    import threading
+    read_reached=threading.Event()
+    original=cache.reuse
+    def observed(conn,key):
+        value=original(conn,key)
+        if value is None:read_reached.set()
+        return value
+    monkeypatch.setattr(cache,'reuse',observed)
+    def read():
+        with scope('alice','team'):return repository.submit('chart',payload())
+    # While another transaction owns global admission, a miss must roll back
+    # its speculative row lock, so cancellation/retention can still lock it.
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        with db.connection() as blocker:
+            blocker.execute('SELECT pg_advisory_xact_lock(74213178)')
+            pending=workers.submit(read)
+            assert read_reached.wait(3)
+            blocker.execute("SET LOCAL lock_timeout='1s'")
+            blocker.execute('SELECT id FROM prism_jobs WHERE id=%s FOR UPDATE',(job['id'],))
+        assert pending.result(timeout=5)['id']!=job['id']
+
+
+def test_global_admission_remains_atomic_across_workspaces(database,monkeypatch):
+    monkeypatch.setenv('PRISM_GLOBAL_MAX_JOBS','2')
+    def submit(index):
+        with scope('alice',f'tenant-{index}'):
+            try:return repository.submit('demo',{})['status']
+            except HTTPException as error:return error.status_code
+    with ThreadPoolExecutor(max_workers=8) as workers:results=list(workers.map(submit,range(8)))
+    assert results.count('queued')==2 and results.count(429)==6
+
+
+def test_weighted_claim_preserves_budget_and_does_not_charge_attempt(database,monkeypatch):
+    monkeypatch.setenv('PRISM_WORKSPACE_RUNNING_BATCH','8')
+    monkeypatch.setenv('PRISM_WORKSPACE_BATCH_UNITS','4')
+    with db.connection() as conn:
+        heavy=seed_job(conn,'team','join')
+        next_job=seed_job(conn,'team','analysis')
+        interactive=seed_job(conn,'team','chart')
+        assert scheduling.claim(conn,heavy,90)
+        assert scheduling.claim(conn,next_job,90) is None
+        assert conn.execute('SELECT attempt FROM prism_jobs WHERE id=%s',(next_job,)).fetchone()['attempt']==0
+        assert scheduling.claim(conn,interactive,90)
+        conn.execute("UPDATE prism_jobs SET status='failed',lease_until=NULL WHERE id=%s",(heavy,))
+        conn.execute('UPDATE prism_jobs SET available_at=now() WHERE id=%s',(next_job,))
+        assert scheduling.claim(conn,next_job,90)
+
+
+def test_dispatch_skips_saturated_actor_without_blocking_other_actor(database,monkeypatch):
+    monkeypatch.setenv('PRISM_WORKSPACE_RUNNING_BATCH','4')
+    monkeypatch.setenv('PRISM_ACTOR_RUNNING_PER_LANE','1')
+    with db.connection() as conn:
+        first=seed_job(conn,'team','analysis');second=seed_job(conn,'team','analysis');other=seed_job(conn,'team','analysis')
+        conn.execute("UPDATE prism_jobs SET actor='bob' WHERE id=%s",(other,))
+        assert scheduling.claim(conn,first,90)
+        rows=scheduling.dispatch_rows(conn)
+        assert [row['job_id'] for row in rows]==[other]
+        assert scheduling.claim(conn,second,90) is None
+        assert scheduling.claim(conn,other,90)
+
+
+def test_actor_admission_rejection_does_not_create_job_or_outbox(database,monkeypatch):
+    monkeypatch.setenv('PRISM_ACTOR_MAX_JOBS','1')
+    with scope('alice','team'):
+        first=repository.submit('demo',{},key='first')
+        assert repository.submit('demo',{},key='first')['id']==first['id']
+        with pytest.raises(HTTPException) as caught:repository.submit('demo',{},key='second')
+        assert caught.value.status_code==429
+    with scope('bob','team'):assert repository.submit('demo',{})['id']!=first['id']
+    with db.connection() as conn:
+        assert conn.execute('SELECT count(*) AS n FROM prism_jobs').fetchone()['n']==2
+        assert conn.execute('SELECT count(*) AS n FROM prism_outbox').fetchone()['n']==2
+
+
+def test_capacity_metrics_count_live_dispatch_reservations_without_identity_leaks(database,monkeypatch):
+    from app import accounts
+    from app.cluster.metrics import capacity_status
+    monkeypatch.setattr(accounts,'require_admin',lambda:None)
+    with db.connection() as conn:
+        running=seed_job(conn,'visible-team','analysis')
+        reserved=seed_job(conn,'visible-team','prepare')
+        expired=seed_job(conn,'visible-team','join')
+        private=seed_job(conn,'private-team','join')
+        conn.execute("UPDATE prism_jobs SET status='running',actor='private-actor',lease_until=now()+interval '60 seconds' WHERE id IN (%s,%s)",(running,private))
+        for job,ttl in [(reserved,60),(expired,-1)]:
+            conn.execute("INSERT INTO prism_dispatch_reservations VALUES (%s,'visible-team','batch',now()+(%s*interval '1 second'))",(job,ttl))
+    with scope('admin','visible-team'):
+        value=capacity_status()
+    assert value['reserved_units']=={'interactive':0,'batch':6}
+    assert value['blocked_jobs']==0
+    assert 'private-team' not in json.dumps(value) and 'private-actor' not in json.dumps(value)
+    assert all(identifier not in json.dumps(value) for identifier in (running,reserved,expired,private))
+
+
+def test_lowered_budget_parks_existing_heavy_job_but_does_not_block_cheaper_kind(database,monkeypatch):
+    from app import accounts
+    from app.cluster.metrics import capacity_status
+    monkeypatch.setattr(accounts,'require_admin',lambda:None)
+    monkeypatch.setenv('PRISM_WORKSPACE_RUNNING_BATCH','4')
+    monkeypatch.setenv('PRISM_WORKSPACE_BATCH_UNITS','1')
+    with db.connection() as conn:
+        heavy=seed_job(conn,'team','join')
+        cheap=seed_job(conn,'team','agent_prompts')
+        dispatched=scheduling.dispatch_rows(conn)
+        assert [row['job_id'] for row in dispatched]==[cheap]
+        blocked=conn.execute('SELECT status,attempt,error FROM prism_jobs WHERE id=%s',(heavy,)).fetchone()
+        assert blocked['status']=='queued' and blocked['attempt']==0
+        assert 'credits' in blocked['error'] and 'cancel' in blocked['error']
+    with scope('admin','team'):
+        assert capacity_status()['blocked_jobs']==1
+    with db.connection() as conn:
+        conn.execute("UPDATE prism_jobs SET status='succeeded' WHERE id=%s",(cheap,))
+        scheduling.release(conn,cheap)
+    monkeypatch.setenv('PRISM_WORKSPACE_BATCH_UNITS','4')
+    with db.connection() as conn:
+        dispatched=scheduling.dispatch_rows(conn)
+        assert [row['job_id'] for row in dispatched]==[heavy]
+        claimed=scheduling.claim(conn,heavy,90)
+        assert claimed['attempt']==1 and claimed['error'] is None
+    with scope('admin','team'):
+        assert capacity_status()['blocked_jobs']==0
+
+
+def test_concurrent_claims_cannot_exceed_weighted_workspace_budget(database,monkeypatch):
+    monkeypatch.setenv('PRISM_WORKSPACE_RUNNING_BATCH','8')
+    monkeypatch.setenv('PRISM_WORKSPACE_BATCH_UNITS','8')
+    monkeypatch.setenv('PRISM_ACTOR_RUNNING_PER_LANE','8')
+    with db.connection() as conn:
+        identifiers=[seed_job(conn,'team','join') for _ in range(8)]
+    def claim(identifier):
+        with db.connection() as conn:
+            return scheduling.claim(conn,identifier,90)
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results=list(executor.map(claim,identifiers))
+    assert sum(result is not None for result in results)==2
+    with db.connection() as conn:
+        rows=conn.execute('SELECT status,attempt FROM prism_jobs WHERE workspace=%s',('team',)).fetchall()
+        assert sum(row['status']=='running' for row in rows)==2
+        assert all(row['attempt']==(1 if row['status']=='running' else 0) for row in rows)
+        assert conn.execute('SELECT count(*) AS n FROM prism_outbox').fetchone()['n']==8

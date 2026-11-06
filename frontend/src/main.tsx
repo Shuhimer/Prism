@@ -94,7 +94,7 @@ function App() {
   const [selectedId, setSelectedId] = useState('');
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [config, setConfig] = useState<ChartConfig>(initialChart);
-  const { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard } = useBoards();
+  const { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard } = useBoards();
   const [deleteBoardTarget,setDeleteBoardTarget]=useState<Board|null>(null);
   const [boardId, setBoardId] = useState(() => new URLSearchParams(window.location.search).get('shared') || new URLSearchParams(window.location.search).get('board') || boards[0].id);
   const [editing, setEditing] = useState<string | null>(null);
@@ -217,19 +217,20 @@ function App() {
     const writesBoard=proposal.type!=='dashboard' && !(proposal.type==='update_chart'&&!proposal.board_id) && !(proposal.type==='chart'&&(target==='builder'||(target==='current'&&page!=='dashboard')));
     if(writesBoard&&board.role==='viewer')throw new Error(t('조회 권한에서는 제안을 적용할 수 없습니다.'));
     assertProposalCurrent(proposal,{board,page,datasetId:selectedId,config});
+    let widgetIndex=0;const newWidgetId=()=>proposal.application_id?`agent-${proposal.application_id}-${widgetIndex++}`:uuid();
     if (proposal.type === 'update_chart' && !proposal.board_id) {
       setConfig({...proposal.charts[0]});setNotice(t("빌더 차트를 수정했습니다."));return;
     }
     if (proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
       if(proposal.type === 'set_filters') {setAgentFilter({datasetId:proposal.dataset_id,filters:proposal.filters || [],nonce:Date.now(),widgetId:proposal.widget_id,boardId:board.id});go('dashboard');setNotice(t("연동 필터를 적용했습니다."));return;}
-      if(proposal.type === 'update_chart') {const current = board.widgets.find(w => w.id === proposal.widget_id);if(!current || current.datasetId !== proposal.dataset_id) throw new Error(t("수정할 차트를 찾을 수 없습니다.")); updateBoard({...board,widgets:board.widgets.map(w => w.id === current.id ? {...w,config:{...proposal.charts[0]}} : w)});setNotice(t("차트 설정을 수정했습니다."));return;}
-      updateBoard({...board,name:proposal.title,widgets:[...patchBoardWidgets(board,proposal.widget_updates || []),...proposalWidgets(proposal,uuid,true).map((w,i) => ({...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.map(x => (x.layout?.y || 0)+(x.layout?.h || 410)))+40+Math.floor(i/2)*440}}))]});setNotice(t("기존 위젯를 보존하고 대시보드에 제안을 추가했습니다."));return;
+      if(proposal.type === 'update_chart') {const current = board.widgets.find(w => w.id === proposal.widget_id);if(!current || current.datasetId !== proposal.dataset_id) throw new Error(t("수정할 차트를 찾을 수 없습니다.")); await persistAgentBoard({...board,widgets:board.widgets.map(w => w.id === current.id ? {...w,config:{...proposal.charts[0]}} : w)},signal);setNotice(t("차트 설정을 수정했습니다."));return;}
+      await persistAgentBoard({...board,name:proposal.title,widgets:[...patchBoardWidgets(board,proposal.widget_updates || []),...proposalWidgets(proposal,newWidgetId,true).map((w,i) => ({...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.map(x => (x.layout?.y || 0)+(x.layout?.h || 410)))+40+Math.floor(i/2)*440}}))]},signal);setNotice(t("기존 위젯를 보존하고 대시보드에 제안을 추가했습니다."));return;
     }
     if (target === 'builder' || (target==='current' && proposal.type==='chart' && page!=='dashboard')) { const value = await api<Dataset>(`/datasets/${proposal.dataset_id}`,{signal}); signal?.throwIfAborted(); const latest=latestAgentWorkspace.current;
       if(latest.page!==page||latest.selectedId!==selectedId||latest.board.id!==board.id||JSON.stringify(latest.config)!==JSON.stringify(config)||latest.mode==='loading')throw new Error(t('The screen changed or automatic application is unavailable. Review and apply the proposal manually.'));
       proposedConfig.current = {datasetId:value.id,config:proposal.charts[0]}; setSelectedId(value.id); setDataset(value); setEditing(null); go('builder'); setConfig(proposal.charts[0]); if(target!=='current')setAgentOpen(false); return; }
-    if (proposal.type === 'dashboard') { const next: Board = {id:uuid(),name:proposal.title,widgets:proposalWidgets(proposal,uuid,true)}; setBoards(previous => [...previous,next]);setBoardId(next.id);go('dashboard'); }
-    else {const additions=proposalWidgets(proposal,uuid,target==='current').map(w=>target==='current'?{...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.filter(w=>w.placed!==false).map(w=>(w.layout?.y||0)+(w.layout?.h||410)))+40}}:w);updateBoard({...board,widgets:[...board.widgets,...additions]});if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
+    if (proposal.type === 'dashboard') { const next: Board = {id:proposal.application_id?`agent-${proposal.application_id}`:uuid(),name:proposal.title,widgets:proposalWidgets(proposal,newWidgetId,true)}; const saved=await persistAgentBoard(next,signal,true);setBoardId(saved.id);go('dashboard'); }
+    else {const additions=proposalWidgets(proposal,newWidgetId,target==='current').map(w=>target==='current'?{...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.filter(w=>w.placed!==false).map(w=>(w.layout?.y||0)+(w.layout?.h||410)))+40}}:w);await persistAgentBoard({...board,widgets:[...board.widgets,...additions.filter(item=>!board.widgets.some(existing=>existing.id===item.id))]},signal);if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
     setNotice(t("AI 제안을 적용했습니다."));
   }
   async function exportBoardPNG() {

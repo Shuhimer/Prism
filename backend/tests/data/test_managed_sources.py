@@ -255,3 +255,59 @@ def test_cascade_trashes_derived_tree_without_independent_version_markers(source
     assert len(query(identifier))==2
     with pytest.raises(HTTPException) as error:query(child['id'])
     assert error.value.status_code==410
+
+
+def test_schema_diff_is_recorded_with_version_preservation_and_recovery(source):
+    identifier=create()['id']
+    assert refresh(identifier)['status']=='succeeded'
+    first=m.detail(identifier)['current_version_id']
+    with sqlite3.connect(source) as conn: conn.execute('ALTER TABLE facts ADD COLUMN extra INTEGER')
+    assert refresh(identifier)['status']=='failed'
+    state=m.detail(identifier)
+    change=state['schema_change']
+    assert change['base_version_id']==first and state['current_version_id']==first
+    assert change['diff']['added']==[{'name':'extra','dtype':'Int32'}]
+    assert change['diff']['removed']==[] and change['diff']['type_changed']==[]
+    assert state['history'][0]['schema_change']==change
+    assert m.summary(state)['schema_change']==change
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as client:
+        response=client.get(f'/api/managed-sources/{identifier}/schema-change')
+        assert response.status_code==200
+        diagnostic=response.json()
+    assert diagnostic['policy']=='strict' and diagnostic['current_version_id']==first
+    assert diagnostic['impact']['permission_filtered'] is True
+    with sqlite3.connect(source) as conn: conn.execute('ALTER TABLE facts DROP COLUMN extra')
+    assert refresh(identifier)['status']=='succeeded'
+    assert m.detail(identifier)['schema_change'] is None
+    assert m.detail(identifier)['history'][1]['schema_change']==change
+
+
+def test_schema_impact_tracks_pinned_derivation_without_rebuilding_it(source):
+    from app import preparation
+    identifier=create()['id'];assert refresh(identifier)['status']=='succeeded'
+    first=m.detail(identifier)['current_version_id']
+    spec=preparation.Recipe(name='derived',expected_version=first,
+                           steps=[{'kind':'calculate','output':'double_value','expression':'col("value") * 2'}])
+    derived=preparation.run(identifier,spec.model_dump())
+    before=query(derived['id'])
+    from app import assets
+    assets.save_local('impact-board','Impact board',[{'id':'impact-widget','datasetId':derived['id'],'config':{}}],None)
+    with sqlite3.connect(source) as conn: conn.execute('ALTER TABLE facts ADD COLUMN extra INTEGER')
+    assert refresh(identifier)['status']=='failed'
+    diagnostic=m.schema_change(identifier)
+    assert diagnostic['impact']['datasets']==[{'id':derived['id'],'name':'derived','direct':True,
+                                              'behavior':'pinned_version_preserved'}]
+    assert diagnostic['impact']['dashboards']==[{'id':'impact-board','name':'Impact board','widget_ids':['impact-widget'],
+                                                'widget_count':1,'behavior':'previous_published_version_preserved'}]
+    assert query(derived['id'])==before
+    with scope('owner','other'):
+        with pytest.raises(HTTPException):m.schema_change(identifier)
+
+
+def test_schema_diff_type_order_and_removal_are_distinct():
+    from app.features.datasets.source_changes import schema_diff
+    diff=schema_diff([('a','Int32'),('b','String'),('c','Int64')],[('c','Int64'),('a','Int64'),('d','String')])
+    assert diff=={'added':[{'name':'d','dtype':'String'}], 'removed':[{'name':'b','dtype':'String'}],
+                  'type_changed':[{'name':'a','before':'Int32','after':'Int64'}], 'order_changed':True}

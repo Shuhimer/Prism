@@ -95,3 +95,30 @@
 .preparation-node-dialog .prepare-formula{background:var(--surface);border:1px solid var(--divider);border-radius:10px}
 @media(max-width:700px){.preparation-workbench{grid-template-columns:1fr}.preparation-palette{display:flex;max-height:250px}.preparation-palette-heading{padding:12px}.preparation-palette-heading>span{display:none}.preparation-node-search{margin-top:8px}.preparation-palette-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.preparation-node-group h3{margin-top:10px}.preparation-palette-item .prepare-drag-grip{display:none}}
 .preparation-editor-heading>.prepare-node-icon{color:var(--node-color,var(--accent))}
+
+/* Hollow ports are available; filled ports have an actual graph connection. */
+.dag-card .react-flow__handle{background:var(--surface);border:2px solid var(--node-color,var(--accent))}
+.dag-card .react-flow__handle.is-connected{background:var(--node-color,var(--accent));box-shadow:0 0 0 2px var(--surface)}
+.dag-card .react-flow__handle.connectingfrom,.dag-card .react-flow__handle.clickconnecting,.dag-card .react-flow__handle.valid{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
+
+/* Respond to the available workbench width, including an open asset/agent panel. */
+.dag-panel{container-type:inline-size}
+@container(max-width:700px){
+ .preparation-workbench{grid-template-columns:minmax(0,1fr)}
+ .preparation-palette{max-height:240px;border-right:0;border-bottom:1px solid var(--divider)}
+ .preparation-palette-heading{padding:12px}
+ .preparation-palette-heading>span{display:none}
+ .preparation-node-search{margin-top:8px}
+ .preparation-palette-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+ .preparation-node-group h3{margin-top:10px}
+ .preparation-palette-item .prepare-drag-grip{display:none}
+ .dag-canvas.compact{height:420px}
+}
+
+/* Keep the node library available without taking the canvas off-screen. */
+.preparation-palette-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:0;padding:0;min-height:32px;background:transparent;text-align:left;color:var(--text)}
+.preparation-palette-toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+.preparation-palette [hidden]{display:none!important}
+.preparation-workbench[data-palette-open=false] .preparation-palette-heading>span{display:none}
+.preparation-workbench[data-palette-open=false] .preparation-palette-heading{padding-block:8px;border-bottom:0}
+@container(min-width:701px){.preparation-workbench[data-palette-open=false]{grid-template-columns:150px minmax(0,1fr)}}

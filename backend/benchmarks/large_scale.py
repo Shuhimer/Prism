@@ -8,6 +8,7 @@ import resource
 import shutil
 import tempfile
 import time
+import threading
 from pathlib import Path
 
 import duckdb
@@ -31,8 +32,21 @@ def main():
     args.directory.mkdir(parents=True,exist_ok=True)
     root=Path(tempfile.mkdtemp(prefix='prism-benchmark-',dir=args.directory))
     timings={};report={'passed':False,'execution_engine':args.engine,'rows':args.rows,'duckdb_version':duckdb.__version__,'query_memory':os.environ.get('DATA_VIZ_QUERY_MEMORY','256MB'),'query_threads':int(os.environ.get('DATA_VIZ_QUERY_THREADS','2')),'timings_seconds':timings}
+    report['phase_rss_mib']={}
     def measure(name, fn):
-        print(f'{name}: starting',flush=True);started=time.monotonic();value=fn();timings[name]=round(time.monotonic()-started,3);print(f'{name}: {timings[name]}s',flush=True);return value
+        def rss():
+            return int(Path('/proc/self/statm').read_text().split()[1])*os.sysconf('SC_PAGE_SIZE')/1024**2
+        baseline=rss();peak=[baseline];stop=threading.Event()
+        def sample():
+            while not stop.wait(.02): peak[0]=max(peak[0],rss())
+        monitor=threading.Thread(target=sample,daemon=True);monitor.start()
+        print(f'{name}: starting',flush=True);started=time.monotonic()
+        try: return fn()
+        finally:
+            stop.set();monitor.join();end=rss();peak[0]=max(peak[0],end)
+            timings[name]=round(time.monotonic()-started,3)
+            report['phase_rss_mib'][name]={'baseline':round(baseline,2),'sampled_peak':round(peak[0],2),'end':round(end,2),'cumulative_high_water':round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,2)}
+            print(f'{name}: {timings[name]}s, sampled peak RSS {peak[0]:.2f}MiB',flush=True)
     try:
         with storage.use_catalog(root/'catalog.sqlite3'):
             path=root/'facts.parquet'

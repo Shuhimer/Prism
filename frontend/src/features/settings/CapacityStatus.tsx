@@ -1,0 +1,11 @@
+import {Fragment,useEffect,useState} from 'react';
+import {api,number} from '../../api';
+import {t} from '../../i18n';
+import {IconAction} from '../inputs/IconAction';
+type Capacity={scope:'local_process'|'workspace';reserved_units:Record<string,number>;blocked_jobs?:number;limits:Record<string,number>};
+export function CapacityStatus(){
+  const [value,setValue]=useState<Capacity>(),[error,setError]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(true);
+  useEffect(()=>{const c=new AbortController();setBusy(true);setError('');api<Capacity>('/operations/capacity',{signal:c.signal}).then(setValue).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setBusy(false);});return()=>c.abort();},[revision]);
+  const labels:Record<string,string>={preview:t('Preview'),batch:t('Batch'),interactive:t('Interactive'),preview_units:t('Preview credits'),batch_units:t('Batch credits'),interactive_units:t('Interactive credits'),owner_jobs_per_lane:t('Pending jobs per user and lane'),actor_running_per_lane:t('Running jobs per user and lane'),actor_pending_jobs:t('Pending jobs per user')};
+  return <details className="settings-note"><summary>{t('Execution capacity')}</summary><div className="section-heading"><p>{t('Operation credits control concurrency. They are not a memory limit.')}</p><IconAction icon="refresh" label={t('Refresh capacity')} disabled={busy} onClick={()=>setRevision(v=>v+1)}/></div>{error&&<p role="alert">{error}</p>}{value&&<>{!!value.blocked_jobs&&<p role="alert">{t('Queued jobs exceed the configured operation credits. Increase the deployment budget or cancel the affected jobs.')} ({number(value.blocked_jobs)})</p>}<p className="small-note">{value.scope==='local_process'?t('Local process: reservations include waiting and running jobs.'):t('Current workspace: running jobs and pending dispatch reservations.')}</p><dl className="settings-identity">{Object.entries(value.reserved_units).map(([key,count])=><Fragment key={key}><dt>{labels[key]||key}</dt><dd>{number(count)}</dd></Fragment>)}</dl><p className="small-note">{t('Deployment limits')}</p><dl className="settings-identity">{Object.entries(value.limits).map(([key,count])=><Fragment key={key}><dt>{labels[key]||key}</dt><dd>{number(count)}</dd></Fragment>)}</dl></>}</details>;
+}

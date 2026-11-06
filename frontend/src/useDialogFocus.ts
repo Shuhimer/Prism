@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { lockModalScroll } from './features/inputs/modalScroll';
 
 /** Shared keyboard behavior for dashboard editors; restore the exact invoking control. */
 export function useDialogFocus(close: () => void, trap = true) {
@@ -9,6 +10,7 @@ export function useDialogFocus(close: () => void, trap = true) {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const element = dialog.current;
     if (!element) return;
+    const unlock = trap && element.getAttribute('aria-modal') === 'true' ? lockModalScroll() : undefined;
     const controls = () => [...element.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a[href], [tabindex]' )].filter(item => !item.matches(':disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
     (controls()[0] || element).focus();
     function keydown(event: KeyboardEvent) {
@@ -21,7 +23,7 @@ export function useDialogFocus(close: () => void, trap = true) {
       else if (!event.shiftKey && (element?.ownerDocument.activeElement === last || !element?.contains(element.ownerDocument.activeElement))) { event.preventDefault(); first.focus(); }
     }
     element.addEventListener('keydown', keydown);
-    return () => { element.removeEventListener('keydown', keydown); if (previous?.isConnected) previous.focus(); };
+    return () => { element.removeEventListener('keydown', keydown); unlock?.(); if (previous?.isConnected) previous.focus({preventScroll:true}); };
   }, []);
   return dialog;
 }

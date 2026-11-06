@@ -152,7 +152,9 @@ def ingest(name, path, remove=False):
                 row_group=max(2048,min(122880,262144//len(columns)))
                 connection.execute(f"COPY (SELECT * FROM {relation}) TO {engine.literal(staging)} (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE {row_group}, ROW_GROUP_SIZE_BYTES '8MB')")
         from .features.datasets.inference import normalize_file
-        normalize_file(staging)
+        # Typed Parquet (including database extraction) preserves source semantics.
+        if path.suffix.lower() != '.parquet':
+            normalize_file(staging)
         staging.replace(destination)
         return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier)
     except BaseException as exc:

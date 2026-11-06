@@ -11,7 +11,7 @@ async def lifespan(app):
     if enabled(): models.signing_key()
     if enabled(): jobs.recover_interrupted()
     from .. import managed_sources
-    stop=None;thread=None
+    stop=None;thread=None;run_thread=None
     if not enabled():
         import threading
         from .. import workspaces
@@ -23,6 +23,11 @@ async def lifespan(app):
         stop=threading.Event()
         thread=threading.Thread(target=managed_sources.local_scheduler,args=(stop,storage.catalog_path()),daemon=True)
         thread.start()
+        from ..agent_runs import local_scheduler
+        run_thread=threading.Thread(target=local_scheduler,args=(stop,storage.catalog_path()),daemon=True)
+        run_thread.start()
     try: yield
     finally:
-        if stop: stop.set();thread.join(timeout=2)
+        if stop:
+            stop.set();thread.join(timeout=2)
+            if run_thread:run_thread.join(timeout=2)

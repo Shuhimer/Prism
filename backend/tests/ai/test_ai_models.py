@@ -337,3 +337,14 @@ def test_queued_chat_and_prompts_pin_selected_model(monkeypatch):
     prompts = agent.post_prompts(agent.PromptRequest(context=context))
     assert chat['spec']['model_id'] == selected['id']
     assert prompts['spec']['model_id'] == selected['id']
+
+
+def test_context_window_is_saved_and_legacy_defaults_are_public():
+    saved=make(context_window=64000,max_output_tokens=4096)
+    assert saved['context_window']==64000
+    assert ai.resolve_model(saved['id'])['context_window']==64000
+    with storage.connect() as conn:
+        row=conn.execute('SELECT settings FROM prism_ai_models WHERE id=?',(saved['id'],)).fetchone()
+        data=json.loads(row[0]);data.pop('context_window')
+        conn.execute('UPDATE prism_ai_models SET settings=? WHERE id=?',(json.dumps(data),saved['id']))
+    assert ai.resolve_model(saved['id'])['context_window']==1000000

@@ -50,9 +50,9 @@ def fake_provider(tmp_path, monkeypatch):
                 payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 state.requests.append({'path': self.path, 'authorization': self.headers.get('Authorization'), 'payload': payload})
                 status, body = state.replies.popleft() if state.replies else (500, {'error': 'Unexpected provider request'})
-                encoded = json.dumps(body).encode()
+                encoded = body if isinstance(body, bytes) else json.dumps(body).encode()
                 self.send_response(status)
-                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Type', 'text/event-stream' if isinstance(body, bytes) else 'application/json')
                 self.send_header('Content-Length', str(len(encoded)))
                 self.end_headers()
                 self.wfile.write(encoded)
@@ -115,6 +115,13 @@ def test_http_chat_metadata_proposals_and_filtered_analysis(local_client, fake_p
     identifier = source['id']
     filters = [{'column': 'group', 'operator': 'in', 'values': ['a']}]
     chart = {'kind': 'bar', 'x': 'group', 'y': 'x', 'aggregation': 'mean'}
+    # The screen references a real saved board; transport authorization must not
+    # trust a client-supplied board object as proof of access.
+    widgets = [{'id': 'chart-http', 'datasetId': identifier, 'config': chart}]
+    for revision in (None, 1, 2):
+        saved = local_client.put('/api/dashboards/board-http', json={'name': 'HTTP board', 'widgets': widgets, 'revision': revision})
+        assert saved.status_code == 200, saved.text
+    assert saved.json()['revision'] == 3
     common = {'title': 'Requested view', 'reason': 'Requested change', 'dataset_id': identifier}
     provider.replies.extend([
         completion(calls=[('metadata', 'dataset_metadata', {'dataset_id': identifier, 'columns': ['x'], 'filters': filters})]),
@@ -187,3 +194,72 @@ def test_registry_probe_and_text_image_requests_over_real_https(local_client, fa
     public = local_client.get('/api/ai-models')
     assert public.status_code == 200
     assert 'registry-local-key' not in public.text
+
+
+def streamed_call(identifier, name, arguments):
+    argument = json.dumps(arguments)
+    cut = max(1, len(argument) // 2)
+    events = [{'choices': [{'delta': {'reasoning_content': 'PRIVATE_HTTP_FIXTURE_REASONING'}}]}]
+    for fragment in (argument[:cut], argument[cut:]):
+        events.append({'choices': [{'delta': {'tool_calls': [{
+            'index': 0, 'id': identifier, 'type': 'function',
+            'function': {'name': name, 'arguments': fragment},
+        }]}}]})
+    events.append({'choices': [{'delta': {}, 'finish_reason': 'tool_calls'}]})
+    return 200, (''.join('data: ' + json.dumps(event) + '\r\n\r\n' for event in events) + 'data: [DONE]\r\n\r\n').encode()
+
+
+def test_sse_question_answers_analysis_and_application_over_real_http(local_client, fake_provider, monkeypatch):
+    provider = fake_provider()
+    monkeypatch.setenv('PRISM_AI_BASE_URL', provider.url)
+    monkeypatch.setenv('PRISM_AI_API_KEY', 'question-fixture-key')
+    monkeypatch.setenv('PRISM_AI_MODEL', 'sse-contract-model')
+    source = storage.save('Question workflow', pd.DataFrame({'x': range(1, 41), 'group': ['a', 'b'] * 20}))
+    dataset = source['id']
+    summary = 'Goal: create dashboard. Preserve explicit audience and period answers; compute statistics before application.'
+    body = {'message': 'Analyze this data and create a dashboard', 'context': {'page': 'builder', 'dataset_id': dataset}, 'apply_changes': True, 'continue_analysis': True}
+
+    def chat(request):
+        response = local_client.post('/api/agent/chat', json=request)
+        assert response.status_code == 202, response.text
+        return wait_job(local_client, response.json()['id'])['result']['value']
+
+    provider.replies.extend([
+        streamed_call('audience', 'ask_user', {'question': 'Audience?', 'options': ['Management', 'Analysts']}),
+        completion(summary),
+    ])
+    first = chat(body)
+    assert first['question']['options'] == ['Management', 'Analysts']
+    assert not first['analysis_jobs'] and not first['proposals']
+    answers = [{'question_id': first['question']['id'], 'question': 'Audience?', 'answer': 'Management'}]
+    provider.replies.extend([
+        streamed_call('period', 'ask_user', {'question': 'Period?', 'options': ['This year']}),
+        completion(summary),
+    ])
+    second = chat({**body, 'task_summary': first['task_summary'], 'user_answers': answers})
+    answers.append({'question_id': second['question']['id'], 'question': 'Period?', 'answer': 'January through September 2026'})
+    provider.replies.extend([
+        streamed_call('metadata', 'dataset_metadata', {'dataset_id': dataset, 'columns': ['x']}),
+        streamed_call('analysis', 'run_analysis', {'dataset_id': dataset, 'config': {'method': 'descriptive', 'features': ['x']}}),
+    ])
+    third = chat({**body, 'task_summary': second['task_summary'], 'user_answers': answers})
+    job_id = third['continuation']['job_ids'][0]
+    analysis = wait_job(local_client, job_id)['result']['analysis']
+    assert analysis['tables'][0]['rows'][0]['mean'] == 20.5
+    provider.replies.extend([
+        streamed_call('result', 'get_analysis_result', {'job_id': job_id}),
+        streamed_call('apply', 'apply_visualization', {'type': 'dashboard', 'dataset_id': dataset, 'title': 'Verified report', 'reason': 'Actual statistics', 'charts': [{'kind': 'bar', 'x': 'group', 'y': 'x'}], 'analysis_widgets': [{'job_id': job_id, 'title': 'Statistics', 'view': 'table', 'table_index': 0}]}),
+    ])
+    final = chat({**body, 'context': {**body['context'], 'analysis_job_ids': [job_id]}, 'task_summary': third['task_summary'], 'user_answers': answers, 'continuation_round': 1})
+    proposal = final['proposals'][0]
+    assert proposal['execution'] == 'apply'
+    assert proposal['analysis_widgets'][0]['job_id'] == job_id
+    assert all(request['payload']['model'] == 'sse-contract-model' for request in provider.requests)
+    last_messages = provider.requests[-1]['payload']['messages']
+    assert any(message.get('content') == body['message'] for message in last_messages)
+    answer_message = next(message['content'] for message in last_messages if str(message.get('content', '')).startswith('Explicit user answers'))
+    assert 'Management' in answer_message and 'January through September 2026' in answer_message
+    assert any(message.get('tool_call_id') == 'result' for message in last_messages)
+    assert 'PRIVATE_HTTP_FIXTURE_REASONING' not in json.dumps(final)
+    assert 'question-fixture-key' not in json.dumps(final)
+    assert not provider.replies

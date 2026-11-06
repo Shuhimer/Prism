@@ -38,3 +38,15 @@ test('waterfall preserves continuous time positions and negative cumulative base
  assert.deepEqual(option.series[0].data,[[start,0],[end,3]]);
  assert.deepEqual(option.series[1].data.map(d=>d.value),[[start,5],[end,2]]);
 });
+
+test('time ticks wrap compactly while tooltips retain full zoned timestamps',()=>{
+  const x=Date.UTC(2026,9,15,13,52,4,123);
+  const p={kind:'scatter',extended:true,x_axis_type:'time',time_unit:'raw',time_zone:'Asia/Seoul',data:[{x,y:2,value:2,group:'A'}],selections:[selection]};
+  const option=extendedOptions({kind:'scatter',x:'when',y:'value'},p);
+  const tick=option.xAxis.axisLabel.formatter(x);
+  assert.match(tick,/15\/10\/2026\n22:52:04\.123/);
+  assert.match(option.series[0].data[0].meta.when,/15 Oct 2026, 22:52:04\.123/);
+  assert.deepEqual(option.series[0].data[0].linkedSelection,selection);
+  const monthly=extendedOptions({kind:'scatter',x:'when',y:'value'},{...p,time_unit:'month'});
+  assert.equal(monthly.xAxis.axisLabel.formatter(x),'10/2026');
+});

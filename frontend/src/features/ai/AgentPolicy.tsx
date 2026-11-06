@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { api } from '../../api';
+import { t } from '../../i18n';
+
+type Policy = { allow_personal_models:boolean; restrict_destinations:boolean; approved_origins:string[]; revision:number; run_retention_days:number; run_max_calls:number; run_max_tokens:number; can_manage:boolean };
+
+export function AgentPolicy({onChanged}:{onChanged?:()=>void}) {
+  const [policy,setPolicy]=useState<Policy|null>(null);
+  const [origins,setOrigins]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [failed,setFailed]=useState(false);
+  const [reload,setReload]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    api<Policy>('/ai-models/policy',{signal:controller.signal}).then(value=>{setPolicy(value);setOrigins(value.approved_origins.join('\n'));setFailed(false);})
+      .catch(()=>{if(!controller.signal.aborted){setFailed(true);setMessage(t('AI policy could not be loaded.'));}});
+    return ()=>controller.abort();
+  },[reload]);
+  async function save(){
+    if(!policy||busy)return;
+    setBusy(true);setMessage('');setFailed(false);
+    try {
+      const {can_manage,...body}=policy;
+      const updated=await api<Policy>('/ai-models/policy',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,approved_origins:origins.split(/[\n,]/).map(value=>value.trim()).filter(Boolean)})});
+      setPolicy(updated);setOrigins(updated.approved_origins.join('\n'));setMessage(t('AI policy saved. New calls use this policy.'));onChanged?.();
+    }catch{setFailed(true);setMessage(t('AI policy could not be saved. Check the origins and reload if another administrator changed the policy.'));}
+    finally{setBusy(false);}
+  }
+  if(!policy)return failed?<p className="agent-models-note" role="alert">{message} <button className="text-button" onClick={()=>setReload(value=>value+1)}>{t('새로고침')}</button></p>:null;
+  return <details className="agent-models-evidence"><summary>{t('Workspace AI access policy')}</summary>
+    <p className="agent-models-note">{t('Controls personal models and destinations for model discovery, checks and AI requests. Existing models are preserved. Private network access still requires the server host allowlist.')}</p>
+    <fieldset disabled={!policy.can_manage||busy} style={{border:0,padding:0,minWidth:0}}>
+      <label className="agent-models-check"><input type="checkbox" checked={policy.allow_personal_models} onChange={event=>setPolicy({...policy,allow_personal_models:event.target.checked})}/>{t('Allow personal AI models')}</label>
+      <label className="agent-models-check"><input type="checkbox" checked={policy.restrict_destinations} onChange={event=>setPolicy({...policy,restrict_destinations:event.target.checked})}/>{t('Only allow approved destinations')}</label>
+      {policy.restrict_destinations&&<label className="field"><span>{t('Approved origins')}</span><textarea rows={3} value={origins} maxLength={205000} placeholder={'https://models.example.com\nhttp://inference.internal:8000'} onChange={event=>setOrigins(event.target.value)}/><small>{t('One exact HTTP/HTTPS origin per line, including a custom port. No API path or wildcard. An empty list blocks all AI destinations.')}</small></label>}
+      <div className="agent-models-form-row">
+        <label className="field"><span>{t('Agent history retention (days)')}</span><input type="number" min={1} max={3650} value={policy.run_retention_days} onChange={event=>setPolicy({...policy,run_retention_days:Number(event.target.value)})}/></label>
+        <label className="field"><span>{t('Maximum model calls per run')}</span><input type="number" min={1} max={1000} value={policy.run_max_calls} onChange={event=>setPolicy({...policy,run_max_calls:Number(event.target.value)})}/></label>
+        <label className="field"><span>{t('Maximum tokens per run')}</span><input type="number" min={10000} max={100000000} value={policy.run_max_tokens} onChange={event=>setPolicy({...policy,run_max_tokens:Number(event.target.value)})}/></label>
+      </div><p className="agent-models-note">{t('Run budgets include summarization. History retention applies to inactive runs; active runs are excluded.')}</p>
+      {policy.can_manage&&<button type="button" className="button" onClick={()=>void save()} disabled={busy}>{t('Save AI policy')}</button>}
+    </fieldset>
+    {policy.can_manage&&<button type="button" className="text-button" disabled={busy} onClick={()=>setReload(value=>value+1)}>{t('새로고침')}</button>}
+    {message&&<p className="agent-models-note" role={failed?'alert':'status'}>{message}</p>}
+  </details>;
+}

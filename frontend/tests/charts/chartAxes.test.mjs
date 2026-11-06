@@ -84,3 +84,10 @@ test('classification heatmaps use count scale and explicit actual/predicted axes
   assert.equal(option.yAxis.name,'Actual class');
   assert.equal(option.series[0].label.formatter({value:[0,0,25]}),'25');
 });
+
+test('mobile monthly time axis shows compact month context without changing source dates', () => {
+  const dates=Array.from({length:12},(_,month)=>Date.UTC(2026,month,1));
+  const option=chartOption({kind:'bar',x:'month',y:'revenue'}, {x_axis_type:'time',data:dates.map(x=>({x,value:120000}))});
+  const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:320,height:350});
+  try {chart.setOption(option);const svg=chart.renderToSVGString();assert.match(svg,/2026/);assert.doesNotMatch(svg,/00:00:00\.000/);assert.deepEqual(option.series[0].data.map(item=>item.value[0]),dates);} finally {chart.dispose();}
+});

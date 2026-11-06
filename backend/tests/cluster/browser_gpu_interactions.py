@@ -10,12 +10,17 @@ with sync_playwright() as p:
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+os.environ['PRISM_TEST_TOKEN']}))
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     page.add_init_script("window.gpuUploads={full:0,partial:0};for(const [method,key] of [['bufferData','full'],['bufferSubData','partial']]){const original=WebGLRenderingContext.prototype[method];WebGLRenderingContext.prototype[method]=function(...args){window.gpuUploads[key]++;return original.apply(this,args);};}")
+    page.add_init_script("""localStorage.setItem('prism.chartRenderer.v1','webgl');
+        window.chartResults=[];const originalFetch=window.fetch;
+        window.fetch=async(...args)=>{const response=await originalFetch(...args);
+            if(response.url.includes('/api/')){response.clone().json().then(body=>{
+                const chart=body.result?.value||body;
+                if(chart.kind==='bubble'&&Number.isFinite(chart.source_rows))window.chartResults.push(chart);
+            }).catch(()=>{});}return response;};""")
     page.goto(BASE+'/?board='+os.environ['PRISM_TEST_BOARD'],wait_until='networkidle')
     widgets=page.locator('.dashboard-widget');expect(widgets).to_have_count(2)
     first=widgets.nth(0);second=widgets.nth(1)
     chart=first.locator('.chart-canvas');other=second.locator('.chart-canvas')
-    first.get_by_role('combobox',name='차트 렌더러',exact=True).select_option('webgl')
-    second.get_by_role('combobox',name='차트 렌더러',exact=True).select_option('webgl')
     expect(chart).to_have_attribute('data-renderer','webgl');expect(other).to_have_attribute('data-renderer','webgl')
     page.wait_for_timeout(350)
     chart.scroll_into_view_if_needed()
@@ -29,21 +34,20 @@ with sync_playwright() as p:
     page.mouse.click(x,y)
     expect(page.get_by_role('button',name='전체 초기화',exact=True)).to_be_visible()
     expect(chart).to_have_attribute('data-renderer','canvas')
-    expect(second.locator('.chart-caption')).to_contain_text('1 / 5,000행')
+    page.wait_for_function('window.chartResults.at(-1)?.source_rows===1 && window.chartResults.at(-1)?.total_rows===5000')
     page.get_by_role('button',name='전체 초기화',exact=True).click()
     expect(chart).to_have_attribute('data-renderer','webgl');expect(other).to_have_attribute('data-renderer','webgl')
-    first.get_by_role('button',name='산점도 범위 선택',exact=True).click()
+    first.get_by_role('button',name='차트 범위 선택',exact=True).click()
     expect(chart).to_have_attribute('data-renderer','canvas')
     chart.scroll_into_view_if_needed()
     rect=plot_bounds();left=rect['left'];top=rect['top'];width=rect['width'];height=rect['height']
     page.mouse.move(left+width*.2,top+height*.2);page.mouse.down();page.mouse.move(left+width*.8,top+height*.8,steps=10);page.mouse.up()
     expect(page.get_by_role('button',name='전체 초기화',exact=True)).to_be_visible()
-    expect(second.locator('.chart-caption')).to_contain_text('연동 필터 적용')
-    expect(second.locator('.chart-caption')).not_to_contain_text('5,000 / 5,000행')
+    page.wait_for_function('window.chartResults.at(-1)?.source_rows>1 && window.chartResults.at(-1)?.source_rows<5000 && window.chartResults.at(-1)?.total_rows===5000')
     page.get_by_role('button',name='전체 초기화',exact=True).click()
-    first.get_by_role('button',name='산점도 범위 선택',exact=True).click()
+    first.get_by_role('button',name='차트 범위 선택',exact=True).click()
     expect(chart).to_have_attribute('data-renderer','webgl');expect(other).to_have_attribute('data-renderer','webgl')
-    expect(second.locator('.chart-caption')).to_contain_text('5,000 / 5,000행')
+    page.wait_for_function('window.chartResults.at(-1)?.source_rows===5000')
     assert not errors,errors
     browser.close()
     print('WebGL scatter/bubble dark theme click→crossfilter→reset and Canvas brush→range filter→reset passed.')

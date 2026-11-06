@@ -18,8 +18,14 @@ def snapshot(workspace=None):
         outbox = conn.execute("SELECT count(*) AS n,coalesce(max(extract(epoch FROM now()-o.available_at)),0) AS age FROM prism_outbox o JOIN prism_jobs j ON j.id=o.job_id WHERE delivered_at IS NULL AND (%s::text IS NULL OR j.workspace=%s)",(workspace,workspace)).fetchone()
         expired = conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status='running' AND lease_until<now() AND (%s::text IS NULL OR workspace=%s)",(workspace,workspace)).fetchone()['n']
         failed = conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status='failed' AND updated_at>now()-interval '1 hour' AND (%s::text IS NULL OR workspace=%s)",(workspace,workspace)).fetchone()['n']
+        runs = conn.execute("SELECT state,count(*) AS n,coalesce(sum(calls),0) AS calls,coalesce(sum(tokens),0) AS tokens,coalesce(max(phase),0) AS phase,coalesce(max(extract(epoch FROM now()-updated_at::timestamptz)),0) AS age FROM prism_agent_runs WHERE (%s::text IS NULL OR workspace=%s) GROUP BY state",(workspace,workspace)).fetchall()
     values = {'jobs':counts,'oldest_queued_seconds':float(waiting),'pending_outbox':outbox['n'],
-              'oldest_outbox_seconds':max(0,float(outbox['age'])),'expired_leases':expired,'failed_last_hour':failed}
+              'oldest_outbox_seconds':max(0,float(outbox['age'])),'expired_leases':expired,'failed_last_hour':failed,
+              'agent_runs':{row['state']:int(row['n']) for row in runs},
+              'agent_retained_calls':sum(int(row['calls']) for row in runs),
+              'agent_retained_reserved_tokens':sum(int(row['tokens']) for row in runs),
+              'agent_max_phase':max((int(row['phase']) for row in runs),default=0),
+              'agent_oldest_active_update_seconds':max((max(0,float(row['age'])) for row in runs if row['state'] in {'queued','submitting','running','waiting_jobs'}),default=0)}
     alerts = []
     thresholds = [('oldest_queued_seconds','PRISM_ALERT_QUEUE_SECONDS',300),('oldest_outbox_seconds','PRISM_ALERT_OUTBOX_SECONDS',60),('expired_leases','PRISM_ALERT_EXPIRED_LEASES',1),('failed_last_hour','PRISM_ALERT_FAILED_JOBS',5)]
     for name, setting, default in thresholds:
@@ -48,6 +54,15 @@ def prometheus(value):
     lines=['# HELP prism_jobs Number of persisted jobs by state', '# TYPE prism_jobs gauge']
     for state, count in sorted(value['jobs'].items()):
         lines.append(f'prism_jobs{{status="{state}"}} {count}')
+    lines += ['# HELP prism_agent_runs Retained agent runs by bounded state', '# TYPE prism_agent_runs gauge']
+    # No owner, workspace, model, run IDs or transcript data become metric labels.
+    allowed={'queued','submitting','running','waiting_jobs','waiting_user','ready','paused','completed','cancelled'}
+    counts={}
+    for state,count in value.get('agent_runs',{}).items():
+        label=state if state in allowed else 'other'
+        counts[label]=counts.get(label,0)+count
+    for state,count in sorted(counts.items()):
+        lines.append(f'prism_agent_runs{{status="{state}"}} {count}')
     for key, number in value.items():
         if isinstance(number,(float,int)):
             lines += [f'# TYPE prism_{key} gauge',f'prism_{key} {number}']
@@ -63,3 +78,24 @@ def main():
 
 
 if __name__=='__main__': main()
+
+
+@router.get('/capacity')
+def capacity_status():
+    from .. import accounts
+    from ..features.jobs.resources import admission, units, limit
+    from . import scheduling
+    accounts.require_admin()
+    if not enabled():
+        return admission.snapshot()
+    with db.connection() as conn:
+        rows=conn.execute("""SELECT kind,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
+            ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
+            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind""",(identity().workspace,)).fetchall()
+        queued=conn.execute("SELECT kind,count(*) AS n FROM prism_jobs WHERE workspace=%s AND status='queued' GROUP BY kind",(identity().workspace,)).fetchall()
+    return {'scope':'workspace','cost_basis':'operation_class_credits_not_memory_limit',
+            'blocked_jobs':sum(row['n'] for row in queued if units(row['kind'])>scheduling.resource_capacity(row['kind'])),
+            'reserved_units':{lane:sum(row['n']*units(row['kind']) for row in rows if scheduling.lane(row['kind'])==lane) for lane in ('interactive','batch')},
+            'limits':{'interactive_units':scheduling.resource_capacity('chart'),'batch_units':scheduling.resource_capacity('analysis'),
+                      'actor_running_per_lane':limit('PRISM_ACTOR_RUNNING_PER_LANE',2),
+                      'actor_pending_jobs':limit('PRISM_ACTOR_MAX_JOBS',10)}}

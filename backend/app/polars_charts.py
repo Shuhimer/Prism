@@ -24,6 +24,9 @@ def context(identifier,config):
     return profile,columns,frame
 
 
+from .features.datasets.point_samples import cached
+
+@cached('polars')
 def prepare(identifier,config):
     profile,columns,frame=context(identifier,config)
     from .features.visualization.contracts import validate, extended
@@ -80,11 +83,18 @@ def prepare(identifier,config):
             points=frame.select(p.coordinate(config.x,columns[config.x]).alias('x'),measure.alias('y'),(p.finite(config.size).abs() if config.size in numeric else pl.lit(1)).alias('size'),(p.category(config.group) if config.group in columns else pl.lit('전체')).alias('group')).filter(pl.col('x').is_not_null() & pl.col('y').is_not_null())
             from .features.visualization.point_budget import budget, overflow, note
             cap=budget(config)
-            data=p.rows(points.limit(cap+1))
-            if len(data)>cap:
+            from .features.visualization.point_sampling import complete_coordinates, indices
+            if count>cap and complete_coordinates(profile,[config.x,config.y]):
                 overflow(config,cap)
-                data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(cap,by='__hash').drop('__row','__hash'))
+                chosen=indices(count,cap)
+                data=p.rows(points.with_row_index('__row').filter(pl.col('__row').is_in(chosen)).drop('__row'))
                 result['truncated']=True
+            else:
+                data=p.rows(points.limit(cap+1))
+                if len(data)>cap:
+                    overflow(config,cap)
+                    data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(cap,by='__hash').drop('__row','__hash'))
+                    result['truncated']=True
             result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note='Polars streaming · '+note(config,len(data),result['truncated']))
             result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
         elif config.kind=='histogram':

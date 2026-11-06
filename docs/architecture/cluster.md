@@ -27,7 +27,8 @@ Redis 결과 backend와 pod별 SQLite를 공유 상태로 사용하지 않는다
 ## 일관성과 장애 처리
 
 - 작업 접수와 outbox 행을 **같은 PostgreSQL 트랜잭션**에 쓴 후 `202`를 반환한다. broker가 중단돼도 접수 내역이 사라지지 않는다. 업로드는 먼저 S3에 완료한 후 접수한다.
-- 여러 dispatcher가 `FOR UPDATE SKIP LOCKED`로 outbox를 나눠 읽는다. publisher confirm 이후 전달 완료를 기록한다. 전달 직후 DB commit 전에 종료되면 중복 전송될 수 있다.
+- 여러 dispatcher는 짧은 DB transaction에서 outbox 전송 예약을 하나씩 확정하고, transaction 밖에서 broker에 publish한다. publisher confirm 이후 별도 transaction으로 전달 완료를 기록한다. 전달 직후 DB commit 전에 종료되면 중복 전송될 수 있으며 worker claim이 중복 실행을 막는다.
+- 관리형 source scheduler는 dispatcher의 별도 daemon thread에서 실행한다. `PRISM_SOURCE_SCHEDULE_SECONDS`(기본 5초, 최소 1초) 간격은 한 tick 완료 후부터 계산되며, 느린 source 조회가 일반 outbox loop를 막지 않는다. tick마다 기한이 지난 source 또는 파일 connection revision이 변경된 source를 최대 100개 선택한다. 실행 중이거나 휴지통에 있는 source는 제외한다. workspace별 순위와 source JSON의 `scheduler_checked_at`을 사용해 대기 중인 workspace와 반복 거절된 source를 순환한다. 선택 후 실제 실행 접수는 기존 source admission 및 due-time 재검사를 거친다. 이 checkpoint는 실행 lease가 아니며, 재시작이나 여러 dispatcher의 중복 선택은 허용된다.
 - worker는 원자적 claim과 증가하는 attempt 번호로 작업을 소유한다. 기본 lease 90초, 30초마다 heartbeat를 갱신한다. worker 종료·OOM·강제 timeout 후 만료된 작업을 최대 3회 재시도한다.
 - 데이터셋 쓰기와 완료 commit은 현재 lease·attempt를 다시 검사한다. 오래된 worker가 새 결과를 덮거나 삭제하지 못한다. 데이터셋 공개와 작업 성공은 같은 트랜잭션이다. 재시도는 동일한 논리 데이터셋 ID를 사용한다.
 - 오래된 queued 작업도 재전달하여 claim 전 DB 장애 등으로 메시지가 사라진 경우를 복구한다. 정상 처리 중 중복 전달은 claim에서 종료한다.
@@ -73,7 +74,7 @@ helm upgrade --install analytics deploy/helm/prism \
   --namespace prism --create-namespace -f your-values.yaml --wait --timeout 10m
 ```
 
-pre-install/pre-upgrade Job이 ordered ledger migration으로 현재 릴리스의 PostgreSQL schema까지 갱신한다. 기존 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
+pre-install/pre-upgrade Job이 ordered ledger migration으로 현재 릴리스의 PostgreSQL schema까지 갱신한다. 기존 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. migration 실행과 readiness는 같은 registry를 사용해 누락된 필수 migration을 차단한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
 
 기본 API HPA는 CPU 기준으로 2~10개다. replica 수를 직접 제어하려면 HPA를 끈다. worker는 다음처럼 pod만 늘릴 수 있다.
 
@@ -117,3 +118,14 @@ workspace별 lane 동시 실행은 `PRISM_WORKSPACE_RUNNING_INTERACTIVE`·`PRISM
 S3 direct upload는 기본 비활성이며 `PRISM_DIRECT_UPLOAD_ENABLED=true`로 활성화한다. public endpoint는 브라우저에서 접근 가능해야 하고 실제 앱 origin에 PUT을 허용하는 CORS가 필요하다. object key/upload ID는 서버가 만들고 signed part Content-Length 및 완료 시 ListParts/HeadObject로 크기·소유 세션을 검증한다. 미완료 multipart lifecycle과 ingress idle/size 정책은 운영 설정이다.
 
 [운영 절차](../operations/README.md)는 scoped metrics/threshold alerts, dry-run/apply GC, outbox 보존, quiesced backup/격리 restore 및 서명키 escrow/회전 계약을 정의한다. CI의 실제 restore는 disposable DB/bucket만 대상으로 한다.
+
+## Parquet 범위 읽기
+
+조회와 프로파일링은 전체 S3 객체를 pod 디스크에 내려받지 않고 필요한 바이트 범위를 읽는다. Polars는 Arrow Parquet 배치에 필요한 열만 읽고 원래 Polars 조건식을 적용한다. DuckDB는 수명이 제한된 읽기 전용 `prismrange://` 핸들을 사용한다. URL에는 자격증명이나 객체 키를 넣지 않으며, 매 범위 요청에 ETag 조건 및 가능한 경우 버전을 지정한다. 응답의 범위·길이·버전이 다르면 실패한다. 전체 객체 SHA-256을 다시 계산하는 방식과는 구분된다.
+
+`PRISM_RANGE_CACHE_BYTES`는 프로세스별 블록 캐시 예산(기본64 MiB), `PRISM_RANGE_BLOCK_BYTES`는 블록 크기(기본1 MiB,64 KiB~8 MiB)다. 유효 캐시 예산은 최소 한 블록이다. 디코딩 배치와 엔진 작업 메모리는 별도이며 worker 프로세스 수에 맞춰 메모리를 산정한다. 일반 파일 업로드·커넥터 입력 변환 등 전체 파일이 필요한 작업의 기존 staging 제한은 유지된다. 사용한 S3 핸들은 작업 scope가 끝나면 만료된다.
+
+
+### 배치·disruption 설정과 dispatcher probe
+
+Helm의 worker/dispatcher PDB, 역할별 topology spread, 종료 grace와 dispatcher 반복 heartbeat 설정은 [운영 설치 가이드](../install/06-operations.md#노드-분산draindispatcher-진행-감시)를 따른다. API PDB는 기존 설정을 유지한다. dispatcher heartbeat는 의존성 정상 여부가 아니라 반복 진행을 뜻하며 liveness 재시작은 기본 비활성이다. 실제 drain/Pod 강제 종료/CNI 네트워크 격리는 운영 클러스터 인수 항목이다.

@@ -8,6 +8,9 @@ from .charts import ChartConfig, range_condition, selection, value_condition, di
 from .features.visualization.context import context
 
 
+from .features.datasets.point_samples import cached
+
+@cached('duckdb')
 def prepare(identifier: str, config: ChartConfig):
     profile,columns,sql=context(identifier,config)
     from .features.visualization.contracts import validate, extended

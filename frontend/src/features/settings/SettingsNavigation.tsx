@@ -10,8 +10,9 @@ const groups = [
 ] as const;
 export function SettingsNavigation({tab,admin,onChange}:{tab:string;admin:boolean;onChange:(tab:string)=>void}) {
   const [query,setQuery]=useState('');
-  return <nav className="settings-navigation" aria-label={t('설정 메뉴')}><div className="settings-mobile-navigation"><SelectField searchable label={t('설정 메뉴')} value={tab} options={groups.filter(group=>!group.admin||admin).flatMap(group=>group.items.map(([value,label])=>({value,label:t(label)})))} onChange={onChange}/></div><input type="search" aria-label={t('Search settings')} placeholder={t('Search settings')} value={query} onChange={e=>setQuery(e.target.value)}/>{groups.filter(group=>!group.admin||admin).map(group=>{
-    const items=group.items.filter(([,label])=>`${t(group.label)} ${t(label)}`.toLowerCase().includes(query.toLowerCase()));
+  const visibleGroups=groups.filter(group=>!group.admin||admin).map(group=>({...group,items:group.items.filter(([,label])=>`${t(group.label)} ${t(label)}`.toLowerCase().includes(query.trim().toLowerCase()))})).filter(group=>group.items.length);
+  return <nav className="settings-navigation" aria-label={t('설정 메뉴')}><div className="settings-mobile-navigation"><SelectField searchable label={t('설정 메뉴')} value={tab} options={groups.filter(group=>!group.admin||admin).flatMap(group=>group.items.map(([value,label])=>({value,label:t(label)})))} onChange={onChange}/></div><input type="search" aria-label={t('Search settings')} placeholder={t('Search settings')} value={query} onChange={e=>setQuery(e.target.value)}/>{!visibleGroups.length&&<div className="settings-search-empty" role="status"><p>{t('No matching settings.')}</p><button type="button" onClick={()=>setQuery('')}>{t('Clear search')}</button></div>}{visibleGroups.map(group=>{
+    const items=group.items;
     return !!items.length&&<div className="settings-nav-group" key={group.label}><small>{t(group.label)}</small>{items.map(([key,label,Icon])=><button key={key} aria-current={tab===key?'page':undefined} onClick={()=>onChange(key)}><Icon size={16} aria-hidden="true"/>{t(label)}</button>)}</div>;
   })}</nav>;
 }

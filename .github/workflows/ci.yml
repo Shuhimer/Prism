@@ -34,6 +34,8 @@ jobs:
           python tools/check_dependency_locks.py
       - name: Documentation links
         run: python tools/check_docs.py
+      - name: Agent API contract
+        run: python tools/generate_agent_contract.py --check
       - name: Test API
         run: python tools/test_modules.py backend all -q
 
@@ -137,6 +139,12 @@ jobs:
           python tools/improvement_acceptance.py
           python tools/charts_acceptance.py
           python tools/analytics_acceptance.py --surface --navigation
+      - name: Real SSE agent question-to-report workflow
+        run: python tools/agent_questions_browser.py
+      - name: Real multilingual report capture
+        run: |
+          export PRISM_CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          PRISM_RUN_BROWSER_TESTS=1 python -m pytest backend/tests/dashboard/test_report_delivery.py -q
       - name: Keep acceptance artifacts
         if: always()
         uses: actions/upload-artifact@v4

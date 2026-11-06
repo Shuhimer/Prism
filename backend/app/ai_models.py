@@ -29,12 +29,13 @@ from urllib.parse import urlsplit
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
-from . import storage
+from . import storage, ai_policy
 from .cluster.context import enabled, identity
 
 router = APIRouter(prefix='/api/ai-models', tags=['ai-models'])
+router.include_router(ai_policy.router)
 _dns_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix='provider-dns')
 _dns_slots = BoundedSemaphore(4)
 TABLE = '''CREATE TABLE IF NOT EXISTS prism_ai_models (
@@ -61,7 +62,14 @@ class ModelSettings(BaseModel):
     text_only: bool = False
     token_parameter: Literal['max_tokens', 'max_completion_tokens'] = 'max_tokens'
     reasoning_effort: Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] | None = None
+    context_window: int = Field(default=1000000, ge=8192, le=2097152)
     max_output_tokens: int = Field(default=8192, ge=256, le=65536)
+
+    @model_validator(mode='after')
+    def context_budget(self):
+        if self.max_output_tokens>=self.context_window*.8:
+            raise ValueError('Output token limit must be less than 80% of the context window')
+        return self
 
 
 def is_admin():
@@ -118,7 +126,7 @@ def _row(identifier):
 
 
 def _public(row):
-    return dict(json.loads(row['settings']), id=row['id'], scope=row['scope'],
+    return dict({'context_window':1000000,**json.loads(row['settings'])}, id=row['id'], scope=row['scope'],
                 has_api_key=bool(row['credential']), created_at=row['created_at'], updated_at=row['updated_at'],
                 can_edit=(row['scope'] == 'personal' or is_admin()))
 
@@ -224,6 +232,12 @@ class _SafeAdapter(requests.adapters.HTTPAdapter):
 
 def provider_post(config, payload, deadline=None, *, models=False):
     """Bounded, redirect-free JSON provider call, also usable by the agent."""
+    ai_policy.enforce(config)
+    if config.get('id'):
+        current=_public(_row(config['id']))
+        if current['base_url']!=config['base_url'] or current['model']!=config['model'] or current['scope']!=config.get('scope') or current['updated_at']!=config.get('updated_at'):
+            raise HTTPException(409,'AI model settings changed. Select the model again before continuing.')
+        ai_policy.enforce(current)
     streaming = not models and payload.get('stream') is True
     deadline = (time.monotonic() + config['timeout_seconds']) if streaming else (deadline or time.monotonic() + config['timeout_seconds'])
     url = config['base_url'].rstrip('/') + ('/models' if models else '/chat/completions')
@@ -313,10 +327,13 @@ class DiscoverModels(BaseModel):
     base_url: str = Field(min_length=1,max_length=2048)
     api_key: str | None = Field(default=None,max_length=8192,repr=False)
     timeout_seconds: int = Field(default=60,ge=1,le=3600)
+    scope: Literal['workspace','personal'] = 'personal'
 
 
 @router.post('/discover')
 def discover_models(request: DiscoverModels):
+    if request.scope=='workspace' and not is_admin():raise HTTPException(403,'Workspace model management requires administrator permission.')
+    ai_policy.enforce(request.model_dump())
     validate_url(request.base_url)
     try:
         result=provider_post(request.model_dump(),None,models=True)
@@ -355,11 +372,12 @@ def _save(settings, old=None):
         _editable(old)
     if settings.scope == 'workspace' and not is_admin():
         raise HTTPException(403, '공용 AI 모델을 변경하려면 관리자 권한이 필요합니다.')
+    ai_policy.enforce(settings.model_dump())
     validate_url(settings.base_url)
     data = settings.model_dump(exclude={'api_key', 'scope'})
     credential = old['credential'] if old and settings.api_key is None else _encrypt(settings.api_key or '')
     # Probe only with ephemeral plaintext. No plaintext appears in stored settings.
-    config = dict(data, api_key=_decrypt(credential))
+    config = dict(data, scope=settings.scope, api_key=_decrypt(credential))
     data.update(probe(config))
     now = datetime.now(timezone.utc).isoformat()
     row = {'id': old['id'] if old else str(uuid4()), 'workspace': identity().workspace,
@@ -399,7 +417,8 @@ def reprobe_model(identifier: str):
     row = _row(identifier)
     _editable(row)
     data = json.loads(row['settings'])
-    data.update(probe(dict(data, api_key=_decrypt(row['credential']))))
+    ai_policy.enforce(dict(data,scope=row['scope']))
+    data.update(probe(dict(data,scope=row['scope'], api_key=_decrypt(row['credential']))))
     row = dict(row, settings=json.dumps(data), updated_at=datetime.now(timezone.utc).isoformat())
     _write(row)
     return _public(row)
@@ -421,6 +440,10 @@ def resolve_model(model_id=None, has_images=False, task='general', message='', a
     tag = 'analysis' if task in ('analysis', 'insight') or any(word in message.lower() for word in ('analy', '통계', '분석', 'trend', 'correlation')) else 'fast' if task == 'metadata' or any(word in message.lower() for word in ('quick', 'fast', '간단', '빠르')) else 'general'
     for row in rows:
         public = _public(row)
+        try:ai_policy.enforce(public)
+        except HTTPException:
+            if model_id:raise
+            continue
         if has_images and (public.get('text_only') or public.get('vision_status') != 'supported'):
             continue
         candidates.append((row, public))

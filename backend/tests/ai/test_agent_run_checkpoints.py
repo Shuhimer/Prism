@@ -1,0 +1,55 @@
+"""Discovery-time version pinning and durable application receipts."""
+import pandas as pd
+import pytest
+from fastapi import HTTPException
+from app import agent_runs as runs,storage,managed_sources as managed
+from app.features.dashboards import service
+from app.features.dashboards.schemas import BoardBody
+from ..support.managed_sources import source,create
+from ..support.agent import configured
+
+
+def seed(monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(runs,'advance',lambda *_:None)
+        row=runs.start(runs.Start(request_id='checkpoint',request={'message':'Analyze all sources','context':{'page':'builder'}}))
+    runs.update(row['id'],row['revision'],state='running')
+    return runs.get(row['id'])
+
+
+def test_discovered_source_stays_on_original_version_after_phase_restart(source,configured,monkeypatch):
+    state=create()
+    old=storage.save('old',pd.DataFrame({'x':[1,2]}))['id']
+    new=storage.save('new',pd.DataFrame({'x':[10,20,30]}))['id']
+    with managed.connection() as conn:
+        state['current_version_id']=old
+        state['versions']=[{'version_id':old},{'version_id':new}]
+        managed.write(conn,state)
+        for identifier in (old,new):conn.execute('INSERT INTO prism_managed_versions VALUES (?,?,?)',('local',identifier,state['id']))
+    row=seed(monkeypatch)
+    assert row['request']['_dataset_pins']=={}
+    with runs.execution(row['id'],0):
+        assert storage.get(state['id'])['rows']==2
+        runs.checkpoint_pins()
+        key=runs.tool_key('analysis',{'identifier':state['id'],'spec':{}})
+    with managed.connection() as conn:
+        state['current_version_id']=new
+        managed.write(conn,state)
+    with runs.execution(row['id'],0):
+        assert storage.get(state['id'])['rows']==2
+        assert runs.tool_key('analysis',{'identifier':state['id'],'spec':{}})==key
+    assert runs.get(row['id'])['request']['_dataset_pins']=={state['id']:old}
+
+
+def test_dashboard_completion_requires_saved_stable_application_id(source,configured,monkeypatch):
+    row=seed(monkeypatch)
+    proposal={'type':'dashboard','application_id':'task-0-0'}
+    runs.update(row['id'],row['revision'],state='ready',reply={'proposals':[proposal]})
+    with pytest.raises(HTTPException) as error:runs.complete(row['id'])
+    assert error.value.status_code==409
+    assert runs.get(row['id'])['state']=='ready'
+    board=service.put_dashboard('agent-task-0-0',BoardBody(name='Verified report',widgets=[]))
+    result=runs.complete(row['id'])
+    assert result['state']=='completed'
+    assert result['reply']['applied_assets']==[{'kind':'dashboard','id':board['id'],'revision':board['revision']}]
+    assert runs.complete(row['id'])['state']=='completed'

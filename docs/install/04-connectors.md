@@ -71,7 +71,7 @@ SQLite는 WAL 내용을 checkpoint한 일관된 백업 파일을 올려야 합�
 | --- | --- | --- |
 | 파일 업로드 | 별도 연결 등록 없음 | 브라우저 → API 또는 선택 S3 직접 업로드 |
 | 서버 파일 가져오기 | 로컬 `DATA_VIZ_IMPORT_ROOT` | 허용 루트 아래 읽기 파일; cluster에서는 지정 S3 inbox 절차 사용 |
-| S3 / `s3` | `bucket`, `prefix`, 선택 `region`, `endpoint_url` | boto3 자격증명 체인/IAM, 대상 버킷 읽기 권한 |
+| S3 / `s3` | `bucket`, `prefix`, 선택 `region`, `endpoint_url` | UI의 access key/secret/session token 또는 배포 정책으로 허용한 IAM identity |
 | GCS / `gcs` | `bucket`, `prefix` | Google ADC 또는 workload identity, Storage 읽기 권한 |
 | Azure Blob / `azure` | `container`, `prefix`, `connection_string` | UI에 입력한 암호화 연결 문자열 |
 | HTTPS 파일 / `https` | `base_url`, `prefix` | HTTPS 직접 파일 주소; redirect 미지원 |
@@ -85,6 +85,8 @@ SQLite는 WAL 내용을 checkpoint한 일관된 백업 파일을 올려야 합�
 REST는 임의의 OAuth handshake·GraphQL·모든 페이지 규약을 자동 인식하는 범용 연결기가 아니다. 별도 변환이 필요한 원본은 지원 형식의 API/파일로 제공한다. Kafka 등 streaming broker를 실시간 구독하는 기능은 이 목록에 포함되지 않는다.
 
 UI의 필드별 예시를 사용하세요. Iceberg는 카탈로그 속성 JSON과 별도 인증정보, Delta는 테이블 이름별 경로 JSON, REST는 기본 URL과 리소스 경로 JSON을 입력합니다. 이 JSON은 해당 UI 필드 값이며 배포 환경변수가 아닙니다.
+
+클러스터에서 GCS·BigQuery·Athena·Delta·Iceberg와 자격증명 없는 S3는 아래 **공용 클라우드 인증 경계** 설정도 필요합니다. IAM/ADC가 Pod에 있다는 것만으로 워크스페이스에서 사용할 수 없습니다.
 
 GCS/BigQuery 파일 기반 ADC는 API/worker 모두에 credentials 파일을 마운트하고 `GOOGLE_APPLICATION_CREDENTIALS`를 설정한다. chart의 현재 기본 값에 범용 파일 마운트 기능은 없으므로 overlay 또는 전용 이미지가 필요하다. 클라우드 workload identity를 사용할 수 있으면 `serviceAccount.annotations`와 클라우드 IAM binding을 구성한다. SFTP host key는 신뢰할 수 있는 경로로 받아 fingerprint를 확인한다. 접속 중 자동 수락하지 않는다.
 
@@ -118,3 +120,54 @@ SQL parser(`sqlglot`)는 runtime lock에 포함되어 추가 서비스가 필요
 SQL 전체 결과는 bounded batch로 임시 Parquet을 만들고 스키마를 통합하여 최종 파일을 생성합니다. 첫 배치가 null이어도 다음 배치의 자료형을 유지합니다. worker 임시 디스크에는 최대 결과 크기의 약 2배와 수집·등록 여유 공간을 확보하세요. 큰 단일 문자열/행이나 DB 서버 측 집계의 자원 요구량까지 일정한 메모리를 보장하지는 않습니다.
 
 교체 업로드는 revision 충돌을 검사하고 현재 허용된 모든 테이블이 존재해야 합니다. 신규 테이블은 자동으로 접근 허용하지 않습니다. 로컬의 이전 파일은 실행 중 독자의 안전을 위해 24시간 유예 후 다음 DB 파일 업로드 때 정리합니다. 클러스터의 이전 object는 기존 보관/수집 정책을 따릅니다. API뿐 아니라 worker와 dispatcher도 함께 업데이트해야 자동 갱신됩니다.
+
+### 공용 클라우드 인증 경계
+
+클러스터는 워크스페이스 관리자가 서비스 공용 IAM/ADC로 임의의 버킷이나
+다른 워크스페이스 데이터를 읽지 못하도록 기본 거부합니다. 다음 연결은
+배포 관리자가 `PRISM_CONNECTOR_IDENTITY_POLICY`에 정확한 대상을 등록해야 합니다.
+
+- access key/secret을 UI에 따로 입력하지 않은 S3
+- GCS, BigQuery, Athena, Delta, Iceberg. Iceberg의 catalog credential을 입력해도
+  실제 데이터 파일 접근에 공용 identity가 쓰일 수 있어 정책이 필요합니다.
+
+정책은 **워크스페이스 ID → 연결 별칭 → kind와 settings** JSON입니다.
+`GET /api/admin/connections`의 해당 연결에서 `kind`와 `settings`를 확인하고
+그대로 기록합니다. 비어 있는 선택 필드와 `resource_id`를 저장했다면 그것도
+포함합니다. `credential_fields`, `revision`, `enabled`, 인증정보는 넣지 않습니다.
+버킷·prefix·endpoint·허용 테이블 등 저장된 공개 설정 전체가 일치해야 합니다.
+
+예를 들어 실제 저장된 공개 설정이 아래와 같다면 runtime Secret에 추가할
+패치 파일 `connector-policy.patch.yaml`은 다음과 같습니다. 기존 Secret을
+새로 만들거나 다른 키를 제거하는 대신 이 키만 병합합니다.
+
+```yaml
+stringData:
+  PRISM_CONNECTOR_IDENTITY_POLICY: >-
+    {"workspace-a":{"source":{"kind":"s3","settings":{"bucket":"tenant-a","prefix":"approved/"}}}}
+```
+
+```bash
+kubectl patch secret prism-runtime -n prism --type merge --patch-file connector-policy.patch.yaml
+kubectl rollout restart deployment -n prism -l app.kubernetes.io/instance=prism
+```
+
+namespace, Secret 이름(`runtime.existingSecret`), release 이름은 실제 설치값으로
+바꿉니다. chart에는 `runtime.connectorIdentityPolicy` 필드가 없습니다.
+공통 Secret의 환경변수를 API·worker·dispatcher가 읽으며, Secret 값만 바꾸면
+ConfigMap checksum이 바뀌지 않으므로 프로세스 재시작이 필요합니다.
+로컬 실행에서는 같은 JSON을 환경변수로 줄 수 있지만, `DATA_VIZ_MODE=local`은
+단일 운영자의 공용 identity를 그대로 사용할 수 있습니다.
+
+정책 누락·형식 오류·다른 workspace/alias·설정 변경은 클라우드 접근 전에
+거부합니다. 기존 클러스터의 공용 identity 연결도 업그레이드 후 정책 등록이
+필요합니다. UI에서 리소스나 endpoint를 바꾸면 배포 정책도 다시 맞춰야 하며,
+연결 테스트와 실제 가져오기를 모두 확인합니다. 배포 관리자는 정책에 넣는
+대상과 서비스 IAM 권한을 검토하고, 필요한 리소스만 허용합니다.
+
+명시적인 S3 자격증명은 정책 없이 사용할 수 있으며 사내 HTTP S3/MinIO
+endpoint도 유지됩니다. HTTPS 파일과 REST JSON은 HTTPS만 지원합니다.
+사내 네트워크 접근은 DNS·방화벽·egress 정책에서 제어합니다.
+`PRISM_AI_ALLOWED_HOSTS`는 AI 주소에만 적용되며 데이터 연결용 허용 목록이
+아닙니다. 이 정책도 명시적 자격증명을 쓰는 연결의 네트워크 목적지를 제한하는
+기능은 아닙니다.

@@ -1,29 +1,77 @@
-# Replace image tag, domain, issuer, subjects and storage settings before use.
+# Kubernetes functional-evaluation baseline, NOT a complete HA deployment.
+# App only: PostgreSQL, RabbitMQ, S3, OIDC proxy, TLS and controllers are external.
+# Replace registry/tag, domain, issuer, administrator subjects and S3 settings.
+# Build/push instructions: ../07-images.md. Use a tested immutable image tag.
+# Current chart constructs repository:tag; there is no image.digest value.
 image:
   repository: registry.example.com/analytics/prism
   tag: REPLACE_WITH_COMMIT_SHA
+  pullPolicy: IfNotPresent
+imagePullSecrets: [] # Private registry: [{name: registry-pull}], created beforehand.
 runtime:
-  existingSecret: prism-runtime
+  existingSecret: prism-runtime # Must exist before pre-install migration hook.
   publicOrigin: https://analytics.example.com
   jwtIssuer: https://identity.example.com/realms/analytics
-  jwtAudience: prism
+  jwtAudience: prism # Must match the JWT actually forwarded by the OIDC proxy.
   jwksUrl: https://identity.example.com/realms/analytics/protocol/openid-connect/certs
   workspaceClaim: workspace
   workspacesClaim: workspaces
   workspaceAdmins:
     analytics-team: [REPLACE_WITH_ADMIN_SUBJECT]
-  s3Bucket: prism
+  s3Bucket: prism # Create before installation; private bucket, versioning/backup planned.
   s3Endpoint: https://s3.example.com
-  s3AddressingStyle: path
+  # Browser-visible endpoint used for presigned exports, even without direct upload.
+  # Empty falls back to s3Endpoint; never expose a cluster-only DNS name to browsers.
+  s3PublicEndpoint: https://s3.example.com
+  s3AddressingStyle: path # AWS S3: empty endpoints and auto; choose actual region below.
   awsRegion: us-east-1
   defaultLanguage: system
   defaultTimezone: system
+  directUploadEnabled: false # Enable only after endpoint/origin CORS checks.
+  maxUploadBytes: '1073741824' # Evaluation upload cap 1 GiB; raise only with staging capacity.
+  cacheBytes: '2147483648' # 2 GiB whole-object staging; leave scratch for spill/import/export.
+  # Range-read RAM cache is separate. Set PRISM_RANGE_CACHE_BYTES and
+  # PRISM_RANGE_BLOCK_BYTES via existingSecret if overriding process defaults.
+  maxWorkspaceJobs: 20
+  maxGlobalJobs: 1000
+  workspaceRunningInteractive: 1
+  workspaceRunningBatch: 1
 api:
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 1Gi}
+    limits: {cpu: '2', memory: 2Gi, ephemeral-storage: 8Gi}
+  scratchSize: 8Gi
   hpa:
-    enabled: false # Enable only after Metrics Server is available.
+    enabled: false # Enable only after Metrics Server and capacity validation.
+workers:
+  interactive:
+    replicas: 2
+    queue: prism.interactive
+    resources:
+      requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
+      limits: {cpu: '2', memory: 4Gi, ephemeral-storage: 24Gi}
+    scratchSize: 24Gi
+  batch:
+    replicas: 2
+    queue: prism.batch
+    resources:
+      requests: {cpu: '1', memory: 2Gi, ephemeral-storage: 10Gi}
+      limits: {cpu: '2', memory: 4Gi, ephemeral-storage: 24Gi}
+    scratchSize: 24Gi
+dispatcher:
+  replicas: 2
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: '1', memory: 512Mi}
+# Steady 8 app pods: requests 4.7 CPU / 9.25 GiB RAM;
+# specified ephemeral requests 42 GiB (dispatcher not specified).
+# Excludes platform services, rolling surge, migration and optional Python Jobs.
+pythonPreparation:
+  enabled: false # Separate executor image + RWX PVC + working NetworkPolicy required.
 ingress:
-  enabled: false # Expose the authentication proxy, not the API directly.
+  enabled: false # Public HTTPS ingress belongs to the authentication proxy.
 keda:
-  enabled: false
+  enabled: false # Install KEDA first; recalculate max-replica resource/DB budgets.
 maintenance:
-  enabled: false # Enable after approving retention/backup policy.
+  enabled: false # True creates an actual --apply deletion CronJob, not a dry run.

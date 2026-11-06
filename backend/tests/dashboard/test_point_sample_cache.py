@@ -1,0 +1,107 @@
+"""Point reuse never changes the population that a filter selects."""
+import polars as pl
+import pytest
+from app import storage,execution
+from app.charts import ChartConfig
+from app.query_models import CrossFilter
+from app.features.datasets import point_samples
+
+
+@pytest.fixture
+def source(tmp_path,monkeypatch):
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite3')
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('PRISM_POINT_CACHE_BYTES','1048576')
+    path=tmp_path/'points.parquet'
+    pl.DataFrame({'x':range(1000),'y':range(1000),'g':['a']*500+['b']*500}).write_parquet(path)
+    return storage.register('points',{'kind':'file','path':'points.parquet'})['id']
+
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+@pytest.mark.parametrize('extended',[False,True])
+def test_reuses_sample_but_filters_and_full_mode_keep_population(source,monkeypatch,backend,extended):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    module=__import__('app.features.visualization.points',fromlist=['run']) if extended else __import__('app.'+('polars_charts' if backend=='polars' else 'sql_charts'),fromlist=['prepare'])
+    if extended:
+        original=module.run;calls=[]
+        def counted(*args,**kwargs):calls.append(1);return original(*args,**kwargs)
+        monkeypatch.setattr(module,'run',counted)
+    else:
+        # Count the backend's filtered frame/SQL construction, before any scans.
+        original=module.context;calls=[]
+        def counted(*args,**kwargs):calls.append(1);return original(*args,**kwargs)
+        monkeypatch.setattr(module,'context',counted)
+    config=ChartConfig(kind='scatter',x='x',y='y',max_points=10,x_type='value' if extended else 'auto')
+    first=execution.chart(source,config)
+    assert first['truncated'] and first['source_rows']==1000 and len(first['data'])==10
+    recolored=execution.chart(source,config.model_copy(update={'title':'Changed','color':'#123456'}))
+    assert recolored['data']==first['data'] and len(calls)==1
+    selected=execution.chart(source,config.model_copy(update={'cross_filters':[CrossFilter(column='x',operator='range',lower=900,upper=999)]}))
+    assert selected['source_rows']==100 and all(row['x']>=900 for row in selected['data']) and len(calls)==2
+    complete=execution.chart(source,config.model_copy(update={'point_mode':'full'}))
+    assert len(complete['data'])==1000 and not complete['truncated'] and len(calls)==3
+    oversized=execution.chart(source,config.model_copy(update={'max_points':2000}))
+    assert len(oversized['data'])==1000 and not oversized['truncated']
+    empty_config=config.model_copy(update={'cross_filters':[CrossFilter(column='x',operator='range',lower=2000,upper=2001)]})
+    empty=execution.chart(source,empty_config)
+    assert empty['source_rows']==0 and empty['data']==[]
+    assert execution.chart(source,empty_config)['data']==[]
+
+
+def test_new_physical_version_and_authorization_are_checked(source,monkeypatch):
+    from app import polars_charts
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    config=ChartConfig(kind='scatter',x='x',y='y',max_points=10)
+    execution.chart(source,config)
+    new=storage.register('new physical version',{'kind':'file','path':'points.parquet'})['id']
+    assert point_samples.location(source,config,'polars')!=point_samples.location(new,config,'polars')
+    original=storage.get
+    from fastapi import HTTPException
+    def denied(identifier):
+        if identifier==source:raise HTTPException(403,'Access revoked')
+        return original(identifier)
+    monkeypatch.setattr(storage,'get',denied)
+    with pytest.raises(HTTPException) as exc:polars_charts.prepare(source,config)
+    assert exc.value.status_code==403
+
+
+def test_cache_budget_and_item_budget(source,monkeypatch):
+    folder=storage.catalog_path().parent/'budget';folder.mkdir()
+    (folder/'.pending-crashed').write_bytes(b'x'*700)
+    for i in range(8):
+        point_samples.publish(folder,folder/f'{i}.json',{'data':'x'*300},1000,500)
+    assert sum(p.stat().st_size for p in folder.glob('*.json'))<=1000
+    assert not list(folder.glob('.pending-*'))
+    point_samples.publish(folder,folder/'oversized.json',{'data':'x'*900},1000,500)
+    assert not (folder/'oversized.json').exists()
+
+
+def test_concurrent_processes_share_one_sample_computation(source,tmp_path):
+    import subprocess,sys
+    script='''
+import sys,time
+from pathlib import Path
+from app import storage,execution,polars_charts
+from app.charts import ChartConfig
+storage.DB_PATH=Path(sys.argv[1])
+original=polars_charts.context
+def counted(*args,**kwargs):
+    with open(sys.argv[3],'a') as marker:marker.write('compute\\n')
+    time.sleep(.2)
+    return original(*args,**kwargs)
+polars_charts.context=counted
+result=execution.chart(sys.argv[2],ChartConfig(kind='scatter',x='x',y='y',max_points=10))
+assert result['source_rows']==1000 and len(result['data'])==10
+'''
+    marker=tmp_path/'computations'
+    import os
+    env={**os.environ,'DATA_VIZ_EXECUTION_ENGINE':'polars'}
+    children=[subprocess.Popen([sys.executable,'-c',script,str(storage.catalog_path()),source,str(marker)],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) for _ in range(2)]
+    try:
+        for child in children:
+            stdout,stderr=child.communicate(timeout=30)
+            assert child.returncode==0,stdout+stderr
+    finally:
+        for child in children:
+            if child.poll() is None:child.kill();child.wait()
+    assert marker.read_text().splitlines()==['compute']

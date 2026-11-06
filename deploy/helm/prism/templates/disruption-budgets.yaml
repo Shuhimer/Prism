@@ -1,0 +1,15 @@
+{{- $root := . -}}
+{{- $components := dict "dispatcher" .Values.dispatcher "worker-interactive" .Values.workers.interactive "worker-batch" .Values.workers.batch -}}
+{{- range $role, $settings := $components }}
+{{- if $settings.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "prism.name" $root }}-{{ $role }}
+spec:
+  maxUnavailable: {{ $settings.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $root.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+{{- end }}
+{{- end }}

@@ -1,0 +1,14 @@
+# Overlay on cluster-values.yaml, after completing docs/install/08-full-service.md.
+# Replace image, existing RWX claim and AI hosts before applying.
+# Encryption keys belong in runtime.existingSecret, never here.
+pythonPreparation:
+  enabled: true
+  image: registry.example.com/analytics/prism-python:REPLACE_WITH_COMMIT_SHA
+  existingClaim: prism-python-work
+  memory: 2Gi
+  maxOutputBytes: '1073741824'
+  runtimeClassName: '' # Optional installed sandbox RuntimeClass.
+runtime:
+  aiAllowedHosts: [llm.internal.example.com]
+# HPA/KEDA/direct upload remain opt-in until controllers/CORS are configured.
+# Connection, AI-model and SMTP credentials are registered in Settings UI.

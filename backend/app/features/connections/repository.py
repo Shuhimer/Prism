@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from ... import accounts, storage
 from ...cluster.context import enabled,identity
 from ...infrastructure.persistence.sqlite import ensure_schema
-from .schemas import validate
+from .schemas import validate, FIELDS
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS prism_connections (
  workspace TEXT NOT NULL,alias TEXT NOT NULL,kind TEXT NOT NULL,settings TEXT NOT NULL,
@@ -140,8 +140,35 @@ def credential(entry,field,required=True):
     return value
 
 def aws_credentials(entry):
-    if not entry.get('_registry_alias'):return {}
+    if not entry.get('_registry_alias'):
+        require_deployment_identity(entry)
+        return {}
     row=get(entry['_registry_alias'])
     if not row['enabled']:raise HTTPException(409,'This connection is disabled.')
     values=decrypt(row)
+    if not values.get('access_key_id') or not values.get('secret_access_key'): require_deployment_identity(entry)
     return {key:values[field] for key,field in [('aws_access_key_id','access_key_id'),('aws_secret_access_key','secret_access_key'),('aws_session_token','session_token')] if values.get(field)}
+
+
+def require_deployment_identity(entry):
+    """Only deployment-approved workspace resources may use shared cloud identity.
+
+    Policy values are exact public connection settings, not user-editable grants.
+    A changed resource or endpoint requires a new deployment approval.
+    """
+    if not enabled(): return
+    try:
+        policy=json.loads(os.environ.get('PRISM_CONNECTOR_IDENTITY_POLICY','{}'))
+        approval=policy[identity().workspace][entry['_registry_alias']]
+        row=get(entry['_registry_alias'])
+        expected={'kind':row['kind'],'settings':public(row)['settings']}
+        keys={field['key'] for field in FIELDS[row['kind']] if field['type']!='secret' and field['key']!='resource_id'}
+        current=all(entry.get(key)==expected['settings'].get(key) for key in keys)
+        if approval == expected and entry['kind']==row['kind'] and current: return
+    except (ValueError,TypeError,KeyError): pass
+    raise HTTPException(403,'Deployment identity is not approved for this workspace connection. Ask the deployment administrator to configure PRISM_CONNECTOR_IDENTITY_POLICY or supply connection credentials.')
+
+
+def require_cloud_access(entry):
+    if entry['kind'] in {'gcs','bigquery','athena','delta','iceberg'}:
+        require_deployment_identity(entry)

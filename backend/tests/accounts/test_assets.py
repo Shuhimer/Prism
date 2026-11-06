@@ -248,3 +248,23 @@ def test_agent_with_dynamic_tools_keeps_conservative_deletion_protection(client)
         conn.execute('INSERT INTO job_dataset_pins VALUES (?,?)',('agent',json.dumps({'context':{'dataset_id':'other'}})))
     preview=client.get('/api/assets/dataset/data/deletion-preview?cascade=true').json()
     assert preview['blocked'] and preview['blocking_reasons']==['unscoped_active_job']
+
+
+def test_trash_retention_advances_past_protected_batch_and_wraps(client):
+    old=(activity.now()-timedelta(days=100)).isoformat()
+    later=(activity.now()-timedelta(days=99)).isoformat()
+    with accounts.connection(write=True) as conn:
+        for identifier,definition in [('a',{}),('b',{}),('dependent',{'source_ids':['a','b']})]:
+            conn.execute('INSERT INTO datasets (id,name,created_at,content,definition,profile_json) VALUES (?,?,?,?,?,?)',
+                         (identifier,identifier,old,b'',json.dumps(definition),'{}'))
+        for identifier in ['a','b']:
+            conn.execute('INSERT INTO prism_asset_trash VALUES (?,?,?,?,?,?)',('local','dataset',identifier,identifier,old,'local'))
+        conn.execute('INSERT INTO prism_local_dashboards VALUES (?,?,?,?,?,?,?)',('local','later','Later','[]',1,'local',later))
+        conn.execute('INSERT INTO prism_asset_trash VALUES (?,?,?,?,?,?)',('local','dashboard','later','Later',later,'local'))
+    first=assets.collect(limit=2)
+    assert first=={'deleted':[],'blocked':['a','b']}
+    assert assets.collect(limit=2)['deleted']==['later']
+    with accounts.connection(write=True) as conn:
+        conn.execute("DELETE FROM datasets WHERE id='dependent'")
+    assert assets.collect(limit=2)['deleted']==['a','b']
+    assert assets.collect(limit=2)=={'deleted':[],'blocked':[]}

@@ -28,6 +28,7 @@ def run(payload):
 
 
 def probe(entry,timeout):
+    registry.require_cloud_access(entry)
     kind=entry['kind'];get=lambda field,required=True:registry.credential(entry,field,required)
     if kind in {'sqlite','duckdb'}:
         from .files import resolve, inspect_file

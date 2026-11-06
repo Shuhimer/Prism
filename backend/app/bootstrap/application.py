@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from ..cluster.auth import WorkspaceMiddleware
 from .. import (
     accounts, activity, assets, report_delivery, localization, workspaces,
-    dataset_context, job_context, agent, ai_models, analysis_runs,
+    dataset_context, job_context, agent, agent_runs, ai_models, analysis_runs,
     models, connectors, managed_sources, preparation,
 )
 from ..cluster import sharing, control, shared_boards, uploads, metrics
@@ -13,6 +13,7 @@ from ..features.datasets import api as datasets
 from ..features.dashboards import api as dashboards
 from ..api import system
 from ..features.relationships import api as relationships
+from ..features.metrics import api as business_metrics
 from ..features.connections import api as connections
 from .lifecycle import lifespan
 
@@ -22,9 +23,9 @@ def create_app():
     app.add_middleware(WorkspaceMiddleware)
     for module in (
         dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
-        localization, agent, ai_models, analysis_runs, sharing, control,
+        localization, agent, agent_runs, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
-        preparation, datasets, dashboards, relationships, connections, system,
+        preparation, datasets, dashboards, relationships, business_metrics, connections, system,
     ):
         app.include_router(module.router)
     if os.environ.get('PRISM_STATIC_DIR'):

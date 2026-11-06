@@ -79,9 +79,13 @@ def regression(frame,request,features,result):
     data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna();usage(result,frame,data)
     if len(data)<20 or data[request.target].nunique()<2: fail('회귀 비교는 유효 관측 20개 이상과 목표 변수의 변동이 필요합니다.')
     if request.method in {'svr','quantile_regression'} and len(data)>10000: fail('SVR·분위수 회귀는 10,000행 이하 표본을 명시적으로 선택하세요.')
+    from .features.analytics.evaluation import enforce, record
+    enforce(request)
     xtrain,xtest,ytrain,ytest=train_test_split(data[features],data[request.target],test_size=request.hyperparameters.test_size,random_state=request.hyperparameters.seed)
     if ytest.nunique()<2: fail('홀드아웃 목표 값에 변동이 없어 평가할 수 없습니다.')
     h=request.hyperparameters
+    record(result, request, kind='holdout', split='random_holdout', train_rows=len(xtrain),
+           test_rows=len(xtest), seed=h.seed, requested_test_fraction=h.test_size)
     models={
         'ridge':lambda:Ridge(alpha=request.alpha), 'lasso':lambda:Lasso(alpha=request.alpha,max_iter=h.max_iter),
         'elasticnet':lambda:ElasticNet(alpha=request.alpha,l1_ratio=h.l1_ratio,max_iter=h.max_iter),

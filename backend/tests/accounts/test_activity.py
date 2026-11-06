@@ -39,3 +39,30 @@ def test_policy_validation_revision_and_bounded_workspace_retention(catalog):
         assert activity.collect(apply=True,instant=future,limit=2)['deleted']['prism_activity']==2
         assert activity.collect(apply=True,instant=future,limit=2)['deleted']['prism_activity']==1
     with scope('bob','b'):assert activity.collect(instant=future)['eligible']['prism_activity']==1
+
+
+def test_job_retention_advances_protected_batch_without_moving_dry_run_cursor(catalog):
+    import json
+    accounts.me()
+    old=(activity.now()-timedelta(days=100)).isoformat()
+    future=activity.now()+timedelta(days=100)
+    with accounts.connection(write=True) as conn:
+        for identifier,kind in [('a','agent_insight'),('b','agent_insight'),('c','pivot')]:
+            conn.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?)',(identifier,kind,'succeeded',old,old,'{}',None))
+        conn.execute('INSERT INTO prism_local_dashboards VALUES (?,?,?,?,?,?,?)',
+                     ('local','board','Board',json.dumps([{'insightRunId':'a'},{'insightRunId':'b'}]),1,'local',old))
+    # The entire first page is protected, but the scheduler must keep scanning.
+    for _ in range(2):
+        assert activity.collect(instant=future,limit=2)['eligible']['operational_jobs']==0
+    first=activity.collect(apply=True,instant=future,limit=2)
+    assert first['deleted']['operational_jobs']==0
+    with accounts.connection() as conn:
+        policy=activity.policy_in(conn)
+        assert policy['last_cleanup_at']<(future-timedelta(hours=1)).isoformat()
+    second=activity.collect(apply=True,instant=future,limit=2,scheduled=True)
+    assert second['deleted']['operational_jobs']==1
+    with accounts.connection(write=True) as conn:
+        assert [r['id'] for r in conn.execute('SELECT id FROM jobs ORDER BY id')]==['a','b']
+        conn.execute("DELETE FROM prism_local_dashboards WHERE id='board'")
+    # Wrapping revisits jobs that have since lost their saved references.
+    assert activity.collect(apply=True,instant=future,limit=2)['deleted']['operational_jobs']==2

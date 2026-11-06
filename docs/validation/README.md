@@ -4,9 +4,13 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 조건부 과제 우선 구현 | [B01–B05 제공 범위와 검증](conditional-improvements-20261106.md) |
+| 전체 서비스 개선 구현 | [A01–A16 구현·검증·남은 범위](service-improvements-20261106.md) |
+| 전체 서비스 개선 계획 | [10개 관점·10라운드 검토](service-improvement-debate-20261105.md) — 구현 계획과 인수 기준 |
 | 관리자 연결 설정·전반 UI/UX | [변경 및 실제 화면 검증](admin-connections-ux.md) |
 | 모듈 단위·두 엔진·브라우저·클러스터 | [개발 안내](../development/README.md), 해당 커밋의 GitHub Actions |
 | 100,000,001행 Parquet | [측정 범위와 재현](scale.md), [Polars](benchmarks/polars-100000001.json), [DuckDB](benchmarks/duckdb-100000001.json) |
+| 30,000행·300컬럼 HTTP 동시 조회 | [현재 기준선과 접수 포화](http-wide-baseline.md) — 4/16client, 실제 API, 운영 SLA 아님 |
 | 로컬 대표 부하 | [기존 측정](benchmarks/release-load.json) |
 | 개선 기능 합성 부하 | [기존 측정](improvement-benchmark.json), `tools/improvement_benchmark.py` |
 | 클러스터 실험 | [기존 측정](cluster-validation.json), `tools/cluster_infra.py` |

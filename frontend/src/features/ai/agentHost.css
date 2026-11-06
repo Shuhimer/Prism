@@ -24,3 +24,6 @@
  .app-shell:has(.agent-host-slot[data-mode=dock]) { height:100dvh; min-height:0; overflow:hidden; }
  .app-shell:has(.agent-host-slot[data-mode=dock]) > .workspace-body { height:100%; min-height:0; overflow:auto; scrollbar-gutter:stable; }
 }
+
+.agent-prompts-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:11px;color:var(--text-muted)}
+.agent-prompts-heading .icon-button{flex:0 0 auto;width:28px;height:28px;padding:5px;color:var(--text-muted)}

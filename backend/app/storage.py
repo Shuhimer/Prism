@@ -144,16 +144,19 @@ def profile_source(sql):
                 terms += [f'count(*)-count({col}) AS m{index}',f'{distinct} AS u{index}']
                 if engine.numeric(dtype):
                     val=engine.finite(name)
-                    terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}']
+                    terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}', f'stddev_samp({val}) AS s{index}',
+                              f'{"approx_quantile" if approximate else "quantile_cont"}({val},0.5) AS d{index}',
+                              f'count(*) FILTER (WHERE {val} NOT IN (0,1)) AS b{index}',
+                              (f'approx_count_distinct({val})' if approximate else f'count(DISTINCT {val})')+f' AS f{index}']
             stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
             for index,(name,dtype) in enumerate(chunk):
                 is_numeric=engine.numeric(dtype)
                 result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-                if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
+                if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
         selected,limit,preview_meta=engine.preview_window(columns)
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
         preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}')
-    return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,**preview_meta,'engine':'duckdb','profile_cached':True}
+    return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,**preview_meta,'engine':'duckdb','profile_cached':True,'statistics_version':1}
 
 
 def register(name, definition, identifier=None, *, result_key=None):
@@ -176,6 +179,8 @@ def register(name, definition, identifier=None, *, result_key=None):
         try:
             from . import execution
             data=execution.profile(identifier)
+            from .features.datasets.quality import enrich
+            data=enrich(data,definition,identifier)
             if data['rows']==0: raise HTTPException(422,'데이터 행이 없습니다.')
             repository.dataset_profile(identifier,data)
             return {'id':identifier,'name':name,'kind':definition['kind'],**data}
@@ -196,6 +201,8 @@ def register(name, definition, identifier=None, *, result_key=None):
         from . import engine
         from . import execution
         profile=execution.profile(identifier)
+        from .features.datasets.quality import enrich
+        profile=enrich(profile,definition,identifier)
         if profile['rows']==0 and definition['kind']=='file': raise HTTPException(422,'데이터 행이 없습니다.')
         with connect() as connection:
             connection.execute('UPDATE datasets SET rows=?,columns=?,profile_json=? WHERE id=?',(profile['rows'],len(profile['columns']),json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
@@ -247,10 +254,16 @@ def get(identifier):
     if item['kind'] in {'join','pivot'} or item.get('preparation'): authorize_payload({'identifier':identifier})
     if row[2]: profile=json.loads(row[2])
     else:
-        from . import engine
         from . import execution
-        profile=execution.profile(identifier)
-        with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
+        from .features.datasets.statistics import local_lock
+        with local_lock(identifier):
+            # Another request may have populated a completely missing legacy profile.
+            with connect() as connection:
+                current=connection.execute('SELECT profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
+            if current and current[0]:profile=json.loads(current[0])
+            else:
+                profile=execution.profile(identifier)
+                with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
     return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**numeric_profile(profile),'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}
 
 

@@ -61,29 +61,44 @@ def rows(spec,entry,tree,dialect,values,preview):
         engine=create_engine(url,poolclass=NullPool,connect_args=args)
         resources.callback(engine.dispose)
         conn=resources.enter_context(engine.connect())
-        kind=entry['kind']
-        if kind=='postgres':
-            conn.exec_driver_sql('SET TRANSACTION READ ONLY')
-            conn.exec_driver_sql(f'SET LOCAL statement_timeout = {spec.timeout_seconds*1000}')
-        elif kind in {'mysql','mariadb'}: conn.exec_driver_sql('SET TRANSACTION READ ONLY')
-        elif kind=='oracle':
-            conn.exec_driver_sql('SET TRANSACTION READ ONLY')
-            conn.connection.driver_connection.call_timeout=spec.timeout_seconds*1000
-        elif kind=='sqlite':
-            deadline=time.monotonic()+spec.timeout_seconds
-            raw=conn.connection.driver_connection
-            raw.execute('PRAGMA query_only=ON')
-            raw.set_progress_handler(lambda:int(time.monotonic()>deadline),10000)
-        elif kind=='duckdb':
-            import threading
-            timer=threading.Timer(spec.timeout_seconds,conn.connection.driver_connection.interrupt)
-            timer.daemon=True;timer.start();resources.callback(timer.cancel)
+        from ..drivers import execution_deadline
+        execution_deadline(conn,entry['kind'],spec.timeout_seconds,resources)
         query,_=render(tree,dialect)
         result=conn.execution_options(stream_results=True,yield_per=4096).execute(text(query),values)
         resources.callback(result.close)
         names=list(result.keys())
-        yield names,lambda n:[tuple(row) for row in result.fetchmany(n)]
+        from .schema import result_types
+        declared=result_types(conn,result,kind=entry['kind'],tree=tree)
+        yield names,lambda n:[tuple(row) for row in result.fetchmany(n)],declared
 
+
+
+def write_parquet(names, fetch, declared, root, *, allow_empty=False):
+    """Stream one SQL result to a bounded temporary Parquet, shared by refresh modes."""
+    with TemporaryDirectory(dir=root.parent) as staging:
+        schemas=[];parts=[];count=0;size=0
+        limit=int(os.environ.get('PRISM_CONNECTOR_MAX_ROWS','100000000'))
+        byte_limit=int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES',str(5*1024**3)))
+        batch_size=max(1,min(8192,100000//len(names)))
+        while batch:=fetch(batch_size):
+            count+=len(batch)
+            if count>limit: raise HTTPException(413,'SQL result row limit exceeded.')
+            from .schema import array
+            table=pa.Table.from_arrays([array(column,declared.get(name)) for name,column in zip(names,zip(*batch))],names=names)
+            if any(pa.types.is_nested(f.type) or pa.types.is_binary(f.type) for f in table.schema): raise HTTPException(422,'SQL results must contain scalar columns.')
+            part=Path(staging)/f'{len(parts)}.parquet';pq.write_table(table,part,compression='zstd')
+            size+=part.stat().st_size
+            if size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
+            parts.append(part);schemas.append(table.schema)
+        if not count:
+            if allow_empty:return 0
+            raise HTTPException(422,'SQL returned no rows. Adjust filters or parameter values.')
+        schema=pa.unify_schemas(schemas,promote_options='permissive')
+        with pq.ParquetWriter(root,schema,compression='zstd') as writer:
+            for part in parts:
+                writer.write_table(pq.read_table(part).cast(schema));part.unlink()
+                if root.stat().st_size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
+    return count
 
 def run(payload,preview=False):
     from .... import connectors, imports
@@ -91,33 +106,14 @@ def run(payload,preview=False):
     entry,tree,dialect=authorize(spec)
     values,executed_at=resolve(spec)
     try:
-        with rows(spec,entry,tree,dialect,values,preview) as (names,fetch):
+        with rows(spec,entry,tree,dialect,values,preview) as (names,fetch,declared):
             if not names or len(names)!=len(set(names)): raise HTTPException(422,'Give every result column a unique name using AS.')
             if preview:
                 batch=fetch(101)
-                return jsonable_encoder({'columns':names,'rows':[dict(zip(names,row)) for row in batch[:100]],'truncated':len(batch)>100,'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
+                return jsonable_encoder({'columns':names,'rows':[dict(zip(names,row)) for row in batch[:100]],'truncated':len(batch)>100,'schema':[{'name':name,'dtype':str(declared[name]) if declared.get(name) is not None else None} for name in names],'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
             root=connectors.temporary('.parquet')
             try:
-                with TemporaryDirectory(dir=root.parent) as staging:
-                    schemas=[];parts=[];count=0;size=0
-                    limit=int(os.environ.get('PRISM_CONNECTOR_MAX_ROWS','100000000'))
-                    byte_limit=int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES',str(5*1024**3)))
-                    batch_size=max(1,min(8192,100000//len(names)))
-                    while batch:=fetch(batch_size):
-                        count+=len(batch)
-                        if count>limit: raise HTTPException(413,'SQL result row limit exceeded.')
-                        table=pa.Table.from_arrays([pa.array(column) for column in zip(*batch)],names=names)
-                        if any(pa.types.is_nested(f.type) or pa.types.is_binary(f.type) for f in table.schema): raise HTTPException(422,'SQL results must contain scalar columns.')
-                        part=Path(staging)/f'{len(parts)}.parquet';pq.write_table(table,part,compression='zstd')
-                        size+=part.stat().st_size
-                        if size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
-                        parts.append(part);schemas.append(table.schema)
-                    if not count: raise HTTPException(422,'SQL returned no rows. Adjust filters or parameter values.')
-                    schema=pa.unify_schemas(schemas,promote_options='permissive')
-                    with pq.ParquetWriter(root,schema,compression='zstd') as writer:
-                        for part in parts:
-                            writer.write_table(pq.read_table(part).cast(schema));part.unlink()
-                            if root.stat().st_size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
+                write_parquet(names,fetch,declared,root)
                 result=imports.ingest(spec.name,root,True)
                 result['sql_execution']=jsonable_encoder({'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
                 return result

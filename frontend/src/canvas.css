@@ -85,3 +85,30 @@
 .analysis-notes{font-size:11px;color:var(--text-muted)}
 @media(hover:none){.widget-heading-hidden .widget-tools{opacity:1;pointer-events:auto}}
 @media print{.widget-tools{display:none!important}}
+
+/* Keep charts prominent; editing controls appear on hover, selection or keyboard focus.
+   Reserve their space to avoid resizing/recalculating a chart when controls appear. */
+@media (hover:hover) and (pointer:fine) {
+  .canvas-item .canvas-item-bar .icon-button,
+  .canvas-item .widget-tools,
+  .canvas-item .canvas-resize { opacity:0; }
+  .canvas-item:hover .canvas-item-bar .icon-button,
+  .canvas-item:hover .widget-tools,
+  .canvas-item:hover .canvas-resize,
+  .canvas-item:focus-within .canvas-item-bar .icon-button,
+  .canvas-item:focus-within .widget-tools,
+  .canvas-item:focus-within .canvas-resize,
+  .canvas-item.selected .canvas-item-bar .icon-button,
+  .canvas-item.selected .widget-tools,
+  .canvas-item.selected .canvas-resize { opacity:1; }
+  .canvas-item-bar { background:transparent; border-bottom-color:transparent; }
+  .canvas-item:hover .canvas-item-bar,
+  .canvas-item:focus-within .canvas-item-bar,
+  .canvas-item.selected .canvas-item-bar { background:var(--surface-muted); border-bottom-color:var(--divider); }
+}
+
+.report-data-status{font-size:11px;line-height:1.5;color:var(--text-muted);padding:4px 16px;border-bottom:1px solid var(--divider);overflow-wrap:anywhere}.report-data-status p{margin:4px 0}.export-only .report-data-status{padding-inline:0}
+
+/* Saved analysis plots need a real flex height; otherwise axes consume the 130px minimum. */
+.canvas-item-content .analysis-widget-plot{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.canvas-item-content .analysis-widget-plot>.chart-canvas{min-height:260px;flex:1}

@@ -18,7 +18,7 @@ test('context change after waiting stops continuation',async()=>{
  await assert.rejects(runAgentWorkflow(initial,{ensureCurrent(){if(changed)throw Error('screen changed');},progress(){},wait:async()=>{changed=true;},request:async()=>{calls++;return {...reply,analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:1}};}}),/screen changed/);assert.equal(calls,1);
 });
 test('unknown job and repeated analysis loops cannot trigger unbounded waits',async()=>{
- for(const unknown of [true,false]){let calls=0,waits=0;await assert.rejects(runAgentWorkflow(initial,{ensureCurrent(){},progress(){},wait:async()=>{waits++;},request:async()=>{calls++;return {...reply,analysis_jobs:[{id:'job'}],continuation:{job_ids:[unknown?'foreign':'job'],round:calls}};}}),/limit/);assert.equal(calls,unknown?1:4);assert.equal(waits,unknown?0:3);}
+ for(const unknown of [true,false]){let calls=0,waits=0;await assert.rejects(runAgentWorkflow(initial,{ensureCurrent(){},progress(){},wait:async()=>{waits++;},request:async()=>{calls++;return {...reply,analysis_jobs:[{id:'job'}],continuation:{job_ids:[unknown?'foreign':'job'],round:calls}};}}),/limit/);assert.equal(calls,unknown?1:9);assert.equal(waits,unknown?0:8);}
 });
 test('retains public plans and verified evidence across analysis continuation and live polling',async()=>{
  const seen=[],live=[];let round=0;
@@ -43,4 +43,19 @@ test('pins automatic selection across continuations and preserves explicit selec
   assert.equal(requests[0].model_id,selected);
   assert.equal(requests[1].model_id,selected||'auto-deepseek');
  }
+});
+
+test('user question ends execution and semantic summary survives background continuation',async()=>{
+ const sent=[];let waits=0;
+ const question={id:'q',question:'Audience?',options:['Management'],reason:''};
+ const result=await runAgentWorkflow({...initial,user_answers:[{question_id:'earlier',question:'Scope?',answer:'All sources'}]}, {ensureCurrent(){},progress(){},wait:async()=>{waits++;},request:async body=>{sent.push(body);return sent.length===1?{...reply,task_summary:'Verified dataset d; next ask audience.',analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:1}}:{...reply,question,task_summary:'Awaiting audience'};}});
+ assert.equal(waits,1);assert.equal(sent.length,2);
+ assert.equal(sent[1].task_summary,'Verified dataset d; next ask audience.');
+ assert.equal(sent[1].user_answers[0].answer,'All sources');assert.deepEqual(result.question,question);
+});
+
+test('answer resumes only after already submitted child work settles',async()=>{
+ const order=[];
+ await runAgentWorkflow({...initial,context:{page:'builder',analysis_job_ids:['prepared']},user_answers:[{question_id:'q',question:'Audience?',answer:'Management'}]}, {ensureCurrent(){},progress(){},wait:async id=>{order.push('wait:'+id);},request:async()=>{order.push('request');return reply;}});
+ assert.deepEqual(order,['wait:prepared','request']);
 });

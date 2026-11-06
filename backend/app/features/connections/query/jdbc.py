@@ -40,7 +40,7 @@ def rows(spec,entry,tree,dialect,values,preview):
                 if not result.next(): break
                 row=jdbc_row(result,codes,metadata);batch.append(tuple(row[name] for name in arrow.names))
             return batch
-        yield arrow.names,fetch
+        yield arrow.names,fetch,{field.name:field.type for field in arrow}
     finally:
         for item in (result,statement,connection):
             if item is not None:

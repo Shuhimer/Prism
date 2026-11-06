@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/charts/GpuScatter.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer, scatterAccess } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const option = count => ({ series: [{type:'scatter',data:Array.from({length:count},(_,i)=>({value:[i,i],linkedSelection:{conditions:[{column:'x',values:[i]}]}})),itemStyle:{color:'#ff0099',opacity:.72}}] });
 test('GPU threshold applies only to scatter and yields to selection/brush', () => {
   assert.equal(gpuScatterEligible(option(999)),false);
@@ -36,4 +36,112 @@ test('automatic selection identifies software renderers without rejecting hardwa
 
 test('geo and scatter matrices stay on their own coordinate systems',()=>{
  for(const extra of [{coordinateSystem:'geo'},{xAxisIndex:1},{yAxisIndex:1}])assert.equal(gpuScatterEligible({series:[{...option(1000).series[0],...extra}]}),false);
+});
+
+test('large scatter reuses geometry and resolves hover after clipped points', () => {
+  const saved = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle };
+  const handlers = {}, uploads = [], patches = [];
+  let conversions = 0, optionReads = 0, canvases = 0, width = 100;
+  const ctx = {clearRect(){},fillRect(){},getImageData(){return {data:new Uint8ClampedArray([255,0,153,255])};}};
+  const canvas = () => ({style:{},width:0,height:0,setAttribute(){},addEventListener(){},removeEventListener(){},remove(){},getContext(){return ctx;}});
+  globalThis.document = { createElement(){canvases++;return canvas();}, documentElement:{} };
+  globalThis.window = {devicePixelRatio:1};
+  globalThis.getComputedStyle = () => ({getPropertyValue(){return '#737b91';}});
+  const chart = {
+    on(name,fn){handlers[name]=fn;},off(){},getWidth(){return width;},getHeight(){return 100;},
+    getOption(){optionReads++;return {};},
+    convertToPixel(_finder,value){conversions++;return value;},
+    containPixel(){throw Error('fast path should clip directly');},getVisual(){throw Error('fast path should read indexed visuals');},
+    getModel(){return {getSeriesByIndex(){return {
+      coordinateSystem:{type:'cartesian2d',_transform:[1,0,0,1,0,0],getAxis:()=>({scale:{type:'interval',getExtent:()=>[0,100]}}),getArea:()=>({x:0,y:0,width:100,height:100})},
+      getData:()=>({indexOfRawIndex:i=>i,getVisual:()=> 'fill',getItemVisual:()=>({fill:'#ff0099'})}),
+    };}};},
+  };
+  const gl = new Proxy({
+    getParameter(){return [1,64];},bufferData(_target,vertices){uploads.push(vertices.slice());},
+    bufferSubData(_target,offset,value){patches.push([offset,...value]);},getExtension(){return null;},
+  }, {get(target,key){return key in target ? target[key] : ()=>{};}});
+  const host={dataset:{},appendChild(){}};
+  const gpu=new GpuScatter(chart,host);
+  gpu.gl=gl;gpu.program={};gpu.buffer={};
+  try {
+    const count=100000;
+    const data=Array.from({length:count},(_,i)=>[i===0?-1:10,20]);
+    gpu.apply({series:[{type:'scatter',data,symbolSize:8}]},false,'webgl');
+    handlers.finished();
+    assert.equal(uploads.length,1);
+    assert.equal(uploads[0].length,(count-1)*7);
+    assert.equal(conversions,3);
+    assert.equal(optionReads,1);
+    handlers.mouseover({seriesIndex:0,dataIndex:0});
+    assert.equal(patches.length,0);
+    handlers.mouseover({seriesIndex:0,dataIndex:count-1});
+    assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,11]);
+    handlers.mouseout();
+    assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,8]);
+    assert.equal(uploads.length,1);
+    assert.equal(conversions,3);
+    assert.equal(optionReads,1);
+    assert.equal(canvases,2);
+    handlers.datazoom();handlers.finished();
+    assert.equal(uploads.length,2);
+    assert.equal(conversions,6);
+    width=150;handlers.finished();
+    assert.equal(uploads.length,3);
+    assert.equal(conversions,9);
+  } finally {
+    gpu.dispose();
+    Object.assign(globalThis,saved);
+  }
+});
+
+test('affine access matches real ECharts numeric/time inverse axes, zoom, resize and indexed colors', async () => {
+  const echarts = await import('echarts');
+  const chart = echarts.init(null, undefined, {renderer:'svg',ssr:true,width:600,height:400});
+  try {
+    const epoch=Date.UTC(2025,0,1), day=86400000;
+    const data=Array.from({length:100},(_,i)=>({value:[epoch+i*day,i],itemStyle:{color:i%2?'#123456':'#abcdef'}}));
+    chart.setOption({animation:false,xAxis:{type:'time',inverse:true},yAxis:{type:'value'},dataZoom:[{type:'inside',xAxisIndex:0}],series:[{type:'scatter',data}]});
+    const check=()=>{
+      const access=scatterAccess(chart,0);
+      assert.equal(typeof access.project,'function');
+      assert.equal(typeof access.color,'function');
+      for(let i=0;i<data.length;i++){
+        const value=data[i].value, pixel=chart.convertToPixel({seriesIndex:0},value);
+        const fast=access.project(...value);
+        if(chart.containPixel({gridIndex:0},pixel)){
+          assert.ok(fast);
+          assert.ok(Math.abs(fast[0]-pixel[0])<1e-6);
+          assert.ok(Math.abs(fast[1]-pixel[1])<1e-6);
+        }else assert.equal(fast,null);
+        assert.equal(access.color(i),chart.getVisual({seriesIndex:0,dataIndex:i},'color'));
+      }
+      return access;
+    };
+    const before=check();
+    chart.dispatchAction({type:'dataZoom',start:25,end:75});
+    const zoomed=check();
+    assert.notDeepEqual(before.project(...data[30].value),zoomed.project(...data[30].value));
+    chart.resize({width:900,height:500});
+    const resized=check();
+    assert.notDeepEqual(zoomed.project(...data[30].value),resized.project(...data[30].value));
+    chart.setOption({animation:false,xAxis:{type:'log'},yAxis:{type:'value'},series:[{type:'scatter',data:[[1,1],[10,2],[100,3]]}]},{notMerge:true});
+    assert.equal(scatterAccess(chart,0).project,undefined);
+  }finally{chart.dispose();}
+});
+
+test('unavailable, nonlinear and unvalidated transforms use the public coordinate fallback', () => {
+  const coord={type:'cartesian2d',_transform:[2,0,0,-3,10,90],getArea:()=>({x:10,y:0,width:20,height:90}),getAxis:()=>({scale:{type:'interval',getExtent:()=>[0,10]}})};
+  const chart={getModel:()=>({getSeriesByIndex:()=>({coordinateSystem:coord})}),convertToPixel:(_finder,[x,y])=>[2*x+10,-3*y+90]};
+  assert.equal(typeof scatterAccess(chart,0).project,'function');
+  for (const type of ['log','ordinal']) {
+    coord.getAxis=()=>({scale:{type,getExtent:()=>[1,10]}});
+    assert.equal(scatterAccess(chart,0).project,undefined);
+  }
+  coord.getAxis=()=>({scale:{type:'interval',getExtent:()=>[0,10]}});
+  chart.convertToPixel=(_finder,[x,y])=>[x*x,y];
+  assert.equal(scatterAccess(chart,0).project,undefined);
+  delete coord._transform;
+  assert.equal(scatterAccess(chart,0).project,undefined);
+  assert.equal(scatterAccess({},0).project,undefined);
 });

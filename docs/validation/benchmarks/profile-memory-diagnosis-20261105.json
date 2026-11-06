@@ -1,0 +1,18 @@
+{
+  "dataset": "/tmp/prism-review-scale/prism-benchmark-bt96gslp/facts.parquet",
+  "rows": 100000000,
+  "method": "Independent fresh Python subprocesses; resource.RUSAGE_SELF.ru_maxrss; Polars streaming with two threads",
+  "measurements_mib": {
+    "raw_approx_unique": 164.58,
+    "raw_drop_nulls_approx_unique": 160.10,
+    "finite_approx_unique": 294.49,
+    "finite_basic_without_membership": 295.53,
+    "finite_basic_with_list_membership": 1081.17,
+    "finite_basic_unique_and_list_membership": 1073.39,
+    "finite_basic_unique_and_scalar_comparisons": 304.97,
+    "whole_facts_profile_before": 4164.57,
+    "whole_facts_profile_after": 396.75
+  },
+  "change": "Replace (~finite_value.is_in([0,1])).sum() with ((finite_value != 0) & (finite_value != 1)).sum() in profile aggregation; no changes to data, sampling, cardinality method, thread count, batch size or RSS acceptance limit.",
+  "semantics": "Paired numeric aggregate probes returned identical counts, mean, standard deviation, extrema, nonbinary count and approximate cardinality. Dedicated null/NaN/infinity/signed-zero tests cover exact and large-profile branches."
+}

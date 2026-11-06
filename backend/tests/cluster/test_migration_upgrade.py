@@ -27,12 +27,21 @@ def test_v1_upgrade_is_repeatable_and_preserves_boards(cluster, monkeypatch):
         db.migrate(); db.migrate()
         assert db.ready()
         with connection() as conn:
+            assert conn.execute("SELECT to_regclass('prism_retention_cursors') AS name").fetchone()['name']
+            conn.execute("DELETE FROM prism_migrations WHERE name='retention-cursors-v1'")
+        assert not db.ready()
+        db.migrate()
+        assert db.ready()
+        with connection() as conn:
+            conn.execute("DELETE FROM prism_migrations WHERE name='dataset-relationships-v1'")
+        assert db.migration_status()['missing_migrations'] == ['dataset-relationships-v1']
+        assert not db.ready()
+        db.migrate()
+        assert db.ready()
+        with connection() as conn:
             assert conn.execute("SELECT name FROM prism_dashboards WHERE id='board'").fetchone()['name'] == 'Keep me'
             assert conn.execute("SELECT owner_subject,visibility FROM prism_board_access WHERE board_id='board'").fetchone() == {'owner_subject':'owner','visibility':'workspace'}
-            assert {row['name'] for row in conn.execute('SELECT name FROM prism_migrations')} == {
-                'sharing-v2', 'query-cache-v1', 'scheduling-v1', 'uploads-v1',
-                'managed-sources-v1', 'models-v1', 'ai-models-v1', 'accounts-v1','activity-v1','assets-v1','report-delivery-v1','localization-v1','dataset-semantics-v1','ai-call-budget-v1',
-            }
+            assert {row['name'] for row in conn.execute('SELECT name FROM prism_migrations')} == {name for name, _ in db.migration_registry()}
             conn.execute("INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,status) VALUES ('cancel','legacy','owner','demo','{}','x','cancelled')")
     finally:
         with psycopg.connect(original, autocommit=True) as conn:

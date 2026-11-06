@@ -1,0 +1,10 @@
+.agent-task-history{flex:0 0 auto;min-width:0;border:1px solid var(--divider);border-radius:8px;font-size:12px}
+.agent-task-history>summary{cursor:pointer;padding:9px 12px;color:var(--text-muted)}
+.agent-task-history-body{padding:0 12px 8px;max-height:28dvh;overflow:auto;overscroll-behavior:contain}
+.agent-task-history-toolbar,.agent-task-history-title,.agent-task-history-actions{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
+.agent-task-history-body ul{list-style:none;padding:0;margin:0}.agent-task-history-body li{padding:9px 0;border-top:1px solid var(--divider)}
+.agent-task-history-title>strong{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:500}
+.agent-task-history-title>.badge{flex-shrink:0;max-width:45%;white-space:normal;font-size:10px;text-align:center}
+.agent-task-history time{display:block;color:var(--text-muted);font-size:10px;margin-top:4px}
+.agent-task-history-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:4px}.agent-task-history-actions .icon-button{margin-inline-start:auto;width:28px;height:28px}
+.agent-task-history-confirm{font-size:11px;background:var(--surface-muted);padding:8px;border-radius:6px}.agent-task-history-confirm p{margin:0 0 4px;line-height:1.5}.agent-task-history-confirm button{margin-inline-end:8px}

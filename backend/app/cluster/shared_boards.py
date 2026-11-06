@@ -199,7 +199,13 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         config = ChartConfig(**widget.get('config', {}))
         if len(config.cross_filters) + len(body.cross_filters) > 100:
             raise HTTPException(422, '연동 필터는 저장된 조건을 포함해 100개 이하여야 합니다.')
-        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters], 'related_filters':related_conditions(board,body), 'relationship_revision':body.relationship_revision})
+        related = [*config.related_filters, *related_conditions(board, body)]
+        if len(related) > 20:
+            raise HTTPException(422, 'Relationship filters including saved conditions must not exceed 20.')
+        if config.related_filters and body.relationship_revision not in {None, config.relationship_revision}:
+            raise HTTPException(409, 'The shared chart relationship revision changed. Ask its owner to update the chart.')
+        revision = config.relationship_revision if config.related_filters else body.relationship_revision
+        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters], 'related_filters': related, 'relationship_revision': revision})
         with scope(board['owner_subject'], board['workspace']):
             job = repository.submit('chart', {'identifier': widget['datasetId'], 'spec': config.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
@@ -280,6 +286,10 @@ def analysis(grant_id: str, widget_id: str):
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
         from ..result_basis import public
         result.update(metrics=[], tables=[], plot=None, notes=source.get('notes', []), basis=public(source.get('basis')))
+        from ..features.analytics.evaluation import public_evaluation
+        evidence = public_evaluation(source.get('evaluation'))
+        if evidence is not None:
+            result['evaluation'] = evidence
         if view == 'plot':
             result['plot'] = source.get('plot')
         elif view == 'table':

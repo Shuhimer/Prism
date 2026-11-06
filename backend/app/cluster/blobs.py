@@ -11,7 +11,7 @@ import boto3
 from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
 from fastapi import HTTPException
-from filelock import FileLock
+from filelock import FileLock, Timeout
 from .context import identity
 
 _pins=ContextVar('blob_pins',default=None)
@@ -45,7 +45,9 @@ def put(path,category='data'):
 
 @contextmanager
 def cache_scope():
+    from .ranged import scope as range_scope
     with ExitStack() as stack:
+        stack.enter_context(range_scope())
         token=_pins.set((stack,set()))
         try: yield
         finally: _pins.reset(token)
@@ -58,29 +60,47 @@ def local(item):
     root=Path(os.environ['DATA_VIZ_DATA_DIR'])/'cache';root.mkdir(parents=True,exist_ok=True)
     digest=hashlib.sha256((key+str(item.get('version'))+item['etag']).encode()).hexdigest()
     path=root/(digest+PurePosixPath(key).suffix)
-    # Allocation + eviction are serialized. Read pins remain held until query completion.
-    with FileLock(str(root/'allocation.lock')):
-        for partial in root.glob('*.partial'): partial.unlink(missing_ok=True)
-        if str(path) not in pins[1]:
-            pin=open(str(path)+'.pin','a+b')
-            fcntl.flock(pin,fcntl.LOCK_SH)
-            pins[0].callback(pin.close);pins[1].add(str(path))
-        if path.exists(): path.touch();return path
-        limit=int(os.environ.get('PRISM_CACHE_BYTES',str(8*1024**3)))
-        used=sum(p.stat().st_size for p in root.iterdir() if p.is_file() and not p.name.endswith(('.lock','.pin','.partial')))
-        for candidate in sorted((p for p in root.iterdir() if p.is_file() and p.suffix in {'.parquet','.csv','.json','.jsonl','.ndjson','.xlsx','.xls','.sqlite','.duckdb'}),key=lambda p:p.stat().st_mtime):
-            if used+item['size']<=limit: break
-            if str(candidate) in pins[1]: continue
-            try:
-                with open(str(candidate)+'.pin','a+b') as pin:
-                    fcntl.flock(pin,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                    size=candidate.stat().st_size;candidate.unlink();used-=size
-            except BlockingIOError: continue
-        if used+item['size']>limit: raise HTTPException(507,'작업 데이터가 pod 캐시 한도를 초과했습니다. 캐시 용량을 늘려 주세요.')
-        request={'Bucket':bucket(),'Key':key,'IfMatch':item['etag']}
-        if item.get('version'): request['VersionId']=item['version']
-        response=client().get_object(**request);staging=path.with_suffix('.partial')
+    # Serialize only downloads of the same immutable object. Allocation and
+    # publication stay atomic, but network I/O never holds the global lock.
+    with FileLock(str(path)+'.download.lock'):
+        reservation=Path(str(path)+'.reserve')
+        staging=Path(str(path)+'.partial')
+        with FileLock(str(root/'allocation.lock')):
+            # A crashed downloader leaves its reservation behind. Nonblocking
+            # object locks distinguish abandoned reservations from active ones.
+            for abandoned in root.glob('*.reserve'):
+                if abandoned == reservation: continue
+                target=Path(str(abandoned)[:-len('.reserve')])
+                try:
+                    with FileLock(str(target)+'.download.lock',timeout=0):
+                        abandoned.unlink(missing_ok=True)
+                        Path(str(target)+'.partial').unlink(missing_ok=True)
+                except Timeout: pass
+            reservation.unlink(missing_ok=True)
+            staging.unlink(missing_ok=True)
+            if str(path) not in pins[1]:
+                pin=open(str(path)+'.pin','a+b')
+                fcntl.flock(pin,fcntl.LOCK_SH)
+                pins[0].callback(pin.close);pins[1].add(str(path))
+            if path.exists(): path.touch();return path
+            limit=int(os.environ.get('PRISM_CACHE_BYTES',str(8*1024**3)))
+            used=sum(p.stat().st_size for p in root.iterdir() if p.is_file() and not p.name.endswith(('.lock','.pin','.partial','.reserve')))
+            used+=sum(int(p.read_text()) for p in root.glob('*.reserve'))
+            for candidate in sorted((p for p in root.iterdir() if p.is_file() and p.suffix in {'.parquet','.csv','.json','.jsonl','.ndjson','.xlsx','.xls','.sqlite','.duckdb'}),key=lambda p:p.stat().st_mtime):
+                if used+item['size']<=limit: break
+                if str(candidate) in pins[1]: continue
+                try:
+                    with open(str(candidate)+'.pin','a+b') as pin:
+                        fcntl.flock(pin,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        size=candidate.stat().st_size;candidate.unlink();used-=size
+                except BlockingIOError: continue
+            if used+item['size']>limit: raise HTTPException(507,'작업 데이터가 pod 캐시 한도를 초과했습니다. 캐시 용량을 늘려 주세요.')
+            reservation.write_text(str(item['size']))
+        response=None
         try:
+            request={'Bucket':bucket(),'Key':key,'IfMatch':item['etag']}
+            if item.get('version'): request['VersionId']=item['version']
+            response=client().get_object(**request)
             size=0;digest_check=hashlib.sha256()
             with staging.open('wb') as out:
                 for chunk in response['Body'].iter_chunks(1024*1024):
@@ -88,8 +108,17 @@ def local(item):
                     if size>item['size']: raise HTTPException(409,'S3 스냅샷 크기가 변경되었습니다.')
                     out.write(chunk);digest_check.update(chunk)
             if size!=item['size'] or (item.get('sha256') and digest_check.hexdigest()!=item['sha256']): raise HTTPException(409,'S3 스냅샷이 변경되었습니다.')
-            staging.replace(path)
-        finally: response['Body'].close();staging.unlink(missing_ok=True)
+            with FileLock(str(root/'allocation.lock')):
+                staging.replace(path)
+                reservation.unlink(missing_ok=True)
+        finally:
+            try:
+                if response is not None: response['Body'].close()
+            finally:
+                with FileLock(str(root/'allocation.lock')):
+                    staging.unlink(missing_ok=True)
+                    reservation.unlink(missing_ok=True)
+
     return path
 
 

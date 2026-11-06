@@ -62,6 +62,8 @@ def put_dashboard(identifier: str, body: BoardBody):
                 raise HTTPException(422, '분석 테이블을 확인해 주세요.')
         elif widget.get('kind', 'chart') != 'chart':
             raise HTTPException(422, '지원하지 않는 위젯입니다.')
-        try: ChartConfig(**widget.get('config',{}))
+        try:
+            chart=ChartConfig(**widget.get('config',{}))
+            if chart.metric:agent.validate_chart(widget['datasetId'],chart)
         except ValueError as exc: raise HTTPException(422,'차트 설정을 확인해 주세요.') from exc
     return cluster_jobs.save_dashboard(identifier,body.name,body.widgets,body.revision) if enabled() else assets.save_local(identifier,body.name,body.widgets,body.revision)

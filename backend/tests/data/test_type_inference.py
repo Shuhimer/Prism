@@ -37,7 +37,10 @@ def test_upload_formats_ignore_null_and_blank_cells(tmp_path,monkeypatch,format)
     else:frame.to_parquet(path,index=False)
     result=imports.ingest(path.name,path,True)
     col=next(c for c in result['columns'] if c['name']=='value')
-    assert col['numeric'] and col['missing']==4
+    if format=='parquet':
+        assert not col['numeric'] and col['missing']==1
+    else:
+        assert col['numeric'] and col['missing']==4
 
 
 def test_double_metadata_flag_is_reconciled_before_analysis(tmp_path,monkeypatch):
@@ -91,3 +94,13 @@ def test_compact_dates_require_every_value_to_be_valid(tmp_path,values,dtype):
     path=tmp_path/'mixed.parquet';pl.DataFrame({'value':values}).write_parquet(path)
     normalize_file(path)
     assert pl.read_parquet(path).schema['value']==dtype
+
+
+@pytest.mark.parametrize('remove',[True,False])
+def test_typed_parquet_preserves_numeric_identifiers_and_literal_null(tmp_path,monkeypatch,remove):
+    monkeypatch.setenv('DATA_VIZ_IMPORT_ROOT',str(tmp_path))
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    path=tmp_path/'typed.parquet'
+    pl.DataFrame({'id':['123','456'],'text':['NULL','null']}).write_parquet(path)
+    result=imports.ingest('typed',path,remove)
+    assert all(not col['numeric'] and col['missing']==0 for col in result['columns'])

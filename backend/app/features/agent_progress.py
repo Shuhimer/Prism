@@ -17,7 +17,21 @@ def job_scope(identifier):
         _local_job.reset(token)
 
 
+class AgentCancelled(RuntimeError):
+    pass
+
+
+def check_cancelled():
+    if _local_job.get():
+        from .. import storage
+        with storage.connect() as conn:
+            row = conn.execute('SELECT status FROM jobs WHERE id=?', (_local_job.get(),)).fetchone()
+        if row and row[0] == 'cancelled':
+            raise AgentCancelled('Agent job cancelled')
+
+
 def publish(events):
+    check_cancelled()
     from ..cluster.context import enabled, attempt
     if enabled():
         current = attempt()

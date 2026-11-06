@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/ai/agentContext.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+const {mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const config={kind:'bar',title:'Revenue',x:'region',y:'revenue'};
 const board={id:'board',name:'Report',revision:3,widgets:[{id:'chart',datasetId:'other',config,layout:{x:0,y:0,w:640,h:410,z:1}},{id:'secret-note',kind:'text',content:'secret document',config:{title:'Note'},datasetId:''}]};
 const dataset={id:'data',name:'Sales',rows:2,columns:[{name:'revenue',dtype:'DOUBLE'}],preview:[{revenue:'raw-secret-row'}],token:'secret-token'};
@@ -61,4 +61,55 @@ test('automatic report places charts and real analysis references in separate ce
 test('agent-created analysis widgets retain the selected column result',()=>{
  const widgets=proposalWidgets({dataset_id:'data',charts:[],analysis_widgets:[{job_id:'run',title:'Column Q-Q',view:'plot',table_index:0,column_index:2,config}]},()=> 'column-widget',false);
  assert.equal(widgets[0].columnIndex,2);assert.equal(widgets[0].runId,'run');assert.equal(widgets[0].view,'plot');
+});
+
+test('builder analysis scope includes chart filters without dashboard filters',()=>{
+ const filters=[{column:'region',operator:'in',values:['West']}];
+ assert.deepEqual(screenContext({...input,page:'builder',config:{...config,cross_filters:filters}}).filters,filters);
+});
+test('continuation progress retains jobs and proposals when the next request fails or is cancelled',()=>{
+ const prior={message:'Analysis completed',model:'model',tools:[{name:'run_analysis'}],proposals:[{type:'chart'}],analysis_jobs:[{id:'completed'}]};
+ const updated=mergeAgentProgress(prior,[{id:'next',phase:'model',summary:'Continuing'}]);
+ assert.deepEqual(updated.analysis_jobs,prior.analysis_jobs);
+ assert.deepEqual(updated.proposals,prior.proposals);
+ assert.equal(updated.message,prior.message);
+ assert.equal(updated.progress[0].id,'next');
+});
+
+test('report widgets retain each authorized source and explanatory notes',()=>{
+ let n=0;
+ const widgets=proposalWidgets({dataset_id:'first',title:'Report',charts:[config,config],chart_dataset_ids:['first','second'],analysis_widgets:[{dataset_id:'third',job_id:'run',title:'Statistics',view:'summary',config}],report_notes:['Verified source limitations']},()=>String(++n),true);
+ assert.deepEqual(widgets.slice(0,3).map(w=>w.datasetId),['first','second','third']);
+ assert.equal(widgets[3].kind,'markdown');
+ assert.equal(widgets[3].content,'Verified source limitations');
+ assert.equal(new Set(widgets.map(w=>w.id)).size,4);
+});
+
+
+test('history keeps all turns since the latest newly generated compact summary',async()=>{
+ const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const turns=[{role:'user',content:'old'},{role:'assistant',content:'checkpoint',reply:{task_summary:'summary',proposals:[]}},...Array.from({length:20},(_,i)=>({role:'user',content:`answer ${i}`})),{role:'assistant',content:'later',reply:{task_summary:'summary',proposals:[]}}];
+ const history=agentHistory(turns);
+ assert.equal(history.length,22);assert.match(history[0].content,/checkpoint/);
+ assert.equal(history[1].content,'answer 0');
+});
+
+test('restored action context tolerates transport key order and absent optional IDs',()=>{
+ const original=screenContext({...input,page:'builder'});
+ const sorted=JSON.parse(JSON.stringify(original,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item));
+ const restored={...sorted,board_id:null,widget_id:null,board:null};
+ assert.equal(sameActionContext(restored,original),true);
+ assert.equal(sameActionContext(restored,{...original,dataset_id:'changed'}),false);
+ assert.equal(sameActionContext(restored,{...original,chart:{...original.chart,title:'Changed while waiting'}}),false);
+ assert.equal(sameActionContext(restored,{...original,page:'dashboard'}),false);
+ const proposal={type:'update_chart',dataset_id:'data',chartBaseline:JSON.stringify(sorted.chart)};
+ assert.doesNotThrow(()=>assertProposalCurrent(proposal,{board,page:'builder',datasetId:'data',config}));
+ assert.throws(()=>assertProposalCurrent(proposal,{board,page:'builder',datasetId:'data',config:{...config,title:'Changed'}}));
+});
+test('restored board fingerprints ignore property order but preserve widget and content changes',()=>{
+ const original=screenContext(input);
+ const sorted=JSON.parse(JSON.stringify(original,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item));
+ assert.equal(sameActionContext(sorted,original),true);
+ assert.notEqual(boardFingerprint(sorted.board),boardFingerprint({...original.board,widgets:[...original.board.widgets].reverse()}));
+ assert.equal(sameActionContext(sorted,{...original,board:{...original.board,name:'Edited'}}),false);
 });

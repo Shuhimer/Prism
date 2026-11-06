@@ -13,12 +13,14 @@ from app.charts import ChartKind
 from typing import get_args
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/charts')
-OUT=parser.parse_args().output;OUT.mkdir(parents=True,exist_ok=True)
-URL='http://127.0.0.1:18091'
+parser.add_argument('--port',type=int,default=18091)
+args=parser.parse_args()
+OUT=args.output;OUT.mkdir(parents=True,exist_ok=True)
+URL=f'http://127.0.0.1:{args.port}'
 with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:
-        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18091'],env=env,stdout=log,stderr=log)
+        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port',str(args.port)],env=env,stdout=log,stderr=log)
         try:
             with httpx.Client(base_url=URL,trust_env=False,timeout=60) as client:
                 for _ in range(150):
@@ -74,6 +76,7 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 page.screenshot(path=str(OUT/'time-editor.png'))
                 dialog.get_by_role('button',name='저장',exact=True).click()
                 expect(dialog).to_have_count(0)
+                page.locator('[data-widget-id=chart-stacked_area]').get_by_role('button',name='항목 선택',exact=True).click()
                 with page.expect_response(lambda r: '/chart' in r.url and r.request.method=='POST' and r.request.post_data_json.get('kind')=='multi_line' and bool(r.request.post_data_json.get('cross_filters'))) as linked:
                     select_value(page.get_by_label('Stacked Area 연동 항목',exact=True),'0')
                 assert 0<linked.value.json()['source_rows']<n

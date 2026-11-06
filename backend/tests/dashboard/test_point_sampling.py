@@ -26,3 +26,34 @@ def test_point_scope_and_oversized_sample(tmp_path,monkeypatch,engine,extended):
         monkeypatch.setenv('PRISM_CHART_MAX_FULL_POINTS','100')
         failed=client.post(path,json={**config,'point_mode':'full'})
         assert failed.status_code==422 and 'density' in failed.text
+
+
+def test_dense_sampling_uses_filtered_population_and_sparse_falls_back(tmp_path,monkeypatch):
+    from app import execution
+    from app.charts import ChartConfig
+    from app.features.visualization import point_sampling
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    monkeypatch.setenv('PRISM_POINT_CACHE_BYTES','0')
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'sampling.sqlite3')
+    data=storage.save('dense',pl.DataFrame({'x':range(10000),'y':range(10000)}).to_pandas())
+    original=point_sampling.indices;calls=[]
+    def sample(population,size):
+        calls.append((population,size));return original(population,size)
+    monkeypatch.setattr(point_sampling,'indices',sample)
+    spec=ChartConfig(kind='scatter',x='x',y='y',max_points=100,cross_filters=[{'column':'x','operator':'range','lower':8000}])
+    first=execution.chart(data['id'],spec);second=execution.chart(data['id'],spec)
+    assert calls==[(2000,100)]*2
+    assert first['data']==second['data'] and len(first['data'])==100
+    assert first['source_rows']==2000 and all(r['x']>=8000 for r in first['data'])
+    assert len({r['x'] for r in first['data']})==100
+    sparse=storage.save('sparse',pl.DataFrame({'x':range(10000),'y':[None]*5000+list(range(5000))}).to_pandas())
+    result=execution.chart(sparse['id'],ChartConfig(kind='scatter',x='x',y='y',max_points=100))
+    assert len(calls)==2 and len(result['data'])==100 and all(r['x']>=5000 for r in result['data'])
+
+
+@pytest.mark.parametrize('population,size',[(0,0),(1,1),(100,100),(100000000,5000)])
+def test_sampling_index_budget(population,size):
+    from app.features.visualization.point_sampling import indices
+    selected=indices(population,size)
+    assert selected==indices(population,size)
+    assert len(set(selected))==size and all(0<=index<population for index in selected)

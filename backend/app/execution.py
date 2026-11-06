@@ -72,11 +72,15 @@ def _query(identifier,spec):
 @measured
 def chart(identifier,config):
     from .features.relationships.execution import scope
-    with scope(identifier,config.related_filters,config.relationship_revision):
-        result=_chart(identifier,config)
-    result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
-    from .result_basis import capture
-    result['basis'] = capture(identifier,'current_query',config.model_dump(),result)
+    from .features.metrics.service import bound
+    with bound(identifier,config) as (effective,metric):
+        with scope(identifier,effective.related_filters,effective.relationship_revision):
+            result=_chart(identifier,effective)
+        result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
+        if metric:
+            result['metric']={key:metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
+        from .result_basis import capture
+        result['basis'] = capture(identifier,'current_query',effective.model_dump(),result)
     return result
 
 

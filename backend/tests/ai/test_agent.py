@@ -35,14 +35,16 @@ def test_metadata_wide_pagination_and_validation(tmp_path, monkeypatch):
     with pytest.raises(HTTPException): agent.metadata(identifier, {'filters': [{'column': 'invented', 'operator': 'in', 'values': ['a']}]})
 
 
-def test_metadata_sample_scope(dataset, monkeypatch):
+def test_metadata_preserves_persisted_estimator_scope(dataset, monkeypatch):
     real = storage.get
     def fake(identifier):
         value = real(identifier); value['rows'] = 100001; return value
     monkeypatch.setattr(storage, 'get', fake)
     result = agent.metadata(dataset, {'columns': ['x']})
-    assert result['columns'][0]['median_approximate']
-    assert '10000' in result['approximation']['median']
+    # A cached exact median must not be relabeled as an estimate by response logic.
+    assert not result['columns'][0]['median_approximate']
+    assert result['statistics_source']=='persisted_dataset_version'
+    assert 't-digest' in result['approximation']['median']
 
 
 def test_workspace_authorization_before_source(dataset, monkeypatch):
@@ -111,7 +113,7 @@ def test_malformed_tool_response_and_loop_limit(dataset, configured, monkeypatch
     assert error.value.status_code == 502
     monkeypatch.setattr(agent, 'provider', lambda *args: {'tool_calls': [tool('describe_screen', {})]})
     result = agent.chat(request(dataset))
-    assert len(result['tools']) == 6 and '한도' in result['message']
+    assert len(result['tools']) == agent.MAX_ROUNDS and '한도' in result['message']
 
 
 def test_insight_filters_and_dispatch(dataset, configured, monkeypatch):

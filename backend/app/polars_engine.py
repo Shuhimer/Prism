@@ -86,8 +86,8 @@ def _source(identifier,seen=None):
     seen.add(identifier);definition=storage.definition(identifier)
     if definition['kind']=='file':
         if 'object' in definition:
-            from .cluster.blobs import local
-            return pl.scan_parquet(local(definition['object']))
+            from .cluster.ranged import parquet
+            return parquet(definition['object'])
         if 'external_files' in definition:
             from .imports import checked_paths
             return pl.scan_parquet(checked_paths(definition),hive_partitioning=definition.get('hive_partitioning',False))
@@ -131,7 +131,11 @@ def _source(identifier,seen=None):
 def profile(identifier):
     frame=source(identifier);schema=frame.collect_schema()
     if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
-    count=int(collect(frame.select(pl.len())).item())
+    definition=storage.definition(identifier)
+    if definition['kind']=='file' and 'object' in definition:
+        from .cluster.ranged import row_count
+        count=row_count(definition['object'])
+    else:count=int(collect(frame.select(pl.len())).item())
     approximate=count>100000
     columns=[];summary=[];items=list(schema.items())
     for start in range(0,len(items),sql.PROFILE_BATCH_COLUMNS):
@@ -141,13 +145,24 @@ def profile(identifier):
             terms.extend([value.null_count().alias(f'm{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'u{index}')])
             if dtype.is_numeric():
                 value=finite(name)
-                terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}')])
+                # A list-literal is_in inside this mixed aggregate causes Polars
+                # 1.44's streaming planner to materialize the finite column. Two
+                # scalar comparisons keep identical null/0/1 semantics and stream.
+                terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}'),value.std(ddof=1).alias(f's{index}'),((value!=0)&(value!=1)).sum().alias(f'b{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'f{index}')])
+                if not approximate:terms.append(value.median().alias(f'd{index}'))
         stats=rows(frame.select(terms))[0]
+        if approximate:
+            # Use a bounded t-digest for large-population medians; avoid materializing
+            # every value in a Polars exact median aggregate. Only at registration.
+            medians=[f'approx_quantile({sql.finite(name)},0.5) AS d{index}' for index,(name,dtype) in enumerate(chunk) if dtype.is_numeric()]
+            if medians:
+                with sql.session() as connection:
+                    stats.update(sql.rows(connection,f'SELECT {",".join(medians)} FROM ({sql.source(identifier)})')[0])
         for index,(name,dtype) in enumerate(chunk):
             columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-            if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}']})
+            if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
     selected,limit,preview_meta=sql.preview_window(schema)
-    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit)),**preview_meta,'engine':'polars','profile_cached':True}
+    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit)),**preview_meta,'engine':'polars','profile_cached':True,'statistics_version':1}
 
 
 def unsafe_reason(identifier,seen=None):

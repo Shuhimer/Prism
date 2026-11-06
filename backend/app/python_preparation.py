@@ -32,6 +32,7 @@ def require_enabled():
 
 def docker_run(folder,seconds):
     config=require_enabled();name='prism-prep-'+uuid4().hex
+    maximum=json.loads((Path(folder)/'input/spec.json').read_text())['max_output_bytes']
     command=['docker','--host',os.environ.get('PRISM_PYTHON_DOCKER_HOST','unix:///var/run/docker.sock')]
     def invoke(args,timeout=30):
         return subprocess.run(command+args,capture_output=True,text=True,timeout=timeout,check=False)
@@ -40,17 +41,29 @@ def docker_run(folder,seconds):
           '--memory-swap',os.environ.get('PRISM_PYTHON_PREP_MEMORY','2g'),'--cpus','2','--user','10001:10001',
           '--log-driver','none','--tmpfs','/tmp:rw,noexec,nosuid,size=268435456',
           '--mount',f'type=bind,src={folder}/input,dst=/input,readonly',
-          '--mount',f'type=bind,src={folder}/output,dst=/output']
+          '--tmpfs',f'/output:rw,noexec,nosuid,nodev,size={maximum+1024**2},nr_inodes=4096,uid=10001,gid=10001,mode=0700']
     # Docker client defaults can inject host proxy credentials; deny those too.
     for key in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY','http_proxy','https_proxy','all_proxy','no_proxy'):
         args+=['--env',key+'=']
     try:
-        launched=invoke(args+[config['image']])
+        launched=invoke(args+[config['image'],'--hold'])
         if launched.returncode: raise HTTPException(503,'격리 Python 컨테이너를 시작하지 못했습니다. 관리자 설정을 확인하세요.')
-        waited=invoke(['wait',name],seconds+30)
-        if waited.returncode: raise HTTPException(503,'Python 실행 상태를 확인하지 못했습니다.')
-        return waited.stdout.strip()=='0'
-    except subprocess.TimeoutExpired: raise HTTPException(408,'Python 실행 제한 시간을 초과했습니다.') from None
+        deadline=time.monotonic()+seconds+15
+        while time.monotonic()<deadline:
+            ready=invoke(['exec',name,'python','-I','/runner/runner.py','--ready'],timeout=5)
+            if ready.returncode==0: break
+            running=invoke(['inspect','--format','{{.State.Running}}',name],timeout=5)
+            if running.returncode or running.stdout.strip()!='true': return False
+            time.sleep(.1)
+        else: raise HTTPException(408,'Python 실행 제한 시간을 초과했습니다.')
+        from .python_transfer import read_docker_file
+        read_docker_file(command,name,'status.json',Path(folder)/'output/status.json',8192)
+        status=json.loads((Path(folder)/'output/status.json').read_text())
+        if not isinstance(status,dict) or status.get('ok') is not True: return False
+        read_docker_file(command,name,'result.parquet',Path(folder)/'output/result.parquet',maximum)
+        return True
+    except (subprocess.TimeoutExpired,TimeoutError): raise HTTPException(408,'Python 실행 제한 시간을 초과했습니다.') from None
+    except ValueError: raise HTTPException(422,'Python output is invalid or exceeds its transfer limit.') from None
     except OSError: raise HTTPException(503,'격리 Python 실행기를 사용할 수 없습니다.') from None
     finally:
         try: invoke(['rm','--force',name])
@@ -64,6 +77,7 @@ def kubernetes_job(folder,seconds):
     pvc=os.environ.get('PRISM_PYTHON_PREP_PVC','')
     if not pvc: raise HTTPException(503,'Python 실행용 공유 PVC가 설정되지 않았습니다.')
     name='prism-prep-'+uuid4().hex
+    maximum=json.loads((Path(folder)/'input/spec.json').read_text())['max_output_bytes']
     root=Path(os.environ['PRISM_PYTHON_PREP_ROOT']).resolve()
     relative=folder.relative_to(root).as_posix()
     sa=Path('/var/run/secrets/kubernetes.io/serviceaccount')
@@ -75,14 +89,20 @@ def kubernetes_job(folder,seconds):
     spec={'apiVersion':'batch/v1','kind':'Job','metadata':{'name':name,'labels':{'prism-python-preparation':'true'}},'spec':{
         'backoffLimit':0,'activeDeadlineSeconds':seconds+30,'ttlSecondsAfterFinished':300,
         'template':{'metadata':{'labels':{'prism-python-preparation':'true'}},'spec':{
-            'automountServiceAccountToken':False,'restartPolicy':'Never',
-            'securityContext':{'runAsNonRoot':True,'runAsUser':10001,'runAsGroup':10001,'seccompProfile':{'type':'RuntimeDefault'}},
+            'automountServiceAccountToken':False,'restartPolicy':'Never','shareProcessNamespace':False,
+            'securityContext':{'runAsNonRoot':True,'runAsUser':10001,'runAsGroup':10001,'fsGroup':10001,'fsGroupChangePolicy':'OnRootMismatch','seccompProfile':{'type':'RuntimeDefault'}},
             'containers':[{'name':'python','image':config['image'],
                 'securityContext':{'allowPrivilegeEscalation':False,'readOnlyRootFilesystem':True,'capabilities':{'drop':['ALL']}},
                 'resources':{'requests':{'cpu':'250m','memory':'256Mi'},'limits':{'cpu':'2','memory':os.environ.get('PRISM_PYTHON_PREP_MEMORY','2Gi'),'ephemeral-storage':'1Gi'}},
                 'volumeMounts':[{'name':'data','mountPath':'/input','subPath':relative+'/input','readOnly':True},
-                                {'name':'data','mountPath':'/output','subPath':relative+'/output'}, {'name':'tmp','mountPath':'/tmp'}]}],
-            'volumes':[{'name':'data','persistentVolumeClaim':{'claimName':pvc}},{'name':'tmp','emptyDir':{'sizeLimit':'256Mi'}}]}}}}
+                                {'name':'scratch','mountPath':'/output'}, {'name':'tmp','mountPath':'/tmp'}]},
+                {'name':'export','image':config['image'],'args':['--export',str(maximum),str(seconds+10)],
+                 'securityContext':{'allowPrivilegeEscalation':False,'readOnlyRootFilesystem':True,'capabilities':{'drop':['ALL']}},
+                 'resources':{'requests':{'cpu':'50m','memory':'32Mi'},'limits':{'cpu':'1','memory':'128Mi'}},
+                 'volumeMounts':[{'name':'scratch','mountPath':'/output','readOnly':True},
+                                 {'name':'data','mountPath':'/export','subPath':relative+'/output'}]}],
+            'volumes':[{'name':'data','persistentVolumeClaim':{'claimName':pvc}},{'name':'tmp','emptyDir':{'medium':'Memory','sizeLimit':'256Mi'}},
+                       {'name':'scratch','emptyDir':{'medium':'Memory','sizeLimit':str(maximum+1024**2)}}]}}}}
     runtime=os.environ.get('PRISM_PYTHON_PREP_RUNTIME_CLASS')
     if runtime: spec['spec']['template']['spec']['runtimeClassName']=runtime
     pull_secrets=json.loads(os.environ.get('PRISM_PYTHON_PREP_IMAGE_PULL_SECRETS','[]'))
@@ -118,7 +138,6 @@ def python_frame(source,spec,preview):
     # The random per-run directory is never selected by client-provided paths.
     with tempfile.TemporaryDirectory(prefix='run-',dir=root) as tmp:
         folder=Path(tmp).resolve();inp=folder/'input';out=folder/'output';inp.mkdir();out.mkdir()
-        if config['backend']=='docker': out.chmod(0o777)
         if preview: source=source.head(1000)
         if not pe.SLOTS.acquire(timeout=120): raise HTTPException(503,'전처리 대기열이 가득 찼습니다.')
         try: source.sink_parquet(inp/'source.parquet',compression='zstd',engine='streaming')
@@ -138,7 +157,7 @@ def python_frame(source,spec,preview):
             if status_path.is_file() and not status_path.is_symlink():
                 try:
                     with status_path.open() as handle: status=json.loads(handle.read(8192))
-                    if isinstance(status.get('error'),str): message=status['error'][:2500]
+                    if isinstance(status,dict) and isinstance(status.get('error'),str): message=status['error'][:2500]
                 except (OSError,ValueError): pass
             raise HTTPException(422,message)
         if not path.exists() or path.is_symlink() or not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size>maximum:

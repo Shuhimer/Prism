@@ -159,7 +159,12 @@ def start_local(identifier):
 
 def tick():
     reconcile()
-    with accounts.connection() as conn:rows=execute(conn,'SELECT workspace,owner,id FROM prism_report_schedules WHERE enabled=1 AND next_due_at<=? ORDER BY next_due_at LIMIT 20',(activity.stamp(),)).fetchall()
+    with accounts.connection() as conn:
+        rows=execute(conn,"""SELECT s.workspace,s.owner,s.id FROM prism_report_schedules s
+            WHERE s.enabled=1 AND s.next_due_at<=? AND NOT EXISTS (
+                SELECT 1 FROM prism_report_deliveries d WHERE d.schedule_id=s.id
+                AND d.status IN ('queued','rendering','sending'))
+            ORDER BY s.next_due_at LIMIT 20""",(activity.stamp(),)).fetchall()
     for item in rows:
         with scope(item['owner'],item['workspace']):
             try:

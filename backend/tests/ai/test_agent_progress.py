@@ -81,3 +81,67 @@ def test_cluster_progress_requires_current_lease(monkeypatch):
     with scope('user', 'workspace', Attempt('job', 1, 'result')):
         with pytest.raises(repository.LostLease): agent_progress.Progress().add('model', 'Next action')
     assert not queries
+
+
+def test_cancel_local_agent_stops_tools_and_preserves_cancelled_state(dataset, configured, monkeypatch):
+    from app.cluster.control import cancel_job
+    ready, release, finished = threading.Event(), threading.Event(), threading.Event()
+    submitted = []
+    def provider(*args):
+        ready.set()
+        assert release.wait(5)
+        return {'tool_calls': [tool('run_analysis', {'dataset_id': dataset, 'config': {'method': 'descriptive', 'features': ['x']}})]}
+    monkeypatch.setattr(agent, 'provider', provider)
+    monkeypatch.setattr(agent, 'submit_analysis', lambda args: submitted.append(args))
+    def execute():
+        try: return agent.chat(request(dataset))
+        finally: finished.set()
+    job = jobs.submit('agent_chat', execute)
+    try:
+        assert ready.wait(5)
+        assert cancel_job(job['id'])['status'] == 'cancelled'
+    finally:
+        release.set()
+    assert finished.wait(5)
+    assert not submitted
+    assert jobs.get(job['id'])['status'] == 'cancelled'
+
+
+def test_builder_analysis_rejects_dropped_chart_filters(dataset, configured, monkeypatch):
+    submitted = []
+    responses = iter([
+        {'tool_calls': [tool('run_analysis', {'dataset_id': dataset, 'config': {'method': 'descriptive', 'features': ['x']}})]},
+        {'content': 'Filter mismatch corrected.'},
+    ])
+    monkeypatch.setattr(agent, 'provider', lambda *args: next(responses))
+    monkeypatch.setattr(agent, 'submit_analysis', lambda args: submitted.append(args))
+    payload = request(dataset)
+    payload['context'].update(page='builder', chart={'kind': 'bar', 'x': 'group', 'y': 'x', 'cross_filters': [{'column': 'group', 'operator': 'in', 'values': ['a']}]})
+    reply = agent.chat(payload)
+    assert not submitted
+    assert any(event['phase'] == 'rejected' for event in reply['progress'])
+
+
+def test_cancel_queued_local_agent_never_starts(dataset, monkeypatch):
+    from types import SimpleNamespace
+    pending, executed = [], []
+    monkeypatch.setattr(jobs, 'EXECUTOR', SimpleNamespace(submit=lambda callback: pending.append(callback)))
+    job = jobs.submit('agent_chat', lambda: executed.append(True))
+    assert jobs.cancel_agent(job['id'])['status'] == 'cancelled'
+    pending.pop()()
+    assert not executed
+    assert jobs.get(job['id'])['status'] == 'cancelled'
+
+
+def test_local_worker_cannot_publish_success_over_cancellation(dataset, monkeypatch):
+    from types import SimpleNamespace
+    pending = []
+    monkeypatch.setattr(jobs, 'EXECUTOR', SimpleNamespace(submit=lambda callback: pending.append(callback)))
+    def execute():
+        jobs.cancel_agent(agent_progress._local_job.get())
+        return {'message': 'Provider response arrived after cancellation'}
+    job = jobs.submit('agent_chat', execute)
+    pending.pop()()
+    final = jobs.get(job['id'])
+    assert final['status'] == 'cancelled'
+    assert final['result'] is None

@@ -130,6 +130,9 @@ def session(timeout_seconds=None):
         memory = os.environ.get('DATA_VIZ_QUERY_MEMORY', '256MB')
         if not re.fullmatch(r'[1-9]\d*(MB|GB)', memory): raise HTTPException(500, '쿼리 메모리 설정이 잘못되었습니다.')
         connection = duckdb.connect(config={'memory_limit':memory,'threads':max(1,min(4,int(os.environ.get('DATA_VIZ_QUERY_THREADS','2')))),'temp_directory':folder,'preserve_insertion_order':False})
+        from .cluster.ranged import filesystem
+        remote=filesystem()
+        if remote is not None:connection.register_filesystem(remote)
         connection.execute("SET max_temp_directory_size='8GiB'")
         connection.execute('SET enable_progress_bar=false')
         def interrupt():
@@ -185,8 +188,8 @@ def _source(identifier: str, seen=None) -> str:
     kind = definition['kind']
     if kind == 'file':
         if 'object' in definition:
-            from .cluster.blobs import local
-            return f'SELECT * FROM read_parquet({literal(local(definition["object"]))})'
+            from .cluster.ranged import url
+            return f'SELECT * FROM read_parquet({literal(url(definition["object"]))})'
         if 'external_files' in definition:
             from .imports import checked_paths
             files=checked_paths(definition)

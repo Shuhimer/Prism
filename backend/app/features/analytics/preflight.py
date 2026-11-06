@@ -28,8 +28,10 @@ MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
 @storage.pinned_entry
 def check(identifier,request):
+    from .evaluation import validation_policy
+    validation = validation_policy(request)
     profile=storage.get(identifier);columns={c['name']:c for c in profile['columns']}
-    features=list(dict.fromkeys(request.features));method=request.method;errors=[];warnings=[];scope=policy(request)
+    features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
     from .feature_policy import INDEPENDENT,feature_policy
     if method=='kaplan_meier':features=[request.target]
     if method in INDEPENDENT and len(features)>1:
@@ -72,14 +74,13 @@ def check(identifier,request):
         extras.append(request.event_column)
     require(not(request.execution_mode=='sample' and method in CHANGES|{'autoregression','kaplan_meier','cox_ph'}),'Ordered and survival methods require whole-data execution.')
     require(not request.tuning.enabled or method in REGRESSIONS|CLASSIFIERS|{'autoregression'},'Automatic parameter search is unavailable for this method.')
-    if method=='regression_compare':require(request.observation_unit=='independent','Regression comparison requires independent observations.')
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
     require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
-    if errors:return {'valid':False,'errors':errors,'warnings':[],'valid_rows':None,'scope':scope}
+    if errors:return {'valid':False,'errors':errors,'warnings':warnings,'valid_rows':None,'scope':scope}
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
-    source=f'({e.source(identifier)}) AS input';where=(' OR ' if method=='descriptive' else ' AND ').join(conditions)
+    source=f'({e.source(identifier)}) AS input';where=(' OR ' if method in {'descriptive','correlation'} else ' AND ').join(conditions)
     with e.session() as connection:
         if request.execution_mode=='sample':
             connection.execute('SET threads=1')
@@ -94,7 +95,19 @@ def check(identifier,request):
         if method=='hotelling':minimum=len(features)+2
         if method=='regression_compare':minimum=max(12,len(features)+4)
         if method in {'descriptive','association_rules'}:minimum=1
-        require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
+        if method == 'correlation':
+            import itertools, math
+            pairs=list(itertools.combinations(features,2))
+            expressions=[]
+            for index,(left,right) in enumerate(pairs):
+                a,b=e.finite(left),e.finite(right)
+                expressions.extend([f'count(*) FILTER(WHERE {a} IS NOT NULL AND {b} IS NOT NULL) AS n{index}',f'corr({a},{b}) AS r{index}'])
+            counts=scan(connection,f'SELECT {",".join(expressions)} FROM {source}')[0]
+            usable=sum(counts[f'n{i}']>=3 and counts[f'r{i}'] is not None and math.isfinite(counts[f'r{i}']) for i in range(len(pairs)))
+            require(usable>0,'At least one varying column pair with 3 finite observations is required.')
+            warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
+        else:
+            require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
         if method not in {'descriptive','association_rules','kaplan_meier'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):

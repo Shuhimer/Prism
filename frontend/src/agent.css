@@ -44,3 +44,11 @@
 .agent-panel .agent-turn-error{margin:6px 0;padding:10px 12px;border:1px solid var(--divider);border-left:3px solid var(--danger);border-radius:8px;background:var(--surface-muted);font-size:12px;line-height:1.6}
 .agent-turn-error>small{color:var(--danger)}.agent-turn-error p{margin:4px 0;white-space:pre-wrap}
 .agent-settings-body .agent-display-controls{display:flex;margin-bottom:10px}
+
+.agent-question{border:1px solid var(--accent);border-radius:8px;padding:14px;margin-top:12px;background:var(--surface)}
+.agent-question>strong{display:block;line-height:1.6;overflow-wrap:anywhere}
+.agent-question-options{display:grid;gap:8px;margin-block:12px}
+.agent-question-options .button{white-space:normal;text-align:left;justify-content:space-between;overflow-wrap:anywhere}
+.agent-question-options small{flex-shrink:0;color:var(--accent)}
+
+.agent-new-response{align-self:center;flex:0 0 auto;padding:6px 12px;font-size:12px;color:var(--accent);border-color:var(--accent)}

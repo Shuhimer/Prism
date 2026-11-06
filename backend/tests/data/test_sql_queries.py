@@ -113,3 +113,70 @@ def test_snapshot_limits_and_cluster_query_dispatch(client,tmp_path,monkeypatch)
     assert exc.value.status_code==413
     from app import storage
     assert list((storage.catalog_path().parent/'connector-staging').iterdir())==[]
+
+@pytest.mark.parametrize('kind',['sqlite','duckdb'])
+def test_query_declared_nullable_types_survive_empty_values(client,tmp_path,kind):
+    from app import polars_engine
+    if kind=='sqlite':
+        import sqlite3
+        path=tmp_path/'declared.sqlite';conn=sqlite3.connect(path)
+    else:
+        import duckdb
+        path=tmp_path/'declared.duckdb';conn=duckdb.connect(str(path))
+    try:
+        conn.execute('CREATE TABLE sales(id INTEGER, amount DOUBLE, code VARCHAR)')
+        conn.execute("INSERT INTO sales VALUES(1,NULL,NULL),(2,12.5,'123')")
+        if kind=='sqlite':conn.commit()
+    finally:conn.close()
+    response=client.post('/api/admin/connections/files',data={'alias':'declared','kind':kind},files={'file':(path.name,path.read_bytes())})
+    assert response.status_code==200,response.text
+    schemas=[]
+    for selected in (1,2):
+        output=run({'connection':'declared','sql':'SELECT s.amount AS value, s.code FROM main.sales s WHERE id=:id','parameters':{'id':{'type':'integer','value':str(selected)}}})
+        schemas.append(polars_engine.source(output['id']).collect_schema())
+    assert schemas[0]==schemas[1]
+    assert str(schemas[0]['code'])=='String'
+    assert str(schemas[0]['value'])=='Float64'
+
+
+def test_duckdb_query_preserves_declared_decimal_precision(client,tmp_path):
+    import duckdb
+    from app import polars_engine
+    path=tmp_path/'decimals.duckdb'
+    with duckdb.connect(str(path)) as conn:
+        conn.execute('CREATE TABLE sales(id INTEGER, amount DECIMAL(18,2))')
+        conn.execute('INSERT INTO sales VALUES(1,1.00),(2,100.00),(3,NULL)')
+    response=client.post('/api/admin/connections/files',data={'alias':'decimals','kind':'duckdb'},files={'file':(path.name,path.read_bytes())})
+    assert response.status_code==200,response.text
+    for selected in (1,2,3):
+        output=run({'connection':'decimals','sql':'SELECT amount FROM main.sales WHERE id=:id','parameters':{'id':{'type':'integer','value':str(selected)}}})
+        assert str(polars_engine.source(output['id']).collect_schema()['amount'])=='Decimal(precision=18, scale=2)'
+
+
+def test_shared_execution_deadline_interrupts_real_sqlite_query():
+    from contextlib import ExitStack
+    from sqlalchemy import create_engine
+    from sqlalchemy.exc import OperationalError
+    from app.features.connections.drivers import execution_deadline
+    engine=create_engine('sqlite://')
+    try:
+        with engine.connect() as conn, ExitStack() as resources:
+            execution_deadline(conn,'sqlite',.01,resources)
+            with pytest.raises(OperationalError,match='interrupted'):
+                conn.exec_driver_sql('WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<100000000) SELECT sum(x) FROM n')
+    finally:
+        engine.dispose()
+
+
+def test_sqlite_temporal_and_decimal_raw_values_remain_readable():
+    from sqlalchemy import create_engine,text
+    from sqlglot import parse_one
+    from app.features.connections.query.schema import result_types,array
+    with create_engine('sqlite://').connect() as conn:
+        conn.execute(text('CREATE TABLE sales(amount NUMERIC(18,2), day DATE, stamp TIMESTAMP)'))
+        conn.execute(text("INSERT INTO sales VALUES(12.50,'2026-11-05','2026-11-05 12:00:00')"))
+        query='SELECT * FROM sales'
+        result=conn.execute(text(query))
+        declared=result_types(conn,result,'sqlite',parse_one(query))
+        row=result.fetchone()
+        assert [array([value],declared[name]).to_pylist()[0] for name,value in zip(result.keys(),row)]==[12.5,'2026-11-05','2026-11-05 12:00:00']

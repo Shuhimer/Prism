@@ -6,6 +6,7 @@ from contextlib import nullcontext
 from uuid import uuid4,uuid5,NAMESPACE_URL
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
+from psycopg import Rollback
 from . import db,cache,scheduling
 from .context import identity,attempt
 
@@ -31,11 +32,25 @@ def submit(kind,payload,key=None,conn=None,identifier=None):
     from .. import storage
     from ..features.relationships.execution import prepare_payload
     payload=prepare_payload(kind,dict(payload))
-    pins=storage.capture_pins(payload)
+    from ..features.metrics.service import prepare_payload as metric_payload
+    payload=metric_payload(kind,payload)
+    pins={**storage.capture_pins(payload),**payload.pop('_metric_pins',{})}
     if pins: payload['_dataset_pins']=pins
     who=identity();digest=fingerprint(kind,payload)
     with (nullcontext(conn) if conn is not None else db.connection()) as conn:
-        # One admission lock bounds the shared infrastructure across all workspaces.
+        # Common read reuse does not allocate capacity. A nested transaction
+        # releases any speculative job locks on a miss before taking admission
+        # locks, preserving global -> workspace -> job lock ordering.
+        # New idempotency aliases still use serialized admission below.
+        if key is None and kind in INTERACTIVE:
+            with conn.transaction():
+                cached_key=cache.fingerprint(conn,kind,payload)
+                reused=cache.reuse(conn,cached_key)
+                if reused:
+                    return public(reused)
+                raise Rollback()
+        # Only actual admission (or a new idempotency binding) needs the shared
+        # capacity lock. Limits remain atomic across workspaces.
         conn.execute('SELECT pg_advisory_xact_lock(74213178)')
         conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(who.workspace,))
         if key:
@@ -58,6 +73,12 @@ def submit(kind,payload,key=None,conn=None,identifier=None):
         if count>=int(os.environ.get('PRISM_WORKSPACE_MAX_JOBS','20')): raise HTTPException(429,'워크스페이스의 동시 작업 한도를 초과했습니다.',headers={'Retry-After':'2'})
         total=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status IN ('queued','running')").fetchone()['n']
         if total>=int(os.environ.get('PRISM_GLOBAL_MAX_JOBS','1000')): raise HTTPException(429,'전체 작업 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.',headers={'Retry-After':'5'})
+        from ..features.jobs.resources import units, limit
+        if units(kind)>scheduling.resource_capacity(kind):
+            raise HTTPException(422,'This operation exceeds the configured workspace execution credits.')
+        owned=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE workspace=%s AND actor=%s AND status IN ('queued','running')",(who.workspace,who.subject)).fetchone()['n']
+        if owned>=limit('PRISM_ACTOR_MAX_JOBS',10):
+            raise HTTPException(429,'Your pending job limit is reached. Other workspace members retain their own allowance.',headers={'Retry-After':'2'})
         identifier=identifier or uuid4().hex
         row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
         conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
@@ -73,9 +94,11 @@ def public(row):
 
 def get(identifier,raw=False,conn=None):
     with (nullcontext(conn) if conn is not None else db.connection()) as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
-    if not row: raise HTTPException(404,'작업이 없습니다.')
+    if not row or (row['kind'] in {'agent_chat','agent_prompts'} and row['actor']!=identity().subject): raise HTTPException(404,'작업이 없습니다.')
     from .. import storage
     storage.authorize_payload(row['payload'])
+    from ..features.agent_support.transport_authorization import authorize_transport
+    authorize_transport(row['kind'],row['payload'],row['result'],identifier)
     return row if raw else public(row)
 
 
@@ -84,7 +107,11 @@ def list_jobs():
     from .. import storage
     visible=[]
     for row in rows:
-        try: storage.authorize_payload(row['payload'])
+        if row['kind'] in {'agent_chat','agent_prompts'} and row['actor']!=identity().subject:continue
+        try:
+            storage.authorize_payload(row['payload'])
+            from ..features.agent_support.transport_authorization import authorize_transport
+            authorize_transport(row['kind'],row['payload'],row['result'],row['id'])
         except HTTPException: continue
         visible.append(row)
     return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in visible]
@@ -200,6 +227,15 @@ def dataset_profile(identifier,profile):
     with db.connection() as conn:
         guard(conn)
         conn.execute('UPDATE prism_datasets SET profile=%s WHERE workspace=%s AND id=%s AND origin_job=%s AND fence=%s',(Jsonb(profile),identity().workspace,identifier,attempt().job_id,attempt().fence))
+
+
+def upgrade_dataset_statistics(identifier, profile):
+    """Enrich an authorized immutable version without changing publication/lineage."""
+    previous = dataset_row(identifier)
+    with db.connection() as conn:
+        if attempt() is not None: guard(conn)
+        conn.execute('UPDATE prism_datasets SET profile=%s WHERE workspace=%s AND id=%s AND profile IS NOT DISTINCT FROM %s',
+                     (Jsonb(profile), identity().workspace, identifier, Jsonb(previous['profile']) if previous['profile'] is not None else None))
 
 
 def dataset_discard(identifier):

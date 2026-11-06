@@ -61,3 +61,5 @@ make web
 [소스 구조·모듈별 테스트](docs/development/README.md), [아키텍처 결정](docs/architecture/decisions/README.md), [검증 범위](docs/validation/README.md)를 참고하세요. 기능 변경 시 관련 문서와 테스트를 함께 갱신합니다.
 
 이 저장소는 비공개 프로젝트이며 별도의 오픈소스 라이선스를 부여하지 않습니다. 외부 배포·재사용 조건과 지원 범위는 저장소 소유자가 정합니다. 보안 문제의 전달 원칙은 [보안 정책](SECURITY.md)을 따릅니다.
+
+설치 경로: [요구사항](docs/install/00-requirements.md) · [최소 실행](docs/install/01-local.md) · [이미지 빌드](docs/install/07-images.md) · [Kubernetes](docs/install/02-cluster.md) · [전체 기능 활성화](docs/install/08-full-service.md)

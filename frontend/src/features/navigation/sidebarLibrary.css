@@ -35,3 +35,6 @@
 .library-toggle{flex-shrink:0;justify-content:flex-start;border:0;background:transparent;color:var(--text-muted);padding:5px;font-size:11px;min-height:28px}
 .library-resize{height:9px;min-height:9px;cursor:row-resize;touch-action:none;position:relative;margin-top:-6px;flex-shrink:0}.library-resize:after{content:'';display:block;width:36px;height:3px;border-radius:2px;background:var(--border);margin:3px auto}.library-resize:hover:after,.library-resize:focus-visible:after{background:var(--accent)}
 .sidebar>.sidebar-library[data-collapsed=true]{flex:0 0 auto;min-height:36px;padding-top:4px}.sidebar:has(.sidebar-library[data-collapsed=true])>nav,.sidebar:has(.sidebar-library[data-sized=true])>nav{flex:1;max-height:none}.sidebar>.sidebar-library[data-sized=true]:not([data-collapsed=true]){min-height:260px;max-height:65dvh}
+
+.library-tabs>button{flex-wrap:wrap;column-gap:5px;row-gap:0;word-break:keep-all;line-height:1.4}
+.library-tabs small{white-space:nowrap}

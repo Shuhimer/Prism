@@ -8,6 +8,9 @@ from .contracts import validate
 from . import aggregates, distributions, points
 
 
+from ..datasets.point_samples import cached
+
+@cached('extended')
 def prepare(identifier,config):
     profile,columns,sql=context(identifier,config)
     validate(config,columns)

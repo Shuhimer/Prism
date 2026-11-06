@@ -94,7 +94,12 @@ def test_analysis_methods(sample, method):
     assert response.status_code == 200, response.text
     result = response.json()
     assert result['method'] == method
-    assert result['used_rows'] == 240
+    if method=='anova':
+        assert result['row_accounting']=='per_column' and result['used_rows'] is None
+        assert [entry['column'] for entry in result['column_results']]==['revenue','cost']
+        assert all(entry['status']=='succeeded' and entry['result']['used_rows']==240 for entry in result['column_results'])
+    else:
+        assert result['used_rows'] == 240
     assert result['tables']
     json.dumps(result, allow_nan=False)
 

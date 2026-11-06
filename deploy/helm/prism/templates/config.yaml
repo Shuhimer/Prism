@@ -56,6 +56,10 @@ data:
   PRISM_QUERY_CACHE_RESULT_BYTES: {{ .Values.runtime.queryCacheResultBytes | quote }}
   PRISM_WORKSPACE_RUNNING_INTERACTIVE: {{ .Values.runtime.workspaceRunningInteractive | quote }}
   PRISM_WORKSPACE_RUNNING_BATCH: {{ .Values.runtime.workspaceRunningBatch | quote }}
+  PRISM_WORKSPACE_INTERACTIVE_UNITS: {{ .Values.runtime.workspaceInteractiveUnits | quote }}
+  PRISM_WORKSPACE_BATCH_UNITS: {{ .Values.runtime.workspaceBatchUnits | quote }}
+  PRISM_ACTOR_RUNNING_PER_LANE: {{ .Values.runtime.actorRunningPerLane | quote }}
+  PRISM_ACTOR_MAX_JOBS: {{ .Values.runtime.actorMaxJobs | quote }}
   PRISM_DIRECT_UPLOAD_ENABLED: {{ .Values.runtime.directUploadEnabled | quote }}
   PRISM_MAX_UPLOAD_SESSIONS: {{ .Values.runtime.maxUploadSessions | quote }}
   PRISM_UPLOAD_IDLE_TIMEOUT_SECONDS: {{ .Values.runtime.uploadIdleTimeoutSeconds | quote }}

@@ -7,9 +7,19 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
   const rows=p.data as Record<string,any>[];
   const kind=p.kind,axis=p.x_axis_type||'category',zone=p.time_zone||'UTC';
   const date=(value:number,displayZone=zone)=>new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,year:'numeric',month:'short',day:'2-digit',...(p.time_unit==='day'||p.time_unit==='week'||p.time_unit==='month'||p.time_unit==='quarter'||p.time_unit==='year'?{}:{hour:'2-digit',minute:'2-digit',...(p.time_unit==='raw'?{second:'2-digit',fractionalSecondDigits:3}:{})})}).format(value);
+  // Axis ticks need a compact label; tooltip metadata keeps the full timestamp.
+  const axisDate=(value:number,displayZone=zone)=> {
+    const unit=p.time_unit;
+    const dateOnly=['day','week','month','quarter','year'].includes(unit||'');
+    const format:Intl.DateTimeFormatOptions={timeZone:displayZone,year:'numeric',month:'2-digit',...(['month','quarter','year'].includes(unit||'')?{}:{day:'2-digit'})};
+    if(unit==='year') { delete format.month; format.year='numeric'; }
+    if(!dateOnly) { format.hour='2-digit'; format.minute='2-digit'; format.hourCycle='h23'; }
+    if(unit==='raw') { format.second='2-digit'; format.fractionalSecondDigits=3; }
+    return new Intl.DateTimeFormat('en-GB',format).format(value).replace(', ', '\n');
+  };
   const keys=[...new Set(rows.map(r=>r.x))];
   const label=(value:any)=>axis==='time'?date(value):String((axis==='category'?rows.find(r=>r.x===value)?.label:value)??value??'(missing)');
-  const timeAxis=(name:string,type:string,displayZone=zone)=>({type,name:type==='time'?`${name} (${displayZone})`:name,nameLocation:'middle',nameGap:30,axisLabel:type==='time'?{formatter:(v:number)=>date(v,displayZone),hideOverlap:true}:{hideOverlap:true}});
+  const timeAxis=(name:string,type:string,displayZone=zone)=>({type,name:type==='time'?`${name} (${displayZone})`:name,nameLocation:'middle',nameGap:30,axisLabel:type==='time'?{formatter:(v:number)=>axisDate(v,displayZone),hideOverlap:true}:{hideOverlap:true}});
   const coordinate=(r:any)=>axis==='category'?keys.indexOf(r.x):r.x;
   const item=(r:any,index:number,value:any)=>({value,linkedSelection:p.selections?.[index],meta:{[p.x_label||config.x||'X']:label(r.x??r.label),...(r.x_end>r.x?{'Range end':label(r.x_end)}:{}),...(r.y!=null?{Y:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y}:{}),...(r.group!=null?{Series:r.group}:{}),Value:r.value,...(r.raw_value!=null?{'Raw value':r.raw_value}:{}),...(r.lower!=null?{Lower:r.lower,Upper:r.upper}:{}),...(r.target!=null?{Target:r.target}:{})}});
   const option:any={animation:false,useUTC:true,aria:{enabled:true},color:[config.color||palette[0],...palette.filter(c=>c!==(config.color||palette[0]))],grid:{left:80,right:55,top:40,bottom:85},xAxis:{...timeAxis(p.x_label||config.x||'X',axis),...(axis==='category'?{data:keys.map(label)}:{})},yAxis:timeAxis(p.y_label||config.y||'Value',p.y_axis_type||'value',p.y_time_zone),legend:{bottom:0,type:'scroll'},tooltip:{trigger:'item',confine:true,formatter:(event:any)=>{const data=event.data||{};return Object.entries(data.meta||{Name:event.name,Value:data.value??event.value}).map(([k,v])=>`${escape(k)}: ${escape(Array.isArray(v)?v.join(', '):v)}`).join('<br/>');}}};
@@ -78,7 +88,7 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     option.series=years.map((year,i)=>({type:'heatmap',coordinateSystem:'calendar',calendarIndex:i,data:rows.flatMap((r,index)=>r.date.startsWith(year)?[item(r,index,[r.date,r.value])]:[])}));
   }else if(kind==='parallel'){
     delete option.xAxis;delete option.yAxis;delete option.grid;
-    option.parallel={left:80,right:50,top:40,bottom:60};option.parallelAxis=p.dimensions?.map((d,i)=>({id:`prism-dimension-${i}`,realtime:false,dim:i,name:d.name,type:'value',scale:true,axisLabel:d.type==='time'?{formatter:(v:number)=>date(v,d.time_zone)}:{}}));
+    option.parallel={left:80,right:50,top:40,bottom:60};option.parallelAxis=p.dimensions?.map((d,i)=>({id:`prism-dimension-${i}`,realtime:false,dim:i,name:d.name,type:'value',scale:true,axisLabel:d.type==='time'?{formatter:(v:number)=>axisDate(v,d.time_zone)}:{}}));
     option.series=[{type:'parallel',lineStyle:{opacity:.3},data:rows.map((r,i)=>({...item(r,i,r.values),meta:Object.fromEntries((p.dimensions||[]).map((d,j)=>[d.name,d.type==='time'?date(r.values[j],d.time_zone):r.values[j]]))}))}];
   }else if(kind==='scatter_matrix'){
     const dims=p.dimensions||[],n=dims.length;option.grid=[];option.xAxis=[];option.yAxis=[];option.series=[];delete option.legend;

@@ -7,7 +7,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.model_selection import train_test_split, RandomizedSearchCV, StratifiedKFold, KFold, TimeSeriesSplit
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, log_loss, confusion_matrix, roc_auc_score
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, log_loss, confusion_matrix, roc_auc_score, make_scorer, mean_pinball_loss
 
 CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
 
@@ -31,15 +31,20 @@ def fit(model, x, y, request, result, classification=False, temporal=False):
     if 'n_components' in params:grid['model__n_components']=list(range(1,min(x.shape[1],request.hyperparameters.components)+1))
     if not grid:raise HTTPException(422,'No supported search space for this method.')
     cv=TimeSeriesSplit(folds) if temporal else (StratifiedKFold(folds,shuffle=True,random_state=request.hyperparameters.seed) if classification else KFold(folds,shuffle=True,random_state=request.hyperparameters.seed))
-    search=RandomizedSearchCV(pipeline,grid,n_iter=min(request.tuning.trials,int(np.prod([len(v) for v in grid.values()]))),cv=cv,scoring='balanced_accuracy' if classification else 'neg_root_mean_squared_error',random_state=request.hyperparameters.seed,n_jobs=1,error_score='raise',return_train_score=False)
+    quantile = request.method == 'quantile_regression'
+    scoring = 'balanced_accuracy' if classification else 'neg_mean_pinball_loss' if quantile else 'neg_root_mean_squared_error'
+    scorer = make_scorer(mean_pinball_loss, alpha=request.quantile, greater_is_better=False) if quantile else scoring
+    search=RandomizedSearchCV(pipeline,grid,n_iter=min(request.tuning.trials,int(np.prod([len(v) for v in grid.values()]))),cv=cv,scoring=scorer,random_state=request.hyperparameters.seed,n_jobs=1,error_score='raise',return_train_score=False)
     search.fit(x,y)
     result['tables'].append({'title':'Training-only parameter search','columns':['parameters','cv_score','rank'],'rows':[{'parameters':str(p),'cv_score':float(score),'rank':int(rank)} for p,score,rank in zip(search.cv_results_['params'],search.cv_results_['mean_test_score'],search.cv_results_['rank_test_score'])]})
-    result['search']={'best_parameters':search.best_params_,'cv_score':float(search.best_score_),'folds':folds,'trials':len(search.cv_results_['params']),'scoring':search.scoring}
-    result['notes'].append('Parameter search uses training folds only; final holdout is untouched. CV regression score is negative RMSE (higher is better). Search space is bounded, not an exhaustive optimum.')
+    result['search']={'best_parameters':search.best_params_,'cv_score':float(search.best_score_),'folds':folds,'trials':len(search.cv_results_['params']),'scoring':scoring}
+    result['notes'].append('Parameter search uses training folds only; final holdout is untouched. The reported CV selection score is maximized; quantile regression uses negative pinball loss and other regressions use negative RMSE. Search space is bounded, not an exhaustive optimum.')
     return search.best_estimator_
 
 
 def run(frame, request, features, result):
+    from .evaluation import enforce, record
+    enforce(request)
     from .simulation import encode
     if request.target not in frame or request.target in features:raise HTTPException(422,'Select a target distinct from predictors.')
     data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna()
@@ -54,6 +59,8 @@ def run(frame, request, features, result):
         'random_forest_classification':lambda:RandomForestClassifier(n_estimators=h.n_estimators,max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,class_weight=weight,n_jobs=1,random_state=h.seed),
         'gradient_boosting_classification':lambda:HistGradientBoostingClassifier(max_iter=min(h.max_iter,200),max_depth=h.max_depth,min_samples_leaf=h.min_samples_leaf,learning_rate=h.learning_rate,class_weight=weight,random_state=h.seed),
     }[request.method]()
+    record(result, request, kind='holdout', split='stratified_random_holdout',
+           train_rows=len(xt), test_rows=len(xv), seed=h.seed, requested_test_fraction=h.test_size)
     fitted=fit(model,xt,yt,request,result,classification=True)
     pred=fitted.predict(xv);proba=fitted.predict_proba(xv);classes=fitted.classes_.tolist()
     result.update(used_rows=len(data),dropped_rows=len(frame)-len(data))

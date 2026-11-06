@@ -1,0 +1,74 @@
+{
+  "passed": true,
+  "execution_engine": "polars",
+  "rows": 100000000,
+  "duckdb_version": "1.5.6",
+  "query_memory": "256MB",
+  "query_threads": 2,
+  "timings_seconds": {
+    "write_real_parquet": 12.559,
+    "register_and_profile": 13.92,
+    "virtual_join_and_profile": 22.77,
+    "filtered_join_chart_full_scan": 2.574,
+    "virtual_pivot_and_profile": 8.655,
+    "bounded_pivot_query": 3.561,
+    "pivot_chart": 3.216
+  },
+  "phase_rss_mib": {
+    "write_real_parquet": {
+      "baseline": 148.95,
+      "sampled_peak": 180.77,
+      "end": 157.96,
+      "cumulative_high_water": 181.15
+    },
+    "register_and_profile": {
+      "baseline": 161.97,
+      "sampled_peak": 395.39,
+      "end": 217.75,
+      "cumulative_high_water": 395.13
+    },
+    "virtual_join_and_profile": {
+      "baseline": 223.56,
+      "sampled_peak": 1026.4,
+      "end": 230.67,
+      "cumulative_high_water": 1025.98
+    },
+    "filtered_join_chart_full_scan": {
+      "baseline": 230.67,
+      "sampled_peak": 340.26,
+      "end": 286.59,
+      "cumulative_high_water": 1025.98
+    },
+    "virtual_pivot_and_profile": {
+      "baseline": 286.59,
+      "sampled_peak": 448.54,
+      "end": 379.32,
+      "cumulative_high_water": 1025.98
+    },
+    "bounded_pivot_query": {
+      "baseline": 379.32,
+      "sampled_peak": 454.57,
+      "end": 395.59,
+      "cumulative_high_water": 1025.98
+    },
+    "pivot_chart": {
+      "baseline": 395.59,
+      "sampled_peak": 448.45,
+      "end": 389.99,
+      "cumulative_high_water": 1025.98
+    }
+  },
+  "parquet_bytes": 107635832,
+  "polars_version": "1.44.2",
+  "polars_plan": "AGGREGATE[maintain_order: false]\n  [col(\"value\").sum()] BY [col(\"segment\")]\n  FROM\n  simple π 2/2 [\"segment\", \"value\"]\n    LEFT JOIN:\n    LEFT PLAN ON: [col(\"customer_id\")]\n      Parquet SCAN [/tmp/prism-review-scale-fixed/prism-benchmark-qvck09ny/facts.parquet]\n      PROJECT 2/4 COLUMNS\n      SELECTION: col(\"customer_id\").is_between([100, 899])\n      ESTIMATED ROWS: 100000000\n    RIGHT PLAN ON: [col(\"right__customer_id\")]\n      SELECT [col(\"customer_id\").alias(\"right__customer_id\"), col(\"segment\")]\n        Parquet SCAN [/tmp/prism-review-scale-fixed/prism-benchmark-qvck09ny/files/e33c2f947a7b4931b0ccc6b0100ec87e.parquet]\n        PROJECT */2 COLUMNS\n        SELECTION: col(\"customer_id\").is_between([100, 899])\n        ESTIMATED ROWS: 1000\n    END LEFT JOIN",
+  "polars_memory_limit_enforced": false,
+  "matched_rows": 80000000,
+  "filtered_sum": 4040000000.0,
+  "pivot_revenue_sum": 2020000000.0,
+  "pivot_cost_sum": 2020000000.0,
+  "join_rows": 100000000,
+  "pivot_rows": 10,
+  "preview_rows": 100,
+  "peak_rss_mib": 1025.98,
+  "query_plan": "┌───────────────────────────┐\n│       HASH_GROUP_BY       │\n│    ────────────────────   │\n│         Groups: #0        │\n│    Aggregates: sum(#1)    │\n│                           │\n│      ~18,126,924 rows     │\n└─────────────┬─────────────┘\n┌─────────────┴─────────────┐\n│         PROJECTION        │\n│    ────────────────────   │\n│          segment          │\n│           value           │\n│                           │\n│      ~20,000,000 rows     │\n└─────────────┬─────────────┘\n┌─────────────┴─────────────┐\n│         HASH_JOIN         │\n│    ────────────────────   │\n│      Join Type: LEFT      │\n│                           │\n│        Conditions:        ├──────────────┐\n│ customer_id = customer_id │              │\n│                           │              │\n│      ~20,000,000 rows     │              │\n└─────────────┬─────────────┘              │\n┌─────────────┴─────────────┐┌─────────────┴─────────────┐\n│        READ_PARQUET       ││        READ_PARQUET       │\n│    ────────────────────   ││    ────────────────────   │\n│         Function:         ││         Function:         │\n│        READ_PARQUET       ││        READ_PARQUET       │\n│                           ││                           │\n│        Projections:       ││        Projections:       │\n│        customer_id        ││        customer_id        │\n│           value           ││          segment          │\n│                           ││                           │\n│          Filters:         ││          Filters:         │\n│    customer_id>=100 AND   ││    customer_id>=100 AND   │\n│      customer_id<=899     ││      customer_id<=899     │\n│                           ││                           │\n│      ~20,000,000 rows     ││         ~200 rows         │\n└───────────────────────────┘└───────────────────────────┘\n"
+}

@@ -12,17 +12,18 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 
 ## 구성
 
-1. **Metadata tool**: 기존 등록 프로파일(컬럼, 자료형, 결측, distinct, mean/min/max)을 재사용한다. 필요한 열만 요청하고 std/median을 추가한다. 대규모 입력의 median은 bounded sample/근사임을 명시하고 원본 전체를 pandas로 적재하지 않는다. 필터 통계는 동일 CrossFilter 검증과 데이터 실행 엔진을 사용한다. 검색/offset/limit으로 300개 이상 피쳐도 탐색한다.
-2. **Agent runner**: 서버가 관리하는 system prompt, 제한된 tool loop, Pydantic 도구 인자 검증, 호출 횟수·시간·출력 크기 상한. 메타데이터/사용자 문서/화면 텍스트는 비신뢰 데이터로 취급한다. 임의 Python/SQL/URL/파일/셸 실행 도구는 제공하지 않는다.
+1. **Metadata tool**: 등록·갱신 시 전체 컬럼에 대해 저장한 버전별 프로파일(자료형, 결측, distinct, count/mean/std/median/min/max)을 재사용한다. 기존 프로파일에 통계가 없거나 불완전하면 최초 사용 시 전체 컬럼을 보강·저장한다. 필터가 없으면 반복 조회 시 원본을 다시 읽지 않는다. 대규모 입력의 median은 bounded sample/근사임을 명시하고 원본 전체를 pandas로 적재하지 않는다. 필터 통계는 동일 CrossFilter 검증과 데이터 실행 엔진을 사용한다. 검색/offset/limit으로 300개 이상 피쳐도 탐색한다.
+2. **Agent runner**: 서버에 소유자별 run/phase 체크포인트를 저장하고 기존 local/Celery 작업 큐를 조정한다. 서버가 관리하는 system prompt, 제한된 tool loop, Pydantic 도구 인자 검증, 호출 횟수·시간·출력 크기 상한을 유지한다. 메타데이터/사용자 문서/화면 텍스트는 비신뢰 데이터로 취급한다. 임의 Python/SQL/URL/파일/셸 실행 도구는 제공하지 않는다.
 3. **Control tools**: 데이터 목록, 메타데이터, 현재 화면 설명, 차트 추천/설정 검증, 대시보드 초안 작성, 지원 기능 안내. 명시적 생성·수정·필터 요청은 `apply_visualization`으로 검증해 현재 UI에 자동 반영하고, 추천·초안은 `propose_visualization`으로 반환해 적용 버튼으로 반영한다. 클라이언트가 `apply_changes`를 허용한 경우에만 자동 적용 도구를 노출한다. 모델이 직접 공유 권한이나 데이터 삭제를 변경하지 않는다.
 4. **Text screen context**: DOM 전체나 스크린샷 대신 페이지, 선택 데이터셋, 차트 설정, 대시보드 제목·객체 종류/배치, 활성 필터, 분석 방법을 구조화하고 사람이 읽는 텍스트로 직렬화한다. 화면에 표시되지 않은 데이터 행, 토큰, 연결정보는 제외한다. UI에서 실제 전달 맥락을 확인할 수 있다.
-5. **Agent panel**: 일관된 오른쪽 패널, 질문/응답/실행 도구와 제안 표시, 로딩·오류·취소/재시도. 등록 완료 시 추천 진입점을 제공하고 사용자가 켠 자동 추천은 등록한 데이터에 대해 실행한다. 화면 변화는 이후 질문에 최신 상태로 반영한다.
+5. **Agent panel**: 일관된 오른쪽 패널, 질문/응답/실행 도구와 제안 표시, 로딩·오류·취소/재시도, 서버의 최근 작업 조회·질문 복구·중단 작업 재개. 패널 숨김은 작업 취소와 분리한다. 등록 완료 시 추천 진입점을 제공하고 사용자가 켠 자동 추천은 등록한 데이터에 대해 실행한다. 화면 변화는 이후 질문에 최신 상태로 반영한다.
 6. **AI insight canvas widget**: `kind: 'agent'`, datasetId, 선택 columns, prompt. 같은 데이터셋의 활성 교차 필터를 사용하며, 사용자의 명시적 생성/재생성 요청에서 worker가 통계와 설명을 생성·저장한다. 재열람은 저장 결과를 읽고 필터 변경은 조건 변경을 표시한다. 요청 취소/세대 확인으로 늦은 응답이 새 필터 설명을 덮지 않게 한다. 필터 범위·관측 행수·근사 여부·생성 시점을 표시하고 생성 중/빈 결과/실패를 구분한다. Markdown은 기존 안전한 렌더링 사용. 숫자는 도구 근거로만 설명, 인과관계/유의성은 통계 검정 없이 단정하지 않는다.
 7. **Isolation**: 기존 workspace identity와 jobs scope를 사용한다. cluster에서 모델 호출·통계는 API pod가 아닌 worker에서 처리한다. 외부 공유 위젯은 persisted prompt/columns만 사용하고 grant/revision을 매 조회·poll에 재검증한다. 수신자가 원본 dataset ID, 임의 컬럼/프롬프트를 지정할 수 없다.
 
 ## API 계약 (구현 에이전트 공통)
 
 - `GET /api/agent/status` → `{enabled:boolean, model:string|null, timeout_seconds:number}` (비밀 및 base URL 제외)
+- `POST /api/agent/runs` → `{request_id:string, request:ChatRequest}`로 소유자·workspace에 묶인 서버 실행을 시작한다. `GET /api/agent/runs`와 `GET /api/agent/runs/{id}`로 이력/상태를 조회하며 `POST .../{id}/answer`, `/resume`, `/cancel`, `/complete`, `DELETE .../{id}`를 제공한다. 동일 request_id의 같은 입력은 기존 run을 재사용하고 다른 입력은 충돌로 거절한다.
 - `POST /api/agent/chat` → `{message:string, context:ScreenContext, history?:[{role:'user'|'assistant',content:string}], model_id?:string, images?:string[], apply_changes?:boolean}` → 작업 또는 `AgentReply`. images는 사용자 첨부 base64 data URL로 최대 4개·각 2 MiB.
 - `POST /api/datasets/{id}/agent-metadata` → `{columns?:string[], search?:string, offset?:number, limit?:number, filters?:CrossFilter[]}` → 작업 또는 메타데이터
 - `POST /api/datasets/{id}/agent-insight` → `{columns:string[], prompt:string, filters:CrossFilter[]}` → 작업 또는 `InsightReply`
@@ -30,11 +31,11 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 
 `ScreenContext`에는 page, dataset_id, board_id, text, board snapshot, filters, analysis_config, widget_id, scope, chart, analysis_job_ids가 포함된다. text 최대 16000자, client context는 권한 증명이 아니다.
 
-`AgentReply = {message:string, proposals:AgentProposal[], tools:[{name:string,summary:string}], model:string, model_id?:string, model_rationale:string, analysis_jobs:object[]}`
+`AgentReply`는 message/proposals/tools/model/model_id/model_rationale/analysis_jobs 외에 `run_id`, `task_summary`, `task_references`, `question`, 진행/측정 정보를 포함할 수 있다. `question`은 ID·질문·최대 3개 추천 선택지·이유를 가진다. server run의 request/reply에는 복구에 필요한 목표·답변·화면 기준·결과 참조를 보존하며 API 키나 provider 내부 추론을 저장하지 않는다.
 
 `AgentProposal`의 type은 chart, dashboard, update_chart, update_dashboard, set_filters다. 공통 title/reason/dataset_id/charts 외에 board_id/widget_id/revision/filters/scope 및 widget_updates를 사용한다. dashboard 생성은 검증된 1~8개 차트로 새 대시보드에 격자 배치하고 기존 대시보드를 덮지 않는다. chart는 빌더 열기 또는 미배치 객체 추가 가능. update_dashboard의 widget_updates는 기존 객체의 config/layout/placed만 부분 수정한다.
 
-`GET/POST /api/ai-models`, `PUT/DELETE /api/ai-models/{id}`, `POST /api/ai-models/{id}/probe`로 모델을 관리한다. 등록부는 scope, name, base_url, model, 쓰기 전용 api_key, timeout_seconds, token_parameter, tags, priority, text_only와 서버 계산 vision_status/evidence/checked_at을 사용한다.
+`GET/POST /api/ai-models`, `PUT/DELETE /api/ai-models/{id}`, `POST /api/ai-models/{id}/probe`로 모델을 관리한다. 등록부는 scope, name, base_url, model, 쓰기 전용 api_key, timeout_seconds, token_parameter, max_output_tokens, context_window, reasoning_effort, tags, priority, text_only와 서버 계산 vision_status/evidence/checked_at을 사용한다.
 
 `InsightReply = {text:string, metadata:object, model:string, generated_at:string}`. metadata에 filter/rows/statistics/approximation 정보 포함.
 
@@ -47,9 +48,17 @@ on_dataset_registered(dataset):
   show_recommendation_entry(dataset)
   if user_enabled_auto_recommendation: ask_agent('차트와 피쳐를 추천', current_screen())
 
-chat(request, identity):
+start_run(request, request_id, identity):
   validate_request_and_referenced_dataset(identity)
-  enqueue('agent_chat', request)  # local bounded queue / cluster durable worker
+  persist_owner_scoped_run_with_pinned_inputs(request_id, request)
+  submit_phase_once_via_existing_queue()
+
+scheduler_tick(run):
+  recheck_owner_membership_inputs_model_and_policy()
+  if phase_finished: persist_reply_summary_references_and_question()
+  if waiting_jobs and children_finished: enqueue_next_phase_once()
+  if waiting_user or ready or paused: await_explicit_user_action()
+  # Browser presence is not required for analysis/preparation continuation.
 
 worker_chat(request):
   messages = [server_system_rules, bounded_history, untrusted_screen_context, user_request]
@@ -147,7 +156,7 @@ on_analysis_job_finished(job):
 - 클라이언트는 응답 시점의 최신 적용 함수와 권한을 사용한다. 페이지·데이터셋·선택 위젯·설정·필터·대시보드 내용 변경을 검사하고, 데이터셋을 비동기로 읽은 뒤에도 다시 검사한다. 취소 신호는 해당 읽기까지 전달된다.
 - 화면 내용이 같고 자동 저장으로 revision만 증가한 경우에는 클라이언트 적용을 허용한다. 실제 내용 변경은 차단한다. 클러스터 도구에서도 권한 확인 후 최신 서버 스냅샷의 이름·위젯이 요청 맥락과 같을 때만 버전 차이를 허용한다. 실제 저장의 revision 비교와 권한 검증은 유지한다. 차트 수정으로 데이터셋을 바꿀 수 없다. 빌더 필터는 `chart.cross_filters`, 대시보드 연동 필터는 `set_filters` 유형의 적용 명령을 사용한다. 명시적 대시보드 필터 적용은 꺼진 위젯 연동을 활성화한다.
 - 후속 대화는 실제 UI 적용 결과(`applied`, `failed`, `not_applied`)을 포함한다. 원본 오류·데이터 행은 포함하지 않는다. 자동·수동 적용 모두 상태를 기록하고 이미 적용한 제안의 중복 적용 버튼을 숨긴다.
-- UI 적용 완료는 서버 저장 완료와 다르다. 빌더 설정은 기존 저장 버튼으로 대시보드에 추가하며, 대시보드는 기존 자동 저장 상태와 오류를 확인한다. 권한·revision 충돌을 우회하지 않는다.
+- 빌더 설정과 일시적 필터 적용은 서버 자산 저장과 구분한다. agent 대시보드 생성/수정은 기존 revision 기반 저장 응답을 확인한 뒤 적용 완료로 처리한다. 서버가 반환한 application_id로 새 보드/위젯 ID를 안정화해 재적용 중복을 줄인다. 서버 run의 `ready`는 게시 전 검토 대기이며 `completed`는 클라이언트 적용 확인을 포함할 수 있다. 권한·revision 충돌을 우회하지 않고 실패한 게시 결과는 다시 검토한다.
 - 잘못된 도구 인자는 모델에 필드 경로·오류 유형·복구 안내를 돌려준다. 원본 입력값이나 예외 문자열은 노출하지 않는다. 텍스트로만 “완료”를 답한 모델은 UI를 바꾸지 못하며 채팅은 변경 없음 상태를 표시한다.
 
 
@@ -155,11 +164,11 @@ on_analysis_job_finished(job):
 
 ## 분석 완료 후 자동 이어가기
 
-자동 적용 채팅은 `continue_analysis=true`와 `continuation_round`(0~3)를 전달한다. 모델이 `run_analysis`로 작업을 제출하면 서버는 `continuation.job_ids`를 반환하고 부모 작업을 종료한다. 부모 worker가 자식 분석을 기다리지 않으므로 작은 worker pool에서도 대기 교착을 피한다. 브라우저가 분석의 종료 상태를 기다린 뒤 원래 사용자 요청과 `context.analysis_job_ids`로 새 채팅 작업을 제출한다. 실패/취소된 분석도 결과 조회 도구로 상태를 확인하여 복구하거나 설명할 수 있다.
+기본 채팅 UI는 `/api/agent/runs`로 서버 실행을 시작한다. 한 run은 여러 `agent_chat` 작업과 분석/전처리 자식 작업을 조정한다. `continuation.job_ids`를 반환한 부모 작업은 종료하고 run은 `waiting_jobs`로 전환한다. cluster dispatcher 또는 local scheduler가 자식 작업 종료를 확인한 뒤 원래 목표·저장 요약·실제 작업 ID로 다음 phase를 제출한다. 대기 중 parent worker를 점유하지 않는다. 기존 `/api/agent/chat`·클라이언트 continuation 경로는 호환 API로 유지한다. 실패/취소된 자식 작업도 결과 조회 도구로 확인해 복구하거나 설명한다.
 
 모델은 `get_analysis_result`로 실제 계산된 요약을 읽고, `apply_visualization`의 `analysis_widgets`에 실제 job ID·표시 방식(summary/plot/table)·표 인덱스를 지정할 수 있다. 서버는 작업 접근 권한, 성공 상태, 데이터셋 일치, 표시할 결과 존재 여부를 검증한다. 차트와 분석 객체는 기존 대시보드 배치/저장 경로를 함께 사용한다. 분석 결과는 저장된 실행 결과이며 필터 변경 시 자동 재학습하지 않는다.
 
-자동 이어가기는 최대 3회이며 마지막 요청에서는 분석 제출 도구를 제외한다. 화면 변경·취소 후 추가 요청을 중단하고, 최종 적용 시 기존 화면 및 권한 검증을 유지한다. 브라우저를 닫아도 분석 작업 자체는 완료될 수 있지만 자동 대시보드 생성은 해당 채팅 세션이 열려 있어야 한다. 개별 요청의 도구 한도·시간 제한·사용량 제한도 그대로 적용한다.
+자동 이어가기는 최대 8회이며 마지막 요청에서는 새 분석/전처리 제출을 제외한다. 브라우저가 닫혀도 서버는 분석과 제안 생성을 이어갈 수 있다. 실제 화면 변경·대시보드 게시는 접속한 클라이언트가 원래 화면 기준과 권한을 확인한 뒤 수행한다. 클라이언트가 없거나 기준이 달라지면 계산·제안을 `ready`에 보존하고 최근 작업에서 검토한다. 명시적 취소는 후속 phase를 중단하며 이미 제출된 자식 분석은 별도로 남을 수 있다. 개별 요청의 도구 한도·timeout·사용량 제한은 유지한다.
 
 
 UI의 `AgentHost`는 하나의 React portal 컨테이너를 우측 패널·플로팅·동일 출처 별도 창 사이에서 이동한다. 표시 전환으로 대화/입력/진행 중 요청을 재마운트하지 않는다. 별도 창은 부모 서비스 창에 연결된 보조 UI이며 독립 세션이 아니다. 스타일과 테마를 복사하고 정상 창 닫힘 시 부모 패널로 반환한다. 우측 패널은 모달이 아니므로 작업 화면으로 키보드 초점 이동을 제한하지 않는다.
@@ -170,10 +179,83 @@ UI의 `AgentHost`는 하나의 React portal 컨테이너를 우측 패널·플�
 
 `features/agent_progress.py`는 모델 단계, 계획, 도구 시작, 결과 확인, 오류, 분석 대기를 요청당 최대 64개 이벤트로 기록한다. 원시 인자·예외·데이터 행 대신 허용된 집계와 고정 요약을 사용한다. 로컬 큐에서는 ContextVar로 현재 작업에 연결하고, 클러스터에서는 현재 워커의 lease/fence 및 계정 검증 후 작업 결과의 `progress`를 갱신한다. 토큰마다 DB를 쓰지 않는다. 최종 응답에는 동일 내역이 포함된다.
 
-클라이언트는 기존 작업 polling으로 실행 내역을 갱신하고 분석 대기 후 이어지는 요청의 공개 맥락에 최근 24개 이벤트를 최대 8,000자로 전달한다. 원래 사용자 목표와 실제 분석 작업 ID도 유지한다. UI는 펼침식 내역과 마지막 이벤트 요약을 표시한다. 서버의 명령 검증은 UI 적용 성공이 아니며, 실제 적용 여부는 기존 클라이언트 결과 표시로 확인한다. 취소/화면 변경/실패 시 마지막 이벤트를 완료로 해석하지 않는다. 모델 호출 6회·도구 12회 및 분석 continuation 제한은 유지한다.
+기본 UI는 서버 run polling으로 실행 내역을 갱신한다. 서버는 phase 전환 시 공개 진행·자식 결과 참조를 보존한다. 기존 클라이언트 continuation 경로도 최근 24개 이벤트를 최대 8,000자로 전달하는 계약을 유지한다. 원래 사용자 목표와 실제 분석 작업 ID도 유지한다. UI는 펼침식 내역과 마지막 이벤트 요약을 표시한다. 서버의 명령 검증은 UI 적용 성공이 아니며, 실제 적용 여부는 기존 클라이언트 결과 표시로 확인한다. 취소/화면 변경/실패 시 마지막 이벤트를 완료로 해석하지 않는다. 모델 호출 12회·도구 24회 및 분석 continuation 제한은 유지한다.
 
 검증: `backend/tests/ai/test_agent_progress.py`(계획→검증 실패→복구→실제 집계 맥락, 실행 중 조회, 추론 원문 비노출, 만료 lease 차단), `frontend/tests/ai/agentWorkflow.test.mjs`(분석 대기 후 계획/결과 맥락 유지), `tools/improvement_acceptance.py --agent-only`(결정적 모델 대역과 실제 API·분석·UI).
 
 ## 데이터 관계 도구
 
 `dataset_relationships`는 워크스페이스의 저장된 키 매핑과 방향을 읽고, `recommend_relationships`는 선택 데이터셋의 메타데이터로 후보를 반환합니다. 모델 변경은 데이터 관계 모델 UI에서 검토·저장합니다. 대시보드 차트·표는 관계 경로를 통한 서버 필터를 지원하지만, 저장된 AI 인사이트와 분석 스냅샷은 자동 재생성되지 않습니다.
+
+## 불완전한 대용량 스키마와 보고서 생성
+
+- 채팅 시작 시 권한을 확인한 데이터셋의 캐시 개요를 제공한다. `dataset_overview`는 전체 스키마의 타입별 개수와 수치·시간·범주 역할을 고르게 포함한 최대 32개 컬럼을 반환한다. 앞쪽 컬럼만 읽지 않고 결측이 적고 변화가 있는 컬럼을 우선한다. 원본 행이나 문자열 예시는 전달하지 않는다. 생략된 컬럼은 검색·페이지 조회할 수 있음을 명시한다.
+- `recommend_analysis_features`는 UI와 동일한 전체 컬럼의 저장 통계·분석별 순위를 사용한다. 후보 근거와 추천 반환은 최대 32개로 제한하며 원본 스키마의 앞 32개만 평가하는 것이 아니다. 목표·그룹 등 역할의 동시 유효 행 수는 추가 집계한다. 필터 없는 통계임을 표시한다.
+- `validate_analysis`는 UI 사전 검증을 재사용한다. 원본 입력 조건 검증이며 필터 적용 후 행 수는 달라질 수 있다. 기술통계는 문자·날짜도 허용한다.
+- 차트 입력 검증 실패 시 안전한 계약 오류와 도구별 복구 지침을 제공한다. 임의 예외 내용·토큰·서버 주소는 반사하지 않는다. 분석 결과 도구는 이용 가능한 summary/plot/table 종류와 실제 테이블 인덱스도 제공한다.
+- 일부 분석 실패는 전체 대시보드 생성 실패를 뜻하지 않는다. 실패 이유를 확인하고 성공한 분석과 적합한 집계 차트로 구성을 이어가도록 지시한다. 실패한 분석의 결과를 꾸미거나 해당 작업을 위젯으로 연결하지 않는다.
+
+`features/datasets/statistics.py`가 통계 완전성·버전 및 최초 보강을 관리한다. 로컬 요청은 제한된 수의 프로세스 내부 잠금으로 합치며, 클러스터는 워크스페이스·물리 버전별 PostgreSQL advisory lock으로 여러 pod의 중복 생성을 막는다. 이 잠금은 일반 조회 풀과 별도 세션을 사용해 대기 요청이 조회 풀을 점유하지 않으며, 세션 종료 시 해제된다. 성공한 통계만 저장하고 실패는 다음 요청에서 재시도한다. 기존 데이터 일괄 재등록이나 원본 복사는 필요하지 않다.
+
+검증: `backend/tests/data/test_column_statistics.py`는 두 실행 엔진, 캐시 무스캔 재사용, 기존 프로파일 보강, 동시 최초 요청, 온라인 버전 갱신과 잠금을 검사한다. `backend/tests/ai/test_dashboard_recovery.py`는 30,000행·300컬럼에서 뒤쪽 30개 완전한 수치 컬럼 추천 → 실제 기술통계 → 결과 조회 → 차트와 분석 위젯을 포함한 대시보드 명령 검증을 수행한다. 모델 응답은 결정적 대역이므로 운영 GLM/DeepSeek의 출력 품질을 보장하지 않는다.
+
+
+## 워크스페이스 보고서 실행
+
+워크스페이스 전체 요청에는 `list_datasets`를 `next_offset`이 없을 때까지 조회하고 관련 소스의 `dataset_overview`, 관계 그래프와 분석 카탈로그를 읽도록 안내한다. 전체 데이터의 원본 행을 모델에 넣지 않는다. overview는 캐시된 전체 컬럼 통계를 기반으로 균형 있게 선택한 요약과 `version_id`를 제공한다. 사용하지 않은 소스는 이유를 설명하며 의미가 다른 데이터셋을 무조건 합치지 않는다.
+
+대시보드 제안의 `chart_dataset_ids`는 `charts`와 같은 순서/길이로 지정한다. 생략 시 기존 단일 `dataset_id`를 사용한다. 분석 위젯도 개별 `dataset_id`를 가질 수 있다. 모든 소스의 접근 권한·실제 컬럼과 완료된 분석의 소속을 서버가 확인한다. `report_notes`는 최대 4개의 Markdown 설명 위젯이며 상단 전체 폭으로 배치하고 차트/분석은 그 아래에 배치한다. 서로 다른 데이터셋 간 필터 연동은 저장된 관계 매핑이 필요하다.
+
+`run_preparation`은 명시적 적용/자동 이어가기 요청에서만 노출한다. 현재 원본 버전에 고정한 GUI 또는 GUI DAG(Join/Concat 포함)를 기존 prepare worker에 제출한다. 원본 수정 없이 새 데이터셋을 생성한다. Python 노드는 자동 보고서 실행에서 거부하며 기존 격리 전처리 화면에서 사용한다. `get_task_result`는 완료 후 실제 결과 데이터셋 ID를 반환하고 모델은 그 메타데이터를 다시 읽는다. 현재 필터가 있는 자동 전처리는 모호한 범위 적용을 피하기 위해 거부한다.
+
+개별 agent_chat 작업마다 최대 3개의 분석/전처리 job을 제출하고 서버 run scheduler가 완료를 확인한 뒤 원래 요청과 실제 job ID를 가지고 최대 8회 이어간다. 대기 중 worker를 점유하지 않는다. 기존 분석용 필드 `analysis_jobs`/`analysis_job_ids`는 호환성을 위해 준비 작업도 운반한다. run의 후속 요청 context는 최대 32개 ID를 전달하며 구조화 참조 원장은 별도 한도를 유지한다. 마지막 회차에서는 새 작업 제출을 제외한다. 종료·실패한 작업 결과는 기존 작업 이력에 남는다.
+
+모델별 `context_window`(기본 1,000,000, 8,192~2,097,152)를 개인/공용 모델 설정에 저장한다. 다음 호출의 입력(시스템·대화·화면·도구 스키마)과 예약 출력 `max_output_tokens`의 합이 컨텍스트의 80% 이상이면 선택한 모델에 실제 작업 요약을 요청한다. 이전의 큰 도구 결과를 단순 제거하는 방식은 대체했다. 요약은 목표·사용자 결정·검증된 사실 및 ID/버전·실패·남은 작업을 보존한다. 시스템 정책, 현재 화면 revision, 현재 요청과 명시적 사용자 답변은 별도로 유지한다.
+
+자유 형식 작업 요약과 별도로 `features/agent_support/references.py`가 구조화된 참조 원장을 보존한다. 허용된 도구 이름과 실제 JSON 결과 필드에서 데이터셋/물리 버전, 작업 ID·상태, 대시보드/위젯 대상과 revision만 수집한다. 모델 문장·내부 추론에서 ID를 추측하거나 임의 문자열을 검색하지 않는다. `compact_messages`는 원장을 별도 메시지로 유지하므로 모델 요약이 ID를 생략하거나 여러 번 재요약해도 참조가 사라지지 않는다. 기존 버전과 새 버전은 모두 남으며 이전 제출 영수증으로 완료 상태를 대기 상태로 되돌리지 않는다. 제안의 대시보드/위젯은 `target`이며 저장 완료를 뜻하지 않는다.
+
+참조 원장은 자유 요약의 모든 의미·수치가 정확하다는 보장이 아니고 접근 권한도 부여하지 않는다. 실제 사용 시 자산/작업 권한과 버전을 다시 확인한다. 원장은 최대 2,048개/256,000 UTF-8 byte이며 초과·손상 시 임의로 삭제하지 않고 중단한다. 요약 실패 시 원래 메시지와 체크포인트는 변경하지 않는다. `test_compaction_references.py`는 ID를 전부 생략한 모델 요약, 반복 요약, 실패 결과 상태, 원장 크기 제한, 내부 추론 제외와 원본 보존을 검사한다.
+
+OpenAI 호환 API에는 공통 tokenizer가 없으므로 최초 호출은 UTF-8 byte 기반의 보수적 토큰 추정과 이미지별 예산을 사용한다. 이후 공급자가 `usage.prompt_tokens`를 반환하면 해당 사용량에 추가 메시지의 보수적 비용을 더한다. 따라서 모든 공급자의 정확한 토큰 수 80%를 측정하는 구현은 아니며, 일찍 요약될 수 있다. 실제 모델의 한도를 UI에 정확히 등록해야 한다. 이미지만의 토큰 비용도 공급자별로 다르다.
+
+요약은 도구 없는 같은 모델 호출이며 이미지 원문·내부 추론을 요약 입력에서 제외한다. 큰 기록은 최대 24개 조각으로 나누어 누적 요약하고 요약 요청 자체의 예산도 확인한다. 요약 출력이 잘리거나 비어 있으면 실패 처리하고 기존 맥락으로 다음 도구를 실행하지 않는다. 요약 후에도 도구·화면·출력 예산이 너무 크면 컨텍스트/출력 설정 또는 화면 범위를 조정하도록 안내한다. 요약 호출에도 기존 사용량 제한·취소·무응답 timeout이 적용된다.
+
+요약 이후 대화의 전송 보호 한도는 512턴이다. 서버 run은 원래 요청·명시적 답변·모델 식별·입력 버전·요약·구조화 참조와 phase 결과를 저장한다. 브라우저 새로고침 후 최근 작업에서 진행 상태와 질문·결과를 복구할 수 있다. 이는 모든 채팅 메시지와 provider 내부 추론을 무제한 저장하는 대화 아카이브가 아니다. 실행·이력 보존 한도와 `ready`의 게시 경계는 아래 서버 실행 계약을 따른다.
+
+영속 run 추가 전의 과거 검증 기록: AI 백엔드 159개, 프런트엔드 AI 27개 테스트와 웹 빌드 통과. 당시 검증은 다중 데이터셋 권한/매핑, 원본 보존 전처리, Python 자동 실행 거부, 준비 완료 후 실제 출력으로 대시보드 제안, 도구 컨텍스트 축소와 프로토콜 보존을 포함한다. 제공자 응답은 테스트 대역이며 실제 GLM/DeepSeek 서버의 도구 선택 품질을 보장하지 않는다. 현재 서버 run의 별도 검증 범위는 아래 관련 테스트와 최신 검증 문서를 따른다.
+
+
+## 사용자 질문과 응답 대기
+
+`ask_user`는 필요한 판단이 도구만으로 해결되지 않을 때 쓰는 종료형 도구다. 질문, 질문 이유, 최대 3개 선택지(첫 번째 추천)를 반환하며 자유 입력은 항상 가능하다. 모델이 선택지를 내놓은 것은 사용자 동의가 아니다. 질문 이전에 공개 작업 요약을 만들고 `waiting_user` 진행 상태와 질문 ID를 반환한다. 같은 응답의 뒤쪽 도구는 실행하지 않는다. 요약 실패 시에도 뒤쪽 도구를 실행하지 않는다.
+
+클라이언트는 질문을 채팅 카드로 표시한다. 기본 서버 run에서는 추천 선택 또는 직접 입력을 `/runs/{id}/answer`로 제출한다. 서버가 원래 목표·누적 `user_answers`·요약·모델·입력 버전·작업 참조를 유지하고 다음 phase를 접수한다. 같은 질문에 같은 답변 재전송은 기존 상태를 반환하고 다른 답변은 충돌로 거절한다. 이미 답한 질문을 자동 추천으로 대체하지 않는다. 화면이 바뀌어도 저장된 작업 맥락의 질문을 복구할 수 있지만 기존 대시보드 변경의 최종 적용은 원래 기준과 비교한다. 호환 클라이언트 전용 질문은 기존 화면 변경 시 재개 차단을 유지한다.
+
+질문·답변은 owner/workspace별 서버 run에 저장하며 패널 숨김·페이지 새로고침 후 최근 작업에서 복구한다. `waiting_user`에서는 사용자가 답할 때까지 도구를 실행하지 않는다. 보존 기간이 지나면 질문 대기 이력도 삭제될 수 있으므로 무기한 대기를 보장하지 않는다. 요약·참조·답변은 권한을 부여하지 않으며 조회·재개·도구 호출·실제 게시에서 현재 접근 권한을 검증한다.
+
+검증: `test_questions_compaction.py`는 80% 경계, 모델 요약 실행, 내부 추론 제외, 질문 뒤 도구 중단, 답변 재개, 요약 실패 차단을 검사한다. 모델 설정 저장/기존 설정 기본값과 프런트엔드 요약 이후 대화·작업 대기 테스트도 포함한다. `tools/agent_questions_browser.py`는 결정적 API 대역으로 추천 선택·직접 답변·연속 질문·원래 목표 유지·컨텍스트 설정 UI를 확인한다. 실제 외부 모델 서버의 요약 충실도를 인증하는 테스트는 아니다.
+
+
+## 서버 실행·재개·게시 경계
+
+`backend/app/agent_runs.py`는 기존 큐 위의 작은 상태 머신이다. 별도 워크플로 엔진을 설치하지 않는다. local은 SQLite와 단일 API 프로세스의 scheduler/thread pool, cluster는 PostgreSQL과 dispatcher/Celery/outbox를 사용한다. `agent-runs-v1` migration이 필요하며 전체 필수 migration은 공통 registry readiness로 확인한다.
+
+| 상태 | 의미·다음 동작 |
+| --- | --- |
+| `queued` / `submitting` | phase 접수 준비·안정적인 key로 기존 큐 제출 |
+| `running` | 활성 agent_chat 작업 실행, 단계별 공개 진행 확인 |
+| `waiting_jobs` | 분석/전처리 자식 작업 대기; scheduler가 결과를 확인하고 이어감 |
+| `waiting_user` | 질문 보존·사용자 답변 대기 |
+| `ready` | 검증된 제안이 준비됨; 게시·화면 적용 전 검토 대기 |
+| `paused` | 실패·예산·접근 변경 등으로 정지; 원인 해결 후 명시적 재개 |
+| `completed` / `cancelled` | 실행 완료 또는 명시적 취소 |
+
+run은 owner와 workspace에 묶이고 revision/phase로 동시 갱신·오래된 실행을 검사한다. 분석/전처리 제출은 run과 정규화한 도구 입력·고정 데이터 버전으로 안정적인 key를 만들어 기존 작업을 재사용한다. 각 phase의 agent_chat도 안정적인 key를 사용한다. 이를 무제한 exactly-once 실행 또는 모든 외부 부작용의 원자성 보장으로 해석하지 않는다.
+
+브라우저 없이 진행할 수 있는 범위는 도구 분석·전처리와 제안 준비까지다. 복구한 제안은 최근 작업에서 확인하고 현재 권한·원래 화면/보드 기준과 비교한 뒤 적용한다. `ready`를 보고 대시보드가 이미 게시됐다고 판단하지 않는다. 새 대시보드/위젯 ID는 application_id에서 안정적으로 구성하며 보드 저장은 기존 서버 저장과 revision 검사를 사용한다. 빌더 설정·일시적 필터는 여전히 화면 상태다.
+
+local 서버가 종료되면 이미 실행 중이던 native 연산을 되살리지 않는다. 시작 시 중단된 로컬 job을 실패로 정리하고 연결된 run은 `paused`가 된다. 최근 작업에서 원인을 확인한 뒤 명시적으로 재개한다. cluster는 기존 lease/outbox 복구를 재사용하지만 삭제된 모델·권한 회수·만료된 결과를 자동으로 다른 모델/데이터로 대체하지 않는다.
+
+워크스페이스 AI 정책의 실행 예산은 기본 모델 호출 128회·총 8,000,000토큰이며 요약 호출도 포함한다. 모델 호출 전 예상 사용량을 예약하고 공급자의 유효한 total_tokens가 있으면 보정한다. 모델별 1M 컨텍스트/80% compact와 전체 run 예산은 서로 다른 한도다. 요청당 12회 모델·24회 도구 한도도 유지한다. 기본 이력 보존은 30일이고 관리자 정책에서 변경한다. 활성 실행은 삭제 대상에서 제외하며 `ready`, `waiting_user`, `paused`를 포함한 비활성 이력은 마지막 변경 이후 보존 기간이 지나면 정리된다. 이력 삭제는 별도 생성 데이터셋/대시보드의 삭제 정책을 대체하지 않는다.
+
+현재 검증 근거는 `backend/tests/ai/test_agent_runs_contract.py`, `test_questions_compaction.py`, `test_compaction_references.py`와 [실제 API 경로 계약 E2E](../validation/agent-contract-e2e.md)를 함께 확인한다. 과거 테스트 개수와 이번 구현의 전체 테스트 수를 합산하지 않는다. 결정적 SSE/provider 대역은 전송·도구·저장 계약의 근거이며 운영 모델의 분석 품질 보증은 아니다.

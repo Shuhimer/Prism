@@ -2,6 +2,28 @@
 
 [설치 목차](README.md)
 
+## 기능별 활성화 위치
+
+표준 앱 이미지에 포함된 기능과 배포자가 추가로 준비해야 하는 항목입니다.
+아래의 Secret 변수는 `runtime.existingSecret`에 넣어 API·worker·dispatcher가
+같은 값을 읽게 합니다. 해당 Secret 값을 바꾼 뒤 Deployment를 재시작하세요.
+Helm values로 노출된 항목은 표에 별도로 표시했습니다.
+
+| 기능 | 기본/활성화 설정 | 별도 준비와 확인 |
+| --- | --- | --- |
+| 파일 업로드, 시각화, 분석, GUI 전처리·Join·DAG | 기본 사용 가능 | 저장소와 앱 worker; Python executor·GPU·Airflow 불필요 |
+| DB·객체·Lakehouse 연결 | 관리자 데이터 연결 UI; `PRISM_CONNECTOR_ENCRYPTION_KEY` | [21개 유형과 identity 정책](04-connectors.md); 실제 원본 권한·드라이버별 파일 |
+| SQL 온라인 데이터셋 전체 갱신 | 데이터셋 등록·갱신 예약 UI | local scheduler 또는 cluster dispatcher/batch worker; CDC/Direct Query 기능 아님 |
+| AI 개인/공용 모델 | 모델 UI; 토큰 저장 시 `PRISM_AI_ENCRYPTION_KEY` | OpenAI 호환 서비스; 공용 모델 관리자 `PRISM_AI_ADMIN_SUBJECTS` |
+| 서버 기본 AI 모델 | `runtime.aiBaseUrl`, `runtime.aiModel`, Secret `PRISM_AI_API_KEY` | 세 값 모두 있어야 기본 모델 활성화; 토큰 없는 서버는 모델 UI에서 등록 |
+| 내부 HTTP/HTTPS AI | `runtime.aiAllowedHosts` | 정확한 host/IP 허용과 실제 DNS·포트 접근, TLS CA |
+| 자유 pandas/Polars | 기본 꺼짐; `pythonPreparation.enabled` | 별도 executor 이미지·RWX PVC·Job RBAC·NetworkPolicy CNI; 아래 참조 |
+| 보고서 PNG·메일 예약 | SMTP 관리자 UI + 개인 예약 UI; `PRISM_SMTP_ENCRYPTION_KEY` | Chromium·빌드된 프런트엔드·글꼴·SMTP; scheduler/worker |
+| S3 직접 업로드 | 기본 꺼짐; `runtime.directUploadEnabled` | 브라우저용 endpoint와 정확한 origin의 CORS |
+| 언어·시간대 | `runtime.defaultLanguage`, `runtime.defaultTimezone` | 개인/관리자 설정 UI; IANA 시간대 데이터 |
+| API HPA | chart 기본 `api.hpa.enabled: true` | Metrics Server 필요; 없는 클러스터는 설치하거나 HPA 끄기 |
+| worker KEDA | 기본 꺼짐; `keda.enabled` | KEDA 설치·RabbitMQ 접근·노드 용량 |
+
 ## AI 에이전트
 
 외부 OpenAI 호환 API를 사용하면 앱 서버에 GPU가 필요 없다. `/chat/completions`와 function tools를 지원하는 endpoint/model을 준비한다. 모든 내부 도구는 텍스트 모델로 사용할 수 있다.
@@ -12,7 +34,7 @@ API 토큰을 모델 등록부에 저장하려면 Fernet 키를 생성해 `PRISM
 .venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTP 또는 HTTPS를 사용할 수 있다. URI와 선택적인 토큰을 입력한 뒤 모델 목록을 조회하거나 모델 ID를 직접 입력한다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
+공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTP 또는 HTTPS를 사용할 수 있다. URI와 선택적인 토큰을 입력한 뒤 모델 목록을 조회하거나 모델 ID를 직접 입력한다. 모델별 최대 컨텍스트 토큰(기본 1000000)을 실제 제공자 한도로 설정한다. 입력·도구·예약 출력 예산이 80%에 도달하면 작업 요약을 생성한다. 호환 API의 토큰 수는 보수적으로 추정될 수 있다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
 
 서버 기본 모델을 사용할 경우 values와 Secret으로 설정할 수도 있다:
 
@@ -41,6 +63,8 @@ GUI 계산·치환·Join·Concat·DAG는 별도 Airflow 없이 동작한다. 자
 docker build -t prism-python-preparation:local deploy/python-preparation
 export PRISM_PYTHON_PREP_BACKEND=docker
 export PRISM_PYTHON_PREP_IMAGE=prism-python-preparation:local
+# 기본 소켓이 다를 때만 실제 daemon 경로 지정:
+# export PRISM_PYTHON_DOCKER_HOST=unix:///actual/path/docker.sock
 make api
 ```
 
@@ -86,7 +110,13 @@ pythonPreparation:
   runtimeClassName: '' # 설치된 sandbox runtime 이름으로 교체 가능
 ```
 
-chart가 batch worker에 PVC와 Job 생성 RBAC를 제공한다. 생성 Job은 네트워크 차단, non-root, 읽기 전용 루트, 입력 read-only/출력 전용 경로를 사용한다. RuntimeClass 구현 자체나 RWX CSI는 chart가 설치하지 않는다. 추가 Python 패키지는 검토한 executor 이미지에 미리 넣는다. 코드에서 `pip install`이나 외부 DB 접속을 하는 실행 환경이 아니다.
+chart는 **batch worker에만** `/python-preparation` PVC와 Kubernetes service-account token을 마운트합니다. Role/RoleBinding은 namespace의 `batch/jobs`에 `create,get,delete` 권한을 부여합니다. 사용자 Job에는 service-account token을 마운트하지 않습니다. 생성 Job은 UID/GID 및 fsGroup 10001, 읽기 전용 루트, capability 제거, 별도 process namespace를 사용합니다. chart는 `prism-python-preparation=true` Job Pod의 ingress/egress를 모두 거부하는 NetworkPolicy를 만듭니다. CNI의 실제 강제와 다른 허용 정책의 영향을 확인하세요.
+
+입력은 PVC의 실행별 디렉터리를 읽기 전용으로 마운트합니다. 사용자 컨테이너에는 쓰기 가능한 host/PVC 출력 마운트가 없습니다. `/output`은 Docker tmpfs 또는 Kubernetes memory emptyDir이며 한 실행당 `maxOutputBytes + 1 MiB`, `/tmp`는 256 MiB로 제한합니다. Docker는 출력 inode도 4,096개로 제한합니다. 메모리 파일시스템 사용량도 container memory 한도에 포함되므로 Python 작업 메모리와 함께 `memory`를 산정합니다.
+
+Docker는 `--hold` runner에서 두 파일만 deadline/바이트 제한을 적용해 읽어옵니다. Kubernetes는 별도 trusted exporter 컨테이너가 scratch를 읽기 전용으로, 실행별 PVC 출력을 쓰기 가능하게 마운트합니다. `result.parquet`(설정된 최대 크기)와 `status.json`(8 KiB)만 regular-file/no-symlink 검사 후 원자적으로 복사합니다. executor 이미지의 exporter 프로세스에는 128 MiB 메모리 한도가 있습니다. 임의 추가 파일은 메모리 scratch에만 남았다가 실행 종료 시 제거됩니다.
+
+**업그레이드 시 앱 API/worker와 executor 이미지를 함께 갱신해야 합니다.** 예전 executor 이미지는 `--hold/--ready/--read/--export` 출력 전달 규약을 지원하지 않습니다. immutable tag/digest를 사용하고 `imagePullSecrets`를 설정하면 생성 Job도 해당 pull secret 목록을 사용합니다. PVC는 여전히 입력 staging과 검증된 결과를 저장하므로 동시 실행 수·입력 크기·보존 용량을 별도로 계획합니다. RuntimeClass 구현 자체나 RWX CSI는 chart가 설치하지 않는다. 추가 Python 패키지는 검토한 executor 이미지에 미리 넣는다. 코드에서 `pip install`이나 외부 DB 접속을 하는 실행 환경이 아니다.
 
 검증: 작은 GUI → Python → 두 출력 데이터셋의 DAG 실행, timeout/메모리 초과 실패 표시, 다른 실행의 파일 접근 차단, 외부 네트워크 차단을 검사한다. [전처리 문서](../product/data-preparation.md)에 입력/출력 코드 규약이 있다.
 
@@ -98,7 +128,20 @@ chart가 batch worker에 PVC와 Job 생성 RBAC를 제공한다. 생성 Job은 �
 4. SPF/DKIM/DMARC, 발신자 허용 정책, egress 포트, 공급자 발송 한도를 설정한다.
 5. 사용자가 **내 보고서 예약**에서 수신자·대시보드·시간대를 설정하고 승인된 시험 수신 주소로 발송을 확인한다.
 
-표준 이미지에 Chromium·한글 글꼴이 포함된다. 소스 실행은 Chromium/글꼴을 별도 설치하고 필요한 경우 `PRISM_CHROMIUM_PATH`를 설정한다. dispatcher가 예약을 처리하므로 별도 Airflow를 설치하지 않는다. SMTP 전송 중 장애가 나면 중복 발송을 피하기 위해 자동 재발송하지 않는 경우가 있다. [보고서 운영](../operations/retention-reporting.md)에 상태별 대응이 있다.
+표준 이미지에 Chromium·한글 글꼴이 포함된다. 소스 실행은 Chromium/글꼴을 별도 설치하고 필요한 경우 `PRISM_CHROMIUM_PATH`를 설정한다. 클러스터 dispatcher와 batch worker가 예약/발송을 처리하고 로컬 설치는 앱의 local scheduler를 사용하므로 별도 Airflow를 설치하지 않는다. 보고서는 저장된 대시보드를 PNG로 캡처해 첨부하며 소유자의 현재 접근 권한으로 읽는다. HTML·외부 URL을 임의로 브라우저 네트워크에서 불러오는 렌더러가 아니므로 보고서 이미지는 앱에 업로드한다.
+
+소스 실행에서 필요한 준비 예시(Debian/Ubuntu)는 다음과 같다. 앱의 Python 의존성 설치도 완료되어 있어야 한다.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y chromium fonts-noto-core fonts-noto-cjk tzdata
+npm --prefix frontend ci
+npm --prefix frontend run build
+export PRISM_STATIC_DIR="$PWD/frontend/dist"
+export PRISM_CHROMIUM_PATH=/usr/bin/chromium
+```
+
+`PRISM_SMTP_ENCRYPTION_KEY`와 SMTP 비밀번호를 로그나 values에 넣지 않는다. SMTP TLS는 시스템 CA를 검증한다. plaintext는 기본 거부되며 `PRISM_SMTP_ALLOW_PLAINTEXT=1`을 명시한 테스트 환경에서만 선택적으로 사용할 수 있다. 이 변수, `PRISM_CHROMIUM_PATH`, 암호화 키에는 전용 Helm values 필드가 없으며 공통 runtime Secret/배포 환경으로 전달한다. SMTP 연결 검사는 인증까지 확인하고 실제 수신·첨부파일·시간대 검증은 별도 시험 발송으로 수행한다. SMTP 전송 중 장애가 나면 중복 발송을 피하기 위해 자동 재발송하지 않는 경우가 있다. [보고서 운영](../operations/retention-reporting.md)에 상태별 대응이 있다.
 
 ## 직접 업로드, 언어와 시간대
 

@@ -98,12 +98,12 @@ def protected(conn,job_id):
 
 def complete(conn,job_id,result=None,failed=False):
     if not conn.execute('SELECT 1 FROM prism_query_cache WHERE job_id=%s',(job_id,)).fetchone(): return
-    conn.execute('SELECT pg_advisory_xact_lock(74213180)')
     maximum=int(os.environ.get('PRISM_QUERY_CACHE_RESULT_BYTES',str(1024**2)))
     size=len(json.dumps(result,allow_nan=False).encode()) if result is not None else 0
     if failed or result is None or size>maximum:
         conn.execute('DELETE FROM prism_query_cache WHERE job_id=%s',(job_id,))
         return
+    conn.execute('SELECT pg_advisory_xact_lock(74213180)')
     conn.execute("UPDATE prism_query_cache SET expires_at=now()+(%s*interval '1 second'),last_used=now() WHERE job_id=%s",(int(os.environ.get('PRISM_QUERY_CACHE_SECONDS','60')),job_id))
     # Eviction removes references only. Durable job history remains available.
     conn.execute('DELETE FROM prism_query_cache WHERE expires_at<now()')

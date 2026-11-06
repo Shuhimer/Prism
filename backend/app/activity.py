@@ -10,7 +10,11 @@ from . import accounts
 from .cluster.context import identity,enabled,scope
 
 router=APIRouter(prefix='/api/admin',tags=['activity'])
-SCHEMA='''CREATE TABLE IF NOT EXISTS prism_user_access (
+CURSOR_SCHEMA='''CREATE TABLE IF NOT EXISTS prism_retention_cursors (
+ workspace TEXT NOT NULL,stream TEXT NOT NULL,stamp TEXT NOT NULL,cursor_key TEXT NOT NULL,
+ PRIMARY KEY(workspace,stream));
+'''
+SCHEMA=CURSOR_SCHEMA+'''CREATE TABLE IF NOT EXISTS prism_user_access (
  workspace TEXT NOT NULL,subject TEXT NOT NULL,last_seen_at TEXT NOT NULL,PRIMARY KEY(workspace,subject));
 CREATE TABLE IF NOT EXISTS prism_activity (
  id TEXT PRIMARY KEY,workspace TEXT NOT NULL,subject TEXT NOT NULL,kind TEXT NOT NULL,
@@ -23,6 +27,25 @@ CREATE TABLE IF NOT EXISTS prism_log_policy (
 '''
 
 def migrate(conn):conn.execute(SCHEMA)
+def migrate_retention_cursors(conn):conn.execute(CURSOR_SCHEMA)
+
+def retention_page(conn,stream,query,args,limit,apply):
+    """Advance bounded scans past protected rows; wrap to recheck them later."""
+    cursor=execute(conn,'SELECT stamp,cursor_key FROM prism_retention_cursors WHERE workspace=? AND stream=?',(identity().workspace,stream)).fetchone()
+    base='SELECT * FROM ('+query+') retention_candidates'
+    order=' ORDER BY retention_stamp,retention_key LIMIT ?'
+    if cursor:
+        rows=execute(conn,base+' WHERE (retention_stamp>? OR (retention_stamp=? AND retention_key>?))'+order,(*args,cursor['stamp'],cursor['stamp'],cursor['cursor_key'],limit)).fetchall()
+    else:rows=execute(conn,base+order,(*args,limit)).fetchall()
+    if cursor and not rows:rows=execute(conn,base+order,(*args,limit)).fetchall()
+    if apply:
+        if len(rows)==limit:
+            last=rows[-1]
+            execute(conn,'''INSERT INTO prism_retention_cursors VALUES (?,?,?,?)
+                ON CONFLICT(workspace,stream) DO UPDATE SET stamp=excluded.stamp,cursor_key=excluded.cursor_key''',
+                (identity().workspace,stream,str(last['retention_stamp']),last['retention_key']))
+        else:execute(conn,'DELETE FROM prism_retention_cursors WHERE workspace=? AND stream=?',(identity().workspace,stream))
+    return rows
 def now():return datetime.now(timezone.utc)
 def stamp():return now().isoformat()
 def execute(conn,sql,args=()):return accounts.execute(conn,sql,args)
@@ -113,7 +136,7 @@ def collect(*,apply=False,limit=1000,instant=None,scheduled=False,admin=False):
         if apply:report['deleted']['operational_jobs']=job_report['deleted']
         if apply:
             # Backlog remains due on next scheduler tick; each transaction stays bounded.
-            backlog=job_report['eligible']>=limit or any(report['eligible'][k]>report['deleted'].get(k,0) for k in report['eligible'])
+            backlog=job_report['has_more'] or any(report['eligible'][k]>report['deleted'].get(k,0) for k in report['eligible'])
             execute(conn,'UPDATE prism_log_policy SET last_cleanup_at=?,last_deleted=? WHERE workspace=?',((instant-timedelta(hours=1,seconds=1) if backlog else instant).isoformat(),json.dumps(report['deleted']),identity().workspace))
         return report
 
@@ -149,16 +172,17 @@ def main():
 
 def retain_jobs(conn,names,cutoff,limit,apply):
     """Completed transport/query history only; saved analyses and live asset lineage remain roots."""
-    report={'eligible':0,'deleted':0}
+    report={'eligible':0,'deleted':0,'has_more':False}
     if enabled():
         conditions=[]
         for table,column in [('prism_datasets','origin_job'),('prism_models','origin_job'),('prism_source_admission','job_id'),('prism_shared_jobs','job_id'),('prism_report_deliveries','job_id')]:
             if table in names:conditions.append(f'NOT EXISTS (SELECT 1 FROM {table} r WHERE r.{column}=j.id)')
         extra=(' AND '+' AND '.join(conditions)) if conditions else ''
-        rows=execute(conn,"SELECT id,kind,result FROM prism_jobs j WHERE workspace=? AND updated_at<? AND status IN ('succeeded','failed','cancelled') AND kind<>'analysis'"+extra+' ORDER BY updated_at LIMIT ?',(identity().workspace,cutoff,limit)).fetchall()
+        rows=retention_page(conn,'operational_jobs',"SELECT id,kind,result,updated_at AS retention_stamp,id AS retention_key FROM prism_jobs j WHERE workspace=? AND updated_at<? AND status IN ('succeeded','failed','cancelled') AND kind<>'analysis'"+extra,(identity().workspace,cutoff),limit,apply)
     elif identity().workspace=='local':
-        rows=execute(conn,"SELECT id,kind,result FROM jobs WHERE updated_at<? AND status IN ('succeeded','failed','cancelled') AND kind<>'analysis' AND NOT EXISTS(SELECT 1 FROM datasets d WHERE d.id=json_extract(jobs.result,'$.dataset_id')) AND NOT EXISTS(SELECT 1 FROM prism_report_deliveries r WHERE r.job_id=jobs.id) ORDER BY updated_at LIMIT ?",(cutoff,limit)).fetchall()
+        rows=retention_page(conn,'operational_jobs',"SELECT id,kind,result,updated_at AS retention_stamp,id AS retention_key FROM jobs WHERE updated_at<? AND status IN ('succeeded','failed','cancelled') AND kind<>'analysis' AND NOT EXISTS(SELECT 1 FROM datasets d WHERE d.id=json_extract(jobs.result,'$.dataset_id')) AND NOT EXISTS(SELECT 1 FROM prism_report_deliveries r WHERE r.job_id=jobs.id)",(cutoff,),limit,apply)
     else:return report
+    report['has_more']=len(rows)==limit
     for row in rows:
         identifier=row['id'];protected=False
         if enabled():

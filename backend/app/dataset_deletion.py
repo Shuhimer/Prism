@@ -44,6 +44,8 @@ def plan(conn, kind, identifier, cascade=False):
     boards = []
     from .dataset_model_deletion import referencing,active_reasons
     models=referencing(conn,targets) if cascade else []
+    from .features.metrics.service import referencing as metric_references
+    metrics=metric_references(conn,targets)
     reasons = ({'active_job'} if state.get('active_job') else set()) | active_reasons(conn,[m['id'] for m in models])
     for target in targets:
         reason=assets.reference_reason(conn,target,identifier if kind=='managed_source' else None,ignore_visual=True,ignore_inputs=True,ignore_models=cascade)
@@ -71,8 +73,8 @@ def plan(conn, kind, identifier, cascade=False):
             histories.append(value)
     targets.sort(); boards.sort(key=lambda b:b['id']); histories.sort(key=lambda h:h['id'])
     signature = hashlib.sha256(json.dumps({'targets':targets,'boards':boards,'histories':histories,
-        'models':models,'reasons':sorted(reasons),'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
-    summary = {'models':[{'id':m['id'],'name':m['name']} for m in models],'blocking_reasons':sorted(reasons|({'permission'} if denied else set())),'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
+        'models':models,'metrics':metrics,'reasons':sorted(reasons),'cascade':cascade,'blocked':blocked,'denied':denied,'downstream':downstream,'upstream':upstream}, sort_keys=True, default=str).encode()).hexdigest()
+    summary = {'metrics':metrics,'models':[{'id':m['id'],'name':m['name']} for m in models],'blocking_reasons':sorted(reasons|({'permission'} if denied else set())),'targets':targets,'cascade':cascade,'token':signature,'boards':[{'id':b['id'],'name':b['name'],
         'widgets':sum(linked(w) for w in b['widgets'])} for b in boards],
         'downstream':downstream,'upstream':upstream,'history_count':len(histories),'blocked':blocked or denied,'permission_blocked':denied}
     return summary, boards, histories, matches, linked

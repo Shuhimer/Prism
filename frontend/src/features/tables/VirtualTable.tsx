@@ -57,6 +57,8 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
   const frame = useRef(0);
   const anchor = useRef<{ physical: number; logical: number } | null>(null);
   const [jumpText, setJumpText] = useState('1');
+  const [focusedCell,setFocusedCell]=useState({row:0,column:0});
+  const pendingFocus=useRef(false);
   const callback = useRef(onViewportChange); callback.current = onViewportChange;
   const [viewport, setViewport] = useState({ width: 800, height: Math.min(HEIGHT, HEADER + totalRows * ROW), top: 0, left: 0, logicalTop: undefined as number | undefined });
   const height = Math.min(HEIGHT, HEADER + Math.max(0, totalRows) * ROW + (totalColumns * COLUMN + INDEX > viewport.width ? 16 : 0));
@@ -108,6 +110,31 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
   }, [rowStart, rowEnd, columnStart, columnEnd]);
   const visibleRows = Array.from({ length: Math.max(0, rowEnd - rowStart) }, (_, i) => rowStart + i);
   const visibleColumns = Array.from({ length: Math.max(0, columnEnd - columnStart) }, (_, i) => columnStart + i);
+  const tabCell={row:Math.max(rowStart,Math.min(rowEnd-1,focusedCell.row)),column:Math.max(columnStart,Math.min(columnEnd-1,focusedCell.column))};
+  useLayoutEffect(()=>{
+    if(!pendingFocus.current)return;
+    const cell=scroller.current?.querySelector<HTMLElement>(`[data-cell-row="${focusedCell.row}"][data-cell-column="${focusedCell.column}"]`);
+    if(cell?.hasAttribute('tabindex')){cell.focus({preventScroll:true});pendingFocus.current=false;}
+  },[focusedCell,rowStart,rowEnd,columnStart,columnEnd,suppliedRows]);
+  function cellKeyboard(event:KeyboardEvent<HTMLTableCellElement>,row:number,column:number){
+    let nextRow=row,nextColumn=column;
+    if(event.key==='ArrowDown')nextRow++;
+    else if(event.key==='ArrowUp')nextRow--;
+    else if(event.key==='ArrowRight')nextColumn++;
+    else if(event.key==='ArrowLeft')nextColumn--;
+    else if(event.key==='PageDown')nextRow+=Math.max(1,Math.floor((viewport.height-HEADER)/ROW));
+    else if(event.key==='PageUp')nextRow-=Math.max(1,Math.floor((viewport.height-HEADER)/ROW));
+    else if(event.key==='Home'){nextColumn=0;if(event.ctrlKey)nextRow=0;}
+    else if(event.key==='End'){nextColumn=totalColumns-1;if(event.ctrlKey)nextRow=totalRows-1;}
+    else return;
+    event.preventDefault();
+    nextRow=Math.max(0,Math.min(totalRows-1,nextRow));nextColumn=Math.max(0,Math.min(totalColumns-1,nextColumn));
+    pendingFocus.current=true;setFocusedCell({row:nextRow,column:nextColumn});
+    const top=nextRow*ROW;
+    if(top<vertical.logicalScroll||top+ROW>vertical.logicalScroll+viewport.height-HEADER)jumpLogical(top);
+    const node=scroller.current;
+    if(node){const left=nextColumn*COLUMN;if(left<node.scrollLeft)node.scrollLeft=left;else if(left+COLUMN>node.scrollLeft+viewport.width-INDEX)node.scrollLeft=left+COLUMN-viewport.width+INDEX;measure();}
+  }
   return <div className="virtual-table-container">
     <TableControls compact={compact} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
     {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
@@ -143,7 +170,7 @@ export function VirtualTable({ compact=false, errorMessage, columns, rows: suppl
                 {label:t('Filter to this value'),separator:true,disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'is_null':'eq',value:String(value??'')}]})},
                 {label:t('Exclude this value'),disabled:view.table_filters.length>=100,run:()=>changeView({...view,table_filters:[...view.table_filters,{column,operator:value==null?'not_null':'neq',value:String(value??'')}]})},
                 ...columnActions(column,doc),
-              ]);}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} tabIndex={pending ? undefined : 0} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={selectable ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCellClick(column!, value as Cell, event); } } : undefined} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
+              ]);}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} data-cell-row={index} data-cell-column={columnIndex} tabIndex={pending ? undefined : tabCell.row===index&&tabCell.column===columnIndex ? 0 : -1} onFocus={()=>setFocusedCell({row:index,column:columnIndex})} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={event => { cellKeyboard(event,index,columnIndex); if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCellClick(column!, value as Cell, event); } }} title={pending ? t("불러오는 중") : String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : number(value)}</td>;
             })}
           </tr>;
         })}

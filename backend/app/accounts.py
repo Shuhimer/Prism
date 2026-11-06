@@ -40,7 +40,7 @@ def connection(write=False):
             from . import activity,assets,report_delivery,localization,dataset_context,ai_usage
             from .features.relationships import service as relationships
             conn.row_factory=sqlite3.Row
-            ensure_schema(conn, 'accounts-relationships-v1', SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA+relationships.SCHEMA)
+            ensure_schema(conn, 'accounts-retention-cursors-v1', SCHEMA+activity.SCHEMA+assets.SCHEMA+assets.LOCAL+report_delivery.SCHEMA+localization.SCHEMA+dataset_context.SCHEMA+ai_usage.SCHEMA+relationships.SCHEMA)
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 

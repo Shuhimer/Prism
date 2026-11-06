@@ -1,5 +1,6 @@
 """Per-workspace execution limits and fair, bounded broker dispatch reservations."""
 import os
+from ..features.jobs.resources import units, limit as configured_limit
 
 INTERACTIVE = {'chart','query'}
 
@@ -7,6 +8,10 @@ INTERACTIVE = {'chart','query'}
 def lane(kind): return 'interactive' if kind in INTERACTIVE else 'batch'
 def capacity(kind):
     return max(1,int(os.environ.get('PRISM_WORKSPACE_RUNNING_'+lane(kind).upper(),'1')))
+
+
+def resource_capacity(kind):
+    return configured_limit('PRISM_WORKSPACE_'+lane(kind).upper()+'_UNITS',8)
 
 
 def migrate(conn):
@@ -32,9 +37,11 @@ def claim(conn,identifier,lease):
     if not row or row['status'] not in {'queued','running'}:
         release(conn,identifier);return None
     if not row['ready'] or row['attempt']>=row['max_attempts'] or (row['status']=='running' and not row['expired']): return None
-    running=conn.execute("SELECT kind,count(*) AS n FROM prism_jobs WHERE workspace=%s AND id<>%s AND status='running' AND lease_until>now() GROUP BY kind",(row['workspace'],identifier)).fetchall()
+    running=conn.execute("SELECT kind,actor,count(*) AS n FROM prism_jobs WHERE workspace=%s AND id<>%s AND status='running' AND lease_until>now() GROUP BY kind,actor",(row['workspace'],identifier)).fetchall()
     used=sum(item['n'] for item in running if lane(item['kind'])==lane(row['kind']))
-    if used>=capacity(row['kind']):
+    spent=sum(item['n']*units(item['kind']) for item in running if lane(item['kind'])==lane(row['kind']))
+    owned=sum(item['n'] for item in running if item['actor']==row['actor'] and lane(item['kind'])==lane(row['kind']))
+    if used>=capacity(row['kind']) or spent+units(row['kind'])>resource_capacity(row['kind']) or owned>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2):
         # Ack this duplicate/deferred broker delivery, but retain a durable retry.
         # Attempt increments only when actual execution starts.
         conn.execute("UPDATE prism_jobs SET status='queued',lease_until=NULL,available_at=now()+interval '1 second',updated_at=now() WHERE id=%s",(identifier,))
@@ -43,7 +50,7 @@ def claim(conn,identifier,lease):
             (SELECT 1 FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL)''',('prism.'+lane(row['kind']),identifier,identifier))
         release(conn,identifier)
         return None
-    result=conn.execute("UPDATE prism_jobs SET status='running',attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s RETURNING *",(lease,identifier)).fetchone()
+    result=conn.execute("UPDATE prism_jobs SET status='running',error=NULL,attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s RETURNING *",(lease,identifier)).fetchone()
     release(conn,identifier)
     return result
 
@@ -55,9 +62,9 @@ def dispatch_rows(conn,limit=20):
     conn.execute("UPDATE prism_outbox o SET delivered_at=now() FROM prism_jobs j WHERE o.job_id=j.id AND o.delivered_at IS NULL AND j.status IN ('succeeded','failed','cancelled')")
     candidates=conn.execute('''
       WITH pending AS (
-        SELECT o.id AS outbox_id,j.workspace,j.kind,j.id AS job_id,o.queue,j.created_at,
+        SELECT o.id AS outbox_id,j.workspace,j.actor,j.kind,j.id AS job_id,o.queue,j.created_at,
           CASE WHEN j.kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END AS lane,
-          row_number() OVER (PARTITION BY j.workspace,o.queue ORDER BY o.id) AS rank
+          row_number() OVER (PARTITION BY j.workspace,o.queue,j.actor,j.kind ORDER BY o.id) AS rank
         FROM prism_outbox o JOIN prism_jobs j ON j.id=o.job_id
         WHERE o.delivered_at IS NULL AND o.available_at<=now() AND j.available_at<=now()
           AND j.status='queued' AND NOT EXISTS
@@ -68,11 +75,16 @@ def dispatch_rows(conn,limit=20):
     rows=[]
     for candidate in candidates:
         if len(rows)>=limit: break
-        held=conn.execute('''SELECT count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
+        held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
           (CASE WHEN kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END)=%s AND
           ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
-            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now())))''',(candidate['workspace'],candidate['lane'])).fetchone()['n']
-        if held>=capacity(candidate['kind']): continue
+            (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',(candidate['workspace'],candidate['lane'])).fetchall()
+        if units(candidate['kind'])>resource_capacity(candidate['kind']):
+            conn.execute("UPDATE prism_jobs SET error=%s WHERE id=%s AND status='queued'",('Configured execution credits are below this operation cost. Increase the lane budget or cancel this job.',candidate['job_id']))
+            continue
+        if sum(row['n'] for row in held)>=capacity(candidate['kind']): continue
+        if sum(row['n']*units(row['kind']) for row in held)+units(candidate['kind'])>resource_capacity(candidate['kind']): continue
+        if sum(row['n'] for row in held if row['actor']==candidate['actor'])>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2): continue
         conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))
         conn.execute('''INSERT INTO prism_workspace_schedule(workspace,lane) VALUES (%s,%s)
             ON CONFLICT(workspace,lane) DO UPDATE SET last_dispatch=now()''',(candidate['workspace'],candidate['lane']))

@@ -42,5 +42,10 @@ def run(frame,request,features,result):
     cumulative=float(increments[times<=horizon].sum())
     result['tables']=[{'title':'Cox PH coefficients (standardized predictors)','columns':['feature','coefficient','hazard_ratio'],'rows':[{'feature':name,'coefficient':float(b),'hazard_ratio':float(np.exp(b))} for name,b in zip(features,fit.x)]}]
     result['simulation']={'version':1,'kind':'cox','features':features,'target':f'Survival probability at {horizon:g}','classification':False,'mean':mean.tolist(),'scale':scale.tolist(),'baseline':np.median(data[features].to_numpy(float),axis=0).tolist(),'minimum':data[features].min().tolist(),'maximum':data[features].max().tolist(),'coef':fit.x.tolist(),'cumulative_hazard':cumulative}
+    from .input_support import summarize
+    result['simulation']['input_support'] = summarize(data[features])
+    from .evaluation import record
+    record(result, request, kind='fitted_without_validation', split='none',
+           train_rows=len(data), test_rows=0, reason='No out-of-sample survival evaluation is computed.')
     result['notes'].append(f'Penalized Cox PH; Breslow ties; L2 alpha={penalty}. Hazard ratios are per standardized predictor unit. Assumes proportional hazards and non-informative right censoring; no automatic assumption test or coefficient confidence intervals. Scenarios show survival at duration {horizon:g}; beyond observed follow-up no further hazard is estimated.')
     return result

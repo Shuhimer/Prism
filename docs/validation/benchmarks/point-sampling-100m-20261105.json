@@ -1,0 +1,14 @@
+{
+  "priority": {
+    "seconds": 1.5257,
+    "displayed_rows": 5000
+  },
+  "indices": {
+    "seconds": 1.5069,
+    "displayed_rows": 5000
+  },
+  "source_rows": 100000000,
+  "filtered_rows": 80000000,
+  "peak_rss_mib": 351.56,
+  "note": "Same filtered population; independent deterministic uniform sample algorithms, not identical sampled points. Sequential same-process timing, not production throughput."
+}

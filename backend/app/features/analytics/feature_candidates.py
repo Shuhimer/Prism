@@ -80,25 +80,26 @@ def rank(columns, stats, rows, request):
 
 @storage.pinned_entry
 def recommend(identifier, request):
-    profile=storage.get(identifier); columns=profile['columns']; by_name={c['name']:c for c in columns}; stats={}
+    from ..datasets.statistics import ensure, candidate_stats
+    profile=ensure(identifier); columns=profile['columns']; by_name={c['name']:c for c in columns}
+    stats=candidate_stats(profile)
     roles=required_roles(request)
-    role_condition=' AND '.join(f'{e.finite(name) if by_name[name]["numeric"] else e.ident(name)} IS NOT NULL' for name in roles if name in by_name) or 'TRUE'
-    numeric=[c for c in columns if c['numeric']]
-    source=e.source(identifier)
-    # Bounded expression batches; raw rows are never materialized in Python/browser.
-    with e.session() as connection:
-        for offset in range(0,len(numeric),48):
-            batch=numeric[offset:offset+48]; expressions=['count(*) AS total']
-            for i,column in enumerate(batch):
-                value=e.finite(column['name'])
-                for key,expr in {'count':f'count({value})','joint_count':f'count({value}) FILTER (WHERE {role_condition})',
-                    'unique_count':f'approx_count_distinct({value})' if profile['rows']>100000 else f'count(DISTINCT {value})','mean':f'avg({value})','std':f'stddev_samp({value})',
-                    'min':f'min({value})','max':f'max({value})','non_binary':f'count(*) FILTER (WHERE {value} NOT IN (0,1))'}.items():
-                    expressions.append(f'{expr} AS {key}_{i}')
-            result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
-            for i,column in enumerate(batch):
-                stats[column['name']]={key:None if isinstance(value,float) and not math.isfinite(value) else value for key,value in ((key.rsplit('_',1)[0],value) for key,value in result.items() if key.endswith(f'_{i}'))}
-    for values in stats.values():values['unique_approximate']=profile['rows']>100000
+    valid_roles=[name for name in roles if name in by_name]
+    # Marginal statistics are persisted. Only role-specific joint completeness
+    # needs a data query; its bounded aggregate is reused by preflight's TTL cache.
+    if valid_roles:
+        role_condition=' AND '.join(f'{e.finite(name) if by_name[name]["numeric"] else e.ident(name)} IS NOT NULL' for name in valid_roles)
+        numeric=[c for c in columns if c['numeric']]
+        source=e.source(identifier)
+        with e.session() as connection:
+            for offset in range(0,len(numeric),48):
+                batch=numeric[offset:offset+48]
+                expressions=[f'count({e.finite(column["name"])}) FILTER (WHERE {role_condition}) AS n{i}' for i,column in enumerate(batch)]
+                result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
+                for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
+    result['statistics_source']='persisted_dataset_version'
+    result['statistics_version']=profile['statistics_version']
+    result['physical_version_id']=storage.resolve_identifier(identifier)
     if any(name not in by_name for name in roles):result['warnings'].append('Choose the target, group, order or event column to assess role-specific valid counts.')
     return result

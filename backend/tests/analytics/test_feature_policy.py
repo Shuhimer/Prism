@@ -112,3 +112,17 @@ def test_descriptive_mixed_types_and_independent_type_failure():
     partial=AnalysisConfig(method='normality',features=['x','category'])
     assert check(data['id'],partial)['valid']
     assert sql_analysis.run(data['id'],partial)['column_results'][1]['status']=='failed'
+
+@pytest.mark.parametrize('execution_mode',['exact','sample'])
+def test_anova_row_counts_remain_available_for_each_column(execution_mode):
+    frame=pd.DataFrame({'group':['a']*12+['b']*12,'x':np.arange(24,dtype=float),'y':np.arange(24,dtype=float) ** 2})
+    frame.loc[[0,1,12,13],'y']=np.nan
+    source=storage.save('anova-row-counts',frame)
+    spec=AnalysisConfig(method='anova',features=['x','y'],group='group',execution_mode=execution_mode,sample_size=100)
+    result=sql_analysis.run(source['id'],spec)
+    assert result['used_rows'] is None  # No misleading total across independent tests.
+    counts={entry['column']:(entry['result']['used_rows'],entry['result']['dropped_rows']) for entry in result['column_results']}
+    assert counts=={'x':(24,0),'y':(20,4)}
+    assert [(row['used_rows'],row['dropped_rows']) for row in result['tables'][0]['rows']]==[(24,0),(20,4)]
+    single=sql_analysis.run(source['id'],spec.model_copy(update={'features':['y']}))
+    assert (single['used_rows'],single['dropped_rows'])==(20,4)

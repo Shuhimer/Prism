@@ -1,0 +1,38 @@
+"""Return actionable diagnostics without serializing arbitrary exception messages."""
+from fastapi import HTTPException
+
+
+class InputFailure(HTTPException):
+    def __init__(self, code, issues):
+        super().__init__(422, code)
+        self.code = code
+        self.issues = issues
+
+
+HINTS = {
+    'run_analysis': 'Use analysis_catalog and validate_analysis to check method roles, row requirements and parameters. Descriptive accepts all types; other methods require suitable numeric features. Do not persist a model.',
+    'validate_analysis': 'Use exact column names and method IDs from dataset_metadata and analysis_catalog.',
+    'dataset_metadata': 'Select at most 32 exact column names, or use search and offset/limit to page the full schema. Preserve current filters when inspecting the current population.',
+    'get_analysis_result': 'Use actual analysis job IDs from run_analysis or context.analysis_job_ids. Inspect failed jobs and choose a valid alternative; do not invent results.',
+    'apply_visualization': 'Read chart_catalog and describe_screen. Use charts as a list of chart configurations (not widgets). New dashboards use type=dashboard; updates require the current board_id/revision. Attach only completed analysis jobs and available views. Correct the failed chart without abandoning valid charts.',
+}
+KNOWN = {
+    'Charts are required': 'Include at least one chart, or a completed analysis_widget, to create a dashboard.',
+    'Stale revision': 'Read describe_screen and use the exact current board revision. Never overwrite a changed dashboard.',
+    'Completed analysis for the selected dataset required': 'Read get_analysis_result. Only successful jobs for this dataset can be attached. Failed analyses do not prevent creating charts or attaching successful jobs.',
+    'Analysis plot unavailable': 'Use summary or an existing table view; this analysis has no plot.',
+    'Analysis table unavailable': 'Use summary or a valid table_index from get_analysis_result.',
+    'Wait for analysis continuation before composing the dashboard': 'Stop tool calls for this turn. The client will resume with completed/failed job IDs, then compose the dashboard.',
+    'Numeric features required': 'Choose numeric columns from dataset_metadata. Descriptive statistics can include other types.',
+    'Analysis limit': 'At most three analyses may be submitted per turn. Continue with existing jobs.',
+    'Unknown tool': 'Use only function names listed in the tool schemas, not names from other applications.',
+}
+
+def recovery(name, error):
+    result = {'error': 'Tool request rejected; no action was applied. Correct the request and retry.',
+              'recovery': HINTS.get(name, 'Read describe_screen and dataset_metadata. Use exact authorized dataset, widget and column IDs.')}
+    if str(error) in KNOWN:
+        result['recovery'] = KNOWN[str(error)]
+    if isinstance(error, InputFailure):
+        result.update(code=error.code, issues=error.issues[:12])
+    return result

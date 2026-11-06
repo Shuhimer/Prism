@@ -70,3 +70,4 @@ browser-check: build
 	$(VENV_PYTHON) tools/improvement_acceptance.py
 	$(VENV_PYTHON) tools/charts_acceptance.py
 	$(VENV_PYTHON) tools/analytics_acceptance.py --surface --navigation
+	$(VENV_PYTHON) tools/agent_questions_browser.py

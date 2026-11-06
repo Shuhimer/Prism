@@ -76,7 +76,7 @@ def test_analysis_round_limit_removes_submission_tool(dataset,configured,monkeyp
         assert 'run_analysis' not in {tool['function']['name'] for tool in tools}
         return {'content':'No further analysis required.'}
     monkeypatch.setattr(agent,'provider',provider)
-    agent.chat({**request(dataset),'continue_analysis':True,'continuation_round':3})
+    agent.chat({**request(dataset),'continue_analysis':True,'continuation_round':8})
 
 
 def test_analysis_widget_preserves_job_authorization(dataset,monkeypatch):

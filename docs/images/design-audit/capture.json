@@ -36,5 +36,39 @@
     }
   ],
   "runtime_source_sha256": "7bb32f01bc6a53fb834b5b14dba7fc4df1bd186d5ed84f01213625c2f927fb57",
-  "source_note": "Captured from working tree changes on base commit b203df5; runtime hash identifies the actual source."
+  "source_note": "Captured from working tree changes on base commit b203df5; runtime hash identifies the actual source.",
+  "layout_audit_2026_11_05": {
+    "captured_at": "2026-11-05T09:30:43.638339+00:00",
+    "scope": "Local Chromium, 2400 synthetic rows and 9 widgets. 33 surfaces / 110 viewport-theme states; desktop workspace in light/dark, settings and narrow layouts in light. AI not configured; no external integrations validated. Working tree based on 5b9cf19.",
+    "images": [
+      {
+        "path": "docs/images/design-audit/05-dashboard-width-before.png",
+        "sha256": "5fa87f9a77ecfe500f8d6fa10c6f9365f340ae5e2347a6d3da71252093ade59a"
+      },
+      {
+        "path": "docs/images/design-audit/05-dashboard-width-after.png",
+        "sha256": "9f237b59779db141bc8dd69d8ba85d9980ad59c6cc83e51a06707d26ee1821a4"
+      },
+      {
+        "path": "docs/images/design-audit/06-preparation-tablet-before.png",
+        "sha256": "0ca9fcec98ea2a43a4b384e5b901b9c7572d2c893edb1a127ff1ca715f583573"
+      },
+      {
+        "path": "docs/images/design-audit/06-preparation-tablet-after.png",
+        "sha256": "1e00ec33fe69b52c5c3be5a3f369ebec7352619895ae9cad6da3ede71b5067da"
+      },
+      {
+        "path": "docs/images/design-audit/07-mobile-builder-before.png",
+        "sha256": "9d7332de626e48c14ecabbe876f5e26bd259e3f29c0ad3820a2644a1086b6119"
+      },
+      {
+        "path": "docs/images/design-audit/07-mobile-builder-after.png",
+        "sha256": "9c952328ad14b7500a6de2b0fea3ca6e7c77a4dcd04641bfa1cbcdcf68120ba1"
+      },
+      {
+        "path": "docs/images/design-audit/08-agent-docked-after.png",
+        "sha256": "3abdf3575808818fb7c658d42c00001acec08bbc7d9d384acd386fa1564e43ac"
+      }
+    ]
+  }
 }

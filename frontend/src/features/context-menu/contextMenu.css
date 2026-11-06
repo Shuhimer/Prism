@@ -5,3 +5,5 @@
 
 .app-context-menu button.context-separator{border-top:1px solid var(--border);border-radius:0;margin-top:4px;padding-top:12px}
 .context-action-error{position:fixed;bottom:20px;left:20px;z-index:10001;max-width:calc(100vw - 40px);padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--danger);border-radius:8px}.context-action-error button{margin-left:12px}
+
+.app-context-menu button{display:flex;align-items:center;justify-content:space-between;gap:16px}.app-context-menu button small{font-size:11px;white-space:nowrap;color:var(--text-muted)}

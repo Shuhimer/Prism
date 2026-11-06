@@ -37,6 +37,9 @@ def capture(board,theme='light',language=None,timezone=None):
                     elif path=='/api/language':result=profile['language_policy']
                     elif path=='/api/dashboards':result=[{**board,'widgets':widgets,'role':'viewer'}]
                     elif path in {'/api/shared-dashboards','/api/ai-models','/api/jobs'}:result=[]
+                    elif path=='/api/relationships':
+                        from .features.relationships import service
+                        result=service.read().model_dump()
                     elif path=='/api/datasets':result=list(datasets.values())
                     elif path.startswith('/api/datasets/'):
                         parts=path.split('/');identifier=parts[3]

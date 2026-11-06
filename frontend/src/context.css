@@ -103,3 +103,16 @@ textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
   .config-panel>.save-chart{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--divider);max-height:45dvh;overflow-y:auto}
 }
 @media print{.config-panel{position:static;max-height:none;overflow:visible}.config-panel>.save-chart{position:static}}
+
+/* Chart configuration follows the same single page scroll as analysis settings. */
+.builder-layout > .config-panel {
+  position:static;
+  max-height:none;
+  overflow:visible;
+  scrollbar-gutter:auto;
+}
+.builder-layout > .config-panel > .save-chart {
+  position:static;
+  max-height:none;
+  overflow:visible;
+}

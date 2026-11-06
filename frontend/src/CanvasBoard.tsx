@@ -24,7 +24,7 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
   const [pan, setPan] = useState({ x: 40, y: 35 });
   const [zoom, setZoom] = useState(1);
   const [fitMode,setFitMode]=useState<'width'|'all'|'manual'>('width');
-  useEffect(()=>{setFitMode(presenting?'width':'manual');},[presenting,board.id]);
+  useEffect(()=>{setFitMode('width');},[presenting,board.id]);
   const [draft, setDraft] = useState<{ id: string; rect: CanvasRect } | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
     if (!widget || !stage.current) return;
     const rectangle = widgetRect(widget, board.widgets.indexOf(widget));
     setPan({ x: stage.current.clientWidth / 2 - (rectangle.x + rectangle.w / 2) * zoom, y: stage.current.clientHeight / 2 - (rectangle.y + rectangle.h / 2) * zoom });
-    setSelected(widget.id);
+    setFitMode('manual');setSelected(widget.id);
   }, [focusRequest?.nonce]);
   const bounds = canvasBounds(board.widgets);
   function fit(mode:'width'|'all'='all') {
@@ -44,8 +44,8 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
     setZoom(view.zoom); setPan(view.pan); setSelected(null);
   }
   useEffect(() => {
-    if (!presenting || !stage.current || fitMode==='manual') return;
-    const adjust=()=>fit(fitMode);adjust();
+    if (!stage.current || fitMode==='manual') return;
+    const adjust=()=>{if(!stage.current)return;const view=fitMode==='width'?fitCanvasWidth(bounds,stage.current.clientWidth):fitCanvas(bounds,stage.current.clientWidth,Math.max(350,window.innerHeight-235));setZoom(view.zoom);setPan(view.pan);};adjust();
     const observer = new ResizeObserver(adjust);
     observer.observe(stage.current);
     return () => observer.disconnect();
@@ -53,7 +53,7 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
   const rect = (widget: Widget, index: number) => draft?.id === widget.id ? draft.rect : widgetRect(widget, index);
   const visible = board.widgets.filter(item => item.placed !== false);
   const ordered = visible.map(widget => ({ widget, rect: rect(widget, board.widgets.indexOf(widget)) })).sort((a, b) => a.rect.z - b.rect.z);
-  function commit(id: string, value: CanvasRect) { update({ ...board, widgets: board.widgets.map(item => item.id === id ? { ...item, layout: value, placed: true } : item) }); }
+  function commit(id: string, value: CanvasRect) { setFitMode('manual');update({ ...board, widgets: board.widgets.map(item => item.id === id ? { ...item, layout: value, placed: true } : item) }); }
   function begin(event: PointerEvent, mode: Gesture['mode'], widget?: Widget) {
     if (presenting && fitMode==='width' && mode==='pan') return;
     if (event.button !== 0 || (mode !== 'pan' && !editable)) return;
@@ -67,8 +67,9 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
     const active = gesture.current;
     if (!active) return;
     const dx = event.clientX - active.startX, dy = event.clientY - active.startY;
-    if (active.mode === 'pan') { setPan({ x: active.pan.x + dx, y: active.pan.y + dy }); return; }
+    if (active.mode === 'pan') { if(dx||dy)setFitMode('manual');setPan({ x: active.pan.x + dx, y: active.pan.y + dy }); return; }
     if (!active.rect || !active.id) return;
+    if(dx||dy)setFitMode('manual');
     const raw = active.mode === 'move' ? { ...active.rect, x: active.rect.x + dx / zoom, y: active.rect.y + dy / zoom } :
       { ...active.rect, w: Math.max(180, active.rect.w + dx / zoom), h: Math.max(100, active.rect.h + dy / zoom) };
     const others = visible.filter(item => item.id !== active.id && item.kind !== 'background').map(item => widgetRect(item, board.widgets.indexOf(item)));

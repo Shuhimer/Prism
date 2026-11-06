@@ -17,7 +17,8 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
   const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
   const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><label className="field" key={key}><span>{t(label)}</span><input type="number" value={h[key]??initial} min={min} max={max} step={step} onChange={e=>{if(e.target.value!==''&&e.currentTarget.checkValidity())set(key,+e.target.value);}} /></label>;
   const tunable=classifiers.includes(method)||regressors.includes(method)||method==='autoregression';
-  const hasParameters=tunable||forests.includes(method)||['cox_ph','lof','kmeans','association_rules'].includes(method);
+  const splitParameters=tunable||['regression','regression_compare'].includes(method);
+  const hasParameters=splitParameters||forests.includes(method)||['cox_ph','lof','kmeans','association_rules'].includes(method);
   if(!hasParameters&&!['kaplan_meier'].includes(method))return null;
   const targets=(dataset?.columns||[]).map(c=>({value:c.name,label:c.name}));
   return <div className="config-section">
@@ -26,7 +27,7 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
     {method==='autoregression'&&<SelectField searchable label={t('Time / order column')} value={config.order_column||''} options={targets} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>}
     {hasParameters&&<details><summary>{t('Model parameters and evaluation')}</summary>
       <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>
-      {tunable&&<>{numeric('test_size','Holdout fraction',.25,.1,.4,.05)}{numeric('seed','Random seed',42,0,2147483647)}</>}
+      {splitParameters&&<>{numeric('test_size','Holdout fraction',.25,.1,.4,.05)}{numeric('seed','Random seed',42,0,2147483647)}</>}
       {(forests.includes(method))&&numeric('n_estimators','Number of trees',100,10,200)}
       {(forests.includes(method)&&method!=='isolation_forest'||boosting.includes(method))&&<>{numeric('max_depth','Maximum tree depth',8,1,12)}{numeric('min_samples_leaf','Minimum rows per leaf',2,1,100)}</>}
       {(boosting.includes(method))&&numeric('learning_rate','Learning rate',.1,.001,1,.01)}

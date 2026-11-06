@@ -55,6 +55,8 @@ def _athena_rows(rows, schema):
 
 
 def _batches(spec, entry, deadline):
+    from .features.connections.repository import require_cloud_access
+    require_cloud_access(entry)
     kind = entry['kind']
     table = spec['table']
     timeout = spec['timeout_seconds']

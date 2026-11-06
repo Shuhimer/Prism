@@ -217,6 +217,8 @@ UUID 생성은 `crypto.randomUUID()`를 우선 사용하고, 해당 API가 없�
 
 ## 큰 산점도·버블의 WebGL 렌더링
 
+숫자·시간 Cartesian 축은 ECharts가 계산한 affine 행렬을 세 좌표의 공개 API 결과와 대조한 뒤 재사용합니다. 그리드 영역으로 직접 clipping하며 색상은 raw index를 현재 filtered index로 변환한 뒤 ECharts의 indexed visual을 읽어 datum 색상과 visualMap을 보존합니다. 이 내부 API 형태나 행렬 검증이 맞지 않거나 category/log/nonlinear 축이면 공개 좌표 API로 돌아갑니다. 확대·축소, 범례 변경, resize, 새 옵션에서 좌표를 다시 계산합니다. Float32Array에 직접 geometry를 기록하고 hover는 Int32Array index lookup으로 정점을 찾습니다. `frontend/tests/charts/gpuScatter.test.mjs`의 실제 ECharts SSR 비교와100,000점 테스트는 좌표·색상 일치 및 공개 API 호출 수를 확인하며 GPU 프레임 시간의 증거는 아닙니다.
+
 산점도·버블 차트의 **차트 렌더러**에서 자동/WebGL/Canvas를 선택할 수 있습니다. 자동은1,000점 이상에서 WebGL을 검토하고, SwiftShader·llvmpipe 등 소프트웨어 구현으로 확인되면 Canvas를 사용합니다. 명시 WebGL은 작은 산점도에도 적용할 수 있습니다. 다른 차트 유형은 기존 Canvas를 사용합니다. 실제 활성 렌더러를 선택 옆에 표시하며 선호 설정은 브라우저에 저장됩니다.
 
 WebGL은 점을 그리고 ECharts는 축·tooltip·hit-testing을 유지합니다. 선택 강조·범위 브러시 중에는 Canvas로 전환하고 해제 후 다시 선택한 경로를 사용합니다. 지원되지 않거나 컨텍스트를 잃으면 Canvas로 복원합니다. hover 때 전체 GPU buffer를 재생성하지 않고 두 점의 크기만 갱신합니다. PNG/SVG는 원본 옵션을 별도 Canvas/SVG renderer로 그려 모든 표시 대상 점과 현재 테마 배경을 보존합니다. 서버는 여전히 최대5,000점의 결정적 표본을 반환하며 원본 전체를 브라우저로 보내지 않습니다.
