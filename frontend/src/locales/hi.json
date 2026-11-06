@@ -3054,5 +3054,19 @@
   "Move down": "Move down",
   "Remove order column": "Remove order column",
   "Add order column": "Add order column",
-  "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first.": "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first."
+  "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first.": "Sort ascending by column priority. The first column must be numeric or temporal; combined keys must be unique and complete. Composite forecasts use observation steps, not elapsed time. Filter independent series first.",
+  "Model prediction, not a causal effect. No retraining.": "Model prediction, not a causal effect. No retraining.",
+  "Auto update": "Auto update",
+  "Modified": "Modified",
+  "Updating prediction…": "Updating prediction…",
+  "Waiting to update…": "Waiting to update…",
+  "Prediction is up to date.": "Prediction is up to date.",
+  "Adjust predictors to explore the result.": "Adjust predictors to explore the result.",
+  "Change from baseline": "Change from baseline",
+  "Class probabilities": "Class probabilities",
+  "Grid values": "Grid values",
+  "Sensitivity values": "Sensitivity values",
+  "Prediction update failed. Retry comparison.": "Prediction update failed. Retry comparison.",
+  "Enter a valid number for each predictor.": "Enter a valid number for each predictor.",
+  "Current scenario": "Current scenario"
 }

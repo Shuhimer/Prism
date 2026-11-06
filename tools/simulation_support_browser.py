@@ -32,7 +32,7 @@ def main():
                     profile=client.get('/api/me').json();profile['preferences'].update(language='ko',theme='light',auto_recommend=False,default_page='statistics')
                     client.patch('/api/me',json={k:profile[k] for k in ['display_name','preferences','revision']}).raise_for_status()
                     rng=np.random.default_rng(14);a=rng.normal(size=600);b=2*a+rng.normal(scale=.01,size=600)
-                    raw=pd.DataFrame({'a':a,'b':b,'target':a+b}).to_csv(index=False).encode()
+                    raw=pd.DataFrame({'a':a,'b':b,'target':a+b,**{f'predictor_{i:02}':rng.normal(size=600) for i in range(18)}}).to_csv(index=False).encode()
                     response=client.post('/api/datasets',files={'file':('Joint input fixture.csv',raw)});response.raise_for_status();dataset=response.json()['id']
                     config={'method':'ridge','features':['a','b'],'target':'target','observation_unit':'independent'}
                     def execute(spec):
@@ -43,6 +43,7 @@ def main():
                             time.sleep(.1)
                         assert job['status']=='succeeded',job
                         return job
+                    wide_job=execute({**config,'features':['a','b']+[f'predictor_{i:02}' for i in range(18)]})
                     job=execute(config)
                     scenario={'values':{'a':1.,'b':-2.},'surface':{'x':'a','y':'b','x_lower':-1,'x_upper':1,'y_lower':-2,'y_upper':2,'points':11}}
                     saved=execute({**config,'scenario_run_id':job['id'],'scenario':scenario})
@@ -61,6 +62,15 @@ def main():
                         page.locator('select[aria-label='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']').select_option(job['id'])
                         panel=page.locator('section').filter(has=page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).last
                         expect(panel).to_be_visible()
+                        expect(panel.locator('.scenario-metrics')).to_be_visible(timeout=20000)
+                        expect(panel.get_by_role('checkbox',name=L('Auto update'),exact=True)).to_be_checked()
+                        panel.get_by_label('a '+L('Slider'),exact=True).fill('0.25')
+                        expect(panel.get_by_label('a',exact=True)).to_have_value('0.25')
+                        expect(panel.get_by_text(L('Prediction is up to date.'),exact=True)).to_be_visible(timeout=20000)
+                        panel.get_by_role('checkbox',name=L('Auto update'),exact=True).uncheck()
+                        panel.get_by_label('a',exact=True).fill('')
+                        expect(panel.get_by_role('button',name=L('Compare predictions'),exact=True)).to_be_disabled()
+                        expect(panel.get_by_text(L('Enter a valid number for each predictor.'),exact=True)).to_be_visible()
                         expect(panel.locator('input[type=range]')).to_have_count(2)
                         panel.get_by_label(L('Search predictors'),exact=True).fill('a')
                         expect(panel.locator('.scenario-predictor')).to_have_count(1)
@@ -76,6 +86,7 @@ def main():
                         expect(panel.locator('.scenario-preview .chart-canvas')).to_be_visible()
                         panel.get_by_role('button',name=L('Compare predictions'),exact=True).click()
                         expect(panel.get_by_role('button',name=L('Save scenario to dashboard'),exact=True)).to_be_enabled()
+                        panel.locator('.analysis-evaluation summary').click()
                         panel.screenshot(path=str(args.output/'05-compact-sliders.png'))
                         for width in [780,390,1600]:
                             page.set_viewport_size({'width':width,'height':1100})
@@ -87,6 +98,35 @@ def main():
                         expect(panel.locator('.response-surface')).to_be_visible()
                         assert panel.locator('.response-surface rect[stroke="var(--text)"]').count()>0
                         panel.locator('.response-surface').screenshot(path=str(args.output/'02-grid-light.png'))
+                        history_select=page.locator('select[aria-label='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']')
+                        if not history_select.is_visible():page.locator('summary[title='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']').click()
+                        history_select.select_option(wide_job['id'])
+                        expect(panel.locator('input[type=range]')).to_have_count(20)
+                        expect(panel.locator('.scenario-metrics')).to_be_visible(timeout=20000)
+                        assert panel.locator('.scenario-controls').evaluate('(e)=>e.scrollHeight>e.clientHeight')
+                        panel.get_by_label(L('Search predictors'),exact=True).fill('predictor_17')
+                        expect(panel.locator('.scenario-predictor')).to_have_count(1)
+                        panel.get_by_label(L('Search predictors'),exact=True).fill('')
+                        held=[]
+                        def delay_first(route):
+                            if not held:
+                                response=route.fetch();held.append((route,response))
+                            else:route.continue_()
+                        page.route('**/analysis-runs/*/simulate',delay_first)
+                        panel.get_by_label('a',exact=True).fill('0.4')
+                        for _ in range(100):
+                            if held:break
+                            page.wait_for_timeout(50)
+                        assert held,'No automatic prediction request observed'
+                        panel.get_by_label('a',exact=True).fill('0.8')
+                        expect(panel.get_by_text(L('Prediction is up to date.'),exact=True)).to_be_visible(timeout=20000)
+                        latest=panel.locator('.scenario-metrics').inner_text()
+                        try:held[0][0].fulfill(response=held[0][1])
+                        except Exception:pass  # The browser may have already cancelled this request.
+                        page.wait_for_timeout(300)
+                        assert panel.locator('.scenario-metrics').inner_text()==latest
+                        page.unroute('**/analysis-runs/*/simulate',delay_first)
+                        panel.screenshot(path=str(args.output/'06-wide-controls.png'))
                         page.goto(url+'/?board=joint-support')
                         expect(page.locator('.response-surface')).to_be_visible()
                         expect(page.get_by_text(L('Input combination'),exact=True).first).to_be_visible()

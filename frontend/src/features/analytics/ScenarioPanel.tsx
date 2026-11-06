@@ -4,7 +4,8 @@ import { supportFields, supportTable, type JointSupport } from './inputSupport';
 import { ResponseSurface, type SurfaceData } from './ResponseSurface';
 import { ChartView } from '../charts/ChartView';
 import { chartOption } from '../charts/localizedChartOptions';
-import { useState } from 'react';
+import { useEffect,useRef,useState } from 'react';
+import {RotateCcw} from 'lucide-react';
 import { api,post,waitJob,number } from '../../api';
 import { t } from '../../i18n';
 import { uuid } from '../../types';
@@ -15,10 +16,17 @@ type Prediction={prediction:number|string;probabilities?:Record<string,number>;j
 type Outcome={surface?:SurfaceData;baseline:Prediction;scenario:Prediction;outside_training_range:string[];curve:Array<{input:number;prediction:number|string;probabilities?:Record<string,number>;extrapolated:boolean;joint_support?:JointSupport}>;notes:string[]};
 export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResult;runId:string;onSave:(w:Widget)=>void;canSave:boolean}) {
   const model=result.simulation!;
+  const [auto,setAuto]=useState(true),[previewBusy,setPreviewBusy]=useState(false);
+  const requestRef=useRef<AbortController|null>(null);
+  const previewTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const invalid=Object.entries(drafts).filter(([,value])=>value.trim()===''||!Number.isFinite(Number(value))).map(([name])=>name);
+  const invalidKey=invalid.join('\0');
   const [query,setQuery]=useState(''),[dirty,setDirty]=useState(false);
   const [values,setValues]=useState<Record<string,number>>(()=>Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));
   const [vary,setVary]=useState(model.features[0]);
   const [outcomeVary,setOutcomeVary]=useState(model.features[0]);
+  const [outcomeValues,setOutcomeValues]=useState(values);
   const [two,setTwo]=useState(false);
   const [grid,setGrid]=useState(()=>({x:model.features[0],y:model.features[1]||'',x_lower:model.minimum[0],x_upper:model.maximum[0],y_lower:model.minimum[1]??0,y_upper:model.maximum[1]??1,points:11,rotation:35,elevation:35,class_label:model.classes?.[0]??null,display:'heatmap' as SurfaceData['display']}));
   const changeGrid=(patch:Partial<typeof grid>)=>{setGrid({...grid,...patch});setDirty(true);};
@@ -26,27 +34,41 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const [outcome,setOutcome]=useState<Outcome|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const index=model.features.indexOf(vary);
   const body=()=>({values,...(two?{surface:grid}:model.minimum[index]<model.maximum[index]?{vary,lower:model.minimum[index],upper:model.maximum[index],points:21}:{})});
+  const payloadKey=JSON.stringify({request:body(),invalid:invalidKey},(key,value)=>['rotation','elevation','display'].includes(key)?undefined:value);
+  const inputKeyRef=useRef(payloadKey);inputKeyRef.current=payloadKey;
+  async function calculate(){
+    if(invalid.length)return;
+    if(previewTimer.current)clearTimeout(previewTimer.current);
+    const requestKey=payloadKey;
+    requestRef.current?.abort();
+    const controller=new AbortController();requestRef.current=controller;
+    setPreviewBusy(true);setError('');
+    try{
+      const next=await api<Outcome>(`/analysis-runs/${runId}/simulate`,{...post(body()),signal:controller.signal});
+      if(!controller.signal.aborted&&inputKeyRef.current===requestKey){setOutcome(next);setOutcomeVary(vary);setOutcomeValues({...values});setDirty(false);}
+    }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:String(e));}
+    finally{if(requestRef.current===controller)setPreviewBusy(false);}
+  }
+  useEffect(()=>{
+    requestRef.current?.abort();setPreviewBusy(false);
+    if(!auto||invalid.length)return;
+    const timer=setTimeout(()=>void calculate(),400);previewTimer.current=timer;
+    return()=>{clearTimeout(timer);requestRef.current?.abort();};
+  },[payloadKey,auto,runId]);
   async function execute(save=false){
+    if(!save){await calculate();return;}
     setBusy(true);setError('');
     try {
       if(save){
         const job=await waitJob(await api<Job>(`/datasets/${result.dataset_id}/analysis?background=true`,post({...result.parameters,persist_model:false,scenario_run_id:runId,scenario:body()})));
         if(!job.result?.analysis)throw Error(t('Scenario result was not saved.'));
         onSave({id:uuid(),kind:'analysis',wide:true,datasetId:result.dataset_id!,runId:job.id,view:two?'plot':'table',tableIndex:1,config:{kind:'bar',title:`${t('Saved scenario')} · ${model.target}`,x:'case',y:'prediction',group:'',size:'',aggregation:'sum',bins:15,color:'#6c5ce7',filter_column:'',filter_op:'contains',filter_value:''}});
-      }else {setOutcome(await api<Outcome>(`/analysis-runs/${runId}/simulate`,post(body())));setOutcomeVary(vary);setDirty(false);}
+      }
     }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
   }
-  return <section className="panel scenario-panel"><h2>{t('Prediction simulation')}</h2><p>{t('Change predictors and compare model predictions. This is not a causal effect. The saved fitted model is not retrained.')}</p>
+  return <section className="panel scenario-panel"><header className="scenario-heading"><div><h2>{t('Prediction simulation')}</h2><p className="small-note">{t('Model prediction, not a causal effect. No retraining.')}</p></div><label className="scenario-auto"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>{t('Auto update')}</label></header>
     <div className="scenario-workspace"><div className="scenario-controls">
     <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0,margin:0}}>
-    <label className="field scenario-search"><span>{t('Search predictors')}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    <div className="scenario-predictors">{model.features.map((name,i)=>({name,i})).filter(({name})=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(({name,i})=><div className="scenario-predictor" key={name}>
-      <label htmlFor={`${runId}-scenario-${i}`} title={name}>{name}</label>
-      <input id={`${runId}-scenario-${i}`} aria-label={name} type="number" step="any" value={values[name]} onChange={e=>{if(e.target.value!==''&&Number.isFinite(+e.target.value)){setValues({...values,[name]:+e.target.value});setDirty(true);}}}/>
-      <input className="scenario-slider" aria-label={`${name} ${t('Slider')}`} type="range" min={model.minimum[i]} max={model.maximum[i]} step="any" disabled={model.minimum[i]===model.maximum[i]} value={Math.max(model.minimum[i],Math.min(model.maximum[i],values[name]))} onChange={e=>{setValues({...values,[name]:+e.target.value});setDirty(true);}}/>
-      <small>{t('Training range')}: {number(model.minimum[i])} – {number(model.maximum[i])}{(values[name]<model.minimum[i]||values[name]>model.maximum[i])&&` · ${t('Outside training range')}`}</small>
-    </div>)}</div>
-    {!model.features.some(name=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))&&<p role="status">{t('No matching predictors.')}</p>}
     {!two&&<SelectField label={t('Sensitivity predictor')} value={vary} options={model.features.map(value=>({value,label:value}))} onChange={v=>{setVary(v);setDirty(true);}}/>}
     {model.features.length>=2&&<label className="field"><span><input type="checkbox" checked={two} onChange={e=>{setTwo(e.target.checked);setDirty(true);}}/>{t('Vary two predictors together')}</span></label>}
     {two&&<div className="prepare-fields">
@@ -56,18 +78,26 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
       {!!model.classes?.length&&<SelectField label={t('Probability class')} value={grid.class_label||''} options={model.classes.map(value=>({value,label:value}))} onChange={class_label=>changeGrid({class_label})}/>}
       <p>{t('At most 441 predictions. Other predictors use the values entered above.')}</p>
     </div>}
+    <label className="field scenario-search"><span>{t('Search predictors')}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+    <div className="scenario-predictors">{model.features.map((name,i)=>({name,i})).filter(({name})=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(({name,i})=><div className="scenario-predictor" key={name}>
+      <label htmlFor={`${runId}-scenario-${i}`} title={name}>{name}{values[name]!==model.baseline[i]&&<span className="scenario-changed"> · {t('Modified')}</span>}</label>
+      <input id={`${runId}-scenario-${i}`} aria-label={name} type="number" step="any" value={drafts[name]??String(values[name])} aria-invalid={invalid.includes(name)} onChange={e=>{const text=e.target.value;setDrafts({...drafts,[name]:text});setDirty(true);if(text!==''&&Number.isFinite(+text))setValues({...values,[name]:+text});}}/>
+      <input className="scenario-slider" aria-label={`${name} ${t('Slider')}`} type="range" min={model.minimum[i]} max={model.maximum[i]} step="any" disabled={model.minimum[i]===model.maximum[i]} value={Math.max(model.minimum[i],Math.min(model.maximum[i],values[name]))} onChange={e=>{setValues({...values,[name]:+e.target.value});setDrafts({...drafts,[name]:e.target.value});setDirty(true);}}/>
+      <button type="button" className="icon-button scenario-reset-one" disabled={values[name]===model.baseline[i]&&!invalid.includes(name)} aria-label={`${t('Reset to baseline')} ${name}`} onClick={()=>{setValues({...values,[name]:model.baseline[i]});setDrafts({...drafts,[name]:String(model.baseline[i])});setDirty(true);}}><RotateCcw size={13}/></button>
+      <small>{t('Training range')}: {number(model.minimum[i])} – {number(model.maximum[i])}{(values[name]<model.minimum[i]||values[name]>model.maximum[i])&&` · ${t('Outside training range')}`}</small>
+    </div>)}</div>
+    {!model.features.some(name=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))&&<p role="status">{t('No matching predictors.')}</p>}
     </fieldset>
-    <div className="button-row"><button className="button primary" disabled={busy} onClick={()=>execute()}>{t('Compare predictions')}</button><button className="button" disabled={busy||!canSave||!outcome||dirty} onClick={()=>execute(true)}>{t('Save scenario to dashboard')}</button><button className="button" disabled={busy} onClick={()=>{setValues(Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));setDirty(true);}}>{t('Reset to baseline')}</button></div>
-    {error&&<p role="alert">{error}</p>}</div><div className="scenario-preview" aria-busy={busy}>
-    {dirty&&outcome&&<p role="status" className="small-note">{t('Inputs changed. Compare predictions to update the chart.')}</p>}
+    <div className="button-row"><button className="button primary" disabled={busy||previewBusy||invalid.length>0} onClick={()=>execute()}>{t('Compare predictions')}</button><button className="button" disabled={busy||previewBusy||invalid.length>0||!canSave||!outcome||dirty} onClick={()=>execute(true)}>{t('Save scenario to dashboard')}</button><button className="button" disabled={busy} onClick={()=>{setValues(Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));setDrafts({});setDirty(true);}}>{t('Reset to baseline')}</button></div>
+    {error&&<p role="alert">{error}</p>}</div><div className="scenario-preview" aria-busy={previewBusy}>
+    <p role="status" className="scenario-status">{invalid.length?t('Enter a valid number for each predictor.'):error?t('Prediction update failed. Retry comparison.'):previewBusy?t('Updating prediction…'):dirty?(auto?t('Waiting to update…'):t('Inputs changed. Compare predictions to update the chart.')):outcome?t('Prediction is up to date.'):t('Adjust predictors to explore the result.')}</p>
     {!outcome&&<p className="small-note">{t('Adjust predictors and compare predictions to see the result here.')}</p>}
-    {outcome&&<><p><strong>{t('Baseline')}: {typeof outcome.baseline.prediction==='number'?number(outcome.baseline.prediction):outcome.baseline.prediction} → {t('Scenario')}: {typeof outcome.scenario.prediction==='number'?number(outcome.scenario.prediction):outcome.scenario.prediction}</strong></p>{outcome.outside_training_range.length>0&&<p role="status">{t('Outside training range')}: {outcome.outside_training_range.join(', ')}</p>}
-    <JointSupportDetails value={outcome.scenario.joint_support}/>
-    {outcome.scenario.probabilities&&<Table columns={['Class','Baseline probability','Scenario probability']} rows={Object.entries(outcome.scenario.probabilities).map(([label,p])=>({'Class':label,'Baseline probability':outcome.baseline.probabilities?.[label]??null,'Scenario probability':p}))}/>}
+    {outcome&&<><div className="scenario-metrics"><div><span>{t('Baseline')}</span><strong>{typeof outcome.baseline.prediction==='number'?number(outcome.baseline.prediction):outcome.baseline.prediction}</strong></div><div><span>{t('Scenario')}</span><strong>{typeof outcome.scenario.prediction==='number'?number(outcome.scenario.prediction):outcome.scenario.prediction}</strong></div>{typeof outcome.baseline.prediction==='number'&&typeof outcome.scenario.prediction==='number'&&<div><span>{t('Change from baseline')}</span><strong>{number(outcome.scenario.prediction-outcome.baseline.prediction)}</strong></div>}</div>{outcome.outside_training_range.length>0&&<p role="status">{t('Outside training range')}: {outcome.outside_training_range.join(', ')}</p>}
+    {outcome.scenario.probabilities&&<details><summary>{t('Class probabilities')}</summary><Table columns={['Class','Baseline probability','Scenario probability']} rows={Object.entries(outcome.scenario.probabilities).map(([label,p])=>({'Class':label,'Baseline probability':outcome.baseline.probabilities?.[label]??null,'Scenario probability':p}))}/></details>}
     {outcome.surface&&<ResponseSurface data={outcome.surface} onView={view=>setGrid(previous=>({...previous,...view}))}/>}
-    {outcome.surface&&<Table {...supportTable({title:'Two-predictor response grid',columns:['x','y','value','extrapolated','support_status','support_reason','support_distance'],rows:outcome.surface.cells},t)}/>}
-    {outcome.curve.length>0&&<ChartView option={chartOption({kind:'scatter',color:'#6c5ce7',x:outcomeVary,y:model.target},{kind:'scatter',source_rows:outcome.curve.length,x_label:outcomeVary,y_label:outcome.scenario.probabilities?t('Class probability'):model.target,data:outcome.curve.flatMap(r=>r.probabilities?Object.entries(r.probabilities).map(([label,value])=>({x:r.input,y:value,size:1,group:label})):typeof r.prediction==='number'?[{x:r.input,y:r.prediction,size:1,group:t('Prediction')}]:[])})}/>}
-    {outcome.curve.length>0&&<Table {...supportTable({title:'Prediction sensitivity',columns:['Input','Prediction','Extrapolated','support_status','support_reason','support_distance'],rows:outcome.curve.map(r=>({'Input':r.input,'Prediction':r.prediction,'Extrapolated':String(r.extrapolated),...supportFields(r.joint_support)}))},t)}/>}</>}
+    {outcome.surface&&<details><summary>{t('Grid values')}</summary><Table {...supportTable({title:'Two-predictor response grid',columns:['x','y','value','extrapolated','support_status','support_reason','support_distance'],rows:outcome.surface.cells},t)}/></details>}
+    {outcome.curve.length>0&&<ChartView option={chartOption({kind:'scatter',color:'#6c5ce7',x:outcomeVary,y:model.target},{kind:'scatter',source_rows:outcome.curve.length,x_label:outcomeVary,y_label:outcome.scenario.probabilities?t('Class probability'):model.target,data:[...outcome.curve.flatMap(r=>r.probabilities?Object.entries(r.probabilities).map(([label,value])=>({x:r.input,y:value,size:1,group:label})):typeof r.prediction==='number'?[{x:r.input,y:r.prediction,size:1,group:t('Prediction')}]:[]),...(typeof outcome.scenario.prediction==='number'?[{x:outcomeValues[outcomeVary],y:outcome.scenario.prediction,size:8,group:t('Current scenario')}]:[])]})}/>}
+    {outcome.curve.length>0&&<details><summary>{t('Sensitivity values')}</summary><Table {...supportTable({title:'Prediction sensitivity',columns:['Input','Prediction','Extrapolated','support_status','support_reason','support_distance'],rows:outcome.curve.map(r=>({'Input':r.input,'Prediction':r.prediction,'Extrapolated':String(r.extrapolated),...supportFields(r.joint_support)}))},t)}/></details>}<JointSupportDetails value={outcome.scenario.joint_support}/></>}
     </div></div>
   </section>;
 }

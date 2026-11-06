@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 예측 시뮬레이션 사용성 | [화면 검토·개선·브라우저 검증](simulation-design-review.md) |
 | 최신 서비스 재점검 | [전체 테스트·다국어·브라우저 확인](service-recheck-20261106.md) |
 | 조건부 과제 우선 구현 | [B01–B05 제공 범위와 검증](conditional-improvements-20261106.md) |
 | 전체 서비스 개선 구현 | [A01–A16 구현·검증·남은 범위](service-improvements-20261106.md) |
