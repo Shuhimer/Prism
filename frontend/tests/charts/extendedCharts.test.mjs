@@ -50,3 +50,13 @@ test('time ticks wrap compactly while tooltips retain full zoned timestamps',()=
   const monthly=extendedOptions({kind:'scatter',x:'when',y:'value'},{...p,time_unit:'month'});
   assert.equal(monthly.xAxis.axisLabel.formatter(x),'10/2026');
 });
+
+test('time ticks omit midnight noise and retain meaningful clock precision',()=>{
+ const tick=(time,zone='UTC')=>extendedOptions({kind:'scatter',x:'time',y:'value'},{kind:'scatter',x_axis_type:'time',time_unit:'raw',time_zone:zone,data:[{x:time,y:1,group:'A',size:1}]}).xAxis.axisLabel.formatter(time);
+ const midnight=Date.UTC(2026,0,1);
+ assert.doesNotMatch(tick(midnight),/00:00/);
+ assert.match(tick(midnight,'Asia/Seoul'),/09:00/);
+ assert.doesNotMatch(tick(midnight,'Asia/Seoul'),/\.000/);
+ assert.match(tick(midnight+123),/00:00:00\.123/);
+ assert.match(tick(midnight+17000),/00:00:17/);
+});

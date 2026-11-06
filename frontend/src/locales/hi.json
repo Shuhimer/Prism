@@ -3076,5 +3076,9 @@
   "Add a predictor to explore a scenario.": "Add a predictor to explore a scenario.",
   "Search chart types": "Search chart types",
   "No matching chart types.": "No matching chart types.",
-  "Illustrative examples · select to apply": "Illustrative examples · select to apply"
+  "Illustrative examples · select to apply": "Illustrative examples · select to apply",
+  "Unsaved settings": "Unsaved settings",
+  "Your profile or display settings have unsaved changes.": "Your profile or display settings have unsaved changes.",
+  "Keep editing": "Keep editing",
+  "모델 설정에서 사용할 AI 모델을 연결하세요. 접근 권한이 없으면 관리자에게 요청하세요.": "Connect an AI model in model settings. If you lack permission, contact your administrator."
 }

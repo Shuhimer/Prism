@@ -13,8 +13,13 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     const dateOnly=['day','week','month','quarter','year'].includes(unit||'');
     const format:Intl.DateTimeFormatOptions={timeZone:displayZone,year:'numeric',month:'2-digit',...(['month','quarter','year'].includes(unit||'')?{}:{day:'2-digit'})};
     if(unit==='year') { delete format.month; format.year='numeric'; }
-    if(!dateOnly) { format.hour='2-digit'; format.minute='2-digit'; format.hourCycle='h23'; }
-    if(unit==='raw') { format.second='2-digit'; format.fractionalSecondDigits=3; }
+    const clock=new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(value);
+    const seconds=Number(clock.find(part=>part.type==='second')?.value||0),fraction=Math.abs(value%1000);
+    const hasClock=fraction!==0||clock.some(part=>['hour','minute','second'].includes(part.type)&&Number(part.value)!==0);
+    if(!dateOnly&&hasClock){format.hour='2-digit';format.minute='2-digit';format.hourCycle='h23';
+      if(seconds!==0||fraction!==0||unit==='second')format.second='2-digit';
+      if(fraction!==0)format.fractionalSecondDigits=3;
+    }
     return new Intl.DateTimeFormat('en-GB',format).format(value).replace(', ', '\n');
   };
   const keys=[...new Set(rows.map(r=>r.x))];
