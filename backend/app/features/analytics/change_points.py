@@ -6,6 +6,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
+WINDOW_NOTE = "Latest ordered rows only; older rows outside the analysis window are excluded. Observation steps restart at 1."
+
 
 class ChangePointSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -20,6 +22,16 @@ class ChangePointSettings(BaseModel):
     jump: int = Field(5, ge=1, le=1000)
     width: int = Field(40, ge=4, le=10000)
     standardize: bool = True
+    overflow: Literal["latest", "error"] = Field(
+        "latest",
+        description="Analyze the latest ordered window by default; error requires the complete population to fit the algorithm budget.",
+    )
+    window_rows: int | None = Field(
+        None,
+        ge=2,
+        le=20000,
+        description="Latest ordered rows to analyze; null uses the algorithm budget. Values above the algorithm budget are capped. Ignored in error mode.",
+    )
 
 
 def row_limit(settings):
@@ -29,6 +41,78 @@ def row_limit(settings):
         or settings.cost in {"rbf", "normal"}
         else 20000
     )
+
+
+def window_limit(settings):
+    return min(row_limit(settings), settings.window_rows or row_limit(settings))
+
+
+def input_rows(settings, total):
+    return (
+        min(total, window_limit(settings)) if settings.overflow == "latest" else total
+    )
+
+
+def ordered_source(connection, source, request, columns, reader=None):
+    """Validate the population order before selecting a deterministic latest window."""
+    from ... import engine as e
+
+    reader = reader or e.rows
+    orders = request.order_keys
+    if (
+        not orders
+        or len(set(orders)) != len(orders)
+        or any(c not in columns or c in request.features for c in orders)
+    ):
+        raise HTTPException(
+            422, "Select distinct order columns separate from measured columns."
+        )
+    first = columns[orders[0]]
+    if not (first.get("numeric") or e.temporal(first["dtype"])):
+        raise HTTPException(422, "The first order column must be numeric or temporal.")
+    keys = ",".join(e.ident(c) for c in orders)
+    complete = " AND ".join(
+        f"{e.ident(c)} IS NOT NULL"
+        + (f" AND isfinite({e.ident(c)})" if columns[c].get("numeric") else "")
+        for c in orders
+    )
+    counts = reader(
+        connection,
+        f"SELECT count(*) AS n,count(*) FILTER(WHERE {complete}) AS present,count(DISTINCT ({keys})) AS unique_n FROM ({source}) AS ordered_population",
+    )[0]
+    if not counts["n"] == counts["present"] == counts["unique_n"]:
+        raise HTTPException(422, "Order values must be unique and nonmissing.")
+    if request.change_points.overflow == "latest":
+        descending = ",".join(f"{e.ident(c)} DESC" for c in orders)
+        source = f"SELECT * FROM ({source}) AS ordered_population ORDER BY {descending} LIMIT {window_limit(request.change_points)}"
+    return source
+
+
+def annotate_window(result, total, request):
+    used = result["used_rows"]
+    excluded = total - used
+    result.update(source_rows=total, dropped_rows=excluded)
+    result["analysis_window"] = {
+        **result.get("analysis_window", {}),
+        "policy": request.change_points.overflow,
+        "requested_rows": request.change_points.window_rows,
+        "effective_limit": (
+            window_limit(request.change_points)
+            if request.change_points.overflow == "latest"
+            else row_limit(request.change_points)
+        ),
+        "population_rows": total,
+        "selected_rows": used,
+        "excluded_older_rows": excluded,
+        "order_columns": request.order_keys,
+        "observation_offset": excluded,
+    }
+    if request.change_points.overflow == "latest":
+        result["notes"].insert(
+            0,
+            WINDOW_NOTE,
+        )
+    return result
 
 
 def validate(request, n, dimensions):
@@ -82,7 +166,8 @@ def run(frame, request, features, result):
 
     orders = request.order_keys
     s = request.change_points
-    validate(request, len(frame), len(features))
+    population_rows = len(frame)
+    validate(request, input_rows(s, population_rows), len(features))
     if (
         not orders
         or len(set(orders)) != len(orders)
@@ -96,6 +181,22 @@ def run(frame, request, features, result):
         or pd.api.types.is_datetime64_any_dtype(frame[orders[0]])
     ):
         raise HTTPException(422, "The first order column must be numeric or temporal.")
+    # Check population keys before cutting: ties across the cutoff must never pick arbitrary rows.
+    order_data = frame[orders]
+    if order_data.isna().any().any() or order_data.duplicated().any():
+        raise HTTPException(
+            422,
+            "Combined order values must be unique and complete; prepare missing observations first.",
+        )
+    for c in orders:
+        if pd.api.types.is_numeric_dtype(frame[c]) and not np.isfinite(frame[c]).all():
+            raise HTTPException(
+                422,
+                "Change-point detection requires finite observations and order values.",
+            )
+    frame = frame.sort_values(orders, kind="stable")
+    if s.overflow == "latest":
+        frame = frame.tail(window_limit(s))
     data = frame[orders + features].copy()
     if data.isna().any().any() or data.duplicated(orders).any():
         raise HTTPException(
@@ -250,7 +351,7 @@ def run(frame, request, features, result):
         "Offline change-point segmentation; not point anomaly detection, a significance test or an online alarm.",
         "All selected measures are analyzed jointly. The plot shows the first measure; segment tables include every measure.",
         "Positions use ascending composite order and observation steps. Boundaries lie between the last-before and first-after rows.",
-        "No rows were sampled or silently removed. Prepare a contiguous window or aggregate larger series before analysis.",
+        "Within the analyzed ordered window, no rows were randomly sampled or removed for missing values. Older rows outside the window are excluded explicitly.",
         (
             "KernelCPD uses all candidate positions; jump does not apply."
             if s.algorithm == "kernel"
@@ -263,4 +364,8 @@ def run(frame, request, features, result):
         result["notes"].append(
             f"Requested {s.n_bkps} change points; {len(boundaries)} were feasible for this signal and configuration."
         )
-    return result
+    result["analysis_window"] = {
+        "first_order_key": key(0),
+        "last_order_key": key(n - 1),
+    }
+    return annotate_window(result, population_rows, request)

@@ -3138,5 +3138,19 @@
   "Candidate grid spacing: {0}.": "후보 탐색 간격: {0}.",
   "This change-point configuration supports at most {0} rows. Prepare a contiguous time window or aggregate first.": "이 변화점 설정은 최대 {0}행을 지원합니다. 연속 시간 구간으로 자르거나 집계한 데이터셋을 먼저 준비하세요.",
   "Change-point analysis supports at most {0} rows. Prepare a contiguous time window or aggregate first.": "변화점 분석은 최대 {0}행을 지원합니다. 연속 시간 구간으로 자르거나 집계한 데이터셋을 먼저 준비하세요.",
-  "Complete finite ordered observations required": "누락 없는 유한한 순서 관측값이 필요합니다"
+  "Complete finite ordered observations required": "누락 없는 유한한 순서 관측값이 필요합니다",
+  "Ordered analysis range": "분석 범위 정책",
+  "Analyze latest ordered rows (default)": "최근 순서 기준 분석 (기본)",
+  "Require all rows; stop above limit": "전체 분석 · 한도 초과 시 중단",
+  "Latest rows to analyze": "최근 분석 행 수 (N)",
+  "Sorted by your time/order columns, not upload order. Limited to the algorithm budget. Results describe this window only.": "업로드 순서 대신 시간·순서 컬럼으로 정렬합니다. 알고리즘 한도 내에서 최근 N행을 분석하며, 결과는 해당 구간에만 적용됩니다.",
+  "Latest rows are selected on the server before analysis. RBF/Normal, Dynp and KernelCPD: up to 3,000 rows; other configurations: up to 20,000 rows. Missing observations in the selected window must be prepared first. These are resource bounds, not runtime guarantees.": "서버에서 최근 구간을 선택한 후 분석합니다. RBF/Normal·Dynp·KernelCPD는 최대 3,000행, 그 외 조합은 최대 20,000행입니다. 선택 구간의 결측값은 먼저 전처리하세요. 실행 시간 보장은 아닙니다.",
+  "Latest ordered window: up to {0} of {1} rows. Results describe this window only.": "전체 {1}행 중 최근 최대 {0}행을 분석합니다. 결과는 선택 구간에만 적용됩니다.",
+  "Analyzed order range": "분석 순서 범위",
+  "Latest ordered rows · server processing": "최근 순서 구간 · 백엔드 처리",
+  "The latest contiguous ordered rows are analyzed without random sampling. Missing observations inside the window are not silently removed.": "무작위 샘플링 없이 최근 연속 구간을 분석합니다. 선택 구간의 결측 행은 자동으로 제외하지 않습니다.",
+  "Within the analyzed ordered window, no rows were randomly sampled or removed for missing values. Older rows outside the window are excluded explicitly.": "선택한 순서 구간 안에서는 무작위 샘플링·결측 행 제거를 하지 않았습니다. 구간 밖의 이전 행은 분석에서 제외했습니다.",
+  "Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.": "전체 컬럼 통계가 최근 구간의 특성을 보장하지는 않습니다. 사전 검증은 실제 선택 구간을 검사합니다.",
+  "Latest ordered rows only; older rows outside the analysis window are excluded. Observation steps restart at 1.": "최근 순서 구간만 분석한 결과입니다. 구간 밖의 이전 행은 제외하며, 관측 순서는 선택 구간의 첫 행부터 1로 시작합니다.",
+  "The most recent ordered rows are analyzed; older rows outside the configured window are excluded.": "시간·순서 기준으로 최근 구간을 분석합니다. 설정한 구간 밖의 이전 행은 제외합니다."
 }

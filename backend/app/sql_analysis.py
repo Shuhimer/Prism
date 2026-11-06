@@ -180,10 +180,15 @@ def _run(identifier, request: AnalysisConfig, filters=None):
             if not policy(request)['sampling']:raise HTTPException(422,'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
             raise HTTPException(422,'이 알고리즘의 전체 데이터 학습은 100,000행 이하에서 지원합니다. 명시적인 표본 모드를 선택해 주세요. 대규모 K-Means/PCA는 배치 스트리밍을 지원합니다.')
         if request.method=='ruptures':
-            from .features.analytics.change_points import row_limit
-            limit=row_limit(request.change_points)
-            count=e.rows(connection,f'SELECT count(*) AS n FROM (SELECT 1 FROM ({source}) LIMIT {limit+1})')[0]['n']
-            if count>limit:raise HTTPException(422,f'Change-point analysis supports at most {limit} rows. Prepare a contiguous time window or aggregate first.')
+            from .features.analytics.change_points import ordered_source, input_rows, validate, annotate_window, WINDOW_NOTE
+            population=profile['rows']
+            validate(request,input_rows(request.change_points,population),len(features))
+            source=ordered_source(connection,source,request,{c['name']:c for c in profile['columns']})
+            frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) LIMIT 20001').fetchdf()
+            value=run_frame(frame,request)
+            # run_frame sees only the bounded window; retain the full filtered population.
+            value['notes']=[note for note in value['notes'] if note!=WINDOW_NOTE]
+            return {**annotate_window(value,population,request),'engine':'duckdb','sampled':False}
         # Only bounded training data is converted to a dataframe.
         frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({source}) LIMIT 100001').fetchdf()
         if len(frame)>100000: raise HTTPException(422,'학습 한도를 초과했습니다. 표본 모드를 사용해 주세요.')

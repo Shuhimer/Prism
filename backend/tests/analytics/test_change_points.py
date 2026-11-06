@@ -171,7 +171,7 @@ def test_no_change_retains_one_segment_and_empty_boundary_table(signal):
 def test_limit_rejected_before_detector_fit(monkeypatch, algorithm, cost, limit):
     import ruptures
 
-    request = spec(algorithm=algorithm, cost=cost)
+    request = spec(algorithm=algorithm, cost=cost, overflow="error")
     assert row_limit(request.change_points) == limit
 
     def forbidden(*args, **kwargs):
@@ -213,7 +213,7 @@ def test_preflight_budget_does_not_scan_rows(signal, tmp_path, monkeypatch):
         raise AssertionError("Over-budget preflight must not scan data")
 
     monkeypatch.setattr(preflight, "scan", no_scan)
-    result = check(source["id"], spec())
+    result = check(source["id"], spec(overflow="error"))
     assert not result["valid"] and any("20000" in e for e in result["errors"])
 
 
@@ -223,6 +223,7 @@ def test_agent_receives_aggregates_without_boundary_keys(signal, monkeypatch):
 
     result = run(signal, spec())
     result["tables"][0]["rows"][0]["first_after_key"] = "private-order-key"
+    result["analysis_window"]["first_order_key"] = "private-order-key"
     monkeypatch.setattr(
         agent.jobs,
         "get",
@@ -269,7 +270,7 @@ def test_recommendations_exclude_incomplete_measures_and_order_keys(
     monkeypatch.setattr(storage, "DB_PATH", tmp_path / "catalog.sqlite")
     signal.loc[3, "other"] = np.nan
     source = storage.save("incomplete candidates", signal)
-    result = recommend(source["id"], spec())
+    result = recommend(source["id"], spec(overflow="error"))
     assert result["selected"] == ["reading"]
     excluded = next(c for c in result["candidates"] if c["column"] == "other")
     assert "complete_ordered_values_required" in excluded["reasons"]
@@ -292,7 +293,7 @@ def test_sql_budget_rejects_before_dataframe_analysis(tmp_path, monkeypatch):
 
     monkeypatch.setattr(sql_analysis, "run_frame", forbidden)
     with pytest.raises(HTTPException) as error:
-        sql_analysis.run(source["id"], spec())
+        sql_analysis.run(source["id"], spec(overflow="error"))
     assert "20000" in error.value.detail
 
 
@@ -320,3 +321,93 @@ def test_only_display_is_reduced_and_both_boundary_neighbors_are_retained():
         )
         == n
     )
+
+
+@pytest.mark.parametrize("engine", ["polars", "duckdb"])
+def test_latest_window_matches_explicit_tail_with_old_missing_values(
+    tmp_path, monkeypatch, engine
+):
+    monkeypatch.setattr(storage, "DB_PATH", tmp_path / "latest.sqlite")
+    monkeypatch.setenv("DATA_VIZ_EXECUTION_ENGINE", engine)
+    rng = np.random.default_rng(7)
+    n = 20100
+    i = np.arange(n)
+    frame = pd.DataFrame(
+        {
+            "time": i // 4,
+            "sequence": i % 4,
+            "reading": (i >= 20070) * 6 + rng.normal(0, 0.05, n),
+            "other": rng.normal(size=n),
+        }
+    )
+    frame.loc[:99, "reading"] = (
+        np.nan
+    )  # Earlier missing observations do not invalidate the latest complete window.
+    request = spec(algorithm="binseg", n_bkps=1, window_rows=60)
+    direct = run(frame.sample(frac=1, random_state=7), request)
+    expected = run(frame.tail(60), request)
+    assert (
+        direct["segmentation"]["breakpoints"]
+        == expected["segmentation"]["breakpoints"]
+        == [30]
+    )
+    assert (
+        direct["source_rows"] == 20100
+        and direct["used_rows"] == 60
+        and direct["dropped_rows"] == 20040
+    )
+    assert direct["analysis_window"]["first_order_key"] == "5010 | 0"
+    assert direct["analysis_window"]["last_order_key"] == "5024 | 3"
+    assert direct["analysis_window"]["observation_offset"] == 20040
+    source = storage.save("latest window", frame.sample(frac=1, random_state=9))
+    checked = check(source["id"], request)
+    assert checked["valid"] and checked["valid_rows"] == 60, checked
+    assert any("most recent ordered rows" in warning for warning in checked["warnings"])
+    result = sql_analysis.run(source["id"], request)
+    assert result["segmentation"] == direct["segmentation"]
+    assert result["analysis_window"] == direct["analysis_window"]
+    assert result["plot"] == expected["plot"]
+    assert result["source_rows"] == 20100 and result["used_rows"] == 60
+    assert result["execution_scope"]["excluded_rows"] == 20040
+
+
+@pytest.mark.parametrize(
+    "settings,expected",
+    [
+        ({}, 20000),
+        ({"cost": "rbf"}, 3000),
+        ({"algorithm": "kernel"}, 3000),
+        ({"window_rows": 200}, 200),
+        ({"cost": "normal", "window_rows": 20000}, 3000),
+    ],
+)
+def test_default_latest_and_user_window_respect_algorithm_budget(settings, expected):
+    from app.features.analytics.change_points import input_rows, window_limit
+
+    config = spec(**settings).change_points
+    assert config.overflow == "latest"
+    assert window_limit(config) == expected
+    assert input_rows(config, 100000001) == expected
+    assert input_rows(config, 50) == min(50, expected)
+
+
+@pytest.mark.parametrize(
+    "bad", ["missing_recent", "duplicate_cutoff", "missing_old_order"]
+)
+def test_latest_window_never_hides_invalid_selected_rows_or_ambiguous_order(
+    signal, tmp_path, monkeypatch, bad
+):
+    monkeypatch.setattr(storage, "DB_PATH", tmp_path / "latest.sqlite")
+    request = spec(window_rows=60)
+    if bad == "missing_recent":
+        signal.loc[239, "reading"] = np.nan
+    if bad == "duplicate_cutoff":
+        signal.loc[179, ["time", "sequence"]] = signal.loc[180, ["time", "sequence"]]
+    if bad == "missing_old_order":
+        signal.loc[0, "sequence"] = np.nan
+    source = storage.save("invalid window", signal)
+    assert not check(source["id"], request)["valid"]
+    with pytest.raises(HTTPException):
+        run(signal, request)
+    with pytest.raises(HTTPException):
+        sql_analysis.run(source["id"], request)

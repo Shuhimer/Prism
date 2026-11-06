@@ -1,7 +1,7 @@
 {
-  "captured_at": "2026-11-06T11:18:00.930397+00:00",
-  "base_commit": "0f23be432a243803acce833353f328f12febb788",
-  "runtime_source_sha256": "feb7c35d0e5463bac7e5572abfda7c9ff4ffc5e721a86ae506e1928e6282cf65",
+  "captured_at": "2026-11-06T11:33:06.590254+00:00",
+  "base_commit": "d0307be36b24ec32bdd759e370beacb05a03db91",
+  "runtime_source_sha256": "7ac39ee148b79ccc6fe4148a13a93c8b10d23e7b993c9e00e4429f0b9dba0efa",
   "source_paths": [
     "backend/app/features/analytics/change_points.py",
     "backend/app/analysis.py",
@@ -12,7 +12,11 @@
     "frontend/src/features/charts/localizedChartOptions.ts",
     "frontend/src/Analysis.tsx",
     "frontend/src/AnalysisWidget.tsx",
-    "frontend/src/locales/ko.json"
+    "frontend/src/locales/ko.json",
+    "backend/app/features/analytics/preflight.py",
+    "frontend/src/features/analytics/AnalysisRows.tsx",
+    "frontend/src/features/analytics/AnalysisScope.tsx",
+    "frontend/src/features/analytics/analysisLayout.css"
   ],
   "command": ".venv/bin/python tools/change_points_browser.py",
   "viewport": {
@@ -21,7 +25,7 @@
   },
   "data": {
     "synthetic": true,
-    "rows": 240,
+    "rows": 20100,
     "measures": 2,
     "order_columns": [
       "time",
@@ -31,7 +35,9 @@
     "expected_breakpoints": [
       80,
       160
-    ]
+    ],
+    "selected_rows": 240,
+    "excluded_older_rows": 19860
   },
   "browser_result": {
     "page_errors": [],
@@ -40,6 +46,8 @@
       160
     ],
     "ordered_rows": 240,
+    "population_rows": 20100,
+    "excluded_older_rows": 19860,
     "features": 2,
     "dashboard_views": [
       "plot",
@@ -54,19 +62,39 @@
   "screenshots": [
     {
       "file": "01-configuration.png",
-      "sha256": "fa50fb756c82a2b94f9c573b543038386d404b63e7ee08dea147b0ab9b7a7211"
+      "sha256": "bb9e81bcef9c3c1821deda5f520c063c9efd5280a2faa01795cbc7ba5c5092ba",
+      "viewport": {
+        "width": 1700,
+        "height": 1600
+      },
+      "capture_kind": "element"
     },
     {
       "file": "02-result.png",
-      "sha256": "0cf42b929ca987d5f5228f9439d4bee395b9c75d7c115575dd6a6ce334861839"
+      "sha256": "f3ce7c0b933e210d31f056a34df1c10ceaba9a4d055aa3041002c48efe879034",
+      "viewport": {
+        "width": 1700,
+        "height": 1100
+      },
+      "capture_kind": "viewport"
     },
     {
       "file": "03-dashboard.png",
-      "sha256": "6704ed7d7f81ecccd5225c10fe517325f1617f478a576da7637c3df7a7bf304f"
+      "sha256": "a0bfd3856aca9783bfdac5c27e4b229328c5830b3d3b063faa48a0194c406b61",
+      "viewport": {
+        "width": 1700,
+        "height": 1100
+      },
+      "capture_kind": "viewport"
     },
     {
       "file": "04-dashboard-dark.png",
-      "sha256": "775a8ce39a0396d9f5e7421e3e8c05d5364407a0e1fca8d9b6045ddf2f6a353b"
+      "sha256": "766ba63b22620f1bdba08413766ef2ac15b23d1310e958010e6b539e7fd2d114",
+      "viewport": {
+        "width": 1700,
+        "height": 1100
+      },
+      "capture_kind": "viewport"
     }
   ]
 }

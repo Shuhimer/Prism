@@ -75,13 +75,17 @@ def main():
                         },
                     ).raise_for_status()
                     rng = np.random.default_rng(28)
-                    n = 240
+                    n = 20100
                     frame = pd.DataFrame(
                         {
                             "time": np.arange(n) // 4,
                             "sequence": np.arange(n) % 4,
-                            "reading": np.repeat([0, 7, -4], 80)
-                            + rng.normal(0, 0.1, n),
+                            "reading": np.concatenate(
+                                [
+                                    rng.normal(0, 0.1, n - 240),
+                                    np.repeat([0, 7, -4], 80) + rng.normal(0, 0.1, 240),
+                                ]
+                            ),
                             "other": rng.normal(0, 0.1, n),
                         }
                     )
@@ -181,6 +185,27 @@ def main():
                                 "combobox", name="구간 비용 함수", exact=True
                             )
                         ).to_be_visible()
+                        select_value(
+                            panel.get_by_role(
+                                "combobox", name="분석 범위 정책", exact=True
+                            ),
+                            "error",
+                        )
+                        expect(
+                            page.get_by_role("button", name="분석 실행", exact=True)
+                        ).to_be_disabled()
+                        expect(page.locator(".analysis-preflight")).to_contain_text(
+                            "20000", timeout=15000
+                        )
+                        select_value(
+                            panel.get_by_role(
+                                "combobox", name="분석 범위 정책", exact=True
+                            ),
+                            "latest",
+                        )
+                        panel.get_by_label("최근 분석 행 수 (N)", exact=True).fill(
+                            "240"
+                        )
                         penalty = panel.get_by_label("변화점 페널티", exact=True)
                         penalty.fill("20")
                         expect(penalty).to_have_value("20")
@@ -190,7 +215,13 @@ def main():
                             "button", name="분석 실행", exact=True
                         )
                         expect(execute).to_be_enabled(timeout=15000)
+                        page.set_viewport_size({"width": 1700, "height": 1600})
+                        panel.evaluate('(n)=>n.scrollIntoView({block:"center"})')
+                        assert (
+                            panel.bounding_box()["y"] >= 64
+                        ), "Settings capture must not sit behind the sticky header"
                         panel.screenshot(path=str(args.output / "01-configuration.png"))
+                        page.set_viewport_size({"width": 1700, "height": 1100})
                         execute.click()
                         expect(page.locator(".analysis-metrics")).to_be_visible(
                             timeout=30000
@@ -215,6 +246,12 @@ def main():
                         run = page.request.get(
                             url + "/api/analysis-runs/" + runs[0]["id"]
                         ).json()
+                        assert run["result"]["source_rows"] == 20100
+                        assert run["result"]["used_rows"] == 240
+                        assert (
+                            run["result"]["analysis_window"]["excluded_older_rows"]
+                            == 19860
+                        )
                         assert run["result"]["segmentation"]["breakpoints"] == [
                             80,
                             160,
@@ -303,6 +340,8 @@ def main():
                                     "page_errors": errors,
                                     "breakpoints": [80, 160],
                                     "ordered_rows": 240,
+                                    "population_rows": 20100,
+                                    "excluded_older_rows": 19860,
                                     "features": 2,
                                     "dashboard_views": ["plot", "summary", "table"],
                                     "themes": ["light", "dark"],

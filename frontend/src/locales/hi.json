@@ -3138,5 +3138,19 @@
   "Candidate grid spacing: {0}.": "Candidate grid spacing: {0}.",
   "This change-point configuration supports at most {0} rows. Prepare a contiguous time window or aggregate first.": "This change-point configuration supports at most {0} rows. Prepare a contiguous time window or aggregate first.",
   "Change-point analysis supports at most {0} rows. Prepare a contiguous time window or aggregate first.": "Change-point analysis supports at most {0} rows. Prepare a contiguous time window or aggregate first.",
-  "Complete finite ordered observations required": "Complete finite ordered observations required"
+  "Complete finite ordered observations required": "Complete finite ordered observations required",
+  "Ordered analysis range": "Ordered analysis range",
+  "Analyze latest ordered rows (default)": "Analyze latest ordered rows (default)",
+  "Require all rows; stop above limit": "Require all rows; stop above limit",
+  "Latest rows to analyze": "Latest rows to analyze",
+  "Sorted by your time/order columns, not upload order. Limited to the algorithm budget. Results describe this window only.": "Sorted by your time/order columns, not upload order. Limited to the algorithm budget. Results describe this window only.",
+  "Latest rows are selected on the server before analysis. RBF/Normal, Dynp and KernelCPD: up to 3,000 rows; other configurations: up to 20,000 rows. Missing observations in the selected window must be prepared first. These are resource bounds, not runtime guarantees.": "Latest rows are selected on the server before analysis. RBF/Normal, Dynp and KernelCPD: up to 3,000 rows; other configurations: up to 20,000 rows. Missing observations in the selected window must be prepared first. These are resource bounds, not runtime guarantees.",
+  "Latest ordered window: up to {0} of {1} rows. Results describe this window only.": "Latest ordered window: up to {0} of {1} rows. Results describe this window only.",
+  "Analyzed order range": "Analyzed order range",
+  "Latest ordered rows · server processing": "Latest ordered rows · server processing",
+  "The latest contiguous ordered rows are analyzed without random sampling. Missing observations inside the window are not silently removed.": "The latest contiguous ordered rows are analyzed without random sampling. Missing observations inside the window are not silently removed.",
+  "Within the analyzed ordered window, no rows were randomly sampled or removed for missing values. Older rows outside the window are excluded explicitly.": "Within the analyzed ordered window, no rows were randomly sampled or removed for missing values. Older rows outside the window are excluded explicitly.",
+  "Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.": "Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.",
+  "Latest ordered rows only; older rows outside the analysis window are excluded. Observation steps restart at 1.": "Latest ordered rows only; older rows outside the analysis window are excluded. Observation steps restart at 1.",
+  "The most recent ordered rows are analyzed; older rows outside the configured window are excluded.": "The most recent ordered rows are analyzed; older rows outside the configured window are excluded."
 }

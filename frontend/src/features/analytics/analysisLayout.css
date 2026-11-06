@@ -39,3 +39,6 @@
 .change-point-advanced>summary { cursor:pointer; font-size:12px; font-weight:600; }
 .change-point-advanced>.field { margin-top:12px; }
 .change-point-advanced .settings-check { display:flex; gap:8px; align-items:center; margin-top:12px; }
+
+.analysis-meta { flex-wrap:wrap; }
+.analysis-meta>span { overflow-wrap:anywhere; max-width:100%; }

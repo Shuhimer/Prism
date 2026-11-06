@@ -43,7 +43,7 @@ def rank(columns, stats, rows, request):
         elif method=='kaplan_meier' and name!=request.target:excluded.append('duration_only')
         else:
             if joint<min_rows:excluded.append('insufficient_valid_values')
-            if method=='ruptures' and joint<rows:excluded.append('complete_ordered_values_required')
+            if method=='ruptures' and request.change_points.overflow=='error' and joint<rows:excluded.append('complete_ordered_values_required')
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
             constant=(low is None or low==high) if column['numeric'] else unique<=1
             if constant and method!='descriptive':excluded.append('no_variation')
@@ -100,6 +100,7 @@ def recommend(identifier, request):
                 result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
                 for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
+    if request.method=='ruptures' and request.change_points.overflow=='latest':result['warnings'].append('Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.')
     result['statistics_source']='persisted_dataset_version'
     result['statistics_version']=profile['statistics_version']
     result['physical_version_id']=storage.resolve_identifier(identifier)

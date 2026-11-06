@@ -445,6 +445,7 @@ def analysis_result(args):
     if source['method']=='ruptures':
         # Segment summaries are aggregates. Boundary keys may identify observations.
         result['segmentation']=source.get('segmentation',{})
+        result['analysis_window']={k:v for k,v in source.get('analysis_window',{}).items() if k not in {'first_order_key','last_order_key'}}
         for table in source.get('tables',[]):
             if table.get('title')=='Segment summaries':
                 result['tables'].append({**table,'rows':table.get('rows',[])[:40]})
