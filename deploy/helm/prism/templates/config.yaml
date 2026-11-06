@@ -21,8 +21,6 @@ data:
   PRISM_AI_BASE_URL: {{ .Values.runtime.aiBaseUrl | default "" | quote }}
   PRISM_AI_MODEL: {{ .Values.runtime.aiModel | default "" | quote }}
   PRISM_AI_TIMEOUT_SECONDS: {{ .Values.runtime.aiTimeoutSeconds | default 60 | quote }}
-  PRISM_AI_MAX_OUTPUT_TOKENS: {{ .Values.runtime.aiMaxOutputTokens | default 16384 | quote }}
-  PRISM_AI_TOKEN_PARAMETER: {{ .Values.runtime.aiTokenParameter | default "max_completion_tokens" | quote }}
   DATA_VIZ_EXECUTION_ENGINE: polars
   DATA_VIZ_DATA_DIR: /scratch/data
   PRISM_STATIC_DIR: /app/frontend/dist

@@ -24,12 +24,12 @@ def test_question_pauses_tools_and_answers_resume_goal(dataset,configured,monkey
     assert final['proposals'][0]['execution']=='apply'
 
 
-def test_80_percent_budget_includes_tools_and_output():
+def test_80_percent_budget_includes_tools_without_output_limit():
     messages=[{'role':'user','content':'a'}];tools=[]
     config={'context_window':10000,'max_output_tokens':1000}
-    usage={'tokens':6999,'bytes':wire_size(messages,tools)}
+    usage={'tokens':7999,'bytes':wire_size(messages,tools)}
     assert not needs_compaction(messages,tools,config,usage)
-    usage['tokens']=7000
+    usage['tokens']=8000
     assert needs_compaction(messages,tools,config,usage)
     assert estimate(messages,[{'large':'x'*5000}])>estimate(messages,[])
 
@@ -54,10 +54,11 @@ def test_failed_summary_leaves_input_unchanged():
     assert json.dumps(messages)==original
 
 
-def test_model_budget_validates_output_and_window():
-    settings=ai_models.ModelSettings(name='test',base_url='http://localhost/v1',model='test',context_window=32000,max_output_tokens=4096)
-    assert settings.context_window==32000
-    with pytest.raises(ValidationError):ai_models.ModelSettings(name='test',base_url='http://localhost/v1',model='test',context_window=8192,max_output_tokens=8192)
+def test_model_window_default_and_validation():
+    settings=ai_models.ModelSettings(name='test',base_url='http://localhost/v1',model='test')
+    assert settings.context_window==1048576
+    with pytest.raises(ValidationError):ai_models.ModelSettings(name='test',base_url='http://localhost/v1',model='test',context_window=8191)
+
 
 def test_question_summary_failure_never_executes_later_tools(dataset,configured,monkeypatch):
     def provider(messages,tools,*args):
@@ -88,3 +89,12 @@ def test_chat_automatically_summarizes_long_history_before_next_tool_call(datase
     answer=agent.chat(body)
     assert summaries and answer['task_summary'].startswith('Goal: report')
     assert any(e['phase']=='compacting' for e in answer['progress'])
+
+
+def test_provider_input_and_output_anchor_avoid_double_counting():
+    messages=[{'role':'user','content':'question'},{'role':'assistant','content':'answer'}]
+    usage={'tokens':8000,'bytes':wire_size(messages,[])}
+    assert estimate(messages,[],usage)==8000
+    assert needs_compaction(messages,[],{'context_window':10000},usage)
+    messages.append({'role':'tool','content':'new verified evidence'})
+    assert estimate(messages,[],usage)>8000

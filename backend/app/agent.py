@@ -216,11 +216,7 @@ def require_enabled(model_id=None, has_images=False, task='chat', message='', al
     config = settings()
     if not config['enabled']: raise HTTPException(503, 'AI 서버 설정이 필요합니다.')
     if has_images: raise HTTPException(422, '이미지 지원이 확인된 모델을 선택해 주세요.')
-    try:
-        output_limit=int(os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS','16384'))
-        if not 256<=output_limit<=65536:raise ValueError()
-    except (ValueError,TypeError):raise HTTPException(503,'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
-    return {**config, 'context_window':1000000,'max_output_tokens':output_limit, 'id': None, 'base_url': os.environ['PRISM_AI_BASE_URL'], 'api_key': os.environ['PRISM_AI_API_KEY'], 'rationale': 'Server default text model'}
+    return {**config, 'context_window':1048576, 'id': None, 'base_url': os.environ['PRISM_AI_BASE_URL'], 'api_key': os.environ['PRISM_AI_API_KEY'], 'rationale': 'Server default text model'}
 
 
 def safe_text(value):
@@ -524,20 +520,14 @@ def provider(messages, tools, deadline):
     check_cancelled()
     config = _ACTIVE_MODEL.get() or require_enabled()
     remaining = config['timeout_seconds']
-    token_parameter = config.get('token_parameter', os.environ.get('PRISM_AI_TOKEN_PARAMETER', 'max_completion_tokens'))
-    if token_parameter not in {'max_completion_tokens', 'max_tokens'}: raise HTTPException(503, 'AI 토큰 설정을 확인해 주세요.')
-    try:
-        output_tokens = int(config.get('max_output_tokens', os.environ.get('PRISM_AI_MAX_OUTPUT_TOKENS', '16384')))
-        if not 256 <= output_tokens <= 65536: raise ValueError()
-    except (ValueError,TypeError): raise HTTPException(503, 'AI 출력 토큰 제한은 256~65536으로 설정하세요.') from None
-    payload = {'model': config['model'], 'messages': messages, token_parameter: output_tokens, 'stream': True}
+    payload = {'model': config['model'], 'messages': messages, 'stream': True}
     if config.get('reasoning_effort') is not None:
         payload['reasoning_effort'] = config['reasoning_effort']
     if tools: payload.update(tools=tools, tool_choice='auto')
     from . import ai_models, ai_usage, ai_policy
     from . import agent_runs
     from .features.agent_support.compaction import estimate
-    reserved_tokens=estimate(messages,tools)+output_tokens
+    reserved_tokens=estimate(messages,tools)
     admission = None
     try:
         def invoke(request_payload):
@@ -647,7 +637,7 @@ def _chat(request, config):
     sync_references()
     context_usage=None
     def summarize_invoke(summary_messages,limit):
-        summary_config={**config,'max_output_tokens':limit}
+        summary_config=config
         token=_ACTIVE_MODEL.set(summary_config)
         try:
             response=provider(summary_messages,[],time.monotonic()+config['timeout_seconds'])
@@ -675,13 +665,20 @@ def _chat(request, config):
             progress.add('verified','Task summary ready; structured references, current goal and explicit answers retained.')
         response = provider(messages, schemas, deadline)
         used=response.get('_usage',{}).get('prompt_tokens')
-        if isinstance(used,int) and used>0:context_usage={'tokens':used,'bytes':wire_size(messages,schemas)}
+        if isinstance(used,int) and used>0:
+            generated=response.get('_usage',{}).get('completion_tokens')
+            if type(generated) is int and generated>=0 and response.get('_finish_reason')!='length':
+                # Anchor after the generated assistant turn so its output is
+                # counted once; later tool results use conservative byte deltas.
+                context_usage={'tokens':used+generated,'bytes':wire_size(messages+[assistant_message(response)],schemas)}
+            else:
+                context_usage={'tokens':used,'bytes':wire_size(messages,schemas)}
         provider_model=response.get('_provider_model')
         if response.get('_finish_reason') == 'length':
             # Nothing from a truncated response is executable, even if a tool
             # argument happens to parse. Retry from the last verified state.
             if output_retries >= 2 or round_index >= MAX_ROUNDS-1:
-                return reply('Model response reached its output token limit. Increase the model output token limit and retry.', 'output_limit')
+                return reply('The provider truncated repeated responses. Try a smaller task or check the model server output settings.', 'output_limit')
             output_retries += 1
             progress.add('model', 'Output limit reached; retrying a smaller step from verified results.')
             messages.append({'role':'system','content':

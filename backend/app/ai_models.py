@@ -51,6 +51,13 @@ def migrate(conn):
 
 class ModelSettings(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    @model_validator(mode='before')
+    @classmethod
+    def ignore_legacy_output_settings(cls, value):
+        if isinstance(value, dict):
+            return {k:v for k,v in value.items() if k not in {'max_output_tokens','token_parameter'}}
+        return value
+
     name: str = Field(min_length=1, max_length=120)
     scope: Literal['workspace', 'personal'] = 'personal'
     base_url: str = Field(min_length=1, max_length=2048)
@@ -60,16 +67,9 @@ class ModelSettings(BaseModel):
     tags: list[Literal['general', 'analysis', 'fast']] = Field(default_factory=lambda: ['general'], max_length=3)
     priority: int = Field(default=0, ge=-1000, le=1000)
     text_only: bool = False
-    token_parameter: Literal['max_tokens', 'max_completion_tokens'] = 'max_tokens'
     reasoning_effort: Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] | None = None
-    context_window: int = Field(default=1000000, ge=8192, le=2097152)
-    max_output_tokens: int = Field(default=16384, ge=256, le=65536)
+    context_window: int = Field(default=1048576, ge=8192, le=2097152)
 
-    @model_validator(mode='after')
-    def context_budget(self):
-        if self.max_output_tokens>=self.context_window*.8:
-            raise ValueError('Output token limit must be less than 80% of the context window')
-        return self
 
 
 def is_admin():
@@ -126,7 +126,12 @@ def _row(identifier):
 
 
 def _public(row):
-    return dict({'context_window':1000000,**json.loads(row['settings'])}, id=row['id'], scope=row['scope'],
+    settings = json.loads(row['settings'])
+    if settings.get('context_window') == 1000000:
+        settings['context_window'] = 1048576
+    settings.pop('max_output_tokens', None)
+    settings.pop('token_parameter', None)
+    return dict({'context_window':1048576,**settings}, id=row['id'], scope=row['scope'],
                 has_api_key=bool(row['credential']), created_at=row['created_at'], updated_at=row['updated_at'],
                 can_edit=(row['scope'] == 'personal' or is_admin()))
 
@@ -330,7 +335,7 @@ def probe(config):
         image, expected = _vision_challenge()
         result = provider_post(config, {'model': config['model'], 'messages': [{'role': 'user', 'content': [
             {'type': 'text', 'text': 'Analyze the attached image. Identify the color of its left half and right half. Reply with a JSON object with keys left and right. Use English color names: red, blue, green, yellow, black, white.'},
-            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + image}}]}], config.get('token_parameter', 'max_tokens'): 2048},
+            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + image}}]}]},
             deadline=time.monotonic() + min(55, config['timeout_seconds']))
         answer = result['choices'][0]['message']['content']
         if _vision_answer(answer) == expected:

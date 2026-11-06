@@ -229,7 +229,7 @@ def test_older_provider_token_parameter(configured, monkeypatch):
     monkeypatch.setenv('PRISM_AI_TOKEN_PARAMETER', 'max_tokens')
     monkeypatch.setattr(agent.requests, 'post', lambda *args, **kwargs: seen.append(kwargs['json']) or Response())
     agent.provider([], [], time.monotonic() + 2)
-    assert seen[0]['max_tokens'] == 16384 and 'max_completion_tokens' not in seen[0]
+    assert 'max_tokens' not in seen[0] and 'max_completion_tokens' not in seen[0]
 
 
 def test_builder_update_and_image_validation(dataset):
@@ -539,10 +539,6 @@ def test_prompt_recommendations_use_cluster_dispatch_contract(dataset,configured
     assert value['prompts']==['차트 구현해줘']
 
 
-def test_invalid_environment_output_budget_rejects_before_transport(configured,monkeypatch):
-    monkeypatch.setenv('PRISM_AI_MAX_OUTPUT_TOKENS','2')
-    with pytest.raises(HTTPException) as error:agent.provider([],[],time.monotonic()+2)
-    assert error.value.status_code==503
 
 
 def test_reasoning_provider_tool_continuation_preserves_protocol_not_ui_trace(dataset,configured,monkeypatch):

@@ -145,7 +145,7 @@ def test_model_specific_token_parameter(monkeypatch):
     monkeypatch.setattr(ai, '_vision_challenge', lambda: ('test-image', {'left':'red','right':'blue'}))
     monkeypatch.setattr(ai, 'provider_post', provider)
     assert actual_probe({'model': 'x', 'timeout_seconds': 60, 'token_parameter': 'max_completion_tokens'})['vision_status'] == 'supported'
-    assert captured[0]['max_completion_tokens'] == 2048
+    assert 'max_completion_tokens' not in captured[0]
     assert 'max_tokens' not in captured[0]
 
 
@@ -259,11 +259,12 @@ def test_invalid_encryption_key_and_changed_key_are_distinct(monkeypatch):
     assert caught.value.headers['X-Prism-Error-Code']=='ai_encryption_mismatch'
 
 
-def test_output_token_budget_roundtrips_and_is_bounded():
-    result=make(max_output_tokens=16384)
-    assert result['max_output_tokens']==16384
-    assert ai.resolve_model()['max_output_tokens']==16384
-    with pytest.raises(ValueError):ai.ModelSettings(name='x',model='x',base_url='https://models.example',max_output_tokens=100000)
+def test_legacy_output_settings_are_ignored():
+    result=make(max_output_tokens=16384,token_parameter='max_tokens')
+    assert 'max_output_tokens' not in result
+    assert 'token_parameter' not in ai.resolve_model()
+    assert result['context_window']==1048576
+
 
 
 @pytest.mark.parametrize('effort',[None,'none','minimal','low','medium','high','xhigh'])
@@ -349,7 +350,7 @@ def test_context_window_is_saved_and_legacy_defaults_are_public():
         row=conn.execute('SELECT settings FROM prism_ai_models WHERE id=?',(saved['id'],)).fetchone()
         data=json.loads(row[0]);data.pop('context_window')
         conn.execute('UPDATE prism_ai_models SET settings=? WHERE id=?',(json.dumps(data),saved['id']))
-    assert ai.resolve_model(saved['id'])['context_window']==1000000
+    assert ai.resolve_model(saved['id'])['context_window']==1048576
 
 
 def test_vision_challenge_is_valid_image_and_matches_regions():

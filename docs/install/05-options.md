@@ -34,7 +34,7 @@ API 토큰을 모델 등록부에 저장하려면 Fernet 키를 생성해 `PRISM
 .venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTP 또는 HTTPS를 사용할 수 있다. URI와 선택적인 토큰을 입력한 뒤 모델 목록을 조회하거나 모델 ID를 직접 입력한다. 모델별 최대 컨텍스트 토큰(기본 1000000)을 실제 제공자 한도로 설정한다. 입력·도구·예약 출력 예산이 80%에 도달하면 작업 요약을 생성한다. 호환 API의 토큰 수는 보수적으로 추정될 수 있다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
+공용 모델 관리자 subject는 `PRISM_AI_ADMIN_SUBJECTS='["actual-subject"]'`로 설정한다. 개인 모델과 공용 모델은 UI에서 등록하며 API 키는 서버에서 암호화한다. 등록된 endpoint는 HTTP 또는 HTTPS를 사용할 수 있다. URI와 선택적인 토큰을 입력한 뒤 모델 목록을 조회하거나 모델 ID를 직접 입력한다. 모델별 최대 컨텍스트 윈도우(기본 1048576)을 실제 제공자 한도로 설정한다. 대화·도구 입력이 80%에 도달하면 작업 요약을 생성한다. 호환 API의 토큰 수는 보수적으로 추정될 수 있다. 사내 private endpoint는 관리자가 `PRISM_AI_ALLOWED_HOSTS='["model.internal.example.com"]'`로 정확한 호스트를 허용하고 CA를 신뢰하도록 구성한다.
 
 서버 기본 모델을 사용할 경우 values와 Secret으로 설정할 수도 있다:
 
@@ -43,8 +43,6 @@ runtime:
   aiBaseUrl: https://provider.example.com/v1
   aiModel: provider-model-id
   aiTimeoutSeconds: 60
-  aiTokenParameter: max_completion_tokens
-  aiMaxOutputTokens: 16384
 ```
 
 `PRISM_AI_API_KEY`는 Secret에만 둔다. 구형 호환 API에는 `max_tokens`를 선택한다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.

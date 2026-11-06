@@ -3036,5 +3036,7 @@
   "자동 배치": "Auto-arrange",
   "GUI 전처리 설정": "GUI preparation settings",
   "선택 삭제": "Delete selected node",
-  "Default: 16384, including reasoning and tool arguments. Check provider limits.": "Default: 16384, including reasoning and tool arguments. Check provider limits."
+  "Default: 16384, including reasoning and tool arguments. Check provider limits.": "Default: 16384, including reasoning and tool arguments. Check provider limits.",
+  "Maximum context window": "Maximum context window",
+  "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated.": "Default: 1M (1,048,576 tokens). Automatically summarize conversation and tools at 80%. Token counts may be estimated."
 }

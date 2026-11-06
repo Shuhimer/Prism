@@ -35,7 +35,7 @@ AI는 OpenAI 호환 `/chat/completions`의 text + function tools를 사용한다
 
 `AgentProposal`의 type은 chart, dashboard, update_chart, update_dashboard, set_filters다. 공통 title/reason/dataset_id/charts 외에 board_id/widget_id/revision/filters/scope 및 widget_updates를 사용한다. dashboard 생성은 검증된 1~8개 차트로 새 대시보드에 격자 배치하고 기존 대시보드를 덮지 않는다. chart는 빌더 열기 또는 미배치 객체 추가 가능. update_dashboard의 widget_updates는 기존 객체의 config/layout/placed만 부분 수정한다.
 
-`GET/POST /api/ai-models`, `PUT/DELETE /api/ai-models/{id}`, `POST /api/ai-models/{id}/probe`로 모델을 관리한다. 등록부는 scope, name, base_url, model, 쓰기 전용 api_key, timeout_seconds, token_parameter, max_output_tokens, context_window, reasoning_effort, tags, priority, text_only와 서버 계산 vision_status/evidence/checked_at을 사용한다.
+`GET/POST /api/ai-models`, `PUT/DELETE /api/ai-models/{id}`, `POST /api/ai-models/{id}/probe`로 모델을 관리한다. 등록부는 scope, name, base_url, model, 쓰기 전용 api_key, timeout_seconds, context_window, reasoning_effort, tags, priority, text_only와 서버 계산 vision_status/evidence/checked_at을 사용한다.
 
 `InsightReply = {text:string, metadata:object, model:string, generated_at:string}`. metadata에 filter/rows/statistics/approximation 정보 포함.
 
@@ -160,7 +160,7 @@ on_analysis_job_finished(job):
 - 잘못된 도구 인자는 모델에 필드 경로·오류 유형·복구 안내를 돌려준다. 원본 입력값이나 예외 문자열은 노출하지 않는다. 텍스트로만 “완료”를 답한 모델은 UI를 바꾸지 못하며 채팅은 변경 없음 상태를 표시한다.
 
 
-추천 질문은 고정 프런트엔드 문구가 아니라 `PromptRequest` → `agent_prompts` 작업 → tools 없는 모델 호출로 생성한다. 0~3개·각 240자 제한, 최근 6턴의 축약 텍스트, 현재 화면 및 읽기 권한을 사용한다. 추천 응답은 UI 실행 명령으로 해석하지 않는다. 패널의 디바운스/최소 요청 간격/취소 처리로 이전 화면의 추천이 늦게 표시되지 않게 한다. 추론 모델의 출력 예산은 모델별 `max_output_tokens`로 설정하며 `finish_reason: length`는 미실행 오류로 처리한다.
+추천 질문은 고정 프런트엔드 문구가 아니라 `PromptRequest` → `agent_prompts` 작업 → tools 없는 모델 호출로 생성한다. 0~3개·각 240자 제한, 최근 6턴의 축약 텍스트, 현재 화면 및 읽기 권한을 사용한다. 추천 응답은 UI 실행 명령으로 해석하지 않는다. 패널의 디바운스/최소 요청 간격/취소 처리로 이전 화면의 추천이 늦게 표시되지 않게 한다. 출력 예산은 제공자 기본값을 사용하고 잘린 도구 호출은 실행하지 않는다.
 
 ## 분석 완료 후 자동 이어가기
 
@@ -210,7 +210,7 @@ UI의 `AgentHost`는 하나의 React portal 컨테이너를 우측 패널·플�
 
 개별 agent_chat 작업마다 최대 3개의 분석/전처리 job을 제출하고 서버 run scheduler가 완료를 확인한 뒤 원래 요청과 실제 job ID를 가지고 최대 8회 이어간다. 대기 중 worker를 점유하지 않는다. 기존 분석용 필드 `analysis_jobs`/`analysis_job_ids`는 호환성을 위해 준비 작업도 운반한다. run의 후속 요청 context는 최대 32개 ID를 전달하며 구조화 참조 원장은 별도 한도를 유지한다. 마지막 회차에서는 새 작업 제출을 제외한다. 종료·실패한 작업 결과는 기존 작업 이력에 남는다.
 
-모델별 `context_window`(기본 1,000,000, 8,192~2,097,152)를 개인/공용 모델 설정에 저장한다. 다음 호출의 입력(시스템·대화·화면·도구 스키마)과 예약 출력 `max_output_tokens`의 합이 컨텍스트의 80% 이상이면 선택한 모델에 실제 작업 요약을 요청한다. 이전의 큰 도구 결과를 단순 제거하는 방식은 대체했다. 요약은 목표·사용자 결정·검증된 사실 및 ID/버전·실패·남은 작업을 보존한다. 시스템 정책, 현재 화면 revision, 현재 요청과 명시적 사용자 답변은 별도로 유지한다.
+모델별 `context_window`(기본 1,048,576, 범위 8,192~2,097,152)를 저장한다. 입력 컨텍스트가 80% 이상이면 작업을 요약한다. 검증된 결과·참조·사용자 결정은 유지한다. 출력 제한 매개변수는 전송하지 않는다.
 
 자유 형식 작업 요약과 별도로 `features/agent_support/references.py`가 구조화된 참조 원장을 보존한다. 허용된 도구 이름과 실제 JSON 결과 필드에서 데이터셋/물리 버전, 작업 ID·상태, 대시보드/위젯 대상과 revision만 수집한다. 모델 문장·내부 추론에서 ID를 추측하거나 임의 문자열을 검색하지 않는다. `compact_messages`는 원장을 별도 메시지로 유지하므로 모델 요약이 ID를 생략하거나 여러 번 재요약해도 참조가 사라지지 않는다. 기존 버전과 새 버전은 모두 남으며 이전 제출 영수증으로 완료 상태를 대기 상태로 되돌리지 않는다. 제안의 대시보드/위젯은 `target`이며 저장 완료를 뜻하지 않는다.
 

@@ -20,8 +20,6 @@ runtime:
   aiBaseUrl: '' # OpenAI-compatible API root, e.g. https://provider.example/v1
   aiModel: ''
   aiTimeoutSeconds: 60
-  aiMaxOutputTokens: 16384
-  aiTokenParameter: max_completion_tokens # or max_tokens for older compatible servers
   # Put PRISM_AI_API_KEY in runtime.existingSecret, never in values or browser env.
   jdbcDriverObjects: [] # [{key: approved/vendor.jar, sha256: <64 lowercase hex>}] stored in PRISM_S3_BUCKET
   publicOrigin: https://prism.example.com

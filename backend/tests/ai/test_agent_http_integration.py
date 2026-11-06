@@ -163,11 +163,14 @@ def test_http_chat_metadata_proposals_and_filtered_analysis(local_client, fake_p
     assert 'local-test-provider-key' not in response.text + json.dumps(reply)
 
 
-def test_registry_probe_and_text_image_requests_over_real_https(local_client, fake_provider):
+def test_registry_probe_and_text_image_requests_over_real_https(local_client, fake_provider, monkeypatch):
+    from app import ai_models
+    image, expected = ai_models._vision_challenge()
+    monkeypatch.setattr(ai_models, '_vision_challenge', lambda: (image, expected))
     provider = fake_provider(tls=True)
     provider.replies.extend([
         (400, {'error': {'message': 'This model does not support image input; only text'}}),
-        completion('red'),
+        completion(json.dumps(expected)),
         completion('Text complete'),
         completion('Image complete'),
     ])
