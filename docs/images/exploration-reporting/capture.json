@@ -1,7 +1,7 @@
 {
-  "captured_at": "2026-11-06T14:13:15.840351+00:00",
-  "base_commit": "774bbbc37329669875c2cc9e17c2da7f8f694d05",
-  "command": ".venv/bin/python tools/ux_candidates_browser.py --url http://127.0.0.1:18120 --output /tmp/prism-ux-followup/screens",
+  "captured_at": "2026-11-06T14:29:08.425117+00:00",
+  "base_commit": "090d24841cadbbcc0108625502ce0481cd827791",
+  "command": ".venv/bin/python tools/ux_candidates_browser.py --url http://127.0.0.1:18120 --output /tmp/prism-distribution-scope/followup",
   "locale": "ko",
   "synthetic_data": true,
   "results": {
@@ -13,8 +13,7 @@
       "metric_002",
       "metric_003",
       "metric_004",
-      "metric_005",
-      "metric_006"
+      "metric_005"
     ],
     "total_distribution_queries": 17,
     "unrendered_columns_not_queried": true,
@@ -34,49 +33,49 @@
         "note": "312 columns in source order; visible-only query; reused detail",
         "width": 1600,
         "height": 1050,
-        "sha256": "67397aa949b7ccc2386470d1577d26f9b88bb91ffb67b573bd9d79b394336002"
+        "sha256": "ad352f7d072838f5cc491d13cfa090803cb9374666fd012bd78d2c8b45411538"
       },
       {
         "file": "02-distribution-dark.png",
         "note": "Same distributions in dark theme",
         "width": 1600,
         "height": 1050,
-        "sha256": "55be3a1839e23c08729f0648a9d15d7143f8808f3bb788742170d4aaca0af85a"
+        "sha256": "b87ee87806678daae9d66737be7187bb08cf7d7b1d8d1913bfae46bed4755afb"
       },
       {
         "file": "03-distribution-last.png",
         "note": "Virtual list reaches the final columns and categorical proportions",
         "width": 1600,
         "height": 1050,
-        "sha256": "aa3e7039b8bf8c309839849af5eb9851450ffec30d9778f09d96cb9900e1552d"
+        "sha256": "f2f3206e7a3d62407009fc2c36116425d7171291ef7e7b06d571ecc36fa142e0"
       },
       {
         "file": "04-distribution-mobile.png",
         "note": "Search and selected detail on a narrow viewport",
         "width": 390,
         "height": 844,
-        "sha256": "b984262a02a20ff1e226da0b4a05a7ed12a9031e50091d6e34201b4ba4c4471d"
+        "sha256": "a266a3d641ebf32d1e5bfa597424224ae52d734059cafc82cec3aa239e7f86b8"
       },
       {
         "file": "05-chart-editor-desktop.png",
         "note": "Larger sticky preview and persistent save action",
         "width": 1600,
         "height": 1050,
-        "sha256": "593fccc8408b11e5e37be7bc88c143ebc1fa95df1df208f9970c8ba8ef1d30e1"
+        "sha256": "f143a8baecda9b7d426839f9e8e0b3604e9dd9192176ce5282537a43389dbfdd"
       },
       {
         "file": "06-chart-editor-scrolled.png",
         "note": "One content scroll, preview remains visible at lower controls",
         "width": 1600,
         "height": 1050,
-        "sha256": "d738a7968400d999d30174cf4a4eb8854abf9575e300169912cb793faf45ab37"
+        "sha256": "75f5435a24474ca6c6aa0094188bafd2d85ab9fd3fb5a635eb04f119ab7e7a8b"
       },
       {
         "file": "07-chart-editor-short.png",
         "note": "Save action remains visible on a short desktop viewport",
         "width": 1440,
         "height": 650,
-        "sha256": "c1db2f84b950d7bad347279be89bacd7031072ae359d528af7398db0fc487f20"
+        "sha256": "6370045b8478aac6cb79e6f65c4d04110395ee5d82ca3ea96a5123bdcbdb0aa2"
       },
       {
         "file": "08-chart-editor-mobile.png",
@@ -90,73 +89,50 @@
         "note": "Default narrow report: readable vertical widgets, same interactive filters",
         "width": 390,
         "height": 844,
-        "sha256": "09473e9a65590f924437ac1ae0b1fcb4c704153a36ea3e437ab2e1071870b3ff"
+        "sha256": "7faae453b2763a332a22938fbaccc1af7cff98a07f9fe28d2723f6572355ee3a"
       },
       {
         "file": "10-mobile-canvas.png",
         "note": "Explicit canvas view preserves the authored layout",
         "width": 390,
         "height": 844,
-        "sha256": "8927c218e4cdfe1d03f12cab7ca18ca8c8eb62330a5bf25ae75072d104bed41d"
+        "sha256": "287e713ea1eb7487fe1aed89a032348308bfc43c2457210ed21501c25e22d547"
       },
       {
         "file": "11-reading-linked-table.png",
         "note": "Reading view carries the selected region into the table and other charts",
         "width": 390,
         "height": 844,
-        "sha256": "ba6706c8ce17421d6983b93649c656925bd937c42f0407987c02d2d0fe746357"
+        "sha256": "ba590ec4b5c0d84a388586a2177b634300baed85274d5020b7396fe1a4c3f292"
       },
       {
         "file": "12-desktop-reading.png",
         "note": "Reading view is also available explicitly on desktop",
         "width": 1600,
         "height": 1050,
-        "sha256": "afe87fe8f5c6fa7b79a996cbe26401be42f161856332fd81915b28d25d182879"
+        "sha256": "80d686ba44ae254dfed9f1923a7a335ae2f098284d1da61fd73feb00f6e29f35"
       }
     ]
   },
   "runtime_source_sha256": {
-    "frontend/src/Builder.tsx": "7d04e459b39be1a0d08fb8ad5d6d42b0b735765d3e97e4ed1b0f4b0a40d14973",
-    "frontend/src/Dashboard.tsx": "f45f0b51c511f453fb2a8eed71d8b0e7ae37b341653725393d8bc44326c9d138",
-    "frontend/src/canvas.css": "34856892c8892da367ec6dc95bbec7a2a584efe0706f3db4cceff1504e52536f",
-    "frontend/src/canvasLayout.ts": "4b4a4ec731441c6adc3f0d7b2ad7d9c6791606affb862879a1b8ec03d1973a04",
-    "frontend/src/features/dashboards/DashboardToolbar.tsx": "857f7b89de7a0f689e774ed5567376e652cca17f59e5dc9395a193dc6788c0ed",
-    "frontend/src/features/dashboards/DeleteBoardDialog.tsx": "476e4e54256816c1a421bb325092678e7f7f60dcff749a944567def159ce52e2",
-    "frontend/src/features/dashboards/ReportDataStatus.tsx": "9220860c9cbdf80e1a514c5b841892ee36836d7fb4b0afb2e5d43a53c44be5d4",
-    "frontend/src/features/dashboards/ReportView.tsx": "deec3898d14996a22f92c3e44bab0054c2181377465702ef2156659a73e0793a",
-    "frontend/src/features/dashboards/WidgetHeading.tsx": "2385f6cdbd2276c19021c1d2e2577feade6162d0ec1261ebb2b044772174fdaf",
-    "frontend/src/features/dashboards/reportDataStatus.ts": "fcbe49a4b2f7d2400b1ef2135cfbd606578a5f17172ddc4c92b3ccc6e4d97af9",
-    "frontend/src/features/dashboards/reportView.css": "a5bddf33f8cc0525e590612be9307a9f5acee2f00ca8ff6c14ab3108ff57f9a8",
-    "frontend/src/features/datasets/DataManagement.tsx": "f09273fc39fbf8a20906e3dddedd6269b9afed5351ac5463c1a98b7696d1a9a2",
-    "frontend/src/features/datasets/DatasetExplorer.tsx": "0b8dd526160bacd5f6c65f17bb7b78f10d7accc908ed82a5122f920e9912353a",
-    "frontend/src/features/datasets/DatasetQualitySummary.tsx": "fea1b5aa7a504080dfb7c24cdaa40499f66c97f2a7d298b8c82a094b5c175820",
-    "frontend/src/features/datasets/DeleteDatasetDialog.tsx": "d1419f3c1e8e917c354571c12a07f7549e25cff75d26e1da5881cc4206021235",
-    "frontend/src/features/datasets/DistributionColumnList.tsx": "b37ded2ea4d50f1a90ba51192bde337bb7633b86f26bfeaf1fc74aa8ac22256f",
-    "frontend/src/features/datasets/SourceDrawer.tsx": "cf8c4160e03e3427094a4339d223d4e4768897c09c2e95df3d84afa76516519c",
-    "frontend/src/features/datasets/SourceSchemaChange.tsx": "e3591fb43cccc6dc46d65559b94c75ae201d22c1a3769e4ed585ceff1ea255b8",
-    "frontend/src/features/datasets/TypeCorrection.tsx": "a7f9a5a59a1073402d4bd47fd75e589cc8fda50f236f4e895a3cc7a1e68ab874",
-    "frontend/src/features/datasets/dataManagement.css": "5ce17ede294c1ce43ae020393dab154bbcf194df1fd55f84bbdfbbb342078e01",
-    "frontend/src/features/datasets/datasetActions.css": "d5931f57e441b49900240346d8d26f26f44aa11bcfb1ff7ec492bbcdeeefaa0d",
-    "frontend/src/features/datasets/datasetExplorer.css": "a8618cfb830411f951eae7c2b759d576b94fd73a69075e3b927cbdbbb8464f7b",
-    "frontend/src/features/datasets/distribution.ts": "f78f2dc3fcaffb8648d0ebf55a8141cf1b4a8c74f65f19db7e5a95a544829a0d",
-    "frontend/src/features/datasets/distributionPool.ts": "db410e1d6765471a65b3b3f45c4727bf685a253190393506677f6d834c1a0b95",
-    "frontend/src/features/datasets/distributionWindow.ts": "6560a74160e6a278a390481fe9fcee9ebab501704ff4670405e0383755a7f799",
-    "frontend/src/features/datasets/managementModel.ts": "de4011eb7ce777338bab7171c16289f9051c68d9389f3f95f0dc27b152cf1917",
-    "frontend/src/features/datasets/quality.ts": "29e6efbe7dff80f4e8b80e6e3db54b0c6aaa00734d349286a9743500423a35b1",
-    "frontend/src/features/datasets/typeCorrection.css": "548de8c0f871c31097fad84c02ec07a1332a4af43e969c46ef5d757a6d076bb4",
-    "frontend/src/features/datasets/useDistributions.ts": "dcefeaa7ad9ee3bcb42c7bbf33cfadb9a892c929ad81d7bbbdbc55a3856d678c",
-    "frontend/src/locales/ar.json": "4e577a13b56f76f36c28c4a83cb377d37e95e4d51477a96fe45393e8e1718ded",
-    "frontend/src/locales/de.json": "7d90f09e98330ad9a50ed89a07718199ea9217ffed4bd794068bcab41c44c635",
-    "frontend/src/locales/en.json": "866f2ea83cc8439bdeff84d558a593eba4a5be4b9f371e1e6825d5dd6ed85770",
-    "frontend/src/locales/es.json": "874954b26d8734379e119244d0206a0763132a452b0fcaa92358c5a00d8b5017",
-    "frontend/src/locales/fr.json": "04569cc157495d33c4eb32b719999583ab73679951436a6597e002afd0e97cf9",
-    "frontend/src/locales/hi.json": "f8ca431be77dac0c107ba292dffa9e43161c10e4bb2c817736cb22af6d523d71",
-    "frontend/src/locales/it.json": "c5abc7fdd280ba23329e383bd5106133c7f8f90673b63524c08a9739717a0c3f",
-    "frontend/src/locales/ja.json": "684f1e2efb393e3e6f44ee7dc6198aefea2d3498b92149d67447d810ce4d87f6",
-    "frontend/src/locales/ko.json": "05d0d240d47ccabd456779083bf8b97cfeea8329e2535478542107b900683f17",
-    "frontend/src/locales/pt.json": "39a6d525b30f1beef2ff885a0cce606379d28dfc799685098ba8f951f73b2f5e",
-    "frontend/src/locales/ru.json": "ff4567accd7adb966e5fb17646cbd5466b4c89b7c17942837f84b975dcdfbde5",
-    "frontend/src/locales/zh-CN.json": "1f65ad8877355487606559c3aec187bdbbc58b77301d085ad97bafab338fc6e8",
-    "frontend/src/main.tsx": "aa90224b5f9219c7d5d1cad2c07e22f477104517b59912a1c736bd5c2bab17f8"
+    "backend/app/features/datasets/api.py": "11300c3b1c43a4a7e8b9769a6e8215bf1918da291cd22c5d8819b4e6171694f7",
+    "backend/app/features/datasets/distributions.py": "215c77ec5ef6e5771eb0b8460b0c7a8482056e1593b5bf49d3e2d0300c6db50c",
+    "frontend/src/features/datasets/DatasetExplorer.tsx": "3495d2cb9bd1b4454eee7008e78af3df306f6fc1af3827957e8d7ebb78aab721",
+    "frontend/src/features/datasets/DistributionColumnList.tsx": "44ce00631497a6a202282f63fb89cf230ca4150e7f86b2b7cd6a8e07b7487a90",
+    "frontend/src/features/datasets/datasetExplorer.css": "2a110dcb418fbebf1d10798024f4b98fcf7e8b76a94d5873bfc94b53ddc5ae55",
+    "frontend/src/features/datasets/distribution.ts": "71c9378523a99e59984f32ceaea3407becac3ae4b2defd867d16a12f2b26ef75",
+    "frontend/src/features/datasets/useDistributions.ts": "1051f935518825ddf82f1d9878f93302ca0597fc38deb5b247411438d3c3dd19",
+    "frontend/src/locales/ar.json": "1d9efcb540e07b1e005a4887116e9ea72a0d48f064e0e636e3af3f5026dbc224",
+    "frontend/src/locales/de.json": "8971253bc37c1813c6bfeaba977b261eb93fa8b621f30cd77083c99c6ebfbc04",
+    "frontend/src/locales/en.json": "2f9ab13845e20aacfaedb467d961985070ff3cfe49be0a2b5efd8e2a7ab16753",
+    "frontend/src/locales/es.json": "9a455890817cdece636e12ad436114836e513ae4caae48c245b475fbc8763e45",
+    "frontend/src/locales/fr.json": "4b8d75d84b0adaa34e184078169d69895f88e3a6712ae7b1734976cb058e5aba",
+    "frontend/src/locales/hi.json": "764bd1bf53bf0b21b76968914d5226fbfb2d1b7e7ce0cf9b422300c7ed8c8e71",
+    "frontend/src/locales/it.json": "2899be6973d3a0e68ece94e5dae885ed718a1d88dd0212318513e191618b65be",
+    "frontend/src/locales/ja.json": "f856d69fc33dcf666c87e61d127bf8cf592c2a021ba3e78498a1e1098600ad51",
+    "frontend/src/locales/ko.json": "8a33ceaf490a305b4b25c46b21dbdb05f2136d9139ff2d327ec85c6f62d30b27",
+    "frontend/src/locales/pt.json": "7fafa0186ffb6eae592b63bcc6daa52def403c8e235c14cb8ece6746f82b09a8",
+    "frontend/src/locales/ru.json": "acc18200c41386cd72ccb8637da6f3d3b0bdfb7893991fad60f2cf2bb7e88ada",
+    "frontend/src/locales/zh-CN.json": "8d298a714ba17956e2d9183fd769aaf7a514af55ad0b81c252083e4d434d5d00"
   }
 }

@@ -3248,5 +3248,16 @@
   "{0} of {1} columns": "{0} of {1} columns",
   "No matching columns.": "No matching columns.",
   "Select for details": "Select for details",
-  "Back to columns": "Back to columns"
+  "Back to columns": "Back to columns",
+  "Random sample": "Random sample",
+  "First N rows": "First N rows",
+  "Last N rows": "Last N rows",
+  "Number of rows": "Number of rows",
+  "Apply": "Apply",
+  "All rows are aggregated on the server. Large datasets may take longer.": "All rows are aggregated on the server. Large datasets may take longer.",
+  "First and last refer to source row order, not time order. Virtual dataset order may vary after rebuilding.": "First and last refer to source row order, not time order. Virtual dataset order may vary after rebuilding.",
+  "Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.": "Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.",
+  "A random sample may differ from the full distribution.": "A random sample may differ from the full distribution.",
+  "Source-order subsets may not represent the full dataset. This is not a random sample.": "Source-order subsets may not represent the full dataset. This is not a random sample.",
+  "Random rows without replacement. Stored datasets use the same sampled rows across columns.": "Random rows without replacement. Stored datasets use the same sampled rows across columns."
 }

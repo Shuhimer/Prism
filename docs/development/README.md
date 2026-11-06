@@ -123,7 +123,7 @@ python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
 
 ## 컬럼 분포와 보고 레이아웃
 
-`features/datasets/distributionPool.ts`는 UI 범위의 요청 동시성·LRU·취소를, `useDistributions`는 실제 API와 React 생명주기를, `DistributionColumnList`는 가상 목록과 미니 분포를 담당합니다. 캐시는 워크스페이스·데이터 버전별로 분리하며 서버의 1,000행 관측 범위를 바꾸지 않습니다.
+`features/datasets/distributionPool.ts`는 UI 범위의 요청 동시성·LRU·취소를, `useDistributions`는 실제 API와 React 생명주기를, `DistributionColumnList`는 가상 목록과 미니 분포를 담당합니다. 캐시는 워크스페이스·데이터 버전·조회 방식·N별로 분리합니다. `distribution.ts`의 기본 조회 정책은 10만 행 이하 전체, 초과 시 무작위 10,000행입니다. 백엔드 `features/datasets/distributions.py`는 API 기본 `auto`도 실제 행 수로 판정하고 Polars 집계·중복 없는 표본·처음/마지막 N행을 실행합니다. 전체 행을 Python/브라우저로 수집하지 않고 구간/범주 집계 결과만 반환합니다. 전체 범주 집계의 자원은 고유값 수에 따라 증가합니다. 로컬의 전체/무작위/마지막·가상 데이터 조회와 클러스터 조회는 기존 distribution 작업 큐를 사용합니다.
 
 `features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](../validation/exploration-reporting.md)을 참고하세요.
 

@@ -6,7 +6,7 @@ import {useDatasetVersion} from '../../DatasetVersions';
 import {t} from '../../i18n';
 import {selectedWorkspace} from '../home/workspaceUrl';
 import type {Dataset} from '../../types';
-import {distributionRows,type Distribution} from './distribution';
+import {defaultDistributionScope,distributionBasis,distributionRows,type Distribution,type DistributionScope} from './distribution';
 import type {DistributionEntry} from './distributionPool';
 import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
@@ -15,15 +15,29 @@ export function DatasetExplorer({dataset}:{dataset:Dataset}){
   const version=useDatasetVersion(dataset.id);
   const [selection,setSelection]=useState({datasetId:dataset.id,column:dataset.columns[0]?.name||''});
   const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
-  const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id]);
-  return <DistributionBrowser key={identity} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})}/>;
+  const [scopeSelection,setScopeSelection]=useState<{datasetId:string;scope:DistributionScope}|null>(null);
+  const scope:DistributionScope=scopeSelection?.datasetId===dataset.id?scopeSelection.scope:defaultDistributionScope(dataset.rows);
+  const setScope=(scope:DistributionScope)=>setScopeSelection({datasetId:dataset.id,scope});
+  const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id,scope]);
+  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})}/></>;
 }
-function DistributionBrowser({dataset,column,onColumn}:{dataset:Dataset;column:string;onColumn:(column:string)=>void}){
+function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onApply:(scope:DistributionScope)=>void}){
+  const [mode,setMode]=useState(scope.mode),[limit,setLimit]=useState(String(scope.row_limit));
+  const n=Number(limit),valid=Number.isInteger(n)&&n>=1&&n<=1000000;
+  const changed=mode!==scope.mode||(mode!=='all'&&n!==scope.row_limit);
+  return <form className="distribution-scope-controls" onSubmit={event=>{event.preventDefault();if(mode==='all'||valid)onApply({mode,row_limit:mode==='all'?scope.row_limit:n});}}>
+    <label className="field">{t('Distribution scope')}<select aria-label={t('Distribution scope')} value={mode} onChange={event=>setMode(event.target.value as DistributionScope['mode'])}><option value="random">{t('Random sample')}</option><option value="all">{t('All rows')}</option><option value="first">{t('First N rows')}</option><option value="last">{t('Last N rows')}</option></select></label>
+    {mode!=='all'&&<label className="field">{t('Number of rows')}<input type="number" aria-label={t('Number of rows')} min={1} max={1000000} step={1} value={limit} onChange={event=>setLimit(event.target.value)}/></label>}
+    <button type="submit" className="button" disabled={!changed||(mode!=='all'&&!valid)}>{t('Apply')}</button>
+    <p className="small-note">{mode==='random'?t('Random rows without replacement. Stored datasets use the same sampled rows across columns.'):mode==='all'?t('All rows are aggregated on the server. Large datasets may take longer.'):t('First and last refer to source row order, not time order. Virtual dataset order may vary after rebuilding.')}{mode!=='all'&&<> {t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</>}</p>
+  </form>;
+}
+function DistributionBrowser({dataset,column,onColumn,scope}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}){
   const root=useRef<HTMLDivElement>(null);
   function choose(name:string,reveal=false){onColumn(name);if(reveal&&window.matchMedia('(max-width:600px)').matches)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));}
   function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
   const [visible,setVisible]=useState<string[]>([]);
-  const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean));
+  const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean),scope);
   return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)}/></div>;
 }
 function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}){
@@ -44,7 +58,7 @@ function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset
       {current?.error && <p>{current.error} <button className="button" onClick={() => retry()}>{t('다시 시도')}</button></p>}
       {result?.status === 'unavailable' && <p>{t('This column is not included in the available bounded preview. A distribution is unavailable.')}</p>}
       {result?.status === 'ready' && <>
-        <div id={captionId} className="explorer-coverage"><strong>{result.coverage === 'full' ? t('All rows') : t('First-row preview')}</strong>{' · '}{t('Analyzed rows')}: {number(result.analyzed_rows)} / {result.total_rows === null ? t('Unknown total') : number(result.total_rows)}<details><summary>{t('Distribution scope')}</summary>{t('Percentage denominator: all analyzed rows, including missing and invalid values.')} ({number(result.denominator)}){result.coverage === 'first_rows_preview' && <><br/>{t('The first rows may not represent the full dataset. This is not a random sample.')}</>}</details></div>
+        <div id={captionId} className="explorer-coverage"><strong>{t(distributionBasis(result))}</strong>{' · '}{t('Analyzed rows')}: {number(result.analyzed_rows)} / {result.total_rows === null ? t('Unknown total') : number(result.total_rows)}<details><summary>{t('Distribution scope')}</summary>{t('Percentage denominator: all analyzed rows, including missing and invalid values.')} ({number(result.denominator)}){result.coverage !== 'full' && <><br/>{t(result.observation_basis==='random'?'A random sample may differ from the full distribution.':'Source-order subsets may not represent the full dataset. This is not a random sample.')}</>}</details></div>
         {result.observation_basis === 'cached_preview' && <p className="small-note">{t('Cached preview: missing values may include non-finite numeric values.')}</p>}
         <p className="explorer-counts">{t('Valid values')}: {number(result.valid_count)} · {t('Missing values')}: {number(result.missing_count)} · {t('Invalid values')}: {number(result.invalid_count)}</p>
         {!result.analyzed_rows ? <p>{t('No rows are available to summarize.')}</p> : !result.valid_count ? <p>{t('No valid values are available for this distribution.')}</p> : <>

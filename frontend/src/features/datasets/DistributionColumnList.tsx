@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {Search} from 'lucide-react';
 import {t,tx} from '../../i18n';
 import type {Column} from '../../types';
-import type {Distribution} from './distribution';
+import {distributionBasis,type Distribution} from './distribution';
 import type {DistributionEntry} from './distributionPool';
 import {distributionWindow,DISTRIBUTION_ROW_HEIGHT} from './distributionWindow';
 function MiniDistribution({entry}:{entry?:DistributionEntry<Distribution>}){
@@ -35,7 +35,7 @@ export function DistributionColumnList({columns,selected,onSelect,onVisible,get}
       {!filtered.length?<p role="status" className="small-note">{t('No matching columns.')}</p>:<div className="distribution-column-spacer" style={{height:filtered.length*DISTRIBUTION_ROW_HEIGHT}}>{filtered.slice(window.start,window.stop).map((column,offset)=>{
         const index=window.start+offset,entry=get(column.name),result=entry?.value;
         return <button key={column.name} className="distribution-column-card" data-column-index={index} style={{top:index*DISTRIBUTION_ROW_HEIGHT,height:DISTRIBUTION_ROW_HEIGHT-6}} aria-pressed={selected===column.name} title={`${column.name} · ${column.dtype}`} onClick={()=>choose(index)} onKeyDown={event=>{const next=event.key==='ArrowDown'?index+1:event.key==='ArrowUp'?index-1:event.key==='Home'?0:event.key==='End'?filtered.length-1:null;if(next!==null){event.preventDefault();choose(Math.max(0,Math.min(filtered.length-1,next)),true);}}}>
-          <span className="distribution-column-label"><strong>{column.name}</strong><small>{column.dtype}</small></span><MiniDistribution entry={entry}/><small>{result?.status==='ready'?t(result.coverage==='full'?'All rows':'First-row preview'):t('Select for details')}</small>
+          <span className="distribution-column-label"><strong>{column.name}</strong><small>{column.dtype}</small></span><MiniDistribution entry={entry}/><small>{result?.status==='ready'?t(distributionBasis(result)):t('Select for details')}</small>
         </button>;
       })}</div>}
     </div>

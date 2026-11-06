@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/datasets/distribution.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { distributionRows } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { distributionRows,defaultDistributionScope,distributionBasis } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const base = { denominator: 10, missing_count: 2, invalid_count: 1, other_count: 0, bins: [], categories: [] };
 test('numeric table retains exact boundaries and accounts for missing and invalid outside bins', () => {
   const rows = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: .00001, upper: .00002, count: 3, upper_inclusive: false }, { lower: .00002, upper: .00003, count: 4, upper_inclusive: true }] });
@@ -26,4 +26,13 @@ test('empty and constant numeric results stay finite and retain inclusive single
   assert.ok(empty.every(row => row.percentage === 0));
   const constant = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: 5, upper: 5, count: 7, upper_inclusive: true }] });
   assert.equal(constant[0].label, '[5, 5]');
+});
+
+test('default scope uses all rows through 100,000 and a 10,000 row sample above it',()=>{
+  for(const rows of [0,1,10000,100000])assert.deepEqual(defaultDistributionScope(rows),{mode:'all',row_limit:10000});
+  for(const rows of [100001,100000000])assert.deepEqual(defaultDistributionScope(rows),{mode:'random',row_limit:10000});
+});
+test('partial window labels distinguish random, head and tail without claiming chronological order',()=>{
+  for(const [mode,label] of [['random','Random sample'],['first','First N rows'],['last','Last N rows']])assert.equal(distributionBasis({coverage:'partial',observation_basis:mode}),label);
+  assert.equal(distributionBasis({coverage:'full',observation_basis:'random'}),'All rows');
 });

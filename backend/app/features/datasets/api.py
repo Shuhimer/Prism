@@ -169,7 +169,7 @@ def dataset_distribution(identifier: str, spec: DistributionRequest, idempotency
     from ... import storage, assets
     assets.visible('dataset', identifier)
     definition = storage.definition(identifier)
-    if definition['kind'] != 'file' or 'path' not in definition:
+    if definition['kind'] != 'file' or 'path' not in definition or spec.mode != 'first':
         storage.authorize_payload({'identifier': identifier})
         return JSONResponse(jobs.submit('distribution', distribution_job, identifier, spec), status_code=202)
     return distribution(identifier, spec)
