@@ -3073,5 +3073,8 @@
   "Choose a predictor": "Choose a predictor",
   "Remove simulation variable": "Remove simulation variable",
   "Variables not added stay at baseline. Removing a variable resets its value.": "Variables not added stay at baseline. Removing a variable resets its value.",
-  "Add a predictor to explore a scenario.": "Add a predictor to explore a scenario."
+  "Add a predictor to explore a scenario.": "Add a predictor to explore a scenario.",
+  "Search chart types": "Search chart types",
+  "No matching chart types.": "No matching chart types.",
+  "Illustrative examples · select to apply": "Illustrative examples · select to apply"
 }

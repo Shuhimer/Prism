@@ -1,0 +1,27 @@
+{
+  "picker_bounds": {
+    "x": 274,
+    "y": 190,
+    "width": 798,
+    "height": 389
+  },
+  "chart_bounds": {
+    "x": 274,
+    "y": 697,
+    "width": 798,
+    "height": 330
+  },
+  "type_count": 34,
+  "mobile_picker_bounds": {
+    "x": 16,
+    "y": 251,
+    "width": 346,
+    "height": 467.5
+  },
+  "mobile_chart_bounds": {
+    "x": 16,
+    "y": 823.5,
+    "width": 346,
+    "height": 320
+  }
+}

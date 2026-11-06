@@ -3073,5 +3073,8 @@
   "Choose a predictor": "독립변수 선택",
   "Remove simulation variable": "시뮬레이션 변수 제거",
   "Variables not added stay at baseline. Removing a variable resets its value.": "추가하지 않은 변수는 기준값으로 고정되며, 제거한 변수도 기준값으로 복원됩니다.",
-  "Add a predictor to explore a scenario.": "시뮬레이션할 독립변수를 추가하세요."
+  "Add a predictor to explore a scenario.": "시뮬레이션할 독립변수를 추가하세요.",
+  "Search chart types": "차트 유형 검색",
+  "No matching chart types.": "조건에 맞는 차트가 없습니다.",
+  "Illustrative examples · select to apply": "형태 예시 · 클릭하면 적용"
 }

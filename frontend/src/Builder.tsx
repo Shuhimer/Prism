@@ -4,7 +4,7 @@ import {useContextMenu} from './features/context-menu/ContextMenu';
 import { ChartInputs, chartDefaults } from './features/charts/ChartInputs';
 import { useLocale, t, tr, tx } from './i18n';
 import { useDatasetVersion } from './DatasetVersions';
-import { MethodPicker } from './MethodPicker';
+import {ChartTypeGallery} from './features/charts/ChartTypeGallery';
 import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './features/tables/DatasetTable';
 import { useEffect, useMemo, useState } from 'react';
@@ -45,19 +45,17 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
   return <div className="builder-layout">
     <div className="builder-main">
-      <section className="panel chart-selector">
-        <MethodPicker title={t("차트 유형")} items={config.metric?chartPickerItems.filter(item=>metricChartKinds.has(item.id)):chartPickerItems} value={config.kind} onChange={id => {
-          const kind = id as ChartKind;
-          setConfig({ ...chartDefaults(config,kind,mappingDataset), ...(config.metric?{y:config.y,aggregation:config.aggregation}:{}), title: `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || t("새 차트")}` });
-        }} />
-      </section>
       <section tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!result||loading||!!error||!dataset||boards.find(b=>b.id===boardId)?.role==='viewer',run:onSave},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} title={t("차트 이미지 내보내기")} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t('PNG 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'svg')}])} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
         {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("데이터 매핑을 확인해 주세요")}</h3><p>{error}</p></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
         <div className="chart-caption">{result ? <details><summary>{tx("전체 {0}행 기준",[number(result.source_rows)])}</summary><p>{result.note}</p></details> : <span>{t("오른쪽 패널에서 축과 집계를 설정하세요.")}</span>}{result?.truncated && <span className="badge warning">{t("일부 결과 표시")}</span>}</div>
       </section>
       <section className="panel data-preview"><div className="section-heading"><div><h2>{t("데이터 미리보기")}</h2><span className="muted">{tx("화면 영역 조회 / 전체 {0}행",[number(previewDataset?.rows)])}</span></div><button className="text-button" aria-expanded={tableVisible} aria-controls="builder-data-preview" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? t("접기") : t("펼치기")} <ChevronDown size={13} /></button></div>{tableVisible && previewDataset && <div id="builder-data-preview"><DatasetTable key={previewDataset.id} dataset={previewDataset} /></div>}</section>
     </div>
-    <aside className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>{t("차트 설정")}</h2></div>
+    <aside className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>{t("차트 설정")}</h2></div>        <ChartTypeGallery items={config.metric?chartPickerItems.filter(item=>metricChartKinds.has(item.id)):chartPickerItems} value={config.kind} onChange={id => {
+          const kind = id as ChartKind;
+          setConfig({ ...chartDefaults(config,kind,mappingDataset), ...(config.metric?{y:config.y,aggregation:config.aggregation}:{}), title: `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || t("새 차트")}` });
+        }} />
+
       <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => change('title', event.target.value)} /></label><div className="source-pill"><span className="status-dot" /><span>{dataset?.name || t("데이터 선택 필요")}</span></div></div>
       <MetricPicker dataset={dataset} config={config} setConfig={setConfig} onPinnedDefinition={setPinnedMetric} onPinnedError={setMetricError}/>
       {config.metric&&<div className="metric-mapping-note"><span className="badge neutral">{t('Snapshot metric')} · v{config.metric.version}</span><p>{t('Scheduled refreshes do not change this metric. Apply a new metric version to update its data.')}</p><p>{t('The metric fixes the measure, aggregation and base filters. Detach it to edit them.')}</p></div>}
