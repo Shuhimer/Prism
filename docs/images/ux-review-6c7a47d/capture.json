@@ -1,0 +1,179 @@
+{
+  "baseline": "6c7a47d",
+  "date": "2026-11-06",
+  "capture": "Real disposable local FastAPI + built React + Chromium; screenshots inspected before inclusion. No generated mockups.",
+  "language": "ko",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "viewport_widths": [
+    1440,
+    780,
+    390
+  ],
+  "height": 1000,
+  "scripts": [
+    "tools/ui_layout_browser.py",
+    "tools/service_ux_acceptance.py"
+  ],
+  "fixtures": {
+    "overview": "2400 synthetic sales rows, 8 charts and 1 table on a saved board",
+    "focused": "1200 synthetic sales rows; actual preparation output, renewable dataset, metric saves and a paused report schedule; no mail sent"
+  },
+  "layout_matrix": {
+    "before": 110,
+    "after": 110,
+    "after_page_errors": [],
+    "after_root_overflows": 0
+  },
+  "limits": [
+    "AI panel captured in unconfigured state; no external model calls.",
+    "Relationship and preparation overview images show initial canvas states; no claim of complete graph interaction coverage.",
+    "Owner consent reset tested with two injected dropdown candidates; actual API transfer used existing local owner.",
+    "Most overview images precede a nonvisual interval accessible-name fix and cluster visibility correction; focused images show the completed visible layout.",
+    "Focused images precede a nonvisual empty-placeholder input guard; that guard and denominator-type switching were checked separately against the later build."
+  ],
+  "images": [
+    {
+      "file": "01-home-dark.png",
+      "source_pass": "after",
+      "sha256": "38a2c61ef349a2e6216b1be4f3f146562a28bb4de744c20cfdddb0b3a509fabd"
+    },
+    {
+      "file": "02-data-management.png",
+      "source_pass": "guide-focused",
+      "sha256": "778cd918612d933dcecc5e6593c94e56ad39a2ecdbdd00adcb8d164a7e863581"
+    },
+    {
+      "file": "03-data-explorer-dark.png",
+      "source_pass": "after",
+      "sha256": "5dde92803acbc7baf39f760073fd667247bb4597d442a792989891cd55131f5f"
+    },
+    {
+      "file": "04-preparation-dark.png",
+      "source_pass": "after",
+      "sha256": "1e5b58ad0975e7f196c243f3511ae0fa8c98e8bb1d0539cc47bb8f95b5f9bf5f"
+    },
+    {
+      "file": "05-relationships.png",
+      "source_pass": "after",
+      "sha256": "b0f218b0bb0e08a0bb0dc22fecea4621170d399666915ea4cdde0e309d77211b"
+    },
+    {
+      "file": "06-chart-builder.png",
+      "source_pass": "after",
+      "sha256": "c47157a131e38a55ae5dcd9d36751744e2a2de54bc68c264aa69a91103e7e9cd"
+    },
+    {
+      "file": "07-analysis.png",
+      "source_pass": "guide-focused",
+      "sha256": "55dc354e4401f597c71329253af3021f1ba0eaae8d9aca63d6e30373ab69fd76"
+    },
+    {
+      "file": "08-dashboard-light.png",
+      "source_pass": "after",
+      "sha256": "166bd3a39609c1023c06277681a7066b3bc3ba9b5c7446dc669868eac31b2da6"
+    },
+    {
+      "file": "08-dashboard-dark.png",
+      "source_pass": "after",
+      "sha256": "d784b43235b4203b0b6ce754c3726a0cfb953b5add71761cea03f8d0bfd16faa"
+    },
+    {
+      "file": "09-settings-models.png",
+      "source_pass": "after",
+      "sha256": "3674ddde267c65b80c6b63ef8b4b2269ea477ddd905c201fb593802ac116a02a"
+    },
+    {
+      "file": "10-agent.png",
+      "source_pass": "after",
+      "sha256": "107a99105de84c27934e6bf68392edc40678e9723cc8d556c4cd5cb1924199e8"
+    },
+    {
+      "file": "11-metric-ratio.png",
+      "source_pass": "guide-focused",
+      "sha256": "6a51f5d8a4194148a9b52a461bfa3ba56e0c30afe82cd150fbdf8ab9da008c89"
+    },
+    {
+      "file": "12-metric-distinct.png",
+      "source_pass": "guide-focused",
+      "sha256": "3e82820b4f0f0f98d0519afb60c313d5a53fbe5ea31ae88a9ddd6e224c27e69c"
+    },
+    {
+      "file": "13-report-ownership-light.png",
+      "source_pass": "guide-focused",
+      "sha256": "04fb8bbfbe5d17d2bb9bb67c047bceb5ebc7aba707e38f74bed2fecf048f3dc2"
+    },
+    {
+      "file": "13-report-ownership-dark.png",
+      "source_pass": "guide-focused",
+      "sha256": "c910cbf25132154939d7db2970371e0726c036f8388f3fb781032fa96c7335db"
+    },
+    {
+      "file": "13-report-ownership-mobile.png",
+      "source_pass": "guide-focused",
+      "sha256": "93b2432d197169e1593a1a038315944063a7cb86e9f74a042d1df03ad21cc68b"
+    },
+    {
+      "file": "before-navigation.png",
+      "source_pass": "before",
+      "sha256": "3ab20c90b3090000a7e199fccbfafb1c1635ed158b0e80b69da8e4b5c0f1aca6"
+    },
+    {
+      "file": "before-distinct-label.png",
+      "source_pass": "before",
+      "sha256": "51c08c2b30813dd6179e181e136314eadcbb65ee2a1b64fb937f8fe4ed924145"
+    }
+  ],
+  "focused_capture_built_assets": [
+    {
+      "file": "assets/ar-B3hOocLB.js",
+      "sha256": "11217a8fa726c33d2228cbea4ee840798ff4f5f1ab1bff790b2d7568561f1743"
+    },
+    {
+      "file": "assets/de-CbyW2enV.js",
+      "sha256": "fc81a0a75baf05e526b050146ab422c5a8c931bf954b483ef037a841b64620af"
+    },
+    {
+      "file": "assets/es-BbpWvYTG.js",
+      "sha256": "9dc0b15675788fffb5f9786eb59778cf9ea3ee3511d3dd39a020a75af155ebff"
+    },
+    {
+      "file": "assets/fr-Bkp97uMr.js",
+      "sha256": "097f0bf0b5e17cc97d1c405835fe35202d3b3c2988d2404422a9bbf89ad09b3a"
+    },
+    {
+      "file": "assets/hi-DpQ_TiDB.js",
+      "sha256": "46849b74f3ad9b9685bdf411989ac4a5bebdf80aca0f56c0406111b0e537aec8"
+    },
+    {
+      "file": "assets/index-8Lr_K3KT.js",
+      "sha256": "a8eb091dbb4cc1bfad03c8f9b12d66383407ff0f9209f3d1fef2a82596eec70a"
+    },
+    {
+      "file": "assets/it-Krj1kBkV.js",
+      "sha256": "825143ea022398f5b7e399ed8c284c87ee8d4aea32e90388d1ff8c27386a7b30"
+    },
+    {
+      "file": "assets/ja-lBN7uMIP.js",
+      "sha256": "b48d85b851171f5a51fcfec5302591cb6f10562eaf150c8bd86bcea59d850364"
+    },
+    {
+      "file": "assets/ko-BqrQvMpF.js",
+      "sha256": "8d51af52bfcd757e526ee04c60dcf539abeabf69d0753d21e9bf2df299253512"
+    },
+    {
+      "file": "assets/pt-D91nZLGn.js",
+      "sha256": "05f57769c3a3390163c30834594eb3d9e955864d480d6cde8d07ac0a9d0e5125"
+    },
+    {
+      "file": "assets/ru-BJw3QiXI.js",
+      "sha256": "8e4d89ae19d0562232e5e1370e15eeccbe12e1b5c1385bef960fbfeebedb8336"
+    },
+    {
+      "file": "assets/zh-CN-YUXp9PX4.js",
+      "sha256": "a3e136640066d5c6dbdd82df41c3ba495147173069932d6ed2a5be280ec17536"
+    }
+  ]
+}

@@ -8,3 +8,19 @@
 .metric-provenance > summary { cursor: pointer; list-style: none; padding: 4px 7px; }
 .metric-provenance > .panel { position: absolute; right: 0; top: 100%; z-index: 30; width: min(320px, 65vw); max-height: 240px; overflow: auto; overflow-wrap: anywhere; padding: 12px; }
 .metric-provenance p { margin: 6px 0; font-size: 12px; }
+
+.metric-editor { display:grid; gap:10px; }
+.metric-editor>.field { margin:0; }
+.metric-operand { display:grid; gap:6px; padding:10px; border:1px solid var(--divider); border-radius:6px; min-width:0; }
+.metric-operand>.field { margin:0; }
+.metric-formula { display:flex; align-items:flex-start; gap:8px; padding:9px 10px; background:var(--surface-muted); border-radius:6px; color:var(--text); min-width:0; }
+.metric-formula svg { flex-shrink:0; margin-top:2px; }
+.metric-formula code { white-space:normal; overflow-wrap:anywhere; font-size:12px; }
+.metric-optional { border-block:1px solid var(--divider); padding-block:4px; }
+.metric-optional>summary { display:flex; align-items:center; gap:7px; padding:10px 0; cursor:pointer; font-weight:600; }
+.metric-optional>summary::after { content:'⌄'; margin-left:auto; }
+.metric-optional[open]>summary::after { transform:rotate(180deg); }
+.metric-optional>.field { margin-block:12px; }
+.metric-editor .button-row { flex-wrap:wrap; }
+.metric-editor .text-button { min-height:32px; padding-inline:8px; }
+.metric-input-issue { color:var(--warning,var(--text)); margin:0; }

@@ -3303,5 +3303,22 @@
   "Transfer ownership": "Transfer ownership",
   "Metric provenance": "Metric provenance",
   "Definition saved": "Definition saved",
-  "Fixed source version": "Fixed source version"
+  "Fixed source version": "Fixed source version",
+  "Go to analysis settings": "Go to analysis settings",
+  "Create a renewable copy. Failed builds keep the last successful result.": "Create a renewable copy. Failed builds keep the last successful result.",
+  "60 seconds to 30 days. Inputs are checked for new versions.": "60 seconds to 30 days. Inputs are checked for new versions.",
+  "Creating…": "Creating…",
+  "Select a measure column.": "Select a measure column.",
+  "This aggregation requires a numeric column.": "This aggregation requires a numeric column.",
+  "Select a valid denominator column.": "Select a valid denominator column.",
+  "Calculation preview": "Calculation preview",
+  "Details, grain and base filters": "Details, grain and base filters",
+  "Remove": "Remove",
+  "Schedule name or owner": "Schedule name or owner",
+  "No schedules match this search.": "No schedules match this search.",
+  "Recipients": "Recipients",
+  "Name or account ID": "Name or account ID",
+  "Paused by default. Historical deliveries are kept and never resent.": "Paused by default. Historical deliveries are kept and never resent.",
+  "Numerator column": "Numerator column",
+  "Numerator aggregation": "Numerator aggregation"
 }

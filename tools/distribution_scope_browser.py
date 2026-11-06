@@ -1,4 +1,5 @@
 import os
+import shutil
 """Exercise observation windows against a disposable loopback API and real UI."""
 
 import argparse
@@ -24,7 +25,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=os.environ.get("PRISM_CHROMIUM_PATH","/usr/bin/chromium"),
+            executable_path=os.environ.get("PRISM_CHROMIUM_PATH") or shutil.which("chromium") or pw.chromium.executable_path,
             args=["--no-sandbox"],
             ignore_default_args=["--hide-scrollbars"],
         )

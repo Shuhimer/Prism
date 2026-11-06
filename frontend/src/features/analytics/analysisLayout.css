@@ -56,3 +56,7 @@
 .analysis-input-rule{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.6;margin:8px 0;color:var(--text)}
 .analysis-input-rule>svg{flex-shrink:0;margin-top:2px;color:var(--text-muted)}
 .analysis-method-guidance>.method-help{margin:6px 0 12px}.analysis-method-guidance>.method-help>.small-note{margin:8px 0}
+
+.analysis-start-settings { margin-top:14px; }
+.analysis-layout>.config-panel { scroll-margin-top:84px; }
+.analysis-layout>.config-panel:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }

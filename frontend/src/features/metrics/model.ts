@@ -9,3 +9,11 @@ export function useMetricVersion(config:ChartConfig,metric:MetricVersion):ChartC
 export function detachMetric(config:ChartConfig,definition?:MetricVersion|null):ChartConfig{const {metric,...plain}=config;if(definition&&metric?.id===definition.id&&metric.version===definition.version){plain.cross_filters=[...new Map([...definition.filters,...(config.cross_filters||[])].map(filter=>[JSON.stringify(filter),filter])).values()];}return plain;}
 
 export function editableMetricDefinition(metric:MetricVersion):MetricDefinition{const {data_policy,name,description,unit,dataset_id,measure,aggregation,filters,filter_column,filter_op,filter_value,grain_columns,relationship_ids,calculation,denominator,denominator_aggregation}=metric;return {data_policy,name,description,unit,dataset_id,measure,aggregation,filters,filter_column,filter_op,filter_value,grain_columns,relationship_ids,calculation,denominator,denominator_aggregation};}
+
+/** Display the stored calculation, including distinct counts and ratio order. */
+export function metricExpression(value:Pick<MetricDefinition,'calculation'|'measure'|'aggregation'|'denominator'|'denominator_aggregation'>):string {
+ const term=(kind:string,column:string)=>`${kind.toUpperCase()}(${column||'…'})`;
+ if(value.calculation==='distinct_count')return `COUNT DISTINCT(${value.measure||'…'})`;
+ const numerator=term(value.aggregation,value.measure);
+ return value.calculation==='ratio'?`${numerator} ÷ ${term(value.denominator_aggregation||'sum',value.denominator||'')}`:numerator;
+}

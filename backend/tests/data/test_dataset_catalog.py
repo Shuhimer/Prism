@@ -100,3 +100,16 @@ def test_listing_authorization_precedes_parent_name_resolution(monkeypatch):
     assert result[0]['lineage'] == {'operation': 'pivot', 'parents': [], 'status': 'partial'}
     assert 'Confidential' not in json.dumps(result)
     assert 'denied' not in json.dumps(result)
+
+
+def test_renewable_preparation_keeps_derived_origin_and_authorized_parents():
+    managed={'source_kind':'preparation','preparation_source':'source','last_input_versions':{'source':'physical-a','hidden':'physical-b'}}
+    values=[{'id':'source','name':'SQL sales','managed_source':{'source_kind':'postgres'}},
+            {'id':'renewable','name':'Prepared sales','managed_source':managed}]
+    result=enrich(values)
+    assert result[0]['classification']=='source'
+    assert result[1]['classification']=='derived'
+    assert result[1]['lineage']=={'operation':'preparation','parents':[{'id':'source','name':'SQL sales'}],'status':'partial'}
+    # Public lineage must never reveal an inaccessible parent or physical pin.
+    assert 'physical-' not in json.dumps(result[1]['lineage'])
+    assert 'hidden' not in json.dumps(result[1]['lineage'])

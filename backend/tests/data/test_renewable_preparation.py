@@ -15,6 +15,10 @@ def make(source):
 
 def test_source_to_renewable_preparation_publishes_once_and_keeps_snapshot(source):
     parent,snapshot,child=make(source)
+    entry=next(item for item in storage.list_datasets() if item['id']==child['id'])
+    assert entry['classification']=='derived'
+    assert entry['lineage']['operation']=='preparation'
+    assert [p['id'] for p in entry['lineage']['parents']]==[parent['id']]
     old=child['current_version_id']
     assert refresh(child['id'])['status']=='succeeded'
     assert storage.resolve_identifier(child['id'])==old

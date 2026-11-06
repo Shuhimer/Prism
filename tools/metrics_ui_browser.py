@@ -1,5 +1,5 @@
 """Exercise metric definition/version UI against a disposable app with API fixtures."""
-import argparse,json
+import argparse,json,time
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
@@ -9,7 +9,9 @@ parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);pars
 labels=json.loads(Path('frontend/src/locales/ko.json').read_text());L=lambda key:labels.get(key,key)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);p=b.new_page(viewport={'width':1440,'height':1100},locale='ko-KR');errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
- datasets=p.request.get(args.url.rstrip('/')+'/api/datasets').json();assert datasets;dataset=p.request.get(args.url.rstrip('/')+'/api/datasets/'+datasets[0]['id']).json();versions={};requests=[];charts=[]
+ fixture_name='Metric source '+str(time.time_ns())+'.csv'
+ response=p.request.post(args.url.rstrip('/')+'/api/datasets',multipart={'file':{'name':fixture_name,'mimeType':'text/csv','buffer':('region,revenue,cost\n'+''.join(f'{"서울" if i%2 else "부산"},{i+100},{i+50}\n' for i in range(60))).encode()}});assert response.ok,response.text()
+ dataset=response.json();datasets=p.request.get(args.url.rstrip('/')+'/api/datasets').json();versions={};requests=[];charts=[]
  def metrics(route):
   path=urlsplit(route.request.url).path;body=route.request.post_data_json if route.request.method=='POST' else None
   if body:
@@ -27,7 +29,7 @@ with sync_playwright() as pw:
  p.route('**/api/datasets/*/chart',chart)
  p.goto(args.url.rstrip('/')+'/?view=work&board=design-audit');expect(p.locator('.hierarchical-navigation')).to_be_visible();navigation_item(p,'차트 빌더').click()
  panel=p.locator('.metric-picker');panel.locator('summary').first.click();panel.get_by_role('button',name=L('Save current measure as a metric'),exact=True).click()
- panel.get_by_label(L('Metric name'),exact=True).fill('보고용 매출');panel.get_by_label(L('Unit'),exact=True).fill('KRW');select_value(panel.get_by_label(L('Metric measure'),exact=True),'revenue')
+ panel.get_by_label(L('Metric name'),exact=True).fill('보고용 매출');panel.locator('.metric-optional>summary').click();panel.get_by_label(L('Unit'),exact=True).fill('KRW');select_value(panel.get_by_label(L('Metric measure'),exact=True),'revenue')
  expect(panel.get_by_role('button',name=L('Save metric'),exact=True)).to_be_disabled();panel.get_by_role('checkbox',name=L('Fixed data version: scheduled refreshes will not change this metric until you create a new metric version.'),exact=True).check();panel.get_by_role('button',name=L('Save metric'),exact=True).click();expect(panel.get_by_role('status')).to_contain_text(L('Metric saved. Choose Use this version to apply it to this chart.'))
  assert not charts[-1].get('metric');assert requests[0]['physical_version_id']==dataset['id'];assert requests[0]['data_policy']=='snapshot'
  panel.get_by_role('button',name=L('Use this version'),exact=True).click();p.wait_for_function("()=>document.querySelector('.metric-picker>summary').textContent.includes('v1')");p.wait_for_timeout(400);assert charts[-1]['metric']=={'id':'metric-qa','version':1}

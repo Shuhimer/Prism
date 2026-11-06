@@ -3303,5 +3303,22 @@
   "Transfer ownership": "소유권 이전",
   "Metric provenance": "지표 산출 기준",
   "Definition saved": "정의 저장 시각",
-  "Fixed source version": "고정 데이터 버전"
+  "Fixed source version": "고정 데이터 버전",
+  "Go to analysis settings": "분석 설정으로 이동",
+  "Create a renewable copy. Failed builds keep the last successful result.": "기존 스냅샷을 보존하고 갱신형 복사본을 만듭니다. 실패 시 직전 성공 결과를 유지합니다.",
+  "60 seconds to 30 days. Inputs are checked for new versions.": "60초~30일. 입력 버전이 바뀌었는지 확인하는 주기입니다.",
+  "Creating…": "만드는 중…",
+  "Select a measure column.": "집계할 컬럼을 선택하세요.",
+  "This aggregation requires a numeric column.": "이 집계에는 수치형 컬럼이 필요합니다.",
+  "Select a valid denominator column.": "집계에 맞는 분모 컬럼을 선택하세요.",
+  "Calculation preview": "계산식 미리보기",
+  "Details, grain and base filters": "추가 설정 · 설명·단위·행 고유키·필터",
+  "Remove": "Remove",
+  "Schedule name or owner": "스케줄 이름 또는 소유자",
+  "No schedules match this search.": "조건에 맞는 스케줄이 없습니다.",
+  "Recipients": "수신자",
+  "Name or account ID": "이름 또는 계정 ID",
+  "Paused by default. Historical deliveries are kept and never resent.": "이전 후 기본적으로 일시정지합니다. 발송 이력은 보존하고 재발송하지 않습니다.",
+  "Numerator column": "분자 컬럼",
+  "Numerator aggregation": "분자 집계"
 }

@@ -36,9 +36,21 @@ def metadata(definition, visible, *, managed=False):
     return {'classification': 'derived', 'lineage': {'operation': operation, 'parents': parents, 'status': 'complete' if complete else 'partial'}}
 
 
+def entry_metadata(item, visible):
+    managed=item.get('managed_source') or {}
+    if managed.get('source_kind')=='preparation':
+        # Renewable preparation has a logical identity but is still derived.
+        # Reuse published input pins; never profile or open dataset contents.
+        inputs=managed.get('last_input_versions') or {}
+        pins=[{'dataset_id':key,'version_id':value} for key,value in list(inputs.items())[:MAX_PARENTS+1]]
+        definition={'kind':'file','preparation':{'source_id':managed.get('preparation_source')},'pinned_dependencies':pins}
+        return metadata(definition,visible)
+    return metadata(item.get('_catalog_definition'),visible,managed=bool(managed))
+
+
 def enrich(values):
     """Strip private definitions and attach safe metadata in one catalog pass."""
     visible = {value['id']: value for value in values}
     return [{**{key: value for key, value in item.items() if key != '_catalog_definition'},
-             **metadata(item.get('_catalog_definition'), visible, managed=bool(item.get('managed_source')))}
+             **entry_metadata(item,visible)}
             for item in values]

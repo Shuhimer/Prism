@@ -1,4 +1,5 @@
 import os
+import shutil
 """Real UI checks for distribution filters, short analysis guidance and builder jumps.
 
 Use a disposable loopback API only. Uploads a synthetic 600-row fixture.
@@ -27,7 +28,7 @@ def main():
     args.output.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=os.environ.get("PRISM_CHROMIUM_PATH","/usr/bin/chromium"),
+            executable_path=os.environ.get("PRISM_CHROMIUM_PATH") or shutil.which("chromium") or pw.chromium.executable_path,
             args=["--no-sandbox"],
             ignore_default_args=["--hide-scrollbars"],
         )

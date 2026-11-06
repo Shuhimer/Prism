@@ -7,3 +7,10 @@ test('next version carries definition only and requests current data explicitly 
 test('saving a current metric never infers row uniqueness from chart grouping',()=>{const draft=metricDraft('sales',config);assert.deepEqual(draft.grain_columns,[]);assert.equal(draft.dataset_id,'sales');assert.deepEqual(draft.filters,config.cross_filters);const detached=detachMetric(useMetricVersion(config,metric));assert.equal('metric' in detached,false);assert.equal(detached.y,'net');assert.deepEqual(detached.cross_filters,config.cross_filters);});
 
 test('detaching preserves known metric population filters alongside interactive conditions',()=>{const configWithMetric=useMetricVersion(config,metric);const detached=detachMetric(configWithMetric,metric);assert.deepEqual(detached.cross_filters,[...metric.filters,...config.cross_filters]);assert.equal('metric' in detached,false);});
+
+test('calculation labels distinguish distinct counts and ratios from ordinary sums',async()=>{
+ const {metricExpression}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+ assert.equal(metricExpression({...metric,calculation:'distinct_count',measure:'region'}),'COUNT DISTINCT(region)');
+ assert.equal(metricExpression({...metric,calculation:'ratio',measure:'revenue',denominator:'cost',denominator_aggregation:'count'}),'SUM(revenue) ÷ COUNT(cost)');
+ assert.equal(metricExpression(metric),'SUM(net)');
+});

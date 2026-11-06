@@ -155,3 +155,5 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 [홈·워크스페이스 검증](workspace-home.md)은 다중 공간 선택, 로컬 카탈로그 격리, 서명된 소속 검증, 대시보드 전용 조회와 두 탭의 독립성을 다룬다.
 
 - [d854190 이후 20개 개선 구현·검증 범위](service-improvements-d854190.md)
+
+- [6c7a47d 이후 UI/UX 검토·개선 및 최신 화면](ui-ux-review-6c7a47d.md)
