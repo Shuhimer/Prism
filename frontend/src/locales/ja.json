@@ -3042,5 +3042,10 @@
   "Auto select": "自動選択",
   "Start connection": "Start connection",
   "Connection target": "Connection target",
-  "검색": "Search"
+  "검색": "Search",
+  "Search predictors": "Search predictors",
+  "Slider": "Slider",
+  "No matching predictors.": "No matching predictors.",
+  "Inputs changed. Compare predictions to update the chart.": "Inputs changed. Compare predictions to update the chart.",
+  "Adjust predictors and compare predictions to see the result here.": "Adjust predictors and compare predictions to see the result here."
 }

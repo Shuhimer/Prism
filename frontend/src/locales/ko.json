@@ -3042,5 +3042,10 @@
   "Auto select": "자동 선택",
   "Start connection": "연결 시작",
   "Connection target": "연결 대상",
-  "검색": "검색"
+  "검색": "검색",
+  "Search predictors": "독립변수 검색",
+  "Slider": "슬라이더",
+  "No matching predictors.": "조건에 맞는 독립변수가 없습니다.",
+  "Inputs changed. Compare predictions to update the chart.": "입력값이 변경되었습니다. 예측 비교를 실행하면 차트가 갱신됩니다.",
+  "Adjust predictors and compare predictions to see the result here.": "독립변수를 조정하고 예측 비교를 실행하면 여기에 결과가 표시됩니다."
 }
