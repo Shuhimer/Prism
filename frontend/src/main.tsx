@@ -1,3 +1,4 @@
+import {useWorkspaceScrollReset} from './features/navigation/useWorkspaceScrollReset';
 import { RelationshipModel } from './features/relationships/RelationshipModel';
 import { Home } from './features/home/Home';
 import { ReportHome } from './features/home/ReportHome';
@@ -133,7 +134,8 @@ function App() {
   const agentSessionKey = agentWidgetId ? `chart:${board.id}:${agentWidgetId}` : 'workspace-main';
   const goAnalysis=(id:string)=>{setRequestedRun(undefined);setAnalysisCategory(id);go('statistics');};
   const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>{setAgentOpen(false);setSelectedId(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});go('statistics');};
-  const go = (next: Page) => { pageTouched.current=true; setPage(next); setPresenting(false); setMobileMenu(false); setShowExport(false); };
+  const resetWorkspaceScroll=useWorkspaceScrollReset();
+  const go = (next: Page) => { resetWorkspaceScroll(); pageTouched.current=true; setPage(next); setPresenting(false); setMobileMenu(false); setShowExport(false); };
   const saveProfile=(value:Profile)=>{setProfile(value);applyProfile(value);setAutoAgent(value.preferences.auto_recommend);};
   useEffect(()=>{
     const controller=new AbortController();setProfileError('');

@@ -1,0 +1,8 @@
+.table-condition-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:7px 12px; border-top:1px solid var(--divider); min-width:0; }
+.table-condition-chip { display:inline-flex; align-items:center; gap:7px; min-height:30px; max-width:min(320px,100%); padding:5px 8px; border:1px solid var(--border); border-radius:5px; background:var(--accent-subtle); color:var(--text); font-size:12px; min-width:0; }
+.table-condition-chip>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.table-condition-chip>svg { flex:0 0 auto; }
+.table-condition-chip:hover { border-color:var(--accent); }
+.table-condition-chip:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.table-sort-chip { background:var(--surface-muted); }
+.table-condition-reset { margin-inline-start:auto; flex:0 0 auto; }

@@ -1,3 +1,4 @@
+import {TableConditionBar} from './TableConditionBar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../../useDialogFocus';
@@ -17,7 +18,8 @@ export function TableControls({ compact=false, columns, value, onChange, transla
   compact?: boolean; filterRequest?: { column: string; nonce: number } | null;
   columns: string[]; value: TableView; onChange: (view: TableView) => void; translateHeaders: boolean; remote: boolean; errorMessage?: string;
 }) {
-  const resetButton = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null),trigger=useRef<HTMLButtonElement>(null);
+  function change(next:TableView){onChange(next);requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));}
   const [open, setOpen] = useState(false);
   const [column, setColumn] = useState(''), [operator, setOperator] = useState<TableFilter['operator']>('contains'), [text, setText] = useState('');
   useEffect(() => { if (filterRequest) { setColumn(filterRequest.column); setOperator('contains'); setText(''); setOpen(true); } }, [filterRequest]);
@@ -25,7 +27,8 @@ export function TableControls({ compact=false, columns, value, onChange, transla
   const options = columns.map(name => ({ value: name, label: translateHeaders ? t(name) : name }));
   const active = value.table_filters.length > 0 || !!value.sort;
   return <div className="table-controls" data-export-ignore="true">
-    {(!compact || active) && <button type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{value.sort && <> · {translateHeaders ? t(value.sort.column) : value.sort.column} {value.sort.direction === 'asc' ? '↑' : '↓'}</>}</span>}</button>}
+    {(!compact || active) && <button ref={trigger} type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{value.sort && <> · {translateHeaders ? t(value.sort.column) : value.sort.column} {value.sort.direction === 'asc' ? '↑' : '↓'}</>}</span>}</button>}
+    {!compact&&active&&<TableConditionBar value={value} labels={labels} columnLabel={column=>translateHeaders?t(column):column} remove={index=>change({...value,table_filters:value.table_filters.filter((_,i)=>i!==index)})} clearSort={()=>change({...value,sort:null})} reset={()=>change(emptyTableView)} expand={()=>setOpen(true)}/>}
     {open && <TableViewDialog focusValue={!!column} close={() => setOpen(false)}>
     <div className="table-controls-body">{errorMessage && <p className="context-status error" role="alert">{errorMessage}</p>}<p className="small-note">{remote ? t("Applies to all matching dataset rows on the server.") : t("Applies to the complete result shown by this table.")}</p>
       <form className="table-filter-form" onSubmit={event => { event.preventDefault(); if (!columns.includes(column)) return; onChange({ ...value, table_filters: [...value.table_filters, { column, operator, value: text }] }); setText(''); }}>

@@ -3320,5 +3320,11 @@
   "Name or account ID": "이름 또는 계정 ID",
   "Paused by default. Historical deliveries are kept and never resent.": "이전 후 기본적으로 일시정지합니다. 발송 이력은 보존하고 재발송하지 않습니다.",
   "Numerator column": "분자 컬럼",
-  "Numerator aggregation": "분자 집계"
+  "Numerator aggregation": "분자 집계",
+  "Definition saved time is not the source data freshness time.": "정의 저장 시각은 원천 데이터의 최신 시각과 다릅니다.",
+  "Calculation basis": "계산 기준",
+  "Applied table conditions": "적용 중인 표 조건",
+  "Remove condition: {0}": "조건 제거: {0}",
+  "Show all table conditions": "표 조건 전체 보기",
+  "Clear sort": "정렬 해제"
 }

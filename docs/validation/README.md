@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 데이터가 있는 화면의 후속 UX | [작업 이동·지표 정보·표 조건 요약](ui-ux-loaded-aaf01c5.md) |
 | 최신 10개 관점·10라운드 서비스 검토 | [24개 후보·추진 14건·조건부/보류/철회](service-review-dc83ecc.md) — 기준 dc83ecc, 구현 계획 |
 | 남은 UX 후보 후속 구현 | [유형 필터·결측률·설정 이동·분석 안내 검증](ux-remaining-candidates.md) |
 | UI 감사 후속 개선 | [지연 분포·편집창·모바일 보고 검증](exploration-reporting.md) |

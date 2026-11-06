@@ -3320,5 +3320,11 @@
   "Name or account ID": "Name or account ID",
   "Paused by default. Historical deliveries are kept and never resent.": "Paused by default. Historical deliveries are kept and never resent.",
   "Numerator column": "Numerator column",
-  "Numerator aggregation": "Numerator aggregation"
+  "Numerator aggregation": "Numerator aggregation",
+  "Definition saved time is not the source data freshness time.": "Definition saved time is not the source data freshness time.",
+  "Calculation basis": "Calculation basis",
+  "Applied table conditions": "Applied table conditions",
+  "Remove condition: {0}": "Remove condition: {0}",
+  "Show all table conditions": "Show all table conditions",
+  "Clear sort": "Clear sort"
 }

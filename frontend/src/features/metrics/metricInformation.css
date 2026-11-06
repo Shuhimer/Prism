@@ -1,0 +1,16 @@
+.metric-information-backdrop { z-index:2100; }
+.metric-information-dialog { width:min(560px,calc(100vw - 24px)); max-height:calc(100dvh - 40px); display:flex; flex-direction:column; min-width:0; overflow:hidden; }
+.metric-information-dialog>header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid var(--divider); }
+.metric-information-dialog>header>div { min-width:0; }
+.metric-information-dialog h2 { font-size:18px; margin:0; }
+.metric-information-dialog header p { margin:6px 0 0; overflow-wrap:anywhere; color:var(--text-muted); font-size:12px; }
+.metric-information-body { overflow:auto; overscroll-behavior:contain; padding:18px 20px; min-height:0; }
+.metric-information-body dl { display:grid; grid-template-columns:minmax(110px,.6fr) minmax(0,1.4fr); gap:12px 18px; margin:0; font-size:13px; }
+.metric-information-body dt { color:var(--text-muted); }
+.metric-information-body dd { margin:0; overflow-wrap:anywhere; }
+.metric-information-body code { white-space:normal; overflow-wrap:anywhere; }
+.metric-information-body>p { margin-top:18px; }
+.metric-information-body details { font-size:12px; margin-top:14px; }
+.metric-information-body summary { cursor:pointer; font-weight:600; padding-block:8px; }
+.metric-information-body details p { overflow-wrap:anywhere; }
+@media(max-width:420px){.metric-information-body dl{grid-template-columns:minmax(0,1fr);gap:5px}.metric-information-body dd{margin-bottom:12px}}
