@@ -25,3 +25,5 @@
 .scenario-predictor{position:relative}.scenario-predictor .scenario-slider{width:calc(100% - 34px)}.scenario-reset-one{position:absolute;right:0;top:37px;min-width:24px;height:24px;padding:4px}
 .scenario-preview>details{border-top:1px solid var(--divider);padding:10px 0;margin-top:8px}.scenario-preview>details>summary{font-size:12px;cursor:pointer;color:var(--text-muted)}
 @container(max-width:450px){.scenario-heading{flex-wrap:wrap}.scenario-metrics{gap:5px}.scenario-metrics>div{padding:8px}.scenario-metrics strong{font-size:16px}}
+
+.scenario-predictor{padding-right:25px}.scenario-remove{position:absolute;right:0;top:9px;width:22px;height:22px;min-width:22px;padding:3px}.scenario-reset-one{right:25px}.scenario-search .field{margin:0}

@@ -5,7 +5,7 @@ import { ResponseSurface, type SurfaceData } from './ResponseSurface';
 import { ChartView } from '../charts/ChartView';
 import { chartOption } from '../charts/localizedChartOptions';
 import { useEffect,useRef,useState } from 'react';
-import {RotateCcw} from 'lucide-react';
+import {RotateCcw,X} from 'lucide-react';
 import { api,post,waitJob,number } from '../../api';
 import { t } from '../../i18n';
 import { uuid } from '../../types';
@@ -22,7 +22,7 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const [drafts,setDrafts]=useState<Record<string,string>>({});
   const invalid=Object.entries(drafts).filter(([,value])=>value.trim()===''||!Number.isFinite(Number(value))).map(([name])=>name);
   const invalidKey=invalid.join('\0');
-  const [query,setQuery]=useState(''),[dirty,setDirty]=useState(false);
+  const [active,setActive]=useState<string[]>(()=>model.features.slice(0,1)),[dirty,setDirty]=useState(false);
   const [values,setValues]=useState<Record<string,number>>(()=>Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));
   const [vary,setVary]=useState(model.features[0]);
   const [outcomeVary,setOutcomeVary]=useState(model.features[0]);
@@ -32,6 +32,14 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const changeGrid=(patch:Partial<typeof grid>)=>{setGrid({...grid,...patch});setDirty(true);};
   const selectAxis=(axis:'x'|'y',feature:string)=>{const i=model.features.indexOf(feature),other=axis==='x'?'y':'x',previous=model.features.indexOf(grid[axis]);changeGrid({...(feature===grid[other]?{[other]:grid[axis],[other+'_lower']:model.minimum[previous],[other+'_upper']:model.maximum[previous]}:{}),[axis]:feature,[axis+'_lower']:model.minimum[i],[axis+'_upper']:model.maximum[i]});};
   const [outcome,setOutcome]=useState<Outcome|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  function removePredictor(name:string){
+    const next=active.filter(f=>f!==name),i=model.features.indexOf(name);
+    setActive(next);setValues({...values,[name]:model.baseline[i]});
+    setDrafts(previous=>{const updated={...previous};delete updated[name];return updated;});
+    if(vary===name)setVary(next[0]||'');
+    if(two&&(grid.x===name||grid.y===name))setTwo(false);
+    setDirty(true);
+  }
   const index=model.features.indexOf(vary);
   const body=()=>({values,...(two?{surface:grid}:model.minimum[index]<model.maximum[index]?{vary,lower:model.minimum[index],upper:model.maximum[index],points:21}:{})});
   const payloadKey=JSON.stringify({request:body(),invalid:invalidKey},(key,value)=>['rotation','elevation','display'].includes(key)?undefined:value);
@@ -69,8 +77,8 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   return <section className="panel scenario-panel"><header className="scenario-heading"><div><h2>{t('Prediction simulation')}</h2><p className="small-note">{t('Model prediction, not a causal effect. No retraining.')}</p></div><label className="scenario-auto"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>{t('Auto update')}</label></header>
     <div className="scenario-workspace"><div className="scenario-controls">
     <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0,margin:0}}>
-    {!two&&<SelectField label={t('Sensitivity predictor')} value={vary} options={model.features.map(value=>({value,label:value}))} onChange={v=>{setVary(v);setDirty(true);}}/>}
-    {model.features.length>=2&&<label className="field"><span><input type="checkbox" checked={two} onChange={e=>{setTwo(e.target.checked);setDirty(true);}}/>{t('Vary two predictors together')}</span></label>}
+    {!two&&active.length>0&&<SelectField searchable label={t('Sensitivity predictor')} value={vary} options={active.map(value=>({value,label:value}))} onChange={v=>{setVary(v);setDirty(true);}}/>}
+    {model.features.length>=2&&<label className="field"><span><input type="checkbox" checked={two} onChange={e=>{setTwo(e.target.checked);if(e.target.checked)setActive(previous=>[...new Set([...previous,grid.x,grid.y])]);setDirty(true);}}/>{t('Vary two predictors together')}</span></label>}
     {two&&<div className="prepare-fields">
       {(['x','y'] as const).map(axis=><div key={axis}><SelectField label={axis==='x'?t('Surface X predictor'):t('Surface Y predictor')} value={grid[axis]} options={model.features.map(value=>({value,label:value}))} onChange={feature=>selectAxis(axis,feature)}/>
         {(['lower','upper'] as const).map(bound=>{const key=`${axis}_${bound}` as 'x_lower'|'x_upper'|'y_lower'|'y_upper';return <label className="field" key={key}><span>{axis.toUpperCase()} · {bound==='lower'?t('Lower bound'):t('Upper bound')}</span><input aria-label={`${axis.toUpperCase()} ${bound}`} type="number" step="any" value={grid[key]} onChange={e=>{if(e.target.value!==''&&Number.isFinite(+e.target.value))changeGrid({[key]:+e.target.value});}}/></label>;})}</div>)}
@@ -78,15 +86,16 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
       {!!model.classes?.length&&<SelectField label={t('Probability class')} value={grid.class_label||''} options={model.classes.map(value=>({value,label:value}))} onChange={class_label=>changeGrid({class_label})}/>}
       <p>{t('At most 441 predictions. Other predictors use the values entered above.')}</p>
     </div>}
-    <label className="field scenario-search"><span>{t('Search predictors')}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    <div className="scenario-predictors">{model.features.map((name,i)=>({name,i})).filter(({name})=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(({name,i})=><div className="scenario-predictor" key={name}>
+    <div className="scenario-search"><SelectField key={active.join('\0')} searchable label={t('Add simulation variable')} value="" empty={t('Choose a predictor')} options={model.features.filter(name=>!active.includes(name)).map(name=>({value:name,label:name}))} disabled={active.length===model.features.length} onChange={name=>{if(model.features.includes(name)&&!active.includes(name)){setActive([...active,name]);if(!vary)setVary(name);}}}/><p className="small-note">{t('Variables not added stay at baseline. Removing a variable resets its value.')}</p></div>
+    <div className="scenario-predictors">{model.features.map((name,i)=>({name,i})).filter(({name})=>active.includes(name)).map(({name,i})=><div className="scenario-predictor" key={name}>
+      <button type="button" className="icon-button scenario-remove" aria-label={`${t('Remove simulation variable')} ${name}`} onClick={()=>removePredictor(name)}><X size={13}/></button>
       <label htmlFor={`${runId}-scenario-${i}`} title={name}>{name}{values[name]!==model.baseline[i]&&<span className="scenario-changed"> · {t('Modified')}</span>}</label>
       <input id={`${runId}-scenario-${i}`} aria-label={name} type="number" step="any" value={drafts[name]??String(values[name])} aria-invalid={invalid.includes(name)} onChange={e=>{const text=e.target.value;setDrafts({...drafts,[name]:text});setDirty(true);if(text!==''&&Number.isFinite(+text))setValues({...values,[name]:+text});}}/>
       <input className="scenario-slider" aria-label={`${name} ${t('Slider')}`} type="range" min={model.minimum[i]} max={model.maximum[i]} step="any" disabled={model.minimum[i]===model.maximum[i]} value={Math.max(model.minimum[i],Math.min(model.maximum[i],values[name]))} onChange={e=>{setValues({...values,[name]:+e.target.value});setDrafts({...drafts,[name]:e.target.value});setDirty(true);}}/>
       <button type="button" className="icon-button scenario-reset-one" disabled={values[name]===model.baseline[i]&&!invalid.includes(name)} aria-label={`${t('Reset to baseline')} ${name}`} onClick={()=>{setValues({...values,[name]:model.baseline[i]});setDrafts({...drafts,[name]:String(model.baseline[i])});setDirty(true);}}><RotateCcw size={13}/></button>
       <small>{t('Training range')}: {number(model.minimum[i])} – {number(model.maximum[i])}{(values[name]<model.minimum[i]||values[name]>model.maximum[i])&&` · ${t('Outside training range')}`}</small>
     </div>)}</div>
-    {!model.features.some(name=>name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))&&<p role="status">{t('No matching predictors.')}</p>}
+    {!active.length&&<p role="status">{t('Add a predictor to explore a scenario.')}</p>}
     </fieldset>
     <div className="button-row"><button className="button primary" disabled={busy||previewBusy||invalid.length>0} onClick={()=>execute()}>{t('Compare predictions')}</button><button className="button" disabled={busy||previewBusy||invalid.length>0||!canSave||!outcome||dirty} onClick={()=>execute(true)}>{t('Save scenario to dashboard')}</button><button className="button" disabled={busy} onClick={()=>{setValues(Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));setDrafts({});setDirty(true);}}>{t('Reset to baseline')}</button></div>
     {error&&<p role="alert">{error}</p>}</div><div className="scenario-preview" aria-busy={previewBusy}>

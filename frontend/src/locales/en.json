@@ -3068,5 +3068,10 @@
   "Sensitivity values": "Sensitivity values",
   "Prediction update failed. Retry comparison.": "Prediction update failed. Retry comparison.",
   "Enter a valid number for each predictor.": "Enter a valid number for each predictor.",
-  "Current scenario": "Current scenario"
+  "Current scenario": "Current scenario",
+  "Add simulation variable": "Add simulation variable",
+  "Choose a predictor": "Choose a predictor",
+  "Remove simulation variable": "Remove simulation variable",
+  "Variables not added stay at baseline. Removing a variable resets its value.": "Variables not added stay at baseline. Removing a variable resets its value.",
+  "Add a predictor to explore a scenario.": "Add a predictor to explore a scenario."
 }

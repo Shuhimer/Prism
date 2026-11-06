@@ -5,6 +5,7 @@ import httpx
 import numpy as np
 import pandas as pd
 from playwright.sync_api import sync_playwright, expect
+from browser_inputs import select_value
 ROOT=Path(__file__).resolve().parents[1]
 
 
@@ -63,6 +64,7 @@ def main():
                         panel=page.locator('section').filter(has=page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).last
                         expect(panel).to_be_visible()
                         expect(panel.locator('.scenario-metrics')).to_be_visible(timeout=20000)
+                        select_value(panel.get_by_role('combobox',name=L('Add simulation variable'),exact=True),'b')
                         expect(panel.get_by_role('checkbox',name=L('Auto update'),exact=True)).to_be_checked()
                         panel.get_by_label('a '+L('Slider'),exact=True).fill('0.25')
                         expect(panel.get_by_label('a',exact=True)).to_have_value('0.25')
@@ -72,9 +74,6 @@ def main():
                         expect(panel.get_by_role('button',name=L('Compare predictions'),exact=True)).to_be_disabled()
                         expect(panel.get_by_text(L('Enter a valid number for each predictor.'),exact=True)).to_be_visible()
                         expect(panel.locator('input[type=range]')).to_have_count(2)
-                        panel.get_by_label(L('Search predictors'),exact=True).fill('a')
-                        expect(panel.locator('.scenario-predictor')).to_have_count(1)
-                        panel.get_by_label(L('Search predictors'),exact=True).fill('')
                         panel.get_by_label('a',exact=True).fill('1');panel.get_by_label('b',exact=True).fill('-2')
                         panel.get_by_role('button',name=L('Compare predictions'),exact=True).click()
                         expect(panel.locator('summary').filter(has_text=L('Outside joint-input summary'))).to_be_visible()
@@ -101,12 +100,21 @@ def main():
                         history_select=page.locator('select[aria-label='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']')
                         if not history_select.is_visible():page.locator('summary[title='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']').click()
                         history_select.select_option(wide_job['id'])
+                        expect(panel.locator('input[type=range]')).to_have_count(1)
+                        expect(panel.get_by_text(L('Prediction is up to date.'),exact=True)).to_be_visible(timeout=20000)
+                        panel.screenshot(path=str(args.output/'07-variable-add.png'))
+                        add=panel.get_by_role('combobox',name=L('Add simulation variable'),exact=True)
+                        add.fill('target');expect(page.locator('[id='+json.dumps(add.get_attribute('aria-controls'))+'] [role=option]')).to_have_count(0);add.press('Escape')
+                        for name in ['b']+[f'predictor_{i:02}' for i in range(18)]:
+                            select_value(panel.get_by_role('combobox',name=L('Add simulation variable'),exact=True),name)
                         expect(panel.locator('input[type=range]')).to_have_count(20)
                         expect(panel.locator('.scenario-metrics')).to_be_visible(timeout=20000)
                         assert panel.locator('.scenario-controls').evaluate('(e)=>e.scrollHeight>e.clientHeight')
-                        panel.get_by_label(L('Search predictors'),exact=True).fill('predictor_17')
-                        expect(panel.locator('.scenario-predictor')).to_have_count(1)
-                        panel.get_by_label(L('Search predictors'),exact=True).fill('')
+                        panel.get_by_label('predictor_17',exact=True).fill('1.23')
+                        panel.get_by_role('button',name=L('Remove simulation variable')+' predictor_17',exact=True).click()
+                        expect(panel.locator('input[type=range]')).to_have_count(19)
+                        select_value(panel.get_by_role('combobox',name=L('Add simulation variable'),exact=True),'predictor_17')
+                        assert panel.get_by_label('predictor_17',exact=True).input_value()!='1.23'
                         held=[]
                         def delay_first(route):
                             if not held:
