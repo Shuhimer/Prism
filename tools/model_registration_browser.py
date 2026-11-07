@@ -1,5 +1,6 @@
 """Complete HTTP discovery -> encrypted registration -> reload against a local provider."""
-import argparse,os,shutil
+import argparse,json,os,shutil
+from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--provider',required=True);args=parser.parse_args()
 with sync_playwright() as pw:
@@ -17,7 +18,7 @@ with sync_playwright() as pw:
     content.get_by_label('OpenAI 호환 API 기본 주소',exact=False).fill(args.provider+'/v1')
     content.get_by_label('API 키 (필요한 경우)',exact=False).fill('synthetic-registration-token')
     content.get_by_role('button',name='모델 목록 조회',exact=True).click()
-    content.get_by_label('Discovered models',exact=True).select_option('synthetic-text-model')
+    content.get_by_label(json.loads(Path('frontend/src/locales/ko.json').read_text())['Discovered models'],exact=True).select_option('synthetic-text-model')
     content.get_by_label('추론 강도 (Reasoning effort)',exact=True).select_option('high')
     content.get_by_label('추론 강도 (Reasoning effort)',exact=True).scroll_into_view_if_needed()
     page.screenshot(path='/tmp/model-reasoning-effort.png')

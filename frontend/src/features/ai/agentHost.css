@@ -34,3 +34,5 @@
  .app-shell[data-navigation=left]:has(.agent-host-slot[data-mode=dock])>.sidebar{height:50dvh}
 }
 @media(max-width:700px){.app-shell:has(.agent-host-slot[data-mode=dock])>.sidebar{height:calc(50dvh - 100px);bottom:auto}}
+/* The small-screen dock occupies the lower half; notices stay above its composer. */
+@media(max-width:1100px){.app-shell:has(.agent-host-slot[data-mode=dock]) .toast{left:50%;bottom:calc(50dvh + 12px);max-height:calc(50dvh - 80px);overflow:auto}}

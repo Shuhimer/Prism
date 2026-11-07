@@ -1,11 +1,11 @@
 """Start disposable local API and deterministic text provider for browser CI. Sends no mail."""
-import argparse,json,os,subprocess,sys,tempfile,threading,time
+import argparse,json,os,socket,subprocess,sys,tempfile,threading,time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import httpx
 from cryptography.fernet import Fernet
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");parser.add_argument("--workbench-only",action="store_true");parser.add_argument("--home-only",action="store_true");options=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument("--agent-only",action="store_true");parser.add_argument("--dataset-delete-only",action="store_true");parser.add_argument("--panels-only",action="store_true");parser.add_argument("--ux-only",action="store_true");parser.add_argument("--context-only",action="store_true");parser.add_argument("--preparation-ux-only",action="store_true");parser.add_argument("--models-only",action="store_true");parser.add_argument("--dashboard-ux-only",action="store_true");parser.add_argument("--workbench-only",action="store_true");parser.add_argument("--home-only",action="store_true");parser.add_argument("--agent-ui-only",action="store_true");options=parser.parse_args()
 calls=0
 class Provider(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -61,10 +61,12 @@ class Provider(BaseHTTPRequestHandler):
 with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
     provider=ThreadingHTTPServer(('127.0.0.1',0),Provider)
     thread=threading.Thread(target=provider.serve_forever,daemon=True);thread.start()
-    url='http://127.0.0.1:18088';provider_url=f'http://127.0.0.1:{provider.server_port}'
+    listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen()
+    url=f'http://127.0.0.1:{listener.getsockname()[1]}';provider_url=f'http://127.0.0.1:{provider.server_port}'
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'PRISM_AI_ALLOWED_HOSTS':'127.0.0.1','PRISM_AI_ENCRYPTION_KEY':Fernet.generate_key().decode(),'PRISM_AI_API_KEY':'synthetic-ci-key','PRISM_AI_BASE_URL':provider_url,'PRISM_AI_MODEL':'synthetic-text-model','POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with (Path(directory)/'api.log').open('w') as log:
-        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18088'],env=env,stdout=log,stderr=log)
+        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--fd',str(listener.fileno())],pass_fds=(listener.fileno(),),env=env,stdout=log,stderr=log)
+        listener.close()
         try:
             with httpx.Client(trust_env=False) as client:
                 for _ in range(100):
@@ -96,6 +98,9 @@ with tempfile.TemporaryDirectory(prefix='prism-browser-ci-') as directory:
                 subprocess.run([sys.executable,str(ROOT/'tools/workbench_browser.py'),'--url',url],check=True,env=env)
             elif options.models_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/model_registration_browser.py'),'--url',url,'--provider',provider_url],check=True,env=env)
+            elif options.agent_ui_only:
+                subprocess.run([sys.executable,str(ROOT/'tools/agent_error_browser.py'),'--url',url,'--output','/tmp/prism-agent-audit/chat/01-error.png'],check=True,env=env)
+                subprocess.run([sys.executable,str(ROOT/'tools/agent_model_browser.py'),'--url',url],check=True,env=env)
             elif options.agent_only:
                 subprocess.run([sys.executable,str(ROOT/'tools/agent_actions_browser.py'),'--url',url],check=True,env=env)
             else:

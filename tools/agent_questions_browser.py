@@ -108,7 +108,8 @@ class Provider(BaseHTTPRequestHandler):
         return tool('apply_visualization', {
             'type': 'dashboard', 'dataset_id': context['dataset_id'], 'title': TITLE,
             'reason': 'Use the selected audience, reporting period and verified statistics.',
-            'charts': [{'kind': 'bar', 'x': 'group', 'y': 'x', 'title': 'Group totals'}, {'kind': 'scatter', 'x': 'x', 'y': 'y', 'title': 'Relationship'}],
+            'charts': ([{'kind': 'bar', 'x': 'group', 'y': 'x', 'title': '집단별 X 합계'}, {'kind': 'scatter', 'x': 'x', 'y': 'y', 'title': 'X와 Y의 관계'}] + ([{'kind': 'histogram', 'x': 'x', 'y': 'x', 'bins': 20, 'title': 'X 분포'}, {'kind': 'box', 'x': 'group', 'y': 'x', 'title': '집단별 X 산포'}, {'kind': 'donut', 'x': 'group', 'y': 'y', 'title': '집단별 Y 구성'}, {'kind': 'horizontal', 'x': 'group', 'y': 'y', 'title': '집단별 Y 비교'}] if self.server.report_charts == 6 else [])),
+            'report_notes': [f'## 합성 데이터 검증 보고서\n{self.server.fixture_rows:,}행·300컬럼 · 경영진 보고 형식. 표와 차트는 실제 조회·분석 결과입니다. 이 화면은 외부 모델의 분석 품질을 평가한 결과가 아닙니다.'] if self.server.report_charts == 6 else [],
             'analysis_widgets': [{'job_id': jobs[-1], 'view': 'table', 'table_index': 0, 'title': 'Verified statistics'}],
         })
 
@@ -123,6 +124,8 @@ def fixture_csv(rows):
 
 
 def run_browser(url, provider, output, rows):
+    chart_count = provider.report_charts
+    widget_count = chart_count + 1 + (1 if chart_count == 6 else 0)
     with sync_playwright() as pw:
         path = os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium')
         browser = pw.chromium.launch(**({'executable_path': path} if path else {}), args=['--no-sandbox'])
@@ -131,6 +134,8 @@ def run_browser(url, provider, output, rows):
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        api_errors = []
+        page.on('response', lambda response: api_errors.append({'path': response.url.split('/api/', 1)[-1], 'status': response.status}) if '/api/' in response.url and response.status >= 400 else None)
         try:
             response = page.request.get(url + '/api/me')
             assert response.ok, response.text()
@@ -167,28 +172,33 @@ def run_browser(url, provider, output, rows):
             panel.locator('.agent-task-history').get_by_role('button', name='작업 열기', exact=True).first.click()
             expect(panel.get_by_text('어떤 독자를 위한 보고서인가요?', exact=True)).to_be_visible(timeout=60000)
             panel.locator('.agent-task-history > summary').click()
+            page.screenshot(path=str(output / '03-recovered-question.png'))
             panel.get_by_role('button', name='경영진').click()
             expect(panel.get_by_text('보고 기간을 알려 주세요.', exact=True)).to_be_visible(timeout=60000)
+            page.screenshot(path=str(output / '04-free-text-answer.png'))
             composer.fill('2026년 1월부터 9월까지')
             composer.press('Enter')
             dashboard_name = page.get_by_role('textbox', name='대시보드 이름', exact=True)
             expect(dashboard_name.or_(panel.get_by_role('alert')).first).to_be_visible(timeout=120000)
             assert not panel.get_by_role('alert').count(), panel.get_by_role('alert').all_inner_texts()
             expect(dashboard_name).to_have_value(TITLE)
-            expect(page.locator('.canvas-item')).to_have_count(3)
+            expect(page.locator('.canvas-item')).to_have_count(widget_count)
             expect(panel.locator('.agent-thinking')).not_to_be_visible(timeout=30000)
             saved = None
             for _ in range(100):
                 saved = next((board for board in page.request.get(url + '/api/dashboards').json() if board['name'] == TITLE), None)
-                if saved and len(saved['widgets']) == 3:
+                if saved and len(saved['widgets']) == widget_count:
                     break
                 page.wait_for_timeout(100)
-            assert saved and len(saved['widgets']) == 3, 'Applied dashboard was not persisted'
+            assert saved and len(saved['widgets']) == widget_count, 'Applied dashboard was not persisted'
             analysis = next(widget for widget in saved['widgets'] if widget['kind'] == 'analysis')
             job = page.request.get(url + '/api/jobs/' + analysis['runId']).json()
             assert job['status'] == 'succeeded' and job['result']['analysis']['tables'], job
             assert job['result']['analysis']['dataset_id'] == dataset['id']
-            assert len([widget for widget in saved['widgets'] if widget['kind'] == 'chart']) == 2
+            assert len([widget for widget in saved['widgets'] if widget['kind'] == 'chart']) == chart_count
+            verified = job['result']['analysis']
+            means = {row['column']: row.get('mean') for table in verified['tables'] for row in table['rows'] if row.get('column') in ('x','y')}
+            assert means == {'x': (rows + 1) / 2, 'y': rows + 2}, means
             starts = [item['body'] for item in requests if item['url'].endswith('/api/agent/runs')]
             answers = [item['body'] for item in requests if item['url'].endswith('/answer')]
             assert len(starts) == 1 and starts[0]['request']['message'] == GOAL
@@ -208,9 +218,37 @@ def run_browser(url, provider, output, rows):
             assert 'PRIVATE_FIXTURE_REASONING' not in panel.inner_text()
             assert not provider.errors, provider.errors
             assert not errors, errors
+            expect(page.locator('.canvas-item .loading')).to_have_count(0, timeout=30000)
             page.screenshot(path=str(output / '02-report.png'))
-            (output / 'result.json').write_text(json.dumps({'rows': rows, 'columns': 300, 'provider': 'deterministic local SSE fixture', 'run_requests': len(requests), 'question_recovered_after_reload': True, 'run_state': run['state'], 'provider_requests': len(provider.requests), 'widgets': len(saved['widgets']), 'analysis_status': job['status'], 'page_errors': errors}, indent=2))
-            print('PASS: disposable 300-column fixture; real SSE tool calls; question recovery after reload; recommendation + free-text answers; original goal/model/summary; real analysis; saved dashboard with two charts and analysis')
+            for theme in ['dark', 'light']:
+                page.evaluate('(theme)=>document.documentElement.dataset.theme=theme', theme)
+                page.screenshot(path=str(output / f'05-chat-{theme}.png'))
+            toast_checks = 0
+            for width in [780, 390]:
+                page.set_viewport_size({'width': width, 'height': 900})
+                expect(panel.get_by_role('button', name='에이전트 닫기', exact=True)).to_be_in_viewport()
+                expect(composer).to_be_in_viewport()
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                if page.locator('.toast').count():
+                    notice_box = page.locator('.toast').bounding_box()
+                    composer_box = composer.bounding_box()
+                    assert notice_box and composer_box
+                    assert notice_box['y'] + notice_box['height'] <= composer_box['y'] or notice_box['y'] >= composer_box['y'] + composer_box['height'], (notice_box, composer_box)
+                    toast_checks += 1
+                page.screenshot(path=str(output / f'06-chat-{width}.png'))
+            assert toast_checks >= 1, 'Toast must be present while checking composer overlap'
+            page.set_viewport_size({'width': 1600, 'height': 1100})
+            panel.get_by_role('button', name='에이전트 닫기', exact=True).click()
+            expect(panel).to_have_count(0)
+            page.goto(url + '/?view=work&board=' + saved['id'], wait_until='networkidle')
+            expect(dashboard_name).to_have_value(TITLE)
+            expect(page.locator('.canvas-item')).to_have_count(widget_count)
+            expect(page.locator('.canvas-item .loading')).to_have_count(0, timeout=30000)
+            page.screenshot(path=str(output / '07-saved-report.png'))
+            assert not api_errors, api_errors
+            assert not errors, errors
+            (output / 'result.json').write_text(json.dumps({'rows': rows, 'columns': 300, 'provider': 'deterministic local SSE fixture', 'run_requests': len(requests), 'question_recovered_after_reload': True, 'run_state': run['state'], 'provider_requests': len(provider.requests), 'widgets': len(saved['widgets']), 'charts': chart_count, 'analysis_means': means, 'saved_report_reloaded': True, 'responsive_widths': [780, 390], 'toast_overlap_checks': toast_checks, 'api_errors': api_errors, 'analysis_status': job['status'], 'page_errors': errors}, indent=2))
+            print(f'PASS: {rows:,} rows / 300 columns; real SSE tools; recovered questions and answers; original goal/model/summary; verified means; saved/reloaded {chart_count}-chart report; mobile composer clear of notices')
         except Exception:
             page.screenshot(path=str(output / 'failure.png'), full_page=True)
             raise
@@ -223,6 +261,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / '.tools/acceptance/agent-questions')
     parser.add_argument('--rows', type=int, default=30000)
+    parser.add_argument('--report-charts', type=int, choices=[2, 6], default=2, help='Use 6 for a populated report capture.')
     args = parser.parse_args()
     if args.rows < 20:
         parser.error('--rows must be at least 20')
@@ -231,6 +270,8 @@ def main():
         parser.error('Build the frontend first: npm run build --prefix frontend')
     with tempfile.TemporaryDirectory(prefix='prism-question-contract-') as directory:
         provider = ThreadingHTTPServer(('127.0.0.1', 0), Provider)
+        provider.report_charts = args.report_charts
+        provider.fixture_rows = args.rows
         provider.requests = []
         provider.errors = []
         thread = threading.Thread(target=provider.serve_forever, daemon=True)

@@ -10,9 +10,11 @@ with sync_playwright() as pw:
  page.route('**/api/agent/prompts',lambda r:r.fulfill(json={'prompts':[]}))
  calls=[]
  def chat(r):
-  calls.append(r.request.post_data_json)
-  r.fulfill(json={'message':'Selected model used','model':'glm-5.3','model_id':'glm','proposals':[],'tools':[]})
- page.route('**/api/agent/chat',chat)
+  if r.request.method!='POST':
+   r.fulfill(json={'runs':[]});return
+  calls.append(r.request.post_data_json['request'])
+  r.fulfill(json={'id':'qa-model-choice','state':'completed','reply':{'message':'Selected model used','model':'glm-5.3','model_id':'glm','proposals':[],'tools':[]}})
+ page.route('**/api/agent/runs',chat)
  page.goto(args.url+'/?view=work')
  toggle=page.locator('.top-actions').get_by_role('button',name='AI 에이전트',exact=True);toggle.click()
  panel=page.get_by_role('complementary',name='AI 에이전트',exact=True)
