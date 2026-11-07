@@ -24,7 +24,7 @@ const lanes = {
   visual: { active: 0, limit: 4, waiting: [] as Waiting[] },
   auxiliary: { active: 0, limit: 2, waiting: [] as Waiting[] },
 };
-const auxiliary = (url: string) => /(?:agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
+const auxiliary = (url: string) => /(?:distribution|agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
 function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promise<() => void> {
   const waiting = lane.waiting;
   signal?.throwIfAborted();

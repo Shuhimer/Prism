@@ -1,0 +1,26 @@
+{
+  "rows": 1000000,
+  "columns": 300,
+  "parquet_bytes": 34256508,
+  "summary_sample_rows": 10000,
+  "fixture": "Actual synthetic Parquet; catalog schema/row metadata seeded directly; upload profiling is not tested.",
+  "pending_summary_check": {
+    "summary_responses_held": 2,
+    "last_row_read_while_pending": 1000000,
+    "row_value": "야간 B"
+  },
+  "page_errors": [],
+  "screenshots": [
+    "01-million-rows-300-columns.png",
+    "02-last-columns.png",
+    "03-million-rows-dark.png"
+  ],
+  "limits": "Local single-user demonstration, not a production latency or 100M-row benchmark.",
+  "baseline_commit": "44b70a6",
+  "sha256": {
+    "01-million-rows-300-columns.png": "8da579356a8918b1b14e515144f1fbb70723184230bdd0ac6fabd270da83a698",
+    "02-last-columns.png": "768ee4971d7a587d2a720285406b9104ef62a5724d4291283694474e2bae7b2b",
+    "03-million-rows-dark.png": "5c9995935dc8bb10e2e938949dd4367a05b90edfc37ab8b7a6542805e2d9a461"
+  },
+  "review": "All three exact saved screenshots inspected; loaded summaries and table cells; native scrollbars visible."
+}

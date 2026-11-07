@@ -160,3 +160,23 @@ test('queue capacity retries are bounded and preserve the final error code', asy
   await assert.rejects(api('/datasets/a/analysis?background=true',post({method:'descriptive'})),error=>error.status===503&&error.code==='queue_capacity');
   assert.equal(count,5);
 });
+
+for (const summaryPath of ['/datasets/demo/distribution','/shared-dashboards/grant/widgets/table/distribution']) {
+ test(`pending header summaries do not occupy the row query lane: ${summaryPath}`,async()=>{
+  const {api}=await load(),calls=[];
+  globalThis.fetch=(url,init)=>{
+   calls.push(url);
+   if(url.includes('/distribution'))return new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}));
+   return Promise.resolve(json({rows:[{value:123}],total_rows:1000000}));
+  };
+  const controllers=Array.from({length:3},()=>new AbortController());
+  const work=controllers.map(controller=>api(summaryPath,{method:'POST',signal:controller.signal}));
+  const settled=Promise.allSettled(work);
+  try{
+   await tick();assert.equal(calls.filter(url=>url.includes('/distribution')).length,2);
+   const rows=await api('/datasets/demo/query',{method:'POST'});
+   assert.equal(rows.rows[0].value,123);
+   assert.equal(calls.filter(url=>url.includes('/distribution')).length,2);
+  }finally{controllers.forEach(controller=>controller.abort());await settled;}
+ });
+}
