@@ -1,7 +1,7 @@
 import type {SourceSchemaChange} from './features/datasets/quality';
 import { t } from './i18n';
 export type ManagedSourceSummary = {
-  incremental?:{mode:'append_only';key:string;watermark:string;overlap:number;full_refresh_every:number;append_only_confirmed:true}|null;
+  incremental?:{mode:'append_only';key:string;watermark:string;overlap:number;full_refresh_every:number;append_only_confirmed:true;retention?:{max_rows:number|null;max_age_days:number|null;time_column:string|null}|null}|null;
   incremental_state?:{cursor:{watermark:string;key:string};refreshes_since_full:number;last_full_reconcile_at:string}|null;
   schema_change?:SourceSchemaChange|null;
   id: string; name: string; connection: string; table: string; sql?:string; query_mode?:boolean; file_refresh?:boolean; timezone?:string;
@@ -13,7 +13,7 @@ export type ManagedSourceSummary = {
 };
 export type ManagedSource = ManagedSourceSummary & {
   versions: { version_id: string; created_at: string; rows: number; columns: unknown }[];
-  history: { id?: string; status: string; created_at: string; completed_at?: string | null; error?: string | null; version_id?: string | null;incremental_refresh?:{mode:string;extracted_rows:number;added_rows:number;total_rows:number;storage_mode:string} }[];
+  history: { id?: string; status: string; created_at: string; completed_at?: string | null; error?: string | null; version_id?: string | null;incremental_refresh?:{mode:string;extracted_rows:number;added_rows:number;total_rows:number;removed_rows?:number;retention?:{max_rows:number|null;max_age_days:number|null;time_column:string|null;cutoff_at:string|null}|null;storage_mode:string} }[];
 };
 
 // Only a published version invalidates computed data. Polling status changes must

@@ -11,6 +11,7 @@ from sqlglot import exp
 from ... import connectors, engine, imports, storage
 from ..connections.query import execution as query
 from ..connections.query.spec import QuerySpec, Parameter, resolve
+from .incremental_retention import Retention,apply as apply_retention
 
 
 class Incremental(BaseModel):
@@ -21,6 +22,7 @@ class Incremental(BaseModel):
     overlap: int = Field(default=0, ge=0, le=9223372036854775807)
     full_refresh_every: int = Field(default=24, ge=1, le=10000)
     append_only_confirmed: Literal[True]
+    retention: Retention | None = None
 
 
 class IncrementalError(HTTPException):
@@ -36,11 +38,11 @@ class SchemaChange(HTTPException):
 def validate(state, entry):
     """Restrict the registered query, never infer arbitrary SQL incrementality."""
     config = Incremental.model_validate(state['incremental'])
-    if entry['kind'] not in {'sqlite', 'postgres'}:
-        raise IncrementalError(422, 'Incremental pilot supports SQLite and PostgreSQL only.')
+    if entry['kind'] not in {'sqlite', 'postgres', 'jdbc'}:
+        raise IncrementalError(422, 'Incremental pilot supports SQLite, PostgreSQL and JDBC only.')
     if state.get('parameters'):
         raise IncrementalError(422, 'Incremental pilot does not support SQL parameters or moving filters.')
-    sql = state.get('sql') or exp.select('*').from_(exp.to_table(state['table'])).sql(dialect=entry['kind'])
+    sql = state.get('sql') or exp.select('*').from_(exp.to_table(state['table'])).sql(dialect=None if entry['kind']=='jdbc' else entry['kind'])
     spec = QuerySpec(connection=state['connection'], name=state['name'], sql=sql,
                      timezone=state.get('timezone', 'UTC'), timeout_seconds=state['timeout_seconds'])
     _, tree, dialect = query.authorize(spec)
@@ -65,6 +67,10 @@ def validate_columns(state, entry):
                 dtype = declared.get(name)
                 if name not in names or dtype is None or not pa.types.is_signed_integer(dtype) or dtype.bit_width > 64:
                     raise IncrementalError(422, 'Incremental key and watermark must be declared signed integer columns. Dates, timestamps, text, floats and unknown types are unsupported.')
+            if config.retention and config.retention.time_column:
+                name=config.retention.time_column;dtype=declared.get(name)
+                if name not in names or (dtype is not None and not (pa.types.is_date(dtype) or pa.types.is_timestamp(dtype) or pa.types.is_string(dtype))):
+                    raise IncrementalError(422,'Choose a date/time or temporal text column for the retention period.')
     except HTTPException:
         raise
     except Exception as exc:
@@ -115,6 +121,8 @@ def run(state, *, full_reconcile=False):
             types = _integrity(conn, incoming, config.key, config.watermark)
             k, w = engine.ident(config.key), engine.ident(config.watermark)
             maximum = conn.execute(f'SELECT {w},{k} FROM ({incoming}) ORDER BY {w} DESC,{k} DESC LIMIT 1').fetchone()
+            if cursor and (int(cursor['watermark']),int(cursor['key']))>tuple(map(int,maximum)):
+                maximum=(cursor['watermark'],cursor['key'])
             next_cursor = {'watermark': str(maximum[0]), 'key': str(maximum[1])}
             old_rows = 0
             if old_id:
@@ -127,24 +135,34 @@ def run(state, *, full_reconcile=False):
                 if conn.execute(f'SELECT 1 FROM ({old}) o ANTI JOIN ({incoming}) d ON o.{k}=d.{k} WHERE {boundary} LIMIT 1').fetchone():
                     raise IncrementalError(409, 'Append-only source removed an existing key within the checked range. Previous version and cursor are preserved.')
                 fresh = f'SELECT d.* FROM ({incoming}) d ANTI JOIN ({old}) o ON d.{k}=o.{k}'
-                added = int(conn.execute(f'SELECT COUNT(*) FROM ({fresh})').fetchone()[0])
+                added = int(conn.execute(f'SELECT COUNT(*) FROM ({fresh})').fetchone()[0]) if config.retention is None else 0
                 merged = incoming if full else f'{old} UNION ALL {fresh}'
             else:
                 added = count; merged = incoming
-            total = old_rows + added
+            retained,retention=apply_retention(conn,merged,config,k,w,spec.timezone)
+            removed=0
+            if config.retention is None:
+                total=old_rows+added
+            elif old_id:
+                # One key comparison computes all counts; do not sort/filter the
+                # retained plan independently for total, added and removed rows.
+                total,added,removed=map(int,conn.execute(f'SELECT COUNT(d.{k}),COUNT(*) FILTER (WHERE d.{k} IS NOT NULL AND o.{k} IS NULL),COUNT(*) FILTER (WHERE d.{k} IS NULL AND o.{k} IS NOT NULL) FROM ({retained}) d FULL OUTER JOIN ({old}) o ON d.{k}=o.{k}').fetchone())
+            else:
+                total=int(conn.execute(f'SELECT COUNT(*) FROM ({retained})').fetchone()[0]);added=total
             if total > int(os.environ.get('PRISM_CONNECTOR_MAX_ROWS', '100000000')):
                 raise IncrementalError(413, 'Incremental accumulated row limit exceeded.')
-            if added:
-                conn.execute(f'COPY ({merged}) TO {engine.literal(output)} (FORMAT PARQUET, COMPRESSION ZSTD)')
+            changed=not old_id or bool(added or removed)
+            if changed:
+                conn.execute(f'COPY ({retained}) TO {engine.literal(output)} (FORMAT PARQUET, COMPRESSION ZSTD)')
                 if output.stat().st_size > int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES', str(5*1024**3))):
                     raise IncrementalError(413, 'Incremental snapshot size limit exceeded.')
-        # Release query slot before normal registration/profile acquires its own.
-        result = imports.ingest(state['name'], output, True) if added else storage.get(old_id)
+        # A retention window may legitimately produce an empty, schemaful snapshot.
+        result = imports.ingest(state['name'], output, True, allow_empty=bool(config.retention)) if changed else storage.get(old_id)
         state_update = {'cursor': next_cursor, 'refreshes_since_full': 0 if full else previous.get('refreshes_since_full', 0)+1,
                         'last_full_reconcile_at': executed_at if full else previous.get('last_full_reconcile_at')}
-        result.update(no_change=not bool(added), incremental_state=state_update,
+        result.update(no_change=not changed, incremental_state=state_update,
                       incremental_refresh={'mode': 'full_reconcile' if full else 'incremental', 'extracted_rows': count,
-                                           'added_rows': added, 'total_rows': total, 'lower_watermark': lower,
+                                           'added_rows': added, 'removed_rows': removed, 'retention': retention, 'total_rows': total, 'lower_watermark': lower,
                                            'cursor': next_cursor, 'storage_mode': 'materialized_full_snapshot'},
                       sql_execution={'parameters': values, 'executed_at': executed_at, 'timezone': spec.timezone})
         return result

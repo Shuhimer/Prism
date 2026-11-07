@@ -159,7 +159,7 @@ def profile_source(sql):
     return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,**preview_meta,'engine':'duckdb','profile_cached':True,'statistics_version':1}
 
 
-def register(name, definition, identifier=None, *, result_key=None):
+def register(name, definition, identifier=None, *, result_key=None, allow_empty=False):
     from .cluster.context import enabled,attempt
     if enabled():
         from .cluster import repository,blobs
@@ -181,7 +181,7 @@ def register(name, definition, identifier=None, *, result_key=None):
             data=execution.profile(identifier)
             from .features.datasets.quality import enrich
             data=enrich(data,definition,identifier)
-            if data['rows']==0: raise HTTPException(422,'데이터 행이 없습니다.')
+            if data['rows']==0 and not allow_empty: raise HTTPException(422,'데이터 행이 없습니다.')
             repository.dataset_profile(identifier,data)
             return {'id':identifier,'name':name,'kind':definition['kind'],**data}
         except BaseException:
@@ -203,7 +203,7 @@ def register(name, definition, identifier=None, *, result_key=None):
         profile=execution.profile(identifier)
         from .features.datasets.quality import enrich
         profile=enrich(profile,definition,identifier)
-        if profile['rows']==0 and definition['kind']=='file': raise HTTPException(422,'데이터 행이 없습니다.')
+        if profile['rows']==0 and definition['kind']=='file' and not allow_empty: raise HTTPException(422,'데이터 행이 없습니다.')
         with connect() as connection:
             connection.execute('UPDATE datasets SET rows=?,columns=?,profile_json=? WHERE id=?',(profile['rows'],len(profile['columns']),json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
         return {'id':identifier,'name':name,'created_at':created,'kind':definition['kind'],**profile}

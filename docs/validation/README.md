@@ -5,6 +5,7 @@
 | 대상 | 실행·근거 |
 | --- | --- |
 | 전체 UI 디자이너 상세 검토 | [작업별 판정·전후 화면·반응형·스크롤·설정 개선](designer-review-f09f6f3.md) |
+| SQL 상대 날짜·증분 보관 | [시간식·워터마크·최대 행/기간·빈 버전·JDBC 검증](sql-temporal-retention.md) |
 | 쿼리 데이터셋 최종 등록 | [실제 JDBC·테이블 목록·SQL 테스트·확정 등록·모바일](sql-registration.md) |
 | 로컬 외부 서비스 통합 | [실제 DB·파일·SMTP·OIDC·분산 실행·환경 제약 및 재현](local-integrations.md) |
 | PostgreSQL 실제 연결 | [임시 실제 DB·UI 등록·SQL·갱신·시간 초과·재현](postgres-connector.md) |

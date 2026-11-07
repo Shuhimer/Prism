@@ -120,7 +120,7 @@ def inference_rows(path):
     except (ValueError,UnicodeError): return 1000
 
 
-def ingest(name, path, remove=False):
+def ingest(name, path, remove=False, *, allow_empty=False):
     from .cluster.context import enabled
     if not enabled() and not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
         return register_snapshot(name,path)
@@ -156,7 +156,7 @@ def ingest(name, path, remove=False):
         if path.suffix.lower() != '.parquet':
             normalize_file(staging)
         staging.replace(destination)
-        return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier)
+        return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier,allow_empty=allow_empty)
     except BaseException as exc:
         staging.unlink(missing_ok=True);destination.unlink(missing_ok=True)
         if isinstance(exc,(HTTPException,KeyboardInterrupt,SystemExit)): raise

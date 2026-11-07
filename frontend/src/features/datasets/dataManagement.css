@@ -14,3 +14,4 @@
 .management-asset .management-origin-tag[data-origin=derived]{color:var(--accent);border-color:var(--accent);background:var(--accent-subtle)}
 
 .management-quality,.management-schema-change{margin-block:12px;padding:10px 12px;border:1px solid var(--divider);border-radius:8px;overflow-wrap:anywhere}.management-quality summary,.management-schema-change summary{cursor:pointer;font-weight:600}.management-quality p,.management-schema-change p{font-size:12px;line-height:1.6}.management-quality details{margin-block:8px}.management-schema-change>summary{color:var(--warning,var(--text))}
+@media(min-width:1101px){.management-drawer .modeler-preview{position:sticky;top:0;align-self:start}}

@@ -22,7 +22,7 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
  jpype.startJVM(classpath=[str(jar)],convertStrings=True);jpype.JClass('org.h2.Driver')
  connection=jpype.JClass('java.sql.DriverManager').getConnection(url,'sa','local-qa-only')
  statement=connection.createStatement();statement.execute('CREATE TABLE ORDERS(ID BIGINT, AMOUNT DOUBLE, EVENT_DATE DATE)')
- for i in range(1,121):statement.execute(f"INSERT INTO ORDERS VALUES ({i},{i*1.5},DATE '2026-11-07')")
+ for i in range(1,121):statement.execute(f"INSERT INTO ORDERS VALUES ({i},{i*1.5},CURRENT_DATE)")
  for name in ['RETURNS',*[f'TABLE_{i:02}' for i in range(10)]]:statement.execute(f'CREATE TABLE {name}(ID BIGINT)')
  statement.execute('CREATE TABLE "Order Details"(ID BIGINT)');statement.execute('INSERT INTO "Order Details" VALUES (1)')
  statement.close();connection.close()
@@ -103,10 +103,55 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
     expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
     assert len(api.get('/api/managed-sources').json())==1
     assert any(row['name']=='JDBC snapshot' and row['rows']==120 for row in api.get('/api/datasets').json())
+    # Relative recipes bind a real DATE and remain recipes after registration.
+    page.get_by_role('checkbox',name=L('갱신 가능한 SQL 데이터셋으로 등록'),exact=True).check()
+    sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE EVENT_DATE >= :start')
+    select_value(page.get_by_role('combobox',name=L('Value source'),exact=True),'relative')
+    relative=page.get_by_role('textbox',name=L('Relative date / time'),exact=True)
+    relative.fill('toady -10d');expect(page.get_by_role('button',name=L('Test SQL'),exact=True)).to_be_disabled()
+    relative.fill('today - 10d');test_sql()
+    page.screenshot(path=str(args.output/'relative-parameter.png'),full_page=True)
+    review.click();expect(confirmation).to_contain_text('today - 10d');confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
+    relative_source=next(row for row in api.get('/api/managed-sources').json() if api.get('/api/managed-sources/'+row['id']).json().get('parameters',{}).get('start',{}).get('source')=='relative')
+    assert api.get('/api/managed-sources/'+relative_source['id']).json()['parameters']['start']['value']=='today - 10d'
+    # The same JDBC source supports a declared integer cursor and bounded storage.
+    sql.fill('SELECT * FROM PUBLIC.ORDERS');test_sql()
+    page.get_by_text(L('Incremental refresh (pilot)'),exact=True).click()
+    page.get_by_role('checkbox',name=L('Extract appended rows with an integer cursor'),exact=True).check()
+    select_value(page.get_by_role('combobox',name=L('Unique append-only key'),exact=True),'ID')
+    select_value(page.get_by_role('combobox',name=L('Integer watermark'),exact=True),'ID')
+    page.get_by_role('spinbutton',name=L('Maximum retained rows'),exact=True).fill('10')
+    page.get_by_role('spinbutton',name=L('Retention period (days)'),exact=True).fill('7')
+    select_value(page.get_by_role('combobox',name=L('Retention time column'),exact=True),'EVENT_DATE')
+    page.get_by_role('checkbox',name=L('I confirm existing rows are immutable and keys are unique.'),exact=True).check()
+    expect(review).to_be_enabled()
+    preview_heading=page.locator('.modeler-preview>h2');expect(preview_heading).to_be_visible()
+    bounds=preview_heading.bounding_box();assert bounds and 88<=bounds['y']<500,bounds
+    page.screenshot(path=str(args.output/'incremental-retention.png'),full_page=True)
+    review.click();expect(confirmation).to_contain_text(L('Maximum retained rows'))
+    confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(page.locator('.modeler-preview')).to_contain_text('10행',timeout=45000)
+    bounded=next(row for row in api.get('/api/managed-sources').json() if row.get('incremental'))
+    assert bounded['incremental']['retention']=={'max_rows':10,'max_age_days':7,'time_column':'EVENT_DATE'}
+    connection=jpype.JClass('java.sql.DriverManager').getConnection(url,'sa','local-qa-only')
+    statement=connection.createStatement()
+    for index in range(121,126):statement.execute(f'INSERT INTO ORDERS VALUES ({index},{index*1.5},CURRENT_DATE)')
+    statement.close();connection.close()
+    response=api.post('/api/managed-sources/'+bounded['id']+'/refresh',json={});response.raise_for_status();job=response.json();deadline=time.monotonic()+45
+    while job['status'] not in {'succeeded','failed','cancelled'}:
+     assert time.monotonic()<deadline;time.sleep(.1);job=api.get('/api/jobs/'+job['id']).json()
+    assert job['status']=='succeeded',job.get('error')
+    data=api.post('/api/datasets/'+bounded['id']+'/query',json={'columns':['ID'],'limit':20}).json()
+    assert sorted(row['ID'] for row in data['rows'])==list(range(116,126))
+    detail=api.get('/api/managed-sources/'+bounded['id']).json()
+    assert detail['incremental_state']['cursor']=={'watermark':'125','key':'125'}
+    assert detail['history'][0]['incremental_refresh']['removed_rows']==5
+    page.get_by_role('checkbox',name=L('Extract appended rows with an integer cursor'),exact=True).uncheck()
     sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE ID < 0');page.get_by_role('button',name=L('Test SQL'),exact=True).click()
     expect(page.locator('.sql-dataset').get_by_role('alert')).to_be_visible();expect(review).to_be_disabled()
     assert not errors,errors
-    (args.output/'result.json').write_text(json.dumps({'jdbc':'H2 2.3.232 actual file database','source_rows':120,'preview_rows':100,'allowed_tables':13,'table_search_and_insert':True,'sql_and_parameter_retest':True,'no_creation_before_confirmation':True,'managed_and_snapshot':True,'empty_preview_blocked':True,'themes':['light','dark'],'mobile_width':390,'browser_errors':errors},indent=2)+'\n')
+    (args.output/'result.json').write_text(json.dumps({'jdbc':'H2 2.3.232 actual file database','source_rows':120,'preview_rows':100,'allowed_tables':13,'table_search_and_insert':True,'sql_and_parameter_retest':True,'no_creation_before_confirmation':True,'managed_and_snapshot':True,'empty_preview_blocked':True,'relative_recipe_and_date_binding':True,'incremental_retention':{'max_rows':10,'max_age_days':7,'cursor':125,'removed_rows':5},'themes':['light','dark'],'mobile_width':390,'browser_errors':errors},indent=2)+'\n')
     browser.close()
  finally:
   process.terminate()
