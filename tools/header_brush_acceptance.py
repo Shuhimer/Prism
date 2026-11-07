@@ -192,6 +192,10 @@ def main():
         expect(dialog.locator(".category-distribution-search")).to_contain_text(
             "범주 75개"
         )
+        bounds = p.get_by_role("dialog").bounding_box()
+        assert bounds and bounds["width"] <= 480 and bounds["height"] <= 560, bounds
+        body = p.locator(".category-distribution-body")
+        assert body.evaluate("node => node.scrollHeight > node.clientHeight")
         shot("06-category-distribution-popup")
         p.keyboard.press("Escape")
         expect(dialog).to_have_count(0)
