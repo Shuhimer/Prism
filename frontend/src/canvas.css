@@ -125,3 +125,7 @@
 .canvas-dialog.chart-dialog .builder-main{position:sticky;top:0;align-self:start}
 .canvas-dialog.chart-dialog .chart-canvas{height:clamp(220px,calc(100dvh - 300px),600px)}
 @media(max-width:850px){.canvas-dialog.chart-dialog .builder-layout{grid-template-columns:1fr}.canvas-dialog.chart-dialog .builder-main{position:static}.canvas-dialog.chart-dialog .chart-canvas{height:clamp(220px,40dvh,360px)}.chart-dialog-content{padding:12px}.chart-dialog-footer{padding:10px 12px}}
+
+/* Keep idle interaction guidance lighter than the report content. */
+.dashboard-links:not(.filtering){display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;padding:10px 14px;margin-bottom:14px}
+.dashboard-links:not(.filtering) .link-hint{margin:0;font-size:11px}

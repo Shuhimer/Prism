@@ -193,3 +193,14 @@ make cluster-down
 ## 모듈·컴포넌트 재사용
 
 [재사용 경계와 표 모듈 계약](reusable-components.md)에서 순수 규칙, controlled UI, 서비스 어댑터의 역할과 다른 프로젝트로 가져갈 때 필요한 의존성을 확인합니다.
+
+## 실제 PostgreSQL 연결과 상세 UI 검증
+
+```bash
+npm run build --prefix frontend
+.venv/bin/python tools/postgres_connector_qa.py --output /tmp/prism-postgres-qa
+```
+
+Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필요합니다. 도구는 임시 PostgreSQL 17·로컬 API·비공개 임시 인증정보를 준비해 UI 연결 등록, 날짜 파라미터, 전체 추출, 갱신, 허용 테이블/읽기 경계, 실제 statement timeout과 실패 후 복구를 검사하고 정리합니다. [실측·제한](../validation/postgres-connector.md)을 참고하세요.
+
+`tools/ux_release_acceptance.py`는 8개 브라우저 흐름을 실행합니다. 마지막 `designer_layout_acceptance.py`는 반응형 AI 도킹, 노드 편집 크기/닫기/초기 포커스, 긴 관계명, 로컬 실행 용량 표시를 확인합니다. `ui_detail_audit.py --sections analysis --methods normality,regression,ruptures`는 지정 분석만 실제 실행하고 촬영합니다. 모두 폐기 가능한 로컬 API를 사용합니다. [전체 디자이너 검토](../validation/designer-review-f09f6f3.md)도 참고하세요.

@@ -33,7 +33,7 @@
 .dag-inspector{container-type:inline-size}
 .prepare-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .prepare-fields>.field,.prepare-source>.field{min-width:0;margin:0}
-.prepare-fields input,.prepare-fields select,.prepare-source input,.prepare-source select{min-width:0;min-height:38px;font:inherit}
+.prepare-fields input:not([type=checkbox],[type=radio]),.prepare-fields select,.prepare-source input:not([type=checkbox],[type=radio]),.prepare-source select{min-width:0;min-height:38px;font:inherit}
 .prepare-fields .select-field-search input{min-height:32px}
 .prepare-fields small{font-size:12px;line-height:1.6;color:var(--text-muted);overflow-wrap:anywhere}
 .prepare-formula{margin-top:16px}
@@ -54,10 +54,10 @@
 .preparation-workbench .dag-canvas{min-width:0;height:550px}
 .preparation-workbench .dag-canvas.expanded{height:75vh}
 .preparation-node-backdrop{z-index:1500}
-.preparation-node-dialog{display:flex;flex-direction:column;width:min(1000px,94vw);max-height:90dvh;padding:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 12px 48px var(--shadow)}
+.preparation-node-dialog{display:flex;flex-direction:column;position:relative;width:min(720px,94vw);max-height:90dvh;padding:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 12px 48px var(--shadow)}
 .preparation-node-body{overflow:auto;min-height:0;padding:20px}
 .preparation-node-dialog .dag-inspector{margin:0;border:0;padding:0}
-.preparation-node-dialog>footer{padding:14px 20px;border-top:1px solid var(--divider);justify-content:flex-end}
+.preparation-node-dialog>footer{margin:0;flex-shrink:0;padding:12px 20px;border-top:1px solid var(--divider);justify-content:flex-end}
 @media(max-width:700px){.preparation-workbench{grid-template-columns:1fr}.preparation-palette{max-height:180px;border-right:0;border-bottom:1px solid var(--divider);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.preparation-palette input{grid-column:1/-1}.preparation-node-body{padding:12px}}
 
 .preparation-palette input[type=search]{flex-shrink:0;min-height:36px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--surface));color:var(--text)}
@@ -122,3 +122,10 @@
 .preparation-workbench[data-palette-open=false] .preparation-palette-heading>span{display:none}
 .preparation-workbench[data-palette-open=false] .preparation-palette-heading{padding-block:8px;border-bottom:0}
 @container(min-width:701px){.preparation-workbench[data-palette-open=false]{grid-template-columns:150px minmax(0,1fr)}}
+
+/* Match the editor width to its task; code and two-source mapping keep room. */
+.preparation-node-dialog[data-wide=true]{width:min(1000px,94vw)}
+.preparation-node-close{position:absolute;top:12px;right:12px;z-index:2;width:32px;height:32px;background:var(--surface)}
+.preparation-node-dialog .preparation-editor-heading{padding-inline-end:34px!important}
+
+.preparation-node-dialog .dag-inspector>.prepare-fields{margin-bottom:18px}

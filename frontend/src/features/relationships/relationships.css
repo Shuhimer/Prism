@@ -10,3 +10,8 @@
 .relationship-canvas .relation-handle-source::after{background:var(--accent)}
 .relationship-canvas .relation-handle:hover,.relationship-canvas .relation-handle.connectingfrom,.relationship-canvas .relation-handle.connectingto{background:var(--accent-subtle);border-radius:50%;outline:2px solid var(--accent)}
 .relationship-canvas .relation-handle.valid{background:var(--accent-subtle);border-radius:50%;outline:3px solid var(--accent)}
+
+/* Long dataset names must wrap inside the inspector, not force sideways scrolling. */
+.relationship-row>.text-button{min-width:0;white-space:normal}
+.relationship-row strong{max-width:100%;overflow-wrap:anywhere}
+.relationship-row>.icon-button{flex-shrink:0}

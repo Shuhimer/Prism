@@ -5,7 +5,7 @@
 .agent-host .agent-panel{position:relative;inset:auto;width:100%;height:100%;max-height:100%;box-shadow:none}
 .agent-display-mode{max-width:125px;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font-size:11px}
 @media(max-width:1600px){.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout{grid-template-columns:minmax(0,1fr)!important}.app-shell:has(.agent-host-slot[data-mode=dock]) .config-panel{position:static!important;max-height:none!important}.app-shell:has(.agent-host-slot[data-mode=dock]) .topbar{flex-wrap:wrap}.app-shell:has(.agent-host-slot[data-mode=dock]) .top-actions{flex-wrap:wrap}}
-@media(max-width:760px){.app-shell:has(.agent-host-slot[data-mode=dock]){height:100dvh;min-height:0;flex-direction:column;overflow:hidden}.app-shell:has(.agent-host-slot[data-mode=dock])>.workspace-body{min-height:0;overflow:auto;flex:1}.agent-host-slot[data-mode=dock]{position:relative;top:auto;width:100%;height:50dvh;flex:0 0 50dvh}.agent-host-slot[data-mode=dock] .agent-host{height:100%}.agent-host-slot[data-mode=dock] .agent-panel{padding:10px;gap:6px}.agent-host-slot[data-mode=dock] .agent-settings-body{max-height:12dvh}.agent-host-slot[data-mode=dock] .agent-conversation{min-height:50px}}
+@media(max-width:1100px){.app-shell:has(.agent-host-slot[data-mode=dock]){height:100dvh;min-height:0;flex-direction:column;overflow:hidden}.app-shell:has(.agent-host-slot[data-mode=dock])>.workspace-body{min-height:0;overflow:auto;flex:1}.agent-host-slot[data-mode=dock]{position:relative;top:auto;width:100%;height:50dvh;flex:0 0 50dvh}.agent-host-slot[data-mode=dock] .agent-host{height:100%}.agent-host-slot[data-mode=dock] .agent-panel{padding:10px;gap:6px}.agent-host-slot[data-mode=dock] .agent-settings-body{max-height:12dvh}.agent-host-slot[data-mode=dock] .agent-conversation{min-height:50px}}
 .agent-host .agent-panel>form{position:relative;overflow:visible;max-height:none}
 .agent-host .agent-panel form>.agent-prompts{position:absolute;bottom:100%;left:0;right:0;display:grid;gap:6px;max-height:none;overflow:visible;margin:0 0 8px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 22px #0003;z-index:5}
 .agent-host .agent-prompts>button{width:100%;min-width:0;font-size:13px;padding:10px 12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -17,13 +17,20 @@
 .agent-execution ol { padding-inline-start: 1.4rem; }
 .agent-execution li { margin-block: .55rem; overflow-wrap: anywhere; }
 /* The fixed top menu must stop at the dock, not cover its close button. */
-@media(min-width:761px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:clamp(360px,30vw,480px)}}
+@media(min-width:1101px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:clamp(360px,30vw,480px)}}
 .agent-host-slot[data-mode=float]{z-index:130}
 /* Keep the workbench scrollbar beside its content, not beyond the independent chat. */
-@media(min-width:761px){
+@media(min-width:1101px){
  .app-shell:has(.agent-host-slot[data-mode=dock]) { height:100dvh; min-height:0; overflow:hidden; }
  .app-shell:has(.agent-host-slot[data-mode=dock]) > .workspace-body { height:100%; min-height:0; overflow:auto; scrollbar-gutter:stable; }
 }
 
 .agent-prompts-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:11px;color:var(--text-muted)}
 .agent-prompts-heading .icon-button{flex:0 0 auto;width:28px;height:28px;padding:5px;color:var(--text-muted)}
+
+/* Stacked chat keeps tablet workbenches usable without hiding navigation. */
+@media(min-width:701px) and (max-width:1100px){
+ .app-shell:has(.agent-host-slot[data-mode=dock])>.sidebar{height:calc(50dvh - 64px);bottom:auto}
+ .app-shell[data-navigation=left]:has(.agent-host-slot[data-mode=dock])>.sidebar{height:50dvh}
+}
+@media(max-width:700px){.app-shell:has(.agent-host-slot[data-mode=dock])>.sidebar{height:calc(50dvh - 100px);bottom:auto}}

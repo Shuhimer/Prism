@@ -38,6 +38,7 @@ def main():
         "--sections",
         default="data,preparation,analysis,charts,dashboard,agent,settings",
     )
+    parser.add_argument("--methods", default="", help="Optional comma-separated analysis methods for focused visual checks")
     args = parser.parse_args()
     if not args.url.startswith(("http://127.0.0.1:", "http://localhost:")):
         parser.error("Use a disposable loopback API only.")
@@ -68,7 +69,7 @@ def main():
             p.wait_for_timeout(350)
             expect(p.locator(".loading:visible")).to_have_count(0, timeout=30000)
             state = p.locator("body").aria_snapshot()
-            p.screenshot(path=str(out / f"{name}.png"))
+            p.screenshot(path=str(out / f"{name}.png"), animations="disabled")
             (out / f"{name}.txt").write_text(state)
             metrics = p.evaluate(
                 """()=>({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,theme:document.documentElement.dataset.theme,dialogs:[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getBoundingClientRect().width).map(e=>{const r=e.getBoundingClientRect();return {label:e.getAttribute('aria-label'),x:r.x,y:r.y,width:r.width,height:r.height}})})"""
@@ -231,6 +232,8 @@ def main():
         def analysis():
             for category in CATEGORIES:
                 for method in category["methods"]:
+                    if args.methods and method not in args.methods.split(","):
+                        continue
                     cfg = {
                         "method": method,
                         "features": ["x", "z"],
@@ -290,6 +293,14 @@ def main():
                     capture(
                         "analysis-" + method, "Actual completed run; source 360 rows"
                     )
+                    if method == "ruptures":
+                        notes = p.locator(".analysis-more-notes")
+                        expect(notes).to_have_count(1)
+                        assert notes.get_attribute("open") is None
+                        click(notes.locator("summary"))
+                        expect(notes).to_have_attribute("open", "")
+                        capture("analysis-ruptures-notes", "Additional notes remain available on demand")
+                        click(notes.locator("summary"))
                     if method in {
                         "random_forest_regression",
                         "svr",

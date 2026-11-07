@@ -25,7 +25,7 @@ def main():
                         if process.poll() is not None:raise RuntimeError('Disposable API exited')
                         time.sleep(.25)
                     else:raise RuntimeError('Disposable API did not start')
-                for script in ['distribution_scope_browser','ux_candidates_browser','ux_remaining_candidates_browser','service_ux_acceptance','loaded_ux_acceptance','table_interactions_acceptance','header_brush_acceptance']:
+                for script in ['distribution_scope_browser','ux_candidates_browser','ux_remaining_candidates_browser','service_ux_acceptance','loaded_ux_acceptance','table_interactions_acceptance','header_brush_acceptance','designer_layout_acceptance']:
                     subprocess.run([sys.executable,str(ROOT/f'tools/{script}.py'),'--url','http://127.0.0.1:18140','--output',str(output/script)],env=env,check=True)
             finally:
                 process.terminate()

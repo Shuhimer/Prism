@@ -4,6 +4,8 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 전체 UI 디자이너 상세 검토 | [작업별 판정·전후 화면·반응형·스크롤·설정 개선](designer-review-f09f6f3.md) |
+| PostgreSQL 실제 연결 | [임시 실제 DB·UI 등록·SQL·갱신·시간 초과·재현](postgres-connector.md) |
 | 헤더 분포 선택·더보기 | [숫자 구간·문자 다중 선택·검색/페이지 팝업](header-brush.md) |
 | 대형 표 헤더 요약 | [100만 행·300컬럼 캡처와 요약 지연 중 행 조회](header-summary-large.md) |
 | 표 기능별 UI·UX와 헤더 요약 | [14단계 캡처·헤더 직접 정렬·필터 반영 분포](table-ux-audit-3b6ad5c.md) |

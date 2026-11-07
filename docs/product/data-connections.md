@@ -6,7 +6,7 @@
 
 ## 연결 등록과 테스트
 
-![연결 저장 후 접근 테스트를 통과한 관리자 화면](../images/guide/42-connections-light.png)
+![연결 저장 후 접근 테스트를 통과한 관리자 화면](../images/postgres-connector/01-postgres-connection.png)
 
 1. **연결 추가**를 누르고 연결 이름과 유형을 선택합니다. 유형 선택 목록에서 바로 입력해 검색할 수 있습니다.
 2. 허용 테이블은 한 줄에 하나씩 `schema.table`로 입력합니다. 업로드한 SQLite의 테이블은 `main.orders`, BigQuery는 `project.dataset.table` 형식입니다. 객체 저장소는 버킷/컨테이너와 허용 경로를 지정합니다.
@@ -84,3 +84,11 @@ SQLite·DuckDB 파일은 서비스 저장소에 버전별 스냅샷으로 보관
 ![기존 파일 연결에서 새 DB 파일 선택](../images/guide/53-database-file-refresh.png)
 
 기존 허용 테이블이 빠진 파일은 저장을 거부하고 이전 파일을 유지합니다. 새로 추가된 테이블은 자동으로 허용되지 않으며 관리자가 허용 목록에 추가해야 합니다. 고정 스냅샷으로 이미 가져온 데이터셋은 변경되지 않습니다. 파일 교체와 함께 갱신하려면 같은 SQL로 **갱신 가능한 SQL 데이터셋**을 등록하고 차트·대시보드의 연결을 새 데이터셋으로 변경하세요.
+
+## PostgreSQL 실연결 예시
+
+`SELECT * FROM public.orders WHERE order_date >= :dt ORDER BY order_id`를 입력하고 `dt`의 값 자료형을 `date`, 값을 `2026-01-01`로 설정한 예시입니다. SQL 테스트에서 100행을 확인한 뒤 등록하면 전체 결과를 데이터셋으로 가져옵니다. 등록 완료 후 **생성 데이터셋 확인**을 눌러 탐색으로 이동합니다.
+
+![실제 PostgreSQL SQL 테스트와 날짜 파라미터](../images/postgres-connector/02-postgres-sql-preview.png)
+
+[실제 서버 검증 결과와 재현 명령](../validation/postgres-connector.md)에서 12,000행 추출·원천 변경 후 갱신·시간 초과·오류 처리를 확인할 수 있습니다.
