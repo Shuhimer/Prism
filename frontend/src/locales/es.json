@@ -3377,5 +3377,20 @@
   "Apply filter": "Apply filter",
   "More distribution: {0}": "More distribution: {0}",
   "More distribution": "More distribution",
-  "Select up to 50 values.": "Select up to 50 values."
+  "Select up to 50 values.": "Select up to 50 values.",
+  "SQL test passed": "SQL test passed",
+  "Review registration": "Review registration",
+  "등록 방식": "Registration mode",
+  "{0} seconds": "{0} seconds",
+  "Test preview: {0} rows · {1} columns": "Test preview: {0} rows · {1} columns",
+  "Test parameter values": "Test parameter values",
+  "Registration runs the full query. Date parameters are recalculated at execution time.": "Registration runs the full query. Date parameters are recalculated at execution time.",
+  "Search tables": "Search tables",
+  "Insert table {0}": "Insert table {0}",
+  "Insert into SQL": "Insert into SQL",
+  "No matching tables.": "No matching tables.",
+  "No tables are allowed for this connection. Ask an administrator to configure them.": "No tables are allowed for this connection. Ask an administrator to configure them.",
+  "Snapshot dataset": "Snapshot dataset",
+  "Confirm and register": "Confirm and register",
+  "Refreshable SQL dataset": "Refreshable SQL dataset"
 }

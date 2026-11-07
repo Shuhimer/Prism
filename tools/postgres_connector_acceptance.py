@@ -136,7 +136,7 @@ def main():
             select_value(p.get_by_role('combobox',name='값 기준',exact=True),'literal')
             select_value(p.get_by_role('combobox',name='값 자료형',exact=True),'date')
             p.get_by_role('textbox',name='값',exact=True).fill('2026-01-01')
-            expect(p.get_by_role('button',name='데이터셋 등록',exact=True)).to_be_disabled()
+            expect(p.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_disabled()
             with p.expect_response(lambda r:r.url.endswith('/connectors/query/test')) as response:
                 click(p.get_by_role('button',name='SQL 테스트',exact=True))
             preview=response.value.json();assert response.value.ok
@@ -144,11 +144,12 @@ def main():
                 preview=wait(preview)['result']
                 preview=preview.get('value',preview)
             assert len(preview['rows'])==100
-            expect(p.get_by_role('button',name='데이터셋 등록',exact=True)).to_be_enabled(timeout=30000)
+            expect(p.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_enabled(timeout=30000)
             p.get_by_role('checkbox',name='갱신 가능한 SQL 데이터셋으로 등록',exact=True).check()
             shot('02-postgres-sql-preview')
             with p.expect_response(lambda r:r.url.endswith('/managed-sources') and r.request.method=='POST') as created:
-                click(p.get_by_role('button',name='데이터셋 등록',exact=True))
+                click(p.get_by_role('button',name='등록 내용 확인',exact=True))
+                click(p.get_by_role('dialog',name='등록 내용 확인',exact=True).get_by_role('button',name='확정하여 등록',exact=True))
             source=created.value.json();assert created.value.ok
             expect(p.locator('.dataset-list button').filter(has_text=name)).to_be_visible(timeout=60000)
             source=get('/api/managed-sources/'+source['id'])

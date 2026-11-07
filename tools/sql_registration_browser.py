@@ -1,0 +1,116 @@
+"""Real H2 JDBC query preview, table browser and explicit registration acceptance.
+
+Requires the administrator-supplied H2 JAR; creates only a disposable local catalog.
+"""
+import argparse,json,os,shutil,socket,subprocess,sys,time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import httpx,jpype
+from playwright.sync_api import sync_playwright,expect
+from browser_inputs import select_value
+from browser_navigation import navigation_item
+ROOT=Path(__file__).resolve().parents[1]
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--jar',type=Path,default=ROOT/'.tools/h2-2.3.232.jar')
+parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/sql-registration')
+args=parser.parse_args();jar=args.jar.resolve();args.output.mkdir(parents=True,exist_ok=True)
+if not jar.is_file():parser.error('Supply --jar pointing to the H2 JDBC driver')
+ko=json.loads((ROOT/'frontend/src/locales/ko.json').read_text());L=lambda text:ko.get(text,text)
+expect.set_options(timeout=30000)
+with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
+ root=Path(temporary);url='jdbc:h2:file:'+str(root/'source')
+ jpype.startJVM(classpath=[str(jar)],convertStrings=True);jpype.JClass('org.h2.Driver')
+ connection=jpype.JClass('java.sql.DriverManager').getConnection(url,'sa','local-qa-only')
+ statement=connection.createStatement();statement.execute('CREATE TABLE ORDERS(ID BIGINT, AMOUNT DOUBLE, EVENT_DATE DATE)')
+ for i in range(1,121):statement.execute(f"INSERT INTO ORDERS VALUES ({i},{i*1.5},DATE '2026-11-07')")
+ for name in ['RETURNS',*[f'TABLE_{i:02}' for i in range(10)]]:statement.execute(f'CREATE TABLE {name}(ID BIGINT)')
+ statement.execute('CREATE TABLE "Order Details"(ID BIGINT)');statement.execute('INSERT INTO "Order Details" VALUES (1)')
+ statement.close();connection.close()
+ with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+ base=f'http://127.0.0.1:{port}';log=(args.output/'api.log').open('w');os.chmod(log.name,0o600)
+ environment={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':str(root/'service'),'PRISM_JDBC_DRIVER_DIR':str(jar.parent),'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'PYTHONPATH':str(ROOT/'backend'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1'}
+ process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port',str(port)],env=environment,cwd=ROOT/'backend',stdout=log,stderr=subprocess.STDOUT)
+ try:
+  with httpx.Client(base_url=base,trust_env=False,timeout=30) as api:
+   for _ in range(120):
+    try:
+     if api.get('/api/ready').status_code==200:break
+    except httpx.HTTPError:pass
+    time.sleep(.25)
+   else:raise AssertionError('Disposable API did not start')
+   profile=api.get('/api/me').json();profile['preferences'].update(language='ko',theme='system')
+   api.patch('/api/me',json={k:profile[k] for k in ('display_name','preferences','revision')}).raise_for_status()
+   tables=['PUBLIC.ORDERS','PUBLIC.RETURNS','PUBLIC.Order Details',*[f'PUBLIC.TABLE_{i:02}' for i in range(10)]]
+   response=api.post('/api/admin/connections',json={'alias':'qa_jdbc','kind':'jdbc','settings':{'jar':jar.name,'driver_class':'org.h2.Driver','tables':tables},'secrets':{'jdbc_url':url,'username':'sa','password':'local-qa-only'}});response.raise_for_status()
+   with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    context=browser.new_context(locale='ko-KR',color_scheme='light',viewport={'width':1600,'height':1100})
+    page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    page.goto(base+'/?view=work',wait_until='networkidle');navigation_item(page,'데이터 관리').click()
+    page.get_by_role('button',name='가져오기 / 연결',exact=True).click()
+    select_value(page.get_by_role('combobox',name='등록된 연결',exact=True),'qa_jdbc')
+    table_browser=page.get_by_role('region',name=L('Available tables'),exact=True)
+    expect(table_browser).to_be_visible();expect(table_browser.locator('li')).to_have_count(5)
+    search=table_browser.get_by_role('searchbox',name=L('Search tables'),exact=True);search.fill('RETURNS')
+    expect(table_browser.locator('li')).to_have_count(1)
+    table_browser.get_by_role('button',name=L('Insert table {0}').replace('{0}','PUBLIC.RETURNS'),exact=True).click()
+    sql=page.get_by_role('textbox',name='SQL',exact=True);expect(sql).to_have_value('SELECT * FROM "PUBLIC"."RETURNS"')
+    search.fill('');table_browser.get_by_role('button',name=L('다음'),exact=True).click();expect(table_browser.locator('li')).to_have_count(5)
+    table_browser.get_by_role('button',name=L('다음'),exact=True).click();expect(table_browser.locator('li')).to_have_count(3)
+    search.fill('Order Details');table_browser.get_by_role('button',name=L('Insert table {0}').replace('{0}','PUBLIC.Order Details'),exact=True).click()
+    expect(sql).to_have_value('SELECT * FROM "PUBLIC"."Order Details"')
+    page.get_by_role('button',name=L('Test SQL'),exact=True).click();expect(page.get_by_role('button',name=L('Review registration'),exact=True)).to_be_enabled()
+    search.fill('ORDERS');table_browser.get_by_role('button',name=L('Insert table {0}').replace('{0}','PUBLIC.ORDERS'),exact=True).click()
+    # Editing a real query preserves its predicates when a table identifier is inserted.
+    sql.fill('SELECT * FROM  WHERE ID >= 1');sql.evaluate('(node)=>node.setSelectionRange(14,14)')
+    table_browser.get_by_role('button',name=L('Insert table {0}').replace('{0}','PUBLIC.ORDERS'),exact=True).click();expect(sql).to_have_value('SELECT * FROM "PUBLIC"."ORDERS" WHERE ID >= 1')
+    sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE ID >= :minimum')
+    select_value(page.get_by_role('combobox',name=L('Value type'),exact=True),'integer')
+    value=page.get_by_role('textbox',name=L('Value'),exact=True);value.fill('1')
+    review=page.get_by_role('button',name=L('Review registration'),exact=True)
+    expect(review).to_be_disabled();assert api.get('/api/datasets').json()==[]
+    def test_sql():
+     page.get_by_role('button',name=L('Test SQL'),exact=True).click();expect(review).to_be_enabled()
+    test_sql();assert api.get('/api/datasets').json()==[] and api.get('/api/managed-sources').json()==[]
+    value.fill('2');expect(review).to_be_disabled();test_sql()
+    sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE ID >= :minimum ORDER BY ID');expect(review).to_be_disabled();value.fill('1');test_sql()
+    page.get_by_role('textbox',name=L('결과 데이터셋 이름'),exact=True).fill('JDBC confirmed query')
+    expect(review).to_be_enabled()
+    page.locator('.management-drawer-body').evaluate('(node)=>node.scrollTop=0')
+    page.screenshot(path=str(args.output/'query-preview.png'),full_page=True)
+    review.click()
+    confirmation=page.get_by_role('dialog',name=L('Review registration'),exact=True)
+    expect(confirmation).to_contain_text('JDBC confirmed query');expect(confirmation).to_contain_text('qa_jdbc')
+    expect(confirmation).to_contain_text(L('Test preview: {0} rows · {1} columns').replace('{0}','100').replace('{1}','3'))
+    assert api.get('/api/datasets').json()==[] and api.get('/api/managed-sources').json()==[]
+    page.keyboard.press('Escape');expect(confirmation).to_have_count(0);expect(review).to_be_focused()
+    review.click();page.screenshot(path=str(args.output/'registration-light.png'),full_page=True)
+    page.emulate_media(color_scheme='dark');expect(page.locator('html')).to_have_attribute('data-theme','dark')
+    page.screenshot(path=str(args.output/'registration-dark.png'),full_page=True)
+    page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    expect(confirmation.get_by_role('button',name=L('Confirm and register'),exact=True)).to_be_visible()
+    page.screenshot(path=str(args.output/'registration-mobile.png'),full_page=True)
+    page.set_viewport_size({'width':1600,'height':1100})
+    confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
+    sources=api.get('/api/managed-sources').json();assert len(sources)==1
+    assert api.get('/api/datasets/'+sources[0]['id']).json()['rows']==120
+    # Snapshot mode also requires a fresh test and a separate final confirmation.
+    page.get_by_role('checkbox',name=L('갱신 가능한 SQL 데이터셋으로 등록'),exact=True).uncheck()
+    expect(review).to_be_disabled();page.get_by_role('textbox',name=L('결과 데이터셋 이름'),exact=True).fill('JDBC snapshot')
+    test_sql();review.click();expect(confirmation).to_contain_text(L('Snapshot dataset'))
+    confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
+    assert len(api.get('/api/managed-sources').json())==1
+    assert any(row['name']=='JDBC snapshot' and row['rows']==120 for row in api.get('/api/datasets').json())
+    sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE ID < 0');page.get_by_role('button',name=L('Test SQL'),exact=True).click()
+    expect(page.locator('.sql-dataset').get_by_role('alert')).to_be_visible();expect(review).to_be_disabled()
+    assert not errors,errors
+    (args.output/'result.json').write_text(json.dumps({'jdbc':'H2 2.3.232 actual file database','source_rows':120,'preview_rows':100,'allowed_tables':13,'table_search_and_insert':True,'sql_and_parameter_retest':True,'no_creation_before_confirmation':True,'managed_and_snapshot':True,'empty_preview_blocked':True,'themes':['light','dark'],'mobile_width':390,'browser_errors':errors},indent=2)+'\n')
+    browser.close()
+ finally:
+  process.terminate()
+  try:process.wait(timeout=15)
+  except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
+  log.close()
+print('PASS: actual JDBC preview, searchable tables, changed-query retest, explicit confirmation, managed/snapshot registration, empty result, themes and mobile.')

@@ -3377,5 +3377,20 @@
   "Apply filter": "필터 적용",
   "More distribution: {0}": "분포 더보기: {0}",
   "More distribution": "분포 더보기",
-  "Select up to 50 values.": "최대 50개 값을 선택할 수 있습니다."
+  "Select up to 50 values.": "최대 50개 값을 선택할 수 있습니다.",
+  "SQL test passed": "SQL 테스트 통과",
+  "Review registration": "등록 내용 확인",
+  "등록 방식": "등록 방식",
+  "{0} seconds": "{0}초",
+  "Test preview: {0} rows · {1} columns": "테스트 미리보기: {0}행 · {1}개 컬럼",
+  "Test parameter values": "테스트 매개변수 값",
+  "Registration runs the full query. Date parameters are recalculated at execution time.": "등록 시 전체 쿼리를 실행합니다. 날짜 매개변수는 실행 시점에 다시 계산합니다.",
+  "Search tables": "테이블 검색",
+  "Insert table {0}": "{0} 테이블 삽입",
+  "Insert into SQL": "SQL에 삽입",
+  "No matching tables.": "일치하는 테이블이 없습니다.",
+  "No tables are allowed for this connection. Ask an administrator to configure them.": "허용된 테이블이 없습니다. 관리자에게 연결 설정을 요청하세요.",
+  "Snapshot dataset": "스냅샷 데이터셋",
+  "Confirm and register": "확정하여 등록",
+  "Refreshable SQL dataset": "갱신 가능한 SQL 데이터셋"
 }

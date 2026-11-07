@@ -27,13 +27,13 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Test SQL',exact=True).click()
     page.get_by_text('Incremental refresh (pilot)',exact=True).click()
     page.get_by_role('checkbox',name='Extract appended rows with an integer cursor').check()
-    register=page.get_by_role('button',name='Register dataset',exact=True);expect(register).to_be_disabled()
+    register=page.get_by_role('button',name='Review registration',exact=True);expect(register).to_be_disabled()
     for label,column in [('Unique append-only key','id'),('Integer watermark','watermark')]:
         field=page.get_by_label(label,exact=True);field.fill(column);page.get_by_role('option',name=column,exact=True).click()
     page.get_by_label('Overlap (watermark units)',exact=True).fill('2')
     page.get_by_role('checkbox',name='I confirm existing rows are immutable and keys are unique.').check()
     expect(register).to_be_enabled();page.screenshot(path=str(out/'incremental-registration.png'));page.locator('.sql-dataset').screenshot(path=str(out/'incremental-form.png'))
-    register.click();page.locator('.managed-source').wait_for()
+    register.click();page.get_by_role('dialog',name='Review registration',exact=True).get_by_role('button',name='Confirm and register',exact=True).click();page.locator('.managed-source').wait_for()
     registered=next(body for path,body in requests if path=='/managed-sources')
     assert registered['incremental']['key']=='id' and registered['incremental']['overlap']==2
     page.locator('.managed-source summary').click()
