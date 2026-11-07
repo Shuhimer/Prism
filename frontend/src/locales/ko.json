@@ -3348,5 +3348,16 @@
   "Greater than this value": "이 값보다 큰 값",
   "Less than this value": "이 값보다 작은 값",
   "Contains this text": "이 텍스트 포함",
-  "Does not contain this text": "이 텍스트 제외"
+  "Does not contain this text": "이 텍스트 제외",
+  "After this value": "이 시점 이후",
+  "Before this value": "이 시점 이전",
+  "On or after": "해당 날짜부터",
+  "On or before": "해당 날짜까지",
+  "After date": "이후",
+  "Before date": "이전",
+  "Retry summary: {0}": "요약 다시 조회: {0}",
+  "No valid values": "유효한 값 없음",
+  "Header summary": "헤더 요약",
+  "Hide header summary": "헤더 요약 숨기기",
+  "Show header summary": "헤더 요약 표시"
 }

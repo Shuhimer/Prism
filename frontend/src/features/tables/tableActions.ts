@@ -24,7 +24,7 @@ export function cellActions(context:TableActionContext, value:TableCell, kind:Ta
     {label:t('Copy cell value'),run:()=>copy(String(value??''))},
     add(t('Filter to this value'),value==null?'is_null':'eq',true),
     add(t('Exclude this value'),value==null?'not_null':'neq'),
-    ...(value!=null&&['numeric','date','datetime'].includes(kind)?[add(t('Greater than this value'),'gt'),add(t('Less than this value'),'lt')]:value!=null&&kind==='text'?[add(t('Contains this text'),'contains'),add(t('Does not contain this text'),'not_contains')]:[]),
+    ...(value!=null&&['numeric','date','datetime'].includes(kind)?[add(kind==='numeric'?t('Greater than this value'):t('After this value'),'gt'),add(kind==='numeric'?t('Less than this value'):t('Before this value'),'lt')]:value!=null&&kind==='text'?[add(t('Contains this text'),'contains'),add(t('Does not contain this text'),'not_contains')]:[]),
     ...columnActions(context),
   ];
 }

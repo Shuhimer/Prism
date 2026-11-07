@@ -430,3 +430,30 @@ def test_spill_join_random_columns_share_canonical_observations(local,monkeypatc
     monkeypatch.setattr(polars_engine,'unsafe_reason',lambda *_:'forced join spill')
     results=[d.distribution(joined['id'],d.DistributionRequest(column=column,mode='random',row_limit=50)) for column in ['a','b','a']]
     assert results[0]['bins']==results[1]['bins']==results[2]['bins']
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+def test_header_summary_filters_before_aggregation_and_sampling(local,monkeypatch,backend):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    data=storage.save('header summary',pd.DataFrame({'group':['a','b','a','b'],'x':[1,100,3,200]}))
+    spec=d.DistributionRequest(column='x',mode='all',table_filters=[{'column':'group','operator':'eq','value':'a'}])
+    result=d.distribution(data['id'],spec)
+    assert result['total_rows']==result['analyzed_rows']==2
+    assert sum(bin['count'] for bin in result['bins'])==2
+    assert min(bin['lower'] for bin in result['bins'])==1
+    assert max(bin['upper'] for bin in result['bins'])==3
+    empty=d.distribution(data['id'],d.DistributionRequest(column='x',table_filters=[{'column':'x','operator':'gt','value':'1000'}]))
+    assert empty['analyzed_rows']==0 and empty['valid_count']==0
+    with pytest.raises(HTTPException):
+        d.distribution(data['id'],d.DistributionRequest(column='x',table_filters=[{'column':'hidden','operator':'eq','value':'a'}]))
+
+
+def test_shared_header_summary_checks_summary_and_filter_columns():
+    from app.cluster.shared_boards import TableDistributionBody,validate_table_distribution,scoped_job
+    widget={'tableColumns':['shown']}
+    validate_table_distribution(widget,TableDistributionBody(column='shown'))
+    for body in [TableDistributionBody(column='hidden'),TableDistributionBody(column='shown',table_filters=[{'column':'hidden','operator':'eq','value':'a'}])]:
+        with pytest.raises(HTTPException):validate_table_distribution(widget,body)
+    job={'id':'j','kind':'distribution','status':'succeeded','created_at':'','updated_at':'','error':None,'result':{'value':{'dataset_id':'private','version_id':'physical','column':'shown','bins':[]}}}
+    value=scoped_job(job,'g')['result']['value']
+    assert value=={'column':'shown','bins':[]}
+    assert job['result']['value']['dataset_id']=='private'

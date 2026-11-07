@@ -177,6 +177,8 @@ def scoped_job(job, grant_id):
             allowed['result']['value'] = public_insight(allowed['result']['value'])
         else:
             allowed['result']['value'].pop('provenance', None)
+            if job.get('kind')=='distribution':
+                for key in ['dataset_id','version_id']:allowed['result']['value'].pop(key,None)
             from ..result_basis import public
             if 'basis' in allowed['result']['value']:
                 allowed['result']['value']['basis'] = public(allowed['result']['value']['basis'])
@@ -236,6 +238,36 @@ def table(grant_id: str, widget_id: str, body: TableBody):
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
         conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (grant_id, job['id'], widget_id, board['revision']))
         return JSONResponse(scoped_job(job, grant_id), status_code=202)
+
+
+class TableDistributionBody(TableBody):
+    column: str = Field(min_length=1,max_length=10000)
+
+
+def validate_table_distribution(widget,body):
+    validate_table_view(widget,body)
+    if body.column not in widget['tableColumns']:
+        raise HTTPException(422,'Only this shared table’s visible columns can be summarized.')
+
+
+@router.post('/{grant_id}/widgets/{widget_id}/distribution')
+def table_distribution(grant_id:str,widget_id:str,body:TableDistributionBody):
+    from ..features.datasets.distributions import DistributionRequest
+    cluster_only()
+    with db.connection() as conn:
+        board=access(conn,grant_id,lock=True)
+        widget=widget_from(board,widget_id,'table')
+        validate_table_distribution(widget,body)
+        permitted=board_selection_columns(board,widget['datasetId'])
+        if any(condition.operator not in permitted.get(condition.column,set()) for condition in body.filters):
+            raise HTTPException(422,'Only disclosed columns can be used for linked filters.')
+        spec=DistributionRequest(column=body.column,table_filters=body.table_filters,filters=body.filters,
+            related_filters=related_conditions(board,body),relationship_revision=body.relationship_revision)
+        with scope(board['owner_subject'],board['workspace']):
+            job=repository.submit('distribution',{'identifier':widget['datasetId'],'spec':spec.model_dump(),
+                'shared_scope':f'{grant_id}:{widget_id}:{board["revision"]}'},conn=conn)
+        conn.execute('INSERT INTO prism_shared_jobs(grant_id,job_id,widget_id,revision) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING',(grant_id,job['id'],widget_id,board['revision']))
+        return JSONResponse(scoped_job(job,grant_id),status_code=202)
 
 
 def authorized_job(conn, grant_id, job_id):

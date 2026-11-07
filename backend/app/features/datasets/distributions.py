@@ -10,12 +10,17 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from ... import assets, storage
+from ...query_models import CrossFilter, RelatedFilter, TableFilter, TableQuery
 
 DEFAULT_ROWS = 10_000
 MAX_ROWS = 1_000_000
 
 
 class DistributionRequest(BaseModel):
+    table_filters: list[TableFilter] = Field(default_factory=list, max_length=100)
+    filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+    related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
+    relationship_revision: int | None = Field(default=None, ge=0)
     column: str = Field(min_length=1, max_length=10000)
     mode: Literal["auto", "all", "random", "first", "last"] = "auto"
     row_limit: int = Field(default=DEFAULT_ROWS, ge=1, le=MAX_ROWS)
@@ -127,6 +132,12 @@ def aggregate(frame, *, numeric, spec):
 
 @storage.pinned_entry
 def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = False):
+    from ..relationships.execution import scope
+    with scope(identifier,spec.related_filters,spec.relationship_revision):
+        return _distribution(identifier,spec,worker=worker)
+
+
+def _distribution(identifier: str, spec: DistributionRequest, *, worker: bool = False):
     # Match normal dataset visibility and immutable-version authorization without
     # storage.get's legacy uncached whole-dataset profiling fallback.
     assets.visible("dataset", identifier)
@@ -150,6 +161,8 @@ def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = F
     schema = frame.collect_schema()
     if spec.column not in schema:
         raise HTTPException(422, "Unknown distribution column")
+    from ..tables.operations import polars_filter
+    frame=polars_filter(frame,TableQuery(filters=spec.filters,table_filters=spec.table_filters),{name:str(dtype) for name,dtype in schema.items()})
     numeric = schema[spec.column].is_numeric()
     frame = frame.select(pl.col(spec.column).alias("value"))
     total = p.collect(frame.select(pl.len().alias("rows"))).item()

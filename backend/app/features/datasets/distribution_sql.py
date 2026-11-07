@@ -10,7 +10,10 @@ def summarize(identifier,spec):
         from fastapi import HTTPException
         raise HTTPException(422,'Unknown distribution column')
     numeric=engine.numeric(columns[spec.column])
-    raw_source=engine.source(identifier)
+    from ..tables.operations import sql_where
+    from ...query_models import TableQuery
+    clause=sql_where(TableQuery(filters=spec.filters,table_filters=spec.table_filters),columns)
+    raw_source=f'SELECT * FROM ({engine.source(identifier)}) WHERE {clause}'
     source=f'SELECT {engine.ident(spec.column)} AS value FROM ({raw_source})'
     materialized=storage.definition(identifier)['kind']=='file'
     with engine.session() as conn:

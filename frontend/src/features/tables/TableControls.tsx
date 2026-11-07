@@ -1,9 +1,10 @@
+import {filterLabels} from './tableLabels';
 import {TableSortEditor} from './TableSortEditor';
 import {TableConditionBar} from './TableConditionBar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../../useDialogFocus';
-import { Filter, X } from 'lucide-react';
+import { Filter, ChartNoAxesColumn, X } from 'lucide-react';
 import { t, tr } from '../../i18n';
 import { SelectField } from '../inputs/SelectField';
 import { emptyTableView, tableSorts, filterOperators, type TableColumnKind, type TableFilter, type TableView } from './tableView';
@@ -15,7 +16,8 @@ function TableViewDialog({ close, children, focusValue }: { close: () => void; c
     {children}
   </section></div>, document.body);
 }
-export function TableControls({ compact=false, kinds={}, columns, value, onChange, translateHeaders, remote, errorMessage, filterRequest }: {
+export function TableControls({ compact=false, summaryEnabled=false, onSummaryChange, summaryAvailable=false, kinds={}, columns, value, onChange, translateHeaders, remote, errorMessage, filterRequest }: {
+  summaryEnabled?:boolean;onSummaryChange?:(enabled:boolean)=>void;summaryAvailable?:boolean;
   kinds?: Record<string, TableColumnKind>; compact?: boolean; filterRequest?: { column: string; nonce: number } | null;
   columns: string[]; value: TableView; onChange: (view: TableView) => void; translateHeaders: boolean; remote: boolean; errorMessage?: string;
 }) {
@@ -24,24 +26,27 @@ export function TableControls({ compact=false, kinds={}, columns, value, onChang
   const [open, setOpen] = useState(false);
   const [column, setColumn] = useState(''), [operator, setOperator] = useState<TableFilter['operator']>('contains'), [text, setText] = useState('');
   useEffect(() => { if (filterRequest) { setColumn(filterRequest.column); setOperator(filterOperators(kinds[filterRequest.column]||'text')[0]); setText(''); setOpen(true); } }, [filterRequest]);
-  const labels = { not_contains:t("Does not contain text"), starts_with:t("Starts with"), ends_with:t("Ends with"), gte:t("Greater than or equal"), lte:t("Less than or equal"), contains: t("Contains text"), eq: t("Equals"), neq: t("Does not equal"), gt: t("Greater than"), lt: t("Less than"), is_null: t("Is empty (null)"), not_null: t("Is not empty") };
+
   const options = columns.map(name => ({ value: name, label: translateHeaders ? t(name) : name }));
   const sorts=tableSorts(value), kind=kinds[column]||'text', operators=filterOperators(kind);
   useEffect(()=>{setOperator(current=>filterOperators(kind).includes(current)?current:filterOperators(kind)[0]);},[kind]);
+  const labels=filterLabels(kind,t);
+  const labelFor=(filter:TableFilter)=>filterLabels(kinds[filter.column]||'text',t)[filter.operator];
   const active = value.table_filters.length > 0 || sorts.length>0;
   return <div className="table-controls" data-export-ignore="true">
-    {(!compact || active) && <button ref={trigger} type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{sorts.length>0 && <> · {sorts.map((item,i)=>`${i+1}. ${translateHeaders?t(item.column):item.column} ${item.direction==='asc'?'↑':'↓'}`).join(' · ')}</>}</span>}</button>}
-    {!compact&&active&&<TableConditionBar value={value} labels={labels} columnLabel={column=>translateHeaders?t(column):column} remove={index=>change({...value,table_filters:value.table_filters.filter((_,i)=>i!==index)})} clearSort={column=>change({...value,sort:sorts.length>1?sorts.filter(item=>item.column!==column):null})} reset={()=>change(emptyTableView)} expand={()=>setOpen(true)}/>}
+    <div className="table-controls-toolbar">{(!compact || active || summaryEnabled) && <button ref={trigger} type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{sorts.length>0 && <> · {sorts.map((item,i)=>`${i+1}. ${translateHeaders?t(item.column):item.column} ${item.direction==='asc'?'↑':'↓'}`).join(' · ')}</>}</span>}</button>}
+    {(!compact||active||summaryEnabled)&&onSummaryChange&&summaryAvailable&&<button type="button" className="table-header-summary-toggle" aria-pressed={summaryEnabled} onClick={()=>onSummaryChange(!summaryEnabled)}><ChartNoAxesColumn size={14} aria-hidden="true"/>{t('Header summary')}</button>}</div>
+    {!compact&&active&&<TableConditionBar value={value} filterLabel={labelFor} columnLabel={column=>translateHeaders?t(column):column} remove={index=>change({...value,table_filters:value.table_filters.filter((_,i)=>i!==index)})} clearSort={column=>change({...value,sort:sorts.length>1?sorts.filter(item=>item.column!==column):null})} reset={()=>change(emptyTableView)} expand={()=>setOpen(true)}/>}
     {open && <TableViewDialog focusValue={!!column} close={() => setOpen(false)}>
     <div className="table-controls-body">{errorMessage && <p className="context-status error" role="alert">{errorMessage}</p>}<p className="small-note">{remote ? t("Applies to all matching dataset rows on the server.") : t("Applies to the complete result shown by this table.")}</p>
       <form className="table-filter-form" onSubmit={event => { event.preventDefault(); if (!columns.includes(column)) return; onChange({ ...value, table_filters: [...value.table_filters, { column, operator, value: kind==='boolean'?(text||'true'):text }] }); setText(''); }}>
         <SelectField searchable label={t("Filter column")} value={column} onChange={column=>{setColumn(column);setOperator(filterOperators(kinds[column]||'text')[0]);setText('');}} options={options}/>
-        <SelectField label={t("Filter condition")} value={operator} onChange={v => setOperator((v || 'contains') as TableFilter['operator'])} options={operators.map(value=>({value,label:labels[value]}))}/>
+        <SelectField label={t("Filter condition")} value={operator} onChange={v => setOperator((v || filterOperators(kind)[0]) as TableFilter['operator'])} options={operators.map(value=>({value,label:labels[value]}))}/>
         {!['is_null', 'not_null'].includes(operator) && (kind==='boolean'?<SelectField label={t('Filter value')} value={text||'true'} onChange={setText} options={[{value:'true',label:t('True')},{value:'false',label:t('False')}]}/>:<label className="field"><span>{t("Filter value")}</span><input data-filter-value type={kind==='numeric'?'number':kind==='date'?'date':kind==='datetime'?'datetime-local':'text'} step={kind==='numeric'?'any':kind==='datetime'?'0.001':undefined} maxLength={1000} required={kind!=='text'} value={text} onChange={event => setText(event.target.value)} /></label>)}
         <button className="button" type="submit" disabled={!columns.includes(column) || value.table_filters.length >= 100}>{t("Add filter")}</button>
       </form>
       <TableSortEditor value={value} columns={columns} columnLabel={column=>translateHeaders?t(column):column} onChange={onChange}/>
-      <div className="table-active-filters">{value.table_filters.map((filter, i) => <button type="button" className="button" key={i} aria-label={tr`Remove filter: ${filter.column}`} onClick={() => { onChange({ ...value, table_filters: value.table_filters.filter((_, n) => n !== i) }); resetButton.current?.focus(); }}><span>{translateHeaders ? t(filter.column) : filter.column} · {labels[filter.operator]} {['is_null', 'not_null'].includes(filter.operator) ? '' : filter.value}</span><X size={12}/></button>)}<button ref={resetButton} type="button" className="text-button" onClick={() => onChange(emptyTableView)}>{t("Reset table view")}</button></div>
+      <div className="table-active-filters">{value.table_filters.map((filter, i) => <button type="button" className="button" key={i} aria-label={tr`Remove filter: ${filter.column}`} onClick={() => { onChange({ ...value, table_filters: value.table_filters.filter((_, n) => n !== i) }); resetButton.current?.focus(); }}><span>{translateHeaders ? t(filter.column) : filter.column} · {labelFor(filter)} {['is_null', 'not_null'].includes(filter.operator) ? '' : filter.value}</span><X size={12}/></button>)}<button ref={resetButton} type="button" className="text-button" onClick={() => onChange(emptyTableView)}>{t("Reset table view")}</button></div>
     </div></TableViewDialog>}
   </div>;
 }

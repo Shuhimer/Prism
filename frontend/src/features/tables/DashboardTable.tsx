@@ -1,3 +1,4 @@
+import type {HeaderSummary} from './headerSummary';
 import type {RelatedFilter} from '../relationships/model';
 import { WidgetHeading } from '../dashboards/WidgetHeading';
 import { deferredRequest } from '../../lib/async/deferredRequest';
@@ -51,6 +52,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
       }, 120,
     );
   }, [widget.sharedBoardId, widget.id, widget.datasetId, columns, viewport, filterKey, relatedKey, relatedVersion, retry, dataVersion, view]);
+  const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal)=>api<HeaderSummary>(widget.sharedBoardId?`/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/distribution`:`/datasets/${widget.datasetId}/distribution`,{...post({column,table_filters:current.table_filters,filters:JSON.parse(filterKey),related_filters:relatedFilters,relationship_revision:relationshipRevision}),signal}),[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
   const condition = selected?.conditions[0];
   const chosen = condition?.operator === 'in' ? { column: condition.column, values: condition.values || [] } : undefined;
   function selectCell(column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) {
@@ -59,7 +61,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
   }
   return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id} aria-label={widget.config.title}>
     <WidgetHeading widget={widget}><button className="icon-button" aria-label={t("행 이동")} title={t("행 이동")} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}><ListOrdered size={14}/></button>{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</WidgetHeading>
-    <VirtualTable columnTypes={page?.columnTypes} compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
+    <VirtualTable loadHeaderSummary={loadHeaderSummary} summaryRevision={JSON.stringify([widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion])} columnTypes={page?.columnTypes} compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
     {error && <div className="widget-status" role="alert">{error}<button className="text-button" onClick={() => setRetry(n=>n+1)}>{t("다시 시도")}</button></div>}
     {(selected || filters.length>0 || relatedFilters.length>0) && <div className="widget-status" role="status">{t("연동 필터 적용")}</div>}
   </section>;

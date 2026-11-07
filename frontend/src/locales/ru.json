@@ -3348,5 +3348,16 @@
   "Greater than this value": "Greater than this value",
   "Less than this value": "Less than this value",
   "Contains this text": "Contains this text",
-  "Does not contain this text": "Does not contain this text"
+  "Does not contain this text": "Does not contain this text",
+  "After this value": "After this value",
+  "Before this value": "Before this value",
+  "On or after": "On or after",
+  "On or before": "On or before",
+  "After date": "After date",
+  "Before date": "Before date",
+  "Retry summary: {0}": "Retry summary: {0}",
+  "No valid values": "No valid values",
+  "Header summary": "Header summary",
+  "Hide header summary": "Hide header summary",
+  "Show header summary": "Show header summary"
 }

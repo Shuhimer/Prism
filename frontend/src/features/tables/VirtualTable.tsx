@@ -1,3 +1,5 @@
+import {HeaderSummaryCell,useHeaderSummary} from './HeaderSummary';
+import {summarizeHeader,type HeaderSummaryLoader} from './headerSummary';
 import {columnActions, cellActions, type TableActionContext} from './tableActions';
 import { useContextMenu } from '../context-menu/ContextMenu';
 import { copyText } from '../context-menu/clipboard';
@@ -15,6 +17,8 @@ import { axisWindow, itemPosition } from './virtualGrid';
 export type TableViewport = { rowStart: number; rowEnd: number; columnStart: number; columnEnd: number };
 export type TableProps = {
   compact?: boolean;
+  loadHeaderSummary?:HeaderSummaryLoader;
+  summaryRevision?:string;
   columnTypes?: Record<string, string>;
   errorMessage?: string;
   view?: TableView;
@@ -35,11 +39,14 @@ export type TableProps = {
   onCellClick?: (column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) => void;
   selectedCells?: { column: string; values: (string | null)[] };
 };
-const ROW = 32, COLUMN = 160, HEADER = 32, INDEX = 48, HEIGHT = 340;
+const ROW = 32, COLUMN = 160, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ compact=false, columnTypes={}, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision='', columnTypes={}, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
+  const [showSummary,setShowSummary]=useState(false);
+  const HEADER=32+(showSummary?62:0);
+  function headerActions(column:string,doc:Document){return [...columnActions(actionContext(column,doc)),...(!remote||loadHeaderSummary?[{label:showSummary?t('Hide header summary'):t('Show header summary'),separator:true,run:()=>setShowSummary(value=>!value)}]:[])];}
   function actionContext(column:string,doc:Document):TableActionContext {
     return {view,column,change:changeView,t,copy:text=>copyText(text,doc),filter:()=>setFilterRequest(previous=>({column,nonce:(previous?.nonce||0)+1}))};
   }
@@ -135,13 +142,16 @@ export function VirtualTable({ compact=false, columnTypes={}, errorMessage, colu
     const node=scroller.current;
     if(node){const left=nextColumn*COLUMN;if(left<node.scrollLeft)node.scrollLeft=left;else if(left+COLUMN>node.scrollLeft+viewport.width-INDEX)node.scrollLeft=left+COLUMN-viewport.width+INDEX;measure();}
   }
+  const summaryColumns=visibleColumns.map(index=>columns[index-columnOffset]).filter(Boolean);
+  const summaries=useHeaderSummary(showSummary&&remote,summaryColumns,view,loadHeaderSummary,summaryRevision);
+  const localSummaries=useMemo(()=>showSummary&&!remote?Object.fromEntries(summaryColumns.map(column=>[column,{value:summarizeHeader(rows.map(row=>row[column]),kinds[column])}])):{},[showSummary,remote,rows,JSON.stringify(summaryColumns),JSON.stringify(kinds)]);
   return <div className="virtual-table-container">
-    <TableControls compact={compact} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
+    <TableControls compact={compact} summaryEnabled={showSummary} onSummaryChange={setShowSummary} summaryAvailable={!remote||!!loadHeaderSummary} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
     {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
       <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
       <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
     </form>}
-    <div ref={scroller} className="table-scroll virtual-table" style={{ height }} onScroll={scroll} onKeyDown={keyboard} tabIndex={0} role="region" aria-label={tr`${label} 스크롤 영역`}>
+    <div ref={scroller} className={`table-scroll virtual-table ${showSummary?'with-header-summary':''}`} style={{ height }} onScroll={scroll} onKeyDown={keyboard} tabIndex={0} role="region" aria-label={tr`${label} 스크롤 영역`}>
     <table role="grid" aria-label={label} aria-rowcount={totalRows + 1} aria-colcount={totalColumns + 1} aria-busy={loading} style={{ width: Math.max(INDEX, horizontal.extent), height: Math.max(HEADER, vertical.extent) }}>
       <thead role="rowgroup"><tr role="row" aria-rowindex={1}>
         <th role="columnheader" aria-colindex={1} className="virtual-index" style={{ width: INDEX }}>#</th>
@@ -150,8 +160,9 @@ export function VirtualTable({ compact=false, columnTypes={}, errorMessage, colu
           const name = (translateHeaders ? t(column) : column) || tr`열 ${index + 1}`;
           const priority = sorts.findIndex(item => item.column === column);
           const sorted = priority >= 0 ? sorts[priority].direction : null;
-          return <th onContextMenu={event=>column&&contextMenu(event,columnActions(actionContext(column,event.currentTarget.ownerDocument)))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={priority === 0 ? sorted === 'asc' ? 'ascending' : 'descending' : priority > 0 ? 'other' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
+          return <th onContextMenu={event=>column&&contextMenu(event,headerActions(column,event.currentTarget.ownerDocument))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={priority === 0 ? sorted === 'asc' ? 'ascending' : 'descending' : priority > 0 ? 'other' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
             <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column || (priority < 0 && sorts.length >= MAX_SORT_COLUMNS)} title={sorts.length >= MAX_SORT_COLUMNS && priority < 0 ? t("Up to 5 sort columns. Remove a sort to add another.") : tr`Sort by ${name}`} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted ? `${priority + 1}${sorted === 'asc' ? '↑' : '↓'}` : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
+            {showSummary&&<div className="header-summary-cell"><HeaderSummaryCell column={name} entry={remote?summaries.get(column):localSummaries[column]} retry={()=>summaries.retry(column)}/></div>}
           </th>;
         })}
       </tr></thead>

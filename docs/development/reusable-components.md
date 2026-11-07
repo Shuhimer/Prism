@@ -40,3 +40,11 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - 실제 UI 연동은 `tools/table_interactions_acceptance.py`와 `tools/ux_release_acceptance.py`로 확인합니다.
 
 서비스의 다른 기능에도 같은 경계를 적용합니다. 기존 최상위 오케스트레이터와 서비스 전용 UI 의존성이 남아 있으므로 모든 파일이 독립 패키지라고 가정하지 않습니다. 새 기능과 수정 기능부터 이 경계를 지키고 공용 도메인 코드의 복제 대신 재사용을 우선합니다.
+
+## 헤더 요약 확장
+
+`headerSummary.ts`의 `summarizeHeader`는 외부 import 없는 로컬 결과 집계 함수입니다. `HeaderSummary.tsx`는 `loadHeaderSummary(column, view, signal)` loader와 `summaryRevision`을 받으므로 특정 API나 데이터셋 ID를 알지 않습니다. 이 props는 가상 표에 전달하고, 실제 조회는 DatasetTable·DashboardTable이 연결합니다. loader는 현재 필터 결과를 집계해야 하며 현재 viewport의 행만 집계해서 전체 분포로 표시하면 안 됩니다.
+
+서버 분포 요청의 `table_filters`, `filters`, `related_filters`, `relationship_revision`은 표와 같은 검증·관계 필터 범위를 사용합니다. 공유 표는 `/shared-dashboards/{grant}/widgets/{widget}/distribution`에서 공개된 요약 컬럼과 조건 컬럼만 허용합니다. 순서 변경은 분포 캐시를 무효화하지 않으며 원천 버전·필터 변경은 무효화합니다. 보이지 않는 컬럼 조회는 취소하고, 실패한 요약은 개별 재시도할 수 있습니다.
+
+`tableLabels.ts`는 번역 함수를 주입받아 숫자·시간 조건의 표시 이름을 구성합니다. 조건 편집기·활성 칩에서 같은 함수를 사용하여 의미와 문구를 맞춥니다.
