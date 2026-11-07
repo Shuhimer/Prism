@@ -1,0 +1,10 @@
+.help-tip-trigger{display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;width:28px;height:28px;margin-inline:3px;padding:4px;border:0;border-radius:5px;background:transparent;color:var(--text-muted);cursor:help;line-height:1}
+.help-tip-trigger:hover,.help-tip-trigger[aria-expanded=true]{color:var(--text);background:var(--surface-muted)}
+.help-tip-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.help-tip-content{position:fixed;z-index:10000;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);box-shadow:0 6px 24px #0003;font-size:12px;font-weight:400;line-height:1.65;white-space:normal;overflow-wrap:anywhere;text-align:start}
+.help-tip-content p{margin:0 0 8px}.help-tip-content p:last-child{margin-bottom:0}
+.context-help{display:flex;align-items:center;gap:4px;min-width:0;color:var(--text-muted);font-size:12px}
+
+.context-action{display:flex;align-items:center;gap:4px;min-width:0}.context-action>.button{flex:1;min-width:0}
+.exporting .help-tip-trigger,.exporting .help-tip-content{display:none!important}
+@media print{.help-tip-trigger,.help-tip-content{display:none!important}}

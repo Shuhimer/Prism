@@ -1,3 +1,4 @@
+import {HelpTip} from './features/inputs/HelpTip';
 import {BuilderSectionNavigation,useBuilderSections} from './features/charts/BuilderSectionNavigation';
 import {createPortal} from 'react-dom';
 import {MetricPicker} from './features/metrics/MetricPicker';
@@ -46,7 +47,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result,language]);
   const temporal = (dtype: string) => /^(DATE$|TIMESTAMP)/i.test(dtype);
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
-  const saveActions=<div className="save-chart">{!editing&&<SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<button className="button primary full" onClick={onSave} disabled={!result || loading || !!error || boards.find(b => b.id === boardId)?.role === 'viewer'}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button>{!editing&&<p className="small-note">{t("보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.")}</p>}</div>;
+  const saveActions=<div className="save-chart">{!editing&&<SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<div className="context-action"><button className="button primary full" onClick={onSave} disabled={!result || loading || !!error || boards.find(b => b.id === boardId)?.role === 'viewer'}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button>{!editing&&<HelpTip label={t('Dashboard placement')}>{t('보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.')}</HelpTip>}</div></div>;
   return <div className="builder-layout">
     {!editing&&<BuilderSectionNavigation sections={sections}/>}
     <div className="builder-main">

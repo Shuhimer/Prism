@@ -3410,5 +3410,18 @@
   "Set rows, days, or both. Keep the latest rows by watermark and key. The period uses the selected non-null date/time column; source data is never deleted.": "Set rows, days, or both. Keep the latest rows by watermark and key. The period uses the selected non-null date/time column; source data is never deleted.",
   "Set a maximum row count or retention period.": "Set a maximum row count or retention period.",
   "Enter a whole row count between 1 and 100000000.": "Enter a whole row count between 1 and 100000000.",
-  "Enter a whole retention period between 1 and 36600 days.": "Enter a whole retention period between 1 and 36600 days."
+  "Enter a whole retention period between 1 and 36600 days.": "Enter a whole retention period between 1 and 36600 days.",
+  "Model evaluation": "Model evaluation",
+  "Predictors": "Predictors",
+  "Input preprocessing": "Input preprocessing",
+  "Dashboard placement": "Dashboard placement",
+  "Join behavior": "Join behavior",
+  "SQL": "SQL",
+  "Cursor configuration": "Cursor configuration",
+  "Applies to this dataset only. Source rows are kept.": "Applies to this dataset only. Source rows are kept.",
+  "Refresh behavior": "Refresh behavior",
+  "Help": "Help",
+  "Table navigation": "Table navigation",
+  "Interactive filters": "Interactive filters",
+  "Click again to clear · Filters combine with AND · Use range selection.": "Click again to clear · Filters combine with AND · Use range selection."
 }

@@ -55,3 +55,9 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - `useHeaderSummary.ts`는 취소·지연 조회·캐시를 담당합니다. `HeaderSummaryPlot.tsx`는 포인터·키보드 선택과 값 축, `CategoryDistributionDialog.tsx`는 검색·페이지·다중 선택을 담당하며 API 호출은 loader로 주입합니다.
 - 선택적 loader 옵션은 `{offset, search}`입니다. 기본 헤더는 상위 10개, 팝업 어댑터는 `top_n=50`, `category_offset`, `category_search`를 전달합니다. 응답의 `category_total`, `has_more_categories`로 페이지를 구성합니다. 검색은 대소문자 무시 리터럴 검색이며 비율 분모는 검색 전 처리 행 수입니다.
 - 서버 표 조건은 `in`/`not_in`과 최대 50개의 `values`를 지원합니다. 자료형별 변환·리터럴 검증은 공통 실행 어댑터에서 처리합니다. `source: 'header_summary'`는 프런트엔드의 선택 소유권 표시이며 서버 실행 의미를 바꾸지 않습니다.
+
+## 문맥 도움말
+
+`features/inputs/HelpTip.tsx`는 텍스트 설명을 받는 공용 UI입니다. React·ReactDOM 포털·Lucide·번역 어댑터와 공통 `--surface`, `--text`, `--text-muted`, `--border`, `--accent` 토큰을 사용하며 서비스 API 의존성은 없습니다. 다른 프로젝트에서는 번역과 CSS 토큰을 연결하세요.
+
+반복 사용법·배경 설명은 해당 입력·행동 옆 `?`로 제공하고, 오류·실행 조건·처리 범위·동의·복구 불가 안내는 화면에 남깁니다. 도움말에 링크·버튼을 넣지 마세요. 복잡한 상호작용과 참고 문서는 펼침 영역이나 대화상자를 사용합니다. 키보드 초점·Escape·바깥 클릭·터치와 포털의 화면 경계는 `tools/browser_help.py`를 사용하는 실제 브라우저 도구로 검사합니다. 인쇄·내보내기에서 도움말 UI는 제외합니다.

@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 설명 밀도와 문맥 도움말 | [SQL·차트·분석·설정 전후와 키보드·터치 검증](contextual-help-design.md) |
 | 전체 UI 디자이너 상세 검토 | [작업별 판정·전후 화면·반응형·스크롤·설정 개선](designer-review-f09f6f3.md) |
 | SQL 상대 날짜·증분 보관 | [시간식·워터마크·최대 행/기간·빈 버전·JDBC 검증](sql-temporal-retention.md) |
 | 쿼리 데이터셋 최종 등록 | [실제 JDBC·테이블 목록·SQL 테스트·확정 등록·모바일](sql-registration.md) |

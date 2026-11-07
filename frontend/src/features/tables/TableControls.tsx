@@ -1,3 +1,4 @@
+import {HelpTip} from '../inputs/HelpTip';
 import {filterLabels} from './tableLabels';
 import {TableSortEditor} from './TableSortEditor';
 import {TableConditionBar} from './TableConditionBar';
@@ -35,7 +36,7 @@ export function TableControls({ compact=false, summaryEnabled=false, onSummaryCh
   const active = value.table_filters.length > 0 || sorts.length>0;
   return <div className="table-controls" data-export-ignore="true">
     <div className="table-controls-toolbar">{(!compact || active || summaryEnabled) && <button ref={trigger} type="button" className="table-controls-trigger" aria-label={t("Filter and sort")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Filter size={14} aria-hidden="true"/><span>{t("Filter and sort")}</span>{active && <span className="table-view-indicator">{value.table_filters.length} {t("Filters")}{sorts.length>0 && <> · {sorts.map((item,i)=>`${i+1}. ${translateHeaders?t(item.column):item.column} ${item.direction==='asc'?'↑':'↓'}`).join(' · ')}</>}</span>}</button>}
-    {(!compact||active||summaryEnabled)&&onSummaryChange&&summaryAvailable&&<button type="button" className="table-header-summary-toggle" aria-pressed={summaryEnabled} onClick={()=>onSummaryChange(!summaryEnabled)}><ChartNoAxesColumn size={14} aria-hidden="true"/>{t('Header summary')}</button>}</div>
+    {(!compact||active||summaryEnabled)&&onSummaryChange&&summaryAvailable&&<button type="button" className="table-header-summary-toggle" aria-pressed={summaryEnabled} onClick={()=>onSummaryChange(!summaryEnabled)}><ChartNoAxesColumn size={14} aria-hidden="true"/>{t('Header summary')}</button>}{!compact&&remote&&<HelpTip label={t('Table navigation')}>{t('Scroll to explore. Only visible rows and columns are fetched.')}</HelpTip>}</div>
     {!compact&&active&&<TableConditionBar value={value} filterLabel={labelFor} columnLabel={column=>translateHeaders?t(column):column} remove={index=>change({...value,table_filters:value.table_filters.filter((_,i)=>i!==index)})} clearSort={column=>change({...value,sort:sorts.length>1?sorts.filter(item=>item.column!==column):null})} reset={()=>change(emptyTableView)} expand={()=>setOpen(true)}/>}
     {open && <TableViewDialog focusValue={!!column} close={() => setOpen(false)}>
     <div className="table-controls-body">{errorMessage && <p className="context-status error" role="alert">{errorMessage}</p>}<p className="small-note">{remote ? t("Applies to all matching dataset rows on the server.") : t("Applies to the complete result shown by this table.")}</p>

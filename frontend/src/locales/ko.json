@@ -3410,5 +3410,18 @@
   "Set rows, days, or both. Keep the latest rows by watermark and key. The period uses the selected non-null date/time column; source data is never deleted.": "행 수·기간을 함께 설정할 수 있습니다. 워터마크·고유 키 기준 최신 행을 보관하고, 기간은 결측 없는 날짜/시간 컬럼으로 판단합니다. 원본 DB는 삭제하지 않습니다.",
   "Set a maximum row count or retention period.": "최대 행 수 또는 보관 기간을 설정하세요.",
   "Enter a whole row count between 1 and 100000000.": "보관 행 수는 1~100,000,000 사이 정수로 입력하세요.",
-  "Enter a whole retention period between 1 and 36600 days.": "보관 기간은 1~36,600일 사이 정수로 입력하세요."
+  "Enter a whole retention period between 1 and 36600 days.": "보관 기간은 1~36,600일 사이 정수로 입력하세요.",
+  "Model evaluation": "모델 평가",
+  "Predictors": "독립변수",
+  "Input preprocessing": "입력 전처리",
+  "Dashboard placement": "대시보드 배치",
+  "Join behavior": "결합 방식",
+  "SQL": "SQL",
+  "Cursor configuration": "커서 설정",
+  "Applies to this dataset only. Source rows are kept.": "이 데이터셋에만 적용하며 원본 행은 유지합니다.",
+  "Refresh behavior": "갱신 방식",
+  "Help": "도움말",
+  "Table navigation": "표 탐색",
+  "Interactive filters": "연동 필터",
+  "Click again to clear · Filters combine with AND · Use range selection.": "같은 항목을 다시 클릭하면 해제합니다. 여러 필터는 AND로 결합합니다. 범위 선택으로 구간을 지정할 수 있습니다."
 }

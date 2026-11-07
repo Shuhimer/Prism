@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import httpx,jpype
 from playwright.sync_api import sync_playwright,expect
 from browser_inputs import select_value
+from browser_help import verify_help
 from browser_navigation import navigation_item
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
@@ -44,7 +45,7 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
    response=api.post('/api/admin/connections',json={'alias':'qa_jdbc','kind':'jdbc','settings':{'jar':jar.name,'driver_class':'org.h2.Driver','tables':tables},'secrets':{'jdbc_url':url,'username':'sa','password':'local-qa-only'}});response.raise_for_status()
    with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    context=browser.new_context(locale='ko-KR',color_scheme='light',viewport={'width':1600,'height':1100})
+    context=browser.new_context(locale='ko-KR',color_scheme='light',viewport={'width':1600,'height':1100},has_touch=True)
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(base+'/?view=work',wait_until='networkidle');navigation_item(page,'데이터 관리').click()
     page.get_by_role('button',name='가져오기 / 연결',exact=True).click()
@@ -111,6 +112,8 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
     relative.fill('toady -10d');expect(page.get_by_role('button',name=L('Test SQL'),exact=True)).to_be_disabled()
     relative.fill('today - 10d');test_sql()
     page.screenshot(path=str(args.output/'relative-parameter.png'),full_page=True)
+    verify_help(page,L('Relative date / time'),'today',args.output,'relative')
+    expect(page.locator('.management-drawer')).to_be_visible()
     review.click();expect(confirmation).to_contain_text('today - 10d');confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
     expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
     relative_source=next(row for row in api.get('/api/managed-sources').json() if api.get('/api/managed-sources/'+row['id']).json().get('parameters',{}).get('start',{}).get('source')=='relative')
@@ -129,6 +132,9 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
     preview_heading=page.locator('.modeler-preview>h2');expect(preview_heading).to_be_visible()
     bounds=preview_heading.bounding_box();assert bounds and 88<=bounds['y']<500,bounds
     page.screenshot(path=str(args.output/'incremental-retention.png'),full_page=True)
+    verify_help(page,L('Data retention'),'워터마크',args.output,'retention')
+    expect(page.get_by_role('checkbox',name=L('I confirm existing rows are immutable and keys are unique.'),exact=True)).to_be_checked()
+    expect(page.locator('.management-drawer')).to_be_visible()
     review.click();expect(confirmation).to_contain_text(L('Maximum retained rows'))
     confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
     expect(page.locator('.modeler-preview')).to_contain_text('10행',timeout=45000)
