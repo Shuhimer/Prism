@@ -38,6 +38,14 @@ def operand(condition, dtype):
     return condition.value
 
 
+
+def membership(condition,dtype):
+    return [operand(condition.model_copy(update={'operator':'eq','value':value}),dtype) for value in condition.values]
+
+
+def typed_column(col,value,text):
+    return f'TRY_CAST({col} AS DOUBLE)' if isinstance(value,float) else col if isinstance(value,(Decimal,date,bool)) else text
+
 def ordering(spec, columns):
     # Full-row tie breakers keep independently fetched column windows aligned.
     items = table_sorts(spec)
@@ -53,7 +61,12 @@ def sql_where(spec, columns):
         col = engine.ident(condition.column)
         value = operand(condition, columns[condition.column])
         text = f'CAST({col} AS VARCHAR)'
-        if condition.operator == 'is_null': clause = f'{col} IS NULL'
+        if condition.operator in {'in','not_in'}:
+            values=membership(condition,columns[condition.column])
+            left=typed_column(col,values[0],text)
+            literals=','.join(str(item) if isinstance(item,Decimal) else engine.literal(item) for item in values)
+            clause=f'{left} {"NOT IN" if condition.operator=="not_in" else "IN"} ({literals})'
+        elif condition.operator == 'is_null': clause = f'{col} IS NULL'
         elif condition.operator == 'not_null': clause = f'{col} IS NOT NULL'
         elif condition.operator in {'contains', 'not_contains', 'starts_with', 'ends_with'}:
             function = {'contains':'contains', 'not_contains':'contains', 'starts_with':'starts_with', 'ends_with':'ends_with'}[condition.operator]
@@ -76,7 +89,12 @@ def polars_filter(frame, spec, columns):
         col = p.pl.col(condition.column)
         value = operand(condition, columns[condition.column])
         text = col.cast(p.pl.String, strict=False)
-        if condition.operator == 'is_null': predicate = col.is_null()
+        if condition.operator in {'in','not_in'}:
+            values=membership(condition,columns[condition.column])
+            left=col.cast(p.pl.Float64,strict=False) if isinstance(values[0],float) else col if isinstance(values[0],(Decimal,date,bool)) else text
+            predicate=p.pl.any_horizontal([left==item for item in values]) if isinstance(values[0],(Decimal,date)) else left.is_in(values)
+            if condition.operator=='not_in':predicate=~predicate
+        elif condition.operator == 'is_null': predicate = col.is_null()
         elif condition.operator == 'not_null': predicate = col.is_not_null()
         elif condition.operator in {'contains', 'not_contains', 'starts_with', 'ends_with'}:
             lower = text.str.to_lowercase()

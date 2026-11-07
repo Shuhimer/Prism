@@ -457,3 +457,18 @@ def test_shared_header_summary_checks_summary_and_filter_columns():
     value=scoped_job(job,'g')['result']['value']
     assert value=={'column':'shown','bins':[]}
     assert job['result']['value']['dataset_id']=='private'
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+def test_category_popup_paging_search_and_filtered_counts(local,monkeypatch,backend):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    data=storage.save('category popup',pd.DataFrame({'category':[f'value_{i:02d}' for i in range(75)]*2+['literal%_value'],'amount':range(151)}))
+    def get(**kw):return d.distribution(data['id'],d.DistributionRequest(column='category',mode='all',**kw))
+    first=get(top_n=50);second=get(top_n=50,category_offset=50)
+    assert first['category_total']==second['category_total']==76
+    assert len(first['categories'])==50 and first['has_more_categories']
+    assert len(second['categories'])==26 and not second['has_more_categories']
+    assert not set(item['value'] for item in first['categories'])&set(item['value'] for item in second['categories'])
+    searched=get(category_search='%_')
+    assert searched['category_total']==1 and searched['categories'][0]['value']=='literal%_value'
+    filtered=get(table_filters=[{'column':'category','operator':'in','values':['value_74']}],category_search='value_')
+    assert filtered['category_total']==1 and filtered['categories'][0]['count']==2

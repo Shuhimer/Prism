@@ -241,6 +241,9 @@ def table(grant_id: str, widget_id: str, body: TableBody):
 
 
 class TableDistributionBody(TableBody):
+    category_offset:int=Field(default=0,ge=0,le=1000000)
+    category_search:str=Field(default='',max_length=200)
+    top_n:int=Field(default=10,ge=1,le=50)
     column: str = Field(min_length=1,max_length=10000)
 
 
@@ -261,7 +264,7 @@ def table_distribution(grant_id:str,widget_id:str,body:TableDistributionBody):
         permitted=board_selection_columns(board,widget['datasetId'])
         if any(condition.operator not in permitted.get(condition.column,set()) for condition in body.filters):
             raise HTTPException(422,'Only disclosed columns can be used for linked filters.')
-        spec=DistributionRequest(column=body.column,table_filters=body.table_filters,filters=body.filters,
+        spec=DistributionRequest(column=body.column,category_offset=body.category_offset,category_search=body.category_search,top_n=body.top_n,table_filters=body.table_filters,filters=body.filters,
             related_filters=related_conditions(board,body),relationship_revision=body.relationship_revision)
         with scope(board['owner_subject'],board['workspace']):
             job=repository.submit('distribution',{'identifier':widget['datasetId'],'spec':spec.model_dump(),

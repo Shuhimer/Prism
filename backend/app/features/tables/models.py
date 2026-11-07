@@ -2,7 +2,7 @@
 
 Single sort objects remain supported for older API clients.
 """
-from typing import Literal
+from typing import Literal, Annotated
 from pydantic import BaseModel, Field, model_validator
 
 class TableSort(BaseModel):
@@ -12,8 +12,15 @@ class TableSort(BaseModel):
 
 class TableFilter(BaseModel):
     column: str = Field(min_length=1, max_length=10000)
-    operator: Literal['contains', 'not_contains', 'starts_with', 'ends_with', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'is_null', 'not_null'] = 'contains'
+    operator: Literal['contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'not_in', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'is_null', 'not_null'] = 'contains'
     value: str = Field(default='', max_length=1000)
+    values: list[Annotated[str, Field(max_length=1000)]] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode='after')
+    def validate_membership(self):
+        if self.operator in {'in','not_in'} and (not self.values or any(len(value)>1000 for value in self.values)):
+            raise ValueError('Membership filters need 1–50 values, each at most 1000 characters.')
+        return self
 
 
 class TableOrdering(BaseModel):

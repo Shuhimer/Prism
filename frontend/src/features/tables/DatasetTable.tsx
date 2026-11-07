@@ -1,4 +1,4 @@
-import type {HeaderSummary} from './headerSummary';
+import type {HeaderSummary,HeaderSummaryOptions} from './headerSummary';
 import { deferredRequest } from '../../lib/async/deferredRequest';
 import type { TableViewport } from './VirtualTable';
 import { emptyTableView, type TableView } from './tableView';
@@ -41,7 +41,7 @@ export function DatasetTable({ dataset }: { dataset: Dataset }) {
       }, 100,
     );
   }, [dataset.id, dataVersion, columns, viewport, retry, view]);
-  const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal)=>api<HeaderSummary>(`/datasets/${dataset.id}/distribution`,{...post({column,mode:'auto',row_limit:10000,table_filters:current.table_filters}),signal}),[dataset.id,dataVersion]);
+  const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal,options?:HeaderSummaryOptions)=>api<HeaderSummary>(`/datasets/${dataset.id}/distribution`,{...post({column,top_n:options?50:10,category_offset:options?.offset,category_search:options?.search,mode:'auto',row_limit:10000,table_filters:current.table_filters}),signal}),[dataset.id,dataVersion]);
   return <div className="dataset-viewport" aria-busy={loading}>
     <Table loadHeaderSummary={loadHeaderSummary} summaryRevision={`${dataset.id}:${dataVersion}`} columnTypes={Object.fromEntries(dataset.columns.map(column=>[column.name,column.dtype]))} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
     <div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button></> : loading ? t("표시 영역을 불러오는 중…") : t("Scroll to explore. Only visible rows and columns are fetched.")}</div>

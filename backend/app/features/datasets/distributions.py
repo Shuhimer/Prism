@@ -21,6 +21,8 @@ class DistributionRequest(BaseModel):
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
     related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
     relationship_revision: int | None = Field(default=None, ge=0)
+    category_offset: int = Field(default=0,ge=0,le=1000000)
+    category_search: str = Field(default='',max_length=200)
     column: str = Field(min_length=1, max_length=10000)
     mode: Literal["auto", "all", "random", "first", "last"] = "auto"
     row_limit: int = Field(default=DEFAULT_ROWS, ge=1, le=MAX_ROWS)
@@ -108,14 +110,13 @@ def aggregate(frame, *, numeric, spec):
                 for index, (lower, upper) in enumerate(zip(edges, edges[1:]))
             ]
     else:
-        ranked = p.collect(
-            frame.filter(valid)
-            .select(value.cast(pl.String))
-            .group_by("value")
-            .len()
-            .sort(["len", "value"], descending=[True, False])
-            .head(spec.top_n)
-        )
+        grouped=frame.filter(valid).select(value.cast(pl.String)).group_by('value').len()
+        if spec.category_search:
+            grouped=grouped.filter(pl.col('value').str.to_lowercase().str.contains(spec.category_search.lower(),literal=True))
+        result['category_total']=p.collect(grouped.select(pl.len())).item()
+        result['category_offset']=spec.category_offset
+        result['has_more_categories']=spec.category_offset+spec.top_n<result['category_total']
+        ranked=p.collect(grouped.sort(['len','value'],descending=[True,False]).slice(spec.category_offset,spec.top_n))
         result["categories"] = [
             {
                 "value": item["value"],

@@ -5,7 +5,7 @@ import { useContextMenu } from '../context-menu/ContextMenu';
 import { copyText } from '../context-menu/clipboard';
 import { Search } from 'lucide-react';
 import { TableControls } from './TableControls';
-import { applyTableView, emptyTableView, nextTableSort, tableSorts, tableColumnKind, MAX_SORT_COLUMNS, type TableView } from './tableView';
+import { applyTableView, emptyTableView, nextTableSort, setHeaderSelection, tableSorts, tableColumnKind, MAX_SORT_COLUMNS, type TableView } from './tableView';
 import { t, tr, tx } from '../../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {formatNumber} from './numberFormat';
@@ -45,7 +45,7 @@ const ROW = 32, COLUMN = 160, INDEX = 48, HEIGHT = 340;
 export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision='', columnTypes={}, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
   const [showSummary,setShowSummary]=useState(false);
-  const HEADER=32+(showSummary?62:0);
+  const HEADER=32+(showSummary?88:0);
   function headerActions(column:string,doc:Document){return [...columnActions(actionContext(column,doc)),...(!remote||loadHeaderSummary?[{label:showSummary?t('Hide header summary'):t('Show header summary'),separator:true,run:()=>setShowSummary(value=>!value)}]:[])];}
   function actionContext(column:string,doc:Document):TableActionContext {
     return {view,column,change:changeView,t,copy:text=>copyText(text,doc),filter:()=>setFilterRequest(previous=>({column,nonce:(previous?.nonce||0)+1}))};
@@ -162,7 +162,7 @@ export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision
           const sorted = priority >= 0 ? sorts[priority].direction : null;
           return <th onContextMenu={event=>column&&contextMenu(event,headerActions(column,event.currentTarget.ownerDocument))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={priority === 0 ? sorted === 'asc' ? 'ascending' : 'descending' : priority > 0 ? 'other' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>
             <div className="table-column-actions"><button type="button" className="table-sort-header" disabled={!column || (priority < 0 && sorts.length >= MAX_SORT_COLUMNS)} title={sorts.length >= MAX_SORT_COLUMNS && priority < 0 ? t("Up to 5 sort columns. Remove a sort to add another.") : tr`Sort by ${name}`} aria-label={tr`Sort by ${name}`} onClick={() => changeView(nextTableSort(view, column))}><span>{name}</span><span aria-hidden="true">{sorted ? `${priority + 1}${sorted === 'asc' ? '↑' : '↓'}` : '↕'}</span></button><button type="button" className={`table-column-filter ${view.table_filters.some(filter => filter.column === column) ? 'active' : ''}`} disabled={!column} aria-label={tr`Filter ${name}`} title={tr`Filter ${name}`} aria-haspopup="dialog" onClick={() => setFilterRequest(previous => ({ column, nonce: (previous?.nonce || 0) + 1 }))}><Search size={14} aria-hidden="true"/></button></div>
-            {showSummary&&<div className="header-summary-cell"><HeaderSummaryCell column={name} entry={remote?summaries.get(column):localSummaries[column]} retry={()=>summaries.retry(column)}/></div>}
+            {showSummary&&<div className="header-summary-cell"><HeaderSummaryCell column={name} entry={remote?summaries.get(column):localSummaries[column]} retry={()=>summaries.retry(column)} revision={JSON.stringify([summaryRevision,view.table_filters])} loadMore={(signal,options)=>remote?loadHeaderSummary!(column,view,signal,options):Promise.resolve(summarizeHeader(rows.map(row=>row[column]),kinds[column],options))} selected={view.table_filters.some(filter=>filter.column===column&&filter.source==='header_summary')} remaining={100-view.table_filters.filter(filter=>!(filter.column===column&&filter.source==='header_summary')).length} onSelect={filters=>{changeView(setHeaderSelection(view,column,filters));requestAnimationFrame(()=>scroller.current?.focus({preventScroll:true}));}} onClear={()=>{changeView(setHeaderSelection(view,column,[]));requestAnimationFrame(()=>scroller.current?.focus({preventScroll:true}));}}/></div>}
           </th>;
         })}
       </tr></thead>

@@ -50,7 +50,12 @@ def summarize(identifier,spec):
                 counts=conn.execute('SELECT '+','.join(expressions)+f' FROM ({selected})').fetchone()
                 result['bins']=[{'lower':lower,'upper':upper,'upper_inclusive':i==len(edges)-2,'count':counts[i]} for i,(lower,upper) in enumerate(zip(edges,edges[1:]))]
         else:
-            ranked=conn.execute(f'SELECT CAST(value AS VARCHAR),count(*) AS n FROM ({selected}) WHERE {valid} GROUP BY 1 ORDER BY n DESC,1 LIMIT {spec.top_n}').fetchall()
+            search=f' AND contains(lower(CAST(value AS VARCHAR)),lower({engine.literal(spec.category_search)}))' if spec.category_search else ''
+            grouped=f'SELECT CAST(value AS VARCHAR) AS category,count(*) AS n FROM ({selected}) WHERE ({valid}){search} GROUP BY 1'
+            result['category_total']=conn.execute(f'SELECT count(*) FROM ({grouped})').fetchone()[0]
+            result['category_offset']=spec.category_offset
+            result['has_more_categories']=spec.category_offset+spec.top_n<result['category_total']
+            ranked=conn.execute(f'SELECT category,n FROM ({grouped}) ORDER BY n DESC,category LIMIT {spec.top_n} OFFSET {spec.category_offset}').fetchall()
             result['categories']=[{'value':v,'count':n,'percentage':n/count*100} for v,n in ranked]
             result['other_count']=usable-sum(n for _,n in ranked)
         return result

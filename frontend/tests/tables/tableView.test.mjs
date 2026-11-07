@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/tables/tableView.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { applyTableView, nextTableSort, emptyTableView, tableColumnKind, filterOperators } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { applyTableView, nextTableSort, emptyTableView, tableColumnKind, filterOperators, setHeaderSelection } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 test('sorts numeric values across the whole result, keeps null last and does not mutate results', () => {
  const rows = [{x:2},{x:null},{x:100},{x:10}];
  const asc = nextTableSort(emptyTableView,'x');
@@ -53,4 +53,16 @@ test('schema types override sampled representation and expose only appropriate o
  assert.ok(!filterOperators('numeric').includes('contains'));
  assert.ok(filterOperators('text').includes('not_contains'));
  assert.deepEqual(filterOperators('boolean'),['eq','neq','is_null','not_null']);
+});
+
+test('summary selections replace only owned filters and preserve manual conditions and sorting',()=>{
+ const manual={column:'x',operator:'gte',value:'3'},old={column:'x',operator:'lt',value:'8',source:'header_summary'};
+ const view={sort:[{column:'other',direction:'desc'}],table_filters:[manual,old,{column:'group',operator:'eq',value:'A'}]};
+ const next=setHeaderSelection(view,'x',[{column:'x',operator:'lte',value:'5'}]);
+ assert.equal(next.table_filters.length,3);assert.deepEqual(next.table_filters[0],manual);assert.deepEqual(next.sort,view.sort);
+ const full={sort:null,table_filters:Array.from({length:100},()=>manual)};assert.equal(setHeaderSelection(full,'x',[{column:'x',operator:'eq',value:'5'}]),full);
+ assert.equal(setHeaderSelection(next,'x',[]).table_filters.length,2);assert.equal(view.table_filters[1],old);
+ const rows=[{c:'a'},{c:'b'},{c:'c'},{c:null}];
+ assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'c',operator:'in',value:'',values:['a','c']}]}),[rows[0],rows[2]]);
+ assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'c',operator:'not_in',value:'',values:['a','c']}]}),[rows[1]]);
 });

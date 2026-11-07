@@ -196,7 +196,7 @@ def main():
 
         def shot(name):
             ready()
-            p.screenshot(path=str(args.output / name))
+            p.screenshot(path=str(args.output / name), animations="disabled")
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
 
         ready()
@@ -217,6 +217,7 @@ def main():
         p.evaluate(
             "()=>{document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'));}"
         )
+        expect(viewport.locator('[data-cell-row="0"][data-cell-column="0"]')).to_have_text("주간 A", timeout=30000)
         shot("03-million-rows-dark.png")
         assert not errors, errors
         (args.output / "manifest.json").write_text(

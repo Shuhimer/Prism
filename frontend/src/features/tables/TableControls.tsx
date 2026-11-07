@@ -7,7 +7,7 @@ import { useDialogFocus } from '../../useDialogFocus';
 import { Filter, ChartNoAxesColumn, X } from 'lucide-react';
 import { t, tr } from '../../i18n';
 import { SelectField } from '../inputs/SelectField';
-import { emptyTableView, tableSorts, filterOperators, type TableColumnKind, type TableFilter, type TableView } from './tableView';
+import { emptyTableView, tableFilterValue, tableSorts, filterOperators, type TableColumnKind, type TableFilter, type TableView } from './tableView';
 function TableViewDialog({ close, children, focusValue }: { close: () => void; children: ReactNode; focusValue: boolean }) {
   const focus = useDialogFocus(close);
   useEffect(() => { if (focusValue) focus.current?.querySelector<HTMLInputElement>('[data-filter-value]')?.focus(); }, [focusValue]);
@@ -46,7 +46,7 @@ export function TableControls({ compact=false, summaryEnabled=false, onSummaryCh
         <button className="button" type="submit" disabled={!columns.includes(column) || value.table_filters.length >= 100}>{t("Add filter")}</button>
       </form>
       <TableSortEditor value={value} columns={columns} columnLabel={column=>translateHeaders?t(column):column} onChange={onChange}/>
-      <div className="table-active-filters">{value.table_filters.map((filter, i) => <button type="button" className="button" key={i} aria-label={tr`Remove filter: ${filter.column}`} onClick={() => { onChange({ ...value, table_filters: value.table_filters.filter((_, n) => n !== i) }); resetButton.current?.focus(); }}><span>{translateHeaders ? t(filter.column) : filter.column} · {labelFor(filter)} {['is_null', 'not_null'].includes(filter.operator) ? '' : filter.value}</span><X size={12}/></button>)}<button ref={resetButton} type="button" className="text-button" onClick={() => onChange(emptyTableView)}>{t("Reset table view")}</button></div>
+      <div className="table-active-filters">{value.table_filters.map((filter, i) => <button type="button" className="button" key={i} aria-label={tr`Remove filter: ${filter.column}`} onClick={() => { onChange({ ...value, table_filters: value.table_filters.filter((_, n) => n !== i) }); resetButton.current?.focus(); }}><span>{translateHeaders ? t(filter.column) : filter.column} · {labelFor(filter)} {['is_null', 'not_null'].includes(filter.operator) ? '' : tableFilterValue(filter)}</span><X size={12}/></button>)}<button ref={resetButton} type="button" className="text-button" onClick={() => onChange(emptyTableView)}>{t("Reset table view")}</button></div>
     </div></TableViewDialog>}
   </div>;
 }

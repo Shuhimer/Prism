@@ -129,3 +129,23 @@ def test_sort_validation_and_shared_permission_for_every_priority():
         assert len(cls(sort=[{'column':str(i)} for i in range(5)]).sort)==5
     with pytest.raises(HTTPException):
         validate_table_view({'tableColumns':['shown']},TableBody(sort=[{'column':'shown'},{'column':'hidden'}]))
+
+@pytest.mark.parametrize('engine',['polars','duckdb'])
+def test_header_brush_membership_exact_values_and_nulls(source,monkeypatch,engine):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',engine)
+    for operator,values,expected in [
+        ('in',['Alpha'],60),('not_in',['Alpha','Beta'],1),('in',["50%_'quoted'"],1),
+    ]:
+        result=execution.query(source['id'],TableQuery(table_filters=[{'column':'label','operator':operator,'values':values}]))
+        assert result['total_rows']==expected
+    values=storage.save('exact membership',pd.DataFrame({'n':pd.Series([9007199254740992,9007199254740993],dtype='int64'),'flag':[True,False],'when':pd.to_datetime(['2026-01-01','2026-01-02'])}))
+    for column,selected in [('n',['9007199254740993']),('flag',['false']),('when',['2026-01-02T00:00:00'])]:
+        result=execution.query(values['id'],TableQuery(columns=['n'],table_filters=[{'column':column,'operator':'in','values':selected}]))
+        assert result['rows']==[{'n':9007199254740993}], (column,result['rows'])
+    with pytest.raises(HTTPException):execution.query(values['id'],TableQuery(table_filters=[{'column':'n','operator':'in','values':['NaN']}]))
+
+
+def test_membership_contract_bounds():
+    from pydantic import ValidationError
+    for values in [[],['x']*51,['x'*1001]]:
+        with pytest.raises(ValidationError):TableQuery(table_filters=[{'column':'c','operator':'in','values':values}])

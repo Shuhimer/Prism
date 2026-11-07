@@ -43,8 +43,15 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 
 ## 헤더 요약 확장
 
-`headerSummary.ts`의 `summarizeHeader`는 외부 import 없는 로컬 결과 집계 함수입니다. `HeaderSummary.tsx`는 `loadHeaderSummary(column, view, signal)` loader와 `summaryRevision`을 받으므로 특정 API나 데이터셋 ID를 알지 않습니다. 이 props는 가상 표에 전달하고, 실제 조회는 DatasetTable·DashboardTable이 연결합니다. loader는 현재 필터 결과를 집계해야 하며 현재 viewport의 행만 집계해서 전체 분포로 표시하면 안 됩니다.
+`headerSummary.ts`의 `summarizeHeader`는 외부 import 없는 로컬 결과 집계 함수입니다. `VirtualTable.tsx`는 `loadHeaderSummary(column, view, signal, options?)` loader와 `summaryRevision`을 받으므로 특정 API나 데이터셋 ID를 알지 않습니다. 이 props는 가상 표에 전달하고, 실제 조회는 DatasetTable·DashboardTable이 연결합니다. loader는 현재 필터 결과를 집계해야 하며 현재 viewport의 행만 집계해서 전체 분포로 표시하면 안 됩니다.
 
 서버 분포 요청의 `table_filters`, `filters`, `related_filters`, `relationship_revision`은 표와 같은 검증·관계 필터 범위를 사용합니다. 공유 표는 `/shared-dashboards/{grant}/widgets/{widget}/distribution`에서 공개된 요약 컬럼과 조건 컬럼만 허용합니다. 순서 변경은 분포 캐시를 무효화하지 않으며 원천 버전·필터 변경은 무효화합니다. 보이지 않는 컬럼 조회는 취소하고, 실패한 요약은 개별 재시도할 수 있습니다.
 
 `tableLabels.ts`는 번역 함수를 주입받아 숫자·시간 조건의 표시 이름을 구성합니다. 조건 편집기·활성 칩에서 같은 함수를 사용하여 의미와 문구를 맞춥니다.
+
+### 분포 선택과 범주 팝업
+
+- `headerSummary.ts`의 `summarySelection`은 막대 구간을 수치 범위 또는 범주 membership 조건으로 변환하는 순수 함수입니다. `tableView.ts`의 `setHeaderSelection`은 같은 컬럼의 기존 헤더 선택만 교체하고 수동 조건·정렬을 보존합니다.
+- `useHeaderSummary.ts`는 취소·지연 조회·캐시를 담당합니다. `HeaderSummaryPlot.tsx`는 포인터·키보드 선택과 값 축, `CategoryDistributionDialog.tsx`는 검색·페이지·다중 선택을 담당하며 API 호출은 loader로 주입합니다.
+- 선택적 loader 옵션은 `{offset, search}`입니다. 기본 헤더는 상위 10개, 팝업 어댑터는 `top_n=50`, `category_offset`, `category_search`를 전달합니다. 응답의 `category_total`, `has_more_categories`로 페이지를 구성합니다. 검색은 대소문자 무시 리터럴 검색이며 비율 분모는 검색 전 처리 행 수입니다.
+- 서버 표 조건은 `in`/`not_in`과 최대 50개의 `values`를 지원합니다. 자료형별 변환·리터럴 검증은 공통 실행 어댑터에서 처리합니다. `source: 'header_summary'`는 프런트엔드의 선택 소유권 표시이며 서버 실행 의미를 바꾸지 않습니다.

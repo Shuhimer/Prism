@@ -16,11 +16,11 @@
     "03-million-rows-dark.png"
   ],
   "limits": "Local single-user demonstration, not a production latency or 100M-row benchmark.",
-  "baseline_commit": "44b70a6",
-  "sha256": {
-    "01-million-rows-300-columns.png": "8da579356a8918b1b14e515144f1fbb70723184230bdd0ac6fabd270da83a698",
-    "02-last-columns.png": "768ee4971d7a587d2a720285406b9104ef62a5724d4291283694474e2bae7b2b",
-    "03-million-rows-dark.png": "5c9995935dc8bb10e2e938949dd4367a05b90edfc37ab8b7a6542805e2d9a461"
-  },
-  "review": "All three exact saved screenshots inspected; loaded summaries and table cells; native scrollbars visible."
+  "baseline_commit": "7684db9",
+  "captured_at": "2026-11-07",
+  "screenshots_sha256": {
+    "01-million-rows-300-columns.png": "0fb96ad631a0ffc5674d8152d6f0b28d2d86869a87288ae571a5fecf71c67db6",
+    "02-last-columns.png": "4ab8ef69619af709e1fe7f720ff9f0e5e98c4d7508a6f1ab7c0c7151b9fca4a7",
+    "03-million-rows-dark.png": "df460753e8f193cd10b44a337a099e9657503c13fe5098cee25b480d149d7b0d"
+  }
 }

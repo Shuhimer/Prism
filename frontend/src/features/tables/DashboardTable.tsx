@@ -1,4 +1,4 @@
-import type {HeaderSummary} from './headerSummary';
+import type {HeaderSummary,HeaderSummaryOptions} from './headerSummary';
 import type {RelatedFilter} from '../relationships/model';
 import { WidgetHeading } from '../dashboards/WidgetHeading';
 import { deferredRequest } from '../../lib/async/deferredRequest';
@@ -52,7 +52,7 @@ export function TableWidget({ widget, filters, relatedFilters, relationshipRevis
       }, 120,
     );
   }, [widget.sharedBoardId, widget.id, widget.datasetId, columns, viewport, filterKey, relatedKey, relatedVersion, retry, dataVersion, view]);
-  const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal)=>api<HeaderSummary>(widget.sharedBoardId?`/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/distribution`:`/datasets/${widget.datasetId}/distribution`,{...post({column,table_filters:current.table_filters,filters:JSON.parse(filterKey),related_filters:relatedFilters,relationship_revision:relationshipRevision}),signal}),[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
+  const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal,options?:HeaderSummaryOptions)=>api<HeaderSummary>(widget.sharedBoardId?`/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/distribution`:`/datasets/${widget.datasetId}/distribution`,{...post({column,top_n:options?50:10,category_offset:options?.offset,category_search:options?.search,table_filters:current.table_filters,filters:JSON.parse(filterKey),related_filters:relatedFilters,relationship_revision:relationshipRevision}),signal}),[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
   const condition = selected?.conditions[0];
   const chosen = condition?.operator === 'in' ? { column: condition.column, values: condition.values || [] } : undefined;
   function selectCell(column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) {

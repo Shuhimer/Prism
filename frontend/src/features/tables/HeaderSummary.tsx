@@ -1,34 +1,18 @@
-import {useEffect,useRef,useState} from 'react';
-import {RotateCcw} from 'lucide-react';
-import {DistributionPool,type DistributionEntry} from '../datasets/distributionPool';
+import {useEffect,useState} from 'react';
+import {CategoryDistributionDialog} from './CategoryDistributionDialog';
+import {RotateCcw,X,Ellipsis} from 'lucide-react';
+import type {DistributionEntry} from '../datasets/distributionPool';
 import {t,tr} from '../../i18n';
-import type {HeaderSummary,HeaderSummaryLoader} from './headerSummary';
-import type {TableView} from './tableView';
+import type {HeaderSummary,HeaderSummaryOptions} from './headerSummary';
+import type {TableFilter} from './tableView';
+import {HeaderSummaryPlot} from './HeaderSummaryPlot';
+export {useHeaderSummary} from './useHeaderSummary';
 import './headerSummary.css';
-/** No dataset/API dependency: the host supplies the authorized aggregate loader. */
-export function useHeaderSummary(enabled:boolean,columns:string[],view:TableView,load:HeaderSummaryLoader|undefined,revision:string){
-  const owner=useRef('');
-  const pool=useRef<DistributionPool<HeaderSummary>|null>(null),latest=useRef({columns,view,load});latest.current={columns,view,load};
-  const [,refresh]=useState(0),wanted=JSON.stringify(columns),filters=JSON.stringify(view.table_filters);
-  const key=JSON.stringify([enabled,revision,filters]);
-  useEffect(()=>{
-    if(!enabled||!latest.current.load)return;
-    const current=new DistributionPool<HeaderSummary>((column,signal)=>latest.current.load!(column,latest.current.view,signal),()=>refresh(n=>n+1));
-    pool.current=current;owner.current=key;current.setWanted(latest.current.columns);
-    return()=>{current.dispose();if(pool.current===current)pool.current=null;};
-  },[enabled,revision,filters]);
-  useEffect(()=>pool.current?.setWanted(enabled?columns:[]),[wanted,enabled]);
-  return {get:(column:string)=>owner.current===key?pool.current?.get(column):undefined,retry:(column:string)=>pool.current?.retry(column)};
-}
-export function HeaderSummaryCell({column,entry,retry}:{column:string;entry?:DistributionEntry<HeaderSummary>;retry:()=>void}){
+export function HeaderSummaryCell({column,entry,retry,onSelect,onClear,loadMore,revision,selected=false,remaining=100}:{column:string;entry?:DistributionEntry<HeaderSummary>;retry:()=>void;loadMore:(signal:AbortSignal,options:HeaderSummaryOptions)=>Promise<HeaderSummary>;revision:string;onSelect:(filters:TableFilter[])=>void;onClear:()=>void;selected?:boolean;remaining?:number}){
+  const [more,setMore]=useState(false);
+  useEffect(()=>setMore(false),[revision]);
   if(entry?.error)return <button type="button" className="header-summary-retry" aria-label={tr`Retry summary: ${column}`} title={t('Distribution could not be loaded.')} onClick={retry}><RotateCcw size={14}/></button>;
   const data=entry?.value;
   if(!data)return <span className="header-summary-loading" aria-label={t('Loading distribution…')}/>;
-  if(!data.valid_count||data.status!=='ready')return <span className="header-summary-note">{t('No valid values')}</span>;
-  const items=data.kind==='numeric'?data.bins.map(bin=>({label:`[${bin.lower}, ${bin.upper}${bin.upper_inclusive?']':')'}`,count:bin.count})):data.categories.map(item=>({label:item.value,count:item.count}));
-  if(data.other_count)items.push({label:t('Other categories'),count:data.other_count});
-  const maximum=Math.max(1,...items.map(item=>item.count));
-  const basis=data.coverage==='full'?t('All rows'):t('Random sample');
-  const description=`${column} · ${basis} · ${data.analyzed_rows}\n${items.map(item=>`${item.label}: ${item.count}`).join('\n')}\n${t('Missing values')}: ${data.missing_count}`;
-  return <div className="header-summary-content" title={description}><svg viewBox="0 0 136 34" role="img" aria-label={description}>{items.map((item,index)=><rect key={index} x={index*136/items.length} width={Math.max(1,136/items.length-2)} y={34-item.count/maximum*32} height={item.count/maximum*32}/>)}</svg><span>{basis} · {data.analyzed_rows.toLocaleString()}</span></div>;
+  return <div className="header-summary-content">{data.valid_count&&data.status==='ready'?<HeaderSummaryPlot column={column} data={data} onSelect={onSelect} disabled={remaining<(data.kind==='numeric'?2:1)}/>:<span className="header-summary-note">{t('No valid values')}</span>}{selected&&<button type="button" className="header-summary-clear" aria-label={tr`Clear distribution filter: ${column}`} title={t('Clear distribution filter')} onPointerDown={event=>event.stopPropagation()} onClick={event=>{event.stopPropagation();onClear();}}><X size={12}/></button>}{data.kind==='categorical'&&(data.other_count>0||(data.category_total??0)>10)&&<button type="button" className="header-summary-more" aria-label={tr`More distribution: ${column}`} title={t('More distribution')} onPointerDown={event=>event.stopPropagation()} onClick={event=>{event.stopPropagation();setMore(true);}}><Ellipsis size={14}/></button>}{more&&<CategoryDistributionDialog column={column} revision={revision} load={loadMore} canApply={remaining>=1} close={()=>setMore(false)} apply={filters=>{setMore(false);onSelect(filters);}}/>}</div>;
 }

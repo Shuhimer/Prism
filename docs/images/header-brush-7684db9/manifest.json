@@ -1,0 +1,31 @@
+{
+  "rows": 2400,
+  "columns": 4,
+  "page_errors": [],
+  "checks": [
+    "axis values visible; no sample caption",
+    "top ten without other bucket",
+    "click range exact and upper-exclusive",
+    "reverse pointer brush",
+    "keyboard brush",
+    "category OR membership and popup search",
+    "top ten plus paged popup",
+    "clear header-owned filters",
+    "dark and mobile"
+  ],
+  "baseline_commit": "7684db9",
+  "captured_at": "2026-11-07",
+  "screenshots_sha256": {
+    "01-value-axes-and-top-ten.png": "7d0a12d73baab8a40062735227254ffb1df8b191c38363463b66bb732f91d867",
+    "02-click-range-filter.png": "7d32e84ea92a1a825159b0822ab9d332ac344dfb6a1f850973a678a9c5c68c80",
+    "03-drag-selection.png": "cef77449ec81be56f5836de54bf7e3afb281c1d641c999662cccd8d7d0b12ece",
+    "04-drag-range-result.png": "1b80ccf9390619dc224bfe5984bd67ce7c97c2c3efc3b416d6687caca05710ca",
+    "05-category-multiple-values.png": "569440d3ede7f9e1d3f6b273459bee762ddde242ee70f0de28f5ebc75955e313",
+    "06-category-distribution-popup.png": "a12efeefe3c63c4caf28ddfb780056d576b6b5752f60471228c25798b7781b88",
+    "07-search-and-select-category.png": "70bef1d49aa71a9b9d47ed9e1f7d395e1ffbb2851862a212312a0ece23ea63b9",
+    "08-popup-filter-result.png": "b8d28efcffa5c7a0e810dd4cdb14ee338763afc3c0d427e6825af93f7f62c750",
+    "09-dark-interactive-headers.png": "f3ffe51f62993d8ec862b33178ad9244d565806d3456c2a74809222224777b28",
+    "10-mobile-interactive-headers.png": "2a37e4923d19ac39801aa659381a2940507376ae7adf20e972d9a2e07e85ac74"
+  },
+  "categories": 75
+}

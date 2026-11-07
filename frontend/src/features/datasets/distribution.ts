@@ -17,6 +17,7 @@ export function distributionBasis(result: Pick<Distribution,'coverage'|'observat
   return result.observation_basis==='random'?'Random sample':result.observation_basis==='last'?'Last N rows':result.observation_basis==='cached_preview'?'First-row preview':'First N rows';
 }
 export type Distribution = {
+  category_total?:number;category_offset?:number;has_more_categories?:boolean;
   dataset_id: string; version_id: string; column: string;
   observation_basis?: 'first_rows' | 'cached_preview' | 'all' | 'random' | 'first' | 'last';
   kind: 'numeric' | 'categorical'; status: 'ready' | 'unavailable'; reason?: string;

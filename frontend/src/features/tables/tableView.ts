@@ -1,6 +1,6 @@
 /** Portable table rules: no React, network, storage or application imports. */
 export type TableCell = string | number | boolean | null;
-export type TableFilter = { column: string; operator: 'contains' | 'not_contains' | 'starts_with' | 'ends_with' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'is_null' | 'not_null'; value: string };
+export type TableFilter = { column: string; operator: 'contains' | 'not_contains' | 'starts_with' | 'ends_with' | 'in' | 'not_in' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'is_null' | 'not_null'; value: string; values?:string[]; source?:'header_summary' };
 export type TableSort = { column: string; direction: 'asc' | 'desc' };
 export type TableView = { sort: TableSort | TableSort[] | null; table_filters: TableFilter[] };
 export const MAX_SORT_COLUMNS = 5;
@@ -39,6 +39,11 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
     if (filter.operator === 'is_null') return cell == null;
     if (filter.operator === 'not_null') return cell != null;
     if (cell == null) return false;
+    if(filter.operator==='in'||filter.operator==='not_in') {
+      const values=filter.values||[];
+      const found=values.some(value=>typeof cell==='number'?value.trim()!==''&&Number.isFinite(Number(value))&&cell===Number(value):String(cell)===value);
+      return filter.operator==='in'?found:!found;
+    }
     const text = String(cell), value = filter.value, lower = text.toLowerCase(), query = value.toLowerCase();
     if (filter.operator === 'contains') return lower.includes(query);
     if (filter.operator === 'not_contains') return !lower.includes(query);
@@ -67,4 +72,14 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
     }
     return 0;
   });
+}
+
+/** Preserve manual filters and other columns when replacing a summary selection. */
+export function setHeaderSelection(view:TableView,column:string,filters:TableFilter[]):TableView {
+  const keep=view.table_filters.filter(item=>!(item.column===column&&item.source==='header_summary'));
+  if(keep.length+filters.length>100)return view;
+  return {...view,table_filters:[...keep,...filters.map(filter=>({...filter,source:'header_summary' as const}))]};
+}
+export function tableFilterValue(filter:TableFilter):string {
+  return filter.operator==='in'||filter.operator==='not_in'?(filter.values||[]).join(', '):filter.value;
 }
