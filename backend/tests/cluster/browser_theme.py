@@ -1,4 +1,5 @@
 """Theme preference, keyboard interaction, screenshots and themed PNG export."""
+from browser_support import navigation_item,seed_demo
 import shutil
 import os
 from pathlib import Path
@@ -12,7 +13,8 @@ with sync_playwright() as p:
     context=browser.new_context(locale='ko-KR',viewport={'width':1600,'height':1100},color_scheme='dark',accept_downloads=True)
     context.route(BASE+'/**',lambda route:route.continue_(headers={**route.request.headers,'authorization':'Bearer '+TOKEN}))
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-    page.goto(BASE,wait_until='networkidle')
+    seed_demo(context,BASE)
+    page.goto(BASE+'/?view=work',wait_until='networkidle')
     expect(page.locator('html')).to_have_attribute('data-theme','dark')
     toggle=page.get_by_role('button',name='다크 테마',exact=True)
     expect(toggle).to_have_attribute('aria-pressed','true')
@@ -21,8 +23,9 @@ with sync_playwright() as p:
     assert toggle.evaluate('(element)=>getComputedStyle(element).outlineStyle')!='none'
     assert page.evaluate("localStorage.getItem('prism.theme.v1')")=='light'
     page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('data-theme','light')
-    page.get_by_role('button',name='샘플로 시작하기',exact=True).click()
+    navigation_item(page,'차트 빌더').click()
     page.locator('.chart-preview canvas').first.wait_for(timeout=45000)
+    page.locator('.data-preview').get_by_role('button',name='펼치기',exact=True).click()
     expect(page.locator('.dataset-viewport [role=gridcell]').first).not_to_have_text('…')
     for theme in ('light','dark'):
         if page.locator('html').get_attribute('data-theme')!=theme: toggle.click()
@@ -41,7 +44,7 @@ with sync_playwright() as p:
         page.get_by_role('button',name='가이드 닫기',exact=True).click()
         page.get_by_role('button',name='차트 이미지 내보내기',exact=True).click()
         with page.expect_download() as download:
-            page.get_by_role('button',name='PNG 이미지',exact=True).click()
+            page.get_by_role('menuitem',name='PNG 이미지',exact=True).click()
         target=ARTIFACTS/f'prism-chart-{theme}.png';download.value.save_as(target)
         from PIL import Image,ImageColor
         actual=Image.open(target).convert('RGB').getpixel((0,0))

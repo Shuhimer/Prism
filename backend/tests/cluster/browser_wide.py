@@ -3,6 +3,7 @@ import shutil
 import math
 import os
 from pathlib import Path
+from browser_support import navigation_item
 from playwright.sync_api import sync_playwright, expect
 
 expect.set_options(timeout=30000)
@@ -35,8 +36,8 @@ with sync_playwright() as p:
     errors = []; queries = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('request', lambda request: queries.append(request.post_data_json) if request.method == 'POST' and request.url.endswith('/api/datasets/' + DATASET + '/query') else None)
-    page.goto(BASE, wait_until='networkidle')
-    page.locator('nav').get_by_role('button', name='데이터 탐색', exact=True).click()
+    page.goto(BASE+'/?view=work', wait_until='networkidle')
+    navigation_item(page,'데이터 탐색').click()
     scroller = page.locator('.dataset-viewport .virtual-table')
     grid = scroller.get_by_role('grid')
     expect(grid).to_have_attribute('aria-rowcount', '201')
@@ -75,7 +76,7 @@ with sync_playwright() as p:
     page.route(BASE + '/api/datasets/' + DATASET, metadata)
     page.route(BASE + '/api/datasets/' + DATASET + '/query', query)
     page.reload(wait_until='networkidle')
-    page.locator('nav').get_by_role('button', name='데이터 탐색', exact=True).click()
+    navigation_item(page,'데이터 탐색').click()
     expect(grid).to_have_attribute('aria-rowcount', str(TOTAL_SYNTHETIC_ROWS + 1))
     # Direct row addressing retains sub-pixel logical precision even though the
     # browser rounds physical scrollTop for this 3.2-billion-pixel logical table.

@@ -99,6 +99,12 @@ make check
 
 없는 모듈은 오류로 종료하며 빈 테스트 실행을 성공으로 간주하지 않는다. Node 테스트 파일은 중첩 모듈 경로에서 수집한다. `npm test`로 전체를, `npm run test:tables`처럼 기능별로도 실행한다. 새 기능 폴더는 공통 실행기가 자동 발견하며 npm 별칭은 필요 시 추가한다.
 
+## 실제 로컬 외부 서비스 검사
+
+`backend/tests/local_services`는 실제 DB, HTTPS/REST, SSH/SFTP, STARTTLS SMTP, OIDC 제공자와 스토리지 에뮬레이터를 실행하는 선택 검사입니다. `PRISM_RUN_LOCAL_SERVICES=1`로 켜며 기본 단위 테스트 실행에서는 외부 컨테이너를 만들지 않습니다. Docker는 로컬 소켓만 사용하고 테스트마다 임의 이름·임시 암호·루프백 포트를 사용합니다. 메일 검사는 실제 5분 예약 경과를 기다립니다.
+
+실행 명령, 의존성, 서비스별 성공 범위와 디스크·이미지 접근·Kubernetes 제약은 [로컬 서비스 통합 검증](../validation/local-integrations.md)에 기록합니다. 공용 PostgreSQL schema fixture는 `tests/support/cluster_database.py`, 프로토콜 서버는 `tests/support/local_protocols.py`에서 공유합니다.
+
 ## Agent 질문·분석·보고서 통합 계약
 
 `python tools/agent_questions_browser.py`는 자체 임시 데이터 디렉터리·API·SSE 제공자를 생성하고 종료 시 정리한다. 기존 서버 주소나 보드는 필요하지 않다. 프런트엔드 빌드와 Playwright Chromium이 필요하며, 브라우저 경로는 `PRISM_CHROMIUM_PATH`, 시스템 Chromium, Playwright 설치본 순으로 선택한다. 기본 fixture는 30,000행·300열이며 페이지 새로고침 후 질문 복원·추천 답변·직접 입력·실제 분석·차트 2개와 분석 표의 대시보드 저장을 검사한다. `--rows 600`으로 빠른 로컬 점검을 할 수 있다. 결과·스크린샷·trace·API 로그는 기본 `.tools/acceptance/agent-questions/`에 저장한다. `make browser-check`와 CI browser job에 포함된다.

@@ -4,7 +4,7 @@ import pytest
 from app import accounts
 from app.cluster import db,scheduling,component_progress
 from app.cluster.context import scope
-from .test_cache_scheduling import database
+from ..support.cluster_database import database
 
 
 def test_independent_feature_writes_share_gate_but_revocation_is_exclusive(database):

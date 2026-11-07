@@ -27,6 +27,6 @@ def test_wide_dataset_virtual_grid_browser(cluster):
         assert profile['rows'] == 200 and len(profile['columns']) == 1000
     result = subprocess.run([sys.executable, str(Path(__file__).with_name('browser_wide.py'))], env={**os.environ,
         'PRISM_TEST_TOKEN': cluster['token'](workspace), 'PRISM_TEST_WIDE_DATASET': dataset_id,
-        'PRISM_TEST_ARTIFACTS': str(cluster['directory'])}, capture_output=True, text=True, timeout=180)
+        'PRISM_TEST_ARTIFACTS': os.environ.get('PRISM_TEST_ARTIFACTS',str(cluster['directory']))}, capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     print(result.stdout)

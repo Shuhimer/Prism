@@ -130,3 +130,20 @@ def test_csv_persists_distinct_overflow_keys(tmp_path,monkeypatch):
     frame=polars_engine.collect(polars_engine.source(dataset['id']))
     assert frame['key'].to_list()==['9223372036854775808','9223372036854775809']
     assert frame['measure'].dtype==pl.Float64
+
+
+def test_wide_inference_gates_temporal_parsers_and_checks_every_value(monkeypatch):
+    from app.features.datasets.inference import infer_plan
+    from app import polars_engine as pe
+    calls=[];original=pe.collect
+    def collect(frame,*args,**kwargs):
+        calls.append(frame.explain())
+        return original(frame,*args,**kwargs)
+    monkeypatch.setattr(pe,'collect',collect)
+    values={f'number_{index}':['1',None,' ','2.5'] for index in range(96)}
+    values['late_text']=['1',None,' ','unexpected']
+    result=pe.collect(infer_plan(pl.DataFrame(values).lazy()))
+    assert all(result.schema[f'number_{i}']==pl.Float64 for i in range(96))
+    assert result.schema['late_text']==pl.String
+    # Numeric/text-only columns do not build expensive date parsing expressions.
+    assert all('str.strptime' not in plan for plan in calls)
