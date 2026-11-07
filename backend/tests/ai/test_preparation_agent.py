@@ -41,7 +41,7 @@ def test_agent_calls_metadata_and_returns_actionable_preparation(dataset,configu
     captured=[]
     def provider(messages,tools,deadline):
         captured.extend(messages)
-        assert 'run_analysis' not in [t['function']['name'] for t in tools]
+        assert {'run_analysis','app_capabilities','app_operation','workspace_metadata'} <= {t['function']['name'] for t in tools}
         return next(responses)
     monkeypatch.setattr(agent,'provider',provider)
     result=agent.chat({'message':'GUI 정리 추천','context':screen.model_dump()})

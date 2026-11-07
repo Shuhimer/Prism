@@ -3423,5 +3423,12 @@
   "Help": "Help",
   "Table navigation": "Table navigation",
   "Interactive filters": "Interactive filters",
-  "Click again to clear · Filters combine with AND · Use range selection.": "Click again to clear · Filters combine with AND · Use range selection."
+  "Click again to clear · Filters combine with AND · Use range selection.": "Click again to clear · Filters combine with AND · Use range selection.",
+  "App request applied.": "App request applied.",
+  "Dashboard unavailable.": "Dashboard unavailable.",
+  "App change saved.": "App change saved.",
+  "App job submitted.": "App job submitted.",
+  "App state checked.": "App state checked.",
+  "Navigation ready.": "Navigation ready.",
+  "Workspace metadata checked.": "Workspace metadata checked."
 }

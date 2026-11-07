@@ -138,7 +138,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
   const physical=source?.managed_source?.current_version_id || source?.id || '';
   const history=(source as (Dataset & {preparation?:{source_id:string;recipe:{name:string;mode:'gui'|'python'|'workflow'|'dag';graph?:Node[];nodes?:Node[];steps:Step[];code:string;timeout_seconds:number}}}) | null)?.preparation;
   const recipe=(target=active==='source'?(compiled.find(n=>n.output_name)?.id||compiled[0]?.id||''):active)=>({name:compiled.find(n=>n.id===target)?.output_name||compiled.find(n=>n.id===target)?.name||t("전처리 결과"),mode:'dag',graph:compiled.map(n=>({...n,steps:n.mode==='gui'?payloadSteps(n.steps):[]})),target,expected_version:physical,preview_columns:previewColumns});
-  const agentContext={page:'preparation',dataset_id:sourceId,text:t("전처리 DAG 편집 화면. 원본 행 없이 메타데이터로 GUI/Python 및 SQL 튜닝 초안을 제안하세요."),preparation:{recipe:recipe() as Record<string,unknown>,selected_node:active}};
+  const agentContext={page:'preparation',dataset_id:sourceId,text:t("전처리 DAG 편집 화면. 원본 행 없이 메타데이터로 GUI/Python 및 SQL 튜닝 초안을 제안하세요."),preparation:{recipe:(compiled.length?recipe():{name:t('전처리 결과'),mode:'gui',steps:[],expected_version:physical,preview_columns:previewColumns}) as Record<string,unknown>,selected_node:active}};
   async function applyAgent(proposal:AgentProposal){
     if(busy)throw new Error(t("실행 중에는 설정을 변경할 수 없습니다."));
     if(proposal.dataset_id!==sourceId||proposal.preparationBaseline!==JSON.stringify(agentContext.preparation))throw new Error(t("전처리 설정이 변경되었습니다. 최신 그래프로 다시 요청하세요."));

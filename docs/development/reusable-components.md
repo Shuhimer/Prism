@@ -61,3 +61,9 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 `features/inputs/HelpTip.tsx`는 텍스트 설명을 받는 공용 UI입니다. React·ReactDOM 포털·Lucide·번역 어댑터와 공통 `--surface`, `--text`, `--text-muted`, `--border`, `--accent` 토큰을 사용하며 서비스 API 의존성은 없습니다. 다른 프로젝트에서는 번역과 CSS 토큰을 연결하세요.
 
 반복 사용법·배경 설명은 해당 입력·행동 옆 `?`로 제공하고, 오류·실행 조건·처리 범위·동의·복구 불가 안내는 화면에 남깁니다. 도움말에 링크·버튼을 넣지 마세요. 복잡한 상호작용과 참고 문서는 펼침 영역이나 대화상자를 사용합니다. 키보드 초점·Escape·바깥 클릭·터치와 포털의 화면 경계는 `tools/browser_help.py`를 사용하는 실제 브라우저 도구로 검사합니다. 인쇄·내보내기에서 도움말 UI는 제외합니다.
+
+## 에이전트 앱 제어
+
+`features/ai/AgentComposerControls.tsx`는 모델 목록·선택값·관리 콜백·표시 옵션을 props로 받는 입력창 UI입니다. 서비스 API를 직접 호출하지 않습니다. `appBridge.ts`는 중첩 전처리 대화가 앱 호스트의 화면 이동·저장 상태 갱신을 요청하는 어댑터이며, 호스트가 없으면 거부합니다.
+
+백엔드 `features/agent_support/app_tools.py`는 고정 작업 이름과 Pydantic 계약을 기존 서비스에 연결합니다. 새 기능은 등록·권한·읽기/쓰기 구분·개정 충돌·비밀정보 제한 검사를 함께 추가합니다. `profile.update`는 부분 변경을 기존 설정과 합친 뒤 원래 프로필 서비스로 검증·저장합니다. 임의 모듈/함수/HTTP 경로를 모델 인자로 실행하지 않습니다. [실행 검증](../validation/agent-app-control.md)을 참고하세요.

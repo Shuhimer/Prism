@@ -77,12 +77,10 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(navigation_item(page,'회귀·분류')).to_have_attribute('aria-current','page')
                     expect(page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).to_be_visible()
                     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
-                    page.locator('.agent-settings>summary').click()
-                    page.locator('.agent-context summary').click()
-                    context=json.loads(page.locator('.agent-context pre').inner_text())
-                    assert context['analysis_category']=='prediction'
-                    assert context['navigation_path']==['분석','회귀·분류']
-                    page.keyboard.press('Escape')
+                    assert page.locator('.agent-settings').count()==0
+                    expect(page.get_by_role('complementary',name=L('AI 에이전트'),exact=True)).to_be_visible()
+                    page.get_by_role('button',name=L('에이전트 닫기'),exact=True).click()
+                    expect(page.get_by_role('complementary',name=L('AI 에이전트'),exact=True)).to_have_count(0)
                     page.screenshot(path=str(OUT/'navigation-analysis.png'))
                     page.get_by_role('button',name=L('다크 테마'),exact=True).click()
                     expect(page.locator('html')).to_have_attribute('data-theme','dark')

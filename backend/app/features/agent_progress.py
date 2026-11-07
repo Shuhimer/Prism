@@ -67,6 +67,10 @@ class Progress:
 
 def receipt(name, result):
     """Only factual, allowlisted aggregate counts; no arbitrary model/tool text."""
+    if name == 'app_operation':
+        return ('App job submitted.' if isinstance(result.get('result'),dict) and result['result'].get('status') in {'queued','running'} else 'App change saved.') if result.get('changed') else 'App state checked.'
+    if name == 'open_app':return 'Navigation ready.'
+    if name == 'workspace_metadata':return 'Workspace metadata checked.'
     if name == 'dataset_metadata':
         return f"Metadata checked: {len(result.get('columns', []))} columns; {result.get('rows', 0)} filtered rows."
     if name == 'run_analysis':

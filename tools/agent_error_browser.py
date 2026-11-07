@@ -38,7 +38,7 @@ with sync_playwright() as pw:
  page.screenshot(path=str(args.output.with_stem(args.output.stem+'-mobile')))
  page.set_viewport_size({'width':1200,'height':900})
  toggle.click();expect(panel).to_have_count(0);toggle.click()
- panel.locator('.agent-settings>summary').click()
+ panel.locator('.agent-composer-options>summary').click()
  with page.expect_popup() as opened:panel.locator('.agent-display-mode').select_option('window')
  child=opened.value;expect(child.get_by_role('button',name='에이전트 닫기')).to_be_visible();child.close()
  expect(page.locator('.agent-host-slot')).to_have_count(0,timeout=5000)

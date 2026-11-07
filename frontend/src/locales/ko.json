@@ -3423,5 +3423,12 @@
   "Help": "도움말",
   "Table navigation": "표 탐색",
   "Interactive filters": "연동 필터",
-  "Click again to clear · Filters combine with AND · Use range selection.": "같은 항목을 다시 클릭하면 해제합니다. 여러 필터는 AND로 결합합니다. 범위 선택으로 구간을 지정할 수 있습니다."
+  "Click again to clear · Filters combine with AND · Use range selection.": "같은 항목을 다시 클릭하면 해제합니다. 여러 필터는 AND로 결합합니다. 범위 선택으로 구간을 지정할 수 있습니다.",
+  "App request applied.": "요청한 앱 작업을 반영했습니다.",
+  "Dashboard unavailable.": "대시보드를 찾을 수 없습니다.",
+  "App change saved.": "앱 변경을 저장했습니다.",
+  "App job submitted.": "앱 작업을 제출했습니다.",
+  "App state checked.": "앱 상태를 확인했습니다.",
+  "Navigation ready.": "화면 이동을 준비했습니다.",
+  "Workspace metadata checked.": "워크스페이스 메타데이터를 확인했습니다."
 }

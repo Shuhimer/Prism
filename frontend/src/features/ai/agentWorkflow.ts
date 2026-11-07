@@ -1,6 +1,6 @@
 import type {AgentReply,ScreenContext} from './agentContext';
 export type UserAnswer={question_id:string;question:string;answer:string};
-type Request={task_references?:Record<string,unknown>;task_summary?:string;user_answers?:UserAnswer[];message:string;context:ScreenContext;history:{role:'user'|'assistant';content:string}[];apply_changes:boolean;model_id?:string;images?:string[]};
+type Request={task_references?:Record<string,unknown>;task_summary?:string;user_answers?:UserAnswer[];message:string;context:ScreenContext;history:{role:'user'|'assistant';content:string}[];apply_changes:boolean;app_changes?:boolean;model_id?:string;images?:string[]};
 type Dependencies={request:(body:Request&{continue_analysis:boolean;continuation_round:number},onProgress?:(events:NonNullable<AgentReply['progress']>)=>void)=>Promise<AgentReply>;wait:(id:string)=>Promise<void>;ensureCurrent:()=>void;progress:(reply:AgentReply)=>void;liveProgress?:(events:NonNullable<AgentReply['progress']>)=>void};
 /** Yield analysis workers, wait on the client, then resume the original user goal. */
 export async function runAgentWorkflow(initial:Request,deps:Dependencies):Promise<AgentReply>{

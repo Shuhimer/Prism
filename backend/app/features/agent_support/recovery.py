@@ -10,6 +10,9 @@ class InputFailure(HTTPException):
 
 
 HINTS = {
+    'app_operation':'Read app_capabilities with the exact operation to get its input schema. Read current settings/revision before changing them; never overwrite a revision conflict or invent credentials. open_app opens credential forms.',
+    'open_app':'Use exact pages/settings/dialog values from app_capabilities. Administrative sections require current administrator permission; dataset and board IDs must be authorized.',
+    'workspace_metadata':'Follow next_offset until exhausted. Use dataset_metadata to search and page full columns of relevant sources; cached summaries are not raw rows.',
     'run_analysis': 'Use analysis_catalog and validate_analysis to check method roles, row requirements and parameters. Descriptive accepts all types; other methods require suitable numeric features. Do not persist a model.',
     'validate_analysis': 'Use exact column names and method IDs from dataset_metadata and analysis_catalog.',
     'dataset_metadata': 'Select at most 32 exact column names, or use search and offset/limit to page the full schema. Preserve current filters when inspecting the current population.',

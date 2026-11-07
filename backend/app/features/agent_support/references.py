@@ -115,6 +115,18 @@ results retain their identity/status; rejected requests must never become assets
                 add('metric',value.get('id'),revision=value['version'],dataset_id=value.get('dataset_id') or result.get('dataset_id'))
                 dataset(value)
                 if tool_name=='use_metric':add('dataset',result.get('dataset_id'),version_id=value.get('physical_version_id'))
+    elif tool_name == 'app_operation':
+        value=result.get('result')
+        if isinstance(value,dict):
+            dataset(value)
+            if value.get('status') in STATUSES:add('job',value.get('id'),status=value['status'],dataset_id=value.get('dataset_id'))
+    elif tool_name == 'workspace_metadata':
+        for entry in result.get('datasets', []):
+            if isinstance(entry, dict):dataset(entry)
+    elif tool_name == 'open_app':
+        action=result.get('app_action') or {}
+        if action.get('dataset_id'):add('dataset',action['dataset_id'])
+        if action.get('board_id'):add('board',action['board_id'])
     elif tool_name == 'list_datasets':
         for entry in result.get('datasets', []):
             if isinstance(entry, dict):

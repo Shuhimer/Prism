@@ -14,7 +14,8 @@ with sync_playwright() as pw:
     expect(page.get_by_label('차트 제목',exact=True)).to_be_visible()
     page.get_by_role('button',name='AI 에이전트',exact=True).click()
     agent=page.locator('.agent-panel')
-    expect(agent.locator('.agent-settings')).not_to_have_attribute('open','')
+    expect(agent.locator('.agent-settings')).to_have_count(0)
+    expect(agent.locator('form').get_by_role('combobox',name='AI 응답 모델',exact=True)).to_be_visible()
     expect(agent.locator('form')).to_be_visible()
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
     assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>agent.evaluate('(n)=>n.clientHeight')*.5
