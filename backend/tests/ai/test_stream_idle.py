@@ -97,3 +97,16 @@ def test_stream_envelope_overhead_does_not_consume_text_budget():
             for i in range(80):yield event({'content':'x'})
             yield b'data: [DONE]\n\n'
     assert read_completion(Response(),5,limit=256)['choices'][0]['message']['content']=='x'*80
+
+
+def test_json_fallback_uses_idle_timeout_while_bytes_keep_arriving(provider_server,monkeypatch):
+    state,url=provider_server
+    monkeypatch.setenv('PRISM_AI_ALLOWED_HOSTS','127.0.0.1')
+    monkeypatch.setenv('NO_PROXY','127.0.0.1')
+    body=json.dumps({'choices':[{'message':{'content':'Complete JSON fallback'},'finish_reason':'stop'}]}).encode()
+    state['events']=[(.15,body[:20]),(.15,body[20:40]),(.15,body[40:60]),(.15,body[60:])]
+    config={'base_url':url,'api_key':'','model':'test','timeout_seconds':.4,'scope':'workspace'}
+    started=time.monotonic()
+    response=ai_models.provider_post(config,{'model':'test','stream':False},deadline=started+.4)
+    assert time.monotonic()-started>.4
+    assert response['choices'][0]['message']['content']=='Complete JSON fallback'

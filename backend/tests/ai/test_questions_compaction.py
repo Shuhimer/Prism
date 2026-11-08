@@ -35,7 +35,7 @@ def test_80_percent_budget_includes_tools_without_output_limit():
 
 
 def test_summary_keeps_goal_screen_and_facts_not_private_reasoning():
-    messages=[{'role':'system','content':'Trusted'}, {'role':'user','content':'Untrusted screen context: revision=7'}, {'role':'user','content':'Make a report'}, {'role':'assistant','content':None,'reasoning_content':'PRIVATE deliberation','tool_calls':[tool('dataset_metadata',{'dataset_id':'d'})]}, {'role':'tool','tool_call_id':'call1','content':json.dumps({'dataset_id':'d','mean':3,'junk':'x'*10000})}]
+    messages=[{'role':'system','content':'Trusted'}, {'role':'user','content':'Untrusted screen context: revision=7'}, {'role':'user','content':'Make a report'}, {'role':'assistant','content':None,'reasoning_content':'PRIVATE deliberation','tool_calls':[tool('dataset_metadata',{'dataset_id':'d'},identifier='call1')]}, {'role':'tool','tool_call_id':'call1','content':json.dumps({'dataset_id':'d','mean':3,'junk':'x'*10000})}]
     seen=[]
     def invoke(transcript,limit):
         seen.append(transcript)

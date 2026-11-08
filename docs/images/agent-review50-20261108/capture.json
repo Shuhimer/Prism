@@ -1,0 +1,53 @@
+{
+  "captured_at": "2026-11-08T02:29:13.646386+00:00",
+  "base_commit": "7e2a7c44b5912acbcb0ba1c81b1d23bd60155ac8",
+  "provider": "deterministic local SSE provider for report; explicit route fixtures for UI failure/recovery",
+  "source_sha256": {
+    "backend/app/agent.py": "979e14ac413b37ca087dd565a90c808ec34a35546937d22dca5aad6524ba7b23",
+    "backend/app/ai_models.py": "264fbd375412efb4601e2856f6f3398f291a5bb408ff649feb57be91542aef5b",
+    "backend/app/features/ai_stream.py": "4120562f945713cbe33f09e4a72bedd19113ab00023be508e67d1a07677fb823",
+    "frontend/src/features/ai/AgentPanel.tsx": "02842cdbf4e9a3d3e232069cb34ef10a6241d1b025a65935990fe49a72d7523b",
+    "frontend/src/features/ai/agentContext.ts": "06734ccfbddf676cd8dc2b8dfcf23dba5e636d58b43922dbe1b250f9449dec1d"
+  },
+  "report": {
+    "rows": 30000,
+    "columns": 300,
+    "provider": "deterministic local SSE fixture",
+    "run_requests": 4,
+    "question_recovered_after_reload": true,
+    "run_state": "completed",
+    "provider_requests": 10,
+    "widgets": 8,
+    "charts": 6,
+    "analysis_means": {
+      "x": 15000.5,
+      "y": 30002.0
+    },
+    "saved_report_reloaded": true,
+    "responsive_widths": [
+      780,
+      390
+    ],
+    "toast_overlap_checks": 2,
+    "api_errors": [],
+    "analysis_status": "succeeded",
+    "page_errors": []
+  },
+  "model_recovery": {
+    "missing_model_submission_count": 0,
+    "recovered_submission_count": 1,
+    "conversation_retained": true,
+    "screenshots": 7,
+    "page_errors": []
+  },
+  "files": [
+    "01-model-missing.png",
+    "02-question-restored.png",
+    "03-report-chat-light.png",
+    "03-report-chat-dark.png",
+    "04-report-saved.png",
+    "05-paused.png",
+    "06-mobile-dark.png",
+    "06-mobile-report.png"
+  ]
+}

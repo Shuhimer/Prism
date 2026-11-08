@@ -21,5 +21,7 @@ def request(dataset):
     return {'message': 'Analyze', 'context': {'page': 'dataset', 'dataset_id': dataset, 'text': 'Current dataset'}}
 
 
-def tool(name, arguments, identifier='call1'):
+def tool(name, arguments, identifier=None):
+    from uuid import uuid4
+    identifier=uuid4().hex if identifier is None else identifier
     return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(arguments)}}

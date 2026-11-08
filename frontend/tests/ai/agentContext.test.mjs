@@ -187,3 +187,13 @@ test('restored board fingerprints ignore property order but preserve widget and 
  assert.notEqual(boardFingerprint(sorted.board),boardFingerprint({...original.board,widgets:[...original.board.widgets].reverse()}));
  assert.equal(sameActionContext(sorted,{...original,board:{...original.board,name:'Edited'}}),false);
 });
+
+test('task memories do not cross chart mapping or preparation recipe changes',async()=>{
+ const {agentTaskMemory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const context={page:'builder',dataset_id:'data',text:'',chart:config};
+ const reply={task_summary:'Prior chart findings',task_references:{references:[]},analysis_jobs:[{id:'prior',dataset_id:'data'}]};
+ assert.equal(agentTaskMemory([{context,reply}],context).task_summary,reply.task_summary);
+ assert.equal(agentTaskMemory([{context,reply}],{...context,chart:{...config,y:'other'}}).task_summary,undefined);
+ const preparation={...context,page:'modeler',preparation:{recipe:{nodes:[]},selected_node:'source'}};
+ assert.equal(agentTaskMemory([{context:preparation,reply}],{...preparation,preparation:{...preparation.preparation,recipe:{nodes:[{id:'changed'}]}}}).task_summary,undefined);
+});

@@ -119,7 +119,8 @@ export function agentTaskMemory(turns:{context?:ScreenContext;reply?:AgentReply;
  const matching=turns.filter(turn=>!turn.error&&turn.context&&turn.context.page===context.page&&(turn.context.dataset_version??null)===(context.dataset_version??null)&&
   (turn.context.dataset_id??null)===(context.dataset_id??null)&&(turn.context.board_id??null)===(context.board_id??null)&&
   (turn.context.widget_id??null)===(context.widget_id??null)&&canonicalJson(turn.context.filters||[])===canonicalJson(context.filters||[])&&
-  (turn.context.analysis_category??null)===(context.analysis_category??null)&&canonicalJson(turn.context.analysis_config??null)===canonicalJson(context.analysis_config??null));
+  (turn.context.analysis_category??null)===(context.analysis_category??null)&&canonicalJson(turn.context.analysis_config??null)===canonicalJson(context.analysis_config??null)&&
+  canonicalJson(turn.context.chart??null)===canonicalJson(context.chart??null)&&canonicalJson(turn.context.preparation??null)===canonicalJson(context.preparation??null));
  const latest=[...matching].reverse().find(turn=>turn.reply);
  const sources=new Set([context.dataset_id,...(context.board?.widgets.map(widget=>widget.datasetId)||[])]);
  return {task_references:latest?.reply?.task_references,task_summary:latest?.reply?.task_summary,

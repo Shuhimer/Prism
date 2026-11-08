@@ -2,6 +2,10 @@
 import json
 import time
 
+# Transport memory guard, independent of provider output-token settings.
+MAX_COMPLETION_BYTES=4*1024*1024
+MAX_WIRE_BYTES=32*1024*1024
+
 
 def text_content(value):
     if value is None:return ''
@@ -20,6 +24,7 @@ def normalize_message(value):
     if not isinstance(value,dict):raise ValueError('Invalid message')
     result=dict(value)
     if result.get('content') is not None:result['content']=text_content(result['content'])
+    if result.get('refusal') is not None:result['refusal']=text_content(result['refusal'])
     calls=result.get('tool_calls')
     if calls is not None:
         if not isinstance(calls,list):raise ValueError('Invalid tool calls')
@@ -29,7 +34,7 @@ def normalize_message(value):
     return result
 
 
-def read_completion(response, idle_seconds, limit=512_000):
+def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES):
     raw=getattr(response,'raw',None)
     # Compatible gateways sometimes omit or mislabel Content-Type. Inspect bytes.
     events=None
@@ -69,7 +74,7 @@ def read_completion(response, idle_seconds, limit=512_000):
             delta=choice.get('delta') if choice.get('delta') is not None else choice.get('message')
             delta={} if delta is None else normalize_message(delta)
             progress=False
-            for key in ('content','reasoning_content','reasoning'):
+            for key in ('content','reasoning_content','reasoning','refusal'):
                 text=text_content(delta.get(key))
                 if text:
                     message[key]=message.get(key,'')+text;text_size+=len(text.encode('utf-8'));progress=True
@@ -97,7 +102,7 @@ def read_completion(response, idle_seconds, limit=512_000):
     for chunk in chunks():
         if time.monotonic()>=expires:raise TimeoutError('AI response stalled')
         wire_size+=len(chunk)
-        if wire_size>limit*64:raise ValueError('Provider response exceeds limit')
+        if wire_size>min(limit*64,MAX_WIRE_BYTES):raise ValueError('Provider response exceeds limit')
         pending.extend(chunk)
         if events is None:
             if len(pending)>limit:raise ValueError('Provider response exceeds limit')

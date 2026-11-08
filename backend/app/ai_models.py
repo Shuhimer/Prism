@@ -236,7 +236,7 @@ class _SafeAdapter(requests.adapters.HTTPAdapter):
 
 
 def provider_post(config, payload, deadline=None, *, models=False):
-    """Bounded, redirect-free JSON provider call, also usable by the agent."""
+    """Bounded provider call: idle timeout for completions, total timeout for model lists."""
     ai_policy.enforce(config)
     if config.get('id'):
         current=_public(_row(config['id']))
@@ -259,7 +259,7 @@ def provider_post(config, payload, deadline=None, *, models=False):
         with request(url, **kwargs, headers=headers, timeout=Timeout(total=None if streaming else remaining, connect=min(5, remaining), read=remaining), allow_redirects=False, stream=True) as response:
             if 300 <= response.status_code < 400:
                 raise HTTPException(422, 'AI API의 다른 주소로 이동하는 응답은 허용하지 않습니다.')
-            if streaming and response.status_code < 400:
+            if not models and response.status_code < 400:
                 from .features.ai_stream import read_completion
                 return read_completion(response, config['timeout_seconds'])
             body = bytearray()

@@ -25,7 +25,8 @@ from .features.agent_support.app_tools import CapabilityRequest,OperationRequest
 from .cluster.context import enabled
 
 router = APIRouter(tags=['agent'])
-MAX_RESPONSE = 512_000
+from .features.ai_stream import MAX_COMPLETION_BYTES
+MAX_RESPONSE = MAX_COMPLETION_BYTES
 MAX_CALLS = 24
 MAX_ROUNDS = 12
 _ACTIVE_MODEL = ContextVar('prism_agent_model', default=None)
@@ -575,6 +576,9 @@ def provider(messages, tools, deadline):
             value=invoke({**payload,'stream':False})
         from .features.ai_stream import normalize_message
         message = normalize_message(value['choices'][0]['message'])
+        finish_reason=value['choices'][0].get('finish_reason')
+        if not (message.get('content') or '').strip() and not (message.get('refusal') or '').strip() and not message.get('tool_calls') and finish_reason not in {'length','content_filter'}:
+            raise ValueError('Empty completion')
         usage = value.get('usage') or {}
         if not isinstance(usage,dict):raise ValueError('Invalid usage metadata')
         message['_usage'] = {k:v for k,v in usage.items() if k in {'prompt_tokens','completion_tokens','total_tokens'} and type(v) is int and v>=0}
@@ -709,6 +713,10 @@ def _chat(request, config):
                 'within one complete validated command rather than an oversized report. '
                 'Do not continue partial JSON or claim discarded work was completed.'})
             continue
+        # Refusals and provider filtering are terminal responses, not missing UI commands.
+        if response.get('refusal') or response.get('_finish_reason')=='content_filter':
+            progress.add('complete', 'Response ready.')
+            return reply(response.get('refusal') or 'The model server could not complete this response. No new action was executed.')
         tool_calls = response.get('tool_calls') or []
         if not isinstance(tool_calls, list) or len(tool_calls) > MAX_CALLS: raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
         if not tool_calls:
@@ -727,6 +735,9 @@ def _chat(request, config):
             return reply(response.get('content') or '')
         # Validate the whole assistant envelope before persisting it into messages.
         if any(not isinstance(c, dict) or c.get('type') != 'function' or not isinstance(c.get('id'), str) or len(c['id']) > 200 or not isinstance(c.get('function'), dict) or not isinstance(c['function'].get('name'), str) or len(c['function']['name']) > 100 for c in tool_calls):
+            raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
+        identifiers=[call['id'] for call in tool_calls]
+        if len(set(identifiers))!=len(identifiers) or any(not call['id'].strip() or not call['function']['name'].strip() for call in tool_calls):
             raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
         messages.append(assistant_message(response,tool_calls))
         for call in tool_calls:
