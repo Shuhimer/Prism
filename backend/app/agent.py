@@ -49,6 +49,7 @@ class BoardWidget(Strict):
 
 
 class BoardSnapshot(Strict):
+    ui_fingerprint: str | None = Field(default=None,max_length=80)
     id: str = Field(min_length=1, max_length=200)
     name: str = Field(max_length=120)
     revision: int | None = Field(default=None, ge=1)
@@ -56,6 +57,7 @@ class BoardSnapshot(Strict):
 
 
 class ScreenContext(Strict):
+    dataset_version: str | None = Field(default=None,max_length=200)
     preparation: PreparationContext | None = None
     page: str = Field(max_length=120)
     analysis_category: str | None = Field(default=None,max_length=80)
@@ -660,9 +662,9 @@ def _chat(request, config):
             if isinstance(response.get('content'),str):response={**response,'content':safe_text(response['content'])}
             return response
         finally:_ACTIVE_MODEL.reset(token)
-    proposals = []; trace = []; service_changes = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None; output_retries=0
+    proposals = []; trace = []; service_changes = []; service_jobs = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None; output_retries=0
     def reply(message, reason=None):
-        return {**({'service_changes':service_changes} if service_changes else {}),'task_references':references,'task_summary':task_summary,'message': safe_text(message), 'proposals': proposals, 'analysis_jobs': analysis_jobs,
+        return {**({'service_changes':service_changes} if service_changes else {}),**({'service_jobs':service_jobs} if service_jobs else {}),'task_references':references,'task_summary':task_summary,'message': safe_text(message), 'proposals': proposals, 'analysis_jobs': analysis_jobs,
                 'progress': progress.events, 'tools': trace, 'model': config['model'], 'model_id': config.get('id'),
                 'model_rationale': config.get('rationale', ''),'provider_model':provider_model,
                 'application_reason': reason or (('tool_validation_failed' if any(t['summary'].startswith('Rejected') for t in trace) else 'no_action_tool') if action_retry and not any(p.get('execution')=='apply' for p in proposals) and not analysis_jobs and not service_changes else None)}
@@ -765,7 +767,11 @@ def _chat(request, config):
                     operation=registry().get(args.operation)
                     if analysis_jobs and request.continue_analysis and operation and operation.write:raise ValueError('Wait for analysis continuation before composing the dashboard')
                     result=execute(args,apply_changes=request.apply_changes or request.app_changes)
-                    if result['changed']:service_changes.append(args.operation)
+                    if result['changed']:
+                        service_changes.append(args.operation)
+                        job=result.get('result')
+                        if isinstance(job,dict) and isinstance(job.get('id'),str) and job.get('status') in {'queued','running','succeeded','failed','cancelled'}:
+                            service_jobs.append({key:job[key] for key in ('id','kind','status') if key in job})
                 elif name == 'open_app':
                     if analysis_jobs and request.continue_analysis:raise ValueError('Wait for analysis continuation before composing the dashboard')
                     if not (request.apply_changes or request.app_changes):raise ValueError('Requested app changes are disabled.')

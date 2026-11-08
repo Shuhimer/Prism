@@ -17,6 +17,39 @@ def test_workspace_metadata_discovers_other_sources_and_all_pages(dataset):
     assert 'private row' not in json.dumps([first,second])
     assert all('non_null_count' in c for page in [first,second] for row in page['datasets'] for c in row['columns'])
 
+def test_metadata_continues_when_one_listed_source_disappears(dataset,monkeypatch):
+    from app.features.agent_support import context
+    other=storage.save('unavailable',pd.DataFrame({'x':[1]}))['id']
+    original=context.overview
+    def read(identifier,**kwargs):
+        if identifier==other:raise HTTPException(404,'private diagnostic must not escape')
+        return original(identifier,**kwargs)
+    monkeypatch.setattr(context,'overview',read)
+    result=workspace_metadata(WorkspaceMetadata(limit=20))
+    assert [row['dataset_id'] for row in result['datasets']]==[dataset]
+    assert result['unavailable_datasets']==[{'dataset_id':other,'status':404}]
+    assert result['total']==2 and result['next_offset'] is None
+    assert 'private diagnostic' not in json.dumps(result)
+
+def test_overview_handles_missing_statistics_without_inventing_valid_counts(monkeypatch):
+    from app.features.agent_support import context
+    monkeypatch.setattr(storage,'get',lambda _: {'name':'old','rows':10,'columns':[{'name':'unknown','dtype':'DOUBLE','unique':None,'missing':None},{'name':'known','dtype':'DOUBLE','unique':3,'missing':2}],'summary':[]})
+    monkeypatch.setattr(storage,'resolve_identifier',lambda _: 'version')
+    result=context.overview('old')
+    assert result['columns'][0]['name']=='known'
+    assert result['columns'][0]['non_null_count']==8
+    assert result['columns'][1]['non_null_count'] is None
+
+def test_failed_service_response_cannot_become_a_saved_change(dataset,monkeypatch):
+    from app.features.agent_support import app_tools
+    from starlette.responses import JSONResponse,Response
+    for status in [302,409,503]:
+        monkeypatch.setattr(app_tools,'registry',lambda:{'fixture':app_tools.Operation(app_tools.Empty,lambda _:JSONResponse({'private':'secret-body'},status_code=status),write=True)})
+        with pytest.raises(HTTPException) as failure:execute(OperationRequest(operation='fixture'),apply_changes=True)
+        assert 'secret-body' not in str(failure.value.detail)
+    monkeypatch.setattr(app_tools,'registry',lambda:{'fixture':app_tools.Operation(app_tools.Empty,lambda _:Response(status_code=204),write=True)})
+    assert execute(OperationRequest(operation='fixture'),apply_changes=True)['result'] is None
+
 
 def test_profile_write_reuses_revisions_and_audit(dataset):
     profile=accounts.me()
@@ -72,6 +105,32 @@ def test_agent_setting_changes_are_terminal_receipts(dataset,configured,monkeypa
     result=agent.chat({**request(dataset),'message':'Set my theme to dark','apply_changes':True})
     assert result['service_changes']==['profile.update'] and len(called)==1
     assert accounts.me()['preferences']['theme']=='dark'
+
+def test_background_operation_returns_submission_receipt_not_finished_analysis(dataset,configured,monkeypatch):
+    from app.features.agent_support import app_tools
+    monkeypatch.setattr(app_tools,'execute',lambda *a,**k:{'operation':'sql.test','changed':True,'result':{'id':'job-fixture','kind':'connector_query_preview','status':'queued'}})
+    monkeypatch.setattr(agent,'provider',lambda *args:{'tool_calls':[tool('app_operation',{'operation':'sql.test','arguments':{'connection':'fixture','sql':'SELECT 1'}})]})
+    result=agent.chat({**request(dataset),'app_changes':True})
+    assert result['service_jobs']==[{'id':'job-fixture','kind':'connector_query_preview','status':'queued'}]
+    assert result['service_changes']==['sql.test']
+    assert not result['analysis_jobs']
+
+def test_agent_sql_replay_reuses_the_persisted_child_job(dataset,monkeypatch):
+    import time
+    from app import agent_runs,jobs
+    from app.features.connections.query import execution
+    calls=[];authorized=[]
+    monkeypatch.setattr(execution,'authorize',lambda spec:authorized.append(spec.connection))
+    monkeypatch.setattr(execution,'run',lambda *args:calls.append(args) or {'columns':['x'],'rows':[[1]]})
+    monkeypatch.setattr(agent_runs,'tool_key',lambda kind,payload:'fixture-sql-stable-key')
+    args=OperationRequest(operation='sql.test',arguments={'connection':'fixture','sql':'SELECT 1 AS x'})
+    first=execute(args,apply_changes=True)['result']
+    second=execute(args,apply_changes=True)['result']
+    assert first['id']==second['id']
+    until=time.monotonic()+5
+    while jobs.get(first['id'])['status'] in {'queued','running'} and time.monotonic()<until:time.sleep(.01)
+    assert jobs.get(first['id'])['status']=='succeeded'
+    assert len(calls)==1 and authorized==['fixture','fixture']
 
 
 def test_navigation_and_workspace_tools_available_on_preparation(dataset,configured,monkeypatch):

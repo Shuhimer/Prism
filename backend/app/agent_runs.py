@@ -82,6 +82,7 @@ def authorize(row):
                 if board_id not in boards:raise HTTPException(404,'Referenced dashboard is no longer accessible.')
     # Read authorization also covers completed children, not only the original input.
     for child in row['reply'].get('analysis_jobs',[]):jobs.get(child['id'])
+    for child in row['reply'].get('service_jobs',[]):jobs.get(child['id'])
 
 def get(identifier):
     with connection() as conn:row=read(conn,identifier)
@@ -254,9 +255,18 @@ def reconcile_usage(reserved,usage):
     with connection(write=True) as conn:
         accounts.execute(conn,'UPDATE prism_agent_runs SET tokens=tokens+? WHERE id=?',(used-reserved,identifier))
 
+def merge_progress(previous,current):
+    events={event['id']:event for event in [*previous,*current] if isinstance(event,dict) and isinstance(event.get('id'),str)}
+    return list(events.values())[-64:]
+
 def merge(previous,reply):
     children={item['id']:item for item in [*previous.get('analysis_jobs',[]),*reply.get('analysis_jobs',[])]}
-    return {**reply,'analysis_jobs':list(children.values()),'tools':[*previous.get('tools',[]),*reply.get('tools',[])][-192:],'progress':[*previous.get('progress',[]),*reply.get('progress',[])][-64:]}
+    result={**reply,'analysis_jobs':list(children.values()),'tools':[*previous.get('tools',[]),*reply.get('tools',[])][-192:],'progress':merge_progress(previous.get('progress',[]),reply.get('progress',[]))}
+    changes=list(dict.fromkeys([*previous.get('service_changes',[]),*reply.get('service_changes',[])]))
+    service_jobs={item['id']:item for item in [*previous.get('service_jobs',[]),*reply.get('service_jobs',[])]}
+    if changes:result['service_changes']=changes
+    if service_jobs:result['service_jobs']=list(service_jobs.values())
+    return result
 
 def advance(identifier):
     from . import agent
@@ -330,7 +340,7 @@ def read_run(identifier:str):
     row=get(identifier)
     if row['state']=='running' and row['active_job']:
         progress=(jobs.get(row['active_job']).get('result') or {}).get('progress')
-        if progress:row['reply']={**row['reply'],'progress':progress}
+        if progress:row['reply']={**row['reply'],'progress':merge_progress(row['reply'].get('progress',[]),progress)}
     return public(row)
 
 class Answer(BaseModel):

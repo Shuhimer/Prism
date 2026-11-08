@@ -3447,5 +3447,11 @@
   "Active filters: {0}": "활성 필터: {0}",
   "Show suggestions": "추천 질문 보기",
   "Hide suggestions": "추천 질문 숨기기",
-  "Requested application navigation": "요청한 화면으로 이동합니다."
+  "Requested application navigation": "요청한 화면으로 이동합니다.",
+  "Observation stopped before the task ID arrived. Check recent tasks for background work.": "작업 ID를 받기 전에 요청 관찰을 중지했습니다. 최근 작업에서 백그라운드 작업 여부를 확인해 주세요.",
+  "Task details": "작업 상세",
+  "Background tasks submitted.": "백그라운드 작업을 제출했습니다.",
+  "Submitted background tasks": "제출한 백그라운드 작업",
+  "Task paused. Completed results are kept.": "작업이 일시 중단되었습니다. 완료된 결과는 보존됩니다.",
+  "Task cancelled. Completed results are kept.": "작업이 취소되었습니다. 완료된 결과는 보존됩니다."
 }

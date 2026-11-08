@@ -91,6 +91,25 @@ test('follow-up history preserves successful service writes even if UI refresh f
  const history=agentHistory([{role:'assistant',content:'Saved',reply:{proposals:[],service_changes:['profile.update'],ui_refresh_error:true}}]);
  assert.match(history[0].content,/Saved service operation receipts: \["profile.update"\]/);
 });
+test('execution memory stays in its source, filter, analysis and board scope',async()=>{
+ const {agentTaskMemory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const context=screenContext({...input,page:'builder'});
+ const reply={task_summary:'Computed source data',task_references:{schema_version:1,references:[]},analysis_jobs:[{id:'real',dataset_id:'data'},{id:'unrelated',dataset_id:'other'}]};
+ const turns=[{context,reply}];assert.deepEqual(agentTaskMemory(turns,context).analysis_job_ids,['real']);
+ assert.equal(agentTaskMemory(turns,{...context,dataset_id:'other'}).task_summary,undefined);
+ assert.equal(agentTaskMemory(turns,{...context,filters:[{column:'revenue',operator:'gte',values:[10]}]}).task_references,undefined);
+ assert.deepEqual(agentTaskMemory([{reply}],context).analysis_job_ids,[]);
+ assert.deepEqual(agentTaskMemory([{context,reply,error:true}],context).analysis_job_ids,[]);
+ assert.equal(agentTaskMemory(turns,{...context,dataset_version:'refreshed'}).task_summary,undefined);
+});
+test('source refresh and edits after the first 100 widgets invalidate old actions',()=>{
+ const large={...board,widgets:Array.from({length:120},(_,index)=>({...board.widgets[0],id:'widget-'+index}))};
+ const before=screenContext({...input,board:large});
+ const after=screenContext({...input,board:{...large,widgets:large.widgets.map((widget,index)=>index===115?{...widget,placed:false}:widget)}});
+ assert.equal(before.board.widgets.length,100);assert.equal(sameActionContext(before,after),false);
+ assert.equal(sameActionContext(before,{...before,dataset_version:'new-version'}),false);
+ assert.ok(before.board.ui_fingerprint.length<80);
+});
 
 
 test('autosave revision changes alone do not invalidate an otherwise identical UI action',()=>{

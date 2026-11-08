@@ -3447,5 +3447,11 @@
   "Active filters: {0}": "Active filters: {0}",
   "Show suggestions": "Show suggestions",
   "Hide suggestions": "Hide suggestions",
-  "Requested application navigation": "Requested application navigation"
+  "Requested application navigation": "Requested application navigation",
+  "Observation stopped before the task ID arrived. Check recent tasks for background work.": "Observation stopped before the task ID arrived. Check recent tasks for background work.",
+  "Task details": "Task details",
+  "Background tasks submitted.": "Background tasks submitted.",
+  "Submitted background tasks": "Submitted background tasks",
+  "Task paused. Completed results are kept.": "Task paused. Completed results are kept.",
+  "Task cancelled. Completed results are kept.": "Task cancelled. Completed results are kept."
 }

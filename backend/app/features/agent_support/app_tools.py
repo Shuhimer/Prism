@@ -57,6 +57,16 @@ def update_profile(patch):
     body['preferences']={**current['preferences'],**changes.get('preferences',{})}
     return accounts.update_me(accounts.ProfileUpdate.model_validate(body))
 
+def submit_sql_task(spec,preview=False):
+    from ... import agent_runs,connectors
+    from ..connections.query.execution import authorize,run
+    authorize(spec)
+    kind='connector_query_preview' if preview else 'connector_query'
+    payload={'spec':spec.model_dump()}
+    key=agent_runs.tool_key(kind,payload)
+    if not key:return connectors.test_query(spec,idempotency_key=None) if preview else connectors.submit_query(spec,idempotency_key=None)
+    return agent_runs.submit_once(kind,payload,key,run,(spec.model_dump(),True) if preview else (spec.model_dump(),))
+
 def registry():
     from ... import accounts, assets, activity, localization, ai_models, ai_policy, report_delivery, managed_sources, models, jobs, analysis_runs, connectors
     from ..connections import repository as connections, schemas
@@ -71,8 +81,8 @@ def registry():
         'models.detail':Operation(Identifier,lambda a:models.read_model(a.identifier)),
         'models.predict':Operation(with_spec('ModelPredict',models.PredictBody),lambda a:models.submit_prediction(a.identifier,a.spec),write=True),
         'analysis.simulate':Operation(with_spec('AnalysisSimulate',analysis_runs.ScenarioRequest),lambda a:analysis_runs.simulate_run(a.identifier,a.spec)),
-        'sql.test':Operation(connectors.QuerySpec,lambda a:connectors.test_query(a,idempotency_key=None),write=True),
-        'sql.import':Operation(connectors.QuerySpec,lambda a:connectors.submit_query(a,idempotency_key=None),write=True),
+        'sql.test':Operation(connectors.QuerySpec,lambda a:submit_sql_task(a,True),write=True),
+        'sql.import':Operation(connectors.QuerySpec,submit_sql_task,write=True),
         'profile.read':Operation(Empty,lambda a:accounts.me()),
         'profile.update':Operation(profile_patch_model(),update_profile,write=True),
         'language.read':Operation(Empty,lambda a:localization.get_settings(),admin=True),
@@ -140,8 +150,9 @@ def execute(args, *, apply_changes):
     # Service endpoints return public settings/asset metadata; never serialize responses/credentials.
     from starlette.responses import Response
     if isinstance(result,Response):
+        if result.status_code>=300:raise HTTPException(result.status_code if result.status_code>=400 else 502,'The app operation did not succeed.')
         import json
-        result=json.loads(result.body)
+        result=json.loads(result.body) if result.body else None
     return {'operation':args.operation,'changed':operation.write,'result':result}
 
 def workspace_metadata(args):
@@ -149,7 +160,13 @@ def workspace_metadata(args):
     from .context import overview
     datasets=storage.list_datasets()
     selected=datasets[args.offset:args.offset+args.limit]
-    return {'datasets':[overview(item['id'],limit=6) for item in selected], 'total':len(datasets),'offset':args.offset,
+    available=[];unavailable=[]
+    for item in selected:
+        try:available.append(overview(item['id'],limit=6))
+        except HTTPException as error:
+            if error.status_code not in {403,404,409,410}:raise
+            unavailable.append({'dataset_id':item['id'],'status':error.status_code})
+    return {'datasets':available,'unavailable_datasets':unavailable, 'total':len(datasets),'offset':args.offset,
             'next_offset':args.offset+args.limit if args.offset+args.limit<len(datasets) else None,
             'scope':'All authorized workspace datasets, paginated; cached aggregate statistics only. Use dataset_metadata search/offset for ALL columns; never assume hidden columns or datasets are absent.'}
 

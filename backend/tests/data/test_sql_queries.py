@@ -29,6 +29,22 @@ def test_query_preview_and_materialization(client,tmp_path,kind):
     while (job:=jobs.get(response.json()['id']))['status'] in {'queued','running'} and time.monotonic()<deadline: time.sleep(.02)
     assert job['status']=='succeeded' and job['result']['value']['rows']==[]
 
+@pytest.mark.parametrize('kind',['sqlite','duckdb'])
+def test_agent_sql_uses_uploaded_database_and_reuses_persisted_preview(client,tmp_path,monkeypatch,kind):
+    import time
+    from app import agent_runs,jobs
+    from app.features.agent_support.app_tools import execute,OperationRequest
+    path=database(tmp_path,kind)
+    assert client.post('/api/admin/connections/files',data={'alias':'agent_query_db','kind':kind},files={'file':(path.name,path.read_bytes())}).status_code==200
+    monkeypatch.setattr(agent_runs,'tool_key',lambda name,payload:'actual-agent-preview-'+kind)
+    request=OperationRequest(operation='sql.test',arguments={'connection':'agent_query_db','sql':'SELECT id FROM main.sales WHERE id=:row_id','parameters':{'row_id':{'type':'integer','value':'2'}}})
+    first=execute(request,apply_changes=True)['result']
+    assert execute(request,apply_changes=True)['result']['id']==first['id']
+    deadline=time.monotonic()+10
+    while (job:=jobs.get(first['id']))['status'] in {'queued','running'} and time.monotonic()<deadline:time.sleep(.02)
+    assert job['status']=='succeeded',job.get('error')
+    assert job['result']['value']['rows']==[{'id':2}]
+
 @pytest.mark.parametrize('sql',[
  'DELETE FROM main.sales','SELECT * FROM main.sales; DROP TABLE main.sales',
  'WITH x AS (DELETE FROM main.sales RETURNING *) SELECT * FROM x',

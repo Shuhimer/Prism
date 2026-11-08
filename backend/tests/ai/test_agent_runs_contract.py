@@ -82,6 +82,26 @@ def test_question_duplicate_answer_is_atomic_and_reloaded(run_source, monkeypatc
     assert conflict.value.status_code == 409
     assert runs.get(row['id'])['phase'] == 1
 
+def test_live_progress_retains_previous_phase_without_duplicate_events(run_source,monkeypatch):
+    plan={'id':'plan','phase':'plan','summary':'Inspect then analyze'}
+    current={'id':'current','phase':'model','summary':'Working'}
+    row=seed(run_source,monkeypatch,state='running',active_job='phase-job',reply={'progress':[plan]})
+    monkeypatch.setattr(runs,'advance',lambda *_:None)
+    monkeypatch.setattr(jobs,'get',lambda _: {'status':'running','result':{'progress':[plan,current]}})
+    assert runs.read_run(row['id'])['reply']['progress']==[plan,current]
+    merged=runs.merge({'service_changes':['profile.update'],'service_jobs':[{'id':'job','status':'queued'}],'progress':[plan]}, {'service_jobs':[{'id':'job','status':'succeeded'}],'progress':[plan,current]})
+    assert merged['service_changes']==['profile.update']
+    assert merged['service_jobs']==[{'id':'job','status':'succeeded'}]
+    assert merged['progress']==[plan,current]
+
+def test_service_jobs_are_reauthorized_when_history_is_opened(run_source,monkeypatch):
+    row=seed(run_source,monkeypatch,state='completed')
+    assert runs.update(row['id'],row['revision'],reply={'service_jobs':[{'id':'removed-job','status':'queued'}]})
+    def denied(_):raise HTTPException(404,'Job unavailable')
+    monkeypatch.setattr(jobs,'get',denied)
+    with pytest.raises(HTTPException) as error:runs.get(row['id'])
+    assert error.value.status_code==404
+
 
 def test_revision_cas_prevents_late_worker_overwriting_cancel(run_source, monkeypatch):
     row = seed(run_source, monkeypatch, state='running')
