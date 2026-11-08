@@ -5,14 +5,46 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/ai/agentContext.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+const {agentScopeSummary,mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const config={kind:'bar',title:'Revenue',x:'region',y:'revenue'};
 const board={id:'board',name:'Report',revision:3,widgets:[{id:'chart',datasetId:'other',config,layout:{x:0,y:0,w:640,h:410,z:1}},{id:'secret-note',kind:'text',content:'secret document',config:{title:'Note'},datasetId:''}]};
 const dataset={id:'data',name:'Sales',rows:2,columns:[{name:'revenue',dtype:'DOUBLE'}],preview:[{revenue:'raw-secret-row'}],token:'secret-token'};
 const input={page:'dashboard',dataset,config,board,filters:[{datasetId:'other',conditions:[{column:'region',operator:'in',values:['West']}]}],analysis:null};
 test('screen context excludes rows, note text, credentials and analysis table values',()=>{const actual=screenContext({...input,analysis:{method:'descriptive',tables:[{rows:[{secret:'private-result'}]}]}});const text=JSON.stringify(actual);for(const secret of ['raw-secret-row','secret-token','secret document','private-result'])assert.ok(!text.includes(secret));assert.equal(actual.board.revision,3);assert.equal(actual.board.widgets[0].id,'chart');});
 test('chart scope takes dataset and active filters from chart, not sidebar selection',()=>{const actual=screenContext({...input,widgetId:'chart'});assert.equal(actual.dataset_id,'other');assert.equal(actual.widget_id,'chart');assert.equal(actual.chart.title,'Revenue');assert.equal(actual.filters[0].column,'region');});
+test('chart source text agrees with scoped ID while another source is loaded',()=>{
+ const actual=screenContext({...input,widgetId:'chart'}),text=JSON.parse(actual.text);
+ assert.equal(text.dataset.id,actual.dataset_id);assert.equal(text.dataset.metadata_pending,true);
+ assert.equal(text.dataset.name,undefined);assert.equal(text.dataset.columns,undefined);
+ assert.deepEqual(text.chart,actual.chart);assert.ok(!actual.text.includes('Sales'));
+ const loaded=screenContext({...input,widgetId:'chart',dataset:{...dataset,id:'other',name:'Costs'}});
+ assert.equal(JSON.parse(loaded.text).dataset.name,'Costs');
+});
+test('composer target follows widget source and counts the full dashboard filter scope',()=>{
+ const widget=screenContext({...input,widgetId:'chart'});
+ assert.match(agentScopeSummary(widget),/Revenue/);assert.match(agentScopeSummary(widget),/other/);assert.ok(!agentScopeSummary(widget).includes('Sales'));
+ assert.equal(agentScopeSummary(widget),'Chart: Revenue · Dataset: other · Active filters: 1');
+ const full=screenContext({...input,filters:[...input.filters,{datasetId:'data',conditions:[{column:'revenue',operator:'gte',values:[10]}]}]});
+ assert.match(agentScopeSummary(full),/2/);
+ assert.doesNotThrow(()=>agentScopeSummary({...widget,text:'{old truncated'}));
+ for(const text of ['null','[]','42','{"filters":[null,{}, {"conditions":4}]}'])assert.doesNotThrow(()=>agentScopeSummary({...widget,widget_id:undefined,board:full.board,text}));
+});
 test('screen text is bounded for wide schema',()=>{const actual=screenContext({...input,dataset:{...dataset,columns:Array.from({length:500},(_,i)=>({name:'x'.repeat(200)+i,dtype:'str'}))}});assert.ok(actual.text.length<=16000);});
+test('wide context stays valid JSON with exact omitted counts and scope',()=>{
+ const actual=screenContext({...input,dataset:{...dataset,columns:Array.from({length:500},(_,i)=>({name:'column_'+i+'_'.repeat(300),dtype:'str'}))}});
+ const text=JSON.parse(actual.text);
+ assert.ok(actual.text.length<=16000);assert.equal(text.dataset.id,'data');
+ assert.equal(text.dataset.columns.length+text.omitted_columns,500);
+ assert.equal(text.board.id,board.id);assert.deepEqual(text.filters,input.filters);
+ assert.ok(text.metadata_tools.includes('dataset_metadata'));
+});
+test('oversized duplicated descriptions point to complete structured chart and filters',()=>{
+ const configWithFilters={...config,cross_filters:[{column:'region',operator:'in',values:['x'.repeat(20000)]}]};
+ const actual=screenContext({...input,page:'builder',config:configWithFilters}),text=JSON.parse(actual.text);
+ assert.ok(actual.text.length<=16000);assert.equal(text.description_reduced,true);
+ assert.equal(actual.filters[0].values[0].length,20000);assert.deepEqual(actual.chart,configWithFilters);
+ assert.ok(text.details_in.includes('filters'));
+});
 test('new dashboard proposal gives independent IDs and separated rows',()=>{let n=0;const result=proposalWidgets({dataset_id:'data',charts:[config,config,config]},()=>String(++n),true);assert.deepEqual(result.map(w=>w.id),['1','2','3']);assert.ok(result[1].layout.x>=result[0].layout.x+result[0].layout.w);assert.ok(result[2].layout.y>=result[0].layout.y+result[0].layout.h);assert.notEqual(result[0].config,config);});
 test('staged charts do not alter existing layout and board fingerprint detects edits',()=>{const staged=proposalWidgets({dataset_id:'data',charts:[config]},()=> 'new',false);assert.equal(staged[0].placed,false);assert.equal(staged[0].layout,undefined);assert.notEqual(boardFingerprint(board),boardFingerprint({...board,name:'Changed'}));});
 
@@ -37,6 +69,15 @@ test('dashboard filters are not silently applied to analysis or preparation scre
 });
 
 test('automatic actions reject navigation, dataset, filter and chart changes',()=>{const sent=screenContext({...input,page:'builder'});assert.equal(sameActionContext(sent,{...sent}),true);for(const changed of [{...sent,page:'dashboard'},{...sent,dataset_id:'other'},{...sent,chart:{...sent.chart,title:'User changed'}},{...sent,filters:[{column:'region',operator:'in',values:['West']}]}])assert.equal(sameActionContext(sent,changed),false);});
+test('automatic actions reject analysis category, parameters and preprocessing edits',()=>{
+ const sent=screenContext({...input,page:'statistics',analysisCategory:'prediction',analysisConfig:{method:'ridge',features:['revenue'],alpha:1}});
+ assert.equal(sameActionContext(sent,{...sent,analysis_category:'testing'}),false);
+ assert.equal(sameActionContext(sent,{...sent,analysis_config:{...sent.analysis_config,alpha:2}}),false);
+ assert.equal(sameActionContext(sent,{...sent,analysis_config:{...sent.analysis_config,features:['cost']}}),false);
+ const prep={...sent,page:'modeler',preparation:{recipe:{mode:'gui',steps:[]},selected_node:'source'}};
+ assert.equal(sameActionContext(prep,{...prep,preparation:{recipe:{mode:'gui',steps:[{type:'cast'}]},selected_node:'cast'}}),false);
+ assert.equal(sameActionContext(prep,JSON.parse(JSON.stringify(prep))),true);
+});
 
 test('follow-up history records actual application rather than trusting model prose',async()=>{
  const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
@@ -44,6 +85,11 @@ test('follow-up history records actual application rather than trusting model pr
  assert.match(history[0].content,/not_applied/);assert.match(history[0].content,/"status":"applied"/);assert.match(history[0].content,/"status":"failed"/);assert.ok(!history[0].content.includes('private error'));
  assert.ok(agentHistory([{role:'user',content:'x'.repeat(9000)}])[0].content.length<=8000);
  assert.deepEqual(agentHistory([{role:'assistant',content:'local transport error',error:true},{role:'user',content:'Retry'}]),[{role:'user',content:'Retry'}]);
+});
+test('follow-up history preserves successful service writes even if UI refresh failed',async()=>{
+ const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const history=agentHistory([{role:'assistant',content:'Saved',reply:{proposals:[],service_changes:['profile.update'],ui_refresh_error:true}}]);
+ assert.match(history[0].content,/Saved service operation receipts: \["profile.update"\]/);
 });
 
 

@@ -3430,5 +3430,22 @@
   "App job submitted.": "App job submitted.",
   "App state checked.": "App state checked.",
   "Navigation ready.": "Navigation ready.",
-  "Workspace metadata checked.": "Workspace metadata checked."
+  "Workspace metadata checked.": "Workspace metadata checked.",
+  "The model server stopped at its output limit. Try a smaller task or check the server output settings.": "The model server stopped at its output limit. Try a smaller task or check the server output settings.",
+  "Response ready.": "Response ready.",
+  "Expand chat": "Expand chat",
+  "Restore chat size": "Restore chat size",
+  "Current context": "Current context",
+  "The change was saved, but the screen could not refresh. Reload the page; do not repeat the change.": "The change was saved, but the screen could not refresh. Reload the page; do not repeat the change.",
+  "The screen was updated, but recording the task receipt failed. Keep this result and check recent tasks.": "The screen was updated, but recording the task receipt failed. Keep this result and check recent tasks.",
+  "App navigation": "App navigation",
+  "Open requested screen": "Open requested screen",
+  "Agent is working…": "Agent is working…",
+  "Chart: {0}": "Chart: {0}",
+  "Dashboard: {0}": "Dashboard: {0}",
+  "Dataset: {0}": "Dataset: {0}",
+  "Active filters: {0}": "Active filters: {0}",
+  "Show suggestions": "Show suggestions",
+  "Hide suggestions": "Hide suggestions",
+  "Requested application navigation": "Requested application navigation"
 }

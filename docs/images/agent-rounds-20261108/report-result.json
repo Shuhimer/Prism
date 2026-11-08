@@ -1,0 +1,24 @@
+{
+  "rows": 30000,
+  "columns": 300,
+  "provider": "deterministic local SSE fixture",
+  "run_requests": 4,
+  "question_recovered_after_reload": true,
+  "run_state": "completed",
+  "provider_requests": 10,
+  "widgets": 8,
+  "charts": 6,
+  "analysis_means": {
+    "x": 15000.5,
+    "y": 30002.0
+  },
+  "saved_report_reloaded": true,
+  "responsive_widths": [
+    780,
+    390
+  ],
+  "toast_overlap_checks": 2,
+  "api_errors": [],
+  "analysis_status": "succeeded",
+  "page_errors": []
+}

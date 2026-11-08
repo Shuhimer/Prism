@@ -47,24 +47,41 @@ def run(url,provider,out,rows):
   expect(panel.locator('header').get_by_role('button',name='AI 모델 관리',exact=True)).to_have_count(0)
   choice=panel.locator('form').get_by_role('combobox',name='AI 응답 모델',exact=True)
   choice.select_option(model['id']);expect(choice).to_have_value(model['id'])
+  panel.locator('.agent-scope>summary').click()
+  expect(panel.locator('.agent-scope>div')).to_contain_text('제품 비용.csv')
+  expect(panel.locator('.agent-scope>div')).to_contain_text('활성 필터: 0')
+  p.screenshot(path=str(out/'00-current-context.png'))
+  panel.locator('.agent-scope>summary').press('Escape')
+  expect(panel.locator('.agent-scope')).not_to_have_attribute('open','')
+  expect(panel).to_be_visible()
   def send(text):
    assert composer.aria_snapshot();composer.fill(text);composer.press('Enter')
   send('전체 데이터셋을 살펴봐줘')
   expect(panel.get_by_text('전체 2개 데이터셋의 메타데이터를 확인했습니다:',exact=False)).to_be_visible(timeout=60000)
   assert choice.bounding_box()['y']<composer.bounding_box()['y']
+  expect(panel.get_by_text('화면 적용 상세',exact=True)).to_have_count(0)
+  expect(panel.locator('.agent-progress-status')).to_have_count(0)
   p.screenshot(path=str(out/'01-workspace-metadata.png'))
   send('내 테마를 다크로 변경해줘')
   expect(p.locator('html')).to_have_attribute('data-theme','dark',timeout=60000)
   expect(panel.locator('.agent-thinking')).to_have_count(0)
   assert p.request.get(url+'/api/me').json()['preferences']['theme']=='dark'
+  expect(panel.locator('.agent-progress-status')).to_have_count(0)
   p.screenshot(path=str(out/'02-saved-theme.png'))
   revision=p.request.get(url+'/api/me').json()['revision']
   task=next(row for row in p.request.get(url+'/api/agent/runs').json()['runs'] if row['request']['message']=='내 테마를 다크로 변경해줘')
   p.evaluate("localStorage.setItem('prism.theme.v1','light');window.dispatchEvent(new Event('prism-preferences-change'))")
   expect(p.locator('html')).to_have_attribute('data-theme','light')
   panel.locator('.agent-task-history > summary').click()
+  p.route('**/api/me',lambda route:route.fulfill(status=503,json={'detail':'fixture refresh unavailable'}))
+  panel.locator('[data-run-id="'+task['id']+'"]').get_by_role('button',name='작업 열기',exact=True).click()
+  expect(panel.get_by_text('변경은 저장되었지만 화면을 갱신하지 못했습니다.',exact=False)).to_be_visible(timeout=30000)
+  assert p.request.get(url+'/api/me').json()['revision']==revision
+  p.screenshot(path=str(out/'02b-saved-refresh-error.png'))
+  p.unroute('**/api/me')
   panel.locator('[data-run-id="'+task['id']+'"]').get_by_role('button',name='작업 열기',exact=True).click()
   expect(p.locator('html')).to_have_attribute('data-theme','dark',timeout=30000)
+  expect(panel.get_by_text('변경은 저장되었지만 화면을 갱신하지 못했습니다.',exact=False)).to_have_count(0)
   assert p.request.get(url+'/api/me').json()['revision']==revision
   panel.locator('.agent-task-history > summary').click()
   send('프로필 설정을 열어줘')
@@ -75,6 +92,9 @@ def run(url,provider,out,rows):
   for width in [780,390]:
    p.set_viewport_size({'width':width,'height':900});expect(choice).to_be_in_viewport();expect(composer).to_be_in_viewport()
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   panel.locator('.agent-scope>summary').click()
+   bounds=panel.locator('.agent-scope>div').bounding_box();assert bounds and bounds['x']>=0 and bounds['x']+bounds['width']<=width
+   panel.locator('.agent-scope>summary').press('Escape');expect(panel).to_be_visible()
    p.screenshot(path=str(out/f'04-composer-{width}.png'))
   p.set_viewport_size({'width':1440,'height':1000})
   panel.get_by_role('button',name='에이전트 닫기',exact=True).click()

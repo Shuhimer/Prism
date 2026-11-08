@@ -721,7 +721,7 @@ def _chat(request, config):
                     'If execution is impossible, clearly explain the missing information or failed tool instead of claiming completion.'})
                 trace.append({'name':'ui_execution_check','summary':'Requested a missing action or an explicit explanation; no changes executed by this check'})
                 continue
-            progress.add('complete', 'Response prepared. Check workspace action receipts for applied changes.')
+            progress.add('complete', 'Response ready.')
             return reply(response.get('content') or '')
         # Validate the whole assistant envelope before persisting it into messages.
         if any(not isinstance(c, dict) or c.get('type') != 'function' or not isinstance(c.get('id'), str) or len(c['id']) > 200 or not isinstance(c.get('function'), dict) or not isinstance(c['function'].get('name'), str) or len(c['function']['name']) > 100 for c in tool_calls):

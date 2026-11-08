@@ -3430,5 +3430,22 @@
   "App job submitted.": "앱 작업을 제출했습니다.",
   "App state checked.": "앱 상태를 확인했습니다.",
   "Navigation ready.": "화면 이동을 준비했습니다.",
-  "Workspace metadata checked.": "워크스페이스 메타데이터를 확인했습니다."
+  "Workspace metadata checked.": "워크스페이스 메타데이터를 확인했습니다.",
+  "The model server stopped at its output limit. Try a smaller task or check the server output settings.": "모델 서버가 출력 한도에서 응답을 종료했습니다. 작업 범위를 줄이거나 서버의 출력 설정을 확인해 주세요.",
+  "Response ready.": "답변을 준비했습니다.",
+  "Expand chat": "채팅 크게 보기",
+  "Restore chat size": "채팅 크기 복원",
+  "Current context": "현재 질의 대상",
+  "The change was saved, but the screen could not refresh. Reload the page; do not repeat the change.": "변경은 저장되었지만 화면을 갱신하지 못했습니다. 같은 변경을 반복하지 말고 페이지를 새로고침해 주세요.",
+  "The screen was updated, but recording the task receipt failed. Keep this result and check recent tasks.": "화면에는 적용되었지만 작업 이력을 기록하지 못했습니다. 결과를 유지하고 최근 작업을 확인해 주세요.",
+  "App navigation": "화면 이동",
+  "Open requested screen": "요청한 화면 열기",
+  "Agent is working…": "에이전트가 작업 중입니다…",
+  "Chart: {0}": "차트: {0}",
+  "Dashboard: {0}": "대시보드: {0}",
+  "Dataset: {0}": "데이터셋: {0}",
+  "Active filters: {0}": "활성 필터: {0}",
+  "Show suggestions": "추천 질문 보기",
+  "Hide suggestions": "추천 질문 숨기기",
+  "Requested application navigation": "요청한 화면으로 이동합니다."
 }

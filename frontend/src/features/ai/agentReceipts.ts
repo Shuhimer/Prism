@@ -1,0 +1,16 @@
+import type {AgentReply} from './agentContext';
+
+/** A failed UI refresh must never turn a saved server change into a retryable model failure. */
+export async function refreshAgentServices(reply:AgentReply,refresh?: (operations:string[])=>Promise<void>) {
+  if(!reply.service_changes?.length||!refresh)return;
+  try{await refresh(reply.service_changes);delete reply.ui_refresh_error;}
+  catch{reply.ui_refresh_error=true;}
+}
+
+/** Preserve the actual applied state even when recording its receipt temporarily fails. */
+export async function acknowledgeAgentActions(reply:AgentReply,acknowledge:(id:string,applicationIds:string[])=>Promise<unknown>) {
+  const ids=reply.proposals.filter(proposal=>proposal.applied&&proposal.execution==='apply').flatMap(proposal=>proposal.application_id?[proposal.application_id]:[]);
+  if(!reply.run_id||!ids.length)return;
+  try{await acknowledge(reply.run_id,ids);delete reply.application_ack_error;}
+  catch{reply.application_ack_error=true;}
+}

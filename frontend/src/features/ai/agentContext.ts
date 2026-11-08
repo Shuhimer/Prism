@@ -1,16 +1,60 @@
 import type {AgentProgressEvent} from './AgentProgress';
-import { t,locale,timezone } from '../../i18n';
+import { t,tr,locale,timezone } from '../../i18n';
 import type { AnalysisResult, Board, ChartConfig, CrossFilter, Dataset, AnalysisConfig, Widget } from '../../types';
 export type ScreenContext = { analysis_category?:string;navigation_path?:string[]; preparation?:{recipe:Record<string,unknown>;selected_node:string}; page: string; dataset_id?: string; board_id?: string; text: string; board?: {id:string;name:string;revision?:number;widgets:{id:string;kind:string;datasetId:string;placed?:boolean;config:ChartConfig;layout?:WidgetLayout}[]}; filters?:CrossFilter[]; analysis_config?:AnalysisConfig; widget_id?:string; chart?:ChartConfig; scope?:'main'|'chart'; analysis_job_ids?:string[] };
 type WidgetLayout = {x:number;y:number;w:number;h:number;z:number};
 export type AgentProposal = { application_id?:string; chart_dataset_ids?:string[];report_notes?:string[];analysis_widgets?:{dataset_id?:string|null;job_id:string;title:string;view:'summary'|'plot'|'table';table_index:number;column_index?:number|null;config:ChartConfig}[]; execution?:'apply'; applied?:boolean; application_error?:string; app_action?:{dialog?:string;page:string;settings:string;dataset_id?:string|null;board_id?:string|null;analysis_category?:string}; type: 'app_action' | 'preparation' | 'sql_tuning' | 'chart' | 'dashboard' | 'update_chart' | 'update_dashboard' | 'set_filters'; recipe?:Record<string,unknown>;sql?:string;validation?:string;notes?:string[];preparationBaseline?:string;board_id?:string; widget_id?:string; revision?:number|null; filters?:CrossFilter[]; widget_updates?:{widget_id:string;config?:ChartConfig;layout?:WidgetLayout;placed?:boolean}[]; baseline?:string; chartBaseline?:string; title: string; reason: string; dataset_id: string; charts: ChartConfig[] };
-export type AgentReply = { service_changes?:string[]; task_references?:Record<string,unknown>; run_id?:string; task_summary?:string;question?:{id:string;question:string;options:string[];reason:string;answered?:string;dismissed?:boolean}; progress?:AgentProgressEvent[]; continuation?:{job_ids:string[];round:number}; application_reason?:'no_action_tool'|'tool_validation_failed'|'output_limit'|null; message: string; proposals: AgentProposal[]; tools: { name: string; summary: string }[]; model: string; model_id?:string;provider_model?:string|null;model_rationale?:string; analysis_jobs?: {id:string;kind:string;status:string;dataset_id:string;method:string}[] };
+export type AgentReply = { ui_refresh_error?:boolean;application_ack_error?:boolean; service_changes?:string[]; task_references?:Record<string,unknown>; run_id?:string; task_summary?:string;question?:{id:string;question:string;options:string[];reason:string;answered?:string;dismissed?:boolean}; progress?:AgentProgressEvent[]; continuation?:{job_ids:string[];round:number}; application_reason?:'no_action_tool'|'tool_validation_failed'|'output_limit'|null; message: string; proposals: AgentProposal[]; tools: { name: string; summary: string }[]; model: string; model_id?:string;provider_model?:string|null;model_rationale?:string; analysis_jobs?: {id:string;kind:string;status:string;dataset_id:string;method:string}[] };
+type ContextDescription = {
+  dataset: {id:string;name?:string;rows?:number;columns?:{name:string;dtype:string}[];metadata_pending?:boolean}|null;
+  board?:{id:string;title:string;readonly:boolean;widgets:unknown[]};
+  [key:string]:unknown;
+};
+/** Reduce complete records before serialization; never cut JSON or a column name in half. */
+export function boundedContextText(description:ContextDescription) {
+  const originalColumns=description.dataset?.columns?.length||0;
+  const originalWidgets=description.board?.widgets.length||0;
+  const value={...description,dataset:description.dataset?{...description.dataset,columns:description.dataset.columns?.slice(0,350)}:null,
+    board:description.board?{...description.board,widgets:description.board.widgets.slice(0,80)}:undefined,
+    metadata_tools:['workspace_metadata','dataset_metadata'],omitted_columns:0,omitted_widgets:0};
+  function serialize(){
+    value.omitted_columns=originalColumns-(value.dataset?.columns?.length||0);
+    value.omitted_widgets=originalWidgets-(value.board?.widgets.length||0);
+    return JSON.stringify(value);
+  }
+  let text=serialize();
+  while(text.length>16000&&((value.dataset?.columns?.length||0)+(value.board?.widgets.length||0)>0)){
+    if(value.dataset?.columns?.length)value.dataset.columns=value.dataset.columns.slice(0,Math.floor(value.dataset.columns.length/2));
+    if(value.board?.widgets.length)value.board.widgets=value.board.widgets.slice(0,Math.floor(value.board.widgets.length/2));
+    text=serialize();
+  }
+  if(text.length<=16000)return text;
+  // Large filters/chart parameters remain intact in the separate structured fields.
+  return JSON.stringify({page:description.page,scope:description.scope,widget_id:description.widget_id,
+    dataset:value.dataset?{id:value.dataset.id,name:value.dataset.name?.slice(0,200),rows:value.dataset.rows,metadata_pending:value.dataset.metadata_pending}:null,
+    board:value.board?{id:value.board.id,title:value.board.title.slice(0,120),readonly:value.board.readonly}:undefined,
+    omitted_columns:originalColumns,omitted_widgets:originalWidgets,metadata_tools:value.metadata_tools,
+    details_in:['chart','filters','board','analysis_config'],description_reduced:true});
+}
 /** Explicit allowlist: never serialize Dataset.preview, arbitrary UI/DOM, credentials or result tables. */
 export function screenContext(input: { analysisCategory?:string;navigationPath?:string[];page: string; dataset: Dataset | null; config: ChartConfig; board: Board; filters: { datasetId: string; conditions: CrossFilter[] }[]; analysis: AnalysisResult | null; analysisConfig?:AnalysisConfig; widgetId?:string }): ScreenContext {
-  const { page, config, board, filters, analysis } = input;
-  const dataset = input.dataset;
-  const scopedId = input.widgetId ? board.widgets.find(w => w.id === input.widgetId)?.datasetId : dataset?.id;
-  return { page, analysis_category:input.analysisCategory,navigation_path:input.navigationPath, scope:input.widgetId ? 'chart' : 'main', ...(scopedId ? { dataset_id: scopedId } : {}), ...(page === 'dashboard' ? { board_id: board.id, board: boardSnapshot(board) } : {}), filters: page==='builder' ? (config.cross_filters || []) : (page==='dashboard'||input.widgetId?filters:[]).filter(f => f.datasetId === (input.widgetId ? board.widgets.find(w => w.id === input.widgetId)?.datasetId : dataset?.id)).flatMap(f => f.conditions), analysis_config: ['statistics','mining'].includes(page)?input.analysisConfig:undefined, ...(input.widgetId ? {widget_id:input.widgetId} : {}), chart: input.widgetId ? board.widgets.find(w => w.id === input.widgetId)?.config : page === 'builder' ? config : undefined, text: JSON.stringify({ ui_language:locale(),ui_timezone:timezone(),page,analysis_category:input.analysisCategory,navigation_path:input.navigationPath, dataset: dataset ? { id: dataset.id, name: dataset.name, rows: dataset.rows, columns: dataset.columns.slice(0, 350).map(c => ({ name: c.name, dtype: c.dtype })) } : null, chart: page === 'builder' ? config : undefined, board: page === 'dashboard' ? { title: board.name, readonly: board.role === 'viewer', widgets: board.widgets.slice(0, 80).map(w => ({ id: w.id, kind: w.kind || 'chart', title: w.config?.title, dataset_id: w.datasetId, placed: w.placed !== false, layout: w.layout, chart: !w.kind || w.kind === 'chart' ? w.config : undefined, columns: w.agentColumns || w.tableColumns })) } : undefined, filters: page === 'dashboard' ? filters : [], analysis: ['statistics','mining'].includes(page) && analysis ? { method: analysis.method, parameters: analysis.parameters, source_rows: analysis.source_rows, used_rows: analysis.used_rows } : undefined }).slice(0, 16000) };
+  const {page,config,board,analysis}=input;
+  const widget=page==='dashboard'?board.widgets.find(w=>w.id===input.widgetId):undefined;
+  const scopedId=widget?widget.datasetId:input.dataset?.id;
+  const dataset=input.dataset?.id===scopedId?input.dataset:null;
+  const chart=widget?widget.config:page==='builder'?config:undefined;
+  const filters=page==='builder'?(config.cross_filters||[]):page==='dashboard'?input.filters.filter(f=>f.datasetId===scopedId).flatMap(f=>f.conditions):[];
+  const scope=widget?'chart':'main';
+  const analysisPage=['statistics','mining'].includes(page);
+  return {page,analysis_category:input.analysisCategory,navigation_path:input.navigationPath,scope,
+    ...(scopedId?{dataset_id:scopedId}:{}),...(page==='dashboard'?{board_id:board.id,board:boardSnapshot(board)}:{}),
+    filters,analysis_config:analysisPage?input.analysisConfig:undefined,...(widget?{widget_id:widget.id}:{}),chart,
+    text:boundedContextText({ui_language:locale(),ui_timezone:timezone(),page,scope,widget_id:widget?.id,
+      analysis_category:input.analysisCategory,navigation_path:input.navigationPath,
+      dataset:dataset?{id:dataset.id,name:dataset.name,rows:dataset.rows,columns:dataset.columns.map(c=>({name:c.name,dtype:c.dtype}))}:scopedId?{id:scopedId,metadata_pending:true}:null,
+      chart,board:page==='dashboard'?{id:board.id,title:board.name,readonly:board.role==='viewer',widgets:board.widgets.map(w=>({id:w.id,kind:w.kind||'chart',title:w.config?.title,dataset_id:w.datasetId,placed:w.placed!==false,layout:w.layout,chart:!w.kind||w.kind==='chart'?w.config:undefined,columns:w.agentColumns||w.tableColumns}))}:undefined,
+      filters:page==='dashboard'?input.filters:filters,
+      analysis:analysisPage&&analysis?{method:analysis.method,parameters:analysis.parameters,source_rows:analysis.source_rows,used_rows:analysis.used_rows}:undefined})};
 }
 export function proposalWidgets(proposal: AgentProposal, id: () => string, placed: boolean) {
   const widgets:Widget[]=[...proposal.charts.map((config,index)=>({id:id(),datasetId:proposal.chart_dataset_ids?.[index]||proposal.dataset_id,config:{...config},kind:'chart' as const,wide:false,placed})),...(proposal.analysis_widgets||[]).map(item=>({id:id(),datasetId:item.dataset_id||proposal.dataset_id,config:{...item.config},kind:'analysis' as const,runId:item.job_id,view:item.view,tableIndex:item.table_index,columnIndex:item.column_index??undefined,wide:false,placed}))];
@@ -46,14 +90,26 @@ export function patchBoardWidgets(board:Board, updates:NonNullable<AgentProposal
 export const boardFingerprint = (board: {id:string;name:string;widgets:unknown[]}) => canonicalJson({id:board.id,name:board.name,widgets:board.widgets})!;
 
 export function sameActionContext(sent:ScreenContext,current:ScreenContext){
-  return sent.page===current.page && (sent.dataset_id??null)===(current.dataset_id??null) && (sent.widget_id??null)===(current.widget_id??null) && (sent.board_id??null)===(current.board_id??null) && canonicalJson(sent.chart??null)===canonicalJson(current.chart??null) && canonicalJson(sent.filters??[])===canonicalJson(current.filters??[]) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
+  return sent.page===current.page && (sent.analysis_category??null)===(current.analysis_category??null) && canonicalJson(sent.analysis_config??null)===canonicalJson(current.analysis_config??null) && canonicalJson(sent.preparation??null)===canonicalJson(current.preparation??null) && (sent.dataset_id??null)===(current.dataset_id??null) && (sent.widget_id??null)===(current.widget_id??null) && (sent.board_id??null)===(current.board_id??null) && canonicalJson(sent.chart??null)===canonicalJson(current.chart??null) && canonicalJson(sent.filters??[])===canonicalJson(current.filters??[]) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
+}
+
+/** Small composer disclosure; the visible target and the wire context share one source. */
+export function agentScopeSummary(context:ScreenContext) {
+  let description:{dataset?:{id?:unknown;name?:unknown};filters?:{conditions?:unknown[]}[]}={};
+  try{const parsed:unknown=JSON.parse(context.text);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))description=parsed;}catch{/* Older stored tasks can have truncated descriptions. */}
+  const source=description.dataset&&description.dataset.id===context.dataset_id&&typeof description.dataset.name==='string'?description.dataset.name:undefined;
+  const parts=[context.widget_id?tr`Chart: ${context.chart?.title||context.widget_id}`:context.board?tr`Dashboard: ${context.board.name}`:context.navigation_path?.at(-1)||context.page];
+  if(context.dataset_id)parts.push(tr`Dataset: ${source||context.dataset_id}`);
+  const filters=context.board&&!context.widget_id&&Array.isArray(description.filters)?description.filters.reduce((sum:number,item:{conditions?:unknown[]})=>sum+(Array.isArray(item?.conditions)?item.conditions.length:0),0):context.filters?.length||0;
+  parts.push(tr`Active filters: ${filters}`);
+  return parts.join(' · ');
 }
 
 /** Keep actual client outcomes in follow-up context; model prose is not an execution receipt. */
 export function agentHistory(turns:{role:'user'|'assistant';content:string;reply?:AgentReply;error?:boolean}[]) {
   let checkpoint=0,summary='';
   turns.forEach((turn,index)=>{if(turn.reply?.task_summary&&turn.reply.task_summary!==summary){summary=turn.reply.task_summary;checkpoint=index;}});
-  return turns.slice(checkpoint).filter(turn=>!turn.error).slice(-512).map(turn => ({role:turn.role,content:(turn.content.slice(0,4000)+(turn.reply?.question?'\nUser decision receipt: '+JSON.stringify({question:turn.reply.question.question,answer:turn.reply.question.answered,status:turn.reply.question.dismissed?'cancelled':turn.reply.question.answered?'answered':'waiting'}):'')+(turn.reply ? '\nWorkspace action receipts (UI state, not server-save confirmation): '+JSON.stringify(turn.reply.proposals.map(p=>({type:p.type,title:p.title,status:p.applied?'applied':p.application_error?'failed':'not_applied',dataset_id:p.dataset_id,board_id:p.board_id,widget_id:p.widget_id}))) : '')).slice(0,8000)}));
+  return turns.slice(checkpoint).filter(turn=>!turn.error).slice(-512).map(turn => ({role:turn.role,content:(turn.content.slice(0,4000)+(turn.reply?.question?'\nUser decision receipt: '+JSON.stringify({question:turn.reply.question.question,answer:turn.reply.question.answered,status:turn.reply.question.dismissed?'cancelled':turn.reply.question.answered?'answered':'waiting'}):'')+(turn.reply ? '\nSaved service operation receipts: '+JSON.stringify(turn.reply.service_changes||[])+'\nWorkspace action receipts (UI state, not server-save confirmation): '+JSON.stringify(turn.reply.proposals.map(p=>({type:p.type,title:p.title,status:p.applied?'applied':p.application_error?'failed':'not_applied',dataset_id:p.dataset_id,board_id:p.board_id,widget_id:p.widget_id}))) : '')).slice(0,8000)}));
 }
 
 /** Progress polling must not discard completed work from an earlier continuation. */
