@@ -65,7 +65,7 @@ def check(identifier,request,source_override=None,profile_override=None):
         if method!='kaplan_meier':require(request.target not in features,'Target must not also be a predictor.')
         extras.append(request.target)
     if method in GROUPED:
-        require(request.group in columns and not columns.get(request.group,{}).get('numeric',True),'Select a categorical group column.')
+        require(request.group in columns and request.group not in features,'Choose a group column different from measured features.')
         extras.append(request.group)
     if method in CHANGES|{'autoregression','ruptures'}:
         orders=request.order_keys

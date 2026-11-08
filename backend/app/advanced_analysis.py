@@ -46,7 +46,7 @@ def run(frame,request,features,result):
         result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue),metric('평균 대응 차이',diff.mean())]
         result['notes'].append('행 안의 두 값은 실제 대응 관측이어야 합니다. 대응 t는 차이의 정규성을, Wilcoxon은 차이 분포의 대칭성을 검토하세요. Wilcoxon은 영차이 제외·연속성 보정 점근 양측 검정입니다.')
     elif method=='levene':
-        if request.group not in frame or pd.api.types.is_numeric_dtype(frame[request.group]): fail('범주형 집단 열이 필요합니다.')
+        if request.group not in frame or request.group in features: fail('범주형 집단 열이 필요합니다.')
         groups=[g[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy() for _,g in frame.loc[frame[request.group].notna()].groupby(request.group,sort=False)]
         if not 2<=len(groups)<=20 or any(len(g)<3 for g in groups): fail('2~20집단, 각 집단 유효 관측 3개 이상이 필요합니다.')
         if all(np.ptp(g)==0 for g in groups): fail('집단 내 변동이 없습니다.')

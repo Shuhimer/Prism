@@ -65,3 +65,7 @@
 .analysis-more-notes>summary{cursor:pointer;font-size:12px;min-height:28px;padding-block:4px;width:fit-content}
 .analysis-more-notes>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .analysis-more-notes>p{margin-top:8px}
+
+.analysis-order-settings{border:0;margin:0;padding:0;min-width:0}
+
+.analysis-settings-fields{border:0;margin:0;min-width:0}

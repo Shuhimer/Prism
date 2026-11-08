@@ -1,6 +1,7 @@
 import {HelpTip} from './features/inputs/HelpTip';
+import {NumericParameter} from './features/analytics/NumericParameter';
 import {AnalysisNotes} from './features/analytics/AnalysisNotes';
-import {hasIncompleteNumbers,analysisValidationToken} from './features/analytics/numericValidity';
+import {hasIncompleteNumbers,analysisValidationToken,analysisDatasetToken} from './features/analytics/numericValidity';
 import {AppliedParameters} from './features/analytics/AppliedParameters';
 import {ScopeReceipt} from './features/analytics/ScopeReceipt';
 import {OrderColumns} from './features/analytics/OrderColumns';
@@ -46,13 +47,14 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   useEffect(()=>{const controller=new AbortController();api<{feature_policies:typeof featurePolicies}>('/analysis-runs/catalog',{signal:controller.signal}).then(value=>setFeaturePolicies(value.feature_policies||{})).catch(()=>{});return()=>controller.abort();},[]);
 
   const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || category?.methods[0] || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'auto', sample_size: 50000, persist_model: false });
-  useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restoring,setRestoring]=useState(false);
   const [error, setError] = useState('');
   const [tableIndex, setTableIndex] = useState('0');
   const [runId, setRunId] = useState('');
   const [history, setHistory] = useState<AnalysisRunInfo[]>([]);
+  const [historyError,setHistoryError]=useState(''),[historyLoading,setHistoryLoading]=useState(false);
   const [historyOffset, setHistoryOffset] = useState(0);
   const [view, setView] = useState<'summary' | 'plot' | 'table'>('summary');
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -60,19 +62,21 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   useEffect(() => { setHistoryOffset(0); }, [dataset?.id]);
   useEffect(() => {
     if (!dataset) return;
-    const controller = new AbortController();
-    api<AnalysisRunInfo[]>(`/analysis-runs?dataset_id=${encodeURIComponent(dataset.id)}&limit=20&offset=${historyOffset}`, { signal: controller.signal }).then(setHistory).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    const controller = new AbortController();setHistoryError('');setHistoryLoading(true);
+    api<AnalysisRunInfo[]>(`/analysis-runs?dataset_id=${encodeURIComponent(dataset.id)}&limit=20&offset=${historyOffset}`, { signal: controller.signal }).then(setHistory).catch(e => { if (!controller.signal.aborted) setHistoryError(e.message); }).finally(()=>{if(!controller.signal.aborted)setHistoryLoading(false);});
     return () => controller.abort();
   }, [dataset?.id, historyOffset, historyVersion]);
   async function restore(id: string) {
     if (!id) return;
     setError('');
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
+    submission.current=false;setRestoring(true);setBusy(true);
     try {
       const run = await api<AnalysisRun>(`/analysis-runs/${id}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
       onRestored?.(run.result.method); setConfig(run.result.parameters); setResult(run.result); onResult(run.result); setRunId(run.id); setTableIndex('0');
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : t("결과를 불러오지 못했습니다.")); }
+    finally {if(pending.current===controller){setRestoring(false);setBusy(false);}}
   }
   function saveResult() {
     if (!dataset || !result || !runId) return;
@@ -82,10 +86,12 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   }
   async function cancel() {
     if (!runId) return;
-    try { await api(`/jobs/${runId}/cancel`, { method: 'POST' }); pending.current?.abort(); setBusy(false); setError(t("분석 작업을 취소했습니다.")); }
-    catch (e) { setError(e instanceof Error ? e.message : t("취소 실패")); }
+    const owner=pending.current;
+    try { await api(`/jobs/${runId}/cancel`, { method: 'POST' }); if(pending.current!==owner)return;owner?.abort();submission.current=false;setBusy(false);setError(t("분석 작업을 취소했습니다.")); }
+    catch (e) { if(pending.current===owner)setError(e instanceof Error ? e.message : t("취소 실패")); }
   }
   const pending = useRef<AbortController | null>(null);
+  const submission=useRef(false);
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const numeric = dataset?.columns.filter(col => col.numeric) || [];
@@ -97,7 +103,7 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   },[dataset?.id]);
   useEffect(() => {
     if(!category||category.methods.includes(config.method))return;
-    pending.current?.abort();setBusy(false);
+    pending.current?.abort();submission.current=false;setRestoring(false);setBusy(false);
     const method=category.methods[0]||(mining?'kmeans':'descriptive');
     setConfig(previous=>({...previous,method,features:((regressions.includes(method)||classifiers.includes(method)||method==='cox_ph')?previous.features.filter(name=>name!==previous.target):previous.features).slice(0,featurePolicies[method]?.maximum??(method==='descriptive'?previous.features.length:30)),tuning:{enabled:false}}));
     setResult(null);onResult(null);
@@ -109,7 +115,7 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
     if(busy)return;
     setConfig(previous=>{
       const next={...previous,[key]:value};
-      if(key==='target')next.features=previous.features.filter(name=>name!==value);
+      if(key==='target'||key==='group')next.features=previous.features.filter(name=>name!==value);
       if(key==='method'){
         next.tuning={enabled:false};
         if(value==='ruptures'){next.execution_mode='exact';next.persist_model=false;}else if(previous.method==='ruptures'){next.execution_mode='auto';}
@@ -123,11 +129,13 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   };
 
   async function execute() {
-    if (!dataset || (!config.features.length && config.method!=='kaplan_meier')) return;
+    if (submission.current||busy||!dataset||checking||validatedKey!==validationKey||!preflight?.valid||(!config.features.length&&config.method!=='kaplan_meier'))return;
+    submission.current=true;
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
-    setBusy(true); setError(''); setResult(null); onResult(null); setRunId('');
+    setRestoring(false);setBusy(true); setError(''); setResult(null); onResult(null); setRunId('');
     try {
       const initial = await api<Job>(`/datasets/${dataset.id}/analysis?background=true`, { ...post({ ...config, persist_model: !!config.persist_model && ['regression','kmeans','pca','dbscan','isolation_forest'].includes(config.method) }), signal: controller.signal });
+      if(controller.signal.aborted)return;
       setRunId(initial.id);
       const job = await waitJob(initial, undefined, controller.signal);
       const value = job.result?.analysis;
@@ -135,19 +143,20 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
       if (controller.signal.aborted) return;
       setResult(value); onResult(value); setTableIndex('0'); setHistoryVersion(v => v + 1);
     } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : t("분석 실패")); }
-    finally { if (!controller.signal.aborted) setBusy(false); }
+    finally { if(pending.current===controller){submission.current=false;if(!controller.signal.aborted)setBusy(false);} }
   }
   const [preflight,setPreflight]=useState<{valid:boolean;errors:string[];warnings:string[];valid_rows:number|null;scope?:ExecutionScope;automatic_selection?:AnalysisResult['automatic_selection']}|null>(null);
   const [checking,setChecking]=useState(false);
-  const validationKey=analysisValidationToken(dataset?.id,config);
+  const validationKey=analysisValidationToken(analysisDatasetToken(dataset),config);
+  const [validationRetry,setValidationRetry]=useState(0),[validationFailed,setValidationFailed]=useState(false);
   const [validatedKey,setValidatedKey]=useState('');
   useEffect(()=>{
-    setPreflight(null);if(!dataset)return;
+    setPreflight(null);setValidationFailed(false);if(!dataset)return;
     if(hasIncompleteNumbers(config)){setChecking(false);setValidatedKey(validationKey);setPreflight({valid:false,errors:[t('Complete numeric model settings before running the analysis.')],warnings:[],valid_rows:null});return;}
     const controller=new AbortController();setChecking(true);
-    const timer=setTimeout(()=>{api<{valid:boolean;errors:string[];warnings:string[];valid_rows:number|null;scope?:ExecutionScope;automatic_selection?:AnalysisResult['automatic_selection']}>(`/datasets/${dataset.id}/analysis/validate`,{...post(config),signal:controller.signal}).then(value=>{setPreflight(value);setValidatedKey(validationKey);}).catch(()=>{if(!controller.signal.aborted)setPreflight({valid:false,errors:[t('Input validation failed. Check the configuration or reload the dataset.')],warnings:[],valid_rows:null});}).finally(()=>{if(!controller.signal.aborted)setChecking(false);});},500);
+    const timer=setTimeout(()=>{api<{valid:boolean;errors:string[];warnings:string[];valid_rows:number|null;scope?:ExecutionScope;automatic_selection?:AnalysisResult['automatic_selection']}>(`/datasets/${dataset.id}/analysis/validate`,{...post(config),signal:controller.signal}).then(value=>{setPreflight(value);setValidatedKey(validationKey);}).catch(()=>{if(!controller.signal.aborted){setValidationFailed(true);setPreflight({valid:false,errors:[t('Input validation failed. Check the configuration or reload the dataset.')],warnings:[],valid_rows:null});}}).finally(()=>{if(!controller.signal.aborted)setChecking(false);});},500);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[dataset?.id,validationKey]);
+  },[dataset?.id,validationKey,validationRetry]);
   useEffect(()=>{
     const scope=validatedKey===validationKey?preflight?.scope:undefined;
     if(!scope||busy||config.execution_mode!=='sample')return;
@@ -155,7 +164,8 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
     else if((config.sample_size||50000)>scope.sample_limit)setConfig(previous=>({...previous,sample_size:scope.sample_limit}));
   },[preflight,validatedKey,validationKey,busy,config.execution_mode,config.sample_size]);
   const predictorTarget = regressions.includes(config.method) || classifiers.includes(config.method) || config.method==='cox_ph';
-  const unavailableFeatures = Object.fromEntries(numeric.flatMap(column => predictorTarget && column.name===config.target ? [[column.name,t('Target variable')]] : config.method!=='descriptive' && column.missing >= (dataset?.rows||0) ? [[column.name,t('No non-missing values')]] : []));
+  const groupedMethod=['ttest','anova','mannwhitney','kruskal','levene'].includes(config.method);
+  const unavailableFeatures = Object.fromEntries(numeric.flatMap(column => groupedMethod&&column.name===config.group?[[column.name,t('Group column')]]:predictorTarget && column.name===config.target ? [[column.name,t('Target variable')]] : config.method!=='descriptive' && column.missing >= (dataset?.rows||0) ? [[column.name,t('No non-missing values')]] : []));
   const inputPolicy=featurePolicies[config.method];
   const featureColumns=config.method==='descriptive'?(dataset?.columns||[]):numeric;
   const featureLimit=inputPolicy?.maximum??(config.method==='descriptive'?featureColumns.length:30);
@@ -167,31 +177,31 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   const method = methods.find(item => item.method === config.method)!;
   const selectedTable = result?.tables[+tableIndex];
   const displayedTable = selectedTable && supportTable(selectedTable,t);
-  return <div className="analysis-layout"><section className="panel workbench-method-row"><MethodPicker key={mining ? 'mining' : 'statistics'} title={category ? t(category.label) : mining ? t("마이닝 방법") : t("통계 분석 방법")} items={analysisPickerItems(mining,category?.methods)} value={config.method} disabled={busy} onChange={id => change('method', id as AnalysisMethod)} /><ToolbarDisclosure closeOnSelect label={t("저장된 분석 실행")} icon={<History size={18}/>}><label className="field"><span>{t("저장된 분석 실행")}</span><select aria-label={t("저장된 분석 실행")} value="" disabled={busy} onChange={e => restore(e.target.value)}><option value="">{t("실행 결과를 선택해 복원하세요")}</option>{history.map(run => <option key={run.id} value={run.id}>{methods.find(m => m.method === run.method)?.label || run.method} · {formatDate(run.created_at)}</option>)}</select></label><div className="button-row"><button className="text-button" disabled={historyOffset === 0 || busy} onClick={() => setHistoryOffset(v => Math.max(0, v - 20))}>{t("이전")}</button><button className="text-button" disabled={history.length < 20 || busy} onClick={() => setHistoryOffset(v => v + 20)}>{t("다음")}</button></div></ToolbarDisclosure></section><div className="analysis-main">
-      <section className="panel analysis-results"><div className="section-heading"><div><FlaskConical size={18} /><h2>{t("분석 결과")}</h2>{result && <span className="badge">{t("완료")}</span>}</div>{result && <button className="icon-button" aria-label={t('Analysis result actions')} title={t('Analysis result actions')} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t("JSON 내보내기"),run:()=>downloadJSON(result,`${config.method}-result.json`)},...(result.output_dataset_id?[{label:t("전체 행 결과를 차트로 열기"),run:()=>onOpenDataset(result.output_dataset_id!).catch(e=>setError(e.message))}]:[])])}><MoreHorizontal size={18}/></button>}</div>
-        {result && runId && <div className="analysis-result-actions"><select aria-label={t("대시보드 결과 종류")} value={view} onChange={e => setView(e.target.value as typeof view)}><option value="summary">{t("지표 · 요약")}</option>{result.plot && <option value="plot">{t("결과 그림")}</option>}{result.tables.length > 0 && <option value="table">{t("선택한 결과 테이블")}</option>}</select><button className="button primary" disabled={!canSave || (view === 'plot' && !result.plot)} onClick={saveResult}>{t("대시보드로 보내기")}</button><span className="small-note">{t("저장된 실행의 스냅샷 · 필터 변경 시 재학습하지 않음")}</span></div>}
-        {busy ? <Loading text={t("선택한 변수로 분석을 실행하고 있습니다…")} /> : error ? <div className="inline-error" role="alert"><Info size={22} /><h3>{t("분석 조건을 확인해 주세요")}</h3><p>{error}</p></div> : !result ? <Empty title={t("데이터에서 새로운 인사이트를 발견하세요")}>{t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}<br/><button type="button" className="button analysis-start-settings" onClick={()=>{settingsRef.current?.scrollIntoView({block:"start",behavior:"instant"});settingsRef.current?.focus({preventScroll:true});}}><Sparkles size={15}/>{t("Go to analysis settings")}</button></Empty> : <><ResultBasisView basis={result.basis}/><EvaluationDetails result={result}/><AnalysisCompare key={runId} runId={runId} history={history}/><AnalysisRows result={result}/>{result.metrics.length > 0 && <div className="analysis-metrics">{result.metrics.map(metric => <div key={metric.label}><span>{t(metric.label)}</span><strong>{number(metric.value)}</strong></div>)}</div>}{result.plot?.surface ? <ResponseSurface key={runId} data={result.plot.surface}/> : option && <ChartView option={option} />}{result.column_results&&<ColumnResults key={runId} result={result} onSave={saveColumn} canSave={canSave}/>}<AppliedParameters value={result.applied_parameters}/><AnalysisNotes notes={result.notes}/></>}
+  return <div className="analysis-layout"><section className="panel workbench-method-row"><MethodPicker key={mining ? 'mining' : 'statistics'} title={category ? t(category.label) : mining ? t("마이닝 방법") : t("통계 분석 방법")} items={analysisPickerItems(mining,category?.methods)} value={config.method} disabled={busy} onChange={id => change('method', id as AnalysisMethod)} /><ToolbarDisclosure closeOnSelect label={t("저장된 분석 실행")} icon={<History size={18}/>}><label className="field"><span>{t("저장된 분석 실행")}</span><select aria-label={t("저장된 분석 실행")} value="" disabled={busy||historyLoading} onChange={e => restore(e.target.value)}><option value="">{t("실행 결과를 선택해 복원하세요")}</option>{history.map(run => <option key={run.id} value={run.id}>{methods.find(m => m.method === run.method)?.label || run.method} · {formatDate(run.created_at)}</option>)}</select></label>{historyLoading&&<p role="status">{t("불러오는 중…")}</p>}{historyError&&<p role="alert">{historyError}<button type="button" className="text-button" onClick={()=>setHistoryVersion(value=>value+1)}>{t("다시 조회")}</button></p>}<div className="button-row"><button className="text-button" disabled={historyOffset === 0 || busy || historyLoading} onClick={() => setHistoryOffset(v => Math.max(0, v - 20))}>{t("이전")}</button><button className="text-button" disabled={history.length < 20 || busy || historyLoading} onClick={() => setHistoryOffset(v => v + 20)}>{t("다음")}</button></div></ToolbarDisclosure></section><div className="analysis-main">
+      <section className="panel analysis-results"><div className="section-heading"><div><FlaskConical size={18} /><h2>{t("분석 결과")}</h2>{result && <span className="badge">{t("완료")}</span>}</div>{result && <button className="icon-button" aria-label={t('Analysis result actions')} title={t('Analysis result actions')} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t("JSON 내보내기"),run:()=>downloadJSON(result,`${result.method}-result.json`)},...(result.output_dataset_id?[{label:t("전체 행 결과를 차트로 열기"),run:()=>onOpenDataset(result.output_dataset_id!).catch(e=>setError(e.message))}]:[])])}><MoreHorizontal size={18}/></button>}</div>
+        {result && runId && <div className="analysis-result-actions"><select aria-label={t("대시보드 결과 종류")} value={view} onChange={e => setView(e.target.value as typeof view)}><option value="summary">{t("지표 · 요약")}</option>{result.plot && <option value="plot">{t("결과 그림")}</option>}{result.tables.length > 0 && <option value="table">{t("선택한 결과 테이블")}</option>}</select><button className="button primary" disabled={busy || !canSave || (view === 'plot' && !result.plot)} onClick={saveResult}>{t("대시보드로 보내기")}</button><span className="small-note">{t("저장된 실행의 스냅샷 · 필터 변경 시 재학습하지 않음")}</span></div>}
+        {busy ? <Loading text={t(restoring?"결과를 불러오는 중…":"선택한 변수로 분석을 실행하고 있습니다…")} /> : error ? <div className="inline-error" role="alert"><Info size={22} /><h3>{t("분석 조건을 확인해 주세요")}</h3><p>{error}</p></div> : !result ? <Empty title={t("데이터에서 새로운 인사이트를 발견하세요")}>{t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}<br/><button type="button" className="button analysis-start-settings" onClick={()=>{settingsRef.current?.scrollIntoView({block:"start",behavior:"instant"});settingsRef.current?.focus({preventScroll:true});}}><Sparkles size={15}/>{t("Go to analysis settings")}</button></Empty> : <><ResultBasisView basis={result.basis}/><EvaluationDetails result={result}/><AnalysisCompare key={runId} runId={runId} history={history}/><AnalysisRows result={result}/>{result.metrics.length > 0 && <div className="analysis-metrics">{result.metrics.map(metric => <div key={metric.label}><span>{t(metric.label)}</span><strong>{number(metric.value)}</strong></div>)}</div>}{result.plot?.surface ? <ResponseSurface key={runId} data={result.plot.surface}/> : option && <ChartView option={option} />}{result.column_results&&<ColumnResults key={runId} result={result} onSave={saveColumn} canSave={canSave}/>}<AppliedParameters value={result.applied_parameters}/><AnalysisNotes notes={result.notes}/></>}
       </section>
             {result?.simulation && runId && <ScenarioPanel key={runId} result={result} runId={runId} onSave={onSave} canSave={canSave}/>}
-      {result && !result.column_results && result.tables.length > 0 && <section className="panel"><div className="section-heading"><div><h2>{t("결과 테이블")}</h2><select aria-label={t("분석 결과 테이블")} value={tableIndex} onChange={event => setTableIndex(event.target.value)}>{result.tables.map((table, index) => <option key={index} value={index}>{t(table.title)}</option>)}</select></div>{selectedTable && <button className="icon-button" aria-label={t("선택 테이블 CSV 내보내기")} title={t("선택 테이블 CSV 내보내기")} onClick={() => download(csvText(selectedTable.rows, selectedTable.columns), `${config.method}-${tableIndex}.csv`, 'text/csv')}><ArrowDownToLine size={17} /></button>}</div>{displayedTable && <Table columns={displayedTable.columns} rows={displayedTable.rows} />}</section>}
+      {result && !result.column_results && result.tables.length > 0 && <section className="panel"><div className="section-heading"><div><h2>{t("결과 테이블")}</h2><select aria-label={t("분석 결과 테이블")} value={tableIndex} onChange={event => setTableIndex(event.target.value)}>{result.tables.map((table, index) => <option key={index} value={index}>{t(table.title)}</option>)}</select></div>{selectedTable && <button className="icon-button" aria-label={t("선택 테이블 CSV 내보내기")} title={t("선택 테이블 CSV 내보내기")} onClick={() => download(csvText(selectedTable.rows, selectedTable.columns), `${result.method}-${tableIndex}.csv`, 'text/csv')}><ArrowDownToLine size={17} /></button>}</div>{displayedTable && <Table columns={displayedTable.columns} rows={displayedTable.rows} />}</section>}
     </div>
     <aside ref={settingsRef} tabIndex={-1} className="config-panel panel"><div className="config-title"><Sparkles size={17} /><h2>{t("분석 설정")}</h2></div><div className="config-section"><span className="config-label">{method.label}</span><MethodGuidance method={config.method} description={method.desc} policy={inputPolicy}/>{config.method!=='kaplan_meier'&&<><span className="config-label">{tx('Selected columns ({0})',[config.features.length])}</span><FeatureSelector key={dataset?.id} label={t("분석 컬럼")} options={featureColumns.map(col => col.name)} value={config.features} onChange={value => change('features', value)} limit={featureLimit} disabled={busy} unavailable={unavailableFeatures} recommendationControl={dataset&&<FeatureRecommendations key={JSON.stringify([dataset.id,dataset.managed_source?.current_version_id,{...config,features:undefined}])} datasetId={dataset.id} config={config} disabled={busy} onSelect={value=>change('features',value)}/>} /></>}</div>
-      <div className="config-section">
-        {['onesample_t','hotelling'].includes(config.method) && <label className="field"><span>{t("기준 평균 (Hotelling은 모든 변수에 동일 적용)")}</span><input type="number" step="any" value={config.null_mean ?? 0} onChange={e => change('null_mean', +e.target.value)} /></label>}
-        {['ridge','lasso','elasticnet','huber','quantile_regression','svr'].includes(config.method) && <label className="field"><span>{t("규제 강도 / SVR C")}</span><input type="number" min="0.000001" max="100000" step="any" value={config.alpha ?? 1} onChange={e => change('alpha', +e.target.value)} /></label>}
-        {config.method === 'quantile_regression' && <label className="field"><span>{t("목표 분위수 (0~1 사이)")}</span><input type="number" min="0.01" max="0.99" step=".01" value={config.quantile ?? .5} onChange={e => change('quantile', +e.target.value)} /></label>}
-        {changes.includes(config.method)&&<OrderColumns config={config} dataset={dataset} change={next=>{setConfig(next);setResult(null);onResult(null);}}/>}
+      <fieldset className="config-section analysis-settings-fields" disabled={busy}>
+        {['onesample_t','hotelling'].includes(config.method) && <NumericParameter label="기준 평균 (Hotelling은 모든 변수에 동일 적용)" value={config.null_mean??0} min={-Number.MAX_VALUE} max={Number.MAX_VALUE} step="any" onChange={value=>change('null_mean',value)}/>}
+        {['ridge','lasso','elasticnet','huber','quantile_regression','svr'].includes(config.method) && <NumericParameter label="규제 강도 / SVR C" value={config.alpha??1} min={.000001} max={100000} step="any" onChange={value=>change('alpha',value)}/>}
+        {config.method === 'quantile_regression' && <NumericParameter label="목표 분위수 (0~1 사이)" value={config.quantile??.5} min={.01} max={.99} step="any" onChange={value=>change('quantile',value)}/>}
+        {changes.includes(config.method)&&<fieldset disabled={busy} className="analysis-order-settings"><OrderColumns config={config} dataset={dataset} change={next=>{setConfig(next);setResult(null);onResult(null);}}/></fieldset>}
         {['paired_t','wilcoxon','friedman'].includes(config.method) && <p className="small-note">{t("각 행이 동일한 대상의 대응 관측이어야 합니다. 대응 t·Wilcoxon은 변수 2개, Friedman은 3개 이상을 선택하세요.")}</p>}
         {regressions.includes(config.method) && config.method !== 'regression' && <div className="context-help">{t('Model evaluation')}<HelpTip label={t('Model evaluation')}>{t('Evaluation uses an independent-observation holdout. Fitted coefficients are not significance tests.')}</HelpTip></div>}
-        <AnalysisScope disabled={busy} config={config} scope={validatedKey===validationKey?preflight?.scope:undefined} rows={dataset?.rows||0} change={patch=>{setConfig({...config,...patch});setResult(null);onResult(null);}} />{['ttest', 'anova', 'mannwhitney', 'kruskal', 'levene'].includes(config.method) && <><SelectField label={t("집단 구분 열")} value={config.group} onChange={value => change('group', value)} options={(dataset?.columns || []).filter(col => !col.numeric).map(col => ({ value: col.name, label: tr`${col.name} (${col.unique}집단)` }))} /><p className="small-note">{t("선택한 수치형 변수를 각각 검정합니다. t 검정은 정확히 두 집단이 필요합니다.")}</p></>}
-        {regressions.includes(config.method) && <><SelectField label={t("목표 변수 (Y)")} value={config.target} onChange={value => { setConfig({ ...config, target: value, features: config.features.filter(col => col !== value) }); setResult(null); onResult(null); }} options={numeric.map(col => ({ value: col.name, label: col.name }))} /><div className="context-help">{t('Predictors')}<HelpTip label={t('Predictors')}>{t('Exclude the target from predictors. Adjust the holdout and seed in model parameters.')}</HelpTip></div></>}
+        <AnalysisScope disabled={busy} config={config} scope={validatedKey===validationKey?preflight?.scope:undefined} rows={dataset?.rows||0} change={patch=>{setConfig({...config,...patch});setResult(null);onResult(null);}} />{['ttest', 'anova', 'mannwhitney', 'kruskal', 'levene'].includes(config.method) && <><SelectField searchable label={t("집단 구분 열")} value={config.group} onChange={value => change('group', value)} disabled={busy} options={(dataset?.columns || []).map(col => ({ value: col.name, label: tr`${col.name} (${col.unique}집단)` }))} /><div className="context-help">{t("집단 구분 열")}<HelpTip label={t("집단 구분 열")}>{t("Numeric codes and text values can be group labels. The group column must differ from measured features. Each feature is tested separately; Welch t and Mann–Whitney require two groups.")}</HelpTip></div></>}
+        {regressions.includes(config.method) && <><SelectField searchable disabled={busy} label={t("목표 변수 (Y)")} value={config.target} onChange={value=>change('target',value)} options={numeric.map(col => ({ value: col.name, label: col.name }))} /><div className="context-help">{t('Predictors')}<HelpTip label={t('Predictors')}>{t('Exclude the target from predictors. Adjust the holdout and seed in model parameters.')}</HelpTip></div></>}
         {config.method==='kruskal'&&<p className="small-note">{t('Kruskal–Wallis excludes groups with fewer than 5 valid values in each selected numeric feature. At least two groups must remain. Excluded groups are shown before execution and in the result.')}</p>}
         {config.method === 'correlation' && <SelectField label={t("상관계수")} value={config.correlation} onChange={value => change('correlation', value as 'pearson' | 'spearman')} options={[{ value: 'pearson', label: t("Pearson · 선형 상관") }, { value: 'spearman', label: t("Spearman · 순위 상관") }]} />}
-        {config.method === 'kmeans' && <label className="field"><span>{t("군집 수 (K)")}</span><input type="number" min="2" max="12" value={config.k} onChange={event => change('k', +event.target.value)} /></label>}
-        {config.method === 'dbscan' && <><label className="field"><span>{t("이웃 거리 (eps)")}</span><input type="number" min="0.01" max="20" step=".1" value={config.eps} onChange={event => change('eps', +event.target.value)} /></label><label className="field"><span>{t("최소 이웃 수")}</span><input type="number" min="2" max="100" value={config.min_samples} onChange={event => change('min_samples', +event.target.value)} /></label><p className="small-note">{t("10,000행 이하에서 실행할 수 있습니다.")}</p></>}
-        {['isolation_forest', 'lof'].includes(config.method) && <label className="field"><span>{t("예상 이상치 비율")}</span><input type="number" min="0.001" max="0.5" step="0.01" value={config.contamination} onChange={event => change('contamination', +event.target.value)} /></label>}
+        {config.method === 'kmeans' && <NumericParameter label="군집 수 (K)" value={config.k??3} min={2} max={12} step={1} onChange={value=>change('k',value)}/>}
+        {config.method === 'dbscan' && <><NumericParameter label="이웃 거리 (eps)" value={config.eps??.7} min={.000001} max={20} step="any" onChange={value=>change('eps',value)}/><NumericParameter label="최소 이웃 수" value={config.min_samples??5} min={2} max={100} step={1} onChange={value=>change('min_samples',value)}/></>}
+        {['isolation_forest', 'lof'].includes(config.method) && <NumericParameter label="예상 이상치 비율" value={config.contamination??.05} min={.001} max={.5} step="any" onChange={value=>change('contamination',value)}/>}
         {['kmeans','dbscan','pca','isolation_forest'].includes(config.method) && <div className="context-help">{t('Input preprocessing')}<HelpTip label={t('Input preprocessing')}>{t('Standardizes features and excludes missing rows. Row counts and parameters appear in results.')}</HelpTip></div>}
-      </div><fieldset disabled={busy} style={{border:0,padding:0,margin:0}}><AnalysisOptions config={config} dataset={dataset} change={next=>{setConfig(next);setResult(null);onResult(null);}}/></fieldset><div className="save-chart">{randomHoldoutMethods.has(config.method)&&<SelectField label={t("Observation unit")} value={config.observation_unit||'unknown'} options={['unknown','independent','time','grouped'].map(value=>({value,label:t(value)}))} onChange={v=>change('observation_unit',v as AnalysisConfig['observation_unit'])}/>} {modelMethod && <label className="field"><span><input type="checkbox" aria-label={t("모델 보관 · 전체 행 결과 데이터셋 만들기")} checked={!!config.persist_model} disabled={busy} onChange={e => change('persist_model', e.target.checked)} /> {t("모델 보관 · 전체 행 결과 데이터셋 만들기")}</span><small>{t("Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows.")}</small></label>}<div className="analysis-preflight" role="status" aria-live="polite">{checking?<p>{t('Checking analysis inputs…')}</p>:preflight&&<>{preflight.errors.map(message=><p className="error-banner" key={message}>{t(message)}</p>)}{preflight.warnings.map(message=><p className="small-note" key={message}>{t(message)}</p>)}<ScopeReceipt value={preflight.automatic_selection}/></>}</div><button className="button primary full" onClick={execute} disabled={busy || !dataset || (config.method!=='kaplan_meier'&&!config.features.length) || checking || validatedKey!==validationKey || !preflight?.valid}><Play size={15} />{busy ? t("분석 중…") : t("분석 실행")}</button>{busy && shared && <button className="button full" disabled={!runId} onClick={cancel}>{t("작업 취소")}</button>}</div>
+      </fieldset><fieldset disabled={busy} style={{border:0,padding:0,margin:0}}><AnalysisOptions config={config} dataset={dataset} change={next=>{setConfig(next);setResult(null);onResult(null);}}/></fieldset><div className="save-chart">{randomHoldoutMethods.has(config.method)&&<SelectField label={t("Observation unit")} value={config.observation_unit||'unknown'} options={['unknown','independent','time','grouped'].map(value=>({value,label:t(value)}))} onChange={v=>change('observation_unit',v as AnalysisConfig['observation_unit'])}/>} {modelMethod && <label className="field"><span><input type="checkbox" aria-label={t("모델 보관 · 전체 행 결과 데이터셋 만들기")} checked={!!config.persist_model} disabled={busy} onChange={e => change('persist_model', e.target.checked)} /> {t("모델 보관 · 전체 행 결과 데이터셋 만들기")}</span><small>{t("Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows.")}</small></label>}<div className="analysis-preflight" role="status" aria-live="polite">{checking?<p>{t('Checking analysis inputs…')}</p>:preflight&&<>{preflight.errors.map(message=><p className="error-banner" key={message}>{t(message)}</p>)}{preflight.warnings.map(message=><p className="small-note" key={message}>{t(message)}</p>)}<ScopeReceipt value={preflight.automatic_selection}/>{validationFailed&&<button type="button" className="text-button" onClick={()=>setValidationRetry(value=>value+1)}>{t("다시 조회")}</button>}</>}</div><button className="button primary full" onClick={execute} disabled={busy || !dataset || (config.method!=='kaplan_meier'&&!config.features.length) || checking || validatedKey!==validationKey || !preflight?.valid}><Play size={15} />{busy ? t("분석 중…") : t("분석 실행")}</button>{busy && shared && <button className="button full" disabled={!runId} onClick={cancel}>{t("작업 취소")}</button>}</div>
     </aside>
   </div>;
 }

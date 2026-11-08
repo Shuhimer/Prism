@@ -157,7 +157,7 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         result['used_rows'] = len(frame)
         result['dropped_rows'] = 0
     elif request.method in {'ttest', 'anova'}:
-        if request.group not in frame or request.group in numeric:
+        if request.group not in frame or request.group in features:
             raise HTTPException(422, '집단 구분에 사용할 범주형 열을 선택해 주세요.')
         labels = frame[request.group].dropna().astype(str).unique().tolist()
         if request.method == 'ttest' and len(labels) != 2:

@@ -177,7 +177,7 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
             result['notes']=['전체 행의 열 쌍별 유효 관측값 · Pearson 상관계수 · 유효 쌍 3개 미만 또는 상수 변수는 null']
             return clean(result)
         if request.method in {'ttest','anova'}:
-            if request.group not in {col['name'] for col in profile['columns']} or request.group in numeric: raise HTTPException(422,'범주형 집단 구분 열을 선택해 주세요.')
+            if request.group not in {col['name'] for col in profile['columns']} or request.group in features: raise HTTPException(422,'범주형 집단 구분 열을 선택해 주세요.')
             v=e.finite(features[0]);g=e.ident(request.group)
             rows=e.rows(connection,f'SELECT CAST({g} AS VARCHAR) AS "group",count({v}) AS count,avg({v}) AS mean,stddev_samp({v}) AS std FROM ({source}) WHERE {g} IS NOT NULL GROUP BY {g} ORDER BY {g} LIMIT 21')
             if request.method=='ttest' and len(rows)!=2: raise HTTPException(422,'Welch t 검정에는 정확히 두 집단이 필요합니다.')

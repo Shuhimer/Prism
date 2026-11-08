@@ -3524,5 +3524,9 @@
   "Use a whole-number Python timeout from 1 to 3,600 seconds.": "Python 제한 시간은 1~3,600초의 정수로 입력하세요.",
   "Concat inputs have different columns. Choose the union mode or prepare matching columns.": "Concat 입력의 컬럼이 다릅니다. 합집합 모드나 컬럼 정리를 사용하세요.",
   "Select a source dataset.": "소스 데이터셋을 선택하세요.",
-  "Join key cardinality validation failed. Check duplicate keys or choose m:m.": "Join 키 관계 검증에 실패했습니다. 중복 키를 확인하거나 m:m 관계를 선택하세요."
+  "Join key cardinality validation failed. Check duplicate keys or choose m:m.": "Join 키 관계 검증에 실패했습니다. 중복 키를 확인하거나 m:m 관계를 선택하세요.",
+  "Available analysis methods": "분석 방법 목록",
+  "Group column": "집단 구분 열",
+  "Enter a valid number.": "유효한 숫자를 입력하세요.",
+  "Numeric codes and text values can be group labels. The group column must differ from measured features. Each feature is tested separately; Welch t and Mann–Whitney require two groups.": "숫자 코드와 문자를 집단명으로 사용할 수 있습니다. 측정 변수와 다른 컬럼을 선택하세요. 각 변수는 개별 검정하며 Welch t·Mann–Whitney는 두 집단이 필요합니다."
 }

@@ -24,6 +24,7 @@
 | AI 모델 설정 | [AI 운영](operations/ai-agent.md) |
 | 구조·권한·처리 방식 | [전체 서비스 경계](architecture/service.md), [클러스터](architecture/cluster.md), [AI 설계](architecture/ai-agent.md), [결정 기록](architecture/decisions/README.md) |
 | 개발·모듈별 테스트 | [개발 안내](development/README.md), [데이터 처리·API 참고](development/data-reference.md), [분석·연결 참고자료](development/references/README.md) |
+| 기능별 반복 점검 | [완료 현황과 다음 순서](validation/feature-audit-progress.md) |
 | 성능과 검증 한계 | [검증 안내](validation/README.md), [대용량 검증](validation/scale.md) |
 
 ## 문서 유지 규칙

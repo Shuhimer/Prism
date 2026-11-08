@@ -42,7 +42,7 @@ def run(frame, request, features, result):
             result['metrics']=[{'label':'Shapiro–Wilk W','value':test.statistic},{'label':'p-value','value':test.pvalue}]
             result['notes'].append('귀무가설: 정규분포에서 추출되었습니다. 큰 p-value는 정규성의 증명이 아닙니다. Q-Q 그림과 함께 판단하세요.')
     elif method in {'mannwhitney','kruskal'}:
-        if request.group not in frame or pd.api.types.is_numeric_dtype(frame[request.group]): raise HTTPException(422,'범주형 집단 열을 선택해 주세요.')
+        if request.group not in frame or request.group in features: raise HTTPException(422,'범주형 집단 열을 선택해 주세요.')
         groups=[]; labels=[]; excluded=[]
         parts=frame.loc[frame[request.group].notna()].groupby(request.group,sort=False,observed=True)
         if method=="kruskal" and parts.ngroups>20: raise HTTPException(422,"Kruskal–Wallis supports at most 20 input groups.")

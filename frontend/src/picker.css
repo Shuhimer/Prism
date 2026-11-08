@@ -82,3 +82,6 @@
 .method-picker-direct .picker-grid button{padding:9px;gap:7px;border-radius:6px;min-height:42px}
 .picker-description{margin:8px 0 0;font-size:12px;color:var(--text-muted)}
 @media(max-width:640px){.method-picker-direct{padding:12px}.picker-heading{align-items:start;flex-direction:column;gap:10px}.picker-heading .picker-search{width:100%;max-width:none}.method-picker-direct .picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.method-picker-direct .picker-options{scrollbar-gutter:stable}
+.method-picker-direct .picker-options:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

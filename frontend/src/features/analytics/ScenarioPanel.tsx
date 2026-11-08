@@ -18,6 +18,8 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const model=result.simulation!;
   const [auto,setAuto]=useState(true),[previewBusy,setPreviewBusy]=useState(false);
   const requestRef=useRef<AbortController|null>(null);
+  const saveRequest=useRef<AbortController|null>(null);
+  useEffect(()=>()=>saveRequest.current?.abort(),[]);
   const previewTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const [drafts,setDrafts]=useState<Record<string,string>>({});
   const invalid=Object.entries(drafts).filter(([,value])=>value.trim()===''||!Number.isFinite(Number(value))).map(([name])=>name);
@@ -65,14 +67,17 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   },[payloadKey,auto,runId]);
   async function execute(save=false){
     if(!save){await calculate();return;}
+    if(saveRequest.current||busy||!canSave||invalid.length||dirty||previewBusy||!outcome)return;
+    const controller=new AbortController();saveRequest.current=controller;
     setBusy(true);setError('');
     try {
       if(save){
-        const job=await waitJob(await api<Job>(`/datasets/${result.dataset_id}/analysis?background=true`,post({...result.parameters,persist_model:false,scenario_run_id:runId,scenario:body()})));
+        const job=await waitJob(await api<Job>(`/datasets/${result.dataset_id}/analysis?background=true`,{...post({...result.parameters,persist_model:false,scenario_run_id:runId,scenario:body()}),signal:controller.signal}),undefined,controller.signal);
+        if(controller.signal.aborted)return;
         if(!job.result?.analysis)throw Error(t('Scenario result was not saved.'));
         onSave({id:uuid(),kind:'analysis',wide:true,datasetId:result.dataset_id!,runId:job.id,view:two?'plot':'table',tableIndex:1,config:{kind:'bar',title:`${t('Saved scenario')} · ${model.target}`,x:'case',y:'prediction',group:'',size:'',aggregation:'sum',bins:15,color:'#6c5ce7',filter_column:'',filter_op:'contains',filter_value:''}});
       }
-    }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+    }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:String(e));}finally{if(saveRequest.current===controller)saveRequest.current=null;if(!controller.signal.aborted)setBusy(false);}
   }
   return <section className="panel scenario-panel"><header className="scenario-heading"><div><h2>{t('Prediction simulation')}</h2><p className="small-note">{t('Model prediction, not a causal effect. No retraining.')}</p></div><label className="scenario-auto"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>{t('Auto update')}</label></header>
     <div className="scenario-workspace"><div className="scenario-controls">
