@@ -18,6 +18,8 @@ def authorize(spec):
     from .... import connectors
     entry=connectors.config().get(spec.connection)
     if not entry or entry['kind'] not in connectors.SQL_KINDS|{'postgres','jdbc'}: raise HTTPException(422,'Choose a registered SQL connection.')
+    if spec.expected_connection_revision is not None and entry.get('_revision',0)!=spec.expected_connection_revision:
+        raise HTTPException(409,'Connection changed. Reload the connection and test SQL again.',headers={'X-Prism-Error-Code':'connection_revision_changed'})
     connectors.source(spec.connection,entry['kind'])
     tree,dialect=validate(spec,entry)
     return entry,tree,dialect
@@ -110,10 +112,13 @@ def run(payload,preview=False):
             if not names or len(names)!=len(set(names)): raise HTTPException(422,'Give every result column a unique name using AS.')
             if preview:
                 batch=fetch(101)
-                return jsonable_encoder({'columns':names,'rows':[dict(zip(names,row)) for row in batch[:100]],'truncated':len(batch)>100,'schema':[{'name':name,'dtype':str(declared[name]) if declared.get(name) is not None else None} for name in names],'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
+                if spec.expected_connection_revision is not None:authorize(spec)
+                from ...tables.wire import rows as table_rows
+                return jsonable_encoder({'connection_revision':entry.get('_revision',0),'columns':names,'rows':table_rows([dict(zip(names,row)) for row in batch[:100]]),'truncated':len(batch)>100,'schema':[{'name':name,'dtype':str(declared[name]) if declared.get(name) is not None else None} for name in names],'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
             root=connectors.temporary('.parquet')
             try:
                 write_parquet(names,fetch,declared,root)
+                if spec.expected_connection_revision is not None:authorize(spec)
                 result=imports.ingest(spec.name,root,True)
                 result['sql_execution']=jsonable_encoder({'parameters':values,'executed_at':executed_at,'timezone':spec.timezone})
                 return result

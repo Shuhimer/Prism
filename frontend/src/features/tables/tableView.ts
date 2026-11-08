@@ -1,3 +1,4 @@
+import {compareNumericCells} from './numericCell';
 /** Portable table rules: no React, network, storage or application imports. */
 export type TableCell = string | number | boolean | null;
 export type TableFilter = { column: string; operator: 'contains' | 'not_contains' | 'starts_with' | 'ends_with' | 'in' | 'not_in' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'is_null' | 'not_null'; value: string; values?:string[]; source?:'header_summary' };
@@ -33,7 +34,10 @@ export function filterOperators(kind: TableColumnKind): TableFilter['operator'][
   return [...(kind === 'text' ? ['contains', 'not_contains', 'starts_with', 'ends_with', 'eq', 'neq'] : kind === 'boolean' ? ['eq', 'neq'] : ['eq', 'neq', 'gt', 'gte', 'lt', 'lte']), 'is_null', 'not_null'] as TableFilter['operator'][];
 }
 /** Only used for complete in-memory results, never for server viewport pages. */
-export function applyTableView(rows: Record<string, TableCell>[], view: TableView) {
+export function applyTableView(rows: Record<string, TableCell>[], view: TableView,columnTypes:Record<string,string>={}) {
+  const numericColumns=new Map<string,boolean>();
+  const operand=(cell:TableCell,value:string)=>typeof cell==='number'?(value.trim()!==''?Number(value):NaN):value;
+  const numeric=(column:string)=>{if(!numericColumns.has(column))numericColumns.set(column,tableColumnKind(columnTypes[column],rows.map(row=>row[column]))==='numeric');return numericColumns.get(column)!;};
   const filtered = rows.filter(row => view.table_filters.every(filter => {
     const cell = row[filter.column];
     if (filter.operator === 'is_null') return cell == null;
@@ -41,7 +45,7 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
     if (cell == null) return false;
     if(filter.operator==='in'||filter.operator==='not_in') {
       const values=filter.values||[];
-      const found=values.some(value=>typeof cell==='number'?value.trim()!==''&&Number.isFinite(Number(value))&&cell===Number(value):String(cell)===value);
+      const found=values.some(value=>numeric(filter.column)?compareNumericCells(cell,operand(cell,value))===0:String(cell)===value);
       return filter.operator==='in'?found:!found;
     }
     const text = String(cell), value = filter.value, lower = text.toLowerCase(), query = value.toLowerCase();
@@ -49,6 +53,10 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
     if (filter.operator === 'not_contains') return !lower.includes(query);
     if (filter.operator === 'starts_with') return lower.startsWith(query);
     if (filter.operator === 'ends_with') return lower.endsWith(query);
+    if(numeric(filter.column)){
+      const order=compareNumericCells(cell,operand(cell,value));if(order===null)return false;
+      return filter.operator==='eq'?order===0:filter.operator==='neq'?order!==0:filter.operator==='gt'?order>0:filter.operator==='gte'?order>=0:filter.operator==='lt'?order<0:order<=0;
+    }
     const right = typeof cell === 'number' ? value.trim() ? Number(value) : NaN : value;
     if (typeof right === 'number' && !Number.isFinite(right)) return false;
     const left = typeof cell === 'number' ? cell : text;
@@ -67,7 +75,7 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
       if (left == null && right == null) continue;
       if (left == null) return 1;
       if (right == null) return -1;
-      const order = typeof left === 'number' && typeof right === 'number' ? left - right : String(left) < String(right) ? -1 : String(left) > String(right) ? 1 : 0;
+      const order = numeric(column)?(compareNumericCells(left,right)??0):String(left) < String(right) ? -1 : String(left) > String(right) ? 1 : 0;
       if (order) return direction === 'desc' ? -order : order;
     }
     return 0;
@@ -82,4 +90,15 @@ export function setHeaderSelection(view:TableView,column:string,filters:TableFil
 }
 export function tableFilterValue(filter:TableFilter):string {
   return filter.operator==='in'||filter.operator==='not_in'?(filter.values||[]).join(', '):filter.value;
+}
+
+/** Brief header-bin label only; exact predicates stay in tableFilterValue/request. */
+export function tableFilterDisplayValue(filter:TableFilter):string {
+  const raw=tableFilterValue(filter);
+  if(filter.source!=='header_summary'||!['gt','gte','lt','lte'].includes(filter.operator)||!raw.trim())return raw;
+  const value=Number(raw);
+  if(!Number.isFinite(value))return raw;
+  const rounded=Number(value.toPrecision(6));
+  const precisionLost=raw.split(/[eE]/)[0].replace(/[^0-9]/g,'').replace(/^0+/,'').replace(/0+$/,'').length>15;
+  return `${rounded===value&&!precisionLost?'':'≈'}${rounded}`;
 }

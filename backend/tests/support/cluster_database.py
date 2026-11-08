@@ -35,3 +35,30 @@ def database(monkeypatch):
         db.pool().close();db.pool.cache_clear()
         with psycopg.connect(base,autocommit=True) as conn: conn.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
 
+
+
+@pytest.fixture
+def gc_database(cluster,monkeypatch):
+    """Keep bounded GC scans independent of accumulated records in other suites.
+
+    The live API/worker session keeps its own database; only this direct collector
+    scenario switches to the uniquely created metadata database. No existing
+    database or object-store namespace is cleared.
+    """
+    from urllib.parse import urlsplit,urlunsplit
+    original=os.environ['PRISM_DATABASE_URL']
+    name='prism_gc_test_'+uuid4().hex
+    target=urlunsplit(urlsplit(original)._replace(path='/'+name))
+    with psycopg.connect(original,autocommit=True) as admin:
+        admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
+    try:
+        if db.pool.cache_info().currsize:db.pool().close()
+        db.pool.cache_clear()
+        monkeypatch.setenv('PRISM_DATABASE_URL',target)
+        db.migrate()
+        yield
+    finally:
+        if db.pool.cache_info().currsize:db.pool().close()
+        db.pool.cache_clear()
+        with psycopg.connect(original,autocommit=True) as admin:
+            admin.execute(sql.SQL('DROP DATABASE {} WITH (FORCE)').format(sql.Identifier(name)))

@@ -1,0 +1,65 @@
+FFFFF..............                                                      [100%]
+=================================== FAILURES ===================================
+_________ test_nested_types_are_neither_numeric_nor_temporal[BIGINT[]] _________
+
+dtype = 'BIGINT[]'
+
+    @pytest.mark.parametrize('dtype',['BIGINT[]','DOUBLE[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)'])
+    def test_nested_types_are_neither_numeric_nor_temporal(dtype):
+>       assert not numeric(dtype)
+E       AssertionError: assert not True
+E        +  where True = numeric('BIGINT[]')
+
+backend/tests/data/test_audit36_scalar_types.py:7: AssertionError
+_________ test_nested_types_are_neither_numeric_nor_temporal[DOUBLE[]] _________
+
+dtype = 'DOUBLE[]'
+
+    @pytest.mark.parametrize('dtype',['BIGINT[]','DOUBLE[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)'])
+    def test_nested_types_are_neither_numeric_nor_temporal(dtype):
+>       assert not numeric(dtype)
+E       AssertionError: assert not True
+E        +  where True = numeric('DOUBLE[]')
+
+backend/tests/data/test_audit36_scalar_types.py:7: AssertionError
+_________ test_nested_types_are_neither_numeric_nor_temporal[INT64[3]] _________
+
+dtype = 'INT64[3]'
+
+    @pytest.mark.parametrize('dtype',['BIGINT[]','DOUBLE[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)'])
+    def test_nested_types_are_neither_numeric_nor_temporal(dtype):
+>       assert not numeric(dtype)
+E       AssertionError: assert not True
+E        +  where True = numeric('INT64[3]')
+
+backend/tests/data/test_audit36_scalar_types.py:7: AssertionError
+_____ test_nested_types_are_neither_numeric_nor_temporal[DECIMAL(12,2)[]] ______
+
+dtype = 'DECIMAL(12,2)[]'
+
+    @pytest.mark.parametrize('dtype',['BIGINT[]','DOUBLE[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)'])
+    def test_nested_types_are_neither_numeric_nor_temporal(dtype):
+>       assert not numeric(dtype)
+E       AssertionError: assert not True
+E        +  where True = numeric('DECIMAL(12,2)[]')
+
+backend/tests/data/test_audit36_scalar_types.py:7: AssertionError
+_______ test_nested_types_are_neither_numeric_nor_temporal[TIMESTAMP[]] ________
+
+dtype = 'TIMESTAMP[]'
+
+    @pytest.mark.parametrize('dtype',['BIGINT[]','DOUBLE[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)'])
+    def test_nested_types_are_neither_numeric_nor_temporal(dtype):
+        assert not numeric(dtype)
+>       assert not temporal(dtype)
+E       AssertionError: assert not True
+E        +  where True = temporal('TIMESTAMP[]')
+
+backend/tests/data/test_audit36_scalar_types.py:8: AssertionError
+=========================== short test summary info ============================
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_nested_types_are_neither_numeric_nor_temporal[BIGINT[]]
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_nested_types_are_neither_numeric_nor_temporal[DOUBLE[]]
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_nested_types_are_neither_numeric_nor_temporal[INT64[3]]
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_nested_types_are_neither_numeric_nor_temporal[DECIMAL(12,2)[]]
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_nested_types_are_neither_numeric_nor_temporal[TIMESTAMP[]]
+5 failed, 14 passed in 0.69s

@@ -73,3 +73,12 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 `pendingAgentQuestion`은 질문 ID를 받아 해당 작업을 선택하고, 명시한 ID가 종료되었거나 존재하지 않으면 다른 질문으로 대체하지 않습니다. `AgentObservationError.reply`는 상태 조회를 재시도한 뒤에도 실패할 때 마지막으로 확인한 실행 데이터를 보존합니다. 권한 실패·취소는 이 예외로 바꾸지 않습니다. `canApplyAgentReply`는 UI와 수동 실행에서 동일한 중단 상태 규칙을 적용하며, ACK도 이를 다시 검사합니다. [후속 검증](../validation/agent-thirty-round-followup.md)을 참고하세요.
 
 백엔드 `features/agent_support/app_tools.py`는 고정 작업 이름과 Pydantic 계약을 기존 서비스에 연결합니다. 새 기능은 등록·권한·읽기/쓰기 구분·개정 충돌·비밀정보 제한 검사를 함께 추가합니다. `profile.update`는 부분 변경을 기존 설정과 합친 뒤 원래 프로필 서비스로 검증·저장합니다. 임의 모듈/함수/HTTP 경로를 모델 인자로 실행하지 않습니다. [실행 검증](../validation/agent-app-control.md)을 참고하세요.
+
+
+## 정밀한 표·미리보기와 파일 내보내기
+
+- 백엔드 `features/tables/wire.py`는 HTTP 표/preview 경계에서 정밀 Decimal·안전 범위 밖 정수를 문자열로 전달합니다. 차트·통계의 기존 산술 타입은 별도 유지합니다. `features/tables/preview.py`는 기존 preview만 한 번 보정하며 전체 통계를 다시 만들지 않습니다.
+- `features/datasets/exact_bins.py`는 정확한 숫자 필터 경계를 표시 좌표와 분리합니다. 클라이언트는 `filter_lower`·`filter_upper`를 float로 변환하지 않고 그대로 반환해야 합니다.
+- 프런트 `features/tables/numericCell.ts`는 자료형이 있는 정밀 문자열의 비교·필터·정렬을 소유합니다. 모든 문자 컬럼을 숫자로 해석하지 않습니다. `dialogHost`와 `useDialogFocus`는 호출한 창·상위 dialog를 기준으로 팝업, 포커스, 문서별 스크롤 잠금을 관리합니다.
+- `features/exports/xlsx.py`는 두 엔진의 XLSX 스트리밍 writer·형식 한도·원문 보존·실패 정리를 공유합니다. 프런트 `features/exports/exportLimits.ts`는 알려진 행·열 한도를 시작 전에 안내합니다. 데이터셋 자체나 CSV·Parquet의 컬럼 제한이 아닙니다.
+- `SettingsDraftContext`는 하위 설정의 dirty/busy·명시적 버리기를 부모 닫기·탭 이동과 연결합니다. 성공한 서버 저장과 후속 목록 조회 실패를 구분하고, 저장 결과를 다시 생성하지 않도록 보존합니다.

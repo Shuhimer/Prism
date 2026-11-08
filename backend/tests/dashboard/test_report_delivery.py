@@ -224,3 +224,24 @@ def test_transfer_refuses_active_delivery_missing_edit_access_and_inactive_membe
     with accounts.connection() as conn:
         assert reports.execute(conn,'SELECT status FROM prism_report_deliveries WHERE id=?',(delivery,)).fetchone()['status']=='sent'
         assert reports.own(conn,'schedule')['revision']==saved['revision']
+
+
+@pytest.mark.parametrize('changed',[{'host':'other.example.com'},{'port':465},{'security':'ssl'},{'username':'other'}])
+def test_smtp_saved_password_cannot_move_to_another_server_or_account(client,changed):
+    assert smtp(client).status_code==200
+    saved=client.get('/api/admin/smtp').json()
+    values={key:value for key,value in saved.items() if key!='password_set'}
+    blocked=client.put('/api/admin/smtp',json={**values,**changed})
+    assert blocked.status_code==422
+    assert client.get('/api/admin/smtp').json()==saved
+    explicit=client.put('/api/admin/smtp',json={**values,**changed,'password':'new-test-secret'})
+    assert explicit.status_code==200 and explicit.json()['password_set']
+    clear={key:value for key,value in explicit.json().items() if key!='password_set'}
+    cleared=client.put('/api/admin/smtp',json={**clear,'host':'anonymous.example.com','password':''})
+    assert cleared.status_code==200 and not cleared.json()['password_set']
+
+def test_smtp_password_keeps_same_identity_case_and_sender_changes(client):
+    assert smtp(client).status_code==200
+    values={key:value for key,value in client.get('/api/admin/smtp').json().items() if key!='password_set'}
+    result=client.put('/api/admin/smtp',json={**values,'host':values['host'].upper(),'sender':'new-sender@example.com'})
+    assert result.status_code==200 and result.json()['password_set']

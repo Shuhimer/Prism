@@ -46,12 +46,17 @@ export function RelationshipModel({datasets,active=true}:{datasets:DatasetInfo[]
   const pending=available.filter(id=>!profiles[id]||profileVersions.current[id]!==versions[id]);
   setProfiles(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>available.includes(id)&&!pending.includes(id))));
   setProfileErrors(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>available.includes(id)&&!pending.includes(id))));
-  void Promise.allSettled(pending.map(async id=>[id,await api<DatasetSchema>(`/datasets/${id}/schema`,{signal:controller.signal})] as const)).then(results=>{
-   if(controller.signal.aborted)return;
-   const loaded:Record<string,DatasetSchema>={},failed:Record<string,string>={};
-   results.forEach((result,index)=>{const id=pending[index];if(result.status==='fulfilled'){loaded[id]=result.value[1];profileVersions.current[id]=versions[id];}else failed[id]=String(result.reason);});
-   setProfiles(previous=>({...previous,...loaded}));setProfileErrors(previous=>({...previous,...failed}));
-  });
+  // Publish each schema independently: a slow source must not hide ready neighbors.
+  for(const id of pending)void (async()=>{
+   try{
+    const value=await api<DatasetSchema>(`/datasets/${id}/schema`,{signal:controller.signal});
+    if(controller.signal.aborted)return;
+    profileVersions.current[id]=versions[id];
+    setProfiles(previous=>({...previous,[id]:value}));
+   }catch(reason){
+    if(!controller.signal.aborted)setProfileErrors(previous=>({...previous,[id]:String(reason)}));
+   }
+  })();
   return()=>controller.abort();
  },[profileKey,profileRetry]);
  useEffect(()=>{setNodes(previous=>ids.map((id,index)=>({...(previous.find(node=>node.id===id)||{}),id,type:'dataset',position:graph.positions[id]||{x:(index%3)*400,y:Math.floor(index/3)*290},data:{name:datasets.find(item=>item.id===id)?.name||id,columns:profiles[id]?.columns||[],unavailable:!datasets.some(item=>item.id===id),loading:!profiles[id]&&!profileErrors[id],error:profileErrors[id]||'',retry:()=>{delete profileVersions.current[id];setProfileRetry(value=>value+1);}}})));

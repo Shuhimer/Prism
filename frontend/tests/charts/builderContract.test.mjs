@@ -65,3 +65,18 @@ test('category sorting follows the effective axis including explicit overrides',
  assert.equal(chartXAxis({...config,kind:'bar',x:'time',x_type:'category'},dataset),'category');
  assert.equal(chartXAxis({...config,kind:'bar',x:'value'},dataset),'category');
 });
+
+
+test('unfinished numeric chart edits block calculation instead of using previous defaults',()=>{
+ for(const max_points of [Number.NaN,0,-1,1.5,1000000001])assert.ok(chartInputIssues({...config,kind:'scatter',x:'value',max_points},dataset).some(issue=>issue.includes('Point limits')));
+ for(const bandwidth of [Number.NaN,-1,Infinity])assert.ok(chartInputIssues({...config,kind:'kde',bandwidth},dataset).some(issue=>issue.includes('Bandwidth')));
+ assert.deepEqual(chartInputIssues({...config,kind:'kde',bandwidth:0},dataset),[]);
+});
+
+test('leaving a numeric role releases invalid values that are no longer editable',()=>{
+ const partial={...config,kind:'scatter',x:'value',max_points:NaN,bandwidth:NaN};
+ assert.deepEqual(chartInputIssues(changeChartInput({...partial,bandwidth:0},dataset,'point_mode','full'),dataset),[]);
+ const next=chartDefaults(partial,'bar',dataset);
+ assert.deepEqual(chartInputIssues(next,dataset),[]);
+ assert.equal(next.max_points,undefined);assert.equal(next.bandwidth,0);
+});

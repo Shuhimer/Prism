@@ -75,7 +75,7 @@ frontend/src/
 | 기능 간 통합 계약 | `contracts/` | 필요 기능의 통합 테스트 |
 | 실제 DB·큐·S3·여러 Pod 계약 | `cluster/` | 브라우저 도구를 cluster/acceptance가 호출 |
 
-기존 테스트를 이동해 모듈별 독립 실행이 가능하도록 했다. cluster는 공통 인프라 fixture와 브라우저 helper의 경계를 유지한다. 교차 기능 fixture는 `tests/support/`로 분리해 명시적 상대 import로 사용한다. 다른 기능의 테스트 모듈을 import하거나 전체 수집 순서에 의존하지 않는다. cluster의 공통 helper와 managed-source fixture도 `tests/support/`에 둔다. pytest는 importlib 모드로 수집하며 테스트 파일 import에 의존하지 않는다.
+기존 테스트를 이동해 모듈별 독립 실행이 가능하도록 했다. cluster는 공통 인프라 fixture와 브라우저 helper의 경계를 유지한다. 교차 기능 fixture는 `tests/support/`로 분리해 명시적 상대 import로 사용한다. 다른 기능의 테스트 모듈을 import하거나 전체 수집 순서에 의존하지 않는다. cluster의 공통 helper와 managed-source fixture도 `tests/support/`에 둔다. pytest는 importlib 모드로 수집하며 테스트 파일 import에 의존하지 않는다. 공유 권한 시나리오는 `tests/support/sharing_scenarios.py`, 작업 대기는 `tests/support/cluster_jobs.py`를 재사용한다. GC의 시간 예산·트랜잭션 검사는 누적된 다른 테스트 카탈로그의 영향을 받지 않도록 `gc_database` fixture가 만든 전용 PostgreSQL DB에서 실행하고 종료 시 해당 DB만 제거한다. 이 테스트용 DB 생성 권한은 운영 앱 계정에 요구하는 권한이 아니다.
 
 ```bash
 make setup

@@ -7,18 +7,19 @@ import type {TableFilter} from './tableView';
 export function HeaderSummaryPlot({column,data,onSelect,disabled}:{column:string;data:HeaderSummary;onSelect:(filters:TableFilter[])=>void;disabled:boolean}){
   const numeric=data.kind==='numeric';
   const categories=data.categories.slice(0,10);
-  const items=numeric?data.bins.map(bin=>({label:`[${bin.lower}, ${bin.upper}${bin.upper_inclusive?']':')'}`,count:bin.count})):categories.map(item=>({label:item.value,count:item.count}));
+  const items=numeric?data.bins.map(bin=>({label:`[${bin.filter_lower??bin.lower}, ${bin.filter_upper??bin.upper}${bin.upper_inclusive?']':')'}`,count:bin.count})):categories.map(item=>({label:item.value,count:item.count}));
   const [active,setActive]=useState(0),[selection,setSelection]=useState<[number,number]|null>(null);
   const drag=useRef<{id:number;start:number}|null>(null);
   useEffect(()=>{setActive(0);setSelection(null);drag.current=null;},[data]);
   const maximum=Math.max(1,...items.map(item=>item.count));
   const low=data.bins[0]?.lower??0,high=data.bins.at(-1)?.upper??low;
   const span=high-low;
+  const indexed=numeric&&(high===low||data.bins.some(bin=>bin.upper<=bin.lower));
   const position=(value:number)=>high===low?0:Number.isFinite(span)&&span>0?(value-low)/span:(value/2-low/2)/(high/2-low/2);
-  const bounds=(index:number)=>numeric&&high!==low?{left:8+120*position(data.bins[index].lower),right:8+120*position(data.bins[index].upper)}:{left:8+120*index/items.length,right:8+120*(index+1)/items.length};
+  const bounds=(index:number)=>numeric&&!indexed?{left:8+120*position(data.bins[index].lower),right:8+120*position(data.bins[index].upper)}:{left:8+120*index/items.length,right:8+120*(index+1)/items.length};
   const indexAt=(event:PointerEvent<HTMLButtonElement>)=>{
     const rect=event.currentTarget.getBoundingClientRect(),fraction=Math.max(0,Math.min(1,(136*(event.clientX-rect.left)/rect.width-8)/120));
-    return numeric&&high!==low?Math.max(0,data.bins.findIndex((bin,i)=>fraction<position(bin.upper)||i===data.bins.length-1)):Math.min(items.length-1,Math.floor(fraction*items.length));
+    return numeric&&!indexed?Math.max(0,data.bins.findIndex((bin,i)=>fraction<position(bin.upper)||i===data.bins.length-1)):Math.min(items.length-1,Math.floor(fraction*items.length));
   };
   const choose=(first:number,last:number)=>{if(!disabled)onSelect(summarySelection(column,data,first,last));};
   function down(event:PointerEvent<HTMLButtonElement>){

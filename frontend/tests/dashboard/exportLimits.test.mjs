@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile(new URL('../../src/features/exports/exportLimits.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
+const {excelExportIssue}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+test('XLSX permits the exact sheet bounds after reserving its header row',()=>assert.equal(excelExportIssue(1048575,16384),null));
+test('a row overflow explains the format boundary before starting export',()=>assert.match(excelExportIssue(1048576,1),/1,048,576/));
+test('a column overflow explains the format boundary before starting export',()=>assert.match(excelExportIssue(1,16385),/16,384/));

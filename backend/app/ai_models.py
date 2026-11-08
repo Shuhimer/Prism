@@ -359,6 +359,7 @@ def _editable(row):
 
 
 class DiscoverModels(BaseModel):
+    model_id: str | None = Field(default=None,min_length=1,max_length=200)
     base_url: str = Field(min_length=1,max_length=2048)
     api_key: str | None = Field(default=None,max_length=8192,repr=False)
     timeout_seconds: int = Field(default=60,ge=1,le=3600)
@@ -368,10 +369,19 @@ class DiscoverModels(BaseModel):
 @router.post('/discover')
 def discover_models(request: DiscoverModels):
     if request.scope=='workspace' and not is_admin():raise HTTPException(403,'Workspace model management requires administrator permission.')
-    ai_policy.enforce(request.model_dump())
+    data=request.model_dump(exclude={'model_id'})
+    if request.model_id:
+        row=_row(request.model_id)
+        _editable(row)
+        saved=json.loads(row['settings'])
+        # A saved secret is reusable only at its original API root. A changed
+        # host/path must receive a newly entered token, never the stored secret.
+        if request.api_key is None and request.base_url.strip().rstrip('/')==saved['base_url'].strip().rstrip('/'):
+            data['api_key']=_decrypt(row['credential'])
+    ai_policy.enforce(data)
     validate_url(request.base_url)
     try:
-        result=provider_post(request.model_dump(),None,models=True)
+        result=provider_post(data,None,models=True)
         values=result.get('data',[])
         if not isinstance(values,list): raise ValueError()
         names=sorted({row['id'] for row in values if isinstance(row,dict) and isinstance(row.get('id'),str) and 0<len(row['id'])<=200})[:1000]
@@ -407,6 +417,8 @@ def _save(settings, old=None):
         _editable(old)
     if settings.scope == 'workspace' and not is_admin():
         raise HTTPException(403, '공용 AI 모델을 변경하려면 관리자 권한이 필요합니다.')
+    if old and old.get('credential') and settings.api_key is None and settings.base_url.strip().rstrip('/')!=json.loads(old['settings'])['base_url'].strip().rstrip('/'):
+        raise _destination_error('ai_token_reentry_required','Changing an AI API address requires entering the API token again, or creating a model without a token.')
     ai_policy.enforce(settings.model_dump())
     validate_url(settings.base_url)
     data = settings.model_dump(exclude={'api_key', 'scope'})

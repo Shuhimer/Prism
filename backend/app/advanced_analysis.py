@@ -41,7 +41,8 @@ def run(frame,request,features,result):
     elif method in {'paired_t','wilcoxon'}:
         if len(features)!=2: fail('대응 검정에는 동일 행에서 짝지어진 두 변수만 선택하세요.')
         a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy();diff=a-b
-        if np.ptp(diff)==0: fail('차이에 변동이 없어 검정을 지원하지 않습니다.')
+        if method=='paired_t' and np.ptp(diff)==0: fail('차이에 변동이 없어 검정을 지원하지 않습니다.')
+        if method=='wilcoxon' and not np.any(diff!=0): fail('Wilcoxon requires at least one nonzero paired difference.')
         test=stats.ttest_rel(a,b) if method=='paired_t' else stats.wilcoxon(a,b,zero_method='wilcox',correction=True,method='approx')
         result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue),metric('평균 대응 차이',diff.mean())]
         result['notes'].append('행 안의 두 값은 실제 대응 관측이어야 합니다. 대응 t는 차이의 정규성을, Wilcoxon은 차이 분포의 대칭성을 검토하세요. Wilcoxon은 영차이 제외·연속성 보정 점근 양측 검정입니다.')
@@ -69,6 +70,7 @@ def run(frame,request,features,result):
         result['notes'].append('다변량 일표본 평균 검정입니다. 모든 변수의 기준 평균에 동일한 설정값을 적용합니다. 다변량 정규성과 독립 관측을 가정합니다.')
     elif method=='kendall':
         if len(features)!=2: fail('Kendall tau-b에는 두 변수만 선택하세요.')
+        if any(data[column].nunique()<2 for column in features):fail('Kendall tau-b requires variation in both paired columns.')
         test=stats.kendalltau(data.iloc[:,0],data.iloc[:,1]);result['metrics']=[metric('Kendall tau-b',test.statistic),metric('p-value',test.pvalue)]
         result['notes'].append('동률을 고려한 순위 상관입니다. 완전한 두 변수 쌍으로 계산하며 인과관계를 뜻하지 않습니다.')
     result['tables']=[table('사용 변수 요약',data.describe().T.reset_index(names='feature'))]

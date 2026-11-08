@@ -52,12 +52,12 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
   const [sourceProfiles,setSourceProfiles]=useState<Record<string,Dataset>>({});
   const [nodeSchemas,setNodeSchemas]=useState<Record<string,string[]>>({});
   const pending=useRef<AbortController|null>(null),running=useRef(false);
-  const [metadataRetry,setMetadataRetry]=useState(0);
+  const [metadataRetry,setMetadataRetry]=useState(0),[listRefreshFailed,setListRefreshFailed]=useState(false);
   useEffect(()=>{if(selectedId&&selectedId!==sourceId){if(busy)onSource?.(sourceId);else setSourceId(selectedId);}},[selectedId]);
   useEffect(()=>{if(sourceId)onSource?.(sourceId);},[sourceId,onSource]);
   useEffect(()=>{const controller=new AbortController();api<{python:boolean}>('/preparation/capabilities',{signal:controller.signal}).then(v=>setPython(v.python)).catch(()=>{});return()=>controller.abort();},[]);
   useEffect(()=>{
-    const controller=new AbortController();pending.current?.abort();running.current=false;setBusy(false);setSource(null);setPreview(null);setResult(null);setError('');setStatus('');setPreviewColumns([]);setPreviewSchema([]);
+    const controller=new AbortController();pending.current?.abort();running.current=false;setBusy(false);setListRefreshFailed(false);setSource(null);setPreview(null);setResult(null);setError('');setStatus('');setPreviewColumns([]);setPreviewSchema([]);
     if(sourceId) api<Dataset>(`/datasets/${sourceId}`,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setSource(value);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return()=>controller.abort();
   },[sourceId,version,metadataRetry]);
@@ -127,11 +127,12 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
   }
   function columnsBefore(index:number){return applyStepColumns(columnsAt(selected?.parent||'source'),steps.slice(0,index)).map(value=>({value,label:value}));}
   async function loadSource(dataset_id:string){
-    if(!selected)return;const id=selected.id;const snapshot=compiled;
+    if(!selected||running.current)return;const id=selected.id;const snapshot=compiled;
+    const controller=new AbortController();pending.current?.abort();pending.current=controller;running.current=true;
     setBusy(true);setError('');
-    try{const dataset=await api<Dataset>(`/datasets/${dataset_id}`);setSourceProfiles(current=>({...current,[dataset.managed_source?.current_version_id||dataset.id]:dataset}));setNodes(snapshot.map(n=>n.id===id?{...n,dataset_id,source_version:dataset.managed_source?.current_version_id||dataset.id,name:dataset.name}:n));setPreview(null);}
-    catch(e){setError(e instanceof Error?e.message:t("소스를 읽지 못했습니다."));}
-    finally{setBusy(false);}
+    try{const dataset=await api<Dataset>(`/datasets/${dataset_id}`,{signal:controller.signal});if(controller.signal.aborted)return;setSourceProfiles(current=>({...current,[dataset.managed_source?.current_version_id||dataset.id]:dataset}));setNodes(snapshot.map(n=>n.id===id?{...n,dataset_id,source_version:dataset.managed_source?.current_version_id||dataset.id,name:dataset.name}:n));setPreview(null);}
+    catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:t("소스를 읽지 못했습니다."));}
+    finally{if(pending.current===controller){running.current=false;if(!controller.signal.aborted)setBusy(false);}}
   }
   const physical=source?.managed_source?.current_version_id || source?.id || '';
   const history=(source as (Dataset & {preparation?:{source_id:string;recipe:{name:string;mode:'gui'|'python'|'workflow'|'dag';graph?:Node[];nodes?:Node[];steps:Step[];code:string;timeout_seconds:number}}}) | null)?.preparation;
@@ -170,7 +171,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
     if(!targets.length){setError(t("결과로 저장할 노드에서 출력 데이터셋 이름을 지정하세요."));return;}
     running.current=true;
     const controller=new AbortController();pending.current?.abort();pending.current=controller;
-    setBusy(true);setError('');setResult(null);setStatus(isPreview?t("선택 경로 미리보기 준비 중…"):tr`${targets.length}개 출력 작업 제출 중…`);
+    setBusy(true);setError('');setListRefreshFailed(false);setResult(null);setStatus(isPreview?t("선택 경로 미리보기 준비 중…"):tr`${targets.length}개 출력 작업 제출 중…`);
     const update=(id:string,state:OutputState)=>{if(!isPreview&&!controller.signal.aborted)setOutputStates(current=>({...current,[id]:state}));};
     try{
       // Each output has its own durable job: all are submitted before waiting.
@@ -188,11 +189,18 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
         }catch(reason){failures++;failureMessages.push(reason instanceof Error?reason.message:t("전처리에 실패했습니다."));update(id,{status:'failed',jobId:submission.status==='fulfilled'?submission.value.job.id:undefined,error:reason instanceof Error?reason.message:t("전처리에 실패했습니다.")});}
       }));
       if(controller.signal.aborted)return;
-      if(created.length){setOutputs(current=>[...current.filter(d=>!created.some(c=>c.id===d.id)),...created]);await refreshDatasets();}
+      if(created.length)setOutputs(current=>[...current.filter(d=>!created.some(c=>c.id===d.id)),...created]);
       if(failures)setError(isPreview?failureMessages[0]:tr`${failures}개 경로에서 오류가 발생했습니다. 아래 실행 결과를 확인하세요. 성공한 출력은 유지됩니다.`);
       setStatus(isPreview?(failures?t("미리보기 실패"):t("선택 경로 미리보기 완료")):tr`출력 ${created.length}개 생성 · ${failures}개 실패`);
+      if(created.length)try{await refreshDatasets();}catch{if(!controller.signal.aborted){setListRefreshFailed(true);setError(previous=>[previous,t('Dataset created. Refresh the dataset list to see it.')].filter(Boolean).join(' '));}}
     }catch(reason){if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:t("전처리에 실패했습니다."));}
     finally{if(pending.current===controller)running.current=false;if(!controller.signal.aborted)setBusy(false);}
+  }
+  async function retryDatasetList(){
+    if(running.current)return;running.current=true;setBusy(true);
+    try{await refreshDatasets();setListRefreshFailed(false);const failures=Object.values(outputStates).filter(state=>state.status==='failed').length;setError(failures?tr`${failures}개 경로에서 오류가 발생했습니다. 아래 실행 결과를 확인하세요. 성공한 출력은 유지됩니다.`:'');}
+    catch{setError(t('Dataset created. Refresh the dataset list to see it.'));}
+    finally{running.current=false;setBusy(false);}
   }
   function example(pandas=false){
     const available=columnsAt(selected?.parent||'source');
@@ -242,8 +250,8 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
 
     {sqlAdvice&&<section className="prepare-python"><h3>{sqlAdvice.title}</h3><p>{sqlAdvice.reason}</p><p className="small-note">{tx("{0} 원본 SQL 및 새로고침 설정은 변경하지 않습니다.",[sqlAdvice.validation])}</p><label className="field"><span>{t("SQL 튜닝 초안")}</span><textarea aria-label={t("SQL 튜닝 초안")} className="prepare-code" readOnly value={sqlAdvice.sql}/></label><button className="button" onClick={()=>download(sqlAdvice.sql||'','preparation-tuning.sql')}>{t("SQL 초안 다운로드")}</button></section>}
     {agentOpen&&<PreparationAgent turns={agentTurns} setTurns={setAgentTurns} context={agentContext} close={()=>setAgentOpen(false)} apply={applyAgent} busy={busy}/>}
-    {status&&<p role="status">{status}</p>}{error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>setMetadataRetry(v=>v+1)}>{t("원본 정보 다시 읽기")}</button></div>}
-    {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><Table columns={preview.columns} rows={preview.rows} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
+    {status&&<p role="status">{status}</p>}{error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>{if(listRefreshFailed)void retryDatasetList();else setMetadataRetry(v=>v+1);}}>{listRefreshFailed?t("목록 새로고침"):t("원본 정보 다시 읽기")}</button></div>}
+    {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><Table columns={preview.columns} rows={preview.rows} columnTypes={Object.fromEntries(preview.schema.map(column=>[column.name,column.dtype]))} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
     {result&&<section className="prepare-preview"><h3>{tx("{0} · {1}행",[result.name,number(result.rows)])}</h3><DatasetTable dataset={result}/><button className="button primary" onClick={()=>onCreated(result)}>{t("생성한 데이터로 차트 만들기")}</button></section>}
   </div>;
 }

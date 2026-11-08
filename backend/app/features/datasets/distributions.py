@@ -35,13 +35,10 @@ def aggregate(frame, *, numeric, spec):
     import polars as pl
     from ... import polars_engine as p
 
-    # Decimal has no Polars is_finite implementation and Decimal bin edges are
-    # not JSON numbers. Histogram coordinates use float, as in the SQL engine.
-    if isinstance(frame.collect_schema()['value'], pl.Decimal):
-        frame = frame.with_columns(pl.col('value').cast(pl.Float64))
+    decimal=isinstance(frame.collect_schema()['value'],pl.Decimal)
     value = pl.col("value")
     valid = value.is_not_null()
-    if numeric:
+    if numeric and not decimal:
         valid = valid & value.is_finite()
     stats = p.collect(
         frame.select(
@@ -73,7 +70,14 @@ def aggregate(frame, *, numeric, spec):
         return result
     if numeric:
         low, high = stats["low"], stats["high"]
-        if low == high:
+        from .exact_bins import edges as precise_edges,bin_value
+        precise=precise_edges(low,high,spec.bins)
+        if precise is not None:
+            if len(precise)==1:result['bins']=[bin_value(low,high,stats['valid'],True)]
+            else:
+                counts=p.collect(frame.select([(valid&(value>=lower)&((value<=upper) if i==len(precise)-2 else (value<upper))).sum().alias(str(i)) for i,(lower,upper) in enumerate(zip(precise,precise[1:]))])).row(0)
+                result['bins']=[bin_value(lower,upper,counts[i],i==len(precise)-2) for i,(lower,upper) in enumerate(zip(precise,precise[1:]))]
+        elif low == high:
             result["bins"] = [
                 {
                     "lower": low,

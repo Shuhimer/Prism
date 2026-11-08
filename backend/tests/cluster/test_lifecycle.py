@@ -5,9 +5,10 @@ import pytest
 from psycopg.types.json import Jsonb
 from app.cluster import db,blobs,maintenance,metrics
 from app.cluster.context import scope
+from ..support.cluster_database import gc_database
 
 
-def test_gc_dry_run_apply_and_active_workspace_protection(cluster,monkeypatch):
+def test_gc_dry_run_apply_and_active_workspace_protection(cluster,monkeypatch,gc_database):
     workspace='gc-'+uuid4().hex
     with scope('operator',workspace):
         prefix=blobs.prefix();client=blobs.client();bucket=blobs.bucket()
@@ -35,7 +36,7 @@ def test_gc_dry_run_apply_and_active_workspace_protection(cluster,monkeypatch):
             return original(conn,*args,**kwargs)
         monkeypatch.setattr(maintenance,'references',checked)
         applied=maintenance.collect(apply=True,now=future,limit=1000,workspace=workspace)
-        assert len(transactions)>=2 and len(set(transactions))==len(transactions)
+        assert len(transactions)>=2 and len(set(transactions))==len(transactions),applied
         assert applied['max_lock_seconds']>0 and applied['deferred']==0
         assert keys['orphan'] in applied['deleted']
         assert keys['active'] in applied['deleted']

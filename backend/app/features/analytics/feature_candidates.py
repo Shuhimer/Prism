@@ -46,7 +46,7 @@ def rank(columns, stats, rows, request):
             if method=='ruptures' and request.change_points.overflow=='error' and joint<rows:excluded.append('complete_ordered_values_required')
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
             constant=(low is None or low==high) if column['numeric'] else unique<=1
-            if constant and method!='descriptive':excluded.append('no_variation')
+            if constant and method not in {'descriptive','wilcoxon'}:excluded.append('no_variation')
             if method=='association_rules' and (metric.get('non_binary',0)>0 or constant):excluded.append('binary_required')
             if method=='association_rules' and metric.get('mean',0) is not None and metric.get('mean',0)<request.hyperparameters.min_support:excluded.append('insufficient_support')
             if constant:reasons.append('constant')

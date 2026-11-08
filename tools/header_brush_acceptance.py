@@ -147,6 +147,14 @@ def main():
             p.mouse.up()
         assert result.value.json()["total_rows"] == 800
         expect(grid).to_have_attribute("aria-rowcount", "801", timeout=20000)
+        # Only the label is rounded. Tooltip/accessible text retain the exact
+        # boundary that was actually submitted to the server.
+        exact = next(str(f['value']) for f in result.value.request.post_data_json['table_filters'] if len(str(f.get('value', ''))) > 12)
+        chip = viewport.locator('.table-condition-chip').filter(has_text='≈')
+        expect(chip).to_have_count(1)
+        assert exact in chip.get_attribute('title')
+        assert exact in chip.get_attribute('aria-label')
+        assert exact not in chip.inner_text()
         shot("04-drag-range-result")
         clear("amount")
         # Keyboard selection uses the same bounds and preserves focus after apply.

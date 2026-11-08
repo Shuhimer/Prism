@@ -8,6 +8,17 @@ def describe(identifier):
     return {column['name']:column['dtype'] for column in storage.get(identifier)['columns']}
 
 
+def numeric_join_family(dtype):
+    """Only widen within exact integer or floating-point key families.
+
+    A float comparison can round an integer above 2**53 or a precise Decimal,
+    producing false matches. Decimal keys retain their declared precision/scale.
+    """
+    value=dtype.upper().replace(' ','')
+    if value.startswith(('DECIMAL','NUMERIC','NUMBER')):return value
+    return 'float' if value.startswith(('FLOAT','DOUBLE','REAL')) else 'integer'
+
+
 @storage.pinned_entry
 def create_join(spec: JoinSpec):
     pins=[{'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)} for identifier in (spec.left_id,spec.right_id) if storage.resolve_identifier(identifier)!=identifier]
@@ -19,6 +30,8 @@ def create_join(spec: JoinSpec):
     for key in spec.keys:
         if key.left not in left or key.right not in right: raise HTTPException(422,'연결 키를 확인해 주세요.')
         if engine.numeric(left[key.left]) != engine.numeric(right[key.right]) and key.left not in left_null and key.right not in right_null: raise HTTPException(422,'연결 키의 자료형이 호환되지 않습니다. 문자열/수치형 키를 맞춰 주세요.')
+        if key.left not in left_null and key.right not in right_null and engine.numeric(left[key.left]) and engine.numeric(right[key.right]) and numeric_join_family(left[key.left])!=numeric_join_family(right[key.right]):
+            raise HTTPException(422,'Numeric Join keys must use compatible types without lossy conversion. Prepare matching column types first.')
     with engine.session() as connection:
         checks=[]
         if spec.relationship in {'many_to_one','one_to_one'}: checks.append((spec.right_id,[key.right for key in spec.keys]))
@@ -78,5 +91,5 @@ def table_query(identifier, spec: TableQuery):
         names,descending=table_operations.ordering(spec,columns)
         ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
         total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
-        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}')
+        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}',exact_decimals=True)
     return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}

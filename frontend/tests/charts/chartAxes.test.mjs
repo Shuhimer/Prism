@@ -101,3 +101,17 @@ test('change boundaries render between observation steps and survive SVG export'
   const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:900,height:500});
   try{chart.setOption(option);const svg=chart.renderToSVGString();assert.match(svg,/stroke-dasharray/);assert.ok(!svg.includes('var(--'));}finally{chart.dispose();}
 });
+
+test('forecast can fit its numeric horizon without changing zero-based charts', () => {
+  const payload={x_axis_type:'value',data:[{x:220,value:3},{x:232,value:4}]};
+  for(const fit of [false,true]){
+    const option=chartOption({kind:'line',x:'order',y:'prediction'},{...payload,x_axis_scale:fit});
+    const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:900,height:500});
+    try{
+      chart.setOption(option);
+      const first=chart.convertToPixel({seriesIndex:0},[220,3])[0],last=chart.convertToPixel({seriesIndex:0},[232,4])[0];
+      assert.ok(fit?last-first>500:last-first<100);
+      assert.match(chart.renderToSVGString(),/<svg/);
+    }finally{chart.dispose();}
+  }
+});

@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
-const source = await readFile(new URL('../../src/features/tables/tableView.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { applyTableView, nextTableSort, emptyTableView, tableColumnKind, filterOperators, setHeaderSelection } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+import {loadTableModule} from './tableModule.mjs';
+const { tableFilterValue,tableFilterDisplayValue,applyTableView, nextTableSort, emptyTableView, tableColumnKind, filterOperators, setHeaderSelection }=await loadTableModule('tableView');
 test('sorts numeric values across the whole result, keeps null last and does not mutate results', () => {
  const rows = [{x:2},{x:null},{x:100},{x:10}];
  const asc = nextTableSort(emptyTableView,'x');
@@ -66,3 +63,36 @@ test('summary selections replace only owned filters and preserve manual conditio
  assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'c',operator:'in',value:'',values:['a','c']}]}),[rows[0],rows[2]]);
  assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'c',operator:'not_in',value:'',values:['a','c']}]}),[rows[1]]);
 });
+
+
+test('header range chips abbreviate numeric tails while preserving exact filter semantics',()=>{
+ const original={column:'amount',source:'header_summary',operator:'gte',value:'19.833333333333332'};
+ assert.equal(tableFilterDisplayValue(original),'≈19.8333');
+ assert.equal(tableFilterValue(original),'19.833333333333332');
+ assert.equal(tableFilterDisplayValue({...original,value:'1e-12'}),'1e-12');
+ assert.equal(tableFilterDisplayValue({...original,value:'-2.5'}),'-2.5');
+ assert.equal(tableFilterDisplayValue({...original,value:'NaN'}),'NaN');
+ assert.equal(tableFilterDisplayValue({...original,source:undefined}),original.value);
+ assert.equal(tableFilterDisplayValue({...original,operator:'in',values:['000123','東京']}),'000123, 東京');
+ assert.deepEqual(applyTableView([{amount:19.83331},{amount:19.83334}],{sort:null,table_filters:[original]}),[{amount:19.83334}]);
+});
+
+
+test('header chips flag exact Decimal digits lost before display rounding',()=>{
+ const filter={column:'amount',source:'header_summary',operator:'gte',value:'0.10000000000000000001'};
+ assert.equal(tableFilterDisplayValue(filter),'≈0.1');
+ assert.equal(tableFilterDisplayValue({...filter,value:'0.10000000000000000000'}),'0.1');
+ assert.equal(tableFilterDisplayValue({...filter,value:'9999999999999999.0001'}),'≈10000000000000000');
+ assert.equal(tableFilterValue(filter),'0.10000000000000000001');
+});
+
+test('typed preview Decimal and BIGINT strings sort and filter without Number conversion',()=>{
+ const rows=[{id:'9007199254740993',n:'10.00000000000000000001'},{id:'9007199254740992',n:'9.00000000000000000001'},{id:'9007199254740994',n:'9.00000000000000000002'},{id:'9007199254740995',n:'-9.00000000000000000001'}];
+ const types={id:'BIGINT',n:'DECIMAL(38,20)'};
+ assert.deepEqual(applyTableView(rows,{sort:{column:'n',direction:'asc'},table_filters:[]},types).map(r=>r.id),['9007199254740995','9007199254740992','9007199254740994','9007199254740993']);
+ for(const operator of ['eq','in'])assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'id',operator,value:'9007199254740993',values:['9007199254740993']}]},types),[rows[0]]);
+ assert.deepEqual(applyTableView(rows,{sort:null,table_filters:[{column:'n',operator:'gt',value:'9.00000000000000000001'}]},types),[rows[0],rows[2]]);
+ assert.deepEqual(applyTableView([{code:'02'},{code:'2'}],{sort:null,table_filters:[{column:'code',operator:'eq',value:'2'}]},{code:'VARCHAR'}),[{code:'2'}]);
+});
+
+test('native Float cells retain floating point literal semantics',()=>{assert.deepEqual(applyTableView([{x:.1}],{sort:null,table_filters:[{column:'x',operator:'eq',value:'0.10000000000000000001'}]},{x:'DOUBLE'}),[{x:.1}]);});

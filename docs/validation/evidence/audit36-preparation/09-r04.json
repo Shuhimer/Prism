@@ -1,0 +1,28 @@
+{
+  "directory": "09-r04",
+  "ui": {
+    "round.json": {
+      "domain": "09",
+      "round": 4,
+      "private_dist": "/tmp/audit36-preparation-dist",
+      "real_loopback_api": true,
+      "full_acceptance": true,
+      "python_isolation": false
+    },
+    "precision-result.json": {
+      "types": [
+        "decimal128(10, 2)",
+        "decimal128(12, 4)"
+      ],
+      "ui_guard": true,
+      "server_status": 422
+    }
+  },
+  "review": {
+    "domain": "09",
+    "round": 4,
+    "new_improvements": 0,
+    "clean_streak": 3,
+    "full_domain_review": true
+  }
+}

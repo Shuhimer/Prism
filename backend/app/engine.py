@@ -71,11 +71,13 @@ def literal(value) -> str:
 
 def numeric(dtype: str) -> bool:
     value=dtype.strip().upper()
+    if '[' in value or ']' in value:return False
     return bool(re.match(r'^(?:U?INT(?:8|16|32|64|128)?|REAL|NUMBER|NUMERIC)(?:$|\(|\[)',value)) or any(value.startswith(prefix) for prefix in ['TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT','UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','FLOAT','DOUBLE','DECIMAL'])
 
 
 def temporal(dtype: str) -> bool:
-    return dtype.upper() == 'DATE' or dtype.upper().startswith('TIMESTAMP')
+    value=dtype.strip().upper()
+    return '[' not in value and ']' not in value and (value == 'DATE' or value.startswith('TIMESTAMP'))
 
 
 def coordinate(column: str, dtype: str) -> str:
@@ -155,14 +157,15 @@ def session(timeout_seconds=None):
         SLOTS.release()
 
 
-def rows(connection, sql: str):
+def rows(connection, sql: str, *, exact_decimals=False):
     cursor = connection.execute(sql)
     columns = [item[0] for item in cursor.description]
     def clean(value):
+        if isinstance(value,(bytes,bytearray,memoryview)): return bytes(value).hex()
         if isinstance(value, float) and not math.isfinite(value): return None
         if hasattr(value, 'isoformat'): return value.isoformat()
         if isinstance(value, (list, tuple)): return [clean(item) for item in value]
-        if type(value).__name__ == 'Decimal': return float(value)
+        if type(value).__name__ == 'Decimal': return str(value) if exact_decimals else float(value)
         return value
     return [dict(zip(columns, map(clean, record))) for record in cursor.fetchall()]
 

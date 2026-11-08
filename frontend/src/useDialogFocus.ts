@@ -7,10 +7,10 @@ export function useDialogFocus(close: () => void, trap = true) {
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const element = dialog.current;
     if (!element) return;
-    const unlock = trap && element.getAttribute('aria-modal') === 'true' ? lockModalScroll() : undefined;
+    const previous = element.ownerDocument.activeElement as HTMLElement|null;
+    const unlock = trap && element.getAttribute('aria-modal') === 'true' ? lockModalScroll(element.ownerDocument) : undefined;
     const controls = () => [...element.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a[href], [tabindex]' )].filter(item => !item.matches(':disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
     (controls()[0] || element).focus();
     function keydown(event: KeyboardEvent) {
@@ -23,7 +23,7 @@ export function useDialogFocus(close: () => void, trap = true) {
       else if (!event.shiftKey && (element?.ownerDocument.activeElement === last || !element?.contains(element.ownerDocument.activeElement))) { event.preventDefault(); first.focus(); }
     }
     element.addEventListener('keydown', keydown);
-    return () => { element.removeEventListener('keydown', keydown); unlock?.(); if (previous?.isConnected) previous.focus({preventScroll:true}); };
+    return () => { element.removeEventListener('keydown', keydown); unlock?.(); if (previous?.isConnected&&typeof previous.focus==='function') previous.focus({preventScroll:true}); };
   }, []);
   return dialog;
 }

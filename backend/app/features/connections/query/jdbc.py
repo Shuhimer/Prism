@@ -16,8 +16,8 @@ def rows(spec,entry,tree,dialect,values,preview):
     if not jar.is_relative_to(root) or not jar.is_file() or jar.suffix.lower()!='.jar': raise HTTPException(503,'Registered JDBC driver is unavailable.')
     driver=entry.get('driver_class','')
     if not re.fullmatch(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+',driver): raise HTTPException(503,'Invalid JDBC driver class.')
-    if not jpype.isJVMStarted(): jpype.startJVM(classpath=[str(jar)],convertStrings=True)
-    else: jpype.addClassPath(str(jar))
+    from ..jvm import ensure_jvm
+    ensure_jvm(jar)
     connection=statement=result=None
     try:
         jpype.JClass(driver);manager=jpype.JClass('java.sql.DriverManager');manager.setLoginTimeout(spec.timeout_seconds)

@@ -45,7 +45,7 @@ runtime:
   aiTimeoutSeconds: 60
 ```
 
-`PRISM_AI_API_KEY`는 Secret에만 둔다. 구형 호환 API에는 `max_tokens`를 선택한다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.
+`PRISM_AI_API_KEY`는 Secret에만 둔다. 최대 출력 토큰과 `max_tokens`/`max_completion_tokens` 선택 설정은 제공하지 않으며 호출에 임의 출력 상한을 추가하지 않는다. 모델의 실제 컨텍스트 윈도우와 제공자 측 출력 한도는 별개다. API root 뒤에 앱이 `/chat/completions`를 붙인다. Responses API 전용 endpoint는 그대로 사용할 수 없다. `PRISM_AI_HOURLY_CALL_LIMIT`(기본 workspace당 시간당 100회)은 호출 제한이며 금액 기준 예산이 아니다.
 
 검증: 텍스트 질의 → 메타데이터 기반 차트 제안 → 사용자 적용 → 실제 분석 실행을 확인한다. 멀티모달 검사에는 실제 공급자 호출이 발생하며 등록 모델의 검사 결과가 이미지 입력 가능 여부에 영향을 준다. 키는 모든 API/worker에 동일하게 제공하고 DB와 함께 복구 가능한 별도 비밀 저장소에 보관한다. 자세한 내용은 [AI 운영](../operations/ai-agent.md)을 참고한다.
 

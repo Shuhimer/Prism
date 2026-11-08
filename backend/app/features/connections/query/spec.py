@@ -22,6 +22,7 @@ class Parameter(BaseModel):
 
 class QuerySpec(BaseModel):
     connection: str = Field(min_length=1,max_length=64)
+    expected_connection_revision: int | None = Field(default=None,ge=0)
     name: str = Field(default='SQL dataset',min_length=1,max_length=120)
     sql: str = Field(min_length=1,max_length=50000)
     parameters: dict[str,Parameter] = Field(default_factory=dict,max_length=64)

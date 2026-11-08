@@ -1,3 +1,4 @@
+import {dialogHost} from '../inputs/dialogHost';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X,ChevronLeft,ChevronRight} from 'lucide-react';
@@ -10,7 +11,8 @@ import './headerSummary.css';
 
 type Loader=(signal:AbortSignal,options:HeaderSummaryOptions)=>Promise<HeaderSummary>;
 /** On-demand, cancellable category pages; never loads an entire source column. */
-export function CategoryDistributionDialog({column,load,revision,close,apply,canApply=true}:{column:string;load:Loader;revision:string;close:()=>void;apply?:(filters:TableFilter[])=>void;canApply?:boolean}){
+export function CategoryDistributionDialog({column,load,revision,close,apply,canApply=true,anchor}:{anchor?:Element|null;column:string;load:Loader;revision:string;close:()=>void;apply?:(filters:TableFilter[])=>void;canApply?:boolean}){
+  const [host]=useState(()=>dialogHost(anchor));
   const focus=useDialogFocus(close),search=useRef<HTMLInputElement>(null),latest=useRef(load);latest.current=load;
   const [query,setQuery]=useState(''),[offset,setOffset]=useState(0),[retry,setRetry]=useState(0);
   const [data,setData]=useState<HeaderSummary|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[selected,setSelected]=useState<string[]>([]);
@@ -30,5 +32,5 @@ export function CategoryDistributionDialog({column,load,revision,close,apply,can
       {error?<p role="alert">{t('Distribution could not be loaded.')} <button type="button" className="text-button" onClick={()=>setRetry(n=>n+1)}>{t('다시 시도')}</button></p>:loading?<p role="status">{t('Loading distribution…')}</p>:!data?.categories.length?<p role="status">{t('검색 결과 없음')}</p>:<ul>{data.categories.map(item=><li key={item.value}><label title={item.value}>{apply&&<input type="checkbox" checked={selected.includes(item.value)} disabled={(!selected.includes(item.value)&&selected.length>=50)||item.value.length>1000} onChange={()=>choose(item.value)}/>}<span className="category-distribution-label"><span>{item.value||t('Empty text')}</span><span className="category-distribution-bar"><i style={{width:`${100*item.count/maximum}%`}}/></span></span><span className="category-distribution-count">{item.count.toLocaleString()} · {item.percentage.toFixed(1)}%</span></label></li>)}</ul>}
     </div>
     <footer>{apply&&!canApply&&<p className="small-note" role="status">{t('Too many table filters. Remove a condition first.')}</p>}<div className="category-distribution-pages"><button type="button" className="icon-button" disabled={loading||offset===0} aria-label={t('Previous category page')} onClick={()=>setOffset(n=>Math.max(0,n-50))}><ChevronLeft size={16}/></button><span>{Math.floor(offset/50)+1}</span><button type="button" className="icon-button" disabled={loading||!data?.has_more_categories} aria-label={t('Next category page')} onClick={()=>setOffset(n=>n+50)}><ChevronRight size={16}/></button></div>{apply&&<><span className="small-note">{tx('{0} selected',[selected.length])}{selected.length>=50&&<span role="status"> · {t('Select up to 50 values.')}</span>}</span><button type="button" className="button" disabled={!selected.length||loading||!canApply} onClick={()=>commit('not_in')}>{t('Exclude selected values')}</button><button type="button" className="button primary" disabled={!selected.length||loading||!canApply} onClick={()=>commit('in')}>{t('Apply filter')}</button></>}</footer>
-  </section></div>,document.body);
+  </section></div>,host);
 }

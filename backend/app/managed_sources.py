@@ -131,6 +131,7 @@ from .features.connections.query.spec import Parameter
 from .features.datasets.incremental import Incremental
 
 class Create(BaseModel):
+    expected_connection_revision: int | None = Field(default=None,ge=0)
     incremental: Incremental | None = None
     connection: str = Field(min_length=1, max_length=64)
     table: str = Field(default="", max_length=255)
@@ -139,7 +140,7 @@ class Create(BaseModel):
     timezone: str = "UTC"
     name: str = Field(min_length=1, max_length=120)
     timeout_seconds: int = Field(default=60, ge=1, le=3600)
-    refresh_interval_seconds: int | None = Field(default=None, ge=60, le=86400*30)
+    refresh_interval_seconds: int | None = Field(default=3600, ge=60, le=86400*30)
 
     @model_validator(mode='after')
     def query_or_table(self):
@@ -166,7 +167,9 @@ def create(spec: Create):
     entry = connectors.config().get(spec.connection)
     if not entry or entry.get('kind') not in connectors.SQL_KINDS | {'postgres','jdbc'}:
         raise HTTPException(422, '지원되는 SQL 연결을 선택해 주세요.')
-    state = {**spec.model_dump(), 'source_kind':entry['kind'], 'id':uuid4().hex, 'owner':identity().subject, 'created_at':now(),
+    if entry['kind'] in {'sqlite','duckdb'} and 'refresh_interval_seconds' not in spec.model_fields_set:
+        spec=spec.model_copy(update={'refresh_interval_seconds':None})
+    state = {**spec.model_dump(exclude={'expected_connection_revision'}), 'source_kind':entry['kind'], 'id':uuid4().hex, 'owner':identity().subject, 'created_at':now(),
              'current_version_id':None, 'status':'idle', 'source_as_of':None, 'freshness':'unknown',
              'last_success_at':None, 'next_due_at':None, 'last_error':None, 'generation':0,
              'active_job':None, 'versions':[], 'history':[]}
@@ -176,6 +179,12 @@ def create(spec: Create):
         validate_columns(state,entry)
     if spec.refresh_interval_seconds: state['next_due_at'] = now()
     with connection() as conn:
+        if spec.expected_connection_revision is not None:
+            # Serialize the final confirmation with connection replacement. Online
+            # refreshes deliberately do not retain this one-time revision guard.
+            current=execute(conn,'SELECT revision,enabled FROM prism_connections WHERE workspace=? AND alias=?'+(' FOR SHARE' if enabled() else ''),(identity().workspace,spec.connection)).fetchone()
+            if not current or not current['enabled'] or current['revision']!=spec.expected_connection_revision:
+                raise HTTPException(409,'Connection changed. Reload the connection and test SQL again.',headers={'X-Prism-Error-Code':'connection_revision_changed'})
         execute(conn, 'INSERT INTO prism_managed_sources VALUES (?,?,?)', (identity().workspace,state['id'],pack(state)))
         audit(conn,state,'created')
     return state

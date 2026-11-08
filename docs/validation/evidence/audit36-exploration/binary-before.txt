@@ -1,0 +1,164 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+__ test_binary_parquet_registration_has_json_safe_consistent_preview[duckdb] ___
+
+name = 'binary.parquet'
+path = PosixPath('/tmp/pytest-of-agent/pytest-217/test_binary_parquet_registrati1/binary.parquet')
+remove = True, allow_empty = False
+
+    def ingest(name, path, remove=False, *, allow_empty=False):
+        from .cluster.context import enabled
+        if not enabled() and not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
+            return register_snapshot(name,path)
+        identifier=uuid4().hex
+        folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)
+        destination=folder/f'{identifier}.parquet'
+        staging=destination.with_suffix('.partial')
+        try:
+            if path.suffix.lower() in {'.xlsx','.xls'}: excel_to_parquet(path,staging)
+            elif path.suffix.lower()=='.parquet':
+                from . import polars_engine as p
+                schema=p.pl.scan_parquet(path).collect_schema()
+                if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                shutil.copyfile(path,staging)
+            elif path.suffix.lower()=='.csv':
+                from . import polars_engine as p
+                inference=inference_rows(path)
+                frame=p.pl.scan_csv(path,infer_schema=False,low_memory=True) if path.suffix.lower()=='.csv' else p.pl.scan_ndjson(path,infer_schema_length=inference,low_memory=True)
+                schema=frame.collect_schema()
+                if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                if not p.SLOTS.acquire(timeout=120): raise HTTPException(503,'입력 변환 대기열이 가득 찼습니다.')
+                try: frame.sink_parquet(staging,compression='zstd',row_group_size=max(1,min(122880,262144//len(schema))),engine='streaming')
+                finally: p.SLOTS.release()
+            else:
+                with engine.session() as connection:
+                    relation=reader(path)
+                    columns=engine.schema(connection,f'SELECT * FROM {relation}')
+                    if not columns or any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                    row_group=max(2048,min(122880,262144//len(columns)))
+                    connection.execute(f"COPY (SELECT * FROM {relation}) TO {engine.literal(staging)} (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE {row_group}, ROW_GROUP_SIZE_BYTES '8MB')")
+            from .features.datasets.inference import normalize_file
+            # Typed Parquet (including database extraction) preserves source semantics.
+            if path.suffix.lower() != '.parquet':
+                normalize_file(staging)
+            staging.replace(destination)
+>           return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier,allow_empty=allow_empty)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/app/imports.py:159:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+backend/app/storage.py:208: in register
+    connection.execute('UPDATE datasets SET rows=?,columns=?,profile_json=? WHERE id=?',(profile['rows'],len(profile['columns']),json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
+                                                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/json/__init__.py:238: in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/json/encoder.py:200: in encode
+    chunks = self.iterencode(o, _one_shot=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/json/encoder.py:258: in iterencode
+    return _iterencode(o, 0)
+           ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.encoder.JSONEncoder object at 0x7fa398b610d0>, o = b'ab'
+
+    def default(self, o):
+        """Implement this method in a subclass such that it returns
+        a serializable object for ``o``, or calls the base implementation
+        (to raise a ``TypeError``).
+
+        For example, to support arbitrary iterators, you could
+        implement default like this::
+
+            def default(self, o):
+                try:
+                    iterable = iter(o)
+                except TypeError:
+                    pass
+                else:
+                    return list(iterable)
+                # Let the base class default method raise the TypeError
+                return super().default(o)
+
+        """
+>       raise TypeError(f'Object of type {o.__class__.__name__} '
+                        f'is not JSON serializable')
+E       TypeError: Object of type bytes is not JSON serializable
+
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/json/encoder.py:180: TypeError
+
+The above exception was the direct cause of the following exception:
+
+engine = 'duckdb'
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-217/test_binary_parquet_registrati1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa3b2df5670>
+
+    @pytest.mark.parametrize('engine',['polars','duckdb'])
+    def test_binary_parquet_registration_has_json_safe_consistent_preview(engine,tmp_path,monkeypatch):
+        import json
+        import polars as pl
+        from decimal import Decimal
+        from app import imports,storage
+        monkeypatch.setenv('DATA_VIZ_MODE','local')
+        monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',engine)
+        monkeypatch.setattr(storage,'DB_PATH',tmp_path/'binary.sqlite')
+        path=tmp_path/'binary.parquet'
+        pl.DataFrame({'amount':[Decimal('1.23'),None,Decimal('2.34')],'binary':[b'ab',None,b'\x00\xff']}).write_parquet(path)
+>       result=imports.ingest('binary.parquet',path,remove=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/data/test_audit36_scalar_types.py:29:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+name = 'binary.parquet'
+path = PosixPath('/tmp/pytest-of-agent/pytest-217/test_binary_parquet_registrati1/binary.parquet')
+remove = True, allow_empty = False
+
+    def ingest(name, path, remove=False, *, allow_empty=False):
+        from .cluster.context import enabled
+        if not enabled() and not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
+            return register_snapshot(name,path)
+        identifier=uuid4().hex
+        folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)
+        destination=folder/f'{identifier}.parquet'
+        staging=destination.with_suffix('.partial')
+        try:
+            if path.suffix.lower() in {'.xlsx','.xls'}: excel_to_parquet(path,staging)
+            elif path.suffix.lower()=='.parquet':
+                from . import polars_engine as p
+                schema=p.pl.scan_parquet(path).collect_schema()
+                if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                shutil.copyfile(path,staging)
+            elif path.suffix.lower()=='.csv':
+                from . import polars_engine as p
+                inference=inference_rows(path)
+                frame=p.pl.scan_csv(path,infer_schema=False,low_memory=True) if path.suffix.lower()=='.csv' else p.pl.scan_ndjson(path,infer_schema_length=inference,low_memory=True)
+                schema=frame.collect_schema()
+                if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                if not p.SLOTS.acquire(timeout=120): raise HTTPException(503,'입력 변환 대기열이 가득 찼습니다.')
+                try: frame.sink_parquet(staging,compression='zstd',row_group_size=max(1,min(122880,262144//len(schema))),engine='streaming')
+                finally: p.SLOTS.release()
+            else:
+                with engine.session() as connection:
+                    relation=reader(path)
+                    columns=engine.schema(connection,f'SELECT * FROM {relation}')
+                    if not columns or any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
+                    row_group=max(2048,min(122880,262144//len(columns)))
+                    connection.execute(f"COPY (SELECT * FROM {relation}) TO {engine.literal(staging)} (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE {row_group}, ROW_GROUP_SIZE_BYTES '8MB')")
+            from .features.datasets.inference import normalize_file
+            # Typed Parquet (including database extraction) preserves source semantics.
+            if path.suffix.lower() != '.parquet':
+                normalize_file(staging)
+            staging.replace(destination)
+            return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier,allow_empty=allow_empty)
+        except BaseException as exc:
+            staging.unlink(missing_ok=True);destination.unlink(missing_ok=True)
+            if isinstance(exc,(HTTPException,KeyboardInterrupt,SystemExit)): raise
+>           raise HTTPException(422,'파일을 가져올 수 없습니다. 일관된 자료형과 파일 형식을 확인해 주세요.') from exc
+E           fastapi.exceptions.HTTPException: 422: 파일을 가져올 수 없습니다. 일관된 자료형과 파일 형식을 확인해 주세요.
+
+backend/app/imports.py:163: HTTPException
+=========================== short test summary info ============================
+FAILED backend/tests/data/test_audit36_scalar_types.py::test_binary_parquet_registration_has_json_safe_consistent_preview[duckdb]
+1 failed, 1 passed, 19 deselected in 4.64s

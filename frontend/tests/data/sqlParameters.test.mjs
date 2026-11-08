@@ -19,3 +19,8 @@ test('hidden schedules do not block snapshots; query constraints explain disable
  assert.equal(sqlFormProblem('snapshot','SELECT 1',{},'UTC',60,'bad',false),'');
  for(const args of [['name','SELECT 1',{},'wrong/zone',60,'',false],['name','SELECT 1',{},'UTC',60,'bad',true],['name','SELECT 1',{},'UTC',0,'',false],['name','SELECT 1',Object.fromEntries(Array.from({length:65},(_,i)=>['p'+i,defaultParameter('x')])),'UTC',60,'',false]])assert.ok(sqlFormProblem(...args));
 });
+
+test('SQL refresh intervals use whole minutes with an explicit manual option',()=>{
+ for(const interval of ['','1','60','43200'])assert.equal(sqlFormProblem('name','SELECT 1',{},'UTC',60,interval,true),'');
+ for(const interval of ['0','1.5','43201','NaN'])assert.ok(sqlFormProblem('name','SELECT 1',{},'UTC',60,interval,true));
+});

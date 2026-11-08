@@ -11,7 +11,7 @@ from sklearn.cluster import DBSCAN, KMeans
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score, silhouette_score
+from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
@@ -203,6 +203,8 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         from .features.analytics.estimators import record as record_estimator
         record_estimator(result,model)
         prediction = model.predict(test_x)
+        from .features.analytics.linear_state import encode_linear
+        result['simulation'] = encode_linear(model,train_x,features,request.target)
         result['used_rows'] = len(joined)
         result['dropped_rows'] = len(frame) - len(joined)
         result['metrics'] = [{'label': 'R²', 'value': r2_score(test_y, prediction)}, {'label': 'RMSE', 'value': np.sqrt(mean_squared_error(test_y, prediction))}]
@@ -215,7 +217,7 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         if (complete.nunique() < 2).all():
             raise HTTPException(422, '변수에 변동이 없어 모델을 학습할 수 없습니다.')
         scaled = StandardScaler().fit_transform(complete)
-        result['notes'].append('선택 변수에 StandardScaler 표준화 적용 · random_state=42 · 시각화는 최대 5,000행')
+        result['notes'].append('선택 변수에 StandardScaler 표준화 적용 · 시각화는 최대 5,000행')
         if request.method == 'kmeans':
             if request.k >= len(complete) or request.k > len(np.unique(scaled, axis=0)):
                 raise HTTPException(422, '군집 수는 유효 행 수보다 작고 고유 관측값 수 이하여야 합니다.')
@@ -224,7 +226,10 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             labels = model.labels_
             metrics = [{'label': '군집 수', 'value': request.k}, {'label': 'Inertia', 'value': model.inertia_}]
             if 1 < len(set(labels)) < len(labels):
-                metrics.append({'label': 'Silhouette', 'value': silhouette_score(scaled, labels, sample_size=min(1000, len(scaled)), random_state=42)})
+                from .features.analytics.clustering_metrics import bounded_silhouette
+                score,note=bounded_silhouette(scaled,labels)
+                if score is not None:metrics.append({'label':'Silhouette','value':score})
+                if note:result['notes'].append(note)
             result['metrics'] = metrics
         elif request.method == 'dbscan':
             # Limit neighbor-search memory for interactive local runs.

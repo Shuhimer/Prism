@@ -22,17 +22,17 @@ def collect(frame):
     finally: SLOTS.release()
 
 
-def clean(value):
+def clean(value, *, exact_decimals=False):
     if isinstance(value,float): return value if math.isfinite(value) else None
-    if isinstance(value,dict): return {key:clean(item) for key,item in value.items()}
-    if isinstance(value,(list,tuple)): return [clean(item) for item in value]
+    if isinstance(value,dict): return {key:clean(item,exact_decimals=exact_decimals) for key,item in value.items()}
+    if isinstance(value,(list,tuple)): return [clean(item,exact_decimals=exact_decimals) for item in value]
     if isinstance(value,bytes): return value.hex()
     if hasattr(value,'isoformat'): return value.isoformat()
-    if type(value).__name__=='Decimal': return float(value)
+    if type(value).__name__=='Decimal': return str(value) if exact_decimals else float(value)
     return value
 
 
-def rows(frame): return clean(collect(frame).to_dicts())
+def rows(frame, *, exact_decimals=False): return clean(collect(frame).to_dicts(),exact_decimals=exact_decimals)
 
 
 def dtype_name(dtype):
@@ -162,7 +162,7 @@ def profile(identifier):
             columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
             if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
     selected,limit,preview_meta=sql.preview_window(schema)
-    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit)),**preview_meta,'engine':'polars','profile_cached':True,'statistics_version':1}
+    return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit),exact_decimals=True),**preview_meta,'engine':'polars','profile_cached':True,'statistics_version':1}
 
 
 def unsafe_reason(identifier,seen=None):

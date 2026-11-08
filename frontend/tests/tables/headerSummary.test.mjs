@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
-const source=await readFile(new URL('../../src/features/tables/headerSummary.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {summarizeHeader,summarySelection,summaryTick}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+import {loadTableModule} from './tableModule.mjs';
+const {summarizeHeader,summarySelection,summaryTick}=await loadTableModule('headerSummary');
 test('header histograms retain bounds, constants, missing and invalid values',()=>{
  const data=summarizeHeader([0,1,2,3,4,5,6,7,8,null,Infinity],'numeric');
  assert.equal(data.bins.reduce((n,b)=>n+b.count,0),9);
@@ -37,4 +34,17 @@ test('category dragging selects only the displayed top ten values',()=>{
  assert.deepEqual(summarySelection('c',data,10),[]);
  const page=summarizeHeader(Array.from({length:100},(_,i)=>'category'+i),'text',{search:'category9',offset:0});
  assert.equal(page.category_total,11);assert.equal(page.categories.length,11);
+});
+
+test('precise server bounds remain exact request strings when plotted coordinates coincide',()=>{
+ const data={kind:'numeric',bins:[{lower:.1,upper:.1,filter_lower:'0.10000000000000000001',filter_upper:'0.10000000000000000003',upper_inclusive:true,count:3}]};
+ assert.deepEqual(summarySelection('amount',data,0,0),[{column:'amount',operator:'gte',value:'0.10000000000000000001'},{column:'amount',operator:'lte',value:'0.10000000000000000003'}]);
+ const large={kind:'numeric',bins:[{lower:9007199254740992,upper:9007199254740992,filter_lower:'9007199254740992',filter_upper:'9007199254740993',upper_inclusive:true,count:2}]};
+ assert.equal(summarySelection('id',large,0,0)[1].value,'9007199254740993');
+});
+
+test('typed local preview histogram bounds and selection match exact string values',()=>{
+ const values=['0.10000000000000000001','0.10000000000000000002'];const summary=summarizeHeader(values,'numeric');
+ assert.equal(summary.valid_count,2);assert.equal(summary.bins[0].count,2);assert.equal(summary.bins[0].filter_lower,values[0]);assert.equal(summary.bins[0].filter_upper,values[1]);
+ assert.equal(summarySelection('n',summary,0)[1].value,values[1]);
 });

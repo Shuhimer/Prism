@@ -149,12 +149,13 @@ def check(identifier,request,source_override=None,profile_override=None):
             warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
         else:
             require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
-        if method not in {'descriptive','association_rules','kaplan_meier'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
         if method=='ruptures':require(n==selected_rows,'Change-point analysis requires complete finite measures; prepare missing values first.')
         if method=='normality' and effective>5000:warnings.append(NORMALITY_WARNING)
+        if method=='kendall':require(all(stats[f'u{i}']>1 for i in range(len(features))),'Kendall tau-b requires variation in both paired columns.')
         if method in {'onesample_t','ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
         if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
         if method in GROUPED|CLASSIFIERS:
@@ -193,7 +194,10 @@ def check(identifier,request,source_override=None,profile_override=None):
         if method in {'paired_t','wilcoxon'}:
             difference=f'({e.finite(features[0])})-({e.finite(features[1])})'
             count=scan(connection,f'SELECT count(DISTINCT ({difference})) AS n FROM {source} WHERE {where}')[0]['n']
-            require(count>1,'Paired differences must vary across observations.')
+            if method=='paired_t':require(count>1,'Paired differences must vary across observations.')
+            else:
+                nonzero=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({difference})<>0')[0]['n']
+                require(nonzero>0,'Wilcoxon requires at least one nonzero paired difference.')
         if method=='ecdf' and not(request.execution_mode=='sample' and request.sample_size<=5000):
             distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {e.ident(features[0])} FROM {source} WHERE {where} LIMIT 5001)')[0]['n']
             require(distinct<=5000,'ECDF supports at most 5,000 distinct plotted values. Reduce the explicit sample size.')

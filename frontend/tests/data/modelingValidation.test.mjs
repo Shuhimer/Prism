@@ -3,3 +3,10 @@ const source=await readFile(new URL('../../src/features/modeling/validation.ts',
 const left={id:'a',rows:10,columns:[{name:'id',numeric:true,missing:0},{name:'region',numeric:false,missing:0},{name:'value',numeric:true,missing:0}]};const input={tab:'join',name:'Model',sourceId:'a',rightId:'b',left,right:{...left,id:'b'},keys:[{left:'id',right:'id'}],rowKeys:['region'],pivotColumn:'id',measure:'value',aggregation:'sum',pivotValues:'',filters:[]};
 test('joins require ready schemas, distinct keys and compatible scalar categories',()=>{assert.equal(modelingProblem(input),'');assert.match(modelingProblem({...input,right:null}),/both datasets/);assert.match(modelingProblem({...input,keys:[...input.keys,...input.keys]}),/repeat/);assert.match(modelingProblem({...input,keys:[{left:'id',right:'region'}]}),/incompatible/);});
 test('pivot roles and range errors are explained before a job is submitted',()=>{const pivot={...input,tab:'pivot'};assert.equal(modelingProblem(pivot),'');assert.match(modelingProblem({...pivot,rowKeys:['id']}),/row columns/);assert.match(modelingProblem({...pivot,measure:'region'}),/numeric measure/);assert.match(modelingProblem({...pivot,filters:[{column:'value',operator:'range',lower:'20',upper:'10'}]}),/numeric filter range/);assert.match(modelingProblem({...pivot,pivotValues:Array.from({length:51},(_,i)=>String(i)).join('\n')}),/50 pivot/);});
+
+test('numeric Join keys reject lossy family coercions while keeping exact widening',()=>{
+ const typed=(a,b)=>({...input,left:{...left,columns:[{name:'id',numeric:true,missing:0,dtype:a}]},right:{...left,id:'b',columns:[{name:'id',numeric:true,missing:0,dtype:b}]}});
+ for(const [a,b] of [['BIGINT','DOUBLE'],['DOUBLE','DECIMAL(38,20)'],['DECIMAL(10,2)','DECIMAL(12,4)']])assert.match(modelingProblem(typed(a,b)),/incompatible/);
+ for(const [a,b] of [['INTEGER','BIGINT'],['FLOAT','DOUBLE'],['DECIMAL(10,2)','DECIMAL(10,2)']])assert.equal(modelingProblem(typed(a,b)),'');
+ const nullable=typed('BIGINT','DOUBLE');nullable.left.columns[0].missing=nullable.left.rows;assert.equal(modelingProblem(nullable),'');
+});

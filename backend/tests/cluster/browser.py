@@ -36,6 +36,7 @@ with sync_playwright() as p:
         page.get_by_role('button',name='전체 초기화',exact=True).click()
         with page.expect_response(lambda r:'/api/dashboards/' in r.url and r.request.method=='PUT' and r.request.post_data_json.get('name')=='실제 클러스터 브라우저') as renamed:
             page.get_by_label('대시보드 이름',exact=True).fill('실제 클러스터 브라우저')
+            page.get_by_label('대시보드 이름',exact=True).press('Enter')
         assert renamed.value.status==200
         expect(page.locator('.private-label')).to_contain_text('서버 저장 완료')
         page.reload(wait_until='networkidle')

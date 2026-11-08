@@ -112,8 +112,8 @@ def probe(entry,timeout):
         root=Path(os.environ.get('PRISM_JDBC_DRIVER_DIR','/app/jdbc-drivers')).resolve();jar=(root/entry['jar']).resolve()
         if not jar.is_relative_to(root) or not jar.is_file() or jar.suffix.lower()!='.jar':raise ValueError('Driver not provisioned')
         if not re.fullmatch(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+',entry['driver_class']):raise ValueError('Driver class')
-        if not jpype.isJVMStarted():jpype.startJVM(classpath=[str(jar)],convertStrings=True)
-        else:jpype.addClassPath(str(jar))
+        from .jvm import ensure_jvm
+        ensure_jvm(jar)
         jpype.JClass(entry['driver_class']);manager=jpype.JClass('java.sql.DriverManager');manager.setLoginTimeout(timeout)
         connection=manager.getConnection(get('jdbc_url'),get('username'),get('password'))
         try:

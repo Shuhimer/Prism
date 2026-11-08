@@ -130,6 +130,10 @@ def run_browser(url, provider, output, rows):
         path = os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium')
         browser = pw.chromium.launch(**({'executable_path': path} if path else {}), args=['--no-sandbox'])
         context = browser.new_context(viewport={'width': 1440, 'height': 1000}, locale='ko-KR')
+        # Opt-in audit fixture: keep real notices alive while a wide report renders.
+        # This verifies layout, not the production six-second expiry.
+        if os.environ.get('PRISM_REVIEW_HOLD_NOTICES')=='1':
+            context.add_init_script("const prismTimeout=window.setTimeout.bind(window);window.setTimeout=(callback,delay,...args)=>prismTimeout(callback,delay===6000?60000:delay,...args);")
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
         page = context.new_page()
         errors = []
@@ -266,7 +270,8 @@ def main():
     if args.rows < 20:
         parser.error('--rows must be at least 20')
     args.output.mkdir(parents=True, exist_ok=True)
-    if not (ROOT / 'frontend/dist/index.html').exists():
+    static_dir=Path(os.environ.get('PRISM_REVIEW_STATIC_DIR',str(ROOT/'frontend/dist'))).resolve()
+    if not (static_dir/'index.html').exists():
         parser.error('Build the frontend first: npm run build --prefix frontend')
     with tempfile.TemporaryDirectory(prefix='prism-question-contract-') as directory:
         provider = ThreadingHTTPServer(('127.0.0.1', 0), Provider)
@@ -281,7 +286,7 @@ def main():
         listener.bind(('127.0.0.1', 0))
         listener.listen()
         url = f'http://127.0.0.1:{listener.getsockname()[1]}'
-        env = {**os.environ, 'DATA_VIZ_MODE': 'local', 'DATA_VIZ_DATA_DIR': directory, 'PRISM_STATIC_DIR': str(ROOT / 'frontend/dist'), 'PRISM_AI_ALLOWED_HOSTS': '127.0.0.1', 'PRISM_AI_ENCRYPTION_KEY': Fernet.generate_key().decode(), 'POLARS_MAX_THREADS': '2', 'OPENBLAS_NUM_THREADS': '1', 'NO_PROXY': '127.0.0.1,localhost', 'no_proxy': '127.0.0.1,localhost'}
+        env = {**os.environ, 'DATA_VIZ_MODE': 'local', 'DATA_VIZ_DATA_DIR': directory, 'PRISM_STATIC_DIR': str(static_dir), 'PRISM_AI_ALLOWED_HOSTS': '127.0.0.1', 'PRISM_AI_ENCRYPTION_KEY': Fernet.generate_key().decode(), 'POLARS_MAX_THREADS': '2', 'OPENBLAS_NUM_THREADS': '1', 'NO_PROXY': '127.0.0.1,localhost', 'no_proxy': '127.0.0.1,localhost'}
         for name in ('PRISM_AI_API_KEY', 'PRISM_AI_BASE_URL', 'PRISM_AI_MODEL'):
             env.pop(name, None)
         with (args.output / 'api.log').open('w') as log:

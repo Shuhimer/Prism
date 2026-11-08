@@ -1,0 +1,16 @@
+✔ sorts numeric values across the whole result, keeps null last and does not mutate results (3.492549ms)
+✔ multiple filters combine, literal characters stay literal, null differs from empty text (0.598233ms)
+✔ ISO time values sort chronologically and reset restores original order (0.538702ms)
+✔ five sort priorities preserve direction, allow edits at limit, and reject a sixth (0.691357ms)
+✔ text exclusion is literal and case insensitive; inclusive bounds work (0.32284ms)
+✔ schema types override sampled representation and expose only appropriate operators (1.034815ms)
+✔ summary selections replace only owned filters and preserve manual conditions and sorting (0.675527ms)
+✔ header range chips abbreviate numeric tails while preserving exact filter semantics (0.564831ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 725.595516

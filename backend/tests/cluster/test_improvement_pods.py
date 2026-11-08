@@ -1,19 +1,8 @@
 """New contracts use shared storage and current authorization across two API pods."""
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
-import time
+from ..support.cluster_jobs import wait
 from app.cluster import db
-
-
-def wait(client,job):
-    deadline=time.monotonic()+30
-    while time.monotonic()<deadline:
-        item=client.get('/api/jobs/'+job['id']).json()
-        if item['status'] in {'succeeded','failed','cancelled'}:
-            assert item['status']=='succeeded',item
-            return item
-        time.sleep(.1)
-    raise AssertionError('job timeout')
 
 
 def test_semantics_compare_and_job_context_across_pods(cluster):

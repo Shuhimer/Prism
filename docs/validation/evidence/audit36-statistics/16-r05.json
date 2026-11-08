@@ -1,0 +1,54 @@
+{
+  "domain": 16,
+  "round": 5,
+  "methods": {
+    "autoregression": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 280,
+      "per_column": 0
+    },
+    "cusum": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 280,
+      "per_column": 0
+    },
+    "pettitt": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 280,
+      "per_column": 0
+    },
+    "ruptures": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 280,
+      "per_column": 0
+    }
+  },
+  "fixture_seed": 736,
+  "new_findings": [],
+  "statistical_edge": {
+    "finding": null,
+    "validation_passed": true,
+    "http_status": 200
+  },
+  "ui_method": "autoregression",
+  "workspace_boundary": "404",
+  "transient_retry": true,
+  "duplicate_submissions": 1,
+  "page_errors": [],
+  "viewport": {
+    "width": 1600,
+    "height": 1100
+  }
+}

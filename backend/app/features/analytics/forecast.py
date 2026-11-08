@@ -21,7 +21,7 @@ def run(frame,request,features,result):
     if len(orders)>1:
         ticks=np.arange(len(data),dtype=float);temporal=False
         result['notes'].append('Composite order uses ascending lexicographic order and observation steps, not elapsed time. Do not mix independent series; filter or aggregate them first.')
-    elif pd.api.types.is_datetime64_any_dtype(order):ticks=order.astype('datetime64[ns]').astype('int64').to_numpy();temporal=True
+    elif pd.api.types.is_datetime64_any_dtype(order):ticks=pd.DatetimeIndex(order).as_unit('ns').asi8;temporal=True
     else:ticks=order.to_numpy(dtype=float);temporal=False
     y=data[features[0]].to_numpy(dtype=float);d=np.diff(ticks)
     if not np.isfinite(y).all() or not np.isfinite(ticks).all() or len(d)==0 or np.any(d<=0) or not np.allclose(d,d[0],rtol=1e-7,atol=1e-8):raise HTTPException(422,'Forecast requires finite, equally spaced observations; resample irregular data first.')
@@ -50,9 +50,9 @@ def run(frame,request,features,result):
         if not np.isfinite(value):raise HTTPException(422,'Unstable recursive forecast. Reduce horizon or adjust regularization.')
         history.append(value)
         tick=ticks[-1]+step*d[0]
-        forecast.append({'step':step,'order':str(pd.Timestamp(int(tick))) if temporal else float(tick),'prediction':value})
+        forecast.append({'step':step,'order':str(pd.Timestamp(int(tick),tz=order.dt.tz)) if temporal else float(tick),'prediction':value})
     result['tables'].append({'title':'Recursive forecast','columns':['step','order','prediction'],'rows':forecast})
-    result['plot']={'kind':'line','data':[{'label':str(r['order']),'value':r['prediction']} for r in forecast]}
+    result['plot']={'kind':'line','x_axis_type':'time' if temporal else 'value','x_axis_scale':True,'x_label':'Observation step' if len(orders)>1 else orders[0],'y_label':features[0],'data':[{'x':pd.Timestamp(r['order']).value/1e6 if temporal else r['order'],'label':str(r['order']),'value':r['prediction']} for r in forecast]}
     result['simulation']=encode(final,x,[f'lag_{i+1}' for i in range(lags)],features[0]) if lags<=30 else None
     result.update(used_rows=len(y),dropped_rows=0)
     result['notes'].append('Chronological holdout evaluates rolling one-step predictions with observed prior values; the displayed future forecast is recursive. Final predictor is refitted on all observed history after evaluation. No seasonality selection, prediction intervals or causal claims. Lag scenarios support up to 30 lags.')

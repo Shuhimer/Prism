@@ -1,0 +1,132 @@
+{
+  "baseline": "638db15 plus shared audit worktree",
+  "domains": {
+    "02": {
+      "rounds": 4,
+      "last_clean_rounds": [
+        2,
+        3,
+        4
+      ],
+      "server_contracts_per_round": 79
+    },
+    "03": {
+      "rounds": 4,
+      "last_clean_rounds": [
+        2,
+        3,
+        4
+      ],
+      "server_contracts_per_round": 53
+    },
+    "04": {
+      "rounds": 9,
+      "last_clean_rounds": [
+        7,
+        8,
+        9
+      ],
+      "server_contracts_per_round": 98,
+      "external_postgres_skipped_per_round": 1,
+      "frontend_contracts_final_rounds": 7,
+      "actual_jdbc": {
+        "7": {
+          "jdbc": "H2 2.3.232 actual file database",
+          "source_rows": 120,
+          "default_sql_refresh_seconds": 3600,
+          "explicit_manual_refresh": true,
+          "preview_rows": 100,
+          "allowed_tables": 13,
+          "table_search_and_insert": true,
+          "sql_and_parameter_retest": true,
+          "no_creation_before_confirmation": true,
+          "managed_and_snapshot": true,
+          "empty_preview_blocked": true,
+          "relative_recipe_and_date_binding": true,
+          "incremental_retention": {
+            "max_rows": 10,
+            "max_age_days": 7,
+            "cursor": 125,
+            "removed_rows": 5
+          },
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "mobile_width": 390,
+          "browser_errors": []
+        },
+        "8": {
+          "jdbc": "H2 2.3.232 actual file database",
+          "source_rows": 120,
+          "default_sql_refresh_seconds": 3600,
+          "explicit_manual_refresh": true,
+          "preview_rows": 100,
+          "allowed_tables": 13,
+          "table_search_and_insert": true,
+          "sql_and_parameter_retest": true,
+          "no_creation_before_confirmation": true,
+          "managed_and_snapshot": true,
+          "empty_preview_blocked": true,
+          "relative_recipe_and_date_binding": true,
+          "incremental_retention": {
+            "max_rows": 10,
+            "max_age_days": 7,
+            "cursor": 125,
+            "removed_rows": 5
+          },
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "mobile_width": 390,
+          "browser_errors": []
+        },
+        "9": {
+          "jdbc": "H2 2.3.232 actual file database",
+          "source_rows": 120,
+          "default_sql_refresh_seconds": 3600,
+          "explicit_manual_refresh": true,
+          "preview_rows": 100,
+          "allowed_tables": 13,
+          "table_search_and_insert": true,
+          "sql_and_parameter_retest": true,
+          "no_creation_before_confirmation": true,
+          "managed_and_snapshot": true,
+          "empty_preview_blocked": true,
+          "relative_recipe_and_date_binding": true,
+          "incremental_retention": {
+            "max_rows": 10,
+            "max_age_days": 7,
+            "cursor": 125,
+            "removed_rows": 5
+          },
+          "themes": [
+            "light",
+            "dark"
+          ],
+          "mobile_width": 390,
+          "browser_errors": []
+        }
+      }
+    }
+  },
+  "handoffs": {
+    "05": "audit36-exploration.md",
+    "06": "audit36-tables.md"
+  },
+  "captures": {
+    "02-r1-created-error-before.png": "6be96b9d70c89570b0f773ba42df3f73a019fa1f1ad394265e4f1d2459fbc5c3",
+    "02-r2-created-recovery.png": "fcdb805a34ca89d33e4039d935a195b3928ad1845f2a79af1be9843bf672fd8e",
+    "02-r3-read-recovery.png": "6592a51f2fb7d3d9cb81bfddce797d38f8a89e2a6eb14c80bd5a65a3ddb12190",
+    "02-r4-mobile.png": "22ccef2755ea36dc90e402744eb9f7d0910d6c48f6c75778f0e4805bc0413e7d",
+    "03-r1-catalog-error.png": "a793089e97f5596df83b752010b0e82a3d449a15096135ff2ea4869254588fec",
+    "03-r2-catalog-recovered.png": "13728a48cfbeb92329a996e6145ff9c767b854a9a7f45daa597c113da7bd9c41",
+    "03-r2-unsaved-close.png": "54c366fff4430f830a80bef0f50075e0eb15d609e479707edba6695d41efe74f",
+    "04-default-refresh-60min.png": "fbda4ab04649bfdf126c36fe045acb46178fa3a3e55f69f050269ec3574e5d1d",
+    "04-initial-build-retry.png": "ac2fb97bdf6ac9dab23c24c0c7ae42d4e671e5a5fb2d8067c7894db616bb7bdd",
+    "04-query-preview.png": "71b0774e401f8df71e89a94ba40f3db3b73839ac075240625222f4dc6ada0e30",
+    "04-registration-mobile.png": "6ad6bbe43b28e4e53789e6c2359603aaa4400cf453e07a7e0dd030a224f568bd",
+    "04-stale-connection-blocked.png": "9868203fe6bb188bcb43b2978ba8ec58304da622a77b08802fec4437f3ef4a3d"
+  }
+}

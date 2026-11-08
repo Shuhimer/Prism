@@ -17,3 +17,10 @@ test('nested dialogs retain scroll lock until last close and restore original in
   const next=context.exports.lockModalScroll();assert.equal(value,'hidden');next();assert.equal(value,original);
  }
 });
+
+test('locks in a second document do not release or alter the main document',()=>{
+ const make=()=>{let value='auto';return {documentElement:{style:{getPropertyValue:()=>value,getPropertyPriority:()=>'',setProperty:(_,v)=>{value=v;},removeProperty:()=>{value='';}}},value:()=>value};};
+ const main=make(),other=make(),context={exports:{},document:main};vm.runInNewContext(compiled,context);
+ const first=context.exports.lockModalScroll(),second=context.exports.lockModalScroll(other),nested=context.exports.lockModalScroll(other);
+ second();assert.equal(other.value(),'hidden');first();assert.equal(main.value(),'auto');assert.equal(other.value(),'hidden');nested();assert.equal(other.value(),'auto');
+});

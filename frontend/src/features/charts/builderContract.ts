@@ -47,6 +47,8 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  const grouped=['stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap','sankey'].includes(kind);
  const coordinateNames=columns.filter(column=>column.numeric||temporal(column.dtype)).map(column=>column.name);
  return {...config,kind,x,y,aggregation:!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
+  max_points:config.max_points!=null&&Number.isInteger(config.max_points)&&config.max_points>=1&&config.max_points<=1e9?config.max_points:undefined,
+  bandwidth:config.bandwidth!=null&&Number.isFinite(config.bandwidth)&&config.bandwidth>=0&&config.bandwidth<=1e12?config.bandwidth:0,
   point_mode:['scatter','bubble'].includes(kind)&&['scatter','bubble'].includes(config.kind)?config.point_mode||'sample':'sample',
   group:grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
   dimensions:kind==='sunburst'?categories.slice(0,2):kind==='heatmap'?numeric.slice(0,20):['parallel','scatter_matrix'].includes(kind)?coordinateNames.slice(0,3):[],
@@ -103,6 +105,7 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
 
 export function changeChartInput<K extends keyof ChartConfig>(config:ChartConfig,dataset:Dataset|null,key:K,value:ChartConfig[K]):ChartConfig {
  const next={...config,[key]:value};
+ if(key==='point_mode'&&value==='full'&&next.max_points!=null&&(!Number.isInteger(next.max_points)||next.max_points<1||next.max_points>1e9))delete next.max_points;
  if(key==='x'){next.x_type='auto';next.time_unit=config.kind==='calendar'?'day':'raw';if(config.kind==='sankey'&&next.group===value)next.group='';}
  if(key==='y')next.measures=(config.measures||[]).filter(name=>name!==value);
  if(key==='group'&&['line','area'].includes(config.kind)){next.series_mode=value?'group':'single';if(value)next.measures=[];}

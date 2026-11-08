@@ -1,0 +1,32 @@
+{
+  "rows": 2400,
+  "columns": 300,
+  "lazy_unique_columns": 15,
+  "source_order_keyboard": true,
+  "decimal_distribution": true,
+  "scope_validation": true,
+  "category_paging_search": true,
+  "popup_preserves_first_basis": true,
+  "explicit_retry": true,
+  "metadata_no_source_queries": true,
+  "typed_cell_filter": true,
+  "header_multi_sort": true,
+  "auto_type_preview": true,
+  "manual_type_roundtrip": true,
+  "source_unchanged": true,
+  "responsive_widths": [
+    1600,
+    780,
+    390
+  ],
+  "page_errors": [],
+  "domain": 5,
+  "round": 3,
+  "workspace_boundary": 404,
+  "nested_upload": 422,
+  "extra": {
+    "categorical_denominator": 5,
+    "first": 2,
+    "last": 2
+  }
+}

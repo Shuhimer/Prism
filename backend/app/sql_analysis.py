@@ -165,14 +165,20 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
             return clean(result)
         if request.method=='correlation' and request.correlation=='pearson':
             if len(features)<2: raise HTTPException(422,'수치형 열을 2개 이상 선택해 주세요.')
-            record=e.rows(connection,'SELECT '+','.join(f'CASE WHEN count(CASE WHEN {e.finite(a)} IS NOT NULL AND {e.finite(b)} IS NOT NULL THEN 1 END)>=3 THEN corr({e.finite(a)},{e.finite(b)}) END AS c{i}_{j}' for i,a in enumerate(features) for j,b in enumerate(features) if j>=i)+f' FROM ({source})')[0]
-            rows=[];plot=[]
+            terms=[]
+            for i,a in enumerate(features):
+                for j,b in enumerate(features[i:],i):
+                    count=f'count(CASE WHEN {e.finite(a)} IS NOT NULL AND {e.finite(b)} IS NOT NULL THEN 1 END)'
+                    terms.extend([f'CASE WHEN {count}>=3 THEN corr({e.finite(a)},{e.finite(b)}) END AS c{i}_{j}',f'{count} AS n{i}_{j}'])
+            record=e.rows(connection,'SELECT '+','.join(terms)+f' FROM ({source})')[0]
+            rows=[];counts=[];plot=[]
             for i,col in enumerate(features):
-                row={'column':col}
+                row={'column':col};pair_counts={'column':col}
                 for j,other in enumerate(features):
-                    value=record[f'c{min(i,j)}_{max(i,j)}'];row[other]=value;plot.append([j,i,value])
-                rows.append(row)
-            result['tables']=[table('상관계수',rows)]
+                    value=record[f'c{min(i,j)}_{max(i,j)}'];value=min(1.,max(-1.,value)) if value is not None and math.isfinite(value) else None
+                    row[other]=value;pair_counts[other]=record[f'n{min(i,j)}_{max(i,j)}'];plot.append([j,i,value])
+                rows.append(row);counts.append(pair_counts)
+            result['tables']=[table('상관계수',rows),table('Pairwise observation counts',counts)]
             result['plot']={'kind':'heatmap','labels':features,'data':plot}
             result['notes']=['전체 행의 열 쌍별 유효 관측값 · Pearson 상관계수 · 유효 쌍 3개 미만 또는 상수 변수는 null']
             return clean(result)

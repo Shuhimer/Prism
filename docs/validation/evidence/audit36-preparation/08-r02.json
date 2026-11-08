@@ -1,0 +1,38 @@
+{
+  "directory": "08-r02",
+  "ui": {
+    "round.json": {
+      "domain": "08",
+      "round": 2,
+      "private_dist": "/tmp/audit36-preparation-dist",
+      "real_loopback_api": true,
+      "full_acceptance": true,
+      "python_isolation": true
+    },
+    "result.json": {
+      "rows": 2400,
+      "datasets": 2,
+      "graph_nodes": 7,
+      "outputs": 6,
+      "python_docker": true,
+      "rollback_preserved_preview_and_outputs": true,
+      "selection_clears_stale_preview": true,
+      "join_pairs": true,
+      "concat_rows": 2940,
+      "source_lineage": true,
+      "retry_only_failed": true,
+      "restored_graph": true,
+      "delete_reconnects": true,
+      "source_context_synchronized": true,
+      "preview_separate_from_build_status": true,
+      "page_errors": []
+    }
+  },
+  "review": {
+    "domain": "08",
+    "round": 2,
+    "new_improvements": 0,
+    "clean_streak": 2,
+    "full_domain_review": true
+  }
+}

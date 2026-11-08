@@ -155,7 +155,7 @@ def profile_source(sql):
                 if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
         selected,limit,preview_meta=engine.preview_window(columns)
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
-        preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}')
+        preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}',exact_decimals=True)
     return {'rows':row_count,'columns':result_columns,'summary':summary,'preview':preview,**preview_meta,'engine':'duckdb','profile_cached':True,'statistics_version':1}
 
 
@@ -246,7 +246,9 @@ def get(identifier):
         from .cluster.repository import dataset_row
         row=dataset_row(identifier)
         if row['definition']['kind'] in {'join','pivot'} or row['definition'].get('preparation'): authorize_payload({'identifier':identifier})
-        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(row['profile'] or {}),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
+        from .features.tables.preview import ensure_decimal_preview
+        profile=ensure_decimal_preview(identifier,row['profile'] or {})
+        return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(profile),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
@@ -264,6 +266,8 @@ def get(identifier):
             else:
                 profile=execution.profile(identifier)
                 with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
+    from .features.tables.preview import ensure_decimal_preview
+    profile=ensure_decimal_preview(identifier,profile)
     return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**numeric_profile(profile),'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}
 
 

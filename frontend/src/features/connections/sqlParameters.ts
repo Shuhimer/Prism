@@ -34,7 +34,7 @@ export function sqlFormProblem(name:string,sql:string,parameters:Record<string,S
  if(Object.keys(parameters).length>64)return 'Use at most 64 SQL parameters.';
  if(!Number.isInteger(timeout)||timeout<1||timeout>3600)return 'Timeout must be between 1 and 3600 seconds.';
  try{new Intl.DateTimeFormat('en',{timeZone:zone});}catch{return 'Enter a valid time zone, such as Asia/Seoul.';}
- if(scheduled&&interval&&(!Number.isInteger(+interval)||+interval<60||+interval>2592000))return 'Refresh interval must be between 60 and 2592000 seconds.';
+ if(scheduled&&interval&&(!Number.isInteger(+interval)||+interval<1||+interval>43200))return 'Enter an integer refresh interval from 1 to 43,200 minutes, or leave it empty to disable scheduling.';
  for(const [name,parameter] of Object.entries(parameters)){const problem=parameterProblem(parameter);if(problem)return `:${name}: ${problem}`;}
  return '';
 }

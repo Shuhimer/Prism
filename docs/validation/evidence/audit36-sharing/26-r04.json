@@ -1,0 +1,16 @@
+{
+  "round": 4,
+  "real_cluster_acl": true,
+  "duplicate_requests": 1,
+  "stale_policy_blocked": true,
+  "late_read_checked": true,
+  "browser_errors": [],
+  "review": {
+    "domain": "26",
+    "round": 4,
+    "new_improvements": 1,
+    "clean_streak": 0,
+    "full_domain_review": true,
+    "visual_finding": "Mobile popover left edge outside viewport; counter reset despite automatic test success."
+  }
+}

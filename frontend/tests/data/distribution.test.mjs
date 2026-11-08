@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/datasets/distribution.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { distributionRows,defaultDistributionScope,distributionBasis,filterDistributionColumns,distributionMissingPercent } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { distributionColumnType,distributionRows,defaultDistributionScope,distributionBasis,filterDistributionColumns,distributionMissingPercent } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const base = { denominator: 10, missing_count: 2, invalid_count: 1, other_count: 0, bins: [], categories: [] };
 test('numeric table retains exact boundaries and accounts for missing and invalid outside bins', () => {
   const rows = distributionRows({ ...base, kind: 'numeric', bins: [{ lower: .00001, upper: .00002, count: 3, upper_inclusive: false }, { lower: .00002, upper: .00003, count: 4, upper_inclusive: true }] });
@@ -51,4 +51,18 @@ test('distribution missing rate uses the actual observation denominator and pres
   assert.equal(distributionMissingPercent({missing_count:25,denominator:100}),25);
   assert.equal(distributionMissingPercent({missing_count:0,denominator:50}),0);
   assert.equal(distributionMissingPercent({missing_count:0,denominator:0}),null);
+});
+
+
+test('nested legacy columns stay other even when cached numeric flags are stale',()=>{
+  for(const dtype of ['BIGINT[]','INT64[3]','DECIMAL(12,2)[]','TIMESTAMP[]','DATE[4]','LIST(INT64)','STRUCT(a INT)']){
+    assert.equal(distributionColumnType({dtype,numeric:true}),'other');
+  }
+});
+
+
+test('scalar enum category labels containing comparison or brackets are not nested types',()=>{
+  for(const dtype of ["ENUM('a < b', 'c')","ENUM('[other]', 'plain')"]){
+    assert.equal(distributionColumnType({dtype,numeric:false}),'categorical');
+  }
 });

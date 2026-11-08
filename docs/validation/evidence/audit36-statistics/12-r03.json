@@ -1,0 +1,50 @@
+{
+  "domain": 12,
+  "round": 3,
+  "methods": {
+    "descriptive": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 240,
+      "per_column": 0
+    },
+    "ecdf": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": null,
+      "per_column": 2
+    },
+    "qq": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": null,
+      "per_column": 2
+    },
+    "normality": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": null,
+      "per_column": 2
+    }
+  },
+  "fixture_seed": 734,
+  "new_findings": [],
+  "additional": "320 descriptive columns all returned",
+  "ui_method": "normality",
+  "workspace_boundary": "404",
+  "transient_retry": true,
+  "duplicate_submissions": 1,
+  "page_errors": [],
+  "viewport": {
+    "width": 390,
+    "height": 844
+  }
+}

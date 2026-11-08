@@ -79,7 +79,7 @@ def test_routing_and_vision(monkeypatch):
     assert ai.resolve_model(vision['id'])['id'] == vision['id']
     with pytest.raises(HTTPException):
         ai.resolve_model(text['id'], has_images=True)
-    ai.update_model(vision['id'], ai.ModelSettings(name='text mode', model='sample', base_url='https://models.example', text_only=True))
+    ai.update_model(vision['id'], ai.ModelSettings(name='text mode', model='sample', base_url='https://models.example/v1', text_only=True))
     with pytest.raises(HTTPException):
         ai.resolve_model(has_images=True)
 
@@ -382,3 +382,54 @@ def test_vision_probe_accepts_text_blocks_and_rejects_wrong_colors(monkeypatch):
     assert ai.probe({'model':'vision-test','timeout_seconds':60})['vision_status']=='unknown'
     monkeypatch.setattr(ai,'provider_post',lambda *a,**kw:{'choices':[{'finish_reason':'length','message':{'content':''}}]})
     assert 'output budget' in ai.probe({'model':'vision-test','timeout_seconds':60})['vision_evidence']
+
+
+def test_saved_discovery_credential_is_pinned_to_same_api_root(monkeypatch):
+    model=make();seen=[]
+    monkeypatch.setattr(ai,'provider_post',lambda config,*args,**kwargs:seen.append(config.copy()) or {'data':[{'id':'sample'}]})
+    assert ai.discover_models(ai.DiscoverModels(base_url='https://models.example/v1/',model_id=model['id']))['models']==['sample']
+    assert seen[-1]['api_key']=='super-secret-provider-key'
+    ai.discover_models(ai.DiscoverModels(base_url='https://different.example/v1',model_id=model['id']))
+    assert seen[-1]['api_key'] is None
+    ai.discover_models(ai.DiscoverModels(base_url='https://models.example/different-path',model_id=model['id']))
+    assert seen[-1]['api_key'] is None
+    ai.discover_models(ai.DiscoverModels(base_url='https://models.example/v1',model_id=model['id'],api_key='new-user-token'))
+    assert seen[-1]['api_key']=='new-user-token'
+    assert all('model_id' not in value for value in seen)
+
+
+def test_saved_discovery_credential_obeys_subject_and_workspace_boundaries(monkeypatch):
+    with scope('alice','one'):model=make()
+    monkeypatch.setattr(ai,'provider_post',lambda *_args,**_kwargs:pytest.fail('unauthorized discovery must not contact a provider'))
+    for subject,workspace in [('bob','one'),('alice','two')]:
+        with scope(subject,workspace),pytest.raises(HTTPException) as denied:
+            ai.discover_models(ai.DiscoverModels(base_url='https://models.example/v1',model_id=model['id']))
+        assert denied.value.status_code==404
+
+
+def test_saved_workspace_model_discovery_requires_management_permission(monkeypatch):
+    model=make(scope='workspace');monkeypatch.setattr(ai,'is_admin',lambda:False)
+    monkeypatch.setattr(ai,'provider_post',lambda *_args,**_kwargs:pytest.fail('member must not discover through a workspace credential'))
+    with pytest.raises(HTTPException) as denied:
+        ai.discover_models(ai.DiscoverModels(base_url='https://models.example/v1',model_id=model['id']))
+    assert denied.value.status_code==403
+
+
+def test_endpoint_change_cannot_forward_a_retained_secret(monkeypatch):
+    model=make();seen=[]
+    monkeypatch.setattr(ai,'probe',lambda config:seen.append(config.copy()) or {'vision_status':'unknown','vision_evidence':'fixture','vision_checked_at':'now'})
+    with pytest.raises(HTTPException) as blocked:
+        ai.update_model(model['id'],ai.ModelSettings(name='Changed',model='sample',base_url='https://different.example/v1'))
+    assert blocked.value.headers['X-Prism-Error-Code']=='ai_token_reentry_required' and not seen
+    assert ai.resolve_model(model['id'])['base_url']=='https://models.example/v1'
+    changed=ai.update_model(model['id'],ai.ModelSettings(name='Changed',model='sample',base_url='https://different.example/v1',api_key='new-endpoint-token'))
+    assert changed['has_api_key'] and seen[-1]['api_key']=='new-endpoint-token'
+    anonymous=ai.update_model(model['id'],ai.ModelSettings(name='Anonymous',model='sample',base_url='https://anonymous.example/v1',api_key=''))
+    assert not anonymous['has_api_key'] and seen[-1]['api_key']==''
+
+
+def test_same_api_root_trailing_slash_retains_token(monkeypatch):
+    model=make();seen=[]
+    monkeypatch.setattr(ai,'probe',lambda config:seen.append(config.copy()) or {'vision_status':'unknown','vision_evidence':'fixture','vision_checked_at':'now'})
+    changed=ai.update_model(model['id'],ai.ModelSettings(name='Slash',model='sample',base_url='https://models.example/v1/'))
+    assert changed['has_api_key'] and seen[-1]['api_key']=='super-secret-provider-key'

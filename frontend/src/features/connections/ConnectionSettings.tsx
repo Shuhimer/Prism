@@ -1,3 +1,4 @@
+import {useSettingsDraft} from '../settings/SettingsDraftContext';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plug, Plus, FlaskConical } from 'lucide-react';
 import { api, post } from '../../api';
@@ -8,18 +9,19 @@ import { connectionPayload, draftFor, type Connection, type ConnectionType, type
 import './connections.css';
 type Catalog = { connections: Connection[]; types: ConnectionType[]; encryption_ready: boolean };
 export function ConnectionSettings() {
-  const [catalog, setCatalog] = useState<Catalog | null>(null), [query, setQuery] = useState('');
+  const [catalog, setCatalog] = useState<Catalog | null>(null), [query, setQuery] = useState(''),[loading,setLoading]=useState(false);
   const [draft, setDraft] = useState<Draft | null>(null), [baseline, setBaseline] = useState('');
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const fileInput=useRef<HTMLInputElement|null>(null);
   const [databaseFile,setDatabaseFile]=useState<File|null>(null);
   const [remove, setRemove] = useState(false), [next, setNext] = useState<{row?: Connection} | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const controller = useRef<AbortController | null>(null),loadRevision=useRef(0);
   useEffect(() => { const abort = new AbortController(); controller.current = abort; void load(abort.signal); return () => abort.abort(); }, []);
-  async function load(signal = controller.current?.signal) { try { setCatalog(await api<Catalog>('/admin/connections', { signal })); } catch (e) { if (!signal?.aborted) setError((e as Error).message); } }
+  async function load(signal = controller.current?.signal) {const ticket=++loadRevision.current;setError('');setLoading(true); try { const value=await api<Catalog>('/admin/connections', { signal });if(ticket===loadRevision.current&&!signal?.aborted)setCatalog(value); } catch (e) { if (!signal?.aborted&&ticket===loadRevision.current) setError((e as Error).message); } finally{if(!signal?.aborted&&ticket===loadRevision.current)setLoading(false);} }
   const current = catalog?.connections.find(row => row.alias === draft?.alias && row.revision === draft?.revision);
   const type = catalog?.types.find(item => item.kind === draft?.kind);
   const dirty = !!draft && (!!databaseFile || JSON.stringify(draft) !== baseline);
+  useSettingsDraft({dirty,busy,discard:()=>select(catalog?.connections.find(row=>row.alias===draft?.alias))});
   let validation = ''; if (draft) try { connectionPayload(draft, type); } catch (e) { validation = (e as Error).message; }
   function select(row?: Connection) { if(fileInput.current)fileInput.current.value='';setDatabaseFile(null); const value = draftFor(row); setDraft(value); setBaseline(JSON.stringify(value)); setError(''); setMessage(''); setRemove(false); setNext(null); }
   function choose(row?: Connection) { if (dirty) setNext({ row }); else select(row); }
@@ -38,10 +40,10 @@ export function ConnectionSettings() {
     });
   }
   return <section className="connection-settings" aria-label={t('Data connections')}>
-    <div className="section-heading"><h3><Plug size={20} /> {t('Data connections')}</h3><div className="button-row"><IconAction icon="refresh" label={t('새로고침')} disabled={busy} onClick={() => void load()} /><button className="button primary" disabled={busy || !catalog} onClick={() => choose()}><Plus size={16} />{t('Add connection')}</button></div></div>
+    <div className="section-heading"><h3><Plug size={20} /> {t('Data connections')}</h3><div className="button-row"><IconAction icon="refresh" label={t('새로고침')} disabled={busy||loading} onClick={() => void load()} /><button className="button primary" disabled={busy || loading || !catalog} onClick={() => choose()}><Plus size={16} />{t('Add connection')}</button></div></div>
     <p className="small-note">{t('Register a connection, test access, then import data from Data management.')}</p>
     {error && <p role="alert" className="error-banner">{t(error)}</p>}{message && <p role="status" className="settings-success">{message}</p>}
-    {!catalog ? <p role="status">{t('Loading registered connections…')}</p> : <>
+    {!catalog ? loading&&<p role="status">{t('Loading registered connections…')}</p> : <>
       {!catalog.encryption_ready && <p className="settings-note">{t('Set PRISM_CONNECTOR_ENCRYPTION_KEY on the API and all workers to save credentials.')}</p>}
       <label className="field"><span>{t('Search connections')}</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className="connection-list" role="list" aria-label={t('Registered connections')}>

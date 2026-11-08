@@ -31,19 +31,9 @@ def write(identifier,path,format,profile):
                         output.write(content);first=False
                 output.write(']')
             return
-        import openpyxl
-        workbook=openpyxl.Workbook(write_only=True);sheet=workbook.create_sheet('Data')
-        def cells(values):
-            result=[]
-            for value in values:
-                cell=openpyxl.cell.WriteOnlyCell(sheet,value=value)
-                if isinstance(value,str): cell.data_type='s'
-                result.append(cell)
-            return result
-        sheet.append(cells(list(schema)))
-        for batch in frame.collect_batches(chunk_size=10000,engine='streaming'):
-            for row in batch.iter_rows(): sheet.append(cells(row))
-        workbook.save(path)
+        from .features.exports.xlsx import write as write_xlsx
+        records=(row for batch in frame.collect_batches(chunk_size=10000,engine='streaming') for row in batch.iter_rows())
+        write_xlsx(path,list(schema),records)
     except pl.exceptions.PolarsError as exc:
         from fastapi import HTTPException
         raise HTTPException(422,'스트리밍 내보내기에 실패했습니다. 서버 디스크와 스키마를 확인해 주세요.') from exc

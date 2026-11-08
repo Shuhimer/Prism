@@ -87,6 +87,12 @@ def put_smtp(spec:SMTPSettings):
         accounts.require_admin_in(conn)
         old=execute(conn,'SELECT * FROM prism_smtp WHERE workspace=?',(identity().workspace,)).fetchone()
         if spec.revision!=(old['revision'] if old else 0):raise HTTPException(409,'SMTP 설정이 변경되었습니다. 새로고침하세요.')
+        if old and old['credential'] and spec.password is None:
+            previous=json.loads(old['settings'])
+            old_identity=(previous['host'].lower(),previous['port'],previous['security'],previous.get('username',''))
+            new_identity=(spec.host.lower(),spec.port,spec.security,spec.username)
+            if old_identity!=new_identity:
+                raise HTTPException(422,'Changing the SMTP server or account requires entering the password again.')
         credential=(old['credential'] if old else '') if spec.password is None else cipher().encrypt(spec.password.encode()).decode() if spec.password else ''
         settings=spec.model_dump(exclude={'password','revision'})
         execute(conn,'INSERT INTO prism_smtp VALUES (?,?,?,?) ON CONFLICT(workspace) DO UPDATE SET settings=excluded.settings,credential=excluded.credential,revision=excluded.revision',(identity().workspace,json.dumps(settings),credential,spec.revision+1))

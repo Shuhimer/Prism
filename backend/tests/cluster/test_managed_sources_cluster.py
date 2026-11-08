@@ -101,3 +101,23 @@ def test_real_concurrent_submit_and_schedule_finish_preserve_state(managed_datab
         assert final['status']=='succeeded' and final['refresh_interval_seconds']==300
         assert final['current_version_id']==result['version_id'] and final['next_due_at']>m.now()
         assert m.submit_refresh(identifier,due_only=True) is None
+
+
+def test_scheduler_owner_can_follow_first_due_job(managed_database,tmp_path):
+    """New 60-minute registration may be claimed before its creator submits refresh."""
+    with storage.use_catalog(tmp_path/'scheduler.sqlite'),scope('owner','team'):
+        source=m.create(m.Create(connection='source',table='main.facts',name='First due',refresh_interval_seconds=3600))
+    with scope('dispatcher','system'):
+        m.schedule_candidate({'workspace':'team','state':source})
+    with storage.use_catalog(tmp_path/'scheduler.sqlite'),scope('owner','team'):
+        active=m.detail(source['id'])['active_job'];assert active
+        visible=repository.get(active);assert visible['id']==active
+        row=repository.claim(active);assert row['actor']=='owner' and row['workspace']=='team'
+        with scope('owner','team',Attempt(active,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+active).hex)):
+            result=operations.execute(row['kind'],row['payload']);repository.finish(active,row['attempt'],result=result)
+        assert repository.get(active)['status']=='succeeded'
+        assert m.detail(source['id'])['current_version_id']==result['version_id']
+        assert m.detail(source['id'])['refresh_interval_seconds']==3600
+    with scope('owner','other'):
+        with pytest.raises(HTTPException):repository.get(active)
+        with pytest.raises(HTTPException):m.detail(source['id'])

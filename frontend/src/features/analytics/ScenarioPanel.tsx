@@ -1,3 +1,6 @@
+import {NumericParameter} from './NumericParameter';
+import {validSurfaceBounds} from './surfaceValidity';
+import {HelpTip} from '../inputs/HelpTip';
 import './scenario.css';
 import { JointSupportDetails } from './JointSupportDetails';
 import { supportFields, supportTable, type JointSupport } from './inputSupport';
@@ -31,6 +34,8 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const [outcomeValues,setOutcomeValues]=useState(values);
   const [two,setTwo]=useState(false);
   const [grid,setGrid]=useState(()=>({x:model.features[0],y:model.features[1]||'',x_lower:model.minimum[0],x_upper:model.maximum[0],y_lower:model.minimum[1]??0,y_upper:model.maximum[1]??1,points:11,rotation:35,elevation:35,class_label:model.classes?.[0]??null,display:'heatmap' as SurfaceData['display']}));
+  const gridInvalid=two&&!validSurfaceBounds(grid);
+  const incomplete=invalid.length>0||gridInvalid;
   const changeGrid=(patch:Partial<typeof grid>)=>{setGrid({...grid,...patch});setDirty(true);};
   const selectAxis=(axis:'x'|'y',feature:string)=>{const i=model.features.indexOf(feature),other=axis==='x'?'y':'x',previous=model.features.indexOf(grid[axis]);changeGrid({...(feature===grid[other]?{[other]:grid[axis],[other+'_lower']:model.minimum[previous],[other+'_upper']:model.maximum[previous]}:{}),[axis]:feature,[axis+'_lower']:model.minimum[i],[axis+'_upper']:model.maximum[i]});};
   const [outcome,setOutcome]=useState<Outcome|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -44,10 +49,10 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   }
   const index=model.features.indexOf(vary);
   const body=()=>({values,...(two?{surface:grid}:model.minimum[index]<model.maximum[index]?{vary,lower:model.minimum[index],upper:model.maximum[index],points:21}:{})});
-  const payloadKey=JSON.stringify({request:body(),invalid:invalidKey},(key,value)=>['rotation','elevation','display'].includes(key)?undefined:value);
+  const payloadKey=JSON.stringify({request:body(),invalid:invalidKey,gridInvalid},(key,value)=>['rotation','elevation','display'].includes(key)?undefined:value);
   const inputKeyRef=useRef(payloadKey);inputKeyRef.current=payloadKey;
   async function calculate(){
-    if(invalid.length)return;
+    if(incomplete)return;
     if(previewTimer.current)clearTimeout(previewTimer.current);
     const requestKey=payloadKey;
     requestRef.current?.abort();
@@ -61,13 +66,13 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   }
   useEffect(()=>{
     requestRef.current?.abort();setPreviewBusy(false);
-    if(!auto||invalid.length)return;
+    if(!auto||incomplete)return;
     const timer=setTimeout(()=>void calculate(),400);previewTimer.current=timer;
     return()=>{clearTimeout(timer);requestRef.current?.abort();};
   },[payloadKey,auto,runId]);
   async function execute(save=false){
     if(!save){await calculate();return;}
-    if(saveRequest.current||busy||!canSave||invalid.length||dirty||previewBusy||!outcome)return;
+    if(saveRequest.current||busy||!canSave||incomplete||dirty||previewBusy||!outcome)return;
     const controller=new AbortController();saveRequest.current=controller;
     setBusy(true);setError('');
     try {
@@ -86,10 +91,11 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
     {model.features.length>=2&&<label className="field"><span><input type="checkbox" checked={two} onChange={e=>{setTwo(e.target.checked);if(e.target.checked)setActive(previous=>[...new Set([...previous,grid.x,grid.y])]);setDirty(true);}}/>{t('Vary two predictors together')}</span></label>}
     {two&&<div className="prepare-fields">
       {(['x','y'] as const).map(axis=><div key={axis}><SelectField label={axis==='x'?t('Surface X predictor'):t('Surface Y predictor')} value={grid[axis]} options={model.features.map(value=>({value,label:value}))} onChange={feature=>selectAxis(axis,feature)}/>
-        {(['lower','upper'] as const).map(bound=>{const key=`${axis}_${bound}` as 'x_lower'|'x_upper'|'y_lower'|'y_upper';return <label className="field" key={key}><span>{axis.toUpperCase()} · {bound==='lower'?t('Lower bound'):t('Upper bound')}</span><input aria-label={`${axis.toUpperCase()} ${bound}`} type="number" step="any" value={grid[key]} onChange={e=>{if(e.target.value!==''&&Number.isFinite(+e.target.value))changeGrid({[key]:+e.target.value});}}/></label>;})}</div>)}
-      <label className="field"><span>{t('Grid points per axis (2–21)')}</span><input type="number" min="2" max="21" value={grid.points} onChange={e=>{if(e.currentTarget.checkValidity()&&e.target.value!=='')changeGrid({points:+e.target.value});}}/></label>
+        {(['lower','upper'] as const).map(bound=>{const key=`${axis}_${bound}` as 'x_lower'|'x_upper'|'y_lower'|'y_upper';return <NumericParameter key={key} label={`${axis.toUpperCase()} · ${bound==='lower'?t('Lower bound'):t('Upper bound')}`} value={grid[key]} min={-Number.MAX_VALUE} max={Number.MAX_VALUE} step="any" onChange={value=>changeGrid({[key]:value})}/>;})}</div>)}
+      <NumericParameter label="Grid points per axis (2–21)" value={grid.points} min={2} max={21} onChange={points=>changeGrid({points})}/>
+      <div className="context-help"><HelpTip label={t('Grid points per axis (2–21)')}>{t('At most 441 predictions. Other predictors use the values entered above.')}</HelpTip></div>
       {!!model.classes?.length&&<SelectField label={t('Probability class')} value={grid.class_label||''} options={model.classes.map(value=>({value,label:value}))} onChange={class_label=>changeGrid({class_label})}/>}
-      <p>{t('At most 441 predictions. Other predictors use the values entered above.')}</p>
+      {gridInvalid&&<p className="small-note" role="status" style={{gridColumn:'1 / -1'}}>{t('Enter finite increasing axis bounds and an integer grid size from 2 to 21.')}</p>}
     </div>}
     <div className="scenario-search"><SelectField key={active.join('\0')} searchable label={t('Add simulation variable')} value="" empty={t('Choose a predictor')} options={model.features.filter(name=>!active.includes(name)).map(name=>({value:name,label:name}))} disabled={active.length===model.features.length} onChange={name=>{if(model.features.includes(name)&&!active.includes(name)){setActive([...active,name]);if(!vary)setVary(name);}}}/><p className="small-note">{t('Variables not added stay at baseline. Removing a variable resets its value.')}</p></div>
     <div className="scenario-predictors">{model.features.map((name,i)=>({name,i})).filter(({name})=>active.includes(name)).map(({name,i})=><div className="scenario-predictor" key={name}>
@@ -102,9 +108,9 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
     </div>)}</div>
     {!active.length&&<p role="status">{t('Add a predictor to explore a scenario.')}</p>}
     </fieldset>
-    <div className="button-row"><button className="button primary" disabled={busy||previewBusy||invalid.length>0} onClick={()=>execute()}>{t('Compare predictions')}</button><button className="button" disabled={busy||previewBusy||invalid.length>0||!canSave||!outcome||dirty} onClick={()=>execute(true)}>{t('Save scenario to dashboard')}</button><button className="button" disabled={busy} onClick={()=>{setValues(Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));setDrafts({});setDirty(true);}}>{t('Reset to baseline')}</button></div>
+    <div className="button-row"><button className="button primary" disabled={busy||previewBusy||incomplete} onClick={()=>execute()}>{t('Compare predictions')}</button><button className="button" disabled={busy||previewBusy||incomplete||!canSave||!outcome||dirty} onClick={()=>execute(true)}>{t('Save scenario to dashboard')}</button><button className="button" disabled={busy} onClick={()=>{setValues(Object.fromEntries(model.features.map((f,i)=>[f,model.baseline[i]])));setDrafts({});setDirty(true);}}>{t('Reset to baseline')}</button></div>
     {error&&<p role="alert">{error}</p>}</div><div className="scenario-preview" aria-busy={previewBusy}>
-    <p role="status" className="scenario-status">{invalid.length?t('Enter a valid number for each predictor.'):error?t('Prediction update failed. Retry comparison.'):previewBusy?t('Updating prediction…'):dirty?(auto?t('Waiting to update…'):t('Inputs changed. Compare predictions to update the chart.')):outcome?t('Prediction is up to date.'):t('Adjust predictors to explore the result.')}</p>
+    <p role="status" className="scenario-status">{gridInvalid?t('Enter finite increasing axis bounds and an integer grid size from 2 to 21.'):invalid.length?t('Enter a valid number for each predictor.'):error?t('Prediction update failed. Retry comparison.'):previewBusy?t('Updating prediction…'):dirty?(auto?t('Waiting to update…'):t('Inputs changed. Compare predictions to update the chart.')):outcome?t('Prediction is up to date.'):t('Adjust predictors to explore the result.')}</p>
     {!outcome&&<p className="small-note">{t('Adjust predictors and compare predictions to see the result here.')}</p>}
     {outcome&&<><div className="scenario-metrics"><div><span>{t('Baseline')}</span><strong>{typeof outcome.baseline.prediction==='number'?number(outcome.baseline.prediction):outcome.baseline.prediction}</strong></div><div><span>{t('Scenario')}</span><strong>{typeof outcome.scenario.prediction==='number'?number(outcome.scenario.prediction):outcome.scenario.prediction}</strong></div>{typeof outcome.baseline.prediction==='number'&&typeof outcome.scenario.prediction==='number'&&<div><span>{t('Change from baseline')}</span><strong>{number(outcome.scenario.prediction-outcome.baseline.prediction)}</strong></div>}</div>{outcome.outside_training_range.length>0&&<p role="status">{t('Outside training range')}: {outcome.outside_training_range.join(', ')}</p>}
     {outcome.scenario.probabilities&&<details><summary>{t('Class probabilities')}</summary><Table columns={['Class','Baseline probability','Scenario probability']} rows={Object.entries(outcome.scenario.probabilities).map(([label,p])=>({'Class':label,'Baseline probability':outcome.baseline.probabilities?.[label]??null,'Scenario probability':p}))}/></details>}

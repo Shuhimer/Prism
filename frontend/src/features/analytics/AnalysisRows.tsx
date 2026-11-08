@@ -1,3 +1,4 @@
+import {HelpTip} from '../inputs/HelpTip';
 import {ScopeReceipt} from './ScopeReceipt';
 import {number} from '../../api';
 import {t} from '../../i18n';
@@ -9,6 +10,7 @@ export function AnalysisRows({result}:{result:AnalysisResult}){
   <span><b>{number(result.source_rows)}</b> {t('전체 행')}</span>
   <span><b>{counts.used}</b> {t(counts.perColumn?'Rows used per successful column':'사용 행')}</span>
   <span><b>{counts.excluded}</b> {t(counts.perColumn?'Rows excluded per successful column':'제외 행')}</span>
+  {result.method==='correlation'&&<HelpTip label={t('Pairwise observation counts')}>{t('Overall rows describe the analysis scope. Check the pairwise observation counts table for each coefficient.')}</HelpTip>}
   <ScopeReceipt compact value={result.automatic_selection}/>
   {result.analysis_window&&<span>{t('Analyzed order range')}: <b>{result.analysis_window.first_order_key}</b> → <b>{result.analysis_window.last_order_key}</b></span>}
  </div>;

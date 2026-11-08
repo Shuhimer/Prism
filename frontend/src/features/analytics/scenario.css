@@ -15,7 +15,7 @@
 .scenario-preview .chart-canvas{height:300px!important}
 @container(max-width:650px){.scenario-workspace{grid-template-columns:1fr}.scenario-controls{max-height:300px}.scenario-preview{position:static}}
 
-.scenario-controls .field>span:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}.scenario-controls input[type=checkbox]{width:auto;flex:none}
+.scenario-controls .field>span:has(input[type=checkbox]){display:flex;align-items:center;justify-content:flex-start;gap:8px}.scenario-controls input[type=checkbox]{width:auto;flex:none}
 
 .scenario-heading{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px}.scenario-heading h2{margin:0}.scenario-heading p{margin:4px 0 0}
 .scenario-auto{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}.scenario-auto input{width:auto}

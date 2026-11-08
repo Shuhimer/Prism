@@ -1,0 +1,294 @@
+{
+  "protocol": "Max 50 whole-domain rounds; stop only after 3 consecutive whole-domain rounds without a new improvement; fixes reset the counter.",
+  "domains": {
+    "17": {
+      "rounds": 9,
+      "final_clean_rounds": [
+        7,
+        8,
+        9
+      ],
+      "stopped_early": true,
+      "final_receipts": [
+        {
+          "round": 7,
+          "ui": {
+            "domain": 17,
+            "case": 7,
+            "rows": 169,
+            "methods": [
+              "kmeans",
+              "dbscan",
+              "pca"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "19 passed, 31 deselected, 18 warnings in 21.98s"
+        },
+        {
+          "round": 8,
+          "ui": {
+            "domain": 17,
+            "case": 8,
+            "rows": 176,
+            "methods": [
+              "kmeans",
+              "dbscan",
+              "pca"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "19 passed, 31 deselected, 18 warnings in 24.49s"
+        },
+        {
+          "round": 9,
+          "ui": {
+            "domain": 17,
+            "case": 9,
+            "rows": 183,
+            "methods": [
+              "kmeans",
+              "dbscan",
+              "pca"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "19 passed, 31 deselected, 18 warnings in 23.69s"
+        }
+      ]
+    },
+    "18": {
+      "rounds": 3,
+      "final_clean_rounds": [
+        1,
+        2,
+        3
+      ],
+      "stopped_early": true,
+      "final_receipts": [
+        {
+          "round": 1,
+          "ui": {
+            "domain": 18,
+            "case": 1,
+            "rows": 127,
+            "methods": [
+              "isolation_forest",
+              "lof"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "26 passed, 441 deselected, 5 warnings in 16.20s"
+        },
+        {
+          "round": 2,
+          "ui": {
+            "domain": 18,
+            "case": 2,
+            "rows": 134,
+            "methods": [
+              "isolation_forest",
+              "lof"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "26 passed, 441 deselected, 5 warnings in 38.41s"
+        },
+        {
+          "round": 3,
+          "ui": {
+            "domain": 18,
+            "case": 3,
+            "rows": 141,
+            "methods": [
+              "isolation_forest",
+              "lof"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "26 passed, 441 deselected, 5 warnings in 19.68s"
+        }
+      ]
+    },
+    "19": {
+      "rounds": 3,
+      "final_clean_rounds": [
+        1,
+        2,
+        3
+      ],
+      "stopped_early": true,
+      "final_receipts": [
+        {
+          "round": 1,
+          "ui": {
+            "domain": 19,
+            "case": 1,
+            "rows": 127,
+            "methods": [
+              "kaplan_meier",
+              "cox_ph"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "30 passed, 460 deselected, 1 warning in 25.05s"
+        },
+        {
+          "round": 2,
+          "ui": {
+            "domain": 19,
+            "case": 2,
+            "rows": 134,
+            "methods": [
+              "kaplan_meier",
+              "cox_ph"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "30 passed, 460 deselected, 1 warning in 23.93s"
+        },
+        {
+          "round": 3,
+          "ui": {
+            "domain": 19,
+            "case": 3,
+            "rows": 141,
+            "methods": [
+              "kaplan_meier",
+              "cox_ph"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "30 passed, 460 deselected, 1 warning in 20.02s"
+        }
+      ]
+    },
+    "20": {
+      "rounds": 5,
+      "final_clean_rounds": [
+        3,
+        4,
+        5
+      ],
+      "stopped_early": true,
+      "final_receipts": [
+        {
+          "round": 3,
+          "ui": {
+            "domain": 20,
+            "case": 3,
+            "rows": 141,
+            "methods": [
+              "regression"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "38 passed, 63 deselected in 6.28s"
+        },
+        {
+          "round": 4,
+          "ui": {
+            "domain": 20,
+            "case": 4,
+            "rows": 148,
+            "methods": [
+              "regression"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "38 passed, 63 deselected in 6.52s"
+        },
+        {
+          "round": 5,
+          "ui": {
+            "domain": 20,
+            "case": 5,
+            "rows": 155,
+            "methods": [
+              "regression"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "38 passed, 63 deselected in 6.19s"
+        }
+      ]
+    },
+    "21": {
+      "rounds": 7,
+      "final_clean_rounds": [
+        5,
+        6,
+        7
+      ],
+      "stopped_early": true,
+      "final_receipts": [
+        {
+          "round": 5,
+          "ui": {
+            "domain": 21,
+            "case": 5,
+            "rows": 155,
+            "methods": [
+              "kmeans"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "62 passed, 24 warnings in 23.92s"
+        },
+        {
+          "round": 6,
+          "ui": {
+            "domain": 21,
+            "case": 6,
+            "rows": 162,
+            "methods": [
+              "pca"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "62 passed, 24 warnings in 21.30s"
+        },
+        {
+          "round": 7,
+          "ui": {
+            "domain": 21,
+            "case": 7,
+            "rows": 169,
+            "methods": [
+              "regression"
+            ],
+            "preflight_invalid_categorical": true,
+            "page_errors": []
+          },
+          "contract_summary": "62 passed, 24 warnings in 28.80s"
+        }
+      ]
+    }
+  },
+  "integration": {
+    "backend_scoped_contracts": 187,
+    "empty_model_cleanup": 1,
+    "frontend_helpers": 6,
+    "typescript": "passed",
+    "private_build": "/tmp/audit36-mining-dist"
+  },
+  "limitations": [
+    "Browser evidence uses isolated local catalogs, not authenticated multi-pod role/failover testing.",
+    "No 100M-row production load claim.",
+    "Domain 21 zero-row UI uses an explicit schema response fixture; a separate actual empty managed result verifies backend 422 and cleanup."
+  ]
+}

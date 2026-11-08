@@ -1,0 +1,12 @@
+.sharing-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.sharing-heading h3 {margin:0;}
+/* A toolbar anchor near the left edge cannot fit a desktop-width popover. */
+@media (max-width: 640px) {
+  .sharing-panel {
+    position: fixed !important;
+    inset: 100px 12px auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 116px) !important;
+  }
+}

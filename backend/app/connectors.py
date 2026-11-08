@@ -416,8 +416,8 @@ def import_jdbc(spec:dict):
     driver=entry.get('driver_class','')
     if not isinstance(driver,str) or not re.fullmatch(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+',driver): raise HTTPException(503,'JDBC 드라이버 클래스를 확인해 주세요.')
     jdbc_url=credential(entry,'jdbc_url');username=credential(entry,'username');password=credential(entry,'password')
-    if not jpype.isJVMStarted(): jpype.startJVM(classpath=[str(jar)],convertStrings=True)
-    else: jpype.addClassPath(str(jar))
+    from .features.connections.jvm import ensure_jvm
+    ensure_jvm(jar)
     path=temporary('.parquet');connection=None;statement=None;result=None;writer=None
     try:
         jpype.JClass(driver)

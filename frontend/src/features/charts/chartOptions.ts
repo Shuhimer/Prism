@@ -25,7 +25,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eff0f6', type: 'dashed' } }, axisLabel: { formatter: (value: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(value) } },
     aria: { enabled: true },
   };
-  if (continuous) option.xAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : config.x, nameLocation: 'middle', nameGap: 30, axisLabel: { hideOverlap: true } };
+  if (continuous) option.xAxis = { type: axisType, scale: payload.x_axis_scale === true, name: axisType === 'time' ? `${config.x} (UTC)` : config.x, nameLocation: 'middle', nameGap: 30, axisLabel: { hideOverlap: true } };
   if (['bar', 'line', 'area', 'horizontal', 'histogram'].includes(config.kind)) {
     const horizontal = config.kind === 'horizontal';
     if (horizontal) { option.yAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : undefined, ...(continuous ? {} : { data: data.map(row => row.label) }), axisTick: { show: false }, axisLine: { lineStyle: { color: '#e7eaf1' } }, axisLabel: { width: 100, overflow: 'truncate' } }; option.xAxis = { type: 'value', splitLine: { lineStyle: { color: '#eff0f6' } } }; option.grid = { left: 120, right: 35, top: 20, bottom: 40 }; }

@@ -1,0 +1,15 @@
+{
+  "round": 1,
+  "real_cluster_acl": true,
+  "duplicate_requests": 2,
+  "stale_policy_reproduced": true,
+  "full_cluster_test_passed": true,
+  "test_seconds": 43.87,
+  "review": {
+    "domain": "26",
+    "round": 1,
+    "new_improvements": 3,
+    "clean_streak": 0,
+    "full_domain_review": true
+  }
+}

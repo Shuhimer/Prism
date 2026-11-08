@@ -67,6 +67,18 @@ def submit_sql_task(spec,preview=False):
     if not key:return connectors.test_query(spec,idempotency_key=None) if preview else connectors.submit_query(spec,idempotency_key=None)
     return agent_runs.submit_once(kind,payload,key,run,(spec.model_dump(),True) if preview else (spec.model_dump(),))
 
+def read_job(args):
+    from ... import jobs
+    job=jobs.get(args.identifier)
+    public={key:job[key] for key in ('id','kind','status','created_at','progress','dataset_id') if key in job}
+    if job['kind']=='connector_query_preview' and job['status']=='succeeded':
+        value=(job.get('result') or {}).get('value') or {}
+        # SQL confirmation needs schema/revision, never raw preview observations.
+        public['sql_preview']={key:value[key] for key in ('connection_revision','columns','schema','truncated','executed_at','timezone') if key in value}
+        public['sql_preview']['preview_rows']=len(value.get('rows') or [])
+    return public
+
+
 def registry():
     from ... import accounts, assets, activity, localization, ai_models, ai_policy, report_delivery, managed_sources, models, jobs, analysis_runs, connectors
     from ..connections import repository as connections, schemas
@@ -76,7 +88,7 @@ def registry():
     def listing():
         return {'connections':[connections.public(row) for row in connections.rows()],'types':schemas.catalog()}
     return {
-        'jobs.read':Operation(Identifier,lambda a:{key:value for key,value in jobs.get(a.identifier).items() if key in {'id','kind','status','created_at','progress','dataset_id'}}),
+        'jobs.read':Operation(Identifier,read_job),
         'models.read':Operation(Empty,lambda a:models.list_models(limit=100,offset=0)),
         'models.detail':Operation(Identifier,lambda a:models.read_model(a.identifier)),
         'models.predict':Operation(with_spec('ModelPredict',models.PredictBody),lambda a:models.submit_prediction(a.identifier,a.spec),write=True),
@@ -91,6 +103,7 @@ def registry():
         'assets.policy.update':Operation(assets.Policy,assets.update_policy,admin=True,write=True),
         'logs.policy.read':Operation(Empty,lambda a:activity.get_policy(),admin=True),
         'logs.policy.update':Operation(activity.PolicyUpdate,activity.set_policy,admin=True,write=True),
+        'ai.models.discover':Operation(ai_models.DiscoverModels,ai_models.discover_models),
         'ai.models.read':Operation(Empty,lambda a:ai_models.list_models()),
         'ai.models.create':Operation(ai_models.ModelSettings,ai_models.create_model,write=True),
         'ai.models.update':Operation(with_spec('ModelUpdate',ai_models.ModelSettings),lambda a:ai_models.update_model(a.identifier,a.spec),write=True),
@@ -110,6 +123,7 @@ def registry():
         'relationships.read':Operation(Empty,lambda a:relations.read()),
         'relationships.save':Operation(Graph,relations.save,write=True),
         'dashboards.read':Operation(Empty,lambda a:get_dashboards()),
+        'sources.create':Operation(managed_sources.Create,managed_sources.create,write=True),
         'sources.read':Operation(Empty,lambda a:managed_sources.listing()),
         'sources.detail':Operation(Identifier,lambda a:managed_sources.detail(a.identifier)),
         'sources.schedule':Operation(with_spec('SourceSchedule',managed_sources.Schedule),lambda a:managed_sources.schedule(a.identifier,a.spec),write=True),
@@ -129,7 +143,7 @@ def capabilities(args):
     return {'operations':[{'operation':name,'writes':item.write,'administrator':item.admin} for name,item in operations.items() if admin or not item.admin],
             'pages':OpenApp.model_json_schema()['properties'],
             'other_tools':'Charts, analyses, preparation, metadata, relationships and metrics use dedicated tools. open_app opens every menu/settings section; uploads, secrets and destructive confirmations use the existing UI.',
-            'usage':'Read an operation input_schema before execution. Writes require explicit user intent. Keep current revision; do not overwrite a conflict. Never request passwords/tokens in chat; open the settings form for credentials.'}
+            'usage':'Read an operation input_schema before execution. Writes require explicit user intent. Keep current revision; do not overwrite a conflict. After sql.test, use jobs.read to inspect sql_preview schema/revision (raw rows are excluded), then carry connection_revision as expected_connection_revision into sql.import or sources.create. A connection conflict requires a new SQL test. sources.create registers an online source; call sources.refresh for its first build and inspect the submitted job before claiming data is ready. Never request passwords/tokens in chat; open the settings form for credentials.'}
 
 def _secrets(value):
     if isinstance(value,dict):

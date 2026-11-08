@@ -1,0 +1,55 @@
+{
+  "domain": 16,
+  "round": 4,
+  "methods": {
+    "autoregression": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 260,
+      "per_column": 0
+    },
+    "cusum": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 260,
+      "per_column": 0
+    },
+    "pettitt": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 260,
+      "per_column": 0
+    },
+    "ruptures": {
+      "valid": true,
+      "executed": true,
+      "invalid_columns_explained": true,
+      "invalid_parameter_explained": true,
+      "used_rows": 260,
+      "per_column": 0
+    }
+  },
+  "fixture_seed": 735,
+  "new_findings": [],
+  "additional": "Latest100orderedrows applied; impossible rupture settings rejected before execution",
+  "statistical_edge": {
+    "finding": null,
+    "validation_passed": true,
+    "http_status": 200
+  },
+  "ui_method": "cusum",
+  "workspace_boundary": "404",
+  "transient_retry": true,
+  "duplicate_submissions": 1,
+  "page_errors": [],
+  "viewport": {
+    "width": 1600,
+    "height": 1100
+  }
+}

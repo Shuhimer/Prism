@@ -46,7 +46,10 @@ def run_settings(url,out,datasets):
   tab('로그 보존 정책');expect(d.get_by_role('spinbutton',name='수행 이력 보존 기간 (일)',exact=True)).to_be_enabled(timeout=30000);d.get_by_role('button',name='저장된 정책의 삭제 대상 확인',exact=True).click();expect(d.locator('.settings-confirm')).to_be_visible(timeout=30000)
   d.get_by_role('spinbutton',name='수행 이력 보존 기간 (일)',exact=True).fill('45');expect(d.locator('.settings-confirm')).to_have_count(0);d.get_by_role('button',name='보존 정책 저장',exact=True).click();expect(d.locator('.settings-content')).to_contain_text('로그 보존 정책을 저장했습니다.',timeout=30000);shot('05-log-retention')
   tab('자산 보존·복구');expect(d.get_by_role('button',name='자산 보존 정책 저장',exact=True)).to_be_enabled(timeout=30000);d.get_by_role('button',name='자산 보존 정책 저장',exact=True).click();expect(d.locator('.settings-confirm')).to_be_visible();d.get_by_role('spinbutton',name='자산별 최근 변경 보관 건수 N',exact=True).fill('19');expect(d.locator('.settings-confirm')).to_have_count(0);d.get_by_role('button',name='휴지통',exact=True).click();expect(d.locator('.settings-content')).to_contain_text('휴지통 검색',timeout=30000);shot('06-asset-recovery')
-  tab('사용자 수행 이력');expect(d.get_by_role('button',name='새로고침',exact=True)).to_be_enabled(timeout=30000);shot('07-activity')
+  tab('사용자 수행 이력')
+  pending=p.get_by_role('alertdialog',name='저장하지 않은 설정',exact=True)
+  if pending.count():pending.get_by_role('button',name='변경사항 버리기',exact=True).click()
+  expect(d.get_by_role('button',name='새로고침',exact=True)).to_be_enabled(timeout=30000);shot('07-activity')
   tab('운영 상태');expect(d.get_by_role('button',name='새로고침',exact=True)).to_be_enabled(timeout=30000) if d.get_by_role('button',name='새로고침',exact=True).count() else None;shot('08-operations')
   for theme,width in [('dark',1500),('light',390)]:
    p.evaluate('(theme)=>document.documentElement.dataset.theme=theme',theme);p.set_viewport_size({'width':width,'height':900});shot('09-settings-'+theme)

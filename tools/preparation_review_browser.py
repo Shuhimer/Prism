@@ -9,6 +9,7 @@ from browser_navigation import navigation_item
 from browser_inputs import select_value
 USE_PYTHON=False
 EXTENDED=False
+PYTHON_FLAVOR="lazy"
 
 
 def run(url,provider,out,rows):
@@ -75,7 +76,7 @@ def run(url,provider,out,rows):
    add('Concat');expect(dialog.get_by_role('button',name=L('Apply node settings'),exact=True)).to_be_disabled();select_value(dialog.get_by_label('오른쪽 입력 노드',exact=True),high);output('Prepared concat');shot('06-concat-settings.png');apply();concat=active()
    python_id=None
    if USE_PYTHON:
-    add('Python 전처리');dialog.get_by_role('textbox',name='전처리 Python 코드',exact=True).fill('result = df.with_columns((pl.col("profit") + 1).alias("adjusted"))')
+    add('Python 전처리');python_code='import pandas as pd\ndata = pd.read_parquet("/input/source.parquet")\nresult = data.assign(adjusted=data["profit"]+1)' if PYTHON_FLAVOR=='pandas' else 'result = df.with_columns((pl.col("profit") + 1).alias("adjusted"))'+('.collect()' if PYTHON_FLAVOR=='eager' else '');dialog.get_by_role('textbox',name='전처리 Python 코드',exact=True).fill(python_code)
     timeout=dialog.get_by_label('Python 실행 제한 시간 (초)',exact=True);timeout.fill('0');expect(dialog.get_by_role('button',name=L('Apply node settings'),exact=True)).to_be_disabled();timeout.fill('60');output('Prepared Python');shot('07-python-settings.png');apply();python_id=active();preview();expect(p.locator('.prepare-preview')).to_contain_text('adjusted')
     add('행 필터');select_value(dialog.get_by_label('왼쪽 컬럼',exact=True),'adjusted');dialog.get_by_label('비교 값',exact=True).fill('1001');dialog.get_by_role('button',name='수식 적용',exact=True).click();shot('07b-python-column-in-gui.png');cancel();expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_be_visible()
    # One submission is deliberately rejected; successful independent outputs survive.

@@ -30,7 +30,8 @@ def cluster(tmp_path_factory):
     import secrets
     config['PRISM_MODEL_SIGNING_KEY']=secrets.token_hex(32)
     config['PRISM_DIRECT_UPLOAD_ENABLED']='true'
-    if (ROOT/'frontend/dist').exists(): config['PRISM_STATIC_DIR']=str(ROOT/'frontend/dist')
+    static_dir=Path(os.environ.get('PRISM_REVIEW_STATIC_DIR',str(ROOT/'frontend/dist'))).resolve()
+    if static_dir.exists():config['PRISM_STATIC_DIR']=str(static_dir)
     previous={k:os.environ.get(k) for k in config}
     from app.cluster import db,blobs
     processes=[];logs=[]

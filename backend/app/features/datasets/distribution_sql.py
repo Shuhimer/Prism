@@ -46,8 +46,16 @@ def summarize(identifier,spec):
                 'valid_count':usable,'bins':[],'categories':[],'other_count':0,'engine':'duckdb'}
         if not usable:return result
         if numeric:
+            from .exact_bins import edges as precise_edges,bin_value,literal
+            precise=precise_edges(stats[3],stats[4],spec.bins)
             low,high=map(float,stats[3:])
-            if low==high:result['bins']=[{'lower':low,'upper':high,'upper_inclusive':True,'count':usable}]
+            if precise is not None:
+                if len(precise)==1:result['bins']=[bin_value(precise[0],precise[0],usable,True)]
+                else:
+                    expressions=[f'count(*) FILTER(WHERE {valid} AND value>={literal(lower)} AND value{ "<=" if i==len(precise)-2 else "<"}{literal(upper)})' for i,(lower,upper) in enumerate(zip(precise,precise[1:]))]
+                    counts=conn.execute('SELECT '+','.join(expressions)+f' FROM ({selected})').fetchone()
+                    result['bins']=[bin_value(lower,upper,counts[i],i==len(precise)-2) for i,(lower,upper) in enumerate(zip(precise,precise[1:]))]
+            elif low==high:result['bins']=[{'lower':low,'upper':high,'upper_inclusive':True,'count':usable}]
             else:
                 edges=sorted(set([low]+[low*(1-i/spec.bins)+high*(i/spec.bins) for i in range(1,spec.bins)]+[high]))
                 expressions=[f'count(*) FILTER(WHERE {valid} AND value>={engine.literal(lower)} AND value{ "<=" if i==len(edges)-2 else "<"}{engine.literal(upper)})' for i,(lower,upper) in enumerate(zip(edges,edges[1:]))]

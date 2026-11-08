@@ -1,4 +1,7 @@
+import {defaultChartFields} from './features/charts/defaultFields';
 import {waitForDashboardReady} from './features/dashboards/exportReadiness';
+import './features/exports/exportMenu.css';
+import {excelExportIssue} from './features/exports/exportLimits';
 import {canAddWidget,MAX_BOARD_WIDGETS} from './features/dashboards/widgetPolicy';
 import {refreshAppServices} from './features/ai/appBridge';
 import {useWorkspaceScrollReset} from './features/navigation/useWorkspaceScrollReset';
@@ -30,7 +33,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toPng } from 'html-to-image';
-import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, FolderOpen, GitMerge, Hexagon, LayoutDashboard, Menu, Network, Plus, Sparkles, Table2, Upload, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, FolderOpen, GitMerge, Hexagon, LayoutDashboard, Menu, Network, Plus, Sparkles, Table2, Upload, X } from 'lucide-react';
 import { api, download, downloadJSON, number, waitJob, exportDataset } from './api';
 import { Analysis } from './Analysis';
 import { Builder } from './Builder';
@@ -61,10 +64,8 @@ const descriptions: Record<Page, { eyebrow: string; title: string; text: string 
   mining: { get eyebrow(){return t("패턴과 예측");}, get title(){return t("데이터 속 숨은 패턴 찾기");}, get text(){return t("군집, 차원 축소, 이상치 탐지 알고리즘으로 새로운 관점을 발견하세요.");} },
 };
 function defaults(dataset: Dataset): ChartConfig {
-  const numeric = dataset.columns.filter(col => col.numeric);
-  const x = dataset.columns.find(col => !col.numeric && col.unique <= 30)?.name || dataset.columns[0]?.name || '';
-  const y = numeric.find(col => col.name === 'revenue')?.name || numeric[0]?.name || dataset.columns[0]?.name || '';
-  return { ...initialChart, x, y, aggregation: numeric.length ? 'sum' : 'count', group: dataset.columns.find(col => !col.numeric && col.name !== x && col.unique < 30)?.name || x, size: numeric.find(col => col.name !== y)?.name || y, title: tr`${x}별 ${y}` };
+  const fields=defaultChartFields(dataset);
+  return {...initialChart,...fields,title:tr`${fields.x}별 ${fields.y}`};
 }
 
 function App() {
@@ -102,7 +103,9 @@ function App() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice,setNoticeValue]=useState('');
+  const [noticeTone,setNoticeTone]=useState<'success'|'info'|'warning'>('success');
+  const setNotice=useCallback((value:string,tone:'success'|'info'|'warning'='success')=>{setNoticeTone(tone);setNoticeValue(value);},[]);
   const [showExport, setShowExport] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -248,18 +251,38 @@ function App() {
     else {const additions=proposalWidgets(proposal,newWidgetId,target==='current').map(w=>target==='current'?{...w,layout:{...w.layout!,y:Math.max(0,...board.widgets.filter(w=>w.placed!==false).map(w=>(w.layout?.y||0)+(w.layout?.h||410)))+40}}:w);await persistAgentBoard({...board,widgets:[...board.widgets,...additions.filter(item=>!board.widgets.some(existing=>existing.id===item.id))]},signal);if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
     setNotice(t("AI 제안을 적용했습니다."));
   }
+  const [exportPending,setExportPending]=useState(false);
   const exportBusy=useRef(false),exportScope=useRef('');
-  exportScope.current=JSON.stringify([page,board.id,board.name,board.widgets,activeFilters]);
+  exportScope.current=JSON.stringify([page,presenting,board.id,board.name,board.widgets,activeFilters]);
+  async function exportBoardPDF() {
+    const node=document.getElementById('dashboard-export');
+    if(!node||exportBusy.current)return;
+    exportBusy.current=true;setExportPending(true);const scope=exportScope.current;
+    const reading=!!node.querySelector('.report-reading');
+    const assertCurrent=()=>{if(exportScope.current!==scope||reading!==!!node.querySelector('.report-reading'))throw new Error(t('The dashboard changed while exporting. Try again.'));};
+    setShowExport(false);setNotice(t('Preparing the dashboard for printing…'),'info');
+    try{
+      await waitForDashboardReady(node,assertCurrent);
+      await document.fonts.ready;
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      await waitForDashboardReady(node,assertCurrent);
+      assertCurrent();
+      if(node.querySelector('.loading,[aria-busy="true"]'))throw new Error('Widgets are still loading. Try exporting again when they are ready.');
+      if(node.querySelector('[role="alert"]'))throw new Error('Resolve widget errors before exporting.');
+      window.print();setNotice('');
+    }catch(error){setNotice(t(error instanceof Error?error.message:'Widgets are still loading. Try exporting again when they are ready.'),'warning');}
+    finally{exportBusy.current=false;setExportPending(false);}
+  }
   async function exportBoardPNG() {
     const node = document.getElementById('dashboard-export');
     if (!node||exportBusy.current) return;
-    exportBusy.current=true;const scope=exportScope.current;
-    const assertCurrent=()=>{if(exportScope.current!==scope)throw new Error(t("The dashboard changed while exporting. Try again."));};
+    exportBusy.current=true;setExportPending(true);const scope=exportScope.current;
+    const reading=!!node.querySelector('.report-reading');
+    const assertCurrent=()=>{if(exportScope.current!==scope||reading!==!!node.querySelector('.report-reading'))throw new Error(t("The dashboard changed while exporting. Try again."));};
     const stage = node.querySelector<HTMLElement>('.canvas-stage');
     const world = node.querySelector<HTMLElement>('.canvas-world');
-    setShowExport(false); setNotice(t("대시보드 이미지를 생성하고 있습니다…"));
+    setShowExport(false); setNotice(t("대시보드 이미지를 생성하고 있습니다…"),'info');
     try {
-      const reading=!!node.querySelector('.report-reading');
       const bounds = reading?{x:0,y:0,w:node.clientWidth,h:node.scrollHeight}:canvasBounds(board.widgets);
       const minX = bounds.x, minY = bounds.y;
       const width = Math.max(reading?320:800, bounds.w), height = Math.max(500, bounds.h);
@@ -283,7 +306,7 @@ function App() {
         if (stage && world) { stage.style.width = previous.width || ''; stage.style.height = previous.height || ''; stage.style.overflow = previous.overflow || ''; world.style.transform = previous.transform || ''; }
       }
       assertCurrent();const a = document.createElement('a'); a.download = `${board.name}.png`; a.href = uri; a.click(); setNotice(t("대시보드 PNG를 내보냈습니다."));
-    } catch (error) { setNotice(error instanceof Error ? error.message : t("이미지를 내보내지 못했습니다. 차트 로딩이 끝난 후 다시 시도해 주세요.")); } finally {exportBusy.current=false;}
+    } catch (error) { setNotice(error instanceof Error ? error.message : t("이미지를 내보내지 못했습니다. 차트 로딩이 끝난 후 다시 시도해 주세요."),'warning'); } finally {exportBusy.current=false;setExportPending(false);}
   }
   const missing = dataset?.columns.reduce((sum, col) => sum + col.missing, 0) || 0;
   const completeness = dataset && dataset.rows > 0 ? 100 * (1 - missing / (dataset.rows * dataset.columns.length)) : 0;
@@ -293,9 +316,10 @@ function App() {
     window.addEventListener('prism-agent-app-action',navigate);window.addEventListener('prism-agent-service-changes',refresh);
     return()=>{window.removeEventListener('prism-agent-app-action',navigate);window.removeEventListener('prism-agent-service-changes',refresh);};
   });
-  const exportControl = <div className="dropdown"><button className={['dashboard','builder','statistics','mining'].includes(page)?'icon-button':'button dark'} aria-label={t("내보내기")} title={t("내보내기")} onClick={() => setShowExport(!showExport)} aria-expanded={showExport}><ArrowDownToLine size={16} />{!['dashboard','builder','statistics','mining'].includes(page)&&<>{t("내보내기")}<ChevronDown size={13} /></>}</button>{showExport && <><button className="menu-backdrop" aria-label={t("내보내기 메뉴 닫기")} onClick={() => setShowExport(false)} /><div className="dropdown-menu export-menu"><span className="menu-label">{t("원본 데이터 · 전체 행")}</span>{['csv', 'json', 'parquet', 'xlsx'].map(format => <button key={format} disabled={!dataset} onClick={() => { if (dataset) { setShowExport(false); setNotice(t("데이터 내보내기 처리 중…")); exportDataset(dataset.id, format, mode === 'cluster').then(() => setNotice(t("내보내기가 준비되었습니다."))).catch(error => setError(error.message)); } }}><FileSpreadsheet size={14} />{format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase()}</button>)}
+  const excelIssue=dataset?excelExportIssue(dataset.rows,dataset.columns.length):null;
+  const exportControl = <div className="dropdown"><button className={['dashboard','builder','statistics','mining'].includes(page)?'icon-button':'button dark'} aria-label={t("내보내기")} title={t("내보내기")} onClick={() => setShowExport(!showExport)} aria-expanded={showExport}><ArrowDownToLine size={16} />{!['dashboard','builder','statistics','mining'].includes(page)&&<>{t("내보내기")}<ChevronDown size={13} /></>}</button>{showExport && <><button className="menu-backdrop" aria-label={t("내보내기 메뉴 닫기")} onClick={() => setShowExport(false)} /><div className="dropdown-menu export-menu"><span className="menu-label">{t("원본 데이터 · 전체 행")}{dataset&&<span className="export-source" title={dataset.name}>{dataset.name}</span>}</span>{['csv', 'json', 'parquet', 'xlsx'].map(format => <button key={format} disabled={!dataset||(format==='xlsx'&&!!excelIssue)} title={format==='xlsx'&&excelIssue?t(excelIssue):undefined} onClick={() => { if (dataset) { setShowExport(false); setNotice(t("데이터 내보내기 처리 중…")); exportDataset(dataset.id, format, mode === 'cluster').then(() => setNotice(t("Download requested. Check your browser’s downloads."),'info')).catch(error => setError(error.message)); } }}><FileSpreadsheet size={14} />{format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase()}</button>)}
         {page === 'builder' && <><span className="menu-label">{t("현재 차트")}</span><button disabled={!chart.current} onClick={() => { exportImage(chart.current, config.title, 'png'); setShowExport(false); }}>{t("PNG 이미지")}</button><button disabled={!chart.current} onClick={() => { exportImage(chart.current, config.title, 'svg'); setShowExport(false); }}>{t("SVG 벡터 이미지")}</button><button onClick={() => { downloadJSON({ datasetId: selectedId, config }, 'chart-config.json'); setShowExport(false); }}>{t("차트 설정 JSON")}</button></>}
-        {page === 'dashboard' && <><span className="menu-label">{t("현재 대시보드")}</span><button disabled={!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPNG}>{t("대시보드 PNG")}</button><button onClick={() => { downloadJSON({ version: 1, ...board }, `${board.name}.json`); setShowExport(false); }}>{t("대시보드 설정 JSON")}</button><button disabled={!board.widgets.some(item => item.placed !== false)} onClick={() => { setShowExport(false); window.print(); }}>{t("인쇄 / PDF 저장")}</button></>}
+        {page === 'dashboard' && <><span className="menu-label">{t("현재 대시보드")}</span><button aria-busy={exportPending} disabled={exportPending||!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPNG}>{t("대시보드 PNG")}</button><button onClick={() => { downloadJSON({ version: 1, ...board }, `${board.name}.json`); setShowExport(false); }}>{t("대시보드 설정 JSON")}</button><button aria-busy={exportPending} disabled={exportPending||!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPDF}>{t("인쇄 / PDF 저장")}</button></>}
         {['statistics', 'mining'].includes(page) && <><span className="menu-label">{t("분석 결과")}</span><button disabled={!result} onClick={() => { downloadJSON(result, 'analysis-result.json'); setShowExport(false); }}>{t("전체 결과 JSON")}</button></>}
       </div></>}</div>;
   const navigationPosition=profile?.preferences.navigation_position||'top';
@@ -335,8 +359,8 @@ function App() {
     {deleteTarget&&<DeleteDatasetDialog dataset={deleteTarget} close={()=>setDeleteTarget(null)} onDeleted={ids=>{const remaining=datasets.filter(item=>!ids.includes(item.id));setDatasets(remaining);if(ids.includes(selectedId)){setSelectedId(remaining[0]?.id||'');setDataset(null);loadedId.current='';setResult(null);setEditing(null);}setDeleteTarget(null);setNotice(t('휴지통으로 이동했습니다.'));void reloadBoards();void refreshList().catch(error=>setError(error.message));}}/>}
     {agentOpen && !board.shared && <AgentHost onClose={()=>setAgentOpen(false)}>{(displayControls,headerControls)=><AgentPanel headerControls={headerControls} onServiceChange={refreshAppServices} displayControls={displayControls} consumeRecommendation={() => setRecommendation(undefined)} openModels={() => {setSettingsInitial('models');setSettingsOpen(true);}} modelsVersion={modelsVersion} key={agentSessionKey} turns={agentSessions[agentSessionKey] || []} setTurns={action => setAgentSessions(previous => ({...previous,[agentSessionKey]: typeof action === 'function' ? action(previous[agentSessionKey] || []) : action}))} openAnalysis={openAnalysis} context={screenContext({page,dataset,config,board,filters:activeFilters,analysis:result,analysisConfig,widgetId:page==='dashboard'&&board.widgets.some(widget=>widget.id===agentWidgetId)?agentWidgetId:undefined,analysisCategory:analysisPage?analysisCategory:undefined,navigationPath:[sectionLabel,currentLabel||page]})} saveAnalysis={widget => {if(board.role !== 'viewer'){if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({...board,widgets:[...board.widgets,widget]});setDestination({boardId:board.id,widgetId:widget.id});setNotice(t("분석 결과를 미배치 위젯에 추가했습니다."));}}} close={() => setAgentOpen(false)} apply={applyProposal} readonly={(page==='dashboard'&&board.role === 'viewer') || mode === 'loading'} recommendation={recommendation} auto={autoAgent}/>}</AgentHost>}
     {destination && page!=='dashboard' && <div className="journey-action" role="status"><button className="button primary" onClick={()=>{setBoardId(destination.boardId);go('dashboard');}}>{t("Place in dashboard")}</button><button className="icon-button" aria-label={t("닫기")} onClick={()=>setDestination(null)}><X size={14}/></button></div>}
-    {notice && <div className="toast" role="status"><CheckCircle2 size={18} /><span>{notice}</span><button className="icon-button" aria-label={t("알림 닫기")} onClick={() => setNotice('')}><X size={14} /></button></div>}
-    {showHelp && <div className="modal-backdrop" onClick={() => setShowHelp(false)}><section className="modal panel" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={event => event.stopPropagation()}><button className="icon-button modal-close" aria-label={t("가이드 닫기")} onClick={() => setShowHelp(false)}><X size={18} /></button><span className="eyebrow">{t("사용 가이드")}</span><h2 id="help-title">{t("데이터에서 대시보드까지")}</h2><ol><li><strong>{t("데이터 불러오기")}</strong><p>{t("CSV·JSON 레코드 배열·Parquet·Excel 첫 시트를 업로드하세요. 대용량 Parquet와 분할 Parquet는 데이터 관리의 서버 파일 가져오기를 사용하세요.")}</p></li><li><strong>{t("차트 구성하기")}</strong><p>{t("차트 유형을 검색하고 기본 설정에서 제목·축·집계를 정하세요. 필터와 색상은 고급 설정에서 조정할 수 있습니다.")}</p></li><li><strong>{t("대시보드 만들기")}</strong><p>{tx("차트와 분석 결과를 대시보드로 보내면 미배치 위젯에 모입니다. 썸네일을 끌거나 배치 버튼을 눌러 캔버스에 놓고 이동·크기·레이어를 조정하세요. 위젯 목록은 접을 수 있습니다. 보고 보기를 누르면 작업 도구 없이 발표하고, 전체 맞춤으로 모든 위젯를 확인할 수 있습니다. Esc 또는 돌아가기로 작성 화면에 복귀합니다. {0}",[mode === 'cluster' ? t("데이터셋과 대시보드는 워크스페이스 서버에 보관합니다.") : t("데이터셋은 로컬 서버, 대시보드 설정은 현재 브라우저에 보관합니다.")])}</p></li><li><strong>{t("분석하고 내보내기")}</strong><p>{t("통계·마이닝 분석을 실행하고 데이터, 차트 이미지, 대시보드 PNG·PDF, 분석 JSON·CSV를 내보내세요.")}</p></li></ol><div className="tip"><CircleHelp size={17} /><p>{tx("{0} JSON 대시보드 내보내기는 설정이며 데이터 파일은 별도로 내보내세요.",[mode === 'cluster' ? t("같은 워크스페이스의 사용자는 데이터와 대시보드를 공유합니다. 동시에 수정하면 충돌을 알려드립니다.") : t("현재는 개인 로컬 개발용 워크스페이스입니다.")])}</p></div><button className="button primary full" onClick={() => setShowHelp(false)}>{t("시작하기")}<ArrowRight size={15} /></button></section></div>}
+    {notice && <div className="toast" data-tone={noticeTone} role="status">{noticeTone==='warning'?<TriangleAlert size={18}/>:noticeTone==='info'?<Info size={18}/>:<CheckCircle2 size={18}/>}<span>{notice}</span><button className="icon-button" aria-label={t("알림 닫기")} onClick={() => setNotice('')}><X size={14} /></button></div>}
+    {showHelp && <div className="modal-backdrop" onClick={() => setShowHelp(false)}><section className="modal panel" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={event => event.stopPropagation()}><button className="icon-button modal-close" aria-label={t("가이드 닫기")} onClick={() => setShowHelp(false)}><X size={18} /></button><span className="eyebrow">{t("사용 가이드")}</span><h2 id="help-title">{t("데이터에서 대시보드까지")}</h2><ol><li><strong>{t("데이터 불러오기")}</strong><p>{t("CSV·JSON 레코드 배열·Parquet·Excel 첫 시트를 업로드하세요. 대용량 Parquet와 분할 Parquet는 데이터 관리의 서버 파일 가져오기를 사용하세요.")}</p></li><li><strong>{t("차트 구성하기")}</strong><p>{t("차트 유형을 검색하고 기본 설정에서 제목·축·집계를 정하세요. 필터와 색상은 고급 설정에서 조정할 수 있습니다.")}</p></li><li><strong>{t("대시보드 만들기")}</strong><p>{tx("차트와 분석 결과를 대시보드로 보내면 미배치 위젯에 모입니다. 썸네일을 끌거나 배치 버튼을 눌러 캔버스에 놓고 이동·크기·레이어를 조정하세요. 위젯 목록은 접을 수 있습니다. 보고 보기를 누르면 작업 도구 없이 발표하고, 전체 맞춤으로 모든 위젯를 확인할 수 있습니다. Esc 또는 돌아가기로 작성 화면에 복귀합니다. {0}",[t("데이터셋과 대시보드는 워크스페이스 서버에 보관합니다.")])}</p></li><li><strong>{t("분석하고 내보내기")}</strong><p>{t("통계·마이닝 분석을 실행하고 데이터, 차트 이미지, 대시보드 PNG·PDF, 분석 JSON·CSV를 내보내세요.")}</p></li></ol><div className="tip"><CircleHelp size={17} /><p>{tx("{0} JSON 대시보드 내보내기는 설정이며 데이터 파일은 별도로 내보내세요.",[mode === 'cluster' ? t("같은 워크스페이스의 사용자는 데이터와 대시보드를 공유합니다. 동시에 수정하면 충돌을 알려드립니다.") : t("현재는 개인 로컬 개발용 워크스페이스입니다.")])}</p></div><button className="button primary full" onClick={() => setShowHelp(false)}>{t("시작하기")}<ArrowRight size={15} /></button></section></div>}
   </div></DatasetVersions.Provider>;
 }
 function ColumnsIcon() { return <span className="columns-icon">▥</span>; }

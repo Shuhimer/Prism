@@ -42,7 +42,8 @@ export type TableProps = {
 const ROW = 32, COLUMN = 160, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
-export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision='', columnTypes={}, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+const emptyColumnTypes:Record<string,string>={};
+export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision='', columnTypes=emptyColumnTypes, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
   const [showSummary,setShowSummary]=useState(false);
   const HEADER=32+(showSummary?88:0);
@@ -56,7 +57,7 @@ export function VirtualTable({ compact=false, loadHeaderSummary, summaryRevision
   const sorts = tableSorts(view);
   const kinds = Object.fromEntries(columns.map(column => [column, tableColumnKind(columnTypes[column], suppliedRows.map(row => row[column]))]));
   const remote = !!onViewportChange;
-  const rows = useMemo(() => remote ? suppliedRows : applyTableView(suppliedRows, view), [remote, suppliedRows, view]);
+  const rows = useMemo(() => remote ? suppliedRows : applyTableView(suppliedRows, view,columnTypes), [remote, suppliedRows, view,columnTypes]);
   const totalRows = remote ? suppliedTotal : rows.length;
   const viewKey = JSON.stringify(view);
   function changeView(next: TableView) { if (onViewChange) onViewChange(next); else setLocalView(next); }

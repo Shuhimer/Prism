@@ -1,6 +1,7 @@
 import type {Column} from '../../types';
 export type DistributionColumnType='numeric'|'categorical'|'temporal'|'other';
 export function distributionColumnType(column:Pick<Column,'numeric'|'dtype'>):DistributionColumnType {
+  if(/(?:\[\s*\d*\s*\])+\s*$|^(?:LIST|ARRAY|STRUCT|MAP|UNION)\b/i.test(column.dtype.trim()))return 'other';
   if(/^(DATE|DATETIME|TIMESTAMP|TIME)(\b|\()/i.test(column.dtype))return 'temporal';
   if(column.numeric)return 'numeric';
   return /^(VARCHAR|CHAR|TEXT|STRING|UTF8|BOOLEAN|BOOL|CATEGORICAL|ENUM)(\b|\()/i.test(column.dtype)?'categorical':'other';

@@ -182,3 +182,44 @@ def test_workspace_analysis_does_not_apply_unrelated_selected_source_filters(dat
     result=agent.chat({**request(dataset),'apply_changes':True,'continue_analysis':True,'context':{'page':'dashboard','dataset_id':dataset,'filters':[{'column':'group','operator':'in','values':['a']}]}})
     assert calls and calls[0].dataset_id==other and calls[0].filters==[]
     assert result['continuation']['job_ids']==['other-analysis']
+
+
+def test_sql_and_source_tools_preserve_tested_connection_revision(dataset,monkeypatch):
+    from app import connectors,managed_sources
+    seen=[]
+    monkeypatch.setattr('app.features.connections.query.execution.authorize',lambda spec:None)
+    monkeypatch.setattr(connectors,'submit_query',lambda spec,idempotency_key=None:seen.append(('sql.import',spec.model_dump())) or {'id':'submitted-sql','status':'queued'})
+    monkeypatch.setattr(managed_sources,'create',lambda spec:seen.append(('sources.create',spec.model_dump())) or {'id':'registered-source','status':'idle','current_version_id':None})
+    for operation in ['sql.import','sources.create']:
+        schema=capabilities(CapabilityRequest(operation=operation))['input_schema']
+        assert 'expected_connection_revision' in schema['properties']
+        result=execute(OperationRequest(operation=operation,arguments={'connection':'fixture','name':'Tested SQL','sql':'SELECT 1','expected_connection_revision':7}),apply_changes=True)
+        assert result['changed'] and seen[-1][1]['expected_connection_revision']==7
+    assert 'connection_revision' in capabilities(CapabilityRequest())['usage']
+    assert 'configuration only' in agent.SYSTEM
+
+
+def test_agent_discovery_uses_same_saved_model_boundary(dataset,monkeypatch):
+    from app import ai_models
+    seen=[]
+    monkeypatch.setattr(ai_models,'discover_models',lambda spec:seen.append(spec.model_dump()) or {'models':['actual-returned-model']})
+    result=execute(OperationRequest(operation='ai.models.discover',arguments={'model_id':'saved-model','base_url':'https://provider.example/v1'}),apply_changes=False)
+    assert not result['changed'] and result['result']['models']==['actual-returned-model']
+    assert seen[0]['model_id']=='saved-model'
+    with pytest.raises(ValueError,match='credentials'):
+        execute(OperationRequest(operation='ai.models.discover',arguments={'base_url':'https://provider.example/v1','api_key':'do-not-send'}),apply_changes=False)
+
+
+def test_sql_preview_receipt_exposes_revision_and_schema_without_observations(dataset):
+    import time
+    from app import jobs
+    job=jobs.submit('connector_query_preview',lambda:{'connection_revision':7,'columns':['private_name'],'schema':[{'name':'private_name','dtype':'VARCHAR'}],'rows':[{'private_name':'PRIVATE_ROW_MUST_NOT_LEAVE'}],'truncated':False,'parameters':{'secret':'PRIVATE_PARAMETER'},'executed_at':'2026-11-08','timezone':'UTC'})
+    for _ in range(200):
+        current=jobs.get(job['id'])
+        if current['status'] in ['succeeded','failed']:break
+        time.sleep(.02)
+    assert current['status']=='succeeded'
+    result=execute(OperationRequest(operation='jobs.read',arguments={'identifier':job['id']}),apply_changes=False)['result']
+    assert result['sql_preview']['connection_revision']==7 and result['sql_preview']['preview_rows']==1
+    assert result['sql_preview']['columns']==['private_name']
+    assert 'PRIVATE_ROW' not in json.dumps(result) and 'PRIVATE_PARAMETER' not in json.dumps(result)
