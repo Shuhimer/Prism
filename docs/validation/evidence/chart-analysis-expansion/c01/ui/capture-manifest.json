@@ -1,0 +1,46 @@
+{
+  "cycle": 1,
+  "baseline_commit": "28befa0",
+  "capture_data": "Synthetic 6200-row and sparse text-only fixtures; no user dataset",
+  "build_artifact": "private C01 Vite output; not current workspace fingerprint",
+  "build_files": {
+    "assets/ar-Cr-BZUeb.js": "c1bf8a857e99ea434c65ae48b54e5da2ed1cef5f1bdc286e25ba8ce4bdc5322d",
+    "assets/de-DyFpHXNe.js": "c98408e7f333b6877f034b68e5ab4ff05ee4b284c79d61a2187c326f2cf63ae0",
+    "assets/es-BtSMxIT_.js": "e1c4e0abeafac47b84301467d135f9b36e4165ec978944321aaef39962778b64",
+    "assets/fr-CTfrQRs4.js": "f6746720905b3d6f2f72add790f783be9cbae1bfa74a1c24cef4eb921df954bf",
+    "assets/hi-DkX9UHkE.js": "e2f62f89f763f083c7ff384e53d218b68170cddfdfdd860c5ed60be5e8ca1b4f",
+    "assets/index-B1RxcZgA.css": "8314357354eca6e8eba72677fe9ca3897698dff8020cd3f794392dd494cfc4f7",
+    "assets/index-xXRwRQz0.js": "8e758627bc6febb2a29011b634a76104584796e1b2e8bb93ef3c2f1bd9a52e0f",
+    "assets/it-KQk4TtVc.js": "8b84af03cb4819da23f0647d7a3f6bb681feef1d7f919e3853eece9b98be37dc",
+    "assets/ja-BH6KTg87.js": "7bf9d9c11dec25364df8049b843c917a6657daefae647e17a0b43974c83883c0",
+    "assets/ko-DEgNT06d.js": "73697bde684efd7146d5c0a98eb74800e13d51db105998be6f958f9a5131b8be",
+    "assets/pt-CXeKkwRc.js": "901a74676ab9558e446b72fc13db6dd460ede780358806e014023f4487484878",
+    "assets/ru-CjhkLQtj.js": "a8622a913cf7eebfde110a2c8f8bdaaf8a13ddfd2a118aa141734669509e3d7d",
+    "assets/zh-CN-ftgbHfcd.js": "68ea469e13e5e1cef1048a32c25e7835b88e30245b5d561465e4759ac4ff0316",
+    "index.html": "3f8af874a87a1e14aee48b0ff2112910b4db4a863eba2e7f88e1a6d4c3555e26",
+    "theme-init.js": "7224ac8897f0892c4b22928023306620c6e3288c30024e393ad1e6e0da149a8d"
+  },
+  "images": [
+    {
+      "file": "01-before-builder.png",
+      "sha256": "9d8ada5d2cc17a291518a42d608ce550ae17bc754f5c06b10a7f33c3a916630e"
+    },
+    {
+      "file": "02-after-ecdf-builder.png",
+      "sha256": "67fb7f03b51b1b164d655687370cc84f03b1a813120029a1bc4c974293024073"
+    },
+    {
+      "file": "03-after-quiet-dashboard.png",
+      "sha256": "560f331aae17808d2883cdb43038cc1971910a1729bbd65f1887ac5151d9dc4c"
+    },
+    {
+      "file": "04-after-chi-square.png",
+      "sha256": "ad1f80ef8aaa6fd14a88fbe8f6c40f29de8fba6e39b20e40547f8727113bbf76"
+    },
+    {
+      "file": "05-after-text-only-sparse.png",
+      "sha256": "4d8add59ee90f909cda8e142e346a65b1366f0f8d48c1088f963b75623fb068b"
+    }
+  ],
+  "note": "Source was continuing to C02 after C01 build. Build artifact hashes identify the tested C01 UI without claiming later source equality."
+}

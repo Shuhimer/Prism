@@ -69,3 +69,28 @@
 .analysis-order-settings{border:0;margin:0;padding:0;min-width:0}
 
 .analysis-settings-fields{border:0;margin:0;min-width:0}
+
+.fisher-inference{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;line-height:1.5;margin:10px 0;color:var(--text-muted)}.fisher-inference strong{color:var(--text);font-weight:600}
+
+.analysis-metrics .inference-metric-status{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+
+.ks-receipt span,.ks-group-order p{overflow-wrap:anywhere}
+
+.analysis-compact-receipt{font-size:11px;line-height:1.45;color:var(--text-muted);margin:3px 0 7px;flex-shrink:0;min-width:0}
+.analysis-compact-receipt>strong{display:block;color:var(--text);font-weight:600}
+.compact-receipt-line{display:flex;align-items:baseline;gap:8px;min-width:0}
+.compact-receipt-line>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-mixture-receipt].analysis-compact-receipt .compact-receipt-line>span{white-space:normal}
+.compact-receipt-details{flex-shrink:0;font-size:10px}
+.compact-receipt-details>summary{cursor:pointer;white-space:nowrap}
+.compact-receipt-details[open]{position:relative;flex:1}
+.compact-receipt-details[open]>.fisher-inference,.compact-receipt-details[open]>.analysis-scope-receipt{margin:6px 0}
+.compact-receipt-line:has(.compact-receipt-details[open]){flex-wrap:wrap}
+.compact-receipt-line:has(.compact-receipt-details[open])>.compact-receipt-details{flex-basis:100%}
+.analysis-widget-compact-context>.analysis-metrics{margin-top:0}
+
+.analysis-widget-compact-context>.analysis-metrics{padding:0;gap:6px}.analysis-widget-compact-context>.analysis-metrics>div{min-width:70px;padding:8px}.analysis-widget-compact-context>.analysis-metrics strong{font-size:18px}
+
+.seasonal-receipt .compact-receipt-line>span{white-space:normal}
+
+.agglomerative-receipt .compact-receipt-line>span{white-space:normal}

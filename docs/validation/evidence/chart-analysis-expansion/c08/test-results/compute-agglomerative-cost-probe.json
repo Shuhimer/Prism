@@ -1,0 +1,126 @@
+{
+  "description": "Fresh-process sklearn fit observations; threadpool_limits1; includes full merge distances; no source validation/SQL/JSON/network. Absolute peak includes Python/scientific imports. Delta is extra high-water after generated standardized cohort, not isolated model allocation. Not an SLA, worst-case bound or100M-row verification.",
+  "work_units_proxy": 80000000,
+  "cases": [
+    {
+      "linkage": "ward",
+      "metric": "euclidean",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.2879707920073997,
+      "peak_kib": 219648,
+      "baseline_highwater_kib": 187220,
+      "additional_highwater_kib": 32428,
+      "merges": 1999,
+      "max_distance": 33.67483710420745
+    },
+    {
+      "linkage": "average",
+      "metric": "euclidean",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.23079194100864697,
+      "peak_kib": 220432,
+      "baseline_highwater_kib": 187824,
+      "additional_highwater_kib": 32608,
+      "merges": 1999,
+      "max_distance": 8.682006035529747
+    },
+    {
+      "linkage": "average",
+      "metric": "manhattan",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.19163862300047185,
+      "peak_kib": 220128,
+      "baseline_highwater_kib": 187592,
+      "additional_highwater_kib": 32536,
+      "merges": 1999,
+      "max_distance": 30.744009831183643
+    },
+    {
+      "linkage": "average",
+      "metric": "cosine",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.17836573100066744,
+      "peak_kib": 220244,
+      "baseline_highwater_kib": 187840,
+      "additional_highwater_kib": 32404,
+      "merges": 1999,
+      "max_distance": 1.0160008653614805
+    },
+    {
+      "linkage": "complete",
+      "metric": "euclidean",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.1467616619920591,
+      "peak_kib": 220296,
+      "baseline_highwater_kib": 187688,
+      "additional_highwater_kib": 32608,
+      "merges": 1999,
+      "max_distance": 11.839878938999153
+    },
+    {
+      "linkage": "complete",
+      "metric": "manhattan",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.24690241600910667,
+      "peak_kib": 219824,
+      "baseline_highwater_kib": 187368,
+      "additional_highwater_kib": 32456,
+      "merges": 1999,
+      "max_distance": 44.560450360930446
+    },
+    {
+      "linkage": "complete",
+      "metric": "cosine",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.198473645010381,
+      "peak_kib": 219956,
+      "baseline_highwater_kib": 187576,
+      "additional_highwater_kib": 32380,
+      "merges": 1999,
+      "max_distance": 1.888948428959018
+    },
+    {
+      "linkage": "single",
+      "metric": "euclidean",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.10132742999121547,
+      "peak_kib": 188980,
+      "baseline_highwater_kib": 187820,
+      "additional_highwater_kib": 1160,
+      "merges": 1999,
+      "max_distance": 5.313464115705724
+    },
+    {
+      "linkage": "single",
+      "metric": "manhattan",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.09245535200170707,
+      "peak_kib": 188672,
+      "baseline_highwater_kib": 187456,
+      "additional_highwater_kib": 1216,
+      "merges": 1999,
+      "max_distance": 18.57417392993197
+    },
+    {
+      "linkage": "single",
+      "metric": "cosine",
+      "rows": 2000,
+      "features": 20,
+      "elapsed_seconds": 0.07674317700730171,
+      "peak_kib": 205940,
+      "baseline_highwater_kib": 187532,
+      "additional_highwater_kib": 18408,
+      "merges": 1999,
+      "max_distance": 0.43591645359739917
+    }
+  ]
+}

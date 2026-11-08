@@ -70,10 +70,15 @@ def cluster(tmp_path_factory):
             env={**os.environ,'DATA_VIZ_DATA_DIR':str(scratch),**(extra or {})}
             process=subprocess.Popen([sys.executable,*args],cwd=ROOT/'backend',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
             processes.append(process);return process
+        # The disposable AI registry/provider fixture binds exactly this loopback
+        # host. Scope its explicit SSRF exception to API/worker test subprocesses;
+        # production defaults, dispatcher and test-process policy stay unchanged.
+        from cryptography.fernet import Fernet
+        provider_fixture={'PRISM_AI_ALLOWED_HOSTS':'127.0.0.1','PRISM_AI_ENCRYPTION_KEY':Fernet.generate_key().decode('ascii')}
         def worker(name,delay='0',queues='prism.interactive,prism.batch'):
-            return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
-        api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'])
-        api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'])
+            return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{**provider_fixture,'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
+        api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'],provider_fixture)
+        api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'],provider_fixture)
         workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
         dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'])
         dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'])

@@ -110,6 +110,21 @@ def validate(request, features):
     from fastapi import HTTPException
 
     h = request.hyperparameters
+    if request.method=='hdbscan':
+        from .density_hierarchy_policy import validate as validate_density_hierarchy
+        validate_density_hierarchy(request,features)
+    if request.method=='bootstrap_mean_ci':
+        from .bootstrap_policy import validate as validate_bootstrap
+        validate_bootstrap(request,features)
+    if request.method=='agglomerative_clustering':
+        from .agglomerative_policy import validate as validate_agglomerative
+        validate_agglomerative(request,features)
+    if request.method=='ks_2samp':
+        from .ks_two_sample_scope import validate_settings
+        validate_settings(request,features)
+    if request.method=='gaussian_mixture':
+        from .gaussian_mixture_policy import validate as validate_mixture
+        validate_mixture(request,features)
     if (
         request.method
         in {"gradient_boosting_classification", "gradient_boosting_regression"}

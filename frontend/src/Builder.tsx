@@ -1,3 +1,13 @@
+import {QqData} from './features/charts/QqData';
+import {NetworkData} from './features/charts/NetworkData';
+import {GanttData} from './features/charts/GanttData';
+import {AcfData} from './features/charts/AcfData';
+import {BumpData} from './features/charts/BumpData';
+import {AgreementData} from './features/charts/AgreementData';
+import {OhlcData} from './features/charts/OhlcData';
+import {MosaicData} from './features/charts/MosaicData';
+import {ComparisonData} from './features/charts/ComparisonData';
+import {DistributionData} from './features/charts/DistributionData';
 import {canAddWidget} from './features/dashboards/widgetPolicy';
 import {HelpTip} from './features/inputs/HelpTip';
 import {chartComputation,chartQueryKey,chartResultKey,chartInputIssues,temporal} from './features/charts/builderContract';
@@ -67,6 +77,14 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
       <section ref={sections.preview} id={sections.previewId} tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!canSave,run:save},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} title={t("차트 이미지 내보내기")} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t('PNG 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'svg')}])} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
         {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : inputIssues.length ? <Empty title={t('Complete the required chart inputs.')}>{t('Check the input requirements under data mapping.')}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("Unable to load the chart.")}</h3><p>{error}</p><button type="button" className="button" onClick={()=>{setMetricError('');setRequestRevision(value=>value+1);}}>{t("다시 시도")}</button></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
         <div className="chart-caption">{result ? <details><summary>{tx("전체 {0}행 기준",[number(result.source_rows)])}</summary><p>{result.note}</p></details> : <span>{t("오른쪽 패널에서 축과 집계를 설정하세요.")}</span>}{result?.truncated && <span className="badge warning">{t("일부 결과 표시")}</span>}</div>
+        {result?.distribution&&<DistributionData result={result}/>}
+        {result?.comparison&&<ComparisonData result={result}/>}
+        {result?.mosaic&&<MosaicData result={result}/>}
+        {result?.ohlc&&<OhlcData result={result}/>}
+        {result?.gantt&&<GanttData result={result}/>} {result?.network&&<NetworkData result={result}/>} {result?.qq&&<QqData result={result}/>}
+        {result?.acf&&<AcfData result={result}/>}
+        {result?.bump&&<BumpData result={result}/>}
+        {result?.agreement&&<AgreementData result={result}/>}
       </section>
       <section className="panel data-preview"><div className="section-heading"><div><h2>{t("원본 데이터 미리보기")}</h2><span className="muted">{tx("화면 영역 조회 / 전체 {0}행",[number(previewDataset?.rows)])}</span></div><button className="text-button" aria-expanded={tableVisible} aria-controls="builder-data-preview" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? t("접기") : t("펼치기")} <ChevronDown size={13} /></button></div>{tableVisible && previewDataset && <div id="builder-data-preview"><DatasetTable key={previewDataset.id} dataset={previewDataset} /></div>}</section>
     </div>

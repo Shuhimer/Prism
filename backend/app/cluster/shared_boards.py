@@ -321,6 +321,59 @@ def analysis(grant_id: str, widget_id: str):
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
         from ..result_basis import public
         result.update(metrics=[], tables=[], plot=None, notes=source.get('notes', []), basis=public(source.get('basis')))
+        if source.get('method') == 'hdbscan':
+            from ..features.analytics.density_receipts import public_density_receipt
+            receipt = public_density_receipt(source.get('density_model'),
+                projection_features=(source.get('plot') or {}).get('projection_features', []) if view == 'plot' else [],
+                selection=source.get('automatic_selection'))
+            if receipt is not None:result['density_model'] = receipt
+        if source.get('method') == 'bootstrap_mean_ci':
+            from ..features.analytics.bootstrap_receipts import public_interval_diagnostics, interval_family
+            receipt = public_interval_diagnostics(source.get('bootstrap_interval'), include_interval=view == 'summary')
+            if receipt is not None:result['bootstrap_interval'] = receipt
+            family = interval_family(source.get('interval_family'))
+            if family is not None:result['interval_family'] = family
+        if source.get('method') == 'fisher_exact':
+            from ..features.analytics.inference_receipts import public_fisher_receipt
+            inference = public_fisher_receipt(source.get('inference'))
+            if inference is not None:
+                result['inference'] = inference
+        if source.get('method') == 'gaussian_mixture':
+            from ..features.analytics.mixture_receipts import public_mixture_receipt
+            mixture = public_mixture_receipt(source.get('mixture_model'),
+                projection_features=(source.get('plot') or {}).get('projection_features', []) if view == 'plot' else [],
+                selection=source.get('automatic_selection'))
+            if mixture is not None:
+                result['mixture_model'] = mixture
+        if source.get('method') == 'ks_2samp':
+            from ..features.analytics.ks_receipts import public_ks_receipt, public_ks_columns
+            receipt = public_ks_receipt(source.get('ks_test'))
+            if receipt is not None:
+                result['ks_test'] = receipt
+            if source.get('column_results'):
+                result['column_results'] = public_ks_columns(source['column_results'])
+        if source.get('method') == 'welch_anova':
+            from ..features.analytics.welch_receipts import welch_receipt, welch_columns, correction
+            receipt = welch_receipt(source.get('welch_test'))
+            if receipt is not None:
+                result['welch_test'] = receipt
+            if source.get('column_results'):
+                result['column_results'] = welch_columns(source['column_results'])
+            family = correction(source.get('multiple_testing'))
+            if family is not None:
+                result['multiple_testing'] = family
+        if source.get('method') == 'seasonal_decompose':
+            from ..features.analytics.seasonal_receipts import public_decomposition_receipt
+            receipt = public_decomposition_receipt(source.get('decomposition'))
+            if receipt is not None:
+                result['decomposition'] = receipt
+        if source.get('method') == 'agglomerative_clustering':
+            from ..features.analytics.agglomerative_receipts import public_hierarchy_receipt
+            receipt = public_hierarchy_receipt(source.get('agglomerative_model'),
+                projection_features=(source.get('plot') or {}).get('projection_features', []) if view == 'plot' else [],
+                selection=source.get('automatic_selection'))
+            if receipt is not None:
+                result['agglomerative_model'] = receipt
         from ..features.analytics.evaluation import public_evaluation
         evidence = public_evaluation(source.get('evaluation'))
         if evidence is not None:
@@ -328,6 +381,9 @@ def analysis(grant_id: str, widget_id: str):
         from ..features.analytics.adaptive import public_receipt
         from ..features.analytics.estimators import public_parameters
         receipt=public_receipt(source.get('automatic_selection'))
+        if source.get('method') == 'ks_2samp':
+            from ..features.analytics.ks_receipts import public_ks_selection
+            receipt = public_ks_selection(source.get('automatic_selection'))
         if receipt is not None:result['automatic_selection']=receipt
         applied=public_parameters(source.get('applied_parameters'))
         if applied is not None:result['applied_parameters']=applied
@@ -338,11 +394,38 @@ def analysis(grant_id: str, widget_id: str):
             if not isinstance(index, int) or not 0 <= index < len(source.get('tables', [])):
                 raise HTTPException(404, '공유 분석 테이블이 없습니다.')
             result['tables'] = [source['tables'][index]]
+            if source.get('method') == 'bootstrap_mean_ci':
+                from ..features.analytics.bootstrap_receipts import selected_interval_table
+                result['tables'] = [selected_interval_table(source['tables'][index])]
+            if source.get('method') == 'ks_2samp':
+                from ..features.analytics.ks_receipts import public_ks_combined_table
+                combined = public_ks_combined_table(result['tables'])
+                if combined is not None:
+                    result['tables'] = [combined]
         else:
             result['metrics'] = source.get('metrics', [])
             result['notes'] = source.get('notes', [])
+            if source.get('method') == 'bootstrap_mean_ci':
+                # A selected CI summary is an interval artifact, including its
+                # bounds/statuses even when numeric cards contain nulls.
+                from ..features.analytics.bootstrap_receipts import interval_table, interval_metrics
+                result['metrics'] = interval_metrics(source.get('bootstrap_interval'))
+                table = interval_table(source)
+                result['tables'] = [table] if table is not None else []
             if not result['metrics'] and source.get('tables'):
                 result['tables'] = [source['tables'][0]]
+                if source.get('method') == 'bootstrap_mean_ci':
+                    from ..features.analytics.bootstrap_receipts import interval_table
+                    table = interval_table(source)
+                    result['tables'] = [table] if table is not None else []
+                if source.get('method') == 'seasonal_decompose':
+                    from ..features.analytics.seasonal_receipts import public_decomposition_table
+                    result['tables'] = [public_decomposition_table(source.get('decomposition'))]
+                if source.get('method') == 'ks_2samp':
+                    from ..features.analytics.ks_receipts import public_ks_combined_table
+                    combined = public_ks_combined_table(result['tables'])
+                    if combined is not None:
+                        result['tables'] = [combined]
         return {'id': widget_id, 'created_at': job['created_at'], 'result': result}
 
 

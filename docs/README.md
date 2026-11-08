@@ -9,7 +9,8 @@
 | 표·분포·컬럼 정보·자료형 보정 | [데이터 탐색 가이드](product/data-exploration.md) |
 | 데이터 탐색·차트·보고서 작성 | [화면으로 따라 하는 사용자 가이드](product/user-guide.md) |
 | 대시보드 배치·연동·초안 복구·PNG | [대시보드 가이드](product/dashboards.md) |
-| 차트 종류·입력·시간 집계 | [34종 차트 가이드](product/charts.md) |
+| 확장 차트·분석 사용 방법 | [새 기능 가이드](product/chart-analysis-expansion.md) |
+| 차트 종류·입력·시간 집계 | [차트 가이드](product/charts.md) |
 | 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md) |
 | 분석별 자동 표본·최근 구간 처리 | [입력 범위와 결과 해석](product/analysis-scope.md) |
 | 모델 설정 변경·실험 | [하이퍼파라미터 화면 가이드](product/model-parameters.md) |

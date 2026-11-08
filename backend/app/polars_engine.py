@@ -57,11 +57,74 @@ def coordinate(column, dtype):
 def category(column): return pl.col(column).cast(pl.String,strict=False)
 
 
+def _temporal_membership(frame, column, values):
+    """Compare native SQL-minted temporal labels through bounded integer literals.
+
+    Only caller-supplied filter tokens (<=200), never source rows, enter DuckDB.
+    Canonical-string validation preserves the existing SQL VARCHAR-IN contract;
+    parsing does not widen a finer token to a coarser source timestamp.
+    """
+    dtype=frame.collect_schema()[column]
+    if dtype==pl.Date:
+        cast='DATE';coordinate=pl.col(column).cast(pl.Int32)
+        expression="date_diff('day',DATE '1970-01-01',valid)"
+    elif isinstance(dtype,pl.Datetime):
+        unit='us' if dtype.time_zone else dtype.time_unit
+        cast='TIMESTAMPTZ' if dtype.time_zone else {'ns':'TIMESTAMP_NS','us':'TIMESTAMP','ms':'TIMESTAMP_MS'}[unit]
+        coordinate=pl.col(column).dt.epoch(unit)
+        expression={'ns':'epoch_ns(valid)','us':'epoch_us(valid)','ms':'epoch_ms(valid)'}[unit]
+    else:
+        return category(column).is_in(values)
+    if not values:return pl.lit(False)
+    with sql.session() as connection:
+        connection.execute("SET TimeZone='UTC'")
+        rows=connection.execute(f"""SELECT {expression} FROM (
+            SELECT CASE WHEN isfinite(value) AND CAST(value AS VARCHAR)=raw THEN value END AS valid
+            FROM (SELECT raw,TRY_CAST(raw AS {cast}) AS value FROM UNNEST(?::VARCHAR[]) t(raw)))""",[values]).fetchall()
+    native=[row[0] for row in rows if row[0] is not None]
+    return coordinate.is_in(native) if native else pl.lit(False)
+
+
+def _canonical_float_selection_labels(dtype, values):
+    """Mint SQL-native tokens from <=200 bounded rendered category labels only.
+
+    This is a selection producer, not a reinterpretation of incoming filters.
+    The caller retains existing presentation labels and nonfinite legacy tokens.
+    """
+    dtype=dtype.upper()
+    if dtype not in {'FLOAT','REAL','FLOAT32','DOUBLE','FLOAT64'} or not values:return values
+    if len(values)>200:raise HTTPException(422,'Native category selection output exceeds its bounded label budget.')
+    cast='FLOAT' if dtype in {'FLOAT','REAL','FLOAT32'} else 'DOUBLE'
+    with sql.session() as connection:
+        return [row[0] for row in connection.execute(f"""SELECT CASE WHEN isfinite(value)
+            THEN CAST(value AS VARCHAR) ELSE raw END
+            FROM (SELECT raw,TRY_CAST(raw AS {cast}) AS value FROM UNNEST(?::VARCHAR[]) t(raw))""",[values]).fetchall()]
+
+
+def _float_membership(frame, column, values):
+    """Keep legacy labels and add exact SQL-canonical Float32/64 tokens."""
+    legacy=category(column).is_in(values)
+    dtype=frame.collect_schema()[column]
+    if dtype not in (pl.Float32,pl.Float64) or not values:return legacy
+    cast='FLOAT' if dtype==pl.Float32 else 'DOUBLE'
+    # Only finite canonical literals are added: e.g. '01' is never rewritten to1.
+    with sql.session() as connection:
+        native=[row[0] for row in connection.execute(f"""SELECT CASE
+            WHEN isfinite(value) AND CAST(value AS VARCHAR)=raw THEN value END
+            FROM (SELECT raw,TRY_CAST(raw AS {cast}) AS value FROM UNNEST(?::VARCHAR[]) t(raw))""",[values]).fetchall() if row[0] is not None and row[0]!=0]
+    # Signed zero retains string identity; grouped zero edges explicitly mint both aliases.
+    return legacy | pl.col(column).is_in(native) if native else legacy
+
+
 def apply_filters(frame,conditions,columns):
     for condition in conditions:
         if condition.column not in columns: raise HTTPException(422,f'필터 열이 없습니다: {condition.column}')
         if condition.operator=='in':
-            predicate=category(condition.column).is_in([v for v in condition.values if v is not None])
+            values=[v for v in condition.values if v is not None]
+            dtype=columns[condition.column]
+            predicate=(_temporal_membership(frame,condition.column,values) if sql.temporal(dtype)
+                       else _float_membership(frame,condition.column,values) if sql.numeric(dtype)
+                       else category(condition.column).is_in(values))
             if None in condition.values: predicate=predicate.fill_null(False) | pl.col(condition.column).is_null()
         else:
             dtype=columns[condition.column]

@@ -168,7 +168,7 @@ make cluster-down
 
 ## 메뉴·AI 분석 카탈로그
 
-`features/analytics/catalog.py`는 42개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, `analysis_catalog`와 `supported_features`는 agent에 동일 내용을 제공한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
+`features/analytics/catalog.py`는 52개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, agent의 `analysis_catalog`는 같은 상세 계약을 제공한다. `supported_features`는 개수·분야·상세 도구 포인터의 작은 개요를 반환해 카탈로그 중복으로 도구 응답 한도를 넘지 않게 한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
 
 `ScreenContext.analysis_category`와 `navigation_path`는 현재 위치를 전달하는 비신뢰 입력이며 권한 근거가 아니다. 데이터셋·컬럼·필터 검증은 기존 도구에서 계속 수행한다. 대시보드 필터를 다른 페이지의 agent 요청에 암묵적으로 승계하지 않는다. `AgentAnalysis`의 상세 열기는 실제 job ID·데이터셋·방법으로 이력 화면을 복원한다.
 
@@ -180,7 +180,7 @@ make cluster-down
 - `backend/tests/data/test_preparation.py`: `PRISM_RUN_PYTHON_CONTAINER_TESTS=1`로 실행 이미지 기반 실제 Docker 검증(실행 변수는 해당 fixture 참조).
 - `backend/tests/dashboard/test_point_sample_cache.py`: 필터·버전 격리, 권한 재검증, 프로세스 간 표본 재사용, 디스크 예산.
 - `backend/tests/cluster/test_cache_scheduling.py`: 실제 PostgreSQL에서 캐시 접수 독립성·miss 잠금 해제·전체 할당량.
-- `tools/charts_acceptance.py --port 18117 --output /tmp/prism-chart-review`: 다른 개발 서버와 충돌하지 않는 포트로 34종 차트와 시간축·필터 연동을 검증한다. 기본 포트는 18091이다.
+- `tools/charts_acceptance.py --port 18117 --output /tmp/prism-chart-review`: 기존 기본34종을 대상으로 다른 개발 서버와 충돌하지 않는 포트로 차트와 시간축·필터 연동을 검증한다. 기본 포트는 18091이다.
 
 ## Agent 실행 API 타입 계약
 
@@ -218,3 +218,6 @@ Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필
 설정 공용 변경 잠금은 `features/settings/useExclusiveAction.ts`에 있습니다. 폴링/목록의 `loading`과 변경 작업의 `pending`을 분리하고, 서버 변경에는 기존 revision과 권한 검사를 유지하세요. Join/Pivot의 실행 전 검사는 `features/modeling/validation.ts`, 서버의 중복 키 거절은 `JoinSpec`이 소유합니다.
 
 Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.
+
+
+추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그44종과 혼동하지 않는다.

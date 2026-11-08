@@ -421,6 +421,7 @@ def category_counts(args, *, deadline=None):
 
 class AnalysisResultTool(Strict):
     job_id: str = Field(min_length=1, max_length=200)
+    column_index: int | None = Field(default=None, ge=0)
 
 
 def analysis_result(args):
@@ -432,6 +433,33 @@ def analysis_result(args):
         return result
     source = (job.get('result') or {}).get('analysis')
     if not source: raise ValueError('Analysis result missing')
+    if args.column_index is not None:
+        # jobs.get above authorizes the actual stored job before its columns or
+        # index bounds are resolved. The request never supplies a replacement run.
+        entries = source.get('column_results')
+        if not isinstance(entries, list) or not entries or args.column_index >= len(entries):
+            raise HTTPException(422, 'Select a column index from this authorized analysis batch.')
+        entry = entries[args.column_index]
+        from .features.analytics.welch_receipts import correction
+        family = correction(source.get('multiple_testing'))
+        if family is None:
+            family = next((correction(item.get('result', {}).get('multiple_testing')) for item in entries
+                           if correction(item.get('result', {}).get('multiple_testing')) is not None), None)
+        result.update(column_index=args.column_index, column=entry.get('column'), column_status=entry.get('status'),
+                      requested_family_size=len(entries))
+        if source.get('method') == 'bootstrap_mean_ci':
+            from .features.analytics.bootstrap_receipts import interval_family
+            receipt = interval_family(source.get('interval_family'))
+            if receipt is not None:result['interval_family'] = receipt
+        if family is not None:
+            result['multiple_testing'] = family
+        if entry.get('status') != 'succeeded':
+            return {**result, 'method': source.get('method'), 'error': safe_text(entry.get('error', 'Column analysis failed.'))[:500],
+                    'metrics': [], 'tables': [], 'notes': ['The selected column failed; no computed result is available.'],
+                    'available_views': {'summary': True, 'plot': False, 'tables': []},
+                    'scope': 'Authorized failed-column explanation; the parent job may contain other successful columns.'}
+        from .features.analytics.column_batches import select_result
+        source = select_result(source, args.column_index)
     result.update({key: source[key] for key in ('dataset_id', 'method', 'parameters', 'source_rows', 'used_rows', 'dropped_rows', 'sampled', 'population_rows', 'sample_rows', 'provenance', 'filters', 'automatic_selection','applied_parameters') if key in source})
     if source.get('column_results'):
         result['column_results']=[{'column_index':i,'column':entry['column'],'status':entry['status'],'error':entry.get('error'),
@@ -439,14 +467,109 @@ def analysis_result(args):
     result['available_views'] = {'summary': True, 'plot': bool(source.get('plot')), 'tables': [{'table_index':i,'title':table.get('title','')} for i,table in enumerate(source.get('tables',[])[:101])]}
     result['metrics'] = source.get('metrics', [])[:30]
     result['notes'] = source.get('notes', [])[:10]
+    if source['method'] == 'fisher_exact' and isinstance(source.get('inference'), dict):
+        # This receipt contains bounded aggregate inference, including missing
+        # component statuses that cannot be represented by numeric cards alone.
+        from .features.analytics.inference_receipts import public_fisher_receipt
+        result['inference'] = public_fisher_receipt(source['inference'])
+    if source['method'] == 'gaussian_mixture':
+        from .features.analytics.mixture_receipts import authorized_mixture_receipt
+        mixture = authorized_mixture_receipt(source.get('mixture_model'))
+        if mixture is not None:
+            result['mixture_model'] = mixture
     result['tables'] = []
+    if source['method'] == 'hdbscan':
+        from .features.analytics.density_receipts import authorized_density_receipt, authorized_density_tables, authorized_density_profiles
+        receipt = authorized_density_receipt(source.get('density_model'))
+        if receipt is not None:result['density_model'] = receipt
+        result['tables'] = authorized_density_tables(source)
+        result['cluster_profiles'] = authorized_density_profiles(source)
+    if source['method'] == 'bootstrap_mean_ci':
+        from .features.analytics.bootstrap_receipts import interval_receipt, interval_columns, interval_family, interval_table, interval_overview_policy, interval_metrics
+        result['metrics'] = interval_metrics(source.get('bootstrap_interval'))
+        receipt = interval_receipt(source.get('bootstrap_interval'))
+        if receipt is not None:result['bootstrap_interval'] = receipt
+        family = interval_family(source.get('interval_family'))
+        if family is not None:result['interval_family'] = family
+        if source.get('column_results'):
+            result['column_results'] = interval_columns(source['column_results'])
+            result['interval_reporting'] = interval_overview_policy(source['column_results'])
+            result['automatic_selection'] = {'strategy': 'per_column', 'effective_mode': 'per_column'}
+        table = interval_table(source)
+        result['tables'] = [table] if table is not None else []
+    if source['method'] == 'agglomerative_clustering':
+        from .features.analytics.agglomerative_receipts import authorized_hierarchy_receipt, authorized_hierarchy_tables, authorized_cluster_profiles
+        receipt = authorized_hierarchy_receipt(source.get('agglomerative_model'))
+        if receipt is not None:
+            result['agglomerative_model'] = receipt
+        result['tables'], result['hierarchy_summary'] = authorized_hierarchy_tables(source)
+        result['cluster_profiles'] = authorized_cluster_profiles(source)
+    if source['method'] == 'seasonal_decompose':
+        from .features.analytics.seasonal_receipts import public_decomposition_receipt, authorized_phase_tables
+        receipt = public_decomposition_receipt(source.get('decomposition'))
+        if receipt is not None:
+            result['decomposition'] = receipt
+        result['tables'], result['phase_summary'] = authorized_phase_tables(source)
+    if source['method'] == 'welch_anova':
+        from .features.analytics.welch_receipts import welch_receipt, welch_columns, welch_combined_table, welch_detail_tables, correction
+        batch = bool(source.get('column_results'))
+        if batch:
+            result['column_results'] = welch_columns(source['column_results'])
+            combined = welch_combined_table(source, compact=True)
+            result['tables'] = [combined] if combined is not None else []
+            result['group_details'] = {'omitted': True, 'reason': 'Use column_index for full authorized group aggregates.',
+                                       'requested_columns': len(source['column_results']), 'detail_group_limit': 20}
+            # All per-column counts are preserved below; duplicating the full
+            # selection list would exceed the existing tool budget at 30×20.
+            result['automatic_selection'] = {'strategy': 'per_column', 'effective_mode': 'per_column'}
+        else:
+            receipt = welch_receipt(source.get('welch_test'), full=True)
+            if receipt is not None:
+                result['welch_test'] = receipt
+            result['tables'] = welch_detail_tables(source.get('welch_test'))
+        family = correction(source.get('multiple_testing'))
+        if family is not None:
+            result['multiple_testing'] = family
+    if source['method'] == 'ks_2samp':
+        from .features.analytics.ks_receipts import public_ks_receipt, public_ks_columns, public_ks_combined_table, public_ks_selection
+        receipt = public_ks_receipt(source.get('ks_test'))
+        if receipt is not None:
+            result['ks_test'] = receipt
+        if source.get('column_results'):
+            result['column_results'] = public_ks_columns(source['column_results'])
+        selection = public_ks_selection(source.get('automatic_selection'))
+        if selection is not None:
+            result['automatic_selection'] = selection
+        combined = public_ks_combined_table(source.get('tables', []))
+        if combined is not None:
+            result['tables'] = [combined]
     # These methods' tables contain aggregate statistics/coefficient summaries.
     # Other methods may include individual observations, ECDF/QQ or predictions.
-    if source['method'] in {'descriptive', 'correlation', 'ttest', 'anova', 'regression'}:
-        for table in source.get('tables', [])[:2]:
+    if source['method'] in {'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'chi_square', 'mcnemar', 'fisher_exact'}:
+        tables = source.get('tables', [])
+        # The first chi-square table repeats metrics. Prefer the observed and
+        # expected cell counts so sparse-table interpretation has both inputs.
+        aggregate_titles = {'chi_square': {'Observed counts', 'Expected counts'},
+                            'mcnemar': {'Metrics', 'Transition counts'},
+                            'fisher_exact': {'Metrics', 'Observed counts'}}
+        allowed_titles = aggregate_titles.get(source['method'])
+        indices = [index for index, table in enumerate(tables)
+                   if allowed_titles is None or table.get('title') in allowed_titles]
+        receipts = []
+        for index in indices[:2]:
+            table = tables[index]
             columns = table.get('columns', [])[:20]
+            rows = table.get('rows', [])
             result['tables'].append({'title': table.get('title', ''), 'columns': columns,
-                                     'rows': [{key: row.get(key) for key in columns} for row in table.get('rows', [])[:40]]})
+                                     'rows': [{key: row.get(key) for key in columns} for row in rows[:40]]})
+            receipts.append({'source_index': index, 'title': table.get('title', ''),
+                             'source_rows': len(rows), 'returned_rows': min(40, len(rows)),
+                             'rows_truncated': len(rows) > 40,
+                             'columns_truncated': len(table.get('columns', [])) > 20})
+        result['table_summary'] = {'source_tables': len(tables), 'returned_tables': len(result['tables']),
+                                   'omitted_tables': len(tables) - len(result['tables']),
+                                   'table_limit': 2, 'row_limit': 40, 'column_limit': 20,
+                                   'tables': receipts}
     if source['method']=='ruptures':
         # Segment summaries are aggregates. Boundary keys may identify observations.
         result['segmentation']=source.get('segmentation',{})
@@ -468,7 +591,12 @@ def submit_analysis(args):
     profile, available = validate_columns(args.dataset_id, list(dict.fromkeys(args.config.features + args.config.order_keys + [c for c in (args.config.target, args.config.group, args.config.order_column, args.config.event_column) if c])))
     if args.config.persist_model: raise ValueError('Agent analysis cannot persist models')
     numeric = {c['name'] for c in profile['columns'] if engine.numeric(c['dtype'])}
-    if args.config.method != 'descriptive' and any(c not in numeric for c in args.config.features): raise ValueError('Numeric features required')
+    from .features.analytics.aggregate_handlers import get_handler
+    handler = get_handler(args.config.method)
+    if handler is not None:
+        handler.validate_roles(args.config, available)
+    elif args.config.method != 'descriptive' and any(c not in numeric for c in args.config.features):
+        raise ValueError('Numeric features required')
     engine.where(args.filters, available)
     payload = {'identifier': args.dataset_id, 'spec': args.config.model_dump(), 'filters': [f.model_dump() for f in args.filters]}
     from . import agent_runs
@@ -515,7 +643,7 @@ TOOLS = {
     'plan_task': (PublicPlan, 'Publish 1–6 short user-facing task steps, not private reasoning. Use for multi-step work; revise after evidence changes. Never include secrets.'),
     'preparation_sql_sources': (Sources, 'Inspect authorized SQL source identity, table names and dialects without credentials or raw rows. Confirm same_database before suggesting SQL pushdown across sources. Ordinary snapshots may have unknown SQL provenance.'),
     'propose_preparation': (PreparationProposal, 'Draft a complete DAG recipe with GUI operations or isolated pandas/Polars Python code, or a sql_tuning advisory for verified same-database sources. The user reviews and applies the draft; no execution or source query mutation occurs.'),
-    'get_analysis_result': (AnalysisResultTool, 'Read an authorized analysis job status and bounded computed aggregate metrics/tables for follow-up explanations. Never returns plots, individual observations or prediction rows.'),
+    'get_analysis_result': (AnalysisResultTool, 'Read an authorized analysis job status and bounded aggregate metrics/tables. Batch overviews retain all test statuses and correction families; use optional column_index from that authorized batch for full group-aggregate detail or a failed-column explanation. Never returns plots, individual observations or prediction rows.'),
     'category_counts': (CategoryTool, 'Discover bounded aggregate category values and counts for natural-language filters; no raw rows.'),
     'set_filters': (Proposal, 'Validate a set_filters proposal with real CrossFilter conditions; UI applies it after user confirmation.'),
     'run_analysis': (AnalysisTool, 'Execute actual statistical or mining analysis as a background job. Include current filters explicitly; no child job waiting. Cannot persist trained models.'),
@@ -836,6 +964,9 @@ def _chat(request, config):
                     from .features.analytics.preflight import check
                     validate_columns(args.dataset_id, args.config.features)
                     result = check(args.dataset_id, args.config)
+                    if args.config.method == 'bootstrap_mean_ci':
+                        from .features.analytics.bootstrap_receipts import interval_preflight
+                        result = interval_preflight(result)
                     result['scope_note'] = 'Unfiltered input preflight; filters can reduce valid observations at execution.'
                 elif name == 'dataset_metadata':
                     result = metadata(args.dataset_id, args.model_dump(exclude={'dataset_id'}), deadline=deadline)
@@ -867,7 +998,8 @@ def _chat(request, config):
                 else:
                     from .features.analytics.catalog import catalog
                     from .features.visualization.contracts import catalog as chart_catalog
-                    result = {'navigation':{'groups':['Data','Visualization','Analysis','Reporting'],'data_pages':{'management':'Source registration, connectors, deletion, type correction and lineage','data':'Rows, schema and selected-column distributions','modeler':'GUI/Python preprocessing, joins and pivots','relationships':'Non-merging dataset relationships'},'visualization_page':'builder','reporting_page':'dashboard','placement':'User preference: top OR left; library visibility is independent'},'chart_catalog':chart_catalog(),'analysis_catalog':catalog(), 'features': ['charts', 'dashboards', 'cross filters', 'dataset relationship ERD with directed cross-dataset chart/table filters', 'joins', 'pivots', 'statistical analysis', 'AI insight widgets', 'preparation DAG drafts', 'Python preprocessing drafts', 'SQL tuning advice'], 'limits': 'Suggestions require manual application. Explicit UI requests can use apply_visualization when enabled; the client verifies current context. No raw rows, arbitrary code or URLs. Authorized app operations reuse service permissions; credentials, file uploads and destructive confirmation use the existing UI.'}
+                    charts, analyses = chart_catalog(), catalog()
+                    result = {'navigation':{'groups':['Data','Visualization','Analysis','Reporting'],'data_pages':{'management':'Source registration, connectors, deletion, type correction and lineage','data':'Rows, schema and selected-column distributions','modeler':'GUI/Python preprocessing, joins and pivots','relationships':'Non-merging dataset relationships'},'visualization_page':'builder','reporting_page':'dashboard','placement':'User preference: top OR left; library visibility is independent'},'catalog_tools':{'charts':'chart_catalog','analyses':'analysis_catalog','usage':'Call the individual catalog tools for complete input roles, settings, execution policies and limits before choosing a method.'},'capabilities':{'chart_count':len(charts['charts']),'analysis_count':len({method for category in analyses['categories'] for method in category['methods']}),'analysis_categories':[{'id':category['id'],'label':category['label'],'methods':category['methods']} for category in analyses['categories']]}, 'features': ['charts', 'dashboards', 'cross filters', 'dataset relationship ERD with directed cross-dataset chart/table filters', 'joins', 'pivots', 'statistical analysis', 'AI insight widgets', 'preparation DAG drafts', 'Python preprocessing drafts', 'SQL tuning advice'], 'limits': 'Suggestions require manual application. Explicit UI requests can use apply_visualization when enabled; the client verifies current context. No raw rows, arbitrary code or URLs. Authorized app operations reuse service permissions; credentials, file uploads and destructive confirmation use the existing UI.'}
                 from . import agent_runs
                 agent_runs.checkpoint_pins()
                 references=record_tool_references(references,name,result)

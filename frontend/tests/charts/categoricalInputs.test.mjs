@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile(new URL('../../src/features/analytics/categoricalInputs.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {analysisPayload,changeCategoricalRole,hasRequiredAnalysisFeatures,fullExecutionMode,agglomerativeSettings,sampledExecutionMode}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+test('categorical roles preserve ordered incomplete positions and duplicate recovery',()=>{
+ assert.deepEqual(changeCategoricalRole([],1,'outcome'),['','outcome']);
+ assert.equal(hasRequiredAnalysisFeatures({method:'chi_square',features:['','outcome']}),false);
+ assert.deepEqual(changeCategoricalRole(['channel','outcome'],0,'outcome'),['outcome','']);
+ assert.equal(hasRequiredAnalysisFeatures({method:'chi_square',features:['channel','outcome']}),true);
+ assert.equal(hasRequiredAnalysisFeatures({method:'chi_square',features:['a','a']}),false);
+ assert.equal(hasRequiredAnalysisFeatures({method:'chi_square',features:['a','b','c']}),false);
+ assert.equal(hasRequiredAnalysisFeatures({method:'descriptive',features:['a']}),true);
+ assert.equal(hasRequiredAnalysisFeatures({method:'kaplan_meier',features:[]}),true);
+});
+
+test('paired binary roles require explicit opaque positive state without altering it',()=>{
+ const token='["number","9007199254740993"]';
+ assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','after']}),false);
+ assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','after'],positive_category:token}),true);
+ assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','before'],positive_category:token}),false);
+});
+
+test('categorical payload excludes invalid hidden numeric model controls',()=>{
+ const config={method:'mcnemar',features:['before','after'],positive_category:'["text","yes"]',eps:NaN,hyperparameters:{max_iter:NaN},execution_mode:'exact'};
+ assert.deepEqual(analysisPayload(config),{method:'mcnemar',features:['before','after'],positive_category:'["text","yes"]',execution_mode:'exact'});
+ const numeric={method:'dbscan',features:['x'],eps:NaN};assert.equal(analysisPayload(numeric),numeric);
+});
+
+test('Gaussian mixture request keeps only used model settings and leaves KMeans k untouched',()=>{
+ const config={method:'gaussian_mixture',features:['x'],target:'old',group:'old',order_column:'old',persist_model:true,tuning:{enabled:true},k:1,eps:NaN,execution_mode:'auto',hyperparameters:{mixture_components:1,covariance_type:'diag',gmm_n_init:1,reg_covar:1e-6,mixture_tol:.001,max_iter:100,seed:42,n_init:NaN}};
+ const payload=analysisPayload(config);assert.equal(payload.hyperparameters.mixture_components,1);assert.equal(payload.hyperparameters.gmm_n_init,1);assert.equal(payload.hyperparameters.n_init,undefined);assert.equal(payload.target,undefined);assert.equal(payload.persist_model,undefined);assert.equal(payload.k,undefined);
+ const kmeans={...config,method:'kmeans',k:2};assert.equal(analysisPayload(kmeans),kmeans);
+});
+
+test('KS payload separates p calculation from scope and excludes unrelated model state',()=>{
+ const config={method:'ks_2samp',features:['x','y'],group:'cohort',execution_mode:'sample',sample_size:100,persist_model:true,target:'stale',eps:NaN,hyperparameters:{ks_alternative:'greater',ks_p_method:'exact',reg_covar:NaN}};
+ const payload=analysisPayload(config);assert.deepEqual(payload.hyperparameters,{ks_alternative:'greater',ks_p_method:'exact'});assert.equal(payload.execution_mode,'sample');assert.equal(payload.group,'cohort');assert.equal(payload.persist_model,undefined);assert.equal(payload.target,undefined);
+});
+
+test('Welch payload keeps full source roles and ignores stale unused model settings',()=>{
+ const payload=analysisPayload({method:'welch_anova',features:['a','b'],group:'g',execution_mode:'auto',target:'bad',persist_model:true,sample_size:NaN,k:NaN,hyperparameters:{seed:NaN}});assert.deepEqual(payload,{method:'welch_anova',features:['a','b'],group:'g',execution_mode:'auto'});
+});
+
+test('Welch scope UI and request agree after switching or restoring unsupported sampled/latest modes',()=>{
+ for(const value of ['auto','exact','sample','latest',undefined]){const mode=fullExecutionMode(value);assert.ok(['auto','exact'].includes(mode));assert.equal(analysisPayload({method:'welch_anova',features:['x'],group:'g',execution_mode:value}).execution_mode,mode);}
+ assert.equal(fullExecutionMode('exact'),'exact');assert.equal(fullExecutionMode('sample'),'auto');
+});
+
+test('seasonal one-series request strips stale multiorder/models and uses coherent ordered scope',()=>{
+ for(const mode of ['auto','exact','latest','sample']){const payload=analysisPayload({method:'seasonal_decompose',features:['amount'],order_column:'time',order_columns:['stale','extra'],target:'bad',group:'bad',sample_size:NaN,k:NaN,persist_model:true,scenario_run_id:'old',tuning:{enabled:true},execution_mode:mode,hyperparameters:{seed:NaN,seasonal_period:4,seasonal_model:'multiplicative',seasonal_component_view:'residual'}});assert.equal(payload.execution_mode,mode==='sample'?'auto':mode);assert.equal(payload.order_column,'time');assert.equal(payload.hyperparameters.seasonal_period,4);for(const key of ['group','target','order_columns','persist_model','tuning','scenario_run_id','sample_size','k'])assert.ok(!(key in payload));assert.ok(!('seed'in payload.hyperparameters));}
+});
+
+test('hierarchy UI/request normalize Ward metric, unsupported latest and cohort-only seed without stale models',()=>{
+ const base={method:'agglomerative_clustering',features:['x'],execution_mode:'latest',sample_size:2000,group:'old',target:'old',order_column:'old',persist_model:true,k:NaN,tuning:{enabled:true},hyperparameters:{agglomerative_clusters:1,agglomerative_linkage:'ward',agglomerative_metric:'manhattan',mixture_components:NaN,seed:0}};
+ const payload=analysisPayload(base);assert.equal(sampledExecutionMode('latest'),'auto');assert.equal(payload.execution_mode,'auto');assert.equal(agglomerativeSettings(base).agglomerative_metric,'euclidean');assert.equal(payload.hyperparameters.agglomerative_metric,'euclidean');assert.equal(payload.hyperparameters.seed,0);for(const key of ['target','group','order_column','persist_model','k','tuning'])assert.ok(!(key in payload));assert.ok(!('mixture_components'in payload.hyperparameters));
+ const nonWard=analysisPayload({...base,hyperparameters:{...base.hyperparameters,agglomerative_linkage:'average'}});assert.equal(nonWard.hyperparameters.agglomerative_metric,'manhattan');
+ const exact=analysisPayload({...base,execution_mode:'exact',sample_size:NaN,hyperparameters:{...base.hyperparameters,seed:NaN}});assert.ok(!('sample_size'in exact));assert.ok(!('seed'in exact.hyperparameters));
+});
+test('bootstrap uses only its active independent-interval inputs and preserves declared invalid designs for server rejection',()=>{
+ const stale={method:'bootstrap_mean_ci',features:['a','b'],observation_unit:'time',execution_mode:'latest',confidence_level:.975,alpha:NaN,target:'stale',group:'old',order_column:'time',persist_model:true,k:NaN,hyperparameters:{bootstrap_resamples:199,bootstrap_method:'basic',seed:0,agglomerative_clusters:NaN}},payload=analysisPayload(stale);
+ assert.equal(payload.execution_mode,'auto');assert.equal(payload.observation_unit,'time');assert.equal(payload.confidence_level,.975);assert.deepEqual(payload.hyperparameters,{bootstrap_resamples:199,bootstrap_method:'basic',seed:0});for(const key of ['target','group','order_column','k','alpha','persist_model'])assert.equal(payload[key],undefined);assert.equal(analysisPayload({...stale,execution_mode:'exact'}).sample_size,undefined);
+});
+test('HDBSCAN preserves independent density knobs and zero cohort seed while stripping unused model inputs',()=>{const cfg={method:'hdbscan',features:['x'],execution_mode:'latest',persist_model:true,group:'old',target:'old',k:NaN,hyperparameters:{hdbscan_min_cluster_size:5,hdbscan_min_samples:2,hdbscan_selection_method:'leaf',hdbscan_allow_single_cluster:true,hdbscan_selection_epsilon:.2,seed:0,agglomerative_clusters:NaN}};const p=analysisPayload(cfg);assert.equal(p.execution_mode,'auto');assert.equal(p.hyperparameters.hdbscan_min_cluster_size,5);assert.equal(p.hyperparameters.hdbscan_min_samples,2);assert.equal(p.hyperparameters.hdbscan_selection_epsilon,.2);assert.equal(p.hyperparameters.seed,0);for(const key of ['persist_model','group','target','k'])assert.equal(p[key],undefined);assert.equal(p.hyperparameters.agglomerative_clusters,undefined);assert.equal(analysisPayload({...cfg,execution_mode:'exact'}).hyperparameters.seed,undefined);});
+
+test('unsupported leaf with positive epsilon remains an explicit requested combination for preflight rejection',()=>{const p=analysisPayload({method:'hdbscan',features:['x'],hyperparameters:{hdbscan_selection_method:'leaf',hdbscan_selection_epsilon:.1}});assert.equal(p.hyperparameters.hdbscan_selection_method,'leaf');assert.equal(p.hyperparameters.hdbscan_selection_epsilon,.1);const repaired=analysisPayload({method:'hdbscan',features:['x'],hyperparameters:{hdbscan_selection_method:'eom',hdbscan_selection_epsilon:.1}});assert.equal(repaired.hyperparameters.hdbscan_selection_epsilon,.1);});

@@ -1,0 +1,62 @@
+{
+  "description": "Fresh-process installed sklearn HDBSCAN fits, generated standardized cohorts, threadpool1/n_jobs1. Absolute RSS includes imports, delta is post-cohort high-water increment. No SQL/source validation/network or raw-mean descriptor cost. Not SLA, worst-case or100M-source-row validation.",
+  "cases": [
+    {
+      "rows": 2000,
+      "features": 20,
+      "min_cluster_size": 5,
+      "min_samples": 5,
+      "selection_method": "eom",
+      "epsilon": 0.0,
+      "allow_single": false,
+      "algorithm": "brute",
+      "copy": true,
+      "status": "computed",
+      "clusters": 2,
+      "noise": 1902,
+      "finite_strengths": true,
+      "elapsed_seconds": 0.1012548700091429,
+      "peak_kib": 251620,
+      "baseline_highwater_kib": 187204,
+      "additional_highwater_kib": 64416
+    },
+    {
+      "rows": 2000,
+      "features": 20,
+      "min_cluster_size": 5,
+      "min_samples": 2000,
+      "selection_method": "eom",
+      "epsilon": 0.0,
+      "allow_single": false,
+      "algorithm": "brute",
+      "copy": true,
+      "status": "computed",
+      "clusters": 0,
+      "noise": 2000,
+      "finite_strengths": true,
+      "elapsed_seconds": 0.13578869300545193,
+      "peak_kib": 251268,
+      "baseline_highwater_kib": 186840,
+      "additional_highwater_kib": 64428
+    },
+    {
+      "rows": 2000,
+      "features": 20,
+      "min_cluster_size": 5,
+      "min_samples": 5,
+      "selection_method": "leaf",
+      "epsilon": 0.5,
+      "allow_single": true,
+      "algorithm": "brute",
+      "copy": true,
+      "status": "computed",
+      "clusters": 4,
+      "noise": 1970,
+      "finite_strengths": true,
+      "elapsed_seconds": 0.11408066199510358,
+      "peak_kib": 251952,
+      "baseline_highwater_kib": 187620,
+      "additional_highwater_kib": 64332
+    }
+  ]
+}

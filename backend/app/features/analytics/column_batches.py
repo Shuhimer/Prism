@@ -3,6 +3,14 @@ from fastapi import HTTPException
 
 
 def run_columns(request, execute):
+    if request.method=='bootstrap_mean_ci':
+        from .bootstrap_policy import family_scope
+        with family_scope(len(set(request.features))):
+            return _run_columns(request,execute)
+    return _run_columns(request,execute)
+
+
+def _run_columns(request, execute):
     entries=[]
     for column in dict.fromkeys(request.features):
         try:
@@ -14,7 +22,7 @@ def run_columns(request, execute):
     successful=[entry for entry in entries if entry['status']=='succeeded']
     if not successful:raise HTTPException(422,'; '.join(f'{entry["column"]}: {entry["error"]}' for entry in entries))
     pvalues=[]
-    for entry in successful:
+    for entry in (successful if request.method!='bootstrap_mean_ci' else []):
         for metric in entry['result']['metrics']:
             if metric['label']=='p-value' and metric['value'] is not None:pvalues.append((float(metric['value']),entry))
     previous=0.0
@@ -25,12 +33,34 @@ def run_columns(request, execute):
         for entry in successful:
             entry['result']['multiple_testing']={'method':'Holm','family_size':len(entries)}
             entry['result']['notes'].append(f'Holm adjustment family: {len(entries)} requested columns. Failed tests remain unreported.')
+    if request.method=='welch_anova':
+        for entry in successful:
+            child=entry['result']
+            child['multiple_testing']={'method':'Holm','family_size':len(entries),'available_p_values':len(pvalues),'status':'computed' if pvalues else 'no_available_p_values'}
+            if not any(metric['label']=='p-value (Holm)' for metric in child['metrics']):child['metrics'].append({'label':'p-value (Holm)','value':None})
+            if not pvalues:child['notes'].append(f'Holm family retains all {len(entries)} requested columns; no test supplied an available p-value.')
+    interval_family=None
+    if request.method=='bootstrap_mean_ci':
+        from .bootstrap_family_summary import family
+        interval_family=family(entries)
+        for entry in successful:entry['result']['interval_family']=dict(interval_family)
     rows=[];tables=[]
     for entry in entries:
         child=entry.get('result',{})
+        batch_extra={}
+        if request.method=='ks_2samp' and isinstance(child.get('ks_test'),dict):
+            receipt=child['ks_test']
+            batch_extra={key:receipt.get(key) for key in ['p_status','requested_p_method','actual_p_method']}
+            batch_extra['group_counts']='; '.join(f"{str(group.get('label',''))[:200]}: source={group.get('source_rows')}, eligible={group.get('eligible_rows')}, selected={group.get('selected_rows')}" for group in receipt.get('group_counts',[])[:2])
+        if request.method=='welch_anova':
+            from .welch_batch_summary import fields
+            batch_extra=fields(child.get('welch_test'))
+        if request.method=='bootstrap_mean_ci':
+            from .bootstrap_family_summary import fields
+            batch_extra=fields(child.get('bootstrap_interval'))
         rows.append({'column':entry['column'],'status':entry['status'],'used_rows':child.get('used_rows'),'dropped_rows':child.get('dropped_rows'),
             **({'selection_method':child['automatic_selection']['strategy'],'selected_rows':child['automatic_selection']['selected_rows']} if child.get('automatic_selection') else {}),
-            **{metric['label']:metric['value'] for metric in child.get('metrics',[])},'error':entry.get('error')})
+            **({metric['label']:metric['value'] for metric in child.get('metrics',[])} if request.method!='bootstrap_mean_ci' else {}),**batch_extra,'error':entry.get('error')})
         tables.extend({**table,'title':entry['column']+' · '+table['title']} for table in child.get('tables',[]))
     first=successful[0]['result']
     columns=list(dict.fromkeys(key for row in rows for key in row))
@@ -39,9 +69,11 @@ def run_columns(request, execute):
         'sampled':any(entry['result'].get('sampled',False) for entry in successful),
         'sample_rows':None,
         'method':request.method,'parameters':request.model_dump(),'used_rows':None,'dropped_rows':None,'row_accounting':'per_column',
+        **({'multiple_testing':{'method':'Holm','family_size':len(entries),'available_p_values':len(pvalues),'status':'computed' if pvalues else 'no_available_p_values'}} if request.method=='welch_anova' else {}),
+        **({'interval_family':interval_family} if interval_family is not None else {}),
         'metrics':[],'plot':None,'tables':[{'title':'Per-column results','columns':columns,'rows':rows}]+tables,'column_results':entries,
         'notes':['Each column is analyzed independently; valid and excluded rows are reported per column. Failed columns are shown, not silently dropped.',
-                 'Holm-adjusted p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.' if pvalues else 'Distribution plots are descriptive; no multiple-test p-values are computed.']}
+                 'Holm-adjusted p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.' if pvalues else f'All Welch tests are unavailable; no p-values are eligible for Holm, while the requested family of {len(entries)} columns and all group descriptives are retained.' if request.method=='welch_anova' else 'Mean confidence intervals are approximate pointwise intervals; they do not provide simultaneous family coverage. No p-values or Holm adjustment are computed.' if request.method=='bootstrap_mean_ci' else 'Distribution plots are descriptive; no multiple-test p-values are computed.']}
 
 
 def select_result(source, index):

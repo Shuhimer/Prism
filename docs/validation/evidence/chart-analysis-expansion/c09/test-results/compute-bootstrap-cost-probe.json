@@ -1,0 +1,56 @@
+{
+  "description": "Fresh-process NumPy replacement-mean draws and linear quantiles; static generated finite cohorts only. 16*N*block proxy includes int64 indices and float64 indexed values, plus separate B*8 mean bank. Peak includes imports; delta is post-cohort high-water increment, not isolated allocator usage. No source SQL/preflight/network or extreme numerical arithmetic included; not SLA or100M-source-row verification.",
+  "cases": [
+    {
+      "rows": 10000,
+      "resamples": 9999,
+      "family_size": 1,
+      "work_units": 99990000,
+      "chunk": 104,
+      "block_proxy_bytes": 16640000,
+      "replicate_bank_bytes": 79992,
+      "elapsed_seconds": 0.7957885400101077,
+      "peak_kib": 43392,
+      "baseline_highwater_kib": 26876,
+      "additional_highwater_kib": 16516,
+      "last_interval": [
+        -0.02948318562778229,
+        0.009006879631929338
+      ]
+    },
+    {
+      "rows": 1000,
+      "resamples": 100000,
+      "family_size": 1,
+      "work_units": 100000000,
+      "chunk": 256,
+      "block_proxy_bytes": 4096000,
+      "replicate_bank_bytes": 800000,
+      "elapsed_seconds": 1.2559070830029668,
+      "peak_kib": 32000,
+      "baseline_highwater_kib": 26760,
+      "additional_highwater_kib": 5240,
+      "last_interval": [
+        -0.09053339476549661,
+        0.032011879419966284
+      ]
+    },
+    {
+      "rows": 333,
+      "resamples": 9999,
+      "family_size": 30,
+      "work_units": 99890010,
+      "chunk": 256,
+      "block_proxy_bytes": 1363968,
+      "replicate_bank_bytes": 79992,
+      "elapsed_seconds": 1.0217876929964405,
+      "peak_kib": 30508,
+      "baseline_highwater_kib": 26964,
+      "additional_highwater_kib": 3544,
+      "last_interval": [
+        -0.10791158706151376,
+        0.09095914197261096
+      ]
+    }
+  ]
+}

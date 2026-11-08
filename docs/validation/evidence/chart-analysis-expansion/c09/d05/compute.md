@@ -1,0 +1,7 @@
+# C09-D05 — 최종 수용과 중앙 실행 게이트
+
+네 실제 D04를 읽고 Network+bootstrap_mean_ci에 최종 YES다. Network는 x/source·group/target·optional y/weight, no-y=count/y-present=sum의 normalized saved config·catalog·receipt로 통일한다. Network-only before-validation projection으로 inactive axes/time/resource/measures/point NaN controls를 제거하고, source filters/title/color는 유지한다. Explicit nonnull metric는 보존하여 unsupported 오류로 처리한다. Full100typednodes/1000edges, deterministic circle, native edgeAND선택과 informational nodes, per-edge 안정적 weight/text/status, zero/self-loop/reciprocal 보존을 확정한다. 실제 visible loop/분리된 reciprocal arrow를 API JSON만으로 검증하지 않는다.
+
+실제 작은 format probe는 Float64 ID1e-7이 DuckDB '1e-07'/Polars '1e-7'으로 달라 기존 numeric-IN String replay에도 잠재0행 반례가 있음을 확인했다. Network nativeFloat ID의 bar/table replay를 포함하고, 필요시 승인된 bounded native-literal helper를 Float에 한정 확장하는 게이트로 둔다. Schema/operator/permissions 또는 raw-row collection을 늘리지 않는다.
+
+Bootstrap은 h.bootstrap_resamples9999[199,100000], h.bootstrap_method percentile/basic, existing confidence_level, h.seed=replacement/cohortseed42다. N2, constant degenerate valid, declaredtime/grouped거절/unknown가정경고, parentF ContextVar reset·concurrent isolation·30feature/failedchild budget보존, 100M jointwork·N10k·16MiB양쪽draw배열+별도Bmeans를 확정한다. CI-only family table은 pointwise이며 p/Holm/동시coverage를 만들지 않는다. 내 소유는 pure policy/family scope·central schema/catalog/preflight/adapters/batchsummary/contracts/tests다. ModuleREADY와 trigger 전 source 편집은 하지 않는다.

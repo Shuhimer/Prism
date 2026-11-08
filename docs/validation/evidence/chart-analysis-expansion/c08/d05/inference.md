@@ -1,0 +1,7 @@
+C08-D05 — final scientific vote
+
+Read the four actual D04 responses and compute's ten-case cost artifact. YES to full bounded Gantt plus agglomerative_clustering. Gantt preserves all ≤2,000 intervals through a 20-lane viewport; native equality defines milestones, positive sub-millisecond intervals retain a collapsed-coordinate warning, and exact tuple membership replaces overlap brushing.
+
+Freeze agglomerative.py numeric-service run and no-fit validate_cohort(frame, request, features), whose internal values/scaled arrays never enter preflight serialization. Fixed standard scaling, Ward/Euclidean, centered cosine zero-vector rejection, one-cluster/constant Euclidean baselines and tie-dependent partition cautions remain explicit. Shared policy bounds fit at 2,000 rows, 20 features, 100M N²D and 64MiB distance proxy. Actual measured fits support this practical cap; they do not establish a worst-case SLA.
+
+h.seed controls only this method's uniform complete-row cohort, with truthful sampling_seed receipt and same/different-seed tests; linkage receives no random_state. Standardized plot, original-unit aggregate means and bounded merge-size/distance profile describe the same fitted rows. No confidence claims, raw leaf leakage or hidden feature arrays. I own agglomerative.py and scientific tests after the implementation trigger, including label-invariant reference comparisons and numerical/cosine/budget/public-entrypoint cases.

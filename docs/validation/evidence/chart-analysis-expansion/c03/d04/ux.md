@@ -1,0 +1,7 @@
+# C03-D04 · Actual adversarial review
+
+I read all four actual D03 files. Keep two Fisher roles and visible server-defined OR direction; no orientation selector is needed. Accept root's separate confidence_level revision: 90/95/99% presets, default 95%, with backend bounds and exact stored value. If an Agent/restored run uses another valid level, show that value rather than a blank or misleading preset. Changing confidence invalidates the displayed result; rerunning should change CI width while preserving p, OR and cohort.
+
+Risk: finite OR cards may show a dash for JSON-null infinity. Put explicit infinite/unbounded/undefined status text and CI bounds outside collapsed notes, and retain numeric zero as zero. Test both row and column reversal with correctly labeled heatmaps and reciprocated interval orientation.
+
+Mosaic zero cells must remain readable in the virtual table and reachable through keyboard selection without assigning visual area. Check the existing dashboard selector at the full 400-cell bound; do not accidentally inherit a 200-item picker limit that hides intersections. One cell selects native X AND group only. Table percentages need separate row, column and total denominators. Complete-pair N must match Fisher when the same two roles are used, including blank labels and excluded NULL/nonfinite pairs. Preserve deterministic labels through snapshots and public views.

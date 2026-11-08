@@ -111,7 +111,7 @@
 
 /* Saved analysis plots need a real flex height; otherwise axes consume the 130px minimum. */
 .canvas-item-content .analysis-widget-plot{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
-.canvas-item-content .analysis-widget-plot>.chart-canvas{min-height:260px;flex:1}
+.canvas-item-content .analysis-widget-plot>.chart-canvas{min-height:130px;flex:1}
 
 /* The chart editor has one content scroll and a persistent save action. */
 .canvas-dialog.chart-dialog{padding:0;display:flex;flex-direction:column;max-height:94dvh;overflow:hidden}
@@ -138,3 +138,5 @@
 .exporting[data-png-export=true] .virtual-table::-webkit-scrollbar{display:none}
 .exporting .widget-heading-hidden{display:none}
 @media print{.widget-heading-hidden{display:none}}
+
+.canvas-item-content .analysis-widget-standardized-plot>.chart-canvas{min-height:184px}

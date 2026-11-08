@@ -1,10 +1,10 @@
 """Prepare charts against the full dataset; bound only rendered output."""
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
-ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo']
+ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq']
 
 
 from .query_models import CrossFilter, RelatedFilter
@@ -26,10 +26,32 @@ from .features.metrics.schemas import MetricReference
 
 
 class ChartConfig(BaseModel):
+    @model_validator(mode='before')
+    @classmethod
+    def network_active_inputs(cls,value):
+        if not isinstance(value,dict):return value
+        if value.get('kind')=='qq':
+            if value.get('metric') is not None:raise ValueError('Normal QQ uses ordinary native measurements; saved metric formulas are unsupported.')
+            active={'kind','title','y','group','color','max_points','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value'}
+            return {key:item for key,item in value.items() if key in active}
+        if value.get('kind')!='network':return value
+        if value.get('metric') is not None:raise ValueError('Network uses ordinary edge rows/weight columns; saved metric formulas are unsupported.')
+        active={'kind','title','x','group','y','color','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value'}
+        result={key:item for key,item in value.items() if key in active}
+        if result.get('y') is None:result['y']=''
+        result['aggregation']='sum' if result.get('y') else 'count'
+        return result
+
     metric: MetricReference | None = None
     related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
     relationship_revision: int | None = Field(default=None, ge=0)
     kind: ChartKind = 'bar'
+    resource: str = ''
+    rank_order: Literal['high','low'] = 'high'
+    series_scope: Literal['auto','full','latest'] = 'auto'
+    series_window_rows: int = Field(100000,ge=2,le=100000)
+    series_grid: Literal['auto','elapsed','calendar'] = 'auto'
+    acf_lags: int = Field(40,ge=1,le=1000)
     series_mode: Literal['single','group'] = 'single'
     measures: list[str] = Field(default_factory=list,max_length=6)
     dimensions: list[str] = Field(default_factory=list,max_length=20)
@@ -72,9 +94,9 @@ def axis_type(config, columns):
     from . import engine
     dtype = columns.get(config.x, '')
     if config.x_type!='auto': return config.x_type
-    if config.kind in {'scatter', 'bubble', 'line', 'area', 'bar', 'horizontal'}:
+    if config.kind in {'bump','scatter', 'bubble', 'line', 'area', 'bar', 'horizontal'}:
         if engine.temporal(dtype): return 'time'
-        if engine.numeric(dtype) and config.kind in {'scatter', 'bubble', 'line', 'area'}: return 'value'
+        if engine.numeric(dtype) and config.kind in {'bump','scatter', 'bubble', 'line', 'area'}: return 'value'
     return 'category'
 
 

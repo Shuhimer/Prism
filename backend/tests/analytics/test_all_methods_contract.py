@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 from app import storage,sql_analysis
 from app.analysis import AnalysisConfig
+from ..support.analysis import apply_expansion_settings
 from app.features.analytics.catalog import CATEGORIES
 from app.features.analytics.preflight import check,CLASSIFIERS,REGRESSIONS,CHANGES,GROUPED
 METHODS=[m for category in CATEGORIES for m in category['methods']]
@@ -29,7 +30,7 @@ def config(method):
     if method=='friedman':values['features']=['x','z','w']
     if method=='association_rules':values['features']=['a','b']
     if method in {'kaplan_meier','cox_ph'}:values.update(target='duration',event_column='event')
-    return AnalysisConfig(**values)
+    return AnalysisConfig(**apply_expansion_settings(values,method))
 
 @pytest.mark.parametrize('method',METHODS)
 def test_every_catalog_method_validates_and_executes(dataset,method):

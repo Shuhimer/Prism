@@ -11,7 +11,7 @@ export function MethodPicker({ title, items, value, disabled = false, onChange }
   const categories = [...new Set(items.map(item => item.category))];
   const effectiveCategory = category && categories.includes(category) ? category : null;
   const normalized = query.trim().toLocaleLowerCase();
-  const filtered = items.filter(item => (!effectiveCategory || item.category === effectiveCategory) && `${item.label} ${item.description} ${item.id}`.toLocaleLowerCase().includes(normalized));
+  const filtered = items.filter(item => (!effectiveCategory || item.category === effectiveCategory) && `${item.label} ${item.description} ${item.category} ${item.id}`.toLocaleLowerCase().includes(normalized));
   const optionsRef=useRef<HTMLDivElement>(null);
   const visibleIds=filtered.map(item=>item.id).join('\0');
   useLayoutEffect(()=>{

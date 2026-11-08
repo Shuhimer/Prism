@@ -11,7 +11,7 @@ class Source:
         self.zone='UTC' if columns.get(config.x)=='DATE' else config.time_zone
         from .contracts import TIME_X
         self.temporal=config.kind in TIME_X and e.temporal(columns.get(config.x,'')) and config.x_type!='category'
-        self.axis='time' if self.temporal else 'value' if config.x_type=='value' or config.x_type=='auto' and e.numeric(columns.get(config.x,'')) and config.kind in {'line','area','multi_line','stacked_area','combo','scatter','bubble','density2d','interval'} else 'category'
+        self.axis='time' if self.temporal else 'value' if config.x_type=='value' or config.x_type=='auto' and e.numeric(columns.get(config.x,'')) and config.kind in {'bump','line','area','multi_line','stacked_area','combo','scatter','bubble','density2d','interval'} else 'category'
         self.unit='day' if config.kind=='calendar' else config.time_unit
     def rows(self,query):return e.rows(self.connection,query)
     def measure(self,column,aggregation=None):

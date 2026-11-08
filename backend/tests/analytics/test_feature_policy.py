@@ -35,7 +35,13 @@ def test_independent_methods_attempt_every_feature_and_keep_valid_results(method
     spec=AnalysisConfig(method=method,features=['x','y','bad'],group='group')
     result=run(frame,spec)
     assert [entry['column'] for entry in result['column_results']]==['x','y','bad']
-    assert [entry['status'] for entry in result['column_results']]==['succeeded','succeeded','failed']
+    expected=['succeeded','succeeded','succeeded'] if method=='welch_anova' else ['succeeded','succeeded','failed']
+    assert [entry['status'] for entry in result['column_results']]==expected
+    if method=='welch_anova':
+        unavailable=result['column_results'][2]['result']['welch_test']
+        assert unavailable['test_status']=='unavailable_group_size' and unavailable['test_rows'] is None
+        assert unavailable['eligible_rows']==0 and len(unavailable['groups'])==2
+        assert all(group['n']==0 for group in unavailable['groups'])
     assert result['used_rows'] is None and result['dropped_rows'] is None
     assert result['column_results'][0]['result']['used_rows']==60
     assert result['column_results'][1]['result']['used_rows']==53

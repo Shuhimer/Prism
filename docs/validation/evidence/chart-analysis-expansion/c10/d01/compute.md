@@ -1,0 +1,5 @@
+# C10-D01 — 마지막 목적 후보와 계산 경계
+
+차트는 normal QQ builder를 제안한다. 현재 분석 qq는 있지만 ChartKind에는 없다. 앞선 순환 network·시계열·기간·순위 목적 다음으로 이론 정규 분위수에 대한 꼬리/비대칭 departure를 대시보드에 저장하는 목적을 채운다. 순서통계·reference line의 추정 정책과 bounded 표시점을 구별하고, 표시 thinning이 원자료 fit N을 바꾸지 않도록 한다. Ridgeline은 기존 grouped KDE/violin과 bandwidth·밀도 정규화 목적이 겹쳐 대안으로 둔다.
+
+분석 후보는 HDBSCAN density hierarchy, 대안은 permutation mean-difference다. 현재 catalog/service에 HDBSCAN이 없고 설치된 sklearn.cluster.HDBSCAN import는 실제 성공했다. 새 dependency 없이 DBSCAN의 단일 eps 가정과 다른 변동 밀도·noise 구조를 다룬다. Agglomerative는 모든 관측을 cut cluster에 배정하지만 이 방법은 noise와 선택된 density clusters를 구별한다. 별도 min_cluster_size/min_samples·eom/leaf·allow_single_cluster를 쓰고 legacy DBSCAN controls를 바꾸지 말자. Fixed standardized Euclidean과 기존 N²D/memory fit budget을 시작점으로 삼고 실제 비용을 측정한다. All-noise 결과와1cluster baseline은 유효한 탐색적 결과이며 실패로 위장하지 않는다. Membership strengths가 있다면 calibrated confidence가 아니고, raw leaf/labels·새 관측 prediction·model persistence를 AI에 제공하지 않는다. Permutation은 새 랜덤화 가정이 필요하지만 방금 bootstrap과 같은 재표집 기반이므로 이번에는 density/noise 목적을 우선한다.

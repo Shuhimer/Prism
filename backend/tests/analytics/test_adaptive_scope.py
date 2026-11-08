@@ -9,6 +9,7 @@ from app import storage, sql_analysis, engine as e
 from app.analysis import AnalysisConfig, run
 from app.features.analytics import adaptive
 from app.features.analytics.catalog import CATEGORIES
+from app.features.analytics.feature_policy import INDEPENDENT
 from app.features.analytics.preflight import check
 
 METHODS = [m for c in CATEGORIES for m in c["methods"] if m != "ruptures"]
@@ -58,17 +59,7 @@ def config(method):
         spec["target"] = "class"
     if method in adaptive.ORDERED:
         spec["features"] = ["x"]
-    if method in {
-        "normality",
-        "ecdf",
-        "qq",
-        "onesample_t",
-        "kruskal",
-        "levene",
-        "mannwhitney",
-        "ttest",
-        "anova",
-    }:
+    if method in INDEPENDENT:
         spec["features"] = ["x"]
     if method == "friedman":
         spec["features"] = ["x", "z", "w"]
@@ -76,6 +67,8 @@ def config(method):
         spec["features"] = ["a", "b"]
     if method in adaptive.SURVIVAL:
         spec["target"] = "duration"
+    if method == "seasonal_decompose":
+        spec.update(features=["w"],target="",group="",order_columns=[],order_column="row_id")
     return AnalysisConfig(**spec)
 
 
@@ -97,6 +90,17 @@ def population(tmp_path_factory):
 def test_every_method_has_a_bounded_complete_row_plan(population, method):
     source, _ = population
     request = config(method)
+    if method == "seasonal_decompose":
+        from app.features.analytics.regular_series import load_sql
+        from app.features.analytics.regular_series_policy import options
+        with e.session() as connection:
+            selected=load_sql(connection,e.source(source["id"]),source,order=request.order_column,measure=request.features[0],**options(request))
+        assert len(selected.values)==request.hyperparameters.series_window_rows==100000
+        assert selected.native_order[0]==1 and selected.native_order[-1]==100000
+        assert selected.receipt['source_rows']==100001 and selected.receipt['older_rows']==1
+        assert selected.receipt['scope_applied']=='latest' and not selected.receipt['sampled']
+        assert np.isfinite(selected.values).all()
+        return
     with e.session() as connection:
         query, selection = adaptive.prepare_sql(
             connection, e.source(source["id"]), request, source

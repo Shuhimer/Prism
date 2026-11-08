@@ -1,14 +1,201 @@
+import {networkOption} from './networkOptions';
+import {coordinateDomain} from './coordinateScale';
 import { extendedOptions } from './extendedOptions';
 /** Pure option construction: no React, DOM, runtime renderer or locale state. */
-import type { EChartsOption } from 'echarts';
+import type { EChartsOption, CustomSeriesRenderItem } from 'echarts';
 import type { ChartConfig, ChartResult } from '../../types';
 
-export type ChartLabels = { size: string; outliers: string };
+export type ChartLabels = {normalQuantile?:string;observedQuantile?:string;quartileReference?:string;hazen?:string;qqThinned?:string;qqExact?:string;rankLabel?:string;nativeTies?:string;membershipStrength?:string;densityAllocation?:string;noise?:string;additionalClusters?:string; size: string; outliers: string; nodeCount?:string;edgeCount?:string;edgeWeight?:string;nodeInfo?:string;layoutInfo?:string;nodeType?:string;outgoing?:string;incoming?:string;edgeInteraction?:string;matchingRows?:string;taskViewport?:string;clusterProjection?:string;tasks?:string;startTime?:string;endTime?:string;duration?:string;nativeStart?:string;nativeEnd?:string;resource?:string;milestone?:string;collapsed?:string;tupleSelection?:string;whiteNoiseShort?:string;seriesLatest?:string;acf?:string;lag?:string;whiteNoise?:string;priorityHigh?:string;priorityLow?:string;rank?:string;rankValue?:string;ties?:string;participants?:string;periodSelection?:string;precision?:string;mean?:string;overflow?:string;complete?:string;excluded?:string;categorySelection?:string;area?:string;count?:string;totalShare?:string;rowShare?:string;columnShare?:string;latest?:string;open?:string;close?:string;low?:string;high?:string;up?:string;down?:string;flat?:string;membership?:string;entropy?:string;allocation?:string;bias?:string;lowerAgreement?:string;upperAgreement?:string;pairMean?:string;difference?:string;agreement?:string;pairSelection?:string };
 
 const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf', '#9b79d2'];
-type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[] };
+/** Black/white foreground for the chart's opaque sRGB hex fills. */
+export function solidTextColor(fill:string):'#000000'|'#ffffff' {
+ const match=fill.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+ if(!match)return '#000000';
+ const hex=match[1].length===3?[...match[1]].map(value=>value+value).join(''):match[1];
+ const linear=(value:number)=>{const channel=value/255;return channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4;};
+ const luminance=.2126*linear(parseInt(hex.slice(0,2),16))+.7152*linear(parseInt(hex.slice(2,4),16))+.0722*linear(parseInt(hex.slice(4,6),16));
+ return 1.05/(luminance+.05)>=(luminance+.05)/.05?'#ffffff':'#000000';
+}
+/** Preserve UTC epoch coordinates while formatting the server-selected IANA display zone. */
+export function candleTime(value:number,zone='UTC',compact=false):string {
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'}).formatToParts(Math.floor(value));
+ const part=(name:string)=>parts.find(item=>item.type===name)?.value||'';
+ const date=`${part('year')}-${part('month')}-${part('day')}`,clock=`${part('hour')}:${part('minute')}:${part('second')}`;
+ const remainder=((value%1000)+1000)%1000,micros=Math.floor(remainder*1000).toString().padStart(6,'0'),fraction=Number.isInteger(value)?micros.slice(0,3):micros;
+ if(compact)return date+(clock==='00:00:00'&&remainder===0?'':`\n${clock}${remainder?`.${fraction}`:''}`);
+ return `${date} ${clock}.${fraction} ${part('timeZoneName')}`;
+}
+type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[];max_responsibility?:number;entropy?:number };
 
-export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
+export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'|'secondary_y'|'lower'|'upper'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
+  const primary=config.color||palette[0],seriesColors=[primary,...palette.filter(color=>color!==primary)];
+  if(config.kind==='qq'&&payload.qq){
+    const meta=payload.qq,rows=payload.data as {x:number;y:number|null;group_key:string;label:string;observed_text:string;observed_status:string;rank:number;group_n:number;tie_count:number}[],symbols=['circle','rect','triangle','diamond','roundRect','pin'];
+    const groups=meta.groups.filter(group=>group.valid_rows>0),keys=groups.map(group=>group.group_key),factor=meta.y_coordinate_scale||1;
+    const names=new Map(groups.map(group=>[group.group_key,group.label]));
+    const qualifier=meta.thinned?labels.qqThinned||'Display-thinned quantiles':labels.qqExact||'Full finite quantiles',reference=labels.quartileReference||'Full-population Q1/Q3 reference';
+    return {animation:false,color:seriesColors,aria:{enabled:true,label:{description:[qualifier,labels.hazen||'Hazen plotting positions',reference,`N=${meta.valid_rows}`,`${labels.excluded||'Excluded rows'}=${meta.excluded_rows}`,meta.projection_warning].filter(Boolean).join('. ')}},grid:{top:25,right:15,bottom:groups.length>1?76:58,left:70},legend:groups.length>1?{bottom:0,type:'scroll',data:groups.map(group=>group.label)}:undefined,
+      xAxis:{type:'value',name:`${labels.normalQuantile||'Theoretical standard-normal quantile'}\n${labels.hazen||'Hazen plotting positions'}`,nameLocation:'middle',nameGap:25,nameTextStyle:{fontSize:10},axisLabel:{hideOverlap:true}},
+      yAxis:{type:'value',scale:true,name:`${config.y} · ${qualifier}${factor!==1?` (× ${factor.toExponential()})`:''}`,nameTextStyle:{fontSize:10},axisLabel:{formatter:(value:number)=>Number(value.toPrecision(6)).toString(),hideOverlap:true}},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const item=(event as {data:{qqRow?:typeof rows[number]}}).data,row=item.qqRow;return row?[names.get(row.group_key),`${config.y}: ${row.observed_text}`,`${labels.normalQuantile||'Theoretical standard-normal quantile'}: ${Number(row.x.toPrecision(7))}`,`${labels.rankLabel||'Full finite rank'}: ${row.rank}/${row.group_n}`,`${labels.nativeTies||'Matching native ties'}: ${row.tie_count}`,qualifier,reference,meta.projection_warning].filter(Boolean).join('\n'):reference;}},
+      series:[...groups.map((group,index)=>({type:'scatter' as const,name:group.label,symbol:symbols[index%symbols.length],symbolSize:7,itemStyle:{color:seriesColors[index%seriesColors.length],opacity:.75},data:rows.flatMap((row,i)=>row.group_key===group.group_key?[{value:[row.x,row.y],qqRow:row,linkedSelection:payload.selections?.[i]}]:[])})),...meta.reference_segments.map(line=>({type:'line' as const,name:`${names.get(line.group_key)} · ${reference}`,silent:true,showSymbol:false,lineStyle:{type:'dashed' as const,width:1.5,color:seriesColors[Math.max(0,keys.indexOf(line.group_key))%seriesColors.length]},data:[[line.x0,line.y0],[line.x1,line.y1]]}))],
+    };
+  }
+  if((payload.data as {membership_strength?:number}[]).some(row=>typeof row.membership_strength==='number')){
+    const rows=payload.data as {x:number;y:number;group:string;membership_strength:number}[],groups=[...new Set(rows.map(row=>row.group))],clusters=groups.filter(group=>group!=='Noise').sort((a,b)=>Number(a.replace(/\D/g,''))-Number(b.replace(/\D/g,''))),shown=clusters.slice(0,20),additional=labels.additionalClusters||'Additional clusters (point identities preserved)',noise=labels.noise||'Noise';
+    const bucket=(group:string)=>group==='Noise'?noise:shown.includes(group)?group:additional,display=[...new Set(groups.map(bucket))],one=payload.projection_features?.length===1;
+    return {animation:false,color:seriesColors,aria:{enabled:true,label:{description:labels.densityAllocation||'Density membership strength is not calibrated confidence. Noise is retained.'}},grid:compact?{top:20,right:12,bottom:55,left:46}:{top:30,right:20,bottom:65,left:65},legend:{bottom:0,type:'scroll'},xAxis:{type:'value',scale:true,name:payload.x_label,nameLocation:'middle',nameGap:18,nameTextStyle:{fontSize:10}},yAxis:one?{type:'value',min:-1,max:1,axisLabel:{show:false},axisLine:{show:false},axisTick:{show:false},splitLine:{show:false}}:{type:'value',scale:true,name:payload.y_label,nameTextStyle:{fontSize:10}},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{densityRow:typeof rows[number]}}).data.densityRow;return [row.group==='Noise'?noise:row.group,`${payload.x_label}: ${Number(row.x.toPrecision(7))}`,...(one?[]:[`${payload.y_label}: ${Number(row.y.toPrecision(7))}`]),`${labels.membershipStrength||'Membership strength'}: ${Number(row.membership_strength.toPrecision(5))}`,labels.densityAllocation||'Density membership strength is not calibrated confidence. Noise is retained.'].join('\n');}},
+      series:display.map((group,index)=>({type:'scatter' as const,name:group,symbol:group===noise?'path://M-4,-1L-1,-1L-1,-4L1,-4L1,-1L4,-1L4,1L1,1L1,4L-1,4L-1,1L-4,1Z':group===additional?'diamond':['circle','rect','triangle'][index%3],symbolSize:group===noise?8:6,itemStyle:{color:group===noise?'#8b9aaf':seriesColors[index%seriesColors.length],opacity:.78},data:rows.filter(row=>bucket(row.group)===group).map(row=>({value:[row.x,row.y],densityRow:row}))})),
+    };
+  }
+  if(config.kind==='network')return networkOption(payload,labels,seriesColors,solidTextColor);
+  if(config.kind==='gantt'){
+    const rows=payload.data as {start:number;end:number;lane:number;label:string;resource:string|null;start_native:string;end_native:string;duration_text:string;matching_tuple_rows?:number;milestone:boolean;coordinate_collapsed:boolean}[],meta=payload.gantt,zone=meta?.time_zone||payload.time_zone||'UTC';
+    const resources=[...new Set(rows.map(row=>row.resource))],color=(resource:string|null)=>seriesColors[resources.indexOf(resource)%seriesColors.length];
+    const low=rows.length?Math.min(...rows.map(row=>row.start)):0,high=rows.length?Math.max(...rows.map(row=>row.end)):1,padding=high===low?1:(high-low)*.02;
+    const grouped=meta?.resource_column&&resources.length<=20?resources:[null],split=!!meta?.resource_column&&resources.length<=20;
+    const render:CustomSeriesRenderItem=(params,api)=>{
+      const row=rows[Number(api.value(3))],a=api.coord([row.start,row.lane]),b=api.coord([row.end,row.lane]),height=Math.max(3,Math.min(18,Math.abs((api.size!([0,1]) as number[])[1])*.65)),fill=meta?.resource_column?color(row.resource):primary;
+      const system=params.coordSys as unknown as {x:number;width:number;y:number;height:number};if(a[1]<system.y-12||a[1]>system.y+system.height+12)return;
+      const marker=row.milestone||row.coordinate_collapsed;
+      const left=Number.isFinite(system.x)?system.x:-Infinity,right=Number.isFinite(system.width)?left+system.width:Infinity;if(marker&&(a[0]<left||a[0]>right)||!marker&&(b[0]<left||a[0]>right))return;
+      return marker?{type:'polygon',shape:{points:row.milestone?[[a[0],a[1]-5],[a[0]+5,a[1]],[a[0],a[1]+5],[a[0]-5,a[1]]]:[[a[0],a[1]-5],[a[0]+5,a[1]+5],[a[0]-5,a[1]+5]]},style:{fill,stroke:solidTextColor(fill)==='#000000'?'#32354d':fill,lineWidth:1.2}}:{type:'rect',shape:{x:Math.max(left,a[0]),y:a[1]-height/2,width:Math.max(1,Math.min(right,b[0])-Math.max(left,a[0])),height},style:{fill,stroke:solidTextColor(fill)==='#000000'?'#32354d':fill}};
+    };
+    return {animation:false,color:seriesColors,aria:{enabled:true,label:{description:[`${labels.tasks||'Tasks'}: ${rows.length}`,labels.tupleSelection||'Click selects all identical native task/start/end/resource tuples.',meta?.collapsed_count?labels.collapsed||'Collapsed positive intervals':null].filter(Boolean).join('. ')}},
+      grid:{top:30,left:100,right:rows.length>20?32:15,bottom:meta?.resource_column?90:70},
+      xAxis:{type:'time',min:low-padding,max:high+padding,name:[`${payload.x_label||'Time'} (${zone})`,meta?.collapsed_count?labels.collapsed||'Collapsed positive intervals':null].filter(Boolean).join('\n'),nameLocation:'middle',nameGap:26,nameTextStyle:{fontSize:10},axisLabel:{hideOverlap:true,formatter:(value:number)=>candleTime(value,zone,true)}},
+      yAxis:{type:'category',inverse:true,name:`${rows.length>20?labels.taskViewport||'Task lanes (viewport)':labels.tasks||'Tasks'} · ${rows.length}`,nameLocation:'start',data:rows.map((row,index)=>`${index+1} · ${row.label}`),axisLabel:{width:90,overflow:'truncate',fontSize:10,hideOverlap:true},axisTick:{show:false}},
+      dataZoom:[{id:'gantt-time-inside',type:'inside' as const,xAxisIndex:0,filterMode:'weakFilter' as const},{id:'gantt-time-slider',type:'slider' as const,xAxisIndex:0,filterMode:'weakFilter' as const,bottom:split?25:5,height:14,showDetail:false},...(rows.length>20?[{type:'inside' as const,yAxisIndex:0,filterMode:'weakFilter' as const,startValue:0,endValue:19},{type:'slider' as const,orient:'vertical' as const,yAxisIndex:0,filterMode:'weakFilter' as const,startValue:0,endValue:19,right:0,width:12,showDetail:false}]:[])],
+      ...(split?{legend:{type:'scroll' as const,bottom:0,data:resources.map(resource=>JSON.stringify(resource))}}:{}),
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{ganttRow:typeof rows[number]}}).data.ganttRow;return [JSON.stringify(row.label),`${labels.startTime||'Start time'}: ${candleTime(row.start,zone)}`,`${labels.endTime||'End time'}: ${candleTime(row.end,zone)}`,`${labels.nativeStart||'Native start (UTC)'}: ${row.start_native}`,`${labels.nativeEnd||'Native end (UTC)'}: ${row.end_native}`,`${labels.duration||'Duration'}: ${row.duration_text}`,meta?.resource_column?`${labels.resource||'Resource'}: ${JSON.stringify(row.resource)}`:null,row.milestone?labels.milestone||'Milestone':row.coordinate_collapsed?labels.collapsed||'Collapsed positive intervals':null,row.matching_tuple_rows?`${labels.matchingRows||'Matching original rows'}: ${row.matching_tuple_rows}`:null,labels.tupleSelection||'Click selects all identical native task/start/end/resource tuples.'].filter(Boolean).join('\n');}},
+      series:grouped.map(resource=>({type:'custom' as const,name:split?JSON.stringify(resource):labels.tasks||'Tasks',renderItem:render,encode:{x:[1,2],y:0},data:rows.flatMap((row,index)=>!split||row.resource===resource?[{value:[row.lane,row.start,row.end,index],ganttRow:row,linkedSelection:payload.selections?.[index]}]:[])})),
+    };
+  }
+  if(config.kind==='acf'){
+    const rows=payload.data as {x:number;lag:number;value:number}[],meta=payload.acf,cohort=meta?.cohort,band=meta?.reference_band;
+    const title=labels.acf||'Autocorrelation',lag=labels.lag||'Lag (observation intervals)',assumption=labels.whiteNoise||'Approximate white-noise pointwise band; not simultaneous';
+    return {animation:false,aria:{enabled:true,label:{description:[title,`N=${meta?.selected_rows??''}`,cohort?.cadence,assumption].filter(Boolean).join('. ')}},
+      grid:{top:45,right:15,bottom:55,left:45},xAxis:{type:'value',min:-.5,max:Math.max(meta?.effective_lags||0,1)+.5,minInterval:1,name:`${lag}${cohort?.cadence?` · ${cohort.cadence}`:''}`,nameLocation:'middle',nameGap:26,axisLabel:{hideOverlap:true,formatter:(value:number)=>Number.isInteger(value)?String(value):''}},
+      yAxis:{type:'value',min:-1,max:1,name:`${title} · N=${meta?.selected_rows??rows.length}${cohort?.scope_applied==='latest'?` · ${labels.seriesLatest||'latest'}`:''}\n${labels.whiteNoiseShort||'White-noise reference (pointwise)'}`,nameTextStyle:{align:'left',fontSize:10,lineHeight:12},splitNumber:4},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{acfRow:typeof rows[number]}}).data.acfRow;if(!row)return `${assumption}\n${band?.lower} … ${band?.upper}`;return [`${lag}: ${row.lag}`,`${title}: ${row.value}`,`N=${meta?.selected_rows??rows.length}`,cohort?.cadence,`${assumption}: ${band?.lower} … ${band?.upper}`,meta?.projection_warning].filter(Boolean).join('\n');}},
+      series:[{type:'bar',barMaxWidth:12,itemStyle:{color:primary},data:rows.map(row=>({value:[row.lag,row.value],acfRow:row})),...(band?{markLine:{symbol:['none','none'],silent:false,label:{show:false},lineStyle:{type:'dashed' as const},data:[{yAxis:band.lower,name:assumption},{yAxis:band.upper,name:assumption}]}}:{})}],
+    };
+  }
+  if(payload.coordinate_space==='engineering-scaled component values'){
+    const rows=payload.data as {x:number;label?:string;order_label?:string;group:string;value:number|null;raw_value?:number|null;value_text?:string;value_status?:string}[],groups=[...new Set(rows.map(row=>row.group))];
+    return {animation:false,color:seriesColors,aria:{enabled:true},grid:{top:24,right:15,bottom:60,left:55},xAxis:{type:'value',min:rows.length?Math.min(...rows.map(row=>row.x)):0,max:rows.length?Math.max(...rows.map(row=>row.x)):1,name:payload.x_label,nameLocation:'middle',nameGap:18,axisLabel:{hideOverlap:true}},yAxis:{type:'value',scale:true,name:payload.y_label,nameTextStyle:{align:'left'},axisLabel:{formatter:(value:number)=>Number(value.toPrecision(6)).toString()}},legend:{type:'scroll',bottom:0},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{componentRow:typeof rows[number]}}).data.componentRow;return [row.order_label??row.label??String(row.x),row.group,row.value_text??String(row.raw_value??'—'),row.value_status&&row.value_status!=='finite'?row.value_status:'',payload.units].filter(Boolean).join('\n');}},
+      series:groups.map((group,index)=>({type:'line' as const,name:group,connectNulls:false,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle'][index%3],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.filter(row=>row.group===group).map(row=>({value:[row.x,row.value],componentRow:row}))})),
+    };
+  }
+  if(config.kind==='bump'){
+    const rows=payload.data as {x:number;original_x?:number;label:string;group:string;rank:number|null;value_text?:string;value_status?:string;count:number;excluded_rows:number;tie_count:number;participant_count:number;missing:boolean}[],meta=payload.bump,groups=[...new Set(rows.map(row=>row.group))],zone=payload.time_zone||'UTC';
+    const rank=payload.y_label||labels.rank||'Rank (1 is best)',direction=meta?.rank_order==='low'?labels.priorityLow||'Lowest value first':labels.priorityHigh||'Highest value first';
+    return {animation:false,color:seriesColors,aria:{enabled:true,label:{description:[rank,'competition ties 1, 1, 3',meta?.projection_warning].filter(Boolean).join('. ')}},grid:{top:40,right:20,bottom:75,left:55},
+      xAxis:{type:payload.x_axis_type==='time'?'time':'value',name:(payload.x_label||config.x)+(payload.x_axis_type==='time'?` (${zone})`:''),nameLocation:'middle',nameGap:25,axisLabel:{hideOverlap:true,...(payload.x_axis_type==='time'?{formatter:(value:number)=>candleTime(value,zone,true)}:{})}},
+      yAxis:{type:'value',inverse:true,min:1,max:Math.max(meta?.entity_count||groups.length,2),minInterval:1,name:`${rank}\n${direction}`,nameTextStyle:{align:'left'},axisLabel:{formatter:(value:number)=>Number.isInteger(value)?String(value):''}},legend:{type:'scroll',bottom:0},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{bumpRow:typeof rows[number]}}).data.bumpRow;return [payload.x_axis_type==='time'?candleTime(row.x,zone):row.label,direction,JSON.stringify(row.group),`${labels.rank||'Rank'}: ${row.rank??'—'}`,`${labels.rankValue||'Aggregate value'}: ${row.value_text??'—'}${row.value_status&&row.value_status!=='finite'?` (${row.value_status})`:''}`,`${labels.count||'Count'}: ${row.count} · ${labels.excluded||'Excluded rows'}: ${row.excluded_rows}`,`${labels.ties||'Tied participants'}: ${row.tie_count} · ${labels.participants||'Participants'}: ${row.participant_count}`,labels.periodSelection||'Click selects all original period/entity rows.'].join('\n');}},
+      series:groups.map((group,index)=>({type:'line' as const,name:JSON.stringify(group),connectNulls:false,smooth:false,showSymbol:true,symbol:['circle','rect','triangle','diamond'][index%4],symbolSize:6,lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.flatMap((row,i)=>row.group===group?[{value:[row.x,row.rank],bumpRow:row,linkedSelection:payload.selections?.[i]}]:[])})),
+      ...(interactive&&payload.x_axis_type==='time'?{brush:{xAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
+    };
+  }
+  if(config.kind==='bland_altman') {
+    const rows=payload.data as {x:number;y:number;a:number;b:number;mean:number|null;difference:number|null;mean_text?:string;difference_text?:string;mean_status?:string;difference_status?:string}[],agreement=payload.agreement;
+    const xs=rows.map(row=>row.x),ys=[...rows.map(row=>row.y),agreement?.bias_coordinate,agreement?.lower_coordinate,agreement?.upper_coordinate].filter((value):value is number=>typeof value==='number'&&Number.isFinite(value));
+    const bounds=(values:number[])=>{const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):1;return {min:min===max?min-.1:min,max:min===max?max+.1:max};};
+    const xScale=agreement?.x_coordinate_scale||1,yScale=agreement?.y_coordinate_scale||1;
+    const references=[{name:labels.bias||'Bias',value:agreement?.bias_coordinate,text:agreement?.bias_text??String(agreement?.bias??''),solid:true},{name:labels.lowerAgreement||'Lower agreement limit',value:agreement?.lower_coordinate,text:agreement?.lower_text??String(agreement?.lower??'')},{name:labels.upperAgreement||'Upper agreement limit',value:agreement?.upper_coordinate,text:agreement?.upper_text??String(agreement?.upper??'')}];
+    return {animation:false,aria:{enabled:true,label:{description:[payload.x_label,payload.y_label,labels.agreement||'Classical 95% agreement limits',agreement?.projection_warning].filter(Boolean).join('. ')}},
+      grid:{left:85,right:35,top:45,bottom:65},xAxis:{type:'value',...bounds(xs),name:payload.x_label||`${labels.pairMean||'Mean of A and B'}${xScale!==1?` (× ${xScale.toExponential()})`:''}`,nameLocation:'middle',nameGap:30,axisLabel:{hideOverlap:true,formatter:(value:number)=>Number(value.toPrecision(6)).toString()}},yAxis:{type:'value',...bounds(ys),name:payload.y_label||`${labels.difference||'Difference B − A'}${yScale!==1?` (× ${yScale.toExponential()})`:''}`,nameTextStyle:{align:'left'},nameGap:18,axisLabel:{formatter:(value:number)=>Number(value.toPrecision(6)).toString()}},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const event=params as {data?:{agreementRow?:typeof rows[number]};name?:string},row=event.data?.agreementRow;if(!row){const ref=references.find(item=>item.name===event.name);return ref?`${ref.name}: ${ref.text}`:String(event.name||'');}return [`A · ${config.x}: ${row.a}`,`B · ${config.y}: ${row.b}`,`${labels.pairMean||'Mean of A and B'}: ${row.mean_text??row.mean??'—'}`,`${labels.difference||'Difference B − A'}: ${row.difference_text??row.difference??'—'}`,labels.pairSelection||'Click selects all matching original A and B pairs.',agreement?.projection_warning].filter(Boolean).join('\n');}},
+      series:[{type:'scatter',name:labels.agreement||'Classical 95% agreement limits',symbolSize:7,itemStyle:{color:primary,opacity:.7},data:rows.map((row,i)=>({value:[row.x,row.y],agreementRow:row,linkedSelection:payload.selections?.[i]})),markLine:{symbol:['none','none'],silent:false,label:{formatter:'{b}',position:'insideStartTop'},data:references.filter(item=>Number.isFinite(item.value)).map(item=>({name:item.name,yAxis:item.value,lineStyle:{color:primary,type:item.solid?'solid' as const:'dashed' as const}}))}}],
+    };
+  }
+  if(config.kind==='candlestick') {
+    const rows=payload.data as {x:number;label:string;open:number;close:number;low:number;high:number;direction:string}[];
+    const prices=rows.flatMap(row=>[row.low,row.high]),magnitude=Math.max(...prices.map(Math.abs),0),factor=magnitude>1e150||magnitude>0&&magnitude<1e-150?magnitude:1;
+    const low=prices.length?Math.min(...prices)/factor:0,high=prices.length?Math.max(...prices)/factor:1;
+    const format=(value:number)=>Number.isFinite(value)?new Intl.NumberFormat('en',{maximumSignificantDigits:6,notation:Math.abs(value)>=1e9||Math.abs(value)>0&&Math.abs(value)<1e-5?'scientific':'standard'}).format(value):'';
+    const scope=payload.ohlc,zone=scope?.time_zone||payload.time_zone||'UTC',mode=scope&&scope.older_valid_rows>0?`${labels.latest||'Latest valid candles'}: ${scope.displayed_rows}/${scope.valid_rows}`:'';
+    const directionMarkers=rows.flatMap((row,i)=>row.direction!=='flat'&&row.open/factor===row.close/factor?[{value:[row.x,row.close/factor],ohlcRow:row,linkedSelection:payload.selections?.[i],symbolRotate:row.direction==='down'?180:0}]:[]);
+    return {animation:false,useUTC:true,aria:{enabled:true,label:{description:[payload.x_label,'OHLC',mode,scope?.projection_warning].filter(Boolean).join('. ')}},
+      grid:{top:mode?60:40,left:80,right:30,bottom:75},
+      xAxis:{type:'time',name:`${payload.x_label||config.x} (${zone})`,nameLocation:'middle',nameGap:30,axisLabel:{hideOverlap:true,formatter:(value:number)=>candleTime(value,zone,true)}},
+      yAxis:{type:'value',scale:true,min:low===high?low-.1:low,max:low===high?high+.1:high,name:['OHLC',mode,scope?.projection_warning?labels.precision||'Float64 precision warning':null].filter(Boolean).join('\n'),nameTextStyle:{align:'left'},nameGap:15,axisLabel:{formatter:(value:number)=>format(value*factor)}},
+      dataZoom:[{type:'inside',xAxisIndex:0}],
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const row=(params as {data:{ohlcRow:typeof rows[number]}}).data.ohlcRow;return [candleTime(row.x,zone),zone,`${labels.open||'Open'}: ${row.open}`,`${labels.close||'Close'}: ${row.close}`,`${labels.low||'Low'}: ${row.low}`,`${labels.high||'High'}: ${row.high}`,row.direction==='up'?labels.up||'Up':row.direction==='down'?labels.down||'Down':labels.flat||'Flat',mode,scope?.projection_warning].filter(Boolean).join('\n');}},
+      series:[{type:'candlestick',name:'OHLC',dimensions:[payload.x_label||config.x,'open','close','low','high'],encode:{x:0,y:[1,2,3,4]},barMaxWidth:28,itemStyle:{color:'transparent',color0:primary,borderColor:primary,borderColor0:primary,borderColorDoji:primary,borderWidth:1.5},data:rows.map((row,i)=>({value:[row.x,row.open/factor,row.close/factor,row.low/factor,row.high/factor],ohlcRow:row,linkedSelection:payload.selections?.[i],itemStyle:{color:row.direction==='down'?primary:'transparent',color0:row.direction==='down'?primary:'transparent',borderColor:primary,borderColor0:primary,borderColorDoji:primary}}))},...(directionMarkers.length?[{type:'scatter' as const,symbol:'triangle',symbolSize:8,itemStyle:{color:primary},data:directionMarkers}]:[])],
+      ...(interactive?{brush:{xAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
+    };
+  }
+  if(config.kind==='mosaic') {
+    const rows=payload.data as {label:string;group:string;x0:number;x1:number;y0:number;y1:number;count:number;row_total:number;column_total:number;joint_fraction:number;row_fraction:number;column_fraction:number;zero_area:boolean}[];
+    const groups=[...new Set(rows.map(row=>row.group))],quoted=(value:string)=>JSON.stringify(value);
+    const strips=[...new Map(rows.map(row=>[row.label,{label:row.label,x0:row.x0,x1:row.x1}])).values()];
+    const colors=seriesColors;
+    const stripLabels:CustomSeriesRenderItem=(_params,api)=>{const point=api.coord([api.value(0),0]);return {type:'text',style:{x:point[0],y:point[1]+7,text:quoted(strips[_params.dataIndex].label),align:'center',verticalAlign:'top',fontSize:11,width:90,overflow:'truncate' as const,fill:'#737b91'}};};
+    return {animation:false,color:colors,aria:{enabled:true,label:{description:[payload.x_label,payload.y_label,labels.area||'Tile area = count / complete category rows',String(payload.mosaic?.valid_rows??'')].join('. ')}},
+      grid:{left:35,right:20,top:20,bottom:95},legend:{type:'scroll',bottom:0,data:groups.map(quoted)},
+      xAxis:{type:'value',min:0,max:1,name:payload.x_label,nameLocation:'middle',nameGap:35,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}},
+      yAxis:{type:'value',min:0,max:1,name:payload.y_label,nameLocation:'middle',nameGap:18,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}},
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const row=(params as {data:{mosaicRow:typeof rows[number]}}).data.mosaicRow;return [`${payload.x_label}: ${quoted(row.label)}`,`${payload.y_label}: ${quoted(row.group)}`,`${labels.count||'Count'}: ${row.count}`,`${labels.totalShare||'Total share'}: ${(row.joint_fraction*100).toFixed(2)}% (${row.count}/${payload.mosaic?.valid_rows})`,`${labels.rowShare||'Within first category'}: ${(row.row_fraction*100).toFixed(2)}% (${row.count}/${row.row_total})`,`${labels.columnShare||'Within second category'}: ${(row.column_fraction*100).toFixed(2)}% (${row.count}/${row.column_total})`].join('\n');}},
+      series:[...groups.map((group,index)=>{
+        const cells=rows.flatMap((row,i)=>row.group===group&&!row.zero_area?[{value:[row.x0,row.x1,row.y0,row.y1],mosaicRow:row,linkedSelection:payload.selections?.[i]}]:[]);
+        const render:CustomSeriesRenderItem=(params,api)=>{const row=cells[params.dataIndex].mosaicRow,start=api.coord([api.value(0),api.value(2)]),end=api.coord([api.value(1),api.value(3)]),width=Math.abs(end[0]-start[0]),height=Math.abs(end[1]-start[1]);return {type:'group',children:[{type:'rect',shape:{x:Math.min(start[0],end[0]),y:Math.min(start[1],end[1]),width,height},style:{fill:colors[index%colors.length],stroke:'#ffffff',lineWidth:1}},...(width>75&&height>35?[{type:'text' as const,style:{x:(start[0]+end[0])/2,y:(start[1]+end[1])/2,text:`${quoted(group)}\n${row.count}`,align:'center' as const,verticalAlign:'middle' as const,fontSize:11,width:Math.max(1,width-10),overflow:'truncate' as const,fill:solidTextColor(colors[index%colors.length])}}]:[])]};};
+        return {type:'custom' as const,name:quoted(group),renderItem:render,encode:{x:[0,1],y:[2,3]},data:cells};
+      }),{type:'custom',silent:true,renderItem:stripLabels,clip:false,data:strips.map(row=>[(row.x0+row.x1)/2,0])}],
+    };
+  }
+  if(config.kind==='dumbbell') {
+    const rows=payload.data as {label:string;value:number;secondary:number;delta:number|null;delta_status?:string;count:number;excluded_rows:number}[];
+    const values=rows.flatMap(row=>[row.value,row.secondary]);
+    const magnitude=Math.max(...values.map(Math.abs),0);
+    const factor=magnitude>1e150||magnitude>0&&magnitude<1e-150?magnitude:1;
+    const coordinates=values.map(value=>value/factor),lo=coordinates.length?Math.min(...coordinates):0,hi=coordinates.length?Math.max(...coordinates):1;
+    const formatted=(value:number)=>Number.isFinite(value)?new Intl.NumberFormat('en',{maximumSignificantDigits:6,notation:Math.abs(value)>=1e9||Math.abs(value)>0&&Math.abs(value)<1e-5?'scientific':'standard'}).format(value):'';
+    const a=`A · ${payload.y_label||config.y}`,b=`B · ${payload.secondary_label||config.secondary_y||'B'}`;
+    const change=(row:typeof rows[number])=>row.delta_status==='overflow'?labels.overflow||'Difference exceeds numeric range':`${row.delta!=null&&row.delta>0?'+':''}${row.delta==null?'—':formatted(row.delta)}`;
+    const makeItem=(row:typeof rows[number],i:number,value:number[])=>({value,comparisonRow:row,linkedSelection:payload.selections?.[i]});
+    const segment:CustomSeriesRenderItem=(_params,api)=>{const start=api.coord([api.value(0),api.value(2)]),end=api.coord([api.value(1),api.value(2)]);return {type:'line',shape:{x1:start[0],y1:start[1],x2:end[0],y2:end[1]},style:{stroke:config.color||palette[0],lineWidth:2,opacity:.6}};};
+    return {animation:false,color:seriesColors.slice(0,2),aria:{enabled:true,label:{description:[a,b,labels.mean||'Complete-pair means',payload.comparison?.projection_warning].filter(Boolean).join('. ')}},
+      grid:{left:100,right:rows.length<=16?145:35,top:35,bottom:75,containLabel:false},legend:{type:'scroll',bottom:0,data:[a,b]},
+      xAxis:{type:'value',scale:true,min:lo===hi?lo-.1:lo,max:lo===hi?hi+.1:hi,name:[labels.mean||'Complete-pair means',payload.comparison?.projection_warning?labels.precision||'Float64 precision warning':null].filter(Boolean).join(' · '),nameLocation:'middle',nameGap:30,axisLabel:{hideOverlap:true,formatter:(value:number)=>formatted(value*factor)}},
+      yAxis:{type:'category',inverse:true,data:rows.map(row=>row.label),axisLabel:{width:85,overflow:'truncate'}},
+      ...(rows.length>20?{dataZoom:[{type:'inside' as const,yAxisIndex:0,startValue:0,endValue:19},{type:'slider' as const,yAxisIndex:0,right:0,width:12,startValue:0,endValue:19}]}:{}),
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const row=(params as {data:{comparisonRow:typeof rows[number]}}).data.comparisonRow;return [row.label,`${a}: ${row.value}`,`${b}: ${row.secondary}`,`Δ (B − A): ${change(row)}`,`${labels.complete||'Complete pairs'}: ${row.count}`,`${labels.excluded||'Excluded rows'}: ${row.excluded_rows}`,labels.categorySelection||'Click selects all category rows, including excluded measurements.',payload.comparison?.projection_warning].filter(Boolean).join('\n');}},
+      series:[{type:'custom',renderItem:segment,encode:{x:[0,1],y:2},data:rows.map((row,i)=>makeItem(row,i,[row.value/factor,row.secondary/factor,i]))},
+        ...([['circle',a,'value'],['rect',b,'secondary']] as const).map(([symbol,name,key])=>({type:'scatter' as const,name,symbol,symbolSize:9,data:rows.map((row,i)=>makeItem(row,i,[row[key]/factor,i])),label:{show:rows.length<=16,position:'right' as const,width:125,overflow:'break' as const,lineHeight:14,formatter:(params:unknown)=>{const row=(params as {data:{comparisonRow:typeof rows[number]}}).data.comparisonRow;return key==='secondary'?`Δ ${row.delta_status==='overflow'?'\n':''}${change(row)}`:'';}},labelLayout:{hideOverlap:true}}))],
+      ...(interactive?{brush:{yAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
+    };
+  }
+  if(config.kind==='ecdf') {
+    const evidence=payload.distribution;
+    const mode=payload.y_label || (evidence?.mode==='thinned'?'Cumulative proportion (display-thinned ECDF)':evidence?.approximate?'Cumulative proportion (binned approximation)':'Cumulative proportion (exact)');
+    const rows=payload.data as {x:number;value:number;group?:string|null;count?:number;cumulative_count?:number;synthetic?:boolean;lower?:number;upper?:number;upper_inclusive?:boolean}[];
+    const domain=coordinateDomain(rows.map(row=>row.x));
+    const groups=[...new Set(rows.map(row=>row.group))];
+    const rawGroupLabel=(group:string|null|undefined)=>evidence?.group_counts?.find(g=>g.group===group)?.label??String(group??'(missing)');
+    const quoteGroupLabels=groups.some(group=>rawGroupLabel(group)==='');
+    const groupLabel=(group:string|null|undefined)=>quoteGroupLabels?JSON.stringify(rawGroupLabel(group)):rawGroupLabel(group);
+    const warning=evidence?.projection_warning;
+    return {
+      animation:false,color:seriesColors,aria:{enabled:true,label:{description:[`${payload.x_label||config.y}: ${domain.rawMin}–${domain.rawMax}`,mode,warning].filter(Boolean).join('. ')}},
+      textStyle:{fontFamily:'Inter, Pretendard, system-ui, sans-serif',fontSize:compact?11:12},
+      grid:{top:60,right:25,bottom:groups.length>1?85:55,left:65},
+      xAxis:{type:'value',scale:true,min:domain.min,max:domain.max,name:[`${payload.x_label||config.y}${domain.factor!==1?` (× ${domain.factor.toExponential()})`:''}`,warning?labels.precision||'Float64 precision warning':null].filter(Boolean).join(' · '),nameLocation:'middle',nameGap:30,axisLabel:{hideOverlap:true}},
+      yAxis:{type:'value',min:0,max:1,name:mode.replace(' (','\n('),nameTextStyle:{align:'left'},nameGap:18,axisLabel:{formatter:(value:number)=>`${Math.round(value*100)}%`}},
+      ...(groups.length>1?{legend:{type:'scroll' as const,bottom:0}}:{}),
+      tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{
+        const row=(params as {data:{distributionRow:typeof rows[number]}}).data.distributionRow;
+        const denominator=evidence?.group_counts?.find(g=>g.group===row.group)?.valid_rows??evidence?.valid_rows;
+        return [mode,groupLabel(row.group),`${payload.x_label||config.y}: ${row.x}`,`${row.upper_inclusive===false?'<':'≤'} ${row.upper??row.x}`,`${row.cumulative_count??0} / ${denominator??''} (${(row.value*100).toFixed(2)}%)`,warning].filter(v=>v!=null&&v!=='').join('\n');
+      }},
+      series:groups.map((group,index)=>({type:'line' as const,name:groupLabel(group),step:'end' as const,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle','diamond'][index%4],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.flatMap((row,i)=>row.group===group?[{value:[row.x/domain.factor,row.value],distributionRow:row,linkedSelection:row.synthetic?undefined:payload.selections?.[i]}]:[])})),
+      ...(interactive?{brush:{xAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
+    };
+  }
   if(payload.extended)return extendedOptions(config,payload,interactive,compact);
   config = { ...config, x: payload.x_label || config.x, y: payload.y_label || config.y };
   const data = payload.data as Datum[];
@@ -55,8 +242,14 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const grouped = new Map<string, ReturnType<typeof item<number[]>>[]>();
     data.forEach((row, index) => {
       if (!grouped.has(row.group)) grouped.set(row.group, []);
-      grouped.get(row.group)!.push(item([row.x, row.y, row.size], index));
+      grouped.get(row.group)!.push(typeof row.max_responsibility==='number'?Object.assign(item([row.x,row.y,row.size],index),{membershipRow:row}):payload.coordinate_space?.startsWith('standardized')?Object.assign(item([row.x,row.y,row.size],index),{standardizedRow:row}):item([row.x, row.y, row.size], index));
     });
+    if(payload.coordinate_space?.startsWith('standardized')&&payload.projection_features?.length===1)option.yAxis={...option.yAxis as object,min:-1,max:1,name:undefined,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
+    if(payload.coordinate_space?.startsWith('standardized')&&payload.projection_features?.length===1)option.tooltip={trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{standardizedRow:Datum}}).data.standardizedRow;return row?[row.group,`${config.x}: ${row.x}`,labels.clusterProjection||'Cluster IDs are arbitrary; this is a standardized fitted-feature projection.'].join('\n'):'';}};
+    if(data.some(row=>typeof row.max_responsibility==='number')){
+      if(payload.projection_features?.length===1)option.yAxis={...option.yAxis as object,min:-1,max:1,name:undefined,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
+      option.tooltip={trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const row=(params as {data:{membershipRow?:Datum}}).data.membershipRow;if(!row)return '';return [row.group,`${config.x}: ${row.x}`,...(payload.projection_features?.length===1?[]:[`${config.y}: ${row.y}`]),`${labels.membership||'Maximum model membership'}: ${((row.max_responsibility??0)*100).toFixed(2)}%`,`${labels.entropy||'Assignment entropy'}: ${(row.entropy??0).toFixed(3)}`,labels.allocation||'Fitted model allocation, not class confidence.'].join('\n');}};
+    }
     option.series = [...grouped].map(([group, points]) => ({ type: 'scatter', name: group, dimensions: [{ name: config.x || 'X', type: axisType === 'time' ? 'time' : 'float' }, { name: config.y || 'Y', type: 'float' }, { name: config.size || labels.size, type: 'float' }], encode: { x: 0, y: 1, tooltip: config.kind === 'bubble' ? [0, 1, 2] : [0, 1] }, data: points, symbolSize: config.kind === 'bubble' ? (value: number[]) => 8 + Math.sqrt(Math.abs(value[2] || 0) / maximum) * 34 : 8, itemStyle: { opacity: .72 } }));
   } else if (['pie', 'donut', 'funnel', 'treemap', 'radar'].includes(config.kind)) {
     delete option.xAxis; delete option.yAxis; delete option.grid;
@@ -79,12 +272,13 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     option.series = [{ type: 'boxplot', data: data.map((row, index) => item(row.values, index)), itemStyle: { color: `${color}24`, borderColor: color } }, { type: 'scatter', name: labels.outliers, data: data.flatMap((row, i) => row.outliers.map(value => ({ value: [i, value], linkedSelection: payload.selections?.[i] ? { label: `${payload.selections[i].label} · ${config.y}=${value}`, conditions: [...payload.selections[i].conditions, { column: config.y, operator: 'range', lower: value, upper: value }] } : undefined }))), symbolSize: 5 }];
   } else if (config.kind === 'heatmap') {
     const labels = payload.labels || [];
-    option.xAxis = { type: 'category', name: payload.x_label, data: labels, axisLabel: { rotate: 25, interval: 0 } };
-    option.yAxis = { type: 'category', name: payload.y_label, data: labels };
+    const xLabels=payload.x_labels||labels,yLabels=payload.y_labels||labels;
+    option.xAxis = { type: 'category', name: payload.x_name||payload.x_label, data: xLabels, axisLabel: { rotate: 25, interval: 0 } };
+    option.yAxis = { type: 'category', name: payload.y_name||payload.y_label, data: yLabels };
     option.grid = { top: 20, right: 25, bottom: 85, left: 100 };
-    option.tooltip = { position: 'top', confine: true };
-    option.visualMap = { min: payload.value_min ?? -1, max: payload.value_max ?? 1, calculable: true, orient: 'horizontal', bottom: 0, left: 'center', inRange: { color: ['#38b9a0', '#f4f4fa', color] } };
-    option.series = [{ type: 'heatmap', data: payload.data as number[][], label: { show: labels.length <= 8, formatter: (params: unknown) => { const v = (params as { value: number[] }).value[2]; return v == null ? '—' : payload.value_format === 'count' ? String(v) : v.toFixed(2); } }, itemStyle: { borderColor: '#fff', borderWidth: 3 } }];
+    option.tooltip = { position: 'top', confine: true,renderMode:'richText',formatter:(params:unknown)=>{const [x,y,value]=(params as {value:number[]}).value;return `${payload.y_name||payload.y_label||'Row'}: ${yLabels[y]}\n${payload.x_name||payload.x_label||'Column'}: ${xLabels[x]}\n${value}`;} };
+    option.visualMap = { min: payload.value_min ?? -1, max: payload.value_max ?? 1, calculable: true, orient: 'horizontal', bottom: 0, left: 'center', inRange: { color: payload.value_format==='count'?['#eff3ff','#6c5ce7','#281279']:['#38b9a0', '#f4f4fa', color] } };
+    option.series = [{ type: 'heatmap', data: payload.data as number[][], label: { show: Math.max(xLabels.length,yLabels.length) <= 8, formatter: (params: unknown) => { const v = (params as { value: number[] }).value[2]; return v == null ? '—' : payload.value_format === 'count' ? String(v) : v.toFixed(2); } }, itemStyle: { borderColor: '#fff', borderWidth: 3 } }];
   } else if (config.kind === 'waterfall') {
     let total = 0;
     const base: number[] = [], values: number[] = [];
@@ -96,6 +290,11 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     if (['bar', 'line', 'area', 'histogram'].includes(config.kind)) {
       option.grid = { top: 18, right: 24, bottom: 30, left: 60 };
       option.yAxis = { ...option.yAxis as object, splitNumber: 3 };
+    }
+    if (config.kind==='scatter'&&payload.coordinate_space?.startsWith('standardized')){
+      option.grid={top:24,right:12,bottom:60,left:46};
+      option.xAxis={...option.xAxis as object,nameGap:18,nameTextStyle:{fontSize:10},axisLabel:{fontSize:10,hideOverlap:true},splitNumber:3};
+      option.yAxis={...option.yAxis as object,nameGap:10,nameTextStyle:{fontSize:10,align:'left'},axisLabel:{...(option.yAxis as {axisLabel?:object}).axisLabel,fontSize:10},splitNumber:3};
     }
     if (config.kind === 'donut' || config.kind === 'pie') {
       option.series = [{ ...(option.series as object[])[0], label: { show: false }, center: ['50%', '42%'], radius: config.kind === 'donut' ? ['42%', '68%'] : '68%' }];

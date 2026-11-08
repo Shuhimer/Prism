@@ -1,9 +1,11 @@
 import type {ChartConfig,Dataset,ChartKind} from '../../types';
 
-/** Presentation edits reuse computed data; every other parameter remains an input. */
+/** Presentation edits reuse computed data; resource is relevant only to task intervals. */
 export function chartComputation(config:ChartConfig) {
- const {title:_title,color:_color,...query}=config;
- return query;
+ if(config.kind==='qq')return {kind:config.kind,x:'',y:config.y,group:config.group||'',max_points:config.max_points??5000,...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='network')return {kind:config.kind,x:config.x,group:config.group||'',y:config.y||'',aggregation:config.y?'sum':'count',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
+ const {title:_title,color:_color,resource,...query}=config;
+ return {...query,...(config.kind==='gantt'?{resource:resource||''}:{})};
 }
 export function chartQueryKey(config:ChartConfig){
  return JSON.stringify(chartComputation(config),(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
@@ -12,18 +14,19 @@ export function chartResultKey(datasetId:string,version:string,config:ChartConfi
  return JSON.stringify([datasetId,version,chartQueryKey(config)]);
 }
 
-export const timeKinds=new Set(['bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin']);
+export const timeKinds=new Set(['gantt','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin']);
 export const pointKinds=new Set(['scatter','bubble','density2d']);
 export const multiKinds=new Set(['line','area','grouped','percent_stacked','stacked_area','multi_line','combo']);
-export const noX=new Set(['histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
-export const noY=new Set(['heatmap','parallel','scatter_matrix']);
-export const distribution=new Set(['histogram','box','violin','kde']);
+export const noX=new Set(['qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
+export const noY=new Set(['network','gantt','mosaic','heatmap','parallel','scatter_matrix']);
+export const distribution=new Set(['qq','ecdf','histogram','box','violin','kde']);
+export const scalarCategory=(column:{numeric:boolean;dtype:string})=>column.numeric||/^(VARCHAR|TEXT|STRING|CHAR|BOOLEAN|BOOL|U?INT|SMALLINT|BIGINT|HUGEINT|FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC|LONG)/i.test(column.dtype);
 export const temporal=(dtype:string)=>/^(DATE$|TIMESTAMP)/i.test(dtype.trim());
 /** Keep sorting controls aligned with the server's effective axis semantics. */
 export function chartXAxis(config:ChartConfig,dataset:Dataset|null):'time'|'value'|'category' {
  const column=dataset?.columns.find(column=>column.name===config.x);
  if(timeKinds.has(config.kind)&&temporal(column?.dtype||'')&&config.x_type!=='category')return 'time';
- if(config.x_type==='value'||(!config.x_type||config.x_type==='auto')&&column?.numeric&&['line','area','multi_line','stacked_area','combo','scatter','bubble','density2d','interval'].includes(config.kind))return 'value';
+ if(config.x_type==='value'||(!config.x_type||config.x_type==='auto')&&column?.numeric&&['bump','line','area','multi_line','stacked_area','combo','scatter','bubble','density2d','interval'].includes(config.kind))return 'value';
  return 'category';
 }
 export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|null):ChartConfig {
@@ -33,6 +36,7 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  const category=categories[0]||columns[0]?.name||'';
  const exists=(name:string|undefined)=>!!name&&columns.some(column=>column.name===name);
  let y=numeric.includes(config.y)?config.y:numeric[0]||'';
+ if(kind==='candlestick')y=config.kind==='candlestick'&&numeric.includes(config.y)?config.y:numeric.find(name=>/open|시가/i.test(name))||y;
  if(config.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind)&&exists(config.y))y=config.y;
  if(!y&&pointKinds.has(kind))y=dates.includes(config.y)?config.y:dates[0]||'';
  if(!y&&!pointKinds.has(kind)&&!distribution.has(kind))y=exists(config.y)?config.y:columns[0]?.name||'';
@@ -46,17 +50,26 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  const bucket=kind==='calendar'?'day':timeKinds.has(kind)&&!pointKinds.has(kind)&&dates.includes(x)&&x===config.x&&xType!=='category'?config.time_unit||'raw':'raw';
  const grouped=['stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap','sankey'].includes(kind);
  const coordinateNames=columns.filter(column=>column.numeric||temporal(column.dtype)).map(column=>column.name);
- return {...config,kind,x,y,aggregation:!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
-  max_points:config.max_points!=null&&Number.isInteger(config.max_points)&&config.max_points>=1&&config.max_points<=1e9?config.max_points:undefined,
+ if(kind==='qq'){x='';y=numeric.includes(config.y)?config.y:numeric[0]||'';xType='auto';}
+ if(kind==='ecdf'){x='';xType='auto';}
+ if(kind==='dumbbell')xType='auto';
+ if(kind==='bland_altman'){x=numeric.includes(config.x)?config.x:numeric[0]||'';y=numeric.includes(config.y)&&config.y!==x?config.y:numeric.find(name=>name!==x)||'';xType='auto';}
+ if(kind==='gantt'){x=dates.includes(config.x)?config.x:dates.find(name=>/start|시작/i.test(name))||dates[0]||'';y=dates.includes(config.y)?config.y:dates.find(name=>/end|finish|종료/i.test(name))||dates.find(name=>name!==x)||x;xType='auto';}
+ if(kind==='candlestick'){x=dates.includes(config.x)?config.x:dates[0]||'';xType='auto';}
+ if(['acf','bump'].includes(kind)){y=numeric.includes(config.y)?config.y:numeric[0]||'';x=dates.includes(config.x)||numeric.includes(config.x)?config.x:dates[0]||numeric.find(name=>name!==y)||'';xType='auto';}
+ if(kind==='network'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y=config.kind==='network'&&numeric.includes(config.y)?config.y:'';xType='auto';}
+ if(kind==='mosaic'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y='';xType='auto';}
+ return {...config,kind,x,y,resource:kind==='gantt'&&exists(config.resource)&&scalarCategory(columns.find(column=>column.name===config.resource)!)?config.resource:'',series_scope:kind==='acf'&&config.kind==='acf'&&['auto','full','latest'].includes(config.series_scope||'')?config.series_scope:'auto',series_window_rows:Number.isInteger(config.series_window_rows)&&config.series_window_rows!>=2&&config.series_window_rows!<=100000?config.series_window_rows:100000,series_grid:kind==='acf'&&config.kind==='acf'&&['auto','elapsed','calendar'].includes(config.series_grid||'')?config.series_grid:'auto',acf_lags:Number.isInteger(config.acf_lags)&&config.acf_lags!>=1&&config.acf_lags!<=1000?config.acf_lags:40,rank_order:config.rank_order==='low'?'low':'high',bins:kind==='ecdf'?(config.kind==='ecdf'&&Number.isInteger(config.bins)&&config.bins>=5&&config.bins<=60?config.bins:60):config.bins,aggregation:kind==='network'?(y?'sum':'count'):kind==='mosaic'?'count':kind==='dumbbell'?'mean':!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
+  max_points:['qq','candlestick','bland_altman'].includes(kind)?(config.kind===kind&&Number.isInteger(config.max_points)&&config.max_points!>=1&&config.max_points!<=20000?config.max_points:5000):config.max_points!=null&&Number.isInteger(config.max_points)&&config.max_points>=1&&config.max_points<=1e9?config.max_points:undefined,
   bandwidth:config.bandwidth!=null&&Number.isFinite(config.bandwidth)&&config.bandwidth>=0&&config.bandwidth<=1e12?config.bandwidth:0,
-  point_mode:['scatter','bubble'].includes(kind)&&['scatter','bubble'].includes(config.kind)?config.point_mode||'sample':'sample',
-  group:grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
+  point_mode:kind==='bland_altman'?(config.kind==='bland_altman'?config.point_mode||'sample':'sample'):['scatter','bubble'].includes(kind)&&['scatter','bubble'].includes(config.kind)?config.point_mode||'sample':'sample',
+  group:kind==='qq'?(config.kind==='qq'&&columns.some(column=>column.name===config.group&&scalarCategory(column))?config.group:''):kind==='network'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||x):kind==='gantt'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>!temporal(column.dtype)&&scalarCategory(column))?.name||''):kind==='bump'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&!column.numeric&&!temporal(column.dtype))?.name||''):kind==='mosaic'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||''):grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
   dimensions:kind==='sunburst'?categories.slice(0,2):kind==='heatmap'?numeric.slice(0,20):['parallel','scatter_matrix'].includes(kind)?coordinateNames.slice(0,3):[],
-  secondary_y:numeric.find(name=>name!==y)||y,
-  lower:kind==='interval'?numeric.find(name=>/lower|low|하한/i.test(name))||'':'',
-  upper:kind==='interval'?numeric.find(name=>/upper|high|상한/i.test(name))||'':'',
+  secondary_y:kind==='candlestick'?(config.kind==='candlestick'&&numeric.includes(config.secondary_y||'')?config.secondary_y:numeric.find(name=>/close|종가/i.test(name))||numeric.find(name=>name!==y)||y):kind==='dumbbell'?(numeric.includes(config.secondary_y||'')&&config.secondary_y!==y?config.secondary_y:numeric.find(name=>name!==y)||''):numeric.find(name=>name!==y)||y,
+  lower:['interval','candlestick'].includes(kind)?numeric.find(name=>/lower|low|하한/i.test(name))||'':'',
+  upper:['interval','candlestick'].includes(kind)?numeric.find(name=>/upper|high|상한/i.test(name))||'':'',
   target:kind==='bullet'?numeric.find(name=>/target|goal|목표/i.test(name))||'':'',
-  series_mode:'single',x_type:xType,time_unit:bucket,sort_by:'x',sort_desc:false};
+  series_mode:'single',x_type:xType,time_unit:['gantt','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
 }
 
 /** Metadata-only preflight; value-dependent checks remain authoritative on the server. */
@@ -68,17 +81,38 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
  const time=(name:string|undefined)=>!!name&&temporal(columns.get(name)?.dtype||'');
  const c=config,kind=c.kind,issues:string[]=[];
  const add=(condition:boolean,message:string)=>{if(condition)issues.push(message);};
+ if(kind==='qq'){add(!numeric(c.y),'Select a numeric Y column.');add(!!c.group&&(!exists(c.group)||!scalarCategory(columns.get(c.group)!)),'Select an existing group column.');add(!!c.metric,'Q–Q plots require a supplied numeric measurement.');add(c.max_points!=null&&(!Number.isInteger(c.max_points)||c.max_points<1||c.max_points>20000),'Displayed quantiles must be a whole number from 1 to 20,000.');return issues;}
+ if(kind==='network'){add([c.x,c.group].some(name=>!exists(name)||!scalarCategory(columns.get(name)!)),'Choose scalar source and target node columns.');add(!!c.y&&!numeric(c.y),'Edge weight must be numeric.');add(!!c.metric,'Network edges require raw counts or supplied weights.');return issues;}
  add(!noX.has(kind)&&!['box','violin'].includes(kind)&&!exists(c.x),'Select an X column.');
  add(['box','violin'].includes(kind)&&!!c.x&&!exists(c.x),'Select an existing group column.');
- const countable=c.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind);
+ const countable=!['acf','dumbbell','bump'].includes(kind)&&c.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind);
  if(!noY.has(kind))add(countable?!exists(c.y):!numeric(c.y)&&!(pointKinds.has(kind)&&time(c.y)),countable?'Select a column to count.':'Select a numeric Y column.');
  add(pointKinds.has(kind)&&exists(c.x)&&!numeric(c.x)&&!time(c.x),'Point X must be numeric or date/time.');
  add(pointKinds.has(kind)&&c.x_type==='category','Point charts require a continuous X axis.');
+ add(kind==='gantt'&&(!time(c.x)||!time(c.y)),'Choose typed start and end time columns.');
+ add(kind==='gantt'&&(!exists(c.group)||!scalarCategory(columns.get(c.group)!)),'Choose a scalar task label column.');
+ add(kind==='gantt'&&!!c.resource&&(!exists(c.resource)||!scalarCategory(columns.get(c.resource)!)),'Resource must be an existing scalar column.');
+ add(kind==='acf'&&(!numeric(c.x)&&!time(c.x)),'Series order must be numeric or typed time.');
+ add(kind==='acf'&&c.series_window_rows!=null&&(!Number.isInteger(c.series_window_rows)||c.series_window_rows<2||c.series_window_rows>100000),'Series window rows must be a whole number from 2 to 100,000.');
+ add(kind==='acf'&&c.acf_lags!=null&&(!Number.isInteger(c.acf_lags)||c.acf_lags<1||c.acf_lags>1000),'Maximum lag must be a whole number from 1 to 1,000.');
+ add(kind==='bump'&&(!numeric(c.x)&&!time(c.x)||c.x_type==='category'),'Rank periods must be numeric or typed time.');
+ add(kind==='bump'&&(!exists(c.group)||c.group===c.x||!scalarCategory(columns.get(c.group)!)),'Select a scalar entity column distinct from periods.');
+ add(kind==='bump'&&!!c.metric,'Bump ranking requires a supplied measure aggregation.');
  add(kind==='geo'&&(!numeric(c.x)||!numeric(c.y)),'Select numeric longitude and latitude columns.');
  const grouped=['stacked','grouped','percent_stacked','stacked_area','matrix_heatmap','sankey'].includes(kind);
  add(grouped&&!c.measures?.length&&!exists(c.group),'Select a series group or additional measures.');
+ add(kind==='mosaic'&&(!exists(c.group)||c.group===c.x),'Select two distinct category columns.');
+ add(kind==='mosaic'&&[c.x,c.group].some(name=>exists(name)&&!scalarCategory(columns.get(name)!)),'Mosaic inputs must be scalar categories.');
  add(kind==='sankey'&&exists(c.x)&&c.x===c.group,'Source and target columns must be different.');
+ add(kind==='ecdf'&&(!Number.isInteger(c.bins)||c.bins<5||c.bins>60),'Approximation resolution must be a whole number from 5 to 60.');
  add(!!c.group&&!exists(c.group),'Select an existing group column.');
+ add(kind==='bland_altman'&&(!numeric(c.x)||!numeric(c.y)||c.x===c.y),'Select two distinct numeric measurements.');
+ add(kind==='bland_altman'&&c.max_points!=null&&(!Number.isInteger(c.max_points)||c.max_points<1||c.max_points>20000),'Displayed agreement points must be a whole number from 1 to 20,000.');
+ add(kind==='candlestick'&&(!time(c.x)||!numeric(c.y)||!numeric(c.secondary_y)||!numeric(c.lower)||!numeric(c.upper)),'Select typed time and numeric open, close, low and high columns.');
+ add(kind==='candlestick'&&((c.time_unit||'raw')!=='raw'||!['auto','time'].includes(c.x_type||'auto')),'Candlesticks require raw typed time without buckets.');
+ add(kind==='candlestick'&&c.max_points!=null&&(!Number.isInteger(c.max_points)||c.max_points<1||c.max_points>20000),'Displayed candles must be a whole number from 1 to 20,000.');
+ add(kind==='dumbbell'&&(!numeric(c.secondary_y)||c.secondary_y===c.y),'Select a distinct numeric ending measure.');
+ add(kind==='dumbbell'&&c.aggregation!=='mean','Before and after charts use complete-pair means.');
  add(kind==='combo'&&!numeric(c.secondary_y),'Select a numeric secondary measure.');
  add(kind==='interval'&&(!numeric(c.lower)||!numeric(c.upper)),'Select numeric lower and upper bounds.');
  add(kind==='bullet'&&!numeric(c.target),'Select a numeric target measure.');
@@ -105,6 +139,7 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
 
 export function changeChartInput<K extends keyof ChartConfig>(config:ChartConfig,dataset:Dataset|null,key:K,value:ChartConfig[K]):ChartConfig {
  const next={...config,[key]:value};
+ if(config.kind==='network'&&key==='y')next.aggregation=value?'sum':'count';
  if(key==='point_mode'&&value==='full'&&next.max_points!=null&&(!Number.isInteger(next.max_points)||next.max_points<1||next.max_points>1e9))delete next.max_points;
  if(key==='x'){next.x_type='auto';next.time_unit=config.kind==='calendar'?'day':'raw';if(config.kind==='sankey'&&next.group===value)next.group='';}
  if(key==='y')next.measures=(config.measures||[]).filter(name=>name!==value);

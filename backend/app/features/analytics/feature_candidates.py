@@ -18,7 +18,7 @@ def required_roles(request):
     roles=[]
     if request.method in SUPERVISED|{'kaplan_meier'}:roles.append(request.target)
     if request.method in GROUPED:roles.append(request.group)
-    if request.method in CHANGES|{'autoregression','ruptures'}:roles.extend(request.order_keys)
+    if request.method in CHANGES|{'seasonal_decompose','autoregression','ruptures'}:roles.extend(request.order_keys)
     if request.method in {'kaplan_meier','cox_ph'}:roles.append(request.event_column)
     return roles
 
@@ -31,6 +31,17 @@ def rank(columns, stats, rows, request):
     if method=='kaplan_meier':roles.discard(request.target)
     min_rows=30 if method in CLASSIFIERS else 20 if method in REGRESSIONS else 10 if method in CHANGES|{'friedman'} else 5 if method in MINING|SUPERVISED|{'kaplan_meier'} else 0 if method=='descriptive' else 1 if method=='association_rules' else 3
     if method=='ruptures':min_rows=2*request.change_points.min_size
+    if method=='seasonal_decompose':min_rows=2*request.hyperparameters.seasonal_period
+    if method=='welch_anova':min_rows=2
+    if method=='ks_2samp':min_rows=1
+    if method=='hdbscan':
+        from .density_hierarchy_policy import effective_min_samples
+        min_rows=max(2,effective_min_samples(request))
+    if method=='bootstrap_mean_ci':min_rows=2
+    if method=='agglomerative_clustering':min_rows=max(2,request.hyperparameters.agglomerative_clusters)
+    if method=='gaussian_mixture':min_rows=max(2,request.hyperparameters.mixture_components)
+    if method=='fisher_exact':min_rows=2
+    if method=='mcnemar':min_rows=1
     if method=='kmeans':min_rows=max(min_rows,request.k+1)
     candidates=[]
     for column in columns:
@@ -38,15 +49,19 @@ def rank(columns, stats, rows, request):
         count=metric.get('count',max(0,rows-column.get('missing',rows))); joint=metric.get('joint_count',count)
         unique=metric.get('unique_count',column.get('unique',0)); std=metric.get('std'); low=metric.get('min'); high=metric.get('max')
         reasons=[]; excluded=[]
-        if not column['numeric'] and method!='descriptive':excluded.append('numeric_required')
+        if method in {'chi_square','mcnemar','fisher_exact'}:
+            from .categorical import allowed_dtype
+            if not allowed_dtype(column['dtype']):excluded.append('scalar_category_required')
+        if not column['numeric'] and method not in {'descriptive','chi_square','mcnemar','fisher_exact'}:excluded.append('numeric_required')
         elif name in roles:excluded.append('role_column')
         elif method=='kaplan_meier' and name!=request.target:excluded.append('duration_only')
         else:
             if joint<min_rows:excluded.append('insufficient_valid_values')
             if method=='ruptures' and request.change_points.overflow=='error' and joint<rows:excluded.append('complete_ordered_values_required')
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
-            constant=(low is None or low==high) if column['numeric'] else unique<=1
-            if constant and method not in {'descriptive','wilcoxon'}:excluded.append('no_variation')
+            constant=(low is None or low==high) if column['numeric'] and method not in {'chi_square','mcnemar','fisher_exact'} else unique<=1
+            if method in {'chi_square','mcnemar','fisher_exact'} and unique>(2 if method in {'mcnemar','fisher_exact'} else 20):excluded.append('category_limit')
+            if constant and method not in {'descriptive','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan'}:excluded.append('no_variation')
             if method=='association_rules' and (metric.get('non_binary',0)>0 or constant):excluded.append('binary_required')
             if method=='association_rules' and metric.get('mean',0) is not None and metric.get('mean',0)<request.hyperparameters.min_support:excluded.append('insufficient_support')
             if constant:reasons.append('constant')
@@ -57,6 +72,9 @@ def rank(columns, stats, rows, request):
             spread=min(1.0,(std/scale)/((high/scale)-(low/scale)))
         # Spread is dimensionless: changing currency/measurement units cannot raise rank.
         score=80*coverage+15*spread+5*min(1,unique/max(2,min(count,20)))
+        if method in {'chi_square','mcnemar','fisher_exact'}:
+            score=95*coverage+5*min(1,unique/(2 if method in {'mcnemar','fisher_exact'} else 20))
+            spread=0.0
         if coverage<.9:reasons.append('missing_values')
         if spread>0:reasons.append('usable_spread')
         # Unique continuous measurements are not IDs merely because all values differ.
@@ -101,6 +119,11 @@ def recommend(identifier, request):
                 for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
     if request.method=='ruptures' and request.change_points.overflow=='latest':result['warnings'].append('Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.')
+    if request.method in {'chi_square','mcnemar','fisher_exact'}:
+        result['basis']='Marginal persisted coverage and category counts only; no numeric spread or association ranking. Preflight verifies pairwise completeness and method-specific exact category counts.'
+        result['warnings'].append('Category cardinality metadata can be approximate; preflight checks the full contingency table.')
+    if request.method=='mcnemar':
+        result['warnings'].append('The ordered pair must describe the same matched observations with shared coding. Positive state is never inferred by recommendation; select a preflight category token.')
     result['statistics_source']='persisted_dataset_version'
     result['statistics_version']=profile['statistics_version']
     result['physical_version_id']=storage.resolve_identifier(identifier)

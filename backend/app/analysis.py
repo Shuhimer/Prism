@@ -34,6 +34,8 @@ class AnalysisConfig(BaseModel):
     observation_unit: Literal['unknown','independent','time','grouped'] = 'unknown'
     alpha: float = Field(default=1.0, gt=0, le=100000, allow_inf_nan=False)
     quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
+    confidence_level: float = Field(default=.95,ge=.5,le=.999,allow_inf_nan=False)
+    positive_category: str = Field(default='',max_length=8192)
     null_mean: float = Field(default=0, allow_inf_nan=False)
     order_column: str = ''
     order_columns: list[str] = Field(default_factory=list, max_length=16)
@@ -43,7 +45,7 @@ class AnalysisConfig(BaseModel):
         return self.order_columns or ([self.order_column] if self.order_column else [])
 
     persist_model: bool = False
-    method: Literal['logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures']
+    method: Literal['hdbscan', 'bootstrap_mean_ci', 'agglomerative_clustering', 'seasonal_decompose', 'welch_anova', 'ks_2samp', 'gaussian_mixture', 'fisher_exact', 'mcnemar', 'chi_square', 'logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures']
     features: list[str] = Field(default_factory=list)
     target: str = ''
     group: str = ''
@@ -86,12 +88,36 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
 
 
 def _run(frame: pd.DataFrame, request: AnalysisConfig):
+    if request.method=='hdbscan':
+        from .features.analytics.density_hierarchy_policy import validate
+        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
+    if request.method=='bootstrap_mean_ci':
+        from .features.analytics.bootstrap_policy import validate
+        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
+    if request.method=='agglomerative_clustering':
+        from .features.analytics.agglomerative_policy import validate
+        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
+    if request.method=='ks_2samp':
+        from .features.analytics.ks_two_sample_scope import validate_settings
+        validate_settings(request)
+    if request.method=='gaussian_mixture':
+        from .features.analytics.gaussian_mixture_policy import validate
+        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
+    from .features.analytics.aggregate_handlers import get_handler
+    from .features.analytics.ordered_handlers import get_handler as ordered_handler
+    handler=get_handler(request.method) or ordered_handler(request.method)
+    if handler is not None:
+        return clean(handler.run_frame(frame,request))
     numeric = frame.select_dtypes(include='number').columns.tolist()
     features = list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request.model_copy(update={'features':features}),lambda spec:run(frame,spec))
+    from .features.analytics.numeric_summary_handlers import get_handler as numeric_summary_handler
+    summary=numeric_summary_handler(request.method)
+    if summary is not None:
+        return clean(summary.run_frame(frame,request.model_copy(update={'features':features})))
     if request.execution_mode in {'auto','latest','sample'}:
         from .features.analytics.adaptive import prepare_frame, annotate as annotate_selection
         effective=request.model_copy(update={'execution_mode':'exact','features':features})

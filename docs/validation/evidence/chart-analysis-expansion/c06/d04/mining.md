@@ -1,0 +1,13 @@
+# C06-D04 — actual peer contracts and unavailable-family edge
+
+Read all four D03 files. Agree with compute/inference that source group universe includes n=0 groups for a feature, preserving short/constant group descriptives. Preflight may permit descriptive-only execution while warning that F/p are unavailable; it must not invent a successful test.
+
+Batch edge: when every requested feature is unavailable, retain the requested family size and explicit “no available p-values” correction status. Existing generic distribution-plot wording would misdescribe this test. With mixed availability, raw/Holm values and unavailable statuses remain adjacent; no null-to-zero conversion.
+
+Resolve bump conflicts before implementation: keep canonical `rank_order=high|low`. Prefer explicit entity/period/cell limits with no implicit latest-period default; UX's 20×500/10,000-cell proposal is reasonable pending payload measurement. Compute/visual's alternative caps must not silently change participants or ranking. Missing entity-period cells stay null within the observed period grid; do not invent an unrequested cadence for numeric periods.
+
+Accept visual's rank-before-float-rounding requirement and original-value text/status. Numeric period coordinate collisions must reject explicitly. Welch gates include K=2 equivalence, scale/translation invariance, extreme inverse-variance ratios and all-short/zero/missing-group cases; precision failures preserve descriptions with unavailable numerical status.
+
+Agent wire budget: 30 features ×20 full group descriptions can exceed the existing 64k tool limit. Preserve all test/status/Holm rows in the initial compact batch summary, disclose any group-detail truncation, and consider an optional authorized column-index detail request rather than silently losing the whole result. Public saved child artifacts can retain the full bounded 20-group receipt.
+
+Actual coordinator/root-approved detail contract: `get_analysis_result.column_index` is optional and nonnegative, without a global 29 cap. Authorize through existing `jobs.get` before resolving it against that job's actual column-results length; method-specific KS/Welch feature caps remain unchanged. Overview preserves all 30 raw/Holm/status/family rows with explicit omitted-group-detail metadata; indexed detail preserves up to 20 aggregate groups and its parent correction family. A failed selected column returns its failure explanation, not a fabricated test. Reject a nonbatch or out-of-range index. After trigger, test an actual 30×20 overview below 64k, provider detail follow-up and authorization denial. No source change before all D05 votes.

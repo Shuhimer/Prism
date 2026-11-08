@@ -23,7 +23,7 @@ def scan(connection,query):
 from ...advanced_analysis import REGRESSIONS, CHANGES
 
 CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
-GROUPED={'ttest','anova','mannwhitney','kruskal','levene'}
+GROUPED={'welch_anova','ks_2samp','ttest','anova','mannwhitney','kruskal','levene'}
 MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
 @storage.pinned_entry
@@ -32,14 +32,49 @@ def check(identifier,request,source_override=None,profile_override=None):
     validation = validation_policy(request)
     profile=profile_override or storage.get(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
     features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
+    if method=='gaussian_mixture':scope=policy(request.model_copy(update={'features':features}))
     from .feature_policy import INDEPENDENT,feature_policy
+    if method=='hdbscan':
+        from .density_hierarchy_preflight import check as check_density_hierarchy
+        with e.session() as connection:
+            checked=check_density_hierarchy(connection,dataset_source,request,profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+    if method=='agglomerative_clustering':
+        from .agglomerative_preflight import check as check_agglomerative
+        with e.session() as connection:
+            checked=check_agglomerative(connection,dataset_source,request,profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+    from .aggregate_handlers import get_handler
+    from .ordered_handlers import get_handler as ordered_handler
+    handler=get_handler(method) or ordered_handler(method)
+    if handler is not None:
+        with e.session() as connection:
+            checked=handler.preflight(connection,dataset_source,request,profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     if method=='kaplan_meier':features=[request.target]
     if method in INDEPENDENT and len(features)>1:
-        checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}),source_override,profile_override)} for name in features]
+        if method=='bootstrap_mean_ci':
+            from .bootstrap_policy import family_scope
+            with family_scope(len(features)):
+                checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}),source_override,profile_override)} for name in features]
+        else:
+            checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}),source_override,profile_override)} for name in features]
         valid=any(item['valid'] for item in checks)
         failed=[f'{item["column"]}: '+ '; '.join(item['errors']) for item in checks if not item['valid']]
         return {'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
             'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':feature_policy(method)}
+
+    if method=='bootstrap_mean_ci':
+        from .bootstrap_preflight import check as check_bootstrap
+        with e.session() as connection:
+            checked=check_bootstrap(connection,dataset_source,request,profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+    from .numeric_summary_handlers import get_handler as numeric_summary_handler
+    summary=numeric_summary_handler(method)
+    if summary is not None:
+        with e.session() as connection:
+            checked=summary.preflight(connection,dataset_source,request.model_copy(update={'features':features}),profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
 
     def require(ok,message):
         if not ok:errors.append(message)
@@ -66,6 +101,9 @@ def check(identifier,request,source_override=None,profile_override=None):
         extras.append(request.target)
     if method in GROUPED:
         require(request.group in columns and request.group not in features,'Choose a group column different from measured features.')
+        if method=='ks_2samp':
+            from .categorical import allowed_dtype
+            require(allowed_dtype(columns.get(request.group,{}).get('dtype','')),'KS group must use scalar text, boolean or numeric values; temporal/nested/binary groups are unsupported.')
         extras.append(request.group)
     if method in CHANGES|{'autoregression','ruptures'}:
         orders=request.order_keys
@@ -99,11 +137,12 @@ def check(identifier,request,source_override=None,profile_override=None):
             checked=check(identifier,effective,selected,{**profile,'rows':selection.selected})
             checked['scope']=scope
             checked['automatic_selection']=selection.receipt()
+            if method=='ks_2samp':checked['group_counts']=selection.groups
             if selection.strategy!='full':checked['warnings'][0:0]=messages(selection,request)
             return checked
         except HTTPException as exc:return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
-    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed and method!='ruptures'), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
+    require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed|{'gaussian_mixture','ks_2samp'} and method!='ruptures'), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
     if method=='ruptures':
         from .change_points import validate,input_rows
@@ -127,13 +166,16 @@ def check(identifier,request,source_override=None,profile_override=None):
             source=f'({window}) AS input'
             selected_rows=input_rows(request.change_points,profile['rows'])
             if request.change_points.overflow=='latest':warnings.append('The most recent ordered rows are analyzed; older rows outside the configured window are excluded.')
-        aggregates=['count(*) AS n']+[f'CASE WHEN min({e.ident(c)})<>max({e.ident(c)}) THEN 2 WHEN count({e.ident(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
+        variation=e.finite if method=='gaussian_mixture' else e.ident
+        aggregates=['count(*) AS n']+[f'CASE WHEN min({variation(c)})<>max({variation(c)}) THEN 2 WHEN count({variation(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
         stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
         n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
         minimum=30 if method in CLASSIFIERS else 10 if method=='friedman' else max(5,len(features)+2) if method in REGRESSIONS|MINING|{'regression','regression_compare','cox_ph','kaplan_meier'} else 3
         if method in REGRESSIONS:minimum=20
         if method in CHANGES:minimum=10
         if method=='hotelling':minimum=len(features)+2
+        if method=='ks_2samp':minimum=2
+        if method=='gaussian_mixture':minimum=max(2,request.hyperparameters.mixture_components)
         if method=='regression_compare':minimum=max(12,len(features)+4)
         if method in {'descriptive','association_rules'}:minimum=1
         if method == 'correlation':
@@ -149,7 +191,7 @@ def check(identifier,request,source_override=None,profile_override=None):
             warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
         else:
             require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
-        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
@@ -176,8 +218,8 @@ def check(identifier,request,source_override=None,profile_override=None):
                     require(variation['lo']!=variation['hi'],'Included groups have no variation; the rank test cannot be computed.')
             else:
                 groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
-                require(len(groups)==2 if method in {'ttest','mannwhitney'} else 2<=len(groups)<=20,'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
-                minimum_group=4 if method in CLASSIFIERS else 3 if method=='levene' else 2
+                require(len(groups)==2 if method in {'ttest','mannwhitney','ks_2samp'} else 2<=len(groups)<=20,'Two-sample KS requires exactly two groups with at least one finite measurement each.' if method=='ks_2samp' else 'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
+                minimum_group=1 if method=='ks_2samp' else 4 if method in CLASSIFIERS else 3 if method=='levene' else 2
                 require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
             if method in CLASSIFIERS:
                 import math
@@ -201,6 +243,13 @@ def check(identifier,request,source_override=None,profile_override=None):
         if method=='ecdf' and not(request.execution_mode=='sample' and request.sample_size<=5000):
             distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {e.ident(features[0])} FROM {source} WHERE {where} LIMIT 5001)')[0]['n']
             require(distinct<=5000,'ECDF supports at most 5,000 distinct plotted values. Reduce the explicit sample size.')
+        if method=='gaussian_mixture':
+            constants=[c for i,c in enumerate(features) if stats[f'u{i}']<=1]
+            if constants:warnings.append('Constant features provide no separation and use covariance regularization: '+', '.join(constants))
+            k=request.hyperparameters.mixture_components
+            values=','.join(e.finite(c) for c in features)
+            distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {k})')[0]['n']
+            require(distinct>=k,'Mixture component count cannot exceed distinct complete observations.')
         if method=='kmeans':
             values=','.join(e.ident(c) for c in features)
             count=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {request.k})')[0]['n']
@@ -237,4 +286,15 @@ def check(identifier,request,source_override=None,profile_override=None):
             duration=e.ident(request.target);event=e.ident(request.event_column)
             invalid=scan(connection,f'SELECT count(*) FILTER(WHERE {duration}<=0 OR {event} NOT IN (0,1)) AS invalid,sum({event}) AS events FROM {source} WHERE {where}')[0]
             require(invalid['invalid']==0 and (invalid['events'] or 0)>=2,'Survival requires positive durations, binary events and at least two observed events.')
-    return {'valid':not errors,'errors':errors,'valid_rows':n,'scope':scope,'warnings':warnings+([] if method=='ruptures' else ['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.'])}
+    mixture_details={}
+    if method=='ks_2samp' and not errors:
+        from .ks_two_sample_scope import groups_sql,public_groups
+        from .adaptive import Selection
+        with e.session() as connection:groups=public_groups(groups_sql(connection,dataset_source,request.model_copy(update={'features':features}),columns))
+        if request.hyperparameters.ks_p_method=='asymp' and min(group['selected_rows'] for group in groups)<=1:
+            warnings.append('Asymptotic KS p-values can be nonfinite or zero for very small groups. Nonfinite values use an announced exact fallback; finite zeros remain labeled approximate.')
+        mixture_details={'requested_p_method':request.hyperparameters.ks_p_method,'calculation_note':'Actual mode and any library or nonfinite-value fallback are reported after execution.','group_counts':groups,'coordinate_type':'float64','source_measurement_dtype':columns[features[0]]['dtype'],'projection_warning':'Statistics use finite Float64 measurements; finer source distinctions may merge.','automatic_selection':Selection('valid_only',profile['rows'],n,n,scope['valid_limit'],groups,columns[features[0]]['dtype']).receipt()}
+    if method=='gaussian_mixture':
+        from .adaptive import Selection
+        mixture_details={'resource_budget':scope['resource_budget'],'automatic_selection':Selection('valid_only',profile['rows'],n,n,scope['valid_limit']).receipt()}
+    return {**mixture_details,'valid':not errors,'errors':errors,'valid_rows':n,'scope':scope,'warnings':warnings+([] if method=='ruptures' else ['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.'])}

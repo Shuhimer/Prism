@@ -1,10 +1,14 @@
+import {coordinateDomain,projectedInterval} from './coordinateScale';
 import type { ChartConfig, ChartResult, ChartSelection, CrossFilter } from '../../types';
 export type BrushArea = { panelId?:string; coordRange?: number[] | number[][]; xAxisIndex?: number; yAxisIndex?: number };
 export type BrushMode = 'rect' | 'lineX' | 'lineY';
-const aggregates = new Set(['bar','line','area','horizontal','histogram','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','interval','waterfall','box','violin','matrix_heatmap','kde']);
+const aggregates = new Set(['bar','line','area','horizontal','histogram','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','interval','waterfall','box','violin','matrix_heatmap','kde','ecdf','dumbbell','candlestick']);
 export function brushMode(config: ChartConfig, data: ChartResult): BrushMode | null {
+  if(config.kind==='qq'||config.kind==='gantt'||config.kind==='network')return null;
+  if(config.kind==='acf')return null;
+  if(config.kind==='bump')return data.x_axis_type==='time'?'lineX':null;
   if (['scatter','bubble','scatter_matrix','density2d','geo','matrix_heatmap'].includes(config.kind)) return 'rect';
-  return aggregates.has(config.kind) && (data.selections?.some(s=>s.conditions.length) || config.kind==='kde') ? config.kind==='horizontal'?'lineY':'lineX' : null;
+  return aggregates.has(config.kind) && (data.selections?.some(s=>s.conditions.length) || ['kde','ecdf'].includes(config.kind)) ? ['horizontal','dumbbell'].includes(config.kind)?'lineY':'lineX' : null;
 }
 const range = (column:string, values:number[]):CrossFilter => ({column,operator:'range',lower:Math.min(...values),upper:Math.max(...values)});
 /** Aggregate Y values are never treated as raw observations. */
@@ -34,7 +38,8 @@ export function brushSelection(config:ChartConfig,data:ChartResult,area:BrushAre
   }else{
     if(!valid(coords))return null;
     const [lo,hi]=[...coords].sort((a,b)=>a-b);
-    if(config.kind==='kde') conditions=[range(config.y,coords)];
+    if(config.kind==='ecdf'){const factor=coordinateDomain((data.data as {x:number}[]).map(row=>row.x)).factor;conditions=[{column:config.y,operator:'range',...projectedInterval(coords,factor)}];}
+    else if(config.kind==='kde') conditions=[range(config.y,coords)];
     else if(data.x_axis_type && data.x_axis_type!=='category')conditions=[range(config.x,coords)];
     else {
       const rows=data.data as {x?:unknown;label?:unknown}[];

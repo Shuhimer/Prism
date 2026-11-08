@@ -1,11 +1,17 @@
 """Input semantics shared by execution, validation, recommendation and the catalog."""
-INDEPENDENT={'ecdf','qq','normality','onesample_t','ttest','anova','mannwhitney','kruskal','levene'}
+INDEPENDENT={'bootstrap_mean_ci','welch_anova','ks_2samp','ecdf','qq','normality','onesample_t','ttest','anova','mannwhitney','kruskal','levene'}
 PAIRED={'paired_t','wilcoxon','kendall'}
-ORDERED={'cusum','pettitt','autoregression'}
+ORDERED={'seasonal_decompose','cusum','pettitt','autoregression'}
 MULTI={'correlation','hotelling','association_rules','kmeans','pca','dbscan','isolation_forest','lof'}
 
 
 def feature_policy(method):
+    if method=='hdbscan':return {'mode':'joint','minimum':1,'maximum':20,'description':'1–20 numeric features in a fixed standardized Euclidean density model; bounded complete rows, explicit min-samples convention and visible noise. Membership strength is not calibrated confidence.'}
+    if method=='agglomerative_clustering':return {'mode':'joint','minimum':1,'maximum':20,'description':'1–20 numeric features, fixed standard scaling and 1–20 clusters; a bounded complete-row cohort under quadratic work/distance-memory budgets. Ward requires Euclidean; cosine rejects centered zero vectors.'}
+    if method=='gaussian_mixture':return {'mode':'joint','minimum':1,'maximum':10,'description':'1–10 numeric features form one standardized mixture model; 1–8 components, settings-specific complete-row budget and model-relative responsibilities.'}
+    if method=='fisher_exact':return {'mode':'categorical_pair','minimum':2,'maximum':2,'description':'Exactly two independent categorical columns with two observed levels per axis; full counts or an explicit uniform complete-pair sample, fixed two-sided Fisher p and conditional odds ratio/CI with component budgets.'}
+    if method=='mcnemar':return {'mode':'binary_paired','minimum':2,'maximum':2,'description':'Ordered before/after columns from matched observations, two shared typed states and an explicit positive_category token; same coding is required.'}
+    if method=='chi_square':return {'mode':'categorical_pair','minimum':2,'maximum':2,'description':'Exactly two distinct scalar categorical columns; full pairwise-complete contingency counts, at most 20 observed categories per axis.'}
     if method=='ruptures':return {'mode':'ordered_joint','minimum':1,'maximum':10,'description':'Joint offline change-point segmentation of 1–10 measured columns. Supply separate order columns; no random sampling or missing observations.'}
     if method=='descriptive':return {'mode':'descriptive','minimum':1,'maximum':None,'description':'Each selected column is summarized according to its data type. Select all columns without a 30-column limit.'}
     if method in INDEPENDENT:return {'mode':'independent','minimum':1,'maximum':30,'description':'Each selected column is analyzed separately. Results and invalid-column reasons are listed per column; test p-values include Holm correction.'}

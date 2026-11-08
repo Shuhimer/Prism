@@ -1,0 +1,156 @@
+{
+  "cycle": 0,
+  "real_api": true,
+  "mocked_routes": false,
+  "build": "/workspace/data-viz-service/frontend/dist",
+  "bundle_sha256": {
+    "assets/ar-BchLiaaF.js": "85641fbc95fa389f13c9bf335de98e51fc6f8c1b7fd5cd49d51f3849cc6fab79",
+    "assets/de-e48mXZaY.js": "1a2d19857afc97244aad4d62e5599ec8d74514e533c6e532b53f02b69bcbdba6",
+    "assets/es-C-WGknuX.js": "3d230048583f9d4254c06e25bbe8c4cd1de43815c4f6be50055fa4f3f40056c3",
+    "assets/fr-CaChmvG5.js": "7da2735a7f89783e3c927618d14aed81bdb50d782b1125d6977bf1f090152b55",
+    "assets/hi-QYhcyqw1.js": "2a01b9ab380cc0a8432f70d8186e98ca686ff64f9342562ba49044e25089dc95",
+    "assets/index-BgC-EDdG.css": "6c57271b255431f6cc2b3e43cc676d7769ed3a56b4d57eecd47157f0ff7e5226",
+    "assets/index-C9GfMC2I.js": "846f467fd7803d7393a5bee23ccb96933622ece922e3419e1fd1300fe7145291",
+    "assets/it-DdQAC23t.js": "bed53ce4cddec0a841973aba9abd70053b44c0335fd6ae271fdf68dbd39891ed",
+    "assets/ja-DZbyTW9w.js": "2bb25f35e3e0917975eccbcd9e9152cefaae9be1b019aa746b61674bd942ffc9",
+    "assets/ko-Blb3lkqx.js": "684e078f06d9f9899fd1446b83a210f8db04b583ab13d99ca3b984d6aa1b6ad3",
+    "assets/pt-BgLK0D8M.js": "3e341621df050dbddde6b15139b5bbc0bfd8b3cf3b4423fb7d5167684ba85e95",
+    "assets/ru-DP5FHuIX.js": "6949ba77d9280970ab1055558f4661027aa0ec2f82c982a2ad271029ce08698a",
+    "assets/zh-CN-CBITQQQi.js": "abe006a99471e9dc6618d03f0a5b2bcfa0852e080551cb19fa08c0356b181038",
+    "index.html": "54719f917059ecaa0715158a1ed2bad39923b3db123eb66874d019ae885a50b4",
+    "theme-init.js": "7224ac8897f0892c4b22928023306620c6e3288c30024e393ad1e6e0da149a8d"
+  },
+  "viewport": {
+    "width": 1920,
+    "height": 1700
+  },
+  "checks": [
+    "Every authored chart mapping executes against its actual source before report rendering",
+    "Populated light Korean report: ten objects, seven chart views, actual stored analysis results",
+    "Populated dark Korean report: ten objects, seven chart views, actual stored analysis results"
+  ],
+  "page_errors": [],
+  "screenshots_sha256": {
+    "report-light.png": "d9ca9b531617cf79a2a82ad0d1827aa89b7aed86971be68adad20ff3b0491b5f",
+    "report-dark.png": "272f388502e15fe79306d7e72e71de792c7bf3a35ff085b30aa0b87d2b93f854"
+  },
+  "kind": "populated report example, not an extra improvement cycle",
+  "language": "ko",
+  "rows": 20000,
+  "objects": 10,
+  "source_period_start": "2026-11-03T12:40:00+00:00",
+  "dataset_count": 2,
+  "analyses": [
+    "mixture",
+    "ks",
+    "descriptive"
+  ],
+  "surfaces": {
+    "light": "#ffffff",
+    "dark": "#1f1f1f"
+  },
+  "loaded_widgets": {
+    "light": [
+      {
+        "id": "daily",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "mixture",
+        "loading": false,
+        "chart": true,
+        "analysis": true
+      },
+      {
+        "id": "agreement",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "time-range",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "composition",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "distribution",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "paired-means",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "distribution-test",
+        "loading": false,
+        "chart": false,
+        "analysis": true
+      }
+    ],
+    "dark": [
+      {
+        "id": "daily",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "mixture",
+        "loading": false,
+        "chart": true,
+        "analysis": true
+      },
+      {
+        "id": "agreement",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "time-range",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "composition",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "distribution",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "paired-means",
+        "loading": false,
+        "chart": true,
+        "analysis": false
+      },
+      {
+        "id": "distribution-test",
+        "loading": false,
+        "chart": false,
+        "analysis": true
+      }
+    ]
+  },
+  "actual_surface": "#1f1f1f",
+  "passed": true
+}

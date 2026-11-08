@@ -4,6 +4,29 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class Hyperparameters(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    hdbscan_min_cluster_size: int = Field(5,ge=2,le=2000)
+    hdbscan_min_samples: int = Field(0,ge=0,le=2000)
+    hdbscan_selection_method: Literal['eom','leaf'] = 'eom'
+    hdbscan_allow_single_cluster: bool = False
+    hdbscan_selection_epsilon: float = Field(0,ge=0,le=10,allow_inf_nan=False)
+    bootstrap_resamples: int = Field(9999,ge=199,le=100000)
+    bootstrap_method: Literal['percentile','basic'] = 'percentile'
+    agglomerative_clusters: int = Field(3,ge=1,le=20)
+    agglomerative_linkage: Literal['ward','complete','average','single'] = 'ward'
+    agglomerative_metric: Literal['euclidean','manhattan','cosine'] = 'euclidean'
+    series_window_rows: int = Field(100000,ge=2,le=100000)
+    series_grid: Literal['auto','elapsed','calendar'] = 'auto'
+    series_time_zone: str = Field('UTC',max_length=200)
+    seasonal_period: int = Field(12,ge=2,le=10000)
+    seasonal_model: Literal['additive','multiplicative'] = 'additive'
+    seasonal_component_view: Literal['observed_trend','seasonal','residual'] = 'observed_trend'
+    ks_alternative: Literal['two-sided','less','greater'] = 'two-sided'
+    ks_p_method: Literal['auto','exact','asymp'] = 'auto'
+    mixture_components: int = Field(3,ge=1,le=8)
+    covariance_type: Literal['diag','spherical','full','tied'] = 'diag'
+    reg_covar: float = Field(1e-6,gt=0,le=1,allow_inf_nan=False)
+    gmm_n_init: int = Field(1,ge=1,le=5)
+    mixture_tol: float = Field(.001,gt=0,le=.1,allow_inf_nan=False)
     test_size: float = Field(0.25, ge=0.1, le=0.4, allow_inf_nan=False)
     seed: int = Field(42, ge=0, le=2147483647)
     n_estimators: int = Field(100, ge=10, le=200)

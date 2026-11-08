@@ -1,0 +1,11 @@
+{
+  "probe": "Full native rank then bounded display predicate, not final module or browser",
+  "source_rows": 1000000,
+  "groups": 12,
+  "fetched_rows": 4968,
+  "all_group_N_sum": 1000000,
+  "tails_preserved": true,
+  "wall_seconds": 0.23282698399270885,
+  "absolute_peak_kib": 129412,
+  "sql": "WITH ranked AS (SELECT i%12 AS g,hash(i)%1000003 AS v,row_number() OVER(PARTITION BY i%12 ORDER BY hash(i)%1000003) AS r,count(*) OVER(PARTITION BY i%12) AS n FROM range(1000000) t(i)) SELECT g,CAST(v AS VARCHAR),r,n FROM ranked WHERE r=1 OR r=n OR (r-1)%ceil(n/414)::BIGINT=0"
+}

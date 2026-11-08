@@ -111,6 +111,17 @@ def catalog():
         "quantile_regression": ["alpha", "quantile"],
     }.items():
         controls[m]["settings"] = keys
+    controls['hdbscan']['hyperparameters']=['hdbscan_min_cluster_size','hdbscan_min_samples','hdbscan_selection_method','hdbscan_allow_single_cluster','hdbscan_selection_epsilon','seed']
+    controls['bootstrap_mean_ci']['hyperparameters']=['bootstrap_resamples','bootstrap_method','seed']
+    controls['bootstrap_mean_ci']['settings']=['confidence_level','observation_unit']
+    controls['agglomerative_clustering']['hyperparameters']=['agglomerative_clusters','agglomerative_linkage','agglomerative_metric','seed']
+    controls['seasonal_decompose']['hyperparameters']=['seasonal_period','seasonal_model','series_window_rows','series_grid','series_time_zone','seasonal_component_view']
+    controls['seasonal_decompose']['settings']=['order_column']
+    controls['seasonal_decompose']['display_only_hyperparameters']=['seasonal_component_view']
+    controls['ks_2samp']['hyperparameters']=['ks_alternative','ks_p_method']
+    controls['gaussian_mixture']['hyperparameters']=['mixture_components','covariance_type','reg_covar','gmm_n_init','mixture_tol','max_iter','seed']
+    controls['fisher_exact']['settings']=['confidence_level']
+    controls['mcnemar']['settings']=['positive_category']
     controls["ruptures"]["settings"] = ["change_points"]
     return {
         "methods": controls,

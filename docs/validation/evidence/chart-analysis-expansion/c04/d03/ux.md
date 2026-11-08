@@ -1,0 +1,7 @@
+# C04-D03 · Concrete input and result contract
+
+Accept supplied single-series OHLC and correct my GMM assumptions: one numeric feature and one component are valid. OHLC controls are typed time, open, close, low and high, with internal shared-role reuse hidden behind those explicit labels. No bucket/aggregation or asset-group control. Expose maximum displayed candles, default 5,000, capped at 20,000, as a latest contiguous display window rather than a random sample. Input help states unique time and valid envelope requirements. Tooltip/table show all four values, direction, timezone and valid/excluded/window counts; direction has a noncolor cue.
+
+GMM controls: numeric features, component count 1–8, covariance type default diagonal, positive covariance regularization, bounded initialization/iteration and seed in existing parameter disclosure. Support all four covariance types only with the shared measured cost contract. Auto chooses an honest bounded complete-row cohort; exact reports a settings-specific budget before execution. Do not expose persistence/scenario/tuning controls that are unavailable.
+
+Results show convergence, weights, original-unit means, scaling and same-cohort AIC/BIC. Label responsibilities as fitted model membership, not confidence. Mark one/two-feature visualizations as projections, with displayed points distinct from fitted rows. A one-component model's responsibility of one must not imply validated certainty.

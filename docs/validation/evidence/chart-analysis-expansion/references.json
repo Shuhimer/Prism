@@ -1,0 +1,98 @@
+[
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chi2_contingency.html",
+    "status": 200,
+    "title": "chi2_contingency &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html",
+    "status": 200,
+    "title": "ecdf &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html",
+    "status": 200,
+    "title": "GaussianMixture &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.stats.contingency_tables.mcnemar.html",
+    "status": 200,
+    "title": "statsmodels.stats.contingency_tables.mcnemar &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html",
+    "status": 200,
+    "title": "binomtest &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.fisher_exact.html",
+    "status": 200,
+    "title": "fisher_exact &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html",
+    "status": 200,
+    "title": "ks_2samp &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.f_oneway.html",
+    "status": 200,
+    "title": "f_oneway &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.stats.oneway.anova_oneway.html",
+    "status": 200,
+    "title": "statsmodels.stats.oneway.anova_oneway &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.graphics.agreement.mean_diff_plot.html",
+    "status": 200,
+    "title": "statsmodels.graphics.agreement.mean_diff_plot &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.acf.html",
+    "status": 200,
+    "title": "statsmodels.tsa.stattools.acf &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html",
+    "status": 200,
+    "title": "statsmodels.tsa.seasonal.seasonal_decompose &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.AgglomerativeClustering.html",
+    "status": 200,
+    "title": "AgglomerativeClustering &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html",
+    "status": 200,
+    "title": "linkage &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+    "status": 200,
+    "title": "bootstrap &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html",
+    "status": 200,
+    "title": "HDBSCAN &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  }
+]

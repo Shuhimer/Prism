@@ -29,6 +29,12 @@ from .features.datasets.point_samples import cached
 @cached('polars')
 def prepare(identifier,config):
     profile,columns,frame=context(identifier,config)
+    # Native timestamp membership is minted by the SQL-backed visual contracts.
+    # Polars string casts use different fraction/offset formatting. Reuse the
+    # existing spill-capable SQL path without parsing away ns or timezone identity.
+    if any(condition.operator=='in' and sql.temporal(columns.get(condition.column,'')) for condition in config.cross_filters):
+        from .sql_charts import prepare as prepare_sql
+        return prepare_sql(identifier,config)
     from .features.visualization.contracts import validate, extended
     validate(config,columns)
     if extended(config,columns):
@@ -62,7 +68,9 @@ def prepare(identifier,config):
         for row in data:
             for key in ['__rows','__source_rows','__negative']: row.pop(key,None)
         result.update(source_rows=count,data=data[:limit],truncated=len(data)>limit,note=f'Polars streaming · 전체 행 집계 · 분류 이름순 최대 {limit}개 조합')
-        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
+        native_labels=([row['label'] for row in result['data']] if continuous else p._canonical_float_selection_labels(columns[config.x],[row['label'] for row in result['data']]))
+        native_groups=p._canonical_float_selection_labels(columns[config.group],[row['group'] for row in result['data']]) if config.kind=='stacked' else []
+        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,native_labels[i],result['x_axis_type']),*([value_condition(config.group,native_groups[i])] if config.kind=='stacked' else [])) for i,row in enumerate(result['data'])]
     else:
         count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or config.related_filters or (config.filter_column and config.filter_value) else profile['rows']
         result['source_rows']=count

@@ -35,6 +35,27 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         raise HTTPException(422, '분석 필터의 열, 연산자와 값을 확인해 주세요.') from exc
     if filters and request.persist_model:
         raise HTTPException(422, '필터가 적용된 분석의 모델 저장은 지원하지 않습니다. persist_model을 해제해 주세요.')
+    if request.method=='hdbscan':
+        from .features.analytics.density_hierarchy_policy import validate
+        validate(request,request.features or ['__default_numeric_features__'])
+    if request.method=='bootstrap_mean_ci':
+        from .features.analytics.bootstrap_policy import validate
+        validate(request,request.features or ['__default_numeric_features__'])
+    if request.method=='agglomerative_clustering':
+        from .features.analytics.agglomerative_policy import validate
+        validate(request,request.features or ['__default_numeric_features__'])
+    if request.method=='seasonal_decompose':
+        from .features.analytics.regular_series_policy import validate_settings
+        validate_settings(request,request.features)
+    if request.method=='welch_anova':
+        from .features.analytics.welch_anova_policy import validate_settings
+        validate_settings(request)
+    if request.method=='ks_2samp':
+        from .features.analytics.ks_two_sample_scope import validate_settings
+        validate_settings(request)
+    if request.method=='gaussian_mixture':
+        from .features.analytics.gaussian_mixture_policy import validate as validate_mixture
+        validate_mixture(request,request.features or ['__default_numeric_features__'])
     if request.scenario_run_id:
         if filters or not request.scenario:
             raise HTTPException(422, 'Saved scenarios require scenario values and cannot override dataset filters.')
@@ -50,7 +71,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
     definition = storage.definition(identifier)
     result['dataset_id'] = identifier
     from .features.analytics.scope import policy
-    result['execution_scope']={**policy(request),'mode':request.execution_mode,'effective_mode':result.get('automatic_selection',{}).get('effective_mode',request.execution_mode),'selection':result.get('automatic_selection'),'population_rows':result.get('population_rows',result['source_rows']),'requested_sample_rows':request.sample_size if request.execution_mode=='sample' else None,'sampled_rows':result.get('sample_rows'),'used_rows':result['used_rows'],'excluded_rows':result['dropped_rows'],'sampling_method':result.get('automatic_selection',{}).get('strategy') if result.get('sampled') and request.execution_mode in {'auto','sample'} else 'reservoir without replacement, seed 42' if request.execution_mode=='sample' else None}
+    scope_request=request.model_copy(update={'features':result['parameters'].get('features',request.features)}) if request.method=='gaussian_mixture' else request
+    result['execution_scope']={**policy(scope_request),'mode':request.execution_mode,'effective_mode':result.get('automatic_selection',{}).get('effective_mode',request.execution_mode),'selection':result.get('automatic_selection'),'population_rows':result.get('population_rows',result['source_rows']),'requested_sample_rows':request.sample_size if request.execution_mode=='sample' else None,'sampled_rows':result.get('sample_rows'),'used_rows':result['used_rows'],'excluded_rows':result['dropped_rows'],'sampling_method':result.get('automatic_selection',{}).get('strategy') if result.get('sampled') and request.execution_mode in {'auto','sample'} else 'reservoir without replacement, seed 42' if request.execution_mode=='sample' else None}
     result['provenance'] = {
         'schema_version': 1,
         'definition_sha256': hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest(),
@@ -100,12 +122,25 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
         raise HTTPException(422, 'This method does not support automatic parameter search.')
     profile=profile_override or storage.get(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
+    from .features.analytics.aggregate_handlers import get_handler
+    from .features.analytics.ordered_handlers import get_handler as ordered_handler
+    handler=get_handler(request.method) or ordered_handler(request.method)
+    if handler is not None:
+        handler.validate_roles(request,{c['name']:c for c in profile['columns']})
+        source=source_override or e.source(identifier)
+        with e.session() as connection:
+            if filters:
+                columns={c['name']:c['dtype'] for c in profile['columns']}
+                source=f'SELECT * FROM ({source}) WHERE {e.where(filters,columns)}'
+                count=e.rows(connection,f'SELECT count(*) AS n FROM ({source})')[0]['n']
+                profile={**profile,'rows':count}
+            return clean(handler.run_sql(connection,source,request,profile))
     features=list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     request=request.model_copy(update={'features':features})
     from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
-        return run_columns(request,lambda spec:_run(identifier,spec,filters))
+        return run_columns(request,lambda spec:_run(identifier,spec,filters,source_override,profile_override))
     if not features or any(col not in ({c['name'] for c in profile['columns']} if request.method=='descriptive' else numeric) for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
     policy=feature_policy(request.method)
     if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
@@ -114,7 +149,7 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES | {'ruptures','autoregression'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
     from .features.analytics.service import METHODS as new_methods
-    extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ttest','anova','mannwhitney','kruskal','levene'} else [])
+    extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods and request.method not in {'gaussian_mixture','ks_2samp','agglomerative_clustering','bootstrap_mean_ci','hdbscan'} else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ks_2samp','ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
     available={col['name'] for col in profile['columns']}
     names=[name for name in names if name in available]
@@ -126,8 +161,12 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
             profile = {**profile, 'rows': count}
             if not count and (request.execution_mode == 'sample' or request.method not in {'descriptive', 'correlation'}):
                 raise HTTPException(422, '필터 범위에 분석할 행이 없습니다.')
+        from .features.analytics.numeric_summary_handlers import get_handler as numeric_summary_handler
+        summary=numeric_summary_handler(request.method)
+        if summary is not None:
+            return clean({**summary.run_sql(connection,source,request,profile),'engine':'duckdb'})
         validate_estimator(request,features)
-        if request.execution_mode in {'auto','latest','sample'}:
+        if request.execution_mode in {'auto','latest','sample'} or request.method in {'gaussian_mixture','ks_2samp','agglomerative_clustering','bootstrap_mean_ci','hdbscan'}:
             from .features.analytics.adaptive import prepare_sql, annotate as annotate_selection
             effective=request.model_copy(update={'execution_mode':'exact'})
             if request.method=='ruptures':
@@ -139,7 +178,16 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 if selection.strategy=='full':
                     request=effective
                 else:
-                    frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({selected}) LIMIT {selection.selected+1}').fetchdf()
+                    if request.method=='ks_2samp':
+                        from .features.analytics.ks_two_sample_scope import frame_from_query
+                        projection=','.join(f'{e.finite(name)} AS {e.ident(name)}' if name in features else e.ident(name) for name in names)
+                        dtype=next(c['dtype'] for c in profile['columns'] if c['name']==request.group)
+                        frame=frame_from_query(connection,f'SELECT {projection} FROM ({selected}) LIMIT {selection.selected+1}',request.group,dtype)
+                    elif request.method in {'agglomerative_clustering','bootstrap_mean_ci','hdbscan'}:
+                        projection=','.join(f'{e.finite(name)} AS {e.ident(name)}' for name in features)
+                        frame=connection.execute(f'SELECT {projection} FROM ({selected}) LIMIT {selection.selected+1}').fetchdf()
+                    else:
+                        frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({selected}) LIMIT {selection.selected+1}').fetchdf()
                     return clean(annotate_selection(run_frame(frame,effective),selection,request,frame))
         result=result_base(profile,request)
         if request.method=='descriptive':

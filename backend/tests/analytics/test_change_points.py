@@ -218,7 +218,6 @@ def test_preflight_budget_does_not_scan_rows(signal, tmp_path, monkeypatch):
 
 
 def test_agent_receives_aggregates_without_boundary_keys(signal, monkeypatch):
-    from types import SimpleNamespace
     from app import agent
 
     result = run(signal, spec())
@@ -234,7 +233,7 @@ def test_agent_receives_aggregates_without_boundary_keys(signal, monkeypatch):
             "result": {"analysis": result},
         },
     )
-    summary = agent.analysis_result(SimpleNamespace(job_id="run"))
+    summary = agent.analysis_result(agent.AnalysisResultTool(job_id="run"))
     assert summary["segmentation"]["breakpoints"] == [80, 160]
     assert [table["title"] for table in summary["tables"]] == ["Segment summaries"]
     assert "private-order-key" not in str(summary)

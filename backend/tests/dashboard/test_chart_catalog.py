@@ -49,11 +49,12 @@ def test_every_chart(dataset,kind):
 
 @pytest.mark.parametrize('kind',sorted(TIME_X))
 def test_supported_time_roles(dataset,kind):
-    config=spec(kind)|{'x':'time','x_type':'time','time_unit':'raw' if kind in POINTS else 'month' if kind=='violin' else 'day','time_zone':'America/New_York'}
+    config=spec(kind)|{'x':'time','x_type':'time','time_unit':'raw' if kind in POINTS or kind in {'candlestick','acf','gantt'} else 'month' if kind=='violin' else 'day','time_zone':'America/New_York'}
     response=request(dataset,config)
     assert response.status_code==200,response.text
     result=response.json()
-    if kind not in {'box','violin'}:assert result['x_axis_type']=='time'
+    if kind=='acf':assert result['x_axis_type']=='value' and result['acf']['cohort']['selected_rows']==72
+    elif kind not in {'box','violin'}:assert result['x_axis_type']=='time'
     from app.cluster.shared_boards import selectable_columns
     roles=selectable_columns([{'datasetId':dataset,'config':config}],dataset,{c['name']:c['dtype'] for c in storage.get(dataset)['columns']})
     for choice in result['selections'][:3]:

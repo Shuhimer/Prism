@@ -36,9 +36,9 @@ test('text-only count charts remain valid and missing optional group stays optio
  assert.equal(chartDefaults(config,'box',numeric).x,'');
  assert.equal(chartDefaults(config,'bullet',{columns:[{name:'value',numeric:true,dtype:'DOUBLE'}]}).target,'');
 });
-test('all 34 chart defaults satisfy metadata contracts on a compatible dataset',()=>{
+test('all 42 chart defaults satisfy metadata contracts on a compatible dataset',()=>{
  const columns=[...dataset.columns,{name:'longitude',dtype:'DOUBLE',numeric:true},{name:'latitude',dtype:'DOUBLE',numeric:true}];
- for(const kind of ['line','area','bar','horizontal','stacked','scatter','bubble','histogram','box','pie','donut','heatmap','radar','funnel','treemap','waterfall','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo']){
+ for(const kind of ['line','area','bar','horizontal','stacked','scatter','bubble','histogram','box','pie','donut','heatmap','radar','funnel','treemap','waterfall','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt']){
   const mapped=chartDefaults({...config,bins:15,filter_column:'',filter_value:''},kind,{columns});
   assert.deepEqual(chartInputIssues(mapped,{columns}),[],kind);
  }
@@ -80,3 +80,71 @@ test('leaving a numeric role releases invalid values that are no longer editable
  assert.deepEqual(chartInputIssues(next,dataset),[]);
  assert.equal(next.max_points,undefined);assert.equal(next.bandwidth,0);
 });
+
+test('ECDF maps numeric measure without category or aggregation requirements',()=>{
+ const result=chartDefaults({...config,x:'time',x_type:'time',time_unit:'month',aggregation:'count',group:'region',bins:15},'ecdf',dataset);
+ assert.equal(result.x,'');assert.equal(result.y,'value');assert.equal(result.group,'');assert.equal(result.bins,60);
+ assert.equal(result.time_unit,'raw');assert.equal(result.x_type,'auto');
+ assert.deepEqual(chartInputIssues(result,dataset),[]);
+ assert.ok(chartInputIssues({...result,y:'group'},dataset).some(issue=>issue.includes('numeric Y')));
+ assert.ok(chartInputIssues({...result,bins:0},dataset).some(issue=>issue.includes('resolution')));
+ assert.equal(chartDefaults({...result,bins:20},'ecdf',dataset).bins,20);
+});
+
+test('dumbbell defaults use distinct complete-pair means and ignore stale count semantics',()=>{
+ const mapped=chartDefaults({...config,aggregation:'count',secondary_y:'value',time_unit:'month'},'dumbbell',dataset);
+ assert.equal(mapped.aggregation,'mean');assert.equal(mapped.secondary_y,'other');assert.equal(mapped.time_unit,'raw');
+ assert.deepEqual(chartInputIssues(mapped,dataset),[]);
+ assert.ok(chartInputIssues({...mapped,secondary_y:mapped.y},dataset).some(issue=>issue.includes('distinct numeric ending')));
+ assert.ok(chartInputIssues({...mapped,aggregation:'sum'},dataset).some(issue=>issue.includes('complete-pair means')));
+});
+
+test('mosaic text-only defaults require two distinct scalar categories without numeric Y',()=>{
+ const source={columns:[{name:'first',numeric:false,dtype:'VARCHAR'},{name:'second',numeric:false,dtype:'VARCHAR'},{name:'time',numeric:false,dtype:'TIMESTAMP'}]};
+ const mapped=chartDefaults({...config,x:'time',y:'value',aggregation:'sum'},'mosaic',source);
+ assert.equal(mapped.x,'first');assert.equal(mapped.group,'second');assert.equal(mapped.y,'');assert.equal(mapped.aggregation,'count');
+ assert.deepEqual(chartInputIssues(mapped,source),[]);
+ assert.ok(chartInputIssues({...mapped,group:'first'},source).some(issue=>issue.includes('distinct category')));
+ assert.ok(chartInputIssues({...mapped,group:'time'},source).some(issue=>issue.includes('scalar categories')));
+});
+
+test('OHLC uses typed time and named numeric roles with a latest display window',()=>{
+ const columns=[{name:'t',dtype:'TIMESTAMP',numeric:false},...['open','close','low','high'].map(name=>({name,dtype:'DOUBLE',numeric:true}))];
+ const mapped=chartDefaults({...config,y:'missing',max_points:2},'candlestick',{columns});
+ assert.equal(mapped.x,'t');assert.equal(mapped.y,'open');assert.equal(mapped.secondary_y,'close');assert.equal(mapped.lower,'low');assert.equal(mapped.upper,'high');assert.equal(mapped.max_points,5000);assert.equal(mapped.time_unit,'raw');
+ assert.deepEqual(chartInputIssues(mapped,{columns}),[]);
+ assert.deepEqual(chartInputIssues({...mapped,y:'open',secondary_y:'open',lower:'open',upper:'open'},{columns}),[]);
+ assert.ok(chartInputIssues({...mapped,max_points:20001},{columns}).some(issue=>issue.includes('20,000')));
+ assert.ok(chartInputIssues({...mapped,time_unit:'day'},{columns}).some(issue=>issue.includes('without buckets')));
+});
+
+test('agreement mapping uses distinct numeric measures with an explicit bounded display',()=>{
+ const mapped=chartDefaults({...config,x:'group',y:'value'},'bland_altman',dataset);assert.equal(mapped.x,'value');assert.equal(mapped.y,'other');assert.equal(mapped.point_mode,'sample');assert.equal(mapped.max_points,5000);assert.deepEqual(chartInputIssues(mapped,dataset),[]);
+ assert.ok(chartInputIssues({...mapped,y:mapped.x},dataset).some(issue=>issue.includes('distinct numeric measurements')));assert.ok(chartInputIssues({...mapped,max_points:20001},dataset).some(issue=>issue.includes('20,000')));
+});
+
+test('bump defaults select continuous periods, one scalar entity and numeric count measure',()=>{
+ const dataset={columns:[{name:'when',dtype:'TIMESTAMP',numeric:false},{name:'entity',dtype:'VARCHAR',numeric:false},{name:'amount',dtype:'DOUBLE',numeric:true}]};
+ const mapped=chartDefaults({...config,x:'entity',y:'entity',aggregation:'count'},'bump',dataset);assert.equal(mapped.x,'when');assert.equal(mapped.y,'amount');assert.equal(mapped.group,'entity');assert.equal(mapped.time_unit,'day');assert.equal(mapped.rank_order,'high');assert.deepEqual(chartInputIssues(mapped,dataset),[]);
+ assert.ok(chartInputIssues({...mapped,x:'entity'},dataset).includes('Rank periods must be numeric or typed time.'));
+});
+
+test('ACF defaults use one regular order/measurement and bounded original series settings',()=>{
+ const dataset={columns:[{name:'time',dtype:'DATE',numeric:false},{name:'amount',dtype:'DOUBLE',numeric:true}]};const mapped=chartDefaults({...config,x:'bad',y:'bad'},'acf',dataset);assert.equal(mapped.x,'time');assert.equal(mapped.y,'amount');assert.equal(mapped.acf_lags,40);assert.equal(mapped.series_window_rows,100000);assert.equal(mapped.time_unit,'raw');assert.deepEqual(chartInputIssues(mapped,dataset),[]);assert.ok(chartInputIssues({...mapped,acf_lags:1001},dataset).includes('Maximum lag must be a whole number from 1 to 1,000.'));
+});
+
+test('leaving invalid ACF controls cannot poison another chart with hidden NaN series fields',()=>{
+ const dataset={columns:[{name:'category',dtype:'VARCHAR',numeric:false},{name:'amount',dtype:'DOUBLE',numeric:true}]};const next=chartDefaults({...config,kind:'acf',series_window_rows:NaN,acf_lags:NaN},'bar',dataset);assert.equal(next.series_window_rows,100000);assert.equal(next.acf_lags,40);assert.deepEqual(chartInputIssues(next,dataset),[]);
+});
+
+test('Gantt has typed endpoint roles and optional scalar resource; stale roles clear on kind/dataset changes',()=>{
+ const dataset={columns:[{name:'start',dtype:'TIMESTAMP',numeric:false},{name:'end',dtype:'TIMESTAMP',numeric:false},{name:'task',dtype:'VARCHAR',numeric:false},{name:'resource',dtype:'VARCHAR',numeric:false},{name:'amount',dtype:'DOUBLE',numeric:true}]};
+ const gantt=chartDefaults({...config,x:'start',y:'end',group:'task',resource:'resource'},'gantt',dataset);assert.equal(gantt.y,'end');assert.equal(gantt.resource,'resource');assert.deepEqual(chartInputIssues(gantt,dataset),[]);assert.deepEqual(chartInputIssues({...gantt,y:'start'},dataset),[]);
+ const other=chartDefaults(gantt,'bar',dataset);assert.equal(other.resource,'');assert.equal(other.y,'amount');assert.ok(!('resource'in chartComputation({...other,resource:'gone'})));
+ const switched=chartDefaults(gantt,'gantt',{columns:dataset.columns.filter(column=>column.name!=='resource')});assert.equal(switched.resource,'');assert.ok(chartInputIssues({...gantt,y:'amount'},dataset).includes('Choose typed start and end time columns.'));
+});
+test('network activates only native endpoint and optional weight roles, including same-role loops',()=>{
+ const dataset={columns:[{name:'node',numeric:false,dtype:'VARCHAR'},{name:'weight',numeric:true,dtype:'DOUBLE'}]},cfg={...config,kind:'network',x:'node',group:'node',y:'',bins:NaN,resource:'gone',lower:'gone',measures:['gone'],time_zone:'invalid'};
+ const query=chartComputation(cfg);assert.deepEqual(query,{kind:'network',x:'node',group:'node',y:'',aggregation:'count',cross_filters:config.cross_filters});assert.deepEqual(chartInputIssues(cfg,dataset),[]);assert.equal(changeChartInput(cfg,dataset,'y','weight').aggregation,'sum');assert.equal(chartComputation({...cfg,y:'weight'}).aggregation,'sum');assert.equal(chartComputation({...cfg,metric:{id:'unsupported'}}).metric.id,'unsupported');const defaults=chartDefaults(cfg,'network',dataset);assert.equal(defaults.y,'');assert.equal(defaults.group,'node');assert.equal(defaults.aggregation,'count');
+});
+test('QQ activates measurement/group/display budget without stale synthetic X or source sampling',()=>{const dataset={columns:[{name:'value',numeric:true,dtype:'DOUBLE'},{name:'category',numeric:false,dtype:'VARCHAR'}]},cfg={...config,kind:'qq',x:'stale',y:'value',group:'category',max_points:20,point_mode:'sample',bins:NaN,time_zone:'invalid',dimensions:['gone']};const query=chartComputation(cfg);assert.equal(query.x,'');assert.equal(query.max_points,20);assert.equal(query.point_mode,undefined);assert.deepEqual(query.cross_filters,config.cross_filters);assert.deepEqual(chartInputIssues(cfg,dataset),[]);const defaults=chartDefaults({...cfg,kind:'bar'},'qq',dataset);assert.equal(defaults.x,'');assert.equal(defaults.y,'value');assert.equal(defaults.max_points,5000);});

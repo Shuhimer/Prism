@@ -11,6 +11,7 @@ from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassif
 from sklearn.svm import SVR
 from sklearn.cross_decomposition import PLSRegression
 from app.analysis import AnalysisConfig, run
+from ..support.analysis import apply_expansion_settings
 from app.features.analytics.simulation import encode, predict, simulate, ScenarioRequest
 
 
@@ -102,16 +103,18 @@ def test_all_methods_api_projection_and_board(tmp_path,monkeypatch,data,method):
         if method=='autoregression':features=['y'];target='';order='order'
         if method=='association_rules':features=['a','b'];target=''
         if method in {'kaplan_meier','cox_ph'}:features=['x','z'];target='duration';event='event'
-        response=client.post(f'/api/datasets/{dataset}/analysis',json={'method':method,'features':features,'target':target,'event_column':event,'order_column':order,'group':'class','observation_unit':'independent','hyperparameters':{'n_estimators':10,'max_iter':50}})
+        payload=apply_expansion_settings({'method':method,'features':features,'target':target,'event_column':event,'order_column':order,'group':'class','observation_unit':'independent','hyperparameters':{'n_estimators':10,'max_iter':50}},method)
+        features=payload['features']
+        response=client.post(f'/api/datasets/{dataset}/analysis',json=payload)
         assert response.status_code==200,response.text
         assert response.json()['method']==method
         # Same normal job contract as UI: all new methods must be reusable on boards.
         import time
-        payload={'method':method,'features':features,'target':target,'event_column':event,'order_column':order,'group':'class','observation_unit':'independent','hyperparameters':{'n_estimators':10,'max_iter':50}}
         submitted=client.post(f'/api/datasets/{dataset}/analysis?background=true',json=payload)
         assert submitted.status_code==202,submitted.text
         job_id=submitted.json()['id']
-        for _ in range(200):
+        deadline=time.monotonic()+10
+        while time.monotonic()<deadline:
             job=client.get('/api/jobs/'+job_id).json()
             if job['status'] in {'succeeded','failed'}:break
             time.sleep(.01)

@@ -1,0 +1,5 @@
+C09-D01 · 탐색적 데이터 분석·시각적 추론
+
+**Cyclic node-link network + bootstrap mean interval**을 제안합니다. 현재 network kind가 없고 Sankey는 aggregates.py에서 cycle을 명시 거절합니다. 새 graph는 source/target scalar edge list와 선택 weight로 재순환 관계를 표현하는 다른 목적입니다. Native node identity·전체 bounded nodes/edges·weight 집계를 보존하고 force-layout 거리를 통계적 유사성이나 인과성으로 설명하지 않습니다. Edge click은 원래 source AND target 조건입니다. Node의 인접 관계는 OR(source,target)가 필요한데 현 CrossFilter AND 목록으로 흉내내면 self-loop만 남으므로 초기 node filtering은 끄거나 방향별 선택을 명시해야 합니다. 숨은 top-edge/무작위 edge 삭제로 cycle 구조를 바꾸지 않습니다.
+
+분석 catalog에는 bootstrap이 없습니다. 기존 onesample_t의 정규이론 평균 CI와 다른 i.i.d. empirical row-resampling mean interval을 제안합니다. 첫 범위는 percentile 방식·confidence_level·replicates·실제 seed, 각 feature의 유효 cohort로 좁힙니다. N×replicates 공동 budget과 chunked resampling으로 원본 전체/반복 행렬을 한꺼번에 복제하지 않습니다. 자동 subset이면 그 cohort의 interval임을 공개합니다. Serial/clustered 자료에 같은 bootstrap을 자동 적용하지 않으며 interval은 pointwise·근사 coverage이고 30열 동시 coverage가 아닙니다. Constant empirical data의 degenerate interval과 작은 표본/부족 tail-replicate 경고를 보존합니다. CI-only 결과에 가짜 p/Holm를 붙이지 않습니다.

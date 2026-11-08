@@ -1,0 +1,7 @@
+# C04-D01 — probabilistic clustering and temporal range purpose
+
+Source confirmation: current chart/catalog lacks OHLC/candlestick; analytics has KMeans, DBSCAN and PCA but no Gaussian mixture, ACF or seasonal decomposition. Recommend **OHLC candlestick + Gaussian mixture** to diversify after three categorical cycles.
+
+Candlestick: typed time X and four explicit numeric open/high/low/close roles. Initially accept supplied one-candle-per-time data; reject duplicate timestamps and invalid low/high envelopes instead of inventing first/last ordering. Show all four values, time range and excluded counts. Bound rendered candles transparently; never sample individual observations before aggregation.
+
+GMM: numeric complete rows, standardized features, 2–8 components, diagonal covariance first, positive covariance regularization, seed, bounded starts/iterations. Cap fitting at 10,000 selected rows and 12 features; auto/sample can select a uniform complete-row cohort with truthful receipts. Return convergence, weights, original-unit means, assignment uncertainty and same-cohort AIC/BIC. Labels are permutation-dependent; probabilities are model responsibilities, not correctness/confidence guarantees. Test overlapping synthetic components, responsibility sums, repeated-seed fits, singular/constant data and nonconvergence. Reject tuning/model persistence initially; never expose row-assignment tables through aggregate assistant summaries.

@@ -1,0 +1,133 @@
+{
+  "calculator": "Color Picker skill shared color_tools.py contrast",
+  "scope": "Known opaque sRGB fill/text pairs only; no whole-interface certification or glyph-stroke credit",
+  "minimum": 4.5,
+  "pairs": [
+    {
+      "background": "#6c5ce7",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 4.858421159674452,
+          "passes": true
+        },
+        "#000000": {
+          "ratio": 4.322391844968654,
+          "passes": false
+        }
+      },
+      "candidate": "#FFFFFF"
+    },
+    {
+      "background": "#38b9a0",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 2.437510243804698,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 8.615348408637333,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#f2ad58",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 1.927703184776852,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 10.893793279918729,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#68a6f1",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 2.526080811307894,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 8.313273235754924,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#e67b9e",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 2.730284259586134,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 7.691506818847958,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#8b9aaf",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 2.861400687203032,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 7.339063030884754,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#9b79d2",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 3.465752586100422,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 6.059290003626217,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    },
+    {
+      "background": "#281279",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 14.454438193896882,
+          "passes": true
+        },
+        "#000000": {
+          "ratio": 1.4528409695554172,
+          "passes": false
+        }
+      },
+      "candidate": "#FFFFFF"
+    },
+    {
+      "background": "#eff3ff",
+      "foregrounds": {
+        "#FFFFFF": {
+          "ratio": 1.109093540726348,
+          "passes": false
+        },
+        "#000000": {
+          "ratio": 18.93438130227235,
+          "passes": true
+        }
+      },
+      "candidate": "#000000"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# C03-D01 · BI UI/UX priorities
+
+Recommend mosaic chart + Fisher exact test. C01 provided independent categorical association and C02 paired binary change; Fisher now closes the visible sparse-independent-table gap without misusing McNemar. Use exactly two categorical roles, an explicitly oriented 2×2 table, fixed two-sided inference and a consistent odds-ratio/confidence-interval definition. Default full aggregate counts, with independent-subject guidance and no sampling/tuning controls. Zero cells require an interpretable unbounded/undefined effect result rather than fabricated finite odds.
+
+Mosaic answers how two categorical distributions compose the population. It can reuse categorical roles without numeric-Y helpers: first category controls strip width, second controls segment proportion. Show counts and percentages in tooltips and a shared virtual data table; tiny areas still need keyboard/text access and an explicit denominator. Category labels and legends must remain understandable without color. Preserve NULL/literal distinctions and offer filtering when category output is too large.
+
+Challenge: mosaic area comparison becomes difficult with many categories; restrict visible complexity transparently, never silently merge. Missingness views or time-series decomposition add broader purpose diversity later, but should not leave the current sparse-table warning without a valid adjacent method.

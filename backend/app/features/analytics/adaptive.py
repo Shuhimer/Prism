@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from fastapi import HTTPException
 from .scope import policy
+from .aggregate_handlers import AGGREGATE_METHODS,SAMPLED_AGGREGATE_METHODS
 
 ORDERED = {"autoregression", "cusum", "pettitt"}
 CLASSIFIERS = {
@@ -10,7 +11,7 @@ CLASSIFIERS = {
     "random_forest_classification",
     "gradient_boosting_classification",
 }
-GROUPED = {"ttest", "anova", "mannwhitney", "kruskal", "levene"}
+GROUPED = {"ks_2samp", "ttest", "anova", "mannwhitney", "kruskal", "levene"}
 SURVIVAL = {"kaplan_meier", "cox_ph"}
 REGRESSIONS = {
     "regression",
@@ -44,9 +45,12 @@ class Selection:
     eligible: int
     selected: int
     limit: int | None
+    groups: list[dict] | None = None
+    measurement_dtype: str | None = None
+    sampling_seed: int = 42
 
     def receipt(self):
-        return {
+        receipt = {
             "strategy": self.strategy,
             "population_rows": self.population,
             "eligible_rows": self.eligible,
@@ -61,12 +65,16 @@ class Selection:
                 else "latest" if self.strategy == "latest" else "exact"
             ),
             "seed": (
-                42
+                self.sampling_seed
                 if self.strategy
                 in {"uniform", "stratified", "subject_uniform", "pairwise_uniform"}
                 else None
             ),
         }
+
+        if self.groups is not None:receipt['groups']=self.groups
+        if self.measurement_dtype is not None:receipt['measurement_dtype']=self.measurement_dtype
+        return receipt
 
 
 def columns_for(request):
@@ -86,6 +94,8 @@ def columns_for(request):
 
 def budget(request):
     scope = policy(request)
+    if request.method in SAMPLED_AGGREGATE_METHODS:
+        return min(request.sample_size,scope['sample_limit'])
     cap = min(scope["source_limit"] or 100000, scope["valid_limit"] or 100000)
     if request.tuning.enabled:
         cap = min(cap, scope["tuning_limit"] or 20000)
@@ -97,6 +107,30 @@ def full(request):
 
 
 def guard(request, total):
+    if request.method=='welch_anova':
+        from .welch_anova_policy import validate_settings
+        validate_settings(request,request.features)
+    if request.method=='ks_2samp':
+        from .ks_two_sample_scope import validate_settings
+        validate_settings(request,request.features)
+    if request.method=='hdbscan':
+        from .density_hierarchy_policy import validate
+        validate(request,request.features)
+    if request.method=='bootstrap_mean_ci':
+        from .bootstrap_policy import validate
+        validate(request,request.features)
+    if request.method=='agglomerative_clustering':
+        from .agglomerative_policy import validate
+        validate(request,request.features)
+    if request.method=='gaussian_mixture':
+        from .gaussian_mixture_policy import validate
+        validate(request,request.features)
+    if request.method in AGGREGATE_METHODS:
+        modes={'auto','exact','sample'} if request.method in SAMPLED_AGGREGATE_METHODS else {'auto','exact'}
+        if request.execution_mode not in modes or request.tuning.enabled or request.persist_model:
+            raise HTTPException(422,'Choose a supported categorical-test execution mode without tuning or model storage.')
+        if request.execution_mode=='sample' and request.sample_size>policy(request)['sample_limit']:
+            raise HTTPException(422,'Fisher explicit samples support at most 8,000 complete pairs.')
     if request.persist_model and request.method == "dbscan" and total > 10000:
         raise HTTPException(
             422,
@@ -124,11 +158,11 @@ def needed(request, total, eligible, distinct=None):
     )
 
 
-def quotas(counts, limit):
+def quotas(counts, limit, minimum=5):
     """Proportional largest-remainder allocation with a small conditional-stratum floor."""
     if len(counts) > 20:
         raise HTTPException(422, "This analysis supports at most 20 groups/classes.")
-    floor = [min(n, 5) for n in counts]
+    floor = [min(n, minimum) for n in counts]
     if sum(floor) > limit:
         raise HTTPException(
             422,
@@ -200,6 +234,34 @@ def prepare_sql(connection, source, request, profile, reader=None):
         f"SELECT count(*) AS n,{expression} FROM ({complete}) AS complete_rows",
     )[0]
     eligible = stats["n"]
+    if request.method=='ks_2samp':
+        from .ks_two_sample_scope import groups_sql,public_groups
+        ks_groups=groups_sql(connection,source,request,columns)
+        dtype=columns[request.features[0]]['dtype']
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'KS exact execution supports at most {cap:,} complete rows; use auto/sample.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap,public_groups(ks_groups),dtype)
+    if request.method=='bootstrap_mean_ci':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Bootstrap exact execution has {eligible:,} finite observations but this requested-family/resample budget supports {cap:,}; choose auto/sample or reduce resamples/features.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='hdbscan':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'HDBSCAN exact execution has {eligible:,} complete rows but the quadratic budget supports {cap:,}; choose auto/sample or filter the source.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='agglomerative_clustering':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Agglomerative exact execution has {eligible:,} complete rows but the quadratic budget supports {cap:,}; choose auto/sample or filter the source.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='gaussian_mixture':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Gaussian mixture exact execution has {eligible:,} complete rows but these settings support {cap:,}; use auto/sample or reduce model complexity.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap)
     if request.execution_mode != "sample" and not needed(
         request, total, eligible, stats["distinct_n"]
     ):
@@ -230,6 +292,10 @@ def prepare_sql(connection, source, request, profile, reader=None):
         if request.method in GROUPED
         else request.target if request.method in CLASSIFIERS else ""
     )
+    if request.method=='ks_2samp':
+        sizes=quotas([g['eligible_rows'] for g in ks_groups],limit,minimum=1)
+        parts=[f'(SELECT * FROM (SELECT * FROM ({complete}) AS valid_stratum WHERE {e.category(key)}={e.literal(g["raw_label"])}) AS stratum USING SAMPLE reservoir({n} ROWS) REPEATABLE(42))' for g,n in zip(ks_groups,sizes) if n]
+        return ' UNION ALL '.join(parts),Selection('stratified',total,eligible,sum(sizes),cap,public_groups(ks_groups,sizes),dtype)
     if key:
         groups = reader(
             connection,
@@ -244,8 +310,9 @@ def prepare_sql(connection, source, request, profile, reader=None):
         return " UNION ALL ".join(parts), Selection(
             "stratified", total, eligible, sum(sizes), cap
         )
+    sample_seed=request.hyperparameters.seed if request.method in {'agglomerative_clustering','hdbscan'} else 42
     return (
-        f"SELECT * FROM ({complete}) AS complete_rows USING SAMPLE reservoir({limit} ROWS) REPEATABLE(42)",
+        f"SELECT * FROM ({complete}) AS complete_rows USING SAMPLE reservoir({limit} ROWS) REPEATABLE({sample_seed})",
         Selection(
             (
                 "subject_uniform"
@@ -258,6 +325,7 @@ def prepare_sql(connection, source, request, profile, reader=None):
             eligible,
             limit,
             cap,
+            sampling_seed=sample_seed,
         ),
     )
 
@@ -303,12 +371,42 @@ def prepare_frame(frame, request):
             )
             return selected, Selection("latest", total, total, len(selected), cap)
         return frame, Selection("full", total, total, total, cap)
-    valid = frame[names].replace([np.inf, -np.inf], np.nan).notna().all(axis=1)
+    if request.method=='ks_2samp':
+        from .ks_two_sample_scope import groups_frame,public_groups
+        ks_groups,ks_keys,valid=groups_frame(frame,request)
+    else:
+        valid = frame[names].replace([np.inf, -np.inf], np.nan).notna().all(axis=1)
     if request.method == "descriptive":
         valid = pd.Series(True, index=frame.index)
     if request.method == "correlation":
         valid = frame[names].replace([np.inf, -np.inf], np.nan).notna().sum(axis=1) >= 2
     eligible = int(valid.sum())
+    if request.method=='ks_2samp':
+        dtype=str(frame[request.features[0]].dtype)
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'KS exact execution supports at most {cap:,} complete rows; use auto/sample.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return frame.loc[valid],Selection('valid_only',total,eligible,eligible,cap,public_groups(ks_groups),dtype)
+    if request.method=='bootstrap_mean_ci':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Bootstrap exact execution has {eligible:,} finite observations but this requested-family/resample budget supports {cap:,}; choose auto/sample or reduce resamples/features.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return frame.loc[valid],Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='hdbscan':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'HDBSCAN exact execution has {eligible:,} complete rows but the quadratic budget supports {cap:,}; choose auto/sample or filter the source.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return frame.loc[valid],Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='agglomerative_clustering':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Agglomerative exact execution has {eligible:,} complete rows but the quadratic budget supports {cap:,}; choose auto/sample or filter the source.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return frame.loc[valid],Selection('valid_only',total,eligible,eligible,cap)
+    if request.method=='gaussian_mixture':
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Gaussian mixture exact execution has {eligible:,} complete rows but these settings support {cap:,}; use auto/sample or reduce model complexity.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return frame.loc[valid],Selection('valid_only',total,eligible,eligible,cap)
     distinct = (
         frame.loc[valid, request.features[0]].nunique()
         if request.method == "ecdf"
@@ -344,6 +442,10 @@ def prepare_frame(frame, request):
         if request.method in GROUPED
         else request.target if request.method in CLASSIFIERS else ""
     )
+    if request.method=='ks_2samp':
+        sizes=quotas([g['eligible_rows'] for g in ks_groups],limit,minimum=1)
+        selected=pd.concat([frame.loc[valid & np.array([key==g['key'] for key in ks_keys])].sample(n=n,random_state=42) for g,n in zip(ks_groups,sizes) if n])
+        return selected,Selection('stratified',total,eligible,len(selected),cap,public_groups(ks_groups,sizes),dtype)
     if key:
         groups = list(complete.groupby(key, sort=True, observed=True))
         sizes = quotas([len(g) for _, g in groups], limit)
@@ -351,7 +453,8 @@ def prepare_frame(frame, request):
             [g.sample(n=n, random_state=42) for (_, g), n in zip(groups, sizes) if n]
         )
         return selected, Selection("stratified", total, eligible, len(selected), cap)
-    return complete.sample(n=limit, random_state=42), Selection(
+    sample_seed=request.hyperparameters.seed if request.method in {'agglomerative_clustering','hdbscan'} else 42
+    return complete.sample(n=limit, random_state=sample_seed), Selection(
         (
             "subject_uniform"
             if request.method in SURVIVAL
@@ -361,12 +464,36 @@ def prepare_frame(frame, request):
         eligible,
         limit,
         cap,
+        sampling_seed=sample_seed,
     )
 
 
 def annotate(result, selection, request, frame=None):
     result["parameters"]["execution_mode"] = request.execution_mode
     result["automatic_selection"] = selection.receipt()
+    if request.method=='bootstrap_mean_ci' and isinstance(result.get('bootstrap_interval'),dict):
+        receipt=result['bootstrap_interval']
+        receipt.update(source_rows=selection.population,eligible_rows=selection.eligible,excluded_invalid_rows=selection.population-selection.eligible,cohort_sampling_seed=42)
+        for table in result.get('tables',[]):
+            if table.get('title')=='Bootstrap mean interval':
+                row={key:value for key,value in receipt.items() if key!='resource_budget'}
+                table['rows']=[row];table['columns']=list(row)
+    if request.method=='hdbscan' and isinstance(result.get('density_model'),dict):
+        result['density_model'].update(source_rows=selection.population,eligible_rows=selection.eligible,excluded_invalid_rows=selection.population-selection.eligible)
+    if request.method=='agglomerative_clustering' and isinstance(result.get('agglomerative_model'),dict):
+        result['agglomerative_model'].update(source_rows=selection.population,eligible_rows=selection.eligible,excluded_invalid_rows=selection.population-selection.eligible)
+    if request.method=='ks_2samp' and result.get('ks_test') is not None:
+        result['ks_test']['group_counts']=selection.groups
+        result['ks_test']['source_measurement_dtype']=selection.measurement_dtype
+        plot=result.get('plot') or {}
+        dtype=(selection.measurement_dtype or '').upper()
+        precision_risk=dtype.startswith(('DECIMAL','NUMERIC','NUMBER','HUGEINT','UHUGEINT')) or ('INT' in dtype and any(abs(point.get('x',0))>=2**53 for point in plot.get('data',[])))
+        if isinstance(plot.get('distribution'),dict):
+            plot['distribution']['projection_warning']=result['ks_test'].get('projection_warning') if precision_risk else None
+        for table in result.get('tables',[]):
+            if table.get('title')=='Group observation counts':
+                table['rows']=selection.groups
+                table['columns']=['label','source_rows','eligible_rows','selected_rows']
     if selection.strategy == "latest" and frame is not None:
         ordered = frame.sort_values(request.order_keys, kind="stable")
         key = lambda i: " | ".join(str(ordered[c].iloc[i]) for c in request.order_keys)

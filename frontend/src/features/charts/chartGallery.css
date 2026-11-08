@@ -12,3 +12,4 @@
 @media(min-width:1201px) and (min-height:800px){.builder-layout>.builder-main:not(:has(#builder-data-preview)){position:sticky;top:16px}}
 
 .chart-gallery-search input:focus{border:0;outline:0;box-shadow:none}
+.distribution-data{font-size:11px;margin:6px 12px;color:var(--text-muted)}.distribution-data summary{cursor:pointer}

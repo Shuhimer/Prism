@@ -29,6 +29,36 @@ def prepare(identifier,config):
             values=source.rows(f'SELECT {",".join(terms)} FROM ({sql})')[0]
             result.update(labels=labels,data=[[i,j,values[f'c{min(i,j)}_{max(i,j)}']] for i in range(len(labels)) for j in range(len(labels))],extended=False)
         elif config.kind in {'scatter','bubble','parallel','scatter_matrix','geo'}:result=points.run(source,result)
+        elif config.kind=='qq':
+            from . import normal_qq
+            result=normal_qq.run(source,result)
+        elif config.kind=='network':
+            from . import network
+            result=network.run(source,result)
+        elif config.kind=='gantt':
+            from . import gantt
+            result=gantt.run(source,result)
+        elif config.kind=='acf':
+            from . import acf
+            result=acf.run(source,result)
+        elif config.kind=='bump':
+            from . import bump
+            result=bump.run(source,result)
+        elif config.kind=='bland_altman':
+            from . import agreement
+            result=agreement.run(source,result)
+        elif config.kind=='candlestick':
+            from . import ohlc
+            result=ohlc.run(source,result)
+        elif config.kind=='mosaic':
+            from . import mosaic
+            result=mosaic.run(source,result)
+        elif config.kind=='dumbbell':
+            from . import dumbbell
+            result=dumbbell.run(source,result)
+        elif config.kind=='ecdf':
+            from . import ecdf
+            result=ecdf.run(source,result)
         elif config.kind=='density2d':result=distributions.density2d(source,result)
         elif config.kind in {'kde','violin','box'}:result=distributions.run(source,result)
         else:result=aggregates.run(source,result)

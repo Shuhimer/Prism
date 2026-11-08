@@ -1,0 +1,13 @@
+{
+  "purpose": "Read-only p-value component probe after coordinator observed conditional CI timeout at 1M total counts",
+  "input": "Four aggregate counts only; no raw observation rows",
+  "component": "scipy.stats.fisher_exact(table) default two-sided",
+  "process_isolation": "Fresh Python subprocess per table; subprocess timeout 8 seconds; measured elapsed covers fisher_exact call only, excluding imports",
+  "cases": [
+    {"table": [[250000,250000],[250000,250000]], "p_value": 1.0, "elapsed_seconds": 0.0005635109991999343},
+    {"table": [[300000,200000],[200000,300000]], "p_value": 0.0, "elapsed_seconds": 0.0014388429990503937, "note": "Finite precision underflow, not mathematical probability zero"},
+    {"table": [[400000,100000],[100000,400000]], "p_value": 0.0, "elapsed_seconds": 0.0014274420027504675, "note": "Finite precision underflow, not mathematical probability zero"},
+    {"table": [[999997,1],[1,1]], "p_value": 0.000003999997999964109, "elapsed_seconds": 0.009954118002497125}
+  ],
+  "limits": "Observed examples are not a universal runtime bound, SLA, raw 1M-row service benchmark, or 100M-row validation. Conditional OR/CI costs are separate and are not covered by these measurements."
+}

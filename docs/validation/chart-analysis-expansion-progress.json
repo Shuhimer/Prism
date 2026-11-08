@@ -1,0 +1,783 @@
+{
+  "base_commit": "28befa0",
+  "procedure": {
+    "cycles_per_track": 10,
+    "discussion_rounds_per_cycle": 5,
+    "perspectives": [
+      "visual_reasoning",
+      "inference",
+      "mining",
+      "ux",
+      "compute"
+    ],
+    "unit": "Each D-round exchanges actual distinct agent responses for both tracks; selections, implementation and verification are recorded separately."
+  },
+  "baseline": {
+    "chart_count": 34,
+    "charts": [
+      "line",
+      "area",
+      "bar",
+      "horizontal",
+      "stacked",
+      "scatter",
+      "bubble",
+      "histogram",
+      "box",
+      "pie",
+      "donut",
+      "heatmap",
+      "radar",
+      "funnel",
+      "treemap",
+      "waterfall",
+      "grouped",
+      "percent_stacked",
+      "stacked_area",
+      "multi_line",
+      "combo",
+      "matrix_heatmap",
+      "density2d",
+      "violin",
+      "kde",
+      "interval",
+      "pareto",
+      "bullet",
+      "sankey",
+      "sunburst",
+      "calendar",
+      "parallel",
+      "scatter_matrix",
+      "geo"
+    ],
+    "analysis_count": 42,
+    "analyses": [
+      "logistic_classification",
+      "random_forest_classification",
+      "gradient_boosting_classification",
+      "autoregression",
+      "association_rules",
+      "kaplan_meier",
+      "cox_ph",
+      "regression_compare",
+      "descriptive",
+      "correlation",
+      "ttest",
+      "anova",
+      "regression",
+      "kmeans",
+      "dbscan",
+      "pca",
+      "isolation_forest",
+      "ecdf",
+      "qq",
+      "normality",
+      "mannwhitney",
+      "kruskal",
+      "lof",
+      "onesample_t",
+      "paired_t",
+      "wilcoxon",
+      "levene",
+      "friedman",
+      "hotelling",
+      "kendall",
+      "ridge",
+      "lasso",
+      "elasticnet",
+      "huber",
+      "quantile_regression",
+      "random_forest_regression",
+      "gradient_boosting_regression",
+      "svr",
+      "pls_regression",
+      "cusum",
+      "pettitt",
+      "ruptures"
+    ]
+  },
+  "cycles": [
+    {
+      "cycle": 1,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "ecdf"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "chi_square"
+        ]
+      },
+      "decisions": "C01 full-population numeric ECDF with explicitly binned display fallback; Pearson categorical independence from bounded full contingency counts.",
+      "evidence": "evidence/chart-analysis-expansion/c01",
+      "verification": {
+        "backend_root_focused": {
+          "passed": 129,
+          "seconds": 20.86
+        },
+        "frontend_all": {
+          "passed": 286,
+          "node": "22",
+          "seconds": 37.25
+        },
+        "ui": {
+          "checks": 8,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c01/ui/browser-report.json"
+        },
+        "million_rows": "evidence/chart-analysis-expansion/c01/test-results/compute-benchmark.json"
+      },
+      "discussion_responses_present": 25
+    },
+    {
+      "cycle": 2,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "dumbbell"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "mcnemar"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c02",
+      "decisions": "Paired-complete-row endpoint means and exact paired binary McNemar; no independent-sample reinterpretation.",
+      "verification": {
+        "central_backend": {
+          "passed": 136,
+          "seconds": 20.01
+        },
+        "scientific_combined": {
+          "passed": 51,
+          "seconds": 6.69
+        },
+        "agent_and_snapshot": {
+          "passed": 26,
+          "seconds": 10.84
+        },
+        "existing_agent_regression": {
+          "passed": 66,
+          "seconds": 13.78
+        },
+        "ui": {
+          "checks": 8,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c02/ui/browser-report.json"
+        },
+        "note": "Counts come from overlapping suites and must not be summed."
+      },
+      "corrections": [
+        "Actual assistant submission numeric-only guard corrected for categorical methods; C01 preflight-only tool test had missed this path.",
+        "Method-specific bounded aggregate result summaries with explicit truncation receipts.",
+        "Stable endpoint means and normalized rendering for extreme finite values; excluded-category label collisions preserved distinctly."
+      ],
+      "discussion_responses_present": 25
+    },
+    {
+      "cycle": 3,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "mosaic"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "fisher_exact"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c03",
+      "decisions": "Mosaic approved; Fisher cost gate resolved by actual five-agent D05 addenda: full counts/p with bounded conditional components, static 5s subprocess, explicit coherent whole-row sample <=8000; preflight counts only.",
+      "supplementary_cost_votes": "evidence/chart-analysis-expansion/c03/d05/cost-policy.md",
+      "verification": {
+        "scientific_fisher": {
+          "passed": 19,
+          "seconds": 30.07
+        },
+        "scientific_mosaic": {
+          "passed": 7,
+          "seconds": 6.29
+        },
+        "central_chart": {
+          "passed": 87
+        },
+        "central_regression": {
+          "passed": 137
+        },
+        "central_fisher": {
+          "passed": 5
+        },
+        "agent_public_existing": {
+          "passed": 73
+        },
+        "ui": {
+          "checks": 11,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c03/ui/final/browser-report.json"
+        },
+        "note": "Overlapping suites must not be summed. Public lean-payload rendering has SSR tests; browser uses disposable local API."
+      },
+      "corrections": [
+        "Five actual D05 supplementary votes resolved measured exact-CI cost gate.",
+        "Static statistical subprocess has both parent deadline and independent self-timer; preserves flushed p on timeout and reaps child.",
+        "Public widgets retain bounded inference/cohort statuses without private parameters.",
+        "Optional-color palette duplication, opaque-fill text contrast and long tile labels corrected after actual screenshots."
+      ],
+      "discussion_responses_present": 25
+    },
+    {
+      "cycle": 4,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "candlestick"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "gaussian_mixture"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c04",
+      "decisions": "Raw single-series OHLC with typed unique X and chronological display window; Gaussian mixtures allow 1D/one component and four covariance types with joint compute/cohort budget.",
+      "verification": {
+        "scientific_ohlc": {
+          "passed": 8,
+          "seconds": 6.68
+        },
+        "scientific_mixture_plus_public": {
+          "passed": 22,
+          "seconds": 8.06
+        },
+        "central_chart": {
+          "passed": 80
+        },
+        "central_regression": {
+          "passed": 151
+        },
+        "central_mixture": {
+          "passed": 8
+        },
+        "ui": {
+          "checks": 12,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c04/ui/final/browser-report.json",
+          "additional_theme": "dark: same 12 distinct gates passed with zero errors; evidence/chart-analysis-expansion/c04/ui/dark/browser-report.json"
+        },
+        "real_cluster": "evidence/chart-analysis-expansion/c04/test-results/root-real-cluster.md",
+        "note": "Overlapping suites must not be summed."
+      },
+      "corrections": [
+        "Native price validation and direction precede Float64 price projection; full time-collision checks precede chronological display window.",
+        "OHLC formatting honors selected IANA zone and UTC DATE policy.",
+        "Mixture plots always use finite standardized fitted coordinates; original-unit statistics retain overflow/underflow status.",
+        "Constant-feature forward transform and reported unit-scale/covariance now use the same explicit convention.",
+        "Follow-up public GMM projection separates authorized aggregate detail from minimal shared diagnostics; unselected model arrays and off-axis statistics are not published.",
+        "C08 independent exact1e16-offset regression fixed in shared stable-coordinate helper for the two new clustering methods; raw covariance and standardized feature weights remain translation-invariant."
+      ],
+      "discussion_responses_present": 25,
+      "followup_gate": {
+        "status": "resolved",
+        "tracked_in_cycle": 8,
+        "reason": "Independent representable-offset standardization regression affects Gaussian mixture and new agglomerative coordinates. Original C04 acceptance remains historical; current numerical follow-up must pass before final delivery.",
+        "evidence": "evidence/chart-analysis-expansion/c08/test-results/root-standardization-regression.md",
+        "resolution": "Shared stable_coordinates helper anchors representable residuals before scaling.38 owned scientific/API and12 selected-public/agent tests pass; independent root exact-offset geometry/raw-covariance probes pass. C09 inverse-conditioning follow-up preserves fitted GMM semantics and labels unreliable original-unit inverses unavailable_precision; direct root proof and targeted public regressions pass."
+      }
+    },
+    {
+      "cycle": 5,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "bland_altman"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "ks_2samp"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c05",
+      "decisions": "Full-population paired agreement moments with bounded representative/all points and native pair clicks; independent per-feature KS with group-coherent row budget, explicit p method/status/fallback and Holm family handling.",
+      "discussion_responses_present": 25,
+      "verification": {
+        "scientific_agreement": {
+          "passed": 11,
+          "seconds": 5.82
+        },
+        "scientific_ks_combined": {
+          "passed": 25,
+          "seconds": 11.51
+        },
+        "central_regression": {
+          "passed": 163
+        },
+        "central_chart": {
+          "passed": 83
+        },
+        "agent_public": {
+          "passed": 12,
+          "seconds": 9.91
+        },
+        "ui": {
+          "checks": 16,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c05/test-results/browser-acceptance.json",
+          "build_index_sha256": "622be3a3c79edf36ceaedd288629e0931df5abe7dff12f8b8cbd368f06c483d7",
+          "note": "Full14checks plus same-build compact continuation4checks, two overlap; raw test-driver locator failure retained."
+        },
+        "real_cluster": "evidence/chart-analysis-expansion/c05/test-results/root-real-cluster.md",
+        "note": "Overlapping suites must not be summed."
+      },
+      "corrections": [
+        "Full agreement moments remain separate from displayed point sampling; derived axis filters are not invented.",
+        "KS native group identity, group-coherent cohorts, actual p calculation, numerical status and Holm family are preserved.",
+        "Compact widgets prioritize metrics and useful plot grids while consolidating basis and notes.",
+        "Ordered Float64 inverse prevents out-of-domain and subnormal-gap brushes from including unrelated boundary points.",
+        "Unknown backend catalog methods no longer crash an older frontend picker."
+      ]
+    },
+    {
+      "cycle": 6,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "bump"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "welch_anova"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c06",
+      "decisions": "Competition ranks over native periods/entities with gap preservation; full grouped Welch moments with explicit unavailable zero-variance cases and no silent group omission.",
+      "parallelism": "After five actual discussion rounds, independent backend math/tests start while C05 compact/public follow-up gates run. C05 remains open and frontend/public writes remain serialized.",
+      "discussion_responses_present": 25,
+      "verification": {
+        "scientific_bump": {
+          "passed": 19,
+          "seconds": 7.36
+        },
+        "scientific_welch": {
+          "passed": 24,
+          "seconds": 5.28
+        },
+        "central_regression": {
+          "passed": 170
+        },
+        "central_chart": {
+          "passed": 83
+        },
+        "agent_public": {
+          "passed": 10,
+          "seconds": 10.87
+        },
+        "root_existing_contracts": {
+          "passed": 470,
+          "seconds": 96.9
+        },
+        "note": "Overlapping suites must not be summed.",
+        "ui": {
+          "checks": 10,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c06/ui/browser-report.json",
+          "build_index_sha256": "acaed09437d53f079a251714aedcdb4bd6dff442680d2db53c4671a1c80c01d5",
+          "followup_compact_checks": 4,
+          "followup_note": "Same-build C05/C04 compact regression, not four additional C06 feature checks."
+        },
+        "real_cluster": "evidence/chart-analysis-expansion/c06/test-results/root-real-cluster.md"
+      },
+      "corrections": [
+        "Restored or switched unsupported processing modes normalize to the same whole-data scope shown and submitted for Welch.",
+        "Unavailable group diagnostics are human-readable; mixed and all-unavailable families retain descriptive evidence and requested Holm family.",
+        "Compact widget option reaches the chart renderer and axis/legend spacing preserves a useful 130px plot grid at physical400x300."
+      ]
+    },
+    {
+      "cycle": 7,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "acf"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "seasonal_decompose"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c07",
+      "discussion_responses_present": 25,
+      "decisions": "Bounded regular contiguous-series ACF with lag/cadence semantics and no invented raw-row lag filters; classical additive/multiplicative seasonal decomposition with explicit observed period, component units and edge-null support.",
+      "parallelism": "Independent backend modules/tests after all five actual discussion rounds while C06 final narrow UI acceptance runs; shared public hooks wait for module readiness.",
+      "verification": {
+        "scientific_acf": {
+          "passed": 14,
+          "seconds": 5.74
+        },
+        "seasonal_with_integration": {
+          "passed": 25,
+          "seconds": 8.52
+        },
+        "central_ordered_and_adaptive": {
+          "passed": 93,
+          "seconds": 17.45
+        },
+        "date_followup": {
+          "passed": 14
+        },
+        "central_new_contracts": {
+          "passed": 11,
+          "seconds": 8.11
+        },
+        "native_incoming_filter": {
+          "passed": 5
+        },
+        "ui": {
+          "checks": 10,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c07/test-results/browser.md",
+          "build_index_sha256": "a070463255d64516be3431b7d974acdb53c19d054b105db4c09ce72275e05a05",
+          "preflight_evidence": "evidence/chart-analysis-expansion/c07/ui/preflight-continuation/browser-report.json",
+          "note": "One insufficient-cycle explanation gate strengthened by same-build settled-validation continuation; not an eleventh distinct check."
+        },
+        "real_cluster": "evidence/chart-analysis-expansion/c07/test-results/root-real-cluster.md",
+        "note": "Overlapping suites must not be summed."
+      },
+      "corrections": [
+        "Bounded Float64 ULP cadence tolerance accepts ordinary decimal steps while exact native integer/Decimal identity and real gaps remain distinct.",
+        "DATE calendar uses effective UTC rather than shifting dates into a requested display zone; timestamp/DST semantics remain explicit.",
+        "Preflight browser assertion waits for a settled invalid response and visible two-cycle explanation rather than counting a pending disabled button as evidence.",
+        "ACF emits no invented lag-to-row predicate but accepts authorized native date filters from sibling widgets and rejects resulting irregular gaps."
+      ]
+    },
+    {
+      "cycle": 8,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "gantt"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "agglomerative_clustering"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c08",
+      "discussion_responses_present": 25,
+      "decisions": "Full bounded2000 task intervals with native endpoint/tuple predicates and lane viewport, no overlap brush or hidden window; fixed-standardized hierarchical clustering with1–20 features/clusters, Ward-Euclidean compatibility and explicit N²D/memory-proxy budgets.",
+      "parallelism": "Implementation begins after all25 actual discussion responses; backend public hooks wait for importable scientific modules.",
+      "verification": {
+        "scientific_gantt": {
+          "passed": 12,
+          "seconds": 6.72
+        },
+        "shared_model_math": {
+          "passed": 38,
+          "seconds": 7.7
+        },
+        "model_public_followup": {
+          "passed": 12,
+          "seconds": 10.2
+        },
+        "central_related_regression": {
+          "passed": 199,
+          "seconds": 35.33
+        },
+        "central_policy": {
+          "passed": 8,
+          "seconds": 6.09
+        },
+        "central_shared_fixtures": {
+          "passed": 11,
+          "seconds": 5.77
+        },
+        "native_chart_table_replay": {
+          "passed": 4,
+          "seconds": 4.59
+        },
+        "agent_public_adjacent": {
+          "passed": 64,
+          "seconds": 18.98
+        },
+        "root_catalog_wire": {
+          "passed": 1,
+          "seconds": 3.72,
+          "evidence": "evidence/chart-analysis-expansion/c08/test-results/root-catalog-wire.md"
+        },
+        "ui": {
+          "checks": 10,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c08/test-results/browser.md",
+          "build_index_sha256": "e27fed9bb53c2b87d49b0cc153714f4acae2607e4f936c8620807e2578106a84",
+          "note": "Nine main checks plus one actual full2000-interval renderer/table continuation."
+        },
+        "real_cluster": "evidence/chart-analysis-expansion/c08/test-results/root-real-cluster.md",
+        "note": "Overlapping suites must not be summed."
+      },
+      "corrections": [
+        "Native timestamp membership replay now preserves offset/date/nanosecond identity in legacy Polars charts, raw tables and shared filter consumers without collecting original source rows.",
+        "The supported_features combined catalog overflow is fixed with compact discovery counts/categories and authoritative detailed-tool pointers; generic64000-character limit unchanged.",
+        "The two new clustering models share anchor-residual standard coordinates; representable large-offset feature weights and original-unit covariances are restored.",
+        "Actual full2000 interval payload stays intact across resource series; only lane viewport and table DOM are bounded.",
+        "C09 follow-up uses stable original-unit assigned-cluster means for descriptive summaries; ML geometry remains unchanged."
+      ]
+    },
+    {
+      "cycle": 9,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "network"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "bootstrap_mean_ci"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c09",
+      "discussion_responses_present": 25,
+      "decisions": "Full bounded typed directed network preserving cycles/self-loops/reciprocal paths, native edge pair selections and informational nodes; pointwise percentile/basic mean bootstrap intervals with joint parent-feature draw budget and explicit cohort/resampling seeds, no p/Holm.",
+      "parallelism": "Implementation after all25 actual peer discussion responses, with standalone scientific module readiness before public hooks.",
+      "verification": {
+        "browser": {
+          "new_feature_checks": 8,
+          "prior_gantt_viewport_checks": 1,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c09/test-results/browser.md"
+        },
+        "root_real_cluster": {
+          "passed": 1,
+          "widgets": 25,
+          "seconds": 69.43
+        },
+        "note": "Owner suites overlap; do not sum. Null failed-status display followup tracked in C10."
+      }
+    },
+    {
+      "cycle": 10,
+      "discussion_rounds_complete": 5,
+      "charts": {
+        "status": "complete",
+        "selected": [
+          "qq"
+        ]
+      },
+      "analyses": {
+        "status": "complete",
+        "selected": [
+          "hdbscan"
+        ]
+      },
+      "evidence": "evidence/chart-analysis-expansion/c10",
+      "discussion_responses_present": 25,
+      "decisions": "Live normal Q-Q builder from full native ranks and quartile references with bounded deterministic display, native observed-value/tie filters and no theoretical brush; sklearn HDBSCAN density hierarchy with distinct noise/probability semantics, explicit self-including min_samples and bounded standardized cohort.",
+      "verification": {
+        "browser": {
+          "new_feature_checks": 10,
+          "prior_bootstrap_status_checks": 1,
+          "page_errors": 0,
+          "evidence": "evidence/chart-analysis-expansion/c10/test-results/browser.md"
+        },
+        "root_real_cluster": {
+          "passed": 1,
+          "widgets": 28,
+          "seconds": 63.85
+        },
+        "frontend_all": {
+          "passed_test_files": 67,
+          "seconds": 45.18,
+          "node": "22"
+        },
+        "locale_catalogs": 12,
+        "locale_keys_per_catalog": 4045,
+        "note": "Source-owner gates and root/full-suite gates overlap; do not sum. Unsupported installed-backend leaf+positive epsilon now explicitly blocked before fitting."
+      }
+    }
+  ],
+  "integration_checkpoints": [
+    {
+      "through_cycle": 4,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 28.87,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "evidence": "evidence/chart-analysis-expansion/c04/test-results/root-real-cluster.md",
+      "initial_run_seconds": 36.67,
+      "earlier_role_run_seconds": 27.59
+    },
+    {
+      "through_cycle": 5,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 37.55,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 11,
+      "evidence": "evidence/chart-analysis-expansion/c05/test-results/root-real-cluster.md"
+    },
+    {
+      "through_cycle": 6,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 39.51,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 14,
+      "evidence": "evidence/chart-analysis-expansion/c06/test-results/root-real-cluster.md"
+    },
+    {
+      "through_cycle": 7,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 43.07,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 17,
+      "evidence": "evidence/chart-analysis-expansion/c07/test-results/root-real-cluster.md"
+    },
+    {
+      "through_cycle": 8,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 52.76,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 22,
+      "evidence": "evidence/chart-analysis-expansion/c08/test-results/root-real-cluster.md"
+    },
+    {
+      "through_cycle": 9,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 69.43,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 25,
+      "evidence": "evidence/chart-analysis-expansion/c09/test-results/root-real-cluster.md"
+    },
+    {
+      "through_cycle": 10,
+      "status": "passed",
+      "test": "backend/tests/cluster/test_chart_analysis_expansion.py",
+      "passed": 1,
+      "seconds": 63.85,
+      "real_infrastructure": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "S3",
+        "two JWT APIs",
+        "separate workers/dispatchers"
+      ],
+      "rows": 10000,
+      "widgets": 28,
+      "evidence": "evidence/chart-analysis-expansion/c10/test-results/root-real-cluster.md"
+    }
+  ],
+  "discussion_totals": {
+    "joint_rounds": 50,
+    "canonical_agent_responses": 250,
+    "evidence": "Ten cycles × five actual peer rounds × five distinct perspectives; both tracks covered in every round. Supplementary C03 cost votes are not added as canonical rounds."
+  },
+  "current_catalog": {
+    "charts": 44,
+    "analyses": 52
+  },
+  "discussion_manifest": "evidence/chart-analysis-expansion/discussion-manifest.json",
+  "final_verification": {
+    "status": "complete",
+    "evidence": "evidence/chart-analysis-expansion/final-verification.md",
+    "backend_initial": {
+      "passed": 2695,
+      "skipped": 107,
+      "failed": 2,
+      "seconds": 683.52,
+      "failures": "Both test-only compatibility/architecture issues subsequently resolved."
+    },
+    "backend_final_affected": {
+      "passed": 89,
+      "seconds": 26.71
+    },
+    "cluster_final": {
+      "passed": 89,
+      "skipped": 14,
+      "seconds": 194.2
+    },
+    "note": "Overlapping runs are not summed. Final frontend/capture bundle receipt records the final immutable artifacts.",
+    "frontend": {
+      "test_files": 67,
+      "seconds": 45.18,
+      "gpu_capability_focused": 9,
+      "production_build_seconds": 17.08,
+      "index_sha256": "54719f917059ecaa0715158a1ed2bad39923b3db123eb66874d019ae885a50b4"
+    }
+  }
+}

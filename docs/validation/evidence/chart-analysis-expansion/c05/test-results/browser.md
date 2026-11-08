@@ -1,0 +1,13 @@
+# C05 actual browser acceptance
+
+**16 distinct checks passed, zero application page errors**, using real Chromium and disposable FastAPI without mocked routes. The accepted combined C05/C06 immutable build index is `622be3a3c79edf36ceaedd288629e0931df5abe7dff12f8b8cbd368f06c483d7`; its build-time source fingerprint and all asset hashes are retained in [the acceptance receipt](browser-acceptance.json).
+
+The full execution passed 14 assertions before a test-only strict locator matched both outer Analysis notes and nested Data basis summaries. The compact continuation changed that locator to the direct child `:scope > summary` and passed all four compact assertions on the identical immutable bundle. Two assertions overlap, yielding 16 distinct checks; repeated executions are not counted as extra coverage. Both raw reports are linked by the acceptance receipt rather than concealing the driver failure.
+
+Coverage includes full-population agreement moments versus sampled display, explicit 20k recovery, actual PNG/SVG downloads, native paired source filtering; ordered one-sided KS, mixed three-feature raw/Holm/status comparison, failed-family preservation, tiny-sample announced exact fallback, saved analysis views; extreme/subnormal/constant-MAX CDF rendering and raw brush replay, including an empty interval beyond MAX; physical 400×300 primary metrics, keyboard-accessible consolidated disclosure, and prominent underflow/fallback/budget-unavailable states.
+
+Read-only inspection of the actual ECharts instance measured a **142px** mixture plotting grid inside a physical 400×300 report widget. The earlier 99px result exposed a real widget call path missing `compact=true`; that call path and its regression are corrected. The IEEE projection inverse also corrects false boundary selection and zero-rounding plateaus. The analysis picker tolerates unknown backend catalog methods during rolling frontend/backend updates.
+
+[Physical report screenshot](../ui/final-compact/09-physical-400x300-analysis-report.png) was visually reviewed: useful mixture area and legend, visible KS D/p, one collapsed disclosure and explicit exceptional states. Minor axis-name/legend spacing is tracked for the C06 polish build; it does not obscure inference or change source predicates. Root independently reviewed filled 20k-row light/dark report examples and ran the actual PostgreSQL/RabbitMQ/S3 worker/shared-workspace pipeline.
+
+Reproduce with `tools/chart_analysis_expansion_review.py --cycle 5 --dist <built-dist> --manifest <manifest> --part full --output <evidence-dir>`. The corrected driver now uses direct-child summaries and reads the real chart grid without adding product globals.

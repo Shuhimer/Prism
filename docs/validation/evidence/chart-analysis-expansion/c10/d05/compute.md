@@ -1,0 +1,7 @@
+# C10-D05 — 최종 수용과 구현 경계
+
+실제 네 D04를 읽고 QQbuilder+HDBSCAN에 최종 YES다. QQ는 noX/numericY/optional scalar group≤12, full native rank/Hazen/type7Q1/Q3 reference 후 max_points5k≤20k deterministic thinning으로 고정한다. 모든 group tails를 보존할 수 없는 budget은 설명하고 늘리게 한다. N1 point+line unavailable와 constant flat diagnostic을 유지한다. NativeY/group IN·signed-zero ties·Decimal/HUGEINT precision을 실제 chart/table로 재생하고 theoretical-X brush를 끈다. Full SQL sort/count/spill 비용을 숨기지 않는다.
+
+HDBSCAN은 separate min_cluster_size/min_samples0auto/eom|leaf/allow_single와 hdbscan_selection_epsilon0..10 standardized-distance를 채택한다. Epsilon은 DBSCAN eps/raw-unit radius가 아니며 default0과 실제 parameter/reference gate를 적용한다. Visual/mining의 조합 비용 반론은 actual auto/brute/tiny probes와 no-fit effective settings validation으로 해결한다. 이 측정 전 agglomerative 성능을 HDBSCAN 실측이라고 부르지 않는다. min_samples self-inclusion·selectedN 제약/auto-clipping 금지, all-noise valid/noise≠invalid, source seed only를 확정한다.
+
+중앙 pure density_hierarchy_policy options/budget/validate, adaptive/preflight/early snapshot guard, schema/catalog/params/candidates와 QQ contracts/dispatch/tests를 소유한다. 후보2k/20D/100M/64MiB는 실제 측정·science gate로 검증한다. Cluster descriptive means는 RAW members에서 계산하고50 summaries/1000 mean cells 및 omitted cluster/member N를 보존한다. Plot은 전체 bounded fitted cohort/noise를 유지하고 AI/public metadata에는 raw assignments/tree/hidden profiles를 붙이지 않는다. All25 완료 후 trigger/moduleREADY 전에는 source를 편집하지 않는다.

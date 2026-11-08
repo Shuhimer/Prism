@@ -1,0 +1,9 @@
+# C03-D05 cost addendum — compute actual vote
+
+**YES.** I read cost-policy.md and accept its revised full/default versus explicit-sample contract, based on observed million-count CI timeout and bounded child measurements. Four aggregate cells do not make exact CI work constant, and engine query timeout does not protect SciPy. A fixed-module JSONL subprocess with one five-second parent deadline is the correct cancellation boundary. Parent must kill and reap the child, parse only complete validated messages, preserve already flushed p, and report missing/error/timeout components independently. No source string becomes code, cwd or import path.
+
+Central plan: register fisher_exact in the explicit lazy aggregate family; chi-square/McNemar remain full-only. Fisher scope publishes sample_limit=8000, auto strategy=full, support-width limit4001 and solver wall limit5s as distinct component budgets. Its early module hook owns complete-pair uniform sampling/discovery and truthful receipt; generic adaptive raw-frame materialization is bypassed. Central guards permit only Fisher sample, require <=8000 selected budget, and retain rejection of latest/tuning/persist. Confidence remains separate from alpha.
+
+Rare-level loss returns known population-oriented zero margins and unavailable_selected_levels, never a fabricated 2×2 cohort, resampling or hidden stratification. p/effects always share the selected cohort. Preflight never launches SciPy; it returns count/discovery/selection metadata and warnings. Tests must cover partial JSONL p preservation, timeout child reaping, unsupported confidence input, max sample, rare-state loss, population/eligible/selected receipt components and baseline42/C01/C02 policy preservation.
+
+The process deadline bounds an attempt, not an SLA or guaranteed CI completion. No Fisher source edit occurred before this actual vote.

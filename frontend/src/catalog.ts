@@ -2,6 +2,16 @@ import { t } from './i18n';
 import { Globe, CalendarDays, GitBranch, BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
 import type { ChartKind, AnalysisMethod } from './types';
 export const chartCatalog = [
+  {kind:'qq',get label(){return t('Normal Q–Q plot');},en:'Normal QQ · quantiles · tails · Gaussian reference · 정규 분위수 · 꼬리',icon:ScatterChart},
+  {kind:'network',get label(){return t('Directed network');},en:'Network · cyclic directed relationships · nodes edges · 연결망 · 순환 관계',icon:Network},
+  {kind:'gantt',get label(){return t('Task intervals (Gantt)');},en:'Gantt · task schedule · start end · resource · milestone · 작업 기간 · 일정',icon:CalendarDays},
+  {kind:'acf',get label(){return t('Autocorrelation (ACF)');},en:'ACF · autocorrelation · serial dependence · lag · 자기상관',icon:ChartNoAxesColumnIncreasing},
+  {kind:'bump',get label(){return t('Rank over periods (bump)');},en:'Bump · rank over time · competition ties · 순위 변화',icon:TrendingUp},
+  {kind:'bland_altman',get label(){return t('Measurement agreement (Bland–Altman)');},en:'Bland Altman · agreement · paired measurement differences · 측정 일치도 · 차이',icon:GitCompareArrows},
+  {kind:'candlestick',get label(){return t('Candlestick (OHLC)');},en:'OHLC · open high low close · time ranges · 캔들 · 시가 고가 저가 종가',icon:ChartCandlestick},
+  {kind:'mosaic',get label(){return t('Mosaic composition');},en:'Mosaic · two categorical distributions · joint proportion · 범주 구성 · 교차 빈도',icon:LayoutGrid},
+  {kind:'dumbbell',get label(){return t('Before and after (dumbbell)');},en:'Dumbbell · paired change · before after · 전후 변화 · 평균 비교',icon:GitCompareArrows},
+  {kind:'ecdf',get label(){return t('Cumulative distribution (ECDF)');},en:'ECDF · cumulative proportion · percentile · 누적 비율 · 분위수',icon:ChartSpline},
   {kind:'grouped',get label(){return t('Grouped bars');},en:'Grouped bars',icon:BarChart3},
   {kind:'percent_stacked',get label(){return t('100% stacked bars');},en:'100% stacked bars',icon:Layers3},
   {kind:'stacked_area',get label(){return t('Stacked area');},en:'Stacked area',icon:AreaChart},
@@ -31,6 +41,16 @@ export const chartCatalog = [
   { kind: 'treemap', get label(){return t("트리맵");}, en: 'Treemap', icon: LayoutGrid }, { kind: 'waterfall', get label(){return t("폭포");}, en: 'Waterfall', icon: ChartWaterfall },
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
 export const methods = [
+  {method:'hdbscan',get label(){return t('HDBSCAN density clustering');},get desc(){return t('Explore variable-density clusters and explicit noise');},icon:ScanSearch,mining:true},
+  {method:'bootstrap_mean_ci',get label(){return t('Bootstrap mean confidence interval');},get desc(){return t('Pointwise mean uncertainty from independent-row resampling');},icon:Sigma,mining:false},
+  {method:'agglomerative_clustering',get label(){return t('Agglomerative clustering');},get desc(){return t('Explore nested similarity using distance and linkage on a disclosed cohort');},icon:GitBranch,mining:true},
+  {method:'seasonal_decompose',get label(){return t('Classical seasonal decomposition');},get desc(){return t('Retrospective trend, seasonal pattern and residual on one regular series');},icon:ChartSpline,mining:false},
+  {method:'welch_anova',get label(){return t('Welch ANOVA');},get desc(){return t('Compare independent group means without assuming equal variances');},icon:Sigma,mining:false},
+  {method:'ks_2samp',get label(){return t('Two-sample Kolmogorov–Smirnov');},get desc(){return t('Compare two independent groups across the full distribution');},icon:ChartSpline,mining:false},
+  {method:'gaussian_mixture',get label(){return t('Gaussian mixture');},get desc(){return t('Soft model membership with Gaussian components');},icon:Boxes,mining:true},
+  {method:'fisher_exact',get label(){return t('Fisher exact independence');},get desc(){return t('Two independent binary categories · exact p and conditional odds ratio');},icon:TestTubeDiagonal,mining:false},
+  {method:'mcnemar',get label(){return t('McNemar paired binary change');},get desc(){return t('Exact change in two matched binary conditions');},icon:GitCompareArrows,mining:false},
+  {method:'chi_square',get label(){return t('Chi-square independence');},get desc(){return t('Compare two categorical columns with observed and expected counts');},icon:Grid2X2,mining:false},
   { method: 'logistic_classification', get label(){return t("Logistic classification");}, get desc(){return t("Binary or multiclass probabilities");}, icon: Sigma, mining: true },
   { method: 'random_forest_classification', get label(){return t("Random Forest classification");}, get desc(){return t("Tree ensemble class prediction");}, icon: Sigma, mining: true },
   { method: 'gradient_boosting_classification', get label(){return t("Gradient Boosting classification");}, get desc(){return t("Histogram gradient boosting classes");}, icon: Sigma, mining: true },

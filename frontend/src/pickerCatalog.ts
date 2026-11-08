@@ -2,6 +2,16 @@ import { t } from './i18n';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
+  get qq(){return t('분포');},
+  get network(){return t('흐름·계층');},
+  get gantt(){return t('추세');},
+  get acf(){return t('추세');},
+  get bump(){return t('추세');},
+  get bland_altman(){return t('관계');},
+  get candlestick(){return t('추세');},
+  get mosaic(){return t('구성 비율');},
+  get dumbbell(){return t('값 비교');},
+  get ecdf(){return t('분포');},
   get grouped(){return t('값 비교');},
   get percent_stacked(){return t('구성 비율');},
   get stacked_area(){return t('추세');},
@@ -26,6 +36,16 @@ const chartGroups: Record<ChartKind, string> = {
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
 const analysisGroups: Record<AnalysisMethod, string> = {
+  get hdbscan(){return t('군집·구조 탐색');},
+  get bootstrap_mean_ci(){return t('평균·집단 비교');},
+  get agglomerative_clustering(){return t('군집·차원 축소');},
+  get seasonal_decompose(){return t('Time series');},
+  get welch_anova(){return t('평균·집단 비교');},
+  get ks_2samp(){return t('평균·집단 비교');},
+  get gaussian_mixture(){return t('군집·차원 축소');},
+  get fisher_exact(){return t('변수 관계');},
+  get mcnemar(){return t('대응·반복측정');},
+  get chi_square(){return t('변수 관계');},
   get ruptures(){return t('변화 탐지');},
   get logistic_classification(){return t("Classification");},
   get random_forest_classification(){return t("Classification");},
