@@ -51,7 +51,7 @@ def source(alias,kind):
 def catalog():
     value=[]
     for alias,entry in config().items():
-        item={'name':alias,'kind':entry['kind']}
+        item={'name':alias,'kind':entry['kind'],'revision':entry.get('_revision',0)}
         if enabled():
             from .cluster.context import identity
             if identity().workspace not in entry.get('workspaces',[]): continue

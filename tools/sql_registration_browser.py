@@ -68,6 +68,10 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
     sql.fill('SELECT * FROM PUBLIC.ORDERS WHERE ID >= :minimum')
     select_value(page.get_by_role('combobox',name=L('Value type'),exact=True),'integer')
     value=page.get_by_role('textbox',name=L('Value'),exact=True);value.fill('1')
+    # Typed literals fail locally, before invoking the SQL endpoint.
+    value.fill('1.5');expect(page.get_by_role('button',name=L('Test SQL'),exact=True)).to_be_disabled()
+    expect(page.get_by_role('status').filter(has_text=':minimum')).to_contain_text('whole number')
+    value.fill('1')
     review=page.get_by_role('button',name=L('Review registration'),exact=True)
     expect(review).to_be_disabled();assert api.get('/api/datasets').json()==[]
     def test_sql():
@@ -92,9 +96,35 @@ with TemporaryDirectory(prefix='prism-sql-registration-') as temporary:
     expect(confirmation.get_by_role('button',name=L('Confirm and register'),exact=True)).to_be_visible()
     page.screenshot(path=str(args.output/'registration-mobile.png'),full_page=True)
     page.set_viewport_size({'width':1600,'height':1100})
+    # Fail the first build request after the durable registration was created.
+    failed_refresh=[];refresh_calls=[]
+    def fail_first_refresh(route):
+     refresh_calls.append(route.request.url)
+     if not failed_refresh:
+      failed_refresh.append(True);route.fulfill(status=503,json={'detail':'Review fixture: first build unavailable'})
+     else:route.continue_()
+    page.route('**/api/managed-sources/*/refresh',fail_first_refresh)
     confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(confirmation.get_by_role('alert')).to_contain_text('first build unavailable')
+    assert len(api.get('/api/managed-sources').json())==1
+    page.screenshot(path=str(args.output/'registration-retry.png'),full_page=True)
+    # If build succeeds but loading the dataset fails, retry must not build again.
+    source_id=api.get('/api/managed-sources').json()[0]['id'];failed_read=[]
+    def fail_first_read(route):
+     if not failed_read:
+      failed_read.append(True);route.fulfill(status=503,json={'detail':'Review fixture: dataset readback unavailable'})
+     else:route.continue_()
+    page.route(base+'/api/datasets/'+source_id,fail_first_read)
+    confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+    expect(confirmation.get_by_role('alert')).to_contain_text('readback unavailable')
+    assert len(api.get('/api/datasets').json())==1
+    confirmation.get_by_role('button',name=L('Confirm and register'),exact=True).click()
+
+
     expect(page.locator('.modeler-preview')).to_contain_text('120행',timeout=45000)
     sources=api.get('/api/managed-sources').json();assert len(sources)==1
+    assert len(refresh_calls)==2,refresh_calls
+    page.unroute('**/api/managed-sources/*/refresh',fail_first_refresh)
     assert api.get('/api/datasets/'+sources[0]['id']).json()['rows']==120
     # Snapshot mode also requires a fresh test and a separate final confirmation.
     page.get_by_role('checkbox',name=L('갱신 가능한 SQL 데이터셋으로 등록'),exact=True).uncheck()

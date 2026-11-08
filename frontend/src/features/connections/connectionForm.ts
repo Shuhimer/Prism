@@ -15,12 +15,13 @@ export function connectionPayload(draft: Draft, type?: ConnectionType) {
     const value = draft.values[field.key] || '';
     if (field.required && !value.trim() && !(field.type === 'secret' && draft.stored.includes(field.key))) throw new Error('Complete the required fields.');
     if (!value.trim()) continue;
+    if(value.length>(field.type==='secret'?16384:field.type==='lines'||field.type==='json'?64000:4096))throw new Error('Connection field exceeds the supported length.');
     if (field.type === 'secret') { secrets[field.key] = value; continue; }
     if (field.type === 'json') {
       try { const parsed: unknown = JSON.parse(value); if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw Error(); settings[field.key] = parsed; }
       catch { throw new Error('Advanced settings must be a valid JSON object.'); }
     } else if (field.type === 'lines') settings[field.key] = value.split('\n').map(v => v.trim()).filter(Boolean);
-    else if (field.type === 'number') { const n = Number(value); if (!Number.isInteger(n) || n < 1) throw new Error('Enter a positive whole number.'); settings[field.key] = n; }
+    else if (field.type === 'number') { const n = Number(value); if (!Number.isSafeInteger(n) || n < 1 || (field.key==='port'&&n>65535)) throw new Error(field.key==='port'?'Port must be between 1 and 65535.':'Enter a positive whole number.'); settings[field.key] = n; }
     else settings[field.key] = value.trim();
   }
   return { alias: draft.alias, kind: draft.kind, enabled: draft.enabled, timeout_seconds: timeout, revision: draft.revision, settings, secrets };

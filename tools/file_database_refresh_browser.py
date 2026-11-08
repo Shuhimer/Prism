@@ -27,5 +27,12 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as pw:
  output=Path(args.output);output.parent.mkdir(parents=True,exist_ok=True);page.screenshot(path=str(output))
  dialog.get_by_role('button',name='저장',exact=True).click();expect(dialog.get_by_text('연결을 저장했습니다. 데이터 관리에서 사용할 수 있습니다.',exact=True)).to_be_visible()
  ready(3)
+ # Saving resets the native file input, so selecting the same file again works.
+ expect(dialog.get_by_label('데이터베이스 파일',exact=False)).to_have_value('')
+ with sqlite3.connect(path) as conn:conn.execute('INSERT INTO sales VALUES(4,400)')
+ dialog.get_by_label('데이터베이스 파일',exact=False).set_input_files(str(path))
+ dialog.get_by_role('button',name='저장',exact=True).click()
+ ready(4)
+ expect(dialog.get_by_label('데이터베이스 파일',exact=False)).to_have_value('')
  assert not errors,errors
- browser.close();print('PASS: UI replacement upload, same dataset ID refreshed from 1 to 3 rows')
+ browser.close();print('PASS: UI replacement upload, same dataset ID refreshed from 1 to 3 to 4 rows')

@@ -19,7 +19,7 @@ def client(tmp_path,monkeypatch):
 def test_catalog_hides_credentials_and_rejects_unlisted_tables(client):
     result=client.get('/api/connectors')
     assert result.status_code==200
-    assert [{k:v for k,v in item.items() if k!='capabilities'} for item in result.json()]==[{'name':'warehouse','kind':'postgres','tables':['public.facts']},{'name':'lake','kind':'s3'}]
+    assert [{k:v for k,v in item.items() if k!='capabilities'} for item in result.json()]==[{'name':'warehouse','kind':'postgres','revision':0,'tables':['public.facts']},{'name':'lake','kind':'s3','revision':0}]
     assert result.json()[0]['capabilities']['refresh']=='full_extract'
     assert result.json()[0]['capabilities']['remote_deployment_verified'] is False
     assert 'dsn' not in result.text and 'bucket' not in result.text
@@ -129,7 +129,7 @@ def test_sqlite_and_duckdb_real_snapshot(tmp_path,monkeypatch,client,kind):
 
 def test_timeout_validation_and_jdbc_catalog(client,monkeypatch):
     configure_connectors(monkeypatch, {'driver':{'kind':'jdbc','driver_class':'org.example.Driver','jar':'driver.jar','jdbc_url_env':'PRISM_URL','username_env':'PRISM_USER','password_env':'PRISM_PASSWORD','tables':['analytics.events']}})
-    assert [{k:v for k,v in item.items() if k!='capabilities'} for item in client.get('/api/connectors').json()]==[{'name':'driver','kind':'jdbc','tables':['analytics.events']}]
+    assert [{k:v for k,v in item.items() if k!='capabilities'} for item in client.get('/api/connectors').json()]==[{'name':'driver','kind':'jdbc','revision':0,'tables':['analytics.events']}]
     assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.private','name':'x'}).status_code==403
     assert client.post('/api/connectors/jdbc',json={'connection':'driver','table':'analytics.events','name':'x','timeout_seconds':0}).status_code==422
     assert connectors.SqlImport(connection='driver',table='analytics.events',name='x').timeout_seconds==60

@@ -11,6 +11,7 @@ export function ConnectionSettings() {
   const [catalog, setCatalog] = useState<Catalog | null>(null), [query, setQuery] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null), [baseline, setBaseline] = useState('');
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
+  const fileInput=useRef<HTMLInputElement|null>(null);
   const [databaseFile,setDatabaseFile]=useState<File|null>(null);
   const [remove, setRemove] = useState(false), [next, setNext] = useState<{row?: Connection} | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -20,10 +21,11 @@ export function ConnectionSettings() {
   const type = catalog?.types.find(item => item.kind === draft?.kind);
   const dirty = !!draft && (!!databaseFile || JSON.stringify(draft) !== baseline);
   let validation = ''; if (draft) try { connectionPayload(draft, type); } catch (e) { validation = (e as Error).message; }
-  function select(row?: Connection) { setDatabaseFile(null); const value = draftFor(row); setDraft(value); setBaseline(JSON.stringify(value)); setError(''); setMessage(''); setRemove(false); setNext(null); }
+  function select(row?: Connection) { if(fileInput.current)fileInput.current.value='';setDatabaseFile(null); const value = draftFor(row); setDraft(value); setBaseline(JSON.stringify(value)); setError(''); setMessage(''); setRemove(false); setNext(null); }
   function choose(row?: Connection) { if (dirty) setNext({ row }); else select(row); }
   function change(patch: Partial<Draft>) { if(patch.kind)setDatabaseFile(null); if (draft) setDraft({ ...draft, ...patch }); setMessage(''); setRemove(false); }
-  async function perform(action: () => Promise<void>) { setBusy(true); setError(''); setMessage(''); try { await action(); } catch (e) { if (!controller.current?.signal.aborted) setError((e as Error).message); } finally { setBusy(false); } }
+  const actionLock=useRef(false);
+  async function perform(action: () => Promise<void>) { if(actionLock.current)return;actionLock.current=true;setBusy(true); setError(''); setMessage(''); try { await action(); } catch (e) { if (!controller.current?.signal.aborted) setError((e as Error).message); } finally { actionLock.current=false;setBusy(false); } }
   async function save() {
     if(!draft)return;
     await perform(async()=>{
@@ -55,7 +57,7 @@ export function ConnectionSettings() {
           <label className="field"><span>{t('Timeout (seconds)')}</span><input type="number" min={1} max={3600} value={draft.timeout} onChange={e => change({ timeout: e.target.value })}/></label>
           <label className="settings-check"><input type="checkbox" checked={draft.enabled} onChange={e => change({ enabled: e.target.checked })}/>{t('Enabled')}</label>
           {type?.fields.filter(field=>!(field.key==='tables'&&['sqlite','duckdb'].includes(draft.kind)&&!draft.revision)).map(field => <label className={`field ${(['lines','json'].includes(field.type)||['dsn','jdbc_url','connection_string','base_url','endpoint_url'].includes(field.key)) ? 'connection-wide' : ''}`} key={field.key}><span>{t(field.label)}{field.required ? ' *' : ''}{field.type === 'secret' && draft.stored.includes(field.key) && <small> · {t('Saved; leave blank to keep')}</small>}</span>
-            {field.type==='file'?<>{draft.revision&&draft.values.file_name&&<span>{draft.values.file_name}</span>}<input type="file" accept={draft.kind==='sqlite'?'.db,.sqlite,.sqlite3':'.db,.duckdb'} onChange={e=>{const file=e.target.files?.[0]||null;setDatabaseFile(file);change({values:{...draft.values,file_name:file?.name||current?.settings.file_name as string||''}});}}/><small>{t(draft.revision?'Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.':'Upload a complete database snapshot. Tables are listed after saving; local paths are not used.')}</small></>:['lines','json'].includes(field.type) ? <textarea rows={field.type === 'json' ? 4 : 3} value={draft.values[field.key] || ''} placeholder={field.placeholder} spellCheck={false} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/> : <input type={field.type === 'secret' ? 'password' : field.type === 'number' ? 'number' : 'text'} autoComplete={field.type === 'secret' ? 'new-password' : 'off'} value={draft.values[field.key] || ''} placeholder={field.placeholder} title={field.placeholder || undefined} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/>}
+            {field.type==='file'?<>{draft.revision&&draft.values.file_name&&<span>{draft.values.file_name}</span>}<input ref={fileInput} key={`${draft.kind}:${draft.revision}`} type="file" accept={draft.kind==='sqlite'?'.db,.sqlite,.sqlite3':'.db,.duckdb'} onChange={e=>{const file=e.target.files?.[0]||null;setDatabaseFile(file);change({values:{...draft.values,file_name:file?.name||current?.settings.file_name as string||''}});}}/><small>{t(draft.revision?'Upload a replacement file and save. Refreshable datasets update automatically; fixed snapshots stay unchanged.':'Upload a complete database snapshot. Tables are listed after saving; local paths are not used.')}</small></>:['lines','json'].includes(field.type) ? <textarea rows={field.type === 'json' ? 4 : 3} value={draft.values[field.key] || ''} placeholder={field.placeholder} spellCheck={false} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/> : <input min={field.type==='number'?1:undefined} max={field.key==='port'?65535:undefined} maxLength={field.type==='secret'?16384:4096} type={field.type === 'secret' ? 'password' : field.type === 'number' ? 'number' : 'text'} autoComplete={field.type === 'secret' ? 'new-password' : 'off'} value={draft.values[field.key] || ''} placeholder={field.placeholder} title={field.placeholder || undefined} onChange={e => change({ values: { ...draft.values, [field.key]: e.target.value } })}/>}
           </label>)}
         </fieldset>
         <>

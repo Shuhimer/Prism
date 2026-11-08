@@ -75,3 +75,7 @@ SQLite·DuckDB는 업로드한 서비스 소유 스냅샷의 일반 테이블만
 검증: 백엔드 관련 **68 passed, 3 skipped**(외부 클러스터 opt-in). 실제 SQLite·DuckDB 교체, 2개 관리형 데이터셋 자동 갱신, 이전 버전 유지, 누락 테이블/오래된 revision 거부, 로컬 24시간 유예 정리, 스키마 변경 시 이전 게시본 유지 및 무한 재시도 방지를 검사했습니다. 프런트엔드 **27개 테스트 파일**, 프로덕션 build 통과. Chromium에서 관리자 UI 파일 교체 후 동일 데이터셋 ID가 1행에서 3행으로 자동 갱신되는 것을 확인했습니다. `tools/file_database_refresh_browser.py`로 재현하며 [캡처](../images/guide/53-database-file-refresh.png)를 갱신했습니다. 실 Kubernetes 배포 검증은 별도입니다.
 
 기존 고정 스냅샷은 자동으로 관리형 데이터셋으로 변환하지 않습니다. 사용자는 같은 SQL로 관리형 데이터셋을 등록하고 자산의 데이터셋 연결을 변경해야 합니다.
+
+## 2026-11-08 후속 검토
+
+[최대 50라운드 검토와 최신 캡처](connections-fifty-round-review-20261108.md): SQL 사전 검증, 연결 revision 변경, 반복 파일 업로드, 등록/결과 조회 실패 복구, 실제 PostgreSQL 및 H2 JDBC 증분 검사를 포함합니다.

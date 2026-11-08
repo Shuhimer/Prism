@@ -27,3 +27,10 @@ test('advanced JSON has to be an object and unsafe aliases rejected',()=>{
  assert.deepEqual(connectionPayload(draft,type).settings.config,{region:'seoul'});
  assert.throws(()=>connectionPayload({...draft,alias:'../../secret'},type),/name/);
 });
+test('driver port and credential length are checked before save',()=>{
+ const draft={...draftFor(undefined,'sftp'),alias:'files',values:{port:'65536'}};
+ const fields={kind:'sftp',fields:[{key:'port',type:'number'},{key:'password',type:'secret'}]};
+ assert.throws(()=>connectionPayload(draft,fields),/Port must be between 1 and 65535/);
+ draft.values.port='22';assert.equal(connectionPayload(draft,fields).settings.port,22);
+ draft.values.password='x'.repeat(16385);assert.throws(()=>connectionPayload(draft,fields),/length/);
+});

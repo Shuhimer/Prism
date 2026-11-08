@@ -17,6 +17,7 @@ def free_port():
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/postgres-connector')
+    parser.add_argument('--incremental-test',action='store_true',help='Also run the opt-in PostgreSQL append/reconciliation regression')
     args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
     if not (ROOT/'frontend/dist/index.html').exists():parser.error('Run npm run build --prefix frontend first')
     docker_env={key:value for key,value in os.environ.items() if key not in {'DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'}}
@@ -42,6 +43,9 @@ def main():
                 connection.execute("CREATE TABLE orders AS SELECT i::bigint AS order_id, timestamptz '2026-01-01 00:00:00+00' + i * interval '1 hour' AS ordered_at, (date '2026-01-01' + (i % 90)::int) AS order_date, (ARRAY['Seoul','Tokyo','Berlin','Madrid'])[1+i%4] AS region, (100 + i%1000*1.25)::double precision AS revenue, (i%5=0) AS priority, CASE WHEN i%10=0 THEN NULL ELSE (i%17)::numeric(12,2) END AS discount, CASE WHEN i%11=0 THEN NULL ELSE 'order '||i END AS note FROM generate_series(1,12000) AS i")
                 connection.execute('GRANT USAGE ON SCHEMA public TO prism_reader')
                 connection.execute('GRANT SELECT ON orders TO prism_reader')
+            if args.incremental_test:
+                test_env={**os.environ,'PRISM_TEST_DATABASE_URL':f'postgresql://postgres:{password}@127.0.0.1:{db_port}/prism_qa'}
+                subprocess.run([sys.executable,'-m','pytest','backend/tests/data/test_incremental_sources.py','-k','postgres','-q'],cwd=ROOT,env=test_env,check=True)
             with (args.output/'api.log').open('w') as log:
                 env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':str(root/'data'),'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1'}
                 api=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port',str(api_port)],cwd=ROOT,env=env,stdout=log,stderr=log)

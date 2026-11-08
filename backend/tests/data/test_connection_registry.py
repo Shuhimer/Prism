@@ -39,6 +39,8 @@ def test_catalog_and_write_only_credentials(client):
     assert 'super-secret' in registry.decrypt(registry.get('sales'))['dsn']
     assert client.post('/api/admin/connections',json=update).status_code==409
     assert connectors.catalog()[0]['capabilities']['default_timeout_seconds']==125
+    assert connectors.catalog()[0]['revision']==2
+    assert 'secrets' not in connectors.catalog()[0]
     assert client.post('/api/admin/connections',json=spec(revision=2,enabled=False,secrets={})).status_code==200
     assert connectors.catalog()==[]
     assert client.post('/api/admin/connections/sales/test',json={'revision':3}).status_code==409
