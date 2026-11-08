@@ -100,7 +100,7 @@ def main():
         for i, (name, identifier) in enumerate(fixtures):
             page.locator(".dataset-list button").filter(has_text=name).click()
             navigation_item(page, "데이터 탐색").click()
-            page.get_by_role("button", name="분포", exact=True).click()
+            page.get_by_role("tab", name="분포", exact=True).click()
             ready(100000 if i == 0 else 10000, 100000 + i)
             expect(
                 page.get_by_role("combobox", name="조회 기준", exact=True)

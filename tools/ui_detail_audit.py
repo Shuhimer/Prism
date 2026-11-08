@@ -194,9 +194,9 @@ def main():
                 click(filters.first)
                 capture("data-07-filter")
                 p.keyboard.press("Escape")
-            click(p.get_by_role("button", name="컬럼 정보", exact=True))
+            click(p.get_by_role("tab", name="컬럼 정보", exact=True))
             capture("data-08-schema")
-            click(p.get_by_role("button", name="분포", exact=True))
+            click(p.get_by_role("tab", name="분포", exact=True))
             p.wait_for_timeout(700)
             capture("data-09-distribution")
             print(

@@ -103,7 +103,7 @@ def main():
             "(n)=>n.scrollWidth>n.clientWidth&&n.scrollHeight>n.clientHeight&&n.offsetWidth-n.clientWidth>=12&&n.offsetHeight-n.clientHeight>=12"
         )
         p.screenshot(path=str(args.output / "04-wide-table-end.png"))
-        p.get_by_role("button", name="분포", exact=True).click()
+        p.get_by_role("tab", name="분포", exact=True).click()
         expect(p.locator(".explorer-bin-bar")).to_have_count(12, timeout=20000)
         positions = p.locator(".explorer-bin").evaluate_all(
             """nodes=>nodes.map(n=>{const count=n.querySelector('.explorer-bin-count').getBoundingClientRect(),bar=n.querySelector('.explorer-bin-bar').getBoundingClientRect();return {gap:bar.top-count.bottom,height:bar.height}})"""

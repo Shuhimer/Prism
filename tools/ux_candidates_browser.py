@@ -111,7 +111,7 @@ def main():
             page.locator("#library-data-tab").click()
             page.locator(".dataset-list button").filter(has_text=fixture_name).click()
             go("데이터 탐색")
-            page.get_by_role("button", name="분포", exact=True).click()
+            page.get_by_role("tab", name="분포", exact=True).click()
             first = page.locator(".distribution-column-card").filter(
                 has=page.locator("strong", has_text="metric_000")
             )

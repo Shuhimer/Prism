@@ -113,6 +113,8 @@ SQL 매개변수·증분 보관, 차트 시간대·대시보드 배치, 분석 �
 
 ## 2. 데이터 탐색·검색·필터·정렬
 
+[현재 화면의 데이터 탐색 가이드](data-exploration.md)에서 검색 가능한 메타데이터·중앙값·표준편차·범주 더보기·자료형 보정을 확인하세요.
+
 [![컬럼 선택 목록에서 바로 타이핑해 검색](../images/guide/17-column-search.png)](../images/guide/17-column-search.png)
 
 [![지역 헤더의 돋보기로 연 필터 및 정렬 창](../images/guide/03-filter.png)](../images/guide/03-filter.png)
@@ -134,9 +136,9 @@ SQL 매개변수·증분 보관, 차트 시간대·대시보드 배치, 분석 �
 
 ### 컬럼별 분포 비교
 
-[![수치형 컬럼 분포와 조회 범위](../images/exploration-reporting/01-distribution-light.png)](../images/exploration-reporting/01-distribution-light.png)
+[![수치형 컬럼 분포와 조회 범위](../images/exploration-review50-20261108/06-numeric-light.png)](../images/exploration-review50-20261108/06-numeric-light.png)
 
-[![범주형 컬럼 비율과 분포 값 표](../images/exploration-reporting/03-distribution-last.png)](../images/exploration-reporting/03-distribution-last.png)
+[![범주형 컬럼 비율과 분포 값 표](../images/exploration-review50-20261108/09-category-first.png)](../images/exploration-review50-20261108/09-category-first.png)
 
 **데이터 → 데이터 탐색 → 분포(Distribution)**에서 왼쪽 컬럼 목록을 순서대로 살펴보고 클릭하면 오른쪽 상세가 바뀝니다. **컬럼 유형** 필터, 원래 컬럼 순번과 조회 행 기준 결측률을 제공하며, **선택 컬럼으로 이동** 아이콘으로 선택을 다시 찾을 수 있습니다. 컬럼명·자료형 검색, 키보드 ↑/↓·Home/End 이동을 지원합니다. 목록은 보이는 부분만 렌더링하며 보이는 컬럼과 선택한 상세만 조회·재사용합니다. 작은 화면에서는 컬럼 선택 시 상세로 이동하고 **컬럼 목록**으로 돌아옵니다. [새 화면과 조회 범위](exploration-reporting.md)를 참고하세요. 수치형은 히스토그램, 범주형은 상위 10개 범주의 개수·비율과 나머지 범주를 합친 **기타 범주**를 표시합니다. 결측값과 유효하지 않은 값은 별도로 표시합니다. **분포 값(Distribution values)**을 펼치면 구간 경계 또는 범주별 개수·백분율을 표로 읽을 수 있습니다. 히스토그램은 마지막 구간을 제외하면 하한을 포함하고 상한을 제외합니다.
 

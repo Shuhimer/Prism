@@ -83,9 +83,7 @@ def main():
         p.locator(".dataset-list").get_by_role("button").filter(
             has_text="지역별 영업 실적.parquet"
         ).first.click()
-        p.locator("#main-content").get_by_role(
-            "button", name="데이터", exact=True
-        ).click()
+        p.locator("#main-content").get_by_role("tab", name="데이터", exact=True).click()
         viewport = p.locator(".dataset-viewport")
         grid = viewport.get_by_role("grid")
         dialog = p.get_by_role("dialog", name=L("Filter and sort"), exact=True)

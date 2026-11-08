@@ -159,7 +159,7 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape');expect(dialog).not_to_be_visible();expect(trigger).to_be_focused()
     assert viewport.get_by_role('gridcell').count()<300
     # Schema is a complete local result; it must have the same table operations.
-    page.get_by_role('button',name=L('컬럼 정보'),exact=True).click()
+    page.get_by_role('tab',name=L('컬럼 정보'),exact=True).click()
     expect(page.locator('main .virtual-table-container')).to_have_count(1)
     table=page.locator('main .virtual-table-container').first
     schema_filter=table.get_by_role('button',name=L('Filter {0}').replace('{0}',L('컬럼 이름')),exact=True)

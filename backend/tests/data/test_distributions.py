@@ -472,3 +472,36 @@ def test_category_popup_paging_search_and_filtered_counts(local,monkeypatch,back
     assert searched['category_total']==1 and searched['categories'][0]['value']=='literal%_value'
     filtered=get(table_filters=[{'column':'category','operator':'in','values':['value_74']}],category_search='value_')
     assert filtered['category_total']==1 and filtered['categories'][0]['count']==2
+
+
+def test_decimal_distribution_remains_numeric_and_json_serializable():
+    from decimal import Decimal
+    import polars as pl
+    frame=pl.DataFrame({'value':[Decimal('1.25'),Decimal('2.50'),None]}).lazy()
+    result=d.aggregate(frame,numeric=True,spec=d.DistributionRequest(column='amount',bins=2))
+    assert result['valid_count']==2 and result['missing_count']==1
+    assert [item['count'] for item in result['bins']]==[1,1]
+    json.dumps(result,allow_nan=False)
+
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+def test_binary_distribution_has_explicit_unavailable_contract(local,monkeypatch,backend):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    dataset=storage.save('binary',pd.DataFrame({'binary':[b'a',b'b',None],'scalar':[1,2,3]}))
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    result=d.distribution(dataset['id'],d.DistributionRequest(column='binary'))
+    assert result['status']=='unavailable' and result['reason']=='unsupported_type'
+    assert result['column']=='binary' and result['dataset_id']==dataset['id']
+    assert d.distribution(dataset['id'],d.DistributionRequest(column='scalar'))['status']=='ready'
+
+
+def test_sql_unavailable_preserves_logical_dataset_identity(local,monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    dataset=storage.save('binary version',pd.DataFrame({'binary':[b'a',None]}))
+    physical=dataset['id'];original=storage.resolve_identifier
+    monkeypatch.setattr(storage,'resolve_identifier',lambda key:physical if key=='logical-source' else original(key))
+    monkeypatch.setattr(d.assets,'visible',lambda *_:None)
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','duckdb')
+    result=d.distribution('logical-source',d.DistributionRequest(column='binary'))
+    assert result['dataset_id']=='logical-source'
+    assert result['version_id']==physical and result['status']=='unavailable'

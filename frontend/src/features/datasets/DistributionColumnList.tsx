@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {Check,LocateFixed,Search} from 'lucide-react';
 import {t,tr,tx} from '../../i18n';
 import type {Column} from '../../types';
@@ -18,17 +18,25 @@ function MiniDistribution({entry}:{entry?:DistributionEntry<Distribution>}){
 export function DistributionColumnList({columns,selected,onSelect,onVisible,get}:{columns:Column[];selected:string;onSelect:(name:string,reveal?:boolean)=>void;onVisible:(names:string[])=>void;get:(name:string)=>DistributionEntry<Distribution>|undefined}){
   const [query,setQuery]=useState('');const [type,setType]=useState<DistributionColumnType|'all'>('all');const [scrollTop,setScrollTop]=useState(0),[height,setHeight]=useState(480);
   const root=useRef<HTMLDivElement>(null);
+  const pendingFocus=useRef<string|null>(null);
   const filtered=filterDistributionColumns(columns,query,type);
+  function focusPending(){
+    if(pendingFocus.current===null)return;
+    const index=filtered.findIndex(item=>item.column.name===pendingFocus.current);
+    const card=root.current?.querySelector<HTMLButtonElement>(`[data-column-index="${index}"]`);
+    if(card){card.focus({preventScroll:true});pendingFocus.current=null;}
+  }
+  useLayoutEffect(focusPending);
   function resetPosition(){setScrollTop(0);if(root.current)root.current.scrollTop=0;}
-  function locate(){const index=columns.findIndex(item=>item.name===selected);if(index<0)return;setQuery('');setType('all');requestAnimationFrame(()=>{if(root.current){root.current.scrollTop=index*DISTRIBUTION_ROW_HEIGHT;setScrollTop(root.current.scrollTop);}requestAnimationFrame(()=>{const card=root.current?.querySelector<HTMLButtonElement>(`[data-column-index="${index}"]`);card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest',inline:'nearest'});});});}
+  function locate(){const index=columns.findIndex(item=>item.name===selected);if(index<0)return;pendingFocus.current=selected;setQuery('');setType('all');requestAnimationFrame(()=>{if(root.current){root.current.scrollTop=index*DISTRIBUTION_ROW_HEIGHT;setScrollTop(root.current.scrollTop);}});}
   const window=distributionWindow(filtered.length,scrollTop,height);
   const visible=JSON.stringify(filtered.slice(window.first,window.end).map(({column})=>column.name));
   useEffect(()=>{onVisible(JSON.parse(visible));},[visible]);
   useEffect(()=>{const node=root.current;if(!node)return;const observer=new ResizeObserver(()=>setHeight(node.clientHeight));observer.observe(node);return()=>observer.disconnect();},[]);
   function choose(index:number,focus=false){
-    const column=filtered[index]?.column;if(!column)return;onSelect(column.name,!focus);
+    const column=filtered[index]?.column;if(!column)return;if(focus)pendingFocus.current=column.name;onSelect(column.name,!focus);
     const node=root.current;if(node){const top=index*DISTRIBUTION_ROW_HEIGHT;if(top<node.scrollTop)node.scrollTop=top;else if(top+DISTRIBUTION_ROW_HEIGHT>node.scrollTop+node.clientHeight)node.scrollTop=top+DISTRIBUTION_ROW_HEIGHT-node.clientHeight;}
-    if(focus)requestAnimationFrame(()=>root.current?.querySelector<HTMLButtonElement>(`[data-column-index="${index}"]`)?.focus());
+    if(node)setScrollTop(node.scrollTop);
   }
   return <aside className="distribution-browser-list" aria-label={t('Browse column distributions')}>
     <label className="distribution-column-search"><Search size={15}/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>{setQuery(event.target.value);resetPosition();}}/></label>

@@ -47,7 +47,7 @@ def main():
                     assert page.request.patch(base+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
                     page.route('**/api/agent/prompts',lambda r:r.fulfill(json={'prompts':[]}))
                     page.goto(base+'/?view=work');page.locator('#library-data-tab').click();page.locator('.dataset-list button').filter(has_text=dataset['name']).click()
-                    navigation_item(page,'데이터 탐색').click();page.locator('#main-content').get_by_role('button',name='데이터',exact=True).click()
+                    navigation_item(page,'데이터 탐색').click();page.locator('#main-content').get_by_role("tab", name="데이터", exact=True).click()
                     cell=page.locator('[role=gridcell][data-cell-row="1"][data-cell-column="0"]');expect(cell).to_have_text('9007199254740993',timeout=20000)
                     cell.click(button='right');page.get_by_role('menuitem',name='셀 값 복사',exact=True).click();assert page.evaluate('navigator.clipboard.readText()')=='9007199254740993'
                     cell.click(button='right')

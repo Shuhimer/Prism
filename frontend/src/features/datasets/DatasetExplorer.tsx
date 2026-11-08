@@ -1,5 +1,10 @@
 import {useId,useRef,useState} from 'react';
-import {number} from '../../api';
+import {api,post,number} from '../../api';
+import {HelpTip} from '../inputs/HelpTip';
+import {CategoryDistributionDialog} from '../tables/CategoryDistributionDialog';
+import {locale,tr} from '../../i18n';
+import {summaryTick} from '../tables/headerSummary';
+import {Ellipsis} from 'lucide-react';
 import {Table} from '../../components';
 import {ChevronUp} from 'lucide-react';
 import {useDatasetVersion} from '../../DatasetVersions';
@@ -29,7 +34,8 @@ function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onAp
     <label className="field">{t('Distribution scope')}<select aria-label={t('Distribution scope')} value={mode} onChange={event=>setMode(event.target.value as DistributionScope['mode'])}><option value="random">{t('Random sample')}</option><option value="all">{t('All rows')}</option><option value="first">{t('First N rows')}</option><option value="last">{t('Last N rows')}</option></select></label>
     {mode!=='all'&&<label className="field">{t('Number of rows')}<input type="number" aria-label={t('Number of rows')} min={1} max={1000000} step={1} value={limit} onChange={event=>setLimit(event.target.value)}/></label>}
     <button type="submit" className="button" disabled={!changed||(mode!=='all'&&!valid)}>{t('Apply')}</button>
-    <p className="small-note">{mode==='random'?t('Random rows without replacement. Stored datasets use the same sampled rows across columns.'):mode==='all'?t('All rows are aggregated on the server. Large datasets may take longer.'):t('First and last refer to source row order, not time order. Virtual dataset order may vary after rebuilding.')}{mode!=='all'&&<> {t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</>}</p>
+    <HelpTip label={t('Distribution scope')}>{mode==='random'?t('Random rows without replacement. Stored datasets use the same sampled rows across columns.'):mode==='all'?t('All rows are aggregated on the server. Large datasets may take longer.'):t('First and last refer to source row order, not time order. Virtual dataset order may vary after rebuilding.')}{mode!=='all'&&<> {t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</>}</HelpTip>
+    {mode!=='all'&&!valid&&<span className="distribution-scope-error" role="status">{t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</span>}
   </form>;
 }
 function DistributionBrowser({dataset,column,onColumn,scope}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}){
@@ -38,11 +44,12 @@ function DistributionBrowser({dataset,column,onColumn,scope}:{dataset:Dataset;co
   function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
   const [visible,setVisible]=useState<string[]>([]);
   const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean),scope);
-  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)}/></div>;
+  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} scope={scope} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)}/></div>;
 }
-function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}){
+function DistributionDetail({dataset,column,entry,retry,onBack,scope}:{scope:DistributionScope;dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}){
   const captionId=useId();
   const key=column;
+  const [more,setMore]=useState(false);
   const current=entry?.error?{error:t('Unable to load this distribution. Check access to the dataset and try again.')}:null;
   const result=entry?.value;
   const loading=!!column&&!entry;
@@ -56,7 +63,7 @@ function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset
     <div role="status" className={loading?'small-note':'visually-hidden'}>{!column ? t('Choose a column to see its distribution.') : loading ? t('Loading distribution…') : current?.error ? t('Distribution could not be loaded.') : result?.status === 'unavailable' ? t('Distribution unavailable for this column.') : t('Distribution loaded.')}</div>
     <div className="explorer-results" aria-busy={loading}>
       {current?.error && <p>{current.error} <button className="button" onClick={() => retry()}>{t('다시 시도')}</button></p>}
-      {result?.status === 'unavailable' && <p>{t('This column is not included in the available bounded preview. A distribution is unavailable.')}</p>}
+      {result?.status === 'unavailable' && <p>{t(result.reason==='unsupported_type'?'Distributions require scalar values. Prepare binary or nested columns as text or numbers first.':'This column is not included in the available bounded preview. A distribution is unavailable.')}</p>}
       {result?.status === 'ready' && <>
         <div id={captionId} className="explorer-coverage"><strong>{t(distributionBasis(result))}</strong>{' · '}{t('Analyzed rows')}: {number(result.analyzed_rows)} / {result.total_rows === null ? t('Unknown total') : number(result.total_rows)}<details><summary>{t('Distribution scope')}</summary>{t('Percentage denominator: all analyzed rows, including missing and invalid values.')} ({number(result.denominator)}){result.coverage !== 'full' && <><br/>{t(result.observation_basis==='random'?'A random sample may differ from the full distribution.':'Source-order subsets may not represent the full dataset. This is not a random sample.')}</>}</details></div>
         {result.observation_basis === 'cached_preview' && <p className="small-note">{t('Cached preview: missing values may include non-finite numeric values.')}</p>}
@@ -64,10 +71,12 @@ function DistributionDetail({dataset,column,entry,retry,onBack}:{dataset:Dataset
         {!result.analyzed_rows ? <p>{t('No rows are available to summarize.')}</p> : !result.valid_count ? <p>{t('No valid values are available for this distribution.')}</p> : <>
           {result.kind === 'numeric' ? <>
             <div className="explorer-histogram" role="img" aria-label={t('Numeric histogram. Exact bin bounds and counts are available in the distribution values table.')} aria-describedby={captionId}>
-              {values.map((row, index) => <div key={index} className="explorer-bin" title={`${row.label}: ${row.count}`}><div className="explorer-bin-track"><span className="explorer-bin-count" style={{bottom:`${row.count / peak * 100}%`}}>{number(row.count)}</span><span className="explorer-bin-bar" style={{ height: `${row.count / peak * 100}%` }}/></div><small>{number(result.bins[index]?.lower)}</small></div>)}
-            </div><p className="small-note">{t('Bins include their lower bound and exclude their upper bound, except the final bin which includes both.')} {t('Final upper bound')}: {number(result.bins.at(-1)?.upper)}</p>
+              {values.map((row, index) => <div key={index} className="explorer-bin" title={`${row.label}: ${row.count}`}><div className="explorer-bin-track"><span className="explorer-bin-count" style={{bottom:`${row.count / peak * 100}%`}}>{number(row.count)}</span><span className="explorer-bin-bar" style={{ height: `${row.count / peak * 100}%` }}/></div><small>{summaryTick(result.bins[index]?.lower??0,locale())}</small></div>)}
+            </div><div className="explorer-bin-help"><span className="small-note">{t('Final upper bound')}: {summaryTick(result.bins.at(-1)?.upper??0,locale())}</span><HelpTip label={t('Numeric histogram')}>{t('Bins include their lower bound and exclude their upper bound, except the final bin which includes both.')}</HelpTip></div>
           </> : <div className="explorer-categories" aria-describedby={captionId}>{values.map((row, index) => <div className="explorer-category" key={index}><span className="explorer-category-label">{label(row)}</span><span className="explorer-category-track" aria-hidden="true"><span style={{ width: `${row.percentage}%` }}/></span><span>{number(row.count)} ({number(row.percentage)}%)</span></div>)}</div>}
         </>}
+        {result.kind==='categorical'&&result.other_count>0&&<button type="button" className="text-button distribution-more" aria-label={tr`More distribution: ${column}`} onClick={()=>setMore(true)}><Ellipsis size={16}/>{t('More distribution')}</button>}
+        {more&&<CategoryDistributionDialog column={column} revision={JSON.stringify(scope)} close={()=>setMore(false)} load={(signal,options)=>api<Distribution>(`/datasets/${encodeURIComponent(dataset.id)}/distribution`,{...post({column,...scope,top_n:50,category_offset:options.offset,category_search:options.search}),signal})}/>}
         <details className="explorer-values"><summary>{t('Distribution values')}</summary><Table key={key} columns={[t(result.kind === 'numeric' ? 'Bin / value status' : 'Category / value status'), t('Count'), t('Percentage')]} rows={rows.map(row => ({ [t(result.kind === 'numeric' ? 'Bin / value status' : 'Category / value status')]: label(row), [t('Count')]: row.count, [t('Percentage')]: row.percentage }))}/></details>
       </>}
     </div>

@@ -6,6 +6,7 @@
 | --- | --- |
 | 전체 메뉴·작업 이동·AI 맥락 | [작업 흐름과 메뉴](product/navigation.md) |
 | 컬럼 분포 비교·차트 편집·모바일 보고 | [화면별 사용 방법](product/exploration-reporting.md) |
+| 표·분포·컬럼 정보·자료형 보정 | [데이터 탐색 가이드](product/data-exploration.md) |
 | 데이터 탐색·차트·보고서 작성 | [화면으로 따라 하는 사용자 가이드](product/user-guide.md) |
 | 대시보드 배치·연동·초안 복구·PNG | [대시보드 가이드](product/dashboards.md) |
 | 차트 종류·입력·시간 집계 | [34종 차트 가이드](product/charts.md) |

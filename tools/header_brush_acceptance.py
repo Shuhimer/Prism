@@ -61,9 +61,7 @@ def main():
         p.locator(".dataset-list button").filter(
             has_text="분포 필터 검증.csv"
         ).first.click()
-        p.locator("#main-content").get_by_role(
-            "button", name="데이터", exact=True
-        ).click()
+        p.locator("#main-content").get_by_role("tab", name="데이터", exact=True).click()
         viewport = p.locator(".dataset-viewport")
         grid = viewport.get_by_role("grid")
         expect(

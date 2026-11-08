@@ -12,7 +12,7 @@ export function filterDistributionColumns(columns:Column[],query:string,type:Dis
 export function distributionMissingPercent(result:Pick<Distribution,'missing_count'|'denominator'>){return result.denominator>0?100*result.missing_count/result.denominator:null;}
 export function defaultDistributionScope(rows:number):DistributionScope{return {mode:rows>100000?'random':'all',row_limit:10000};}
 export type DistributionScope = {mode:'all'|'random'|'first'|'last';row_limit:number};
-export function distributionBasis(result: Pick<Distribution,'coverage'|'observation_basis'>){
+export function distributionBasis(result: {coverage:string;observation_basis?:string}){
   if(result.coverage==='full')return 'All rows';
   return result.observation_basis==='random'?'Random sample':result.observation_basis==='last'?'Last N rows':result.observation_basis==='cached_preview'?'First-row preview':'First N rows';
 }

@@ -247,9 +247,7 @@ def main():
             "button", name=L("Explore dataset"), exact=True
         ).click()
         assert p.evaluate("scrollY") == 0
-        p.locator("#main-content").get_by_role(
-            "button", name="데이터", exact=True
-        ).click()
+        p.locator("#main-content").get_by_role("tab", name="데이터", exact=True).click()
         viewport = p.locator(".dataset-viewport")
         cell = viewport.locator(
             '[role=gridcell][data-cell-row="0"][data-cell-column="1"]'

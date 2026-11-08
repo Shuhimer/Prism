@@ -272,7 +272,7 @@ def finish_frame(identifier,physical,spec,frame,preview):
         preferred=[c for c in schema.names() if c not in original]
         names=preview_names(schema,spec.preview_columns,preferred)
         return {'columns':names,'rows':pe.rows(frame.select(names).head(100)),
-                'schema':[{'name':k,'dtype':str(v)} for k,v in schema.items()],
+                'schema':[{'name':k,'dtype':pe.dtype_name(v)} for k,v in schema.items()],
                 'source_version':physical,'sampled':True,'input_limit':1000,'row_limit':100,'column_limit':50,
                 'quality':{'version':1,'scope':'preview_sample','status':'not_full_validation',
                            'full_data_validated':False,'node_level_validation':False,'rules_evaluated':False}}

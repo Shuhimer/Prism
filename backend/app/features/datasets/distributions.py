@@ -35,6 +35,10 @@ def aggregate(frame, *, numeric, spec):
     import polars as pl
     from ... import polars_engine as p
 
+    # Decimal has no Polars is_finite implementation and Decimal bin edges are
+    # not JSON numbers. Histogram coordinates use float, as in the SQL engine.
+    if isinstance(frame.collect_schema()['value'], pl.Decimal):
+        frame = frame.with_columns(pl.col('value').cast(pl.Float64))
     value = pl.col("value")
     valid = value.is_not_null()
     if numeric:
@@ -131,6 +135,15 @@ def aggregate(frame, *, numeric, spec):
     return result
 
 
+def unavailable():
+    """Complex/binary values need preparation before a scalar distribution."""
+    return {'status':'unavailable',
+            'reason':'unsupported_type','kind':'categorical','analyzed_rows':0,
+            'total_rows':None,'denominator':0,'coverage':'partial',
+            'valid_count':0,'missing_count':0,'invalid_count':0,
+            'bins':[],'categories':[],'other_count':0}
+
+
 @storage.pinned_entry
 def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = False):
     from ..relationships.execution import scope
@@ -162,6 +175,9 @@ def _distribution(identifier: str, spec: DistributionRequest, *, worker: bool = 
     schema = frame.collect_schema()
     if spec.column not in schema:
         raise HTTPException(422, "Unknown distribution column")
+    if schema[spec.column].is_nested() or schema[spec.column] in {pl.Binary, pl.Object}:
+        return {'dataset_id':identifier,'column':spec.column,
+                **unavailable(), 'version_id':resolved}
     from ..tables.operations import polars_filter
     frame=polars_filter(frame,TableQuery(filters=spec.filters,table_filters=spec.table_filters),{name:str(dtype) for name,dtype in schema.items()})
     numeric = schema[spec.column].is_numeric()

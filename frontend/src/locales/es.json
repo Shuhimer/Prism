@@ -3493,5 +3493,19 @@
   "The dashboard changed while exporting. Try again.": "The dashboard changed while exporting. Try again.",
   "Resolve widget errors before exporting.": "Resolve widget errors before exporting.",
   "An image could not load. Check it before exporting.": "An image could not load. Check it before exporting.",
-  "Widgets are still loading. Try exporting again when they are ready.": "Widgets are still loading. Try exporting again when they are ready."
+  "Widgets are still loading. Try exporting again when they are ready.": "Widgets are still loading. Try exporting again when they are ready.",
+  "Distributions require scalar values. Prepare binary or nested columns as text or numbers first.": "Distributions require scalar values. Prepare binary or nested columns as text or numbers first.",
+  "Numeric histogram": "Numeric histogram",
+  "Data type": "Data type",
+  "Distinct values": "Distinct values",
+  "Missing (%)": "Missing (%)",
+  "Approximate statistics": "Approximate statistics",
+  "Mean": "Mean",
+  "Median": "Median",
+  "Standard deviation": "Standard deviation",
+  "Minimum": "Minimum",
+  "Maximum": "Maximum",
+  "Approximate median": "Approximate median",
+  "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.": "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.",
+  "Column kind": "Column kind"
 }

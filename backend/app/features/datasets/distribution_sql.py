@@ -9,6 +9,10 @@ def summarize(identifier,spec):
     if spec.column not in columns:
         from fastapi import HTTPException
         raise HTTPException(422,'Unknown distribution column')
+    import re
+    if re.search(r'\[\]|\b(?:ARRAY|STRUCT|LIST|MAP|UNION|BLOB|BINARY)\b',columns[spec.column],re.I):
+        from .distributions import unavailable
+        return unavailable()
     numeric=engine.numeric(columns[spec.column])
     from ..tables.operations import sql_where
     from ...query_models import TableQuery

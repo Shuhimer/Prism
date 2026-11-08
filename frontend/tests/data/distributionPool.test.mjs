@@ -34,3 +34,10 @@ test('errors wait for explicit retry and completed entries stay within the cache
  for(const key of ['a','b','c','d','e']){pool.setWanted([key]);await tick();await tick();}
  assert.ok(pool.size<=3);assert.equal(pool.get('bad'),undefined);assert.equal(pool.get('e').value,'e');pool.dispose();
 });
+
+test('partially visible final row is included without requesting overscan rows',()=>{
+ const window=distributionWindow(300,95,480);
+ assert.equal(window.first,0);
+ assert.equal(window.end,6);
+ assert.equal(distributionWindow(300,96,480).end,6);
+});

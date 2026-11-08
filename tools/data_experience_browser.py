@@ -43,7 +43,7 @@ with sync_playwright() as pw:
  expect(page.get_by_role('button',name='서버 파일 가져오기',exact=True).first).to_be_visible();expect(page.get_by_role('button',name='결합 (Join)',exact=True)).to_have_count(0)
  page.get_by_role('button',name='데이터 연결',exact=True).click();expect(page.get_by_text('등록된 데이터 연결이 없습니다',exact=True)).to_be_visible();expect(page.get_by_role('button',name='연결 데이터 가져오기',exact=True)).to_be_disabled()
  navigation_item(page,'데이터 전처리').click();expect(page.get_by_role('button',name='결합 (Join)',exact=True)).to_be_visible();expect(page.get_by_role('button',name='데이터 연결',exact=True)).to_have_count(0)
- navigation_item(page,'데이터 탐색').click();page.get_by_role('button',name='분포',exact=True).click()
+ navigation_item(page,'데이터 탐색').click();page.get_by_role("tab", name="분포", exact=True).click()
  expect(page.locator('.explorer-histogram')).to_be_visible();expect(page.locator('.explorer-coverage')).to_contain_text('전체 행');expect(page.locator('.explorer-coverage')).to_contain_text('4,800')
  page.screenshot(path=str(out/'distribution-numeric.png'))
  page.get_by_role('searchbox',name='컬럼 검색',exact=True).fill('region');page.locator('.distribution-column-card').filter(has_text='region').click()

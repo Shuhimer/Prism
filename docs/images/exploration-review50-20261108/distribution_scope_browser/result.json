@@ -1,0 +1,43 @@
+{
+  "fixtures": [
+    100000,
+    100001
+  ],
+  "default_threshold_verified": true,
+  "custom_sample": 500,
+  "head_tail": 25,
+  "oversized_N": 200000,
+  "page_errors": [],
+  "screenshots": [
+    {
+      "file": "01-default-all.png",
+      "width": 1600,
+      "height": 1050
+    },
+    {
+      "file": "02-default-random.png",
+      "width": 1600,
+      "height": 1050
+    },
+    {
+      "file": "03-custom-sample.png",
+      "width": 1600,
+      "height": 1050
+    },
+    {
+      "file": "04-first.png",
+      "width": 1600,
+      "height": 1050
+    },
+    {
+      "file": "05-last.png",
+      "width": 1600,
+      "height": 1050
+    },
+    {
+      "file": "06-mobile-all.png",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

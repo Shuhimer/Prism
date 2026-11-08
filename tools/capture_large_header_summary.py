@@ -142,9 +142,7 @@ def main():
         ).ok
         p.goto(base + "/?view=work")
         navigation_item(p, L("데이터 탐색")).click()
-        p.locator("#main-content").get_by_role(
-            "button", name="데이터", exact=True
-        ).click()
+        p.locator("#main-content").get_by_role("tab", name="데이터", exact=True).click()
         viewport = p.locator(".dataset-viewport")
         grid = viewport.get_by_role("grid")
         expect(grid).to_have_attribute("aria-colcount", "301", timeout=30000)

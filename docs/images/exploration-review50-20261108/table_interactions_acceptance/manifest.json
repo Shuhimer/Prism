@@ -1,0 +1,58 @@
+{
+  "rows": 120,
+  "screenshots": [
+    "01-text-cell-actions.png",
+    "02-numeric-cell-actions.png",
+    "03-numeric-header-filter.png",
+    "04-date-header-filter.png",
+    "05-datetime-header-filter.png",
+    "06-boolean-header-filter.png",
+    "07-five-sort-priorities.png",
+    "08-sorted-result.png",
+    "09-sort-mobile.png",
+    "10-dark-sort-editor.png",
+    "11-header-summary.png",
+    "12-filtered-header-summary.png",
+    "13-mobile-header-summary.png",
+    "14-dark-header-summary.png"
+  ],
+  "observations": {
+    "boolean_filter_focus": "<button class=\"button\" type=\"submit\">필터 추가</button>",
+    "priority_move_focus_inside_dialog": true,
+    "summary_requested_columns": [
+      "active",
+      "amount",
+      "at",
+      "day",
+      "measure_0",
+      "measure_15",
+      "measure_16",
+      "measure_17",
+      "measure_18",
+      "measure_19",
+      "measure_20",
+      "measure_21",
+      "measure_22",
+      "measure_23",
+      "region",
+      "score",
+      "sequence",
+      "team"
+    ],
+    "header_sort_opens_dialog": false
+  },
+  "columns": 32,
+  "page_errors": [],
+  "checks": [
+    "typed text/numeric cell actions",
+    "numeric/date/boolean header filters",
+    "5 sort priorities and limit",
+    "priority reorder preserves direction and actual server order",
+    "remove sort unlocks add",
+    "mobile overflow and modal scroll",
+    "header sort cycles without opening settings",
+    "header summary default off, lazy columns and filtered counts",
+    "summary horizontal and vertical final cell access",
+    "dashboard header summary via context menu"
+  ]
+}

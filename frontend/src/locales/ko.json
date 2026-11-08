@@ -3493,5 +3493,19 @@
   "The dashboard changed while exporting. Try again.": "내보내는 동안 대시보드가 변경되었습니다. 다시 시도해 주세요.",
   "Resolve widget errors before exporting.": "위젯 오류를 해결한 뒤 내보내세요.",
   "An image could not load. Check it before exporting.": "이미지를 불러오지 못했습니다. 확인 후 내보내세요.",
-  "Widgets are still loading. Try exporting again when they are ready.": "위젯을 불러오는 중입니다. 완료 후 다시 내보내세요."
+  "Widgets are still loading. Try exporting again when they are ready.": "위젯을 불러오는 중입니다. 완료 후 다시 내보내세요.",
+  "Distributions require scalar values. Prepare binary or nested columns as text or numbers first.": "분포를 보려면 이진·중첩 컬럼을 문자나 숫자로 전처리하세요.",
+  "Numeric histogram": "수치형 히스토그램",
+  "Data type": "자료형",
+  "Distinct values": "고유값",
+  "Missing (%)": "결측률 (%)",
+  "Approximate statistics": "근사 통계",
+  "Mean": "평균",
+  "Median": "중앙값",
+  "Standard deviation": "표준편차",
+  "Minimum": "최솟값",
+  "Maximum": "최댓값",
+  "Approximate median": "근사 중앙값",
+  "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.": "저장된 통계는 유효한 유한 수치를 사용합니다. 표준편차는 표본 기준(ddof=1)이며 근사 중앙값은 별도로 표시합니다.",
+  "Column kind": "컬럼 유형"
 }

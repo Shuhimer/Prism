@@ -450,3 +450,11 @@ def test_quality_survives_cached_statistics_upgrade(source):
         profile=json.loads(row[0]);profile['statistics_version']=0
         conn.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile),result['id']))
     assert ensure(result['id'])['quality']==result['quality']
+
+
+def test_preview_schema_uses_same_type_names_as_registered_dataset(source):
+    preview=prep.run(source['id'],recipe(source,[{'kind':'cast','column':'매출','dtype':'integer'}]).model_dump(),True)
+    before={column['name']:column['dtype'] for column in source['columns']}
+    after={column['name']:column['dtype'] for column in preview['schema']}
+    assert after['매출']=='BIGINT'
+    assert {key:value for key,value in after.items() if key!='매출'}=={key:value for key,value in before.items() if key!='매출'}
