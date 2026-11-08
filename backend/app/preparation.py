@@ -228,8 +228,15 @@ def merge_frames(node,left,right):
         return pl.concat([left,right],how='diagonal_relaxed')
     if not node.left_keys or len(node.left_keys)!=len(node.right_keys): raise HTTPException(422,'좌우 Join 키를 같은 개수로 지정하세요.')
     if len(set(node.left_keys))!=len(node.left_keys) or len(set(node.right_keys))!=len(node.right_keys): raise HTTPException(422,'Join 키가 중복되었습니다.')
+    # Polars cannot apply native cardinality validation to right/semi/anti
+    # joins. Keep the declared relationship by validating their non-null keys.
+    validation=node.join_validation
+    if node.join_how in {'right','semi','anti'}:
+        from .features.datasets.preparation_join import validate_keys
+        validate_keys(node,left,right)
+        validation='m:m'
     return left.join(right,left_on=node.left_keys,right_on=node.right_keys,how=node.join_how,
-                     validate=node.join_validation,suffix='_right',coalesce=False,nulls_equal=False)
+                     validate=validation,suffix='_right',coalesce=False,nulls_equal=False)
 
 
 @storage.pinned_entry

@@ -3507,5 +3507,22 @@
   "Maximum": "Maximum",
   "Approximate median": "Approximate median",
   "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.": "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.",
-  "Column kind": "Column kind"
+  "Column kind": "Column kind",
+  "Choose the same number of left and right Join keys.": "Choose the same number of left and right Join keys.",
+  "Keep at least one input column.": "Keep at least one input column.",
+  "Add at least one preparation step.": "Add at least one preparation step.",
+  "The result column already exists. Choose another name.": "The result column already exists. Choose another name.",
+  "Preview: first 1,000 input rows; at most 100 result rows and 50 columns.": "Preview: first 1,000 input rows; at most 100 result rows and 50 columns.",
+  "The result column already exists. Enable overwrite or choose another name.": "The result column already exists. Enable overwrite or choose another name.",
+  "Enter Python code and assign the result to result.": "Enter Python code and assign the result to result.",
+  "A Join key is missing from its input. Review the selected keys.": "A Join key is missing from its input. Review the selected keys.",
+  "Python isolation is unavailable. Ask an administrator to enable it.": "Python isolation is unavailable. Ask an administrator to enable it.",
+  "Join key pairs": "Join key pairs",
+  "Workflow execution": "Workflow execution",
+  "Join keys must not be repeated.": "Join keys must not be repeated.",
+  "Enter a node name.": "Enter a node name.",
+  "Use a whole-number Python timeout from 1 to 3,600 seconds.": "Use a whole-number Python timeout from 1 to 3,600 seconds.",
+  "Concat inputs have different columns. Choose the union mode or prepare matching columns.": "Concat inputs have different columns. Choose the union mode or prepare matching columns.",
+  "Select a source dataset.": "Select a source dataset.",
+  "Join key cardinality validation failed. Check duplicate keys or choose m:m.": "Join key cardinality validation failed. Check duplicate keys or choose m:m."
 }

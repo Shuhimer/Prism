@@ -1,3 +1,5 @@
+import {applyStepColumns,stepIssue as validationStepIssue,nodeIssue,boundedNodePosition} from './features/preparation/validation';
+import {HelpTip} from './features/inputs/HelpTip';
 import {NodeIcon} from './features/preparation/nodeAppearance';
 import { PreparationNodeDialog } from './PreparationNodeDialog';
 import { IconAction } from './features/inputs/IconAction';
@@ -31,7 +33,7 @@ const literal = (value:string):unknown => { try { const parsed=JSON.parse(value)
 const pythonLiteral = (value:string) => { const parsed=literal(value); return parsed===null?'None':parsed===true?'True':parsed===false?'False':JSON.stringify(parsed); };
 const payloadSteps = (steps:Step[]) => steps.map(({id: _id, ...step}) => ({...step,value:literal(step.value)}));
 
-export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:{datasets:DatasetInfo[];selectedId:string;onCreated:(d:Dataset)=>Promise<void>;refreshDatasets:()=>Promise<void>}) {
+export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,onSource}:{datasets:DatasetInfo[];selectedId:string;onCreated:(d:Dataset)=>Promise<void>;refreshDatasets:()=>Promise<void>;onSource?:(id:string)=>void}) {
   const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
   const [agentOpen,setAgentOpen]=useState(false),[sqlAdvice,setSqlAdvice]=useState<AgentProposal|null>(null);
   const [sourceId,setSourceId]=useState(selectedId || datasets[0]?.id || '');
@@ -41,7 +43,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
   const [nodes,setNodes]=useState<Node[]>([]);
   const [active,setActive]=useState('source');
   const [editing,setEditing]=useState(false);
-  const editBackup=useRef<{nodes:Node[];active:string}|null>(null);
+  const editBackup=useRef<{nodes:Node[];active:string;preview:Preview|null;result:Dataset|null;previewColumns:string[];error:string;status:string;identity:string}|null>(null);
   const [timeout,setTimeoutValue]=useState(60);
   const [outputs,setOutputs]=useState<Dataset[]>([]),[outputStates,setOutputStates]=useState<Record<string,OutputState>>({});
   const [python,setPython]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
@@ -49,12 +51,14 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
   const [previewColumns,setPreviewColumns]=useState<string[]>([]),[previewSchema,setPreviewSchema]=useState<string[]>([]);
   const [sourceProfiles,setSourceProfiles]=useState<Record<string,Dataset>>({});
   const [nodeSchemas,setNodeSchemas]=useState<Record<string,string[]>>({});
-  const pending=useRef<AbortController|null>(null);
+  const pending=useRef<AbortController|null>(null),running=useRef(false);
   const [metadataRetry,setMetadataRetry]=useState(0);
+  useEffect(()=>{if(selectedId&&selectedId!==sourceId){if(busy)onSource?.(sourceId);else setSourceId(selectedId);}},[selectedId]);
+  useEffect(()=>{if(sourceId)onSource?.(sourceId);},[sourceId,onSource]);
   useEffect(()=>{const controller=new AbortController();api<{python:boolean}>('/preparation/capabilities',{signal:controller.signal}).then(v=>setPython(v.python)).catch(()=>{});return()=>controller.abort();},[]);
   useEffect(()=>{
-    const controller=new AbortController();pending.current?.abort();setBusy(false);setSource(null);setPreview(null);setResult(null);setError('');setStatus('');setPreviewColumns([]);setPreviewSchema([]);
-    if(sourceId) api<Dataset>(`/datasets/${sourceId}`,{signal:controller.signal}).then(setSource).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    const controller=new AbortController();pending.current?.abort();running.current=false;setBusy(false);setSource(null);setPreview(null);setResult(null);setError('');setStatus('');setPreviewColumns([]);setPreviewSchema([]);
+    if(sourceId) api<Dataset>(`/datasets/${sourceId}`,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setSource(value);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return()=>controller.abort();
   },[sourceId,version,metadataRetry]);
   useEffect(()=>()=>pending.current?.abort(),[]);
@@ -65,38 +69,35 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     return()=>controller.abort();
   },[sourceVersions]);
   const changeSteps=(value:Step[])=>{setSteps(value);setPreview(null);setResult(null);};
-  function stepIssue(step:Step,index:number):string{
-    if(!['calculate','filter','infer_all'].includes(step.kind)&&!columnsBefore(index).some(c=>c.value===step.column))return t('Select an available input column.');
-    if(['calculate','filter'].includes(step.kind)&&!step.expression.trim())return t('Build or enter an expression.');
-    if(['calculate','rename'].includes(step.kind)&&!step.output.trim())return t('Enter a result column name.');
-    if(step.kind==='replace'&&!step.find)return t('Enter the text to replace.');
-    return '';
-  }
+  function stepIssue(step:Step,index:number){return t(validationStepIssue(step,columnsBefore(index).map(column=>column.value)));}
   function changeStep(index:number,patch:Partial<Step>){changeSteps(steps.map((s,i)=>i===index?{...s,...patch}:s));}
   const compiled=nodes.map(n=>n.id===active?{...n,mode,steps,code,timeout_seconds:timeout}:n);
   function selectNode(node:Node, all=compiled){
+    if(node.id!==active){setPreview(null);setResult(null);setPreviewColumns([]);setError('');setStatus('');}
     setNodes(all);setActive(node.id);setMode(node.mode);setSteps(node.steps);setCode(node.code);setTimeoutValue(node.timeout_seconds);
   }
   function openEditor(id:string){
     const node=compiled.find(n=>n.id===id);if(!node||busy)return;
-    editBackup.current={nodes:compiled,active};selectNode(node);setEditing(true);
+    editBackup.current={nodes:compiled,active,preview,result,previewColumns,error,status,identity:JSON.stringify([sourceId,version])};selectNode(node);setEditing(true);
   }
   function closeEditor(apply=false){
     if(busy)return;
     const backup=editBackup.current;
     if(!apply&&backup){const previous=backup.nodes.find(n=>n.id===backup.active);if(previous)selectNode(previous,backup.nodes);else{setNodes(backup.nodes);setActive('source');}}
     else setNodes(compiled);
-    setPreview(null);setResult(null);setEditing(false);editBackup.current=null;
+    if(!apply&&backup&&backup.identity===JSON.stringify([sourceId,version])){setPreview(backup.preview);setResult(backup.result);setPreviewColumns(backup.previewColumns);setError(backup.error);setStatus(backup.status);}
+    else{setPreview(null);setResult(null);setError('');}
+    setEditing(false);editBackup.current=null;
   }
   function addNode(value:string,position?:{x:number;y:number}){
     if(busy||nodes.length>=40)return;
     const kind:Mode=['source','join','concat','python'].includes(value)?value as Mode:'gui';
     const operation=kinds.find(item=>item[0]===value);
-    editBackup.current={nodes:compiled,active};
+    editBackup.current={nodes:compiled,active,preview,result,previewColumns,error,status,identity:JSON.stringify([sourceId,version])};
     const parent=active;
     const parentNode=compiled.find(n=>n.id===parent);
     const node:Node={...graphDefaults,id:uuid(),parent,output_name:compiled.length?'':t('전처리 결과'),x:(parentNode?.x||0)+310,y:compiled.filter(n=>n.parent===parent).length*180+(parentNode?.y||70),name:operation?.[1]||modeName[kind],mode:kind,steps:kind==='gui'?[{...freshStep(),kind:operation?.[0]||'calculate'}]:[],code:'',timeout_seconds:60};
-    if(position){node.x=position.x;node.y=position.y;}
+    Object.assign(node,boundedNodePosition(position?.x??node.x,position?.y??node.y));
     selectNode(node,[...compiled,node]);setPreview(null);setResult(null);setEditing(true);
   }
   function patchNode(patch:Partial<Node>){setNodes(compiled.map(n=>n.id===active?{...n,...patch}:n));setPreview(null);setResult(null);}
@@ -106,28 +107,25 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     const fallback=removed.mode==='source'?'source':removed.parent;
     const next=compiled.filter(n=>n.id!==active).map(n=>({...n,parent:n.parent===active?fallback:n.parent,right_parent:n.right_parent===active?fallback:n.right_parent}));
     if(next.length)selectNode(next[0],next);else{setNodes([]);setActive('source');}
-    setPreview(null);setResult(null);
+    setPreview(null);setResult(null);setError('');setStatus('');
   }
   const selected=compiled.find(n=>n.id===active);
   const schemaKey=(all:Node[])=>JSON.stringify([sourceId,version,all.map(({x:_x,y:_y,output_name:_output,...n})=>n)]);
   const definitionKey=JSON.stringify([sourceId,version,compiled.map(({x:_x,y:_y,...n})=>n)]);
-  useEffect(()=>{setOutputStates({});setOutputs([]);},[definitionKey]);
-  function applyColumns(names:string[],operations:Step[]){
-    for(const step of operations){if(step.kind==='drop')names=names.filter(n=>n!==step.column);else if(step.kind==='rename')names=names.map(n=>n===step.column?step.output:n);else if(step.output&&!names.includes(step.output))names=[...names,step.output];}
-    return names.filter(Boolean);
-  }
+  const committedKey=useRef(definitionKey);
+  useEffect(()=>{if(!editing&&committedKey.current!==definitionKey){committedKey.current=definitionKey;setOutputStates({});setOutputs([]);}},[definitionKey,editing]);
   function columnsAt(id:string):string[]{
     if(id==='source')return (source?.columns||[]).map(c=>c.name);
     const node=compiled.find(n=>n.id===id);if(!node)return [];
     const cached=nodeSchemas[schemaKey(pathTo(compiled,id))];if(cached)return cached;
     if(node.mode==='source')return (sourceProfiles[node.source_version]?.columns||[]).map(c=>c.name);
     const names=columnsAt(node.parent);
-    if(node.mode==='gui')return applyColumns(names,node.steps);
+    if(node.mode==='gui')return applyStepColumns(names,node.steps);
     if(node.mode==='join'){if(['semi','anti'].includes(node.join_how))return names;return [...names,...columnsAt(node.right_parent).map(n=>names.includes(n)?n+'_right':n)];}
     if(node.mode==='concat')return [...new Set([...names,...columnsAt(node.right_parent)])];
     return names;
   }
-  function columnsBefore(index:number){return applyColumns(columnsAt(selected?.parent||'source'),steps.slice(0,index)).map(value=>({value,label:value}));}
+  function columnsBefore(index:number){return applyStepColumns(columnsAt(selected?.parent||'source'),steps.slice(0,index)).map(value=>({value,label:value}));}
   async function loadSource(dataset_id:string){
     if(!selected)return;const id=selected.id;const snapshot=compiled;
     setBusy(true);setError('');
@@ -158,18 +156,27 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     setSourceId(history.source_id);setPreview(null);setResult(null);
   }
 
+  function executionIssue(id:string){
+    try{for(const node of pathTo(compiled,id)){const issue=nodeIssue(node,columnsAt,python,true);if(issue)return `${node.name}: ${t(issue)}`;}}catch(reason){return reason instanceof Error?reason.message:String(reason);}
+    return '';
+  }
+  const selectedIssue=selected?executionIssue(active):'';
+  const outputTargets=compiled.filter(node=>node.output_name.trim());
+  const allInvalid=outputTargets.length>0&&outputTargets.every(node=>!!executionIssue(node.id));
+
   async function run(isPreview:boolean,allOutputs=false,failedOnly=false){
-    if(!source)return;
+    if(!source||running.current)return;
     const targets=isPreview?[active]:allOutputs?compiled.filter(n=>n.output_name.trim()&&(!failedOnly||outputStates[n.id]?.status==='failed')).map(n=>n.id):[active];
     if(!targets.length){setError(t("결과로 저장할 노드에서 출력 데이터셋 이름을 지정하세요."));return;}
+    running.current=true;
     const controller=new AbortController();pending.current?.abort();pending.current=controller;
     setBusy(true);setError('');setResult(null);setStatus(isPreview?t("선택 경로 미리보기 준비 중…"):tr`${targets.length}개 출력 작업 제출 중…`);
-    const update=(id:string,state:OutputState)=>{if(!controller.signal.aborted)setOutputStates(current=>({...current,[id]:state}));};
+    const update=(id:string,state:OutputState)=>{if(!isPreview&&!controller.signal.aborted)setOutputStates(current=>({...current,[id]:state}));};
     try{
       // Each output has its own durable job: all are submitted before waiting.
       // A failed branch does not roll back successfully generated datasets.
-      const submitted=await Promise.allSettled(targets.map(async id=>({id,job:await api<Job>(`/datasets/${sourceId}/prepare?background=true&preview=${isPreview}`,{...post({...recipe(id),preview_columns:isPreview?previewColumns:[]}),signal:controller.signal})})));
-      let failures=0;const created:Dataset[]=[];
+      const submitted=await Promise.allSettled(targets.map(async id=>{const issue=executionIssue(id);if(issue)throw new Error(issue);const job=await api<Job>(`/datasets/${sourceId}/prepare?background=true&preview=${isPreview}`,{...post({...recipe(id),preview_columns:isPreview?previewColumns:[]}),signal:controller.signal});update(id,{status:job.status,jobId:job.id});return {id,job};}));
+      let failures=0;const created:Dataset[]=[],failureMessages:string[]=[];
       await Promise.all(submitted.map(async (submission,index)=>{
         const id=targets[index];
         try{
@@ -178,17 +185,18 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
           if(controller.signal.aborted)return;
           if(isPreview){update(id,{status:'succeeded',jobId:done.id});const value=done.result?.value as Preview;setPreview(value);setPreviewSchema(value.schema.map(c=>c.name));setNodeSchemas(current=>({...current,[schemaKey(pathTo(compiled,id))]:value.schema.map(c=>c.name)}));}
           else{const dataset=await api<Dataset>(`/datasets/${done.result?.dataset_id}`,{signal:controller.signal});created.push(dataset);update(id,{status:'succeeded',datasetId:dataset.id,jobId:done.id});}
-        }catch(reason){failures++;update(id,{status:'failed',jobId:submission.status==='fulfilled'?submission.value.job.id:undefined,error:reason instanceof Error?reason.message:t("전처리에 실패했습니다.")});}
+        }catch(reason){failures++;failureMessages.push(reason instanceof Error?reason.message:t("전처리에 실패했습니다."));update(id,{status:'failed',jobId:submission.status==='fulfilled'?submission.value.job.id:undefined,error:reason instanceof Error?reason.message:t("전처리에 실패했습니다.")});}
       }));
       if(controller.signal.aborted)return;
       if(created.length){setOutputs(current=>[...current.filter(d=>!created.some(c=>c.id===d.id)),...created]);await refreshDatasets();}
-      if(failures)setError(tr`${failures}개 경로에서 오류가 발생했습니다. 아래 실행 결과를 확인하세요. 성공한 출력은 유지됩니다.`);
+      if(failures)setError(isPreview?failureMessages[0]:tr`${failures}개 경로에서 오류가 발생했습니다. 아래 실행 결과를 확인하세요. 성공한 출력은 유지됩니다.`);
       setStatus(isPreview?(failures?t("미리보기 실패"):t("선택 경로 미리보기 완료")):tr`출력 ${created.length}개 생성 · ${failures}개 실패`);
     }catch(reason){if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:t("전처리에 실패했습니다."));}
-    finally{if(!controller.signal.aborted)setBusy(false);}
+    finally{if(pending.current===controller)running.current=false;if(!controller.signal.aborted)setBusy(false);}
   }
   function example(pandas=false){
-    const numeric=source?.columns.find(c=>c.numeric)?.name;
+    const available=columnsAt(selected?.parent||'source');
+    const numeric=source?.columns.find(c=>c.numeric&&available.includes(c.name))?.name;
     setCode(pandas ? '# pandas는 메모리에 데이터를 적재합니다.\nimport pandas as pd\ndata = pd.read_parquet("/input/source.parquet")\nresult = data.drop_duplicates()\n' : '# df는 원본을 읽는 Polars LazyFrame입니다.\nimport polars as pl\n'+(numeric?`result = df.with_columns((pl.col(${JSON.stringify(numeric)}) * 1.1).alias("보정값"))\n`:'result = df.unique()\n'));
     setPreview(null);setResult(null);
   }
@@ -197,25 +205,25 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
     {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
     <InputStatus datasetId={sourceId} version={version}/>
     {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("원본에서 이 전처리 설정 다시 사용")}</button></div>}
-    <PreparationGraph palette={[...kinds.map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,x,y}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
+    <PreparationGraph palette={[...kinds.map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');setPreview(null);setResult(null);setPreviewColumns([]);setError('');setStatus('');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,...boundedNodePosition(x,y)}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
     <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>setAgentOpen(true)}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
     <details className="prepare-help"><summary>{t("Workflow help")}</summary><p className="small-note">{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</p></details>
-    {editing&&selected&&<PreparationNodeDialog wide={mode==='join'||mode==='python'} busy={busy} invalid={mode==='gui'&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i)))} cancel={()=>closeEditor()} apply={()=>closeEditor(true)}><section className="dag-inspector" aria-label={t("선택 노드 설정")}><header className="preparation-editor-heading"><NodeIcon kind={mode==='gui'&&steps.length===1?steps[0].kind:mode} size={22}/><div><strong>{selected.name}</strong><span>{tx("{0} 설정",[modeName[selected.mode]])}</span></div></header><div className="prepare-fields">
+    {editing&&selected&&<PreparationNodeDialog wide={mode==='join'||mode==='python'} busy={busy} invalid={!!nodeIssue(selected,columnsAt)} cancel={()=>closeEditor()} apply={()=>closeEditor(true)}><section className="dag-inspector" aria-label={t("선택 노드 설정")}><header className="preparation-editor-heading"><NodeIcon kind={mode==='gui'&&steps.length===1?steps[0].kind:mode} size={22}/><div><strong>{selected.name}</strong><span>{tx("{0} 설정",[modeName[selected.mode]])}</span></div></header><div className="prepare-fields">
     <label className="field"><span>{t("선택한 노드 이름")}</span><input value={selected.name} maxLength={120} disabled={busy} onChange={e=>patchNode({name:e.target.value})}/></label>
     {selected.mode!=='source'&&<SelectField searchable label={t("입력 노드")} value={selected.parent} disabled={busy} options={[{value:'source',label:t("원본 데이터셋")},...compiled.filter(n=>canConnect(compiled,n.id,active)).map(n=>({value:n.id,label:n.name}))]} onChange={parent=>connectNodes(parent,active)}/>}
     <label className="field"><span>{t("출력 데이터셋 이름 (비우면 중간 노드)")}</span><input value={selected.output_name} maxLength={120} disabled={busy} placeholder={t("예: 지역별 매출")} onChange={e=>patchNode({output_name:e.target.value})}/></label></div>
     {mode==='source'?<div className="prepare-source"><SelectField searchable label={t("추가 소스 데이터셋")} value={selected.dataset_id} disabled={busy} options={datasets.map(d=>({value:d.id,label:d.name}))} onChange={id=>void loadSource(id)}/><IconAction label={t("소스 정보 새로고침")} icon="refresh" disabled={busy||!selected.dataset_id} onClick={()=>void loadSource(selected.dataset_id)}/><p className="small-note">{t("선택한 데이터셋 버전을 실행 시 고정합니다. SQL 소스 갱신 후에는 새로고침하세요.")}</p></div>:mode==='join'||mode==='concat'?<div className="dag-merge">
       <SelectField searchable label={t("오른쪽 입력 노드")} value={selected.right_parent} disabled={busy} options={[{value:'source',label:t("원본 데이터셋")},...compiled.filter(n=>canConnect(compiled,n.id,active)).map(n=>({value:n.id,label:n.name}))]} onChange={parent=>connectNodes(parent,active,'right')}/>
-      {mode==='join'?<><div className="prepare-fields"><SelectField label={t("Join 방식")} value={selected.join_how} disabled={busy} options={['left','inner','right','full','semi','anti'].map(value=>({value,label:value}))} onChange={join_how=>patchNode({join_how})}/><SelectField label={t("Join 키 관계 검증")} value={selected.join_validation} disabled={busy} options={[{value:'m:1',label:t("여러 행 : 한 행 (오른쪽 키 고유)")},{value:'1:1',label:t("한 행 : 한 행")},{value:'1:m',label:t("한 행 : 여러 행")},{value:'m:m',label:t("여러 행 : 여러 행 (행 수 증가 가능)")}]} onChange={join_validation=>patchNode({join_validation})}/></div><div className="prepare-source"><FeatureSelector label={t("왼쪽 Join 키")} options={columnsAt(selected.parent)} value={selected.left_keys} onChange={left_keys=>patchNode({left_keys})} limit={20} disabled={busy}/><FeatureSelector label={t("오른쪽 Join 키")} options={columnsAt(selected.right_parent)} value={selected.right_keys} onChange={right_keys=>patchNode({right_keys})} limit={20} disabled={busy}/></div><p className="small-note">{t("선택한 키의 순서대로 짝을 맞춥니다. 오른쪽 중복 컬럼명에는 _right를 붙이며 결측 키는 서로 연결하지 않습니다. 다대다 Join은 결과 행이 크게 늘어날 수 있습니다.")}</p></>:<><SelectField label={t("Concat 컬럼 방식")} value={selected.concat_how} disabled={busy} options={[{value:'matching',label:t("동일 컬럼 이름으로 행 이어 붙이기")},{value:'union',label:t("모든 컬럼 합집합 · 없는 값은 null")}]} onChange={concat_how=>patchNode({concat_how})}/><p className="small-note">{t("위아래로 행을 이어 붙입니다. 컬럼 순서는 이름으로 정렬하며 호환되는 자료형은 승격합니다. 중복 행은 유지합니다.")}</p></>}
+      {mode==='join'?<><div className="prepare-fields"><SelectField label={t("Join 방식")} value={selected.join_how} disabled={busy} options={['left','inner','right','full','semi','anti'].map(value=>({value,label:value}))} onChange={join_how=>patchNode({join_how})}/><SelectField label={t("Join 키 관계 검증")} value={selected.join_validation} disabled={busy} options={[{value:'m:1',label:t("여러 행 : 한 행 (오른쪽 키 고유)")},{value:'1:1',label:t("한 행 : 한 행")},{value:'1:m',label:t("한 행 : 여러 행")},{value:'m:m',label:t("여러 행 : 여러 행 (행 수 증가 가능)")}]} onChange={join_validation=>patchNode({join_validation})}/></div><div className="prepare-source"><FeatureSelector label={t("왼쪽 Join 키")} options={columnsAt(selected.parent)} value={selected.left_keys} onChange={left_keys=>patchNode({left_keys})} limit={20} disabled={busy}/><FeatureSelector label={t("오른쪽 Join 키")} options={columnsAt(selected.right_parent)} value={selected.right_keys} onChange={right_keys=>patchNode({right_keys})} limit={20} disabled={busy}/></div><ol className="prepare-key-pairs" aria-label={t('Join key pairs')}>{Array.from({length:Math.max(selected.left_keys.length,selected.right_keys.length)},(_,i)=><li key={i}><span>{i+1}</span><code>{selected.left_keys[i]||'—'}</code><span aria-hidden="true">↔</span><code>{selected.right_keys[i]||'—'}</code></li>)}</ol><p className="small-note">{t("선택한 키의 순서대로 짝을 맞춥니다. 오른쪽 중복 컬럼명에는 _right를 붙이며 결측 키는 서로 연결하지 않습니다. 다대다 Join은 결과 행이 크게 늘어날 수 있습니다.")}</p></>:<><SelectField label={t("Concat 컬럼 방식")} value={selected.concat_how} disabled={busy} options={[{value:'matching',label:t("동일 컬럼 이름으로 행 이어 붙이기")},{value:'union',label:t("모든 컬럼 합집합 · 없는 값은 null")}]} onChange={concat_how=>patchNode({concat_how})}/><p className="small-note">{t("위아래로 행을 이어 붙입니다. 컬럼 순서는 이름으로 정렬하며 호환되는 자료형은 승격합니다. 중복 행은 유지합니다.")}</p></>}
     </div>:
     mode==='gui'? <><ol className="prepare-steps">{steps.map((step,index)=><li key={step.id}>
       <div className="prepare-step-heading"><strong>{tx("{0}단계",[index+1])}</strong><button className="icon-button" title={tr`${index+1}단계 위로`} aria-label={tr`${index+1}단계 위로`} disabled={busy||index===0} onClick={()=>{const next=[...steps];[next[index-1],next[index]]=[next[index],next[index-1]];changeSteps(next);}}><ArrowUp size={15}/></button><button className="icon-button" title={tr`${index+1}단계 아래로`} aria-label={tr`${index+1}단계 아래로`} disabled={busy||index===steps.length-1} onClick={()=>{const next=[...steps];[next[index+1],next[index]]=[next[index],next[index+1]];changeSteps(next);}}><ArrowDown size={15}/></button><IconAction label={t("Duplicate step")} icon="copy" disabled={busy||steps.length>=50} onClick={()=>changeSteps([...steps.slice(0,index+1),{...step,id:uuid()},...steps.slice(index+1)])}/><button className="icon-button danger" title={tr`${index+1}단계 삭제`} aria-label={tr`${index+1}단계 삭제`} disabled={busy} onClick={()=>changeSteps(steps.filter(s=>s.id!==step.id))}><Trash2 size={15}/></button></div>
       <details className="prepare-step-details" open><summary>{kinds.find(k=>k[0]===step.kind)?.[1]}{step.column?` · ${step.column}`:""}{stepIssue(step,index)&&<small className="prepare-incomplete"> · {t("Needs setup")}</small>}</summary><div className="prepare-fields"><SelectField searchable label={tr`${index+1}단계 작업`} value={step.kind} options={kinds.map(([value,label])=>({value,label}))} onChange={kind=>changeStep(index,{kind})} disabled={busy}/>
       {!['calculate','filter','infer_all'].includes(step.kind)&&<SelectField searchable label={tr`${index+1}단계 대상 컬럼`} value={step.column} options={columnsBefore(index)} onChange={column=>changeStep(index,{column})} disabled={busy}/>}
-      {!['drop','filter','unique','infer','infer_all'].includes(step.kind)&&<label className="field"><span>{tx("결과 컬럼 이름 {0}",[['calculate','rename'].includes(step.kind)?'':t("(비우면 기존 컬럼 변환)")])}</span><input value={step.output} onChange={e=>changeStep(index,{output:e.target.value})} disabled={busy}/></label>}
-      {step.kind==='replace'&&<><label className="field"><span>{t("찾을 문자열 (정규식 아님)")}</span><input value={step.find} onChange={e=>changeStep(index,{find:e.target.value})} disabled={busy}/></label><label className="field"><span>{t("바꿀 문자열")}</span><input value={step.replacement} onChange={e=>changeStep(index,{replacement:e.target.value})} disabled={busy}/></label></>}
+      {!['drop','filter','unique','infer','infer_all'].includes(step.kind)&&<label className="field"><span>{tx("결과 컬럼 이름 {0}",[['calculate','rename'].includes(step.kind)?'':t("(비우면 기존 컬럼 변환)")])}</span><input value={step.output} maxLength={512} onChange={e=>changeStep(index,{output:e.target.value})} disabled={busy}/></label>}
+      {step.kind==='replace'&&<><label className="field"><span>{t("찾을 문자열 (정규식 아님)")}</span><input value={step.find} maxLength={1000} onChange={e=>changeStep(index,{find:e.target.value})} disabled={busy}/></label><label className="field"><span>{t("바꿀 문자열")}</span><input value={step.replacement} maxLength={1000} onChange={e=>changeStep(index,{replacement:e.target.value})} disabled={busy}/></label></>}
       {step.kind==='cast'&&<SelectField label={t("변환 자료형")} value={step.dtype} onChange={dtype=>changeStep(index,{dtype})} options={['string','integer','float','boolean','date','datetime'].map(value=>({value,label:value}))} disabled={busy}/>}
-      {step.kind==='cast'&&['date','datetime'].includes(step.dtype)&&<label className="field prepare-date-format"><span>{t("Input date format (optional)")}</span><input aria-label={t("Input date format (optional)")} value={step.date_format||''} onChange={e=>changeStep(index,{date_format:e.target.value})} placeholder="%Y%m%d%H%M%S" disabled={busy}/><small>{t("Leave blank for automatic detection (including YYYYMMDD and YYYYMMDDhhmmss). Use %Y%m%d%H%M%S for 20261015135204 or %d/%m/%Y for 31/01/2026. Choose datetime to keep the time. Invalid values stop conversion; original data is preserved.")}</small></label>}
+      {step.kind==='cast'&&['date','datetime'].includes(step.dtype)&&<label className="field prepare-date-format"><span>{t("Input date format (optional)")}</span><input aria-label={t("Input date format (optional)")} value={step.date_format||''} maxLength={120} onChange={e=>changeStep(index,{date_format:e.target.value})} placeholder="%Y%m%d%H%M%S" disabled={busy}/><small>{t("Leave blank for automatic detection (including YYYYMMDD and YYYYMMDDhhmmss). Use %Y%m%d%H%M%S for 20261015135204 or %d/%m/%Y for 31/01/2026. Choose datetime to keep the time. Invalid values stop conversion; original data is preserved.")}</small></label>}
       {step.kind==='fill_null'&&<label className="field"><span>{t("채울 값 (숫자·문자열·true/false)")}</span><input value={step.value} onChange={e=>changeStep(index,{value:e.target.value})} disabled={busy}/></label>}
       </div>
       {['calculate','filter'].includes(step.kind)&&<Formula key={`${step.id}-${step.kind}`} value={step.expression} onChange={expression=>changeStep(index,{expression})} columns={columnsBefore(index)} filter={step.kind==='filter'} disabled={busy}/>}
@@ -224,16 +232,17 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
       {stepIssue(step,index)&&<p className="prepare-step-hint" role="status">{stepIssue(step,index)}</p>}</details>
     </li>)}</ol></>:
     <div className="prepare-python"><div className="button-row"><Code2 size={18}/><strong>Python · pandas / Polars</strong><button className="text-button" disabled={busy} onClick={()=>example()}>{t("Polars 예제")}</button><button className="text-button" disabled={busy} onClick={()=>example(true)}>{t("pandas 예제")}</button></div><p className="small-note">{t("df는 앞 노드의 결과를 읽는 Polars LazyFrame입니다. 최종 표를 result에 지정하세요. 파일 경로는 /input/source.parquet이며 읽기 전용입니다. 네트워크·추가 패키지 설치는 지원하지 않습니다. 대용량에는 Polars lazy 연산을 권장합니다.")}</p><label className="field"><span>{t("전처리 Python 코드")}</span><textarea aria-label={t("전처리 Python 코드")} className="prepare-code" spellCheck={false} value={code} maxLength={32000} onChange={e=>{setCode(e.target.value);setPreview(null);setResult(null);}} disabled={busy} placeholder={'result = df.with_columns(\n    (pl.col("매출") - pl.col("비용")).alias("이익")\n)'}/></label><label className="field"><span>{t("Python 실행 제한 시간 (초)")}</span><input type="number" min={1} max={3600} value={timeout} onChange={e=>setTimeoutValue(Number(e.target.value))} disabled={busy}/></label>{!python&&<p className="prepare-warning" role="status">{t("Python은 관리자가 격리 실행 환경을 활성화한 뒤 사용할 수 있습니다. GUI 전처리는 바로 사용할 수 있습니다.")}</p>}</div>}
-    {error&&<p className="error-banner" role="alert">{error}</p>}</section></PreparationNodeDialog>}
+    {(mode!=='gui'||!steps.length||!selected.name.trim())&&!!nodeIssue(selected,columnsAt)&&<p className="prepare-step-hint" role="status">{t(nodeIssue(selected,columnsAt))}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}</section></PreparationNodeDialog>}
     <details className="prepare-preview-columns"><summary>{t("미리보기 컬럼 선택 · 비우면 새 컬럼 우선 자동 선택")}</summary><FeatureSelector label={t("미리보기 컬럼")} options={selected?columnsAt(active):previewSchema} value={previewColumns} onChange={value=>{setPreviewColumns(value);setPreview(null);}} limit={50} disabled={busy}/></details>
-    <div className="prepare-actions"><button className="button" disabled={busy||!source||!selected||(mode==='gui'&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i))))} onClick={()=>void run(true)}><Eye size={16} aria-hidden="true"/>{t("선택 노드까지 미리보기")}</button><button className="button" disabled={busy||!source||!selected?.output_name.trim()||(mode==='gui'&&steps.some((step,i)=>!!stepIssue(step,i)))} onClick={()=>void run(false)}>{t("선택 출력 생성")}</button><button className="button primary" disabled={busy||!source||!compiled.some(n=>n.output_name.trim())||(mode==='gui'&&!!selected&&(!steps.length||steps.some((step,i)=>!!stepIssue(step,i))))} onClick={()=>void run(false,true)}><Play size={16} aria-hidden="true"/>{t("모든 출력 데이터셋 생성")}</button><IconAction label={t("전처리 설정 다운로드")} icon="download" disabled={busy||!source||!compiled.length} onClick={()=>download(JSON.stringify(recipe(),null,2),'preparation-graph.json')}/></div>
-    <p className="small-note">{t("출력별 독립 작업으로 실행하며 성공한 출력은 다른 경로가 실패해도 유지됩니다. 공통 상위 경로는 출력별로 다시 실행됩니다.")}</p>
+    <div className="prepare-actions"><button className="button" disabled={busy||!source||!selected||!!selectedIssue} onClick={()=>void run(true)}><Eye size={16} aria-hidden="true"/>{t("선택 노드까지 미리보기")}</button><button className="button" disabled={busy||!source||!selected?.output_name.trim()||!!selectedIssue} onClick={()=>void run(false)}>{t("선택 출력 생성")}</button><button className="button primary" disabled={busy||!source||!outputTargets.length||allInvalid} onClick={()=>void run(false,true)}><Play size={16} aria-hidden="true"/>{t("모든 출력 데이터셋 생성")}</button><IconAction label={t("전처리 설정 다운로드")} icon="download" disabled={busy||!source||!compiled.length} onClick={()=>download(JSON.stringify(recipe(),null,2),'preparation-graph.json')}/></div>
+    {selectedIssue&&<p className="prepare-step-hint" role="status">{selectedIssue}</p>}
+    <div className="prepare-execution-help"><span className="small-note">{t('Preview: first 1,000 input rows; at most 100 result rows and 50 columns.')}</span><HelpTip label={t('Workflow execution')}>{t("출력별 독립 작업으로 실행하며 성공한 출력은 다른 경로가 실패해도 유지됩니다. 공통 상위 경로는 출력별로 다시 실행됩니다.")} {t("미리보기: 원본 앞 1,000행에서 실행 → 결과 최대 100행·50개 컬럼. 전체 데이터의 결과·오류 여부를 보장하지 않습니다. 전체 생성은 서버 작업으로 실행됩니다.")}</HelpTip></div>
     {Object.keys(outputStates).length>0&&<section className="dag-results"><h3>{t("경로별 실행 결과")}</h3>{Object.entries(outputStates).map(([id,state])=><div key={id} className={`dag-run ${state.status}`}><strong>{compiled.find(n=>n.id===id)?.output_name||compiled.find(n=>n.id===id)?.name}</strong><span>{({queued:t("대기"),running:t("실행 중"),succeeded:t("완료"),failed:t("실패")} as Record<string,string>)[state.status]||state.status}</span>{state.jobId&&<small>{tx("작업 {0}",[state.jobId.slice(0,8)])}</small>}{state.error&&<p role="alert">{state.error}</p>}</div>)}{Object.values(outputStates).some(s=>s.status==='failed')&&<button className="button" disabled={busy} onClick={()=>void run(false,true,true)}>{t("실패한 출력만 재시도")}</button>}</section>}
     {outputs.map(d=><div className="dag-created" key={d.id}><div><strong>{d.name}</strong><span>{tx("{0}행 · {1}개 컬럼",[number(d.rows),d.columns.length])}</span></div><button className="button" onClick={()=>setResult(d)}>{t("데이터 확인")}</button><button className="button" onClick={()=>void onCreated(d)}>{t("차트 만들기")}</button></div>)}
-    <p className="small-note">{t("미리보기: 원본 앞 1,000행에서 실행 → 결과 최대 100행·50개 컬럼. 전체 데이터의 결과·오류 여부를 보장하지 않습니다. 전체 생성은 서버 작업으로 실행됩니다.")}</p>
+
     {sqlAdvice&&<section className="prepare-python"><h3>{sqlAdvice.title}</h3><p>{sqlAdvice.reason}</p><p className="small-note">{tx("{0} 원본 SQL 및 새로고침 설정은 변경하지 않습니다.",[sqlAdvice.validation])}</p><label className="field"><span>{t("SQL 튜닝 초안")}</span><textarea aria-label={t("SQL 튜닝 초안")} className="prepare-code" readOnly value={sqlAdvice.sql}/></label><button className="button" onClick={()=>download(sqlAdvice.sql||'','preparation-tuning.sql')}>{t("SQL 초안 다운로드")}</button></section>}
     {agentOpen&&<PreparationAgent turns={agentTurns} setTurns={setAgentTurns} context={agentContext} close={()=>setAgentOpen(false)} apply={applyAgent} busy={busy}/>}
-    {status&&<p role="status">{status}</p>}{error&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>setMetadataRetry(v=>v+1)}>{t("원본 정보 다시 읽기")}</button></div>}
+    {status&&<p role="status">{status}</p>}{error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>setMetadataRetry(v=>v+1)}>{t("원본 정보 다시 읽기")}</button></div>}
     {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><Table columns={preview.columns} rows={preview.rows} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
     {result&&<section className="prepare-preview"><h3>{tx("{0} · {1}행",[result.name,number(result.rows)])}</h3><DatasetTable dataset={result}/><button className="button primary" onClick={()=>onCreated(result)}>{t("생성한 데이터로 차트 만들기")}</button></section>}
   </div>;
@@ -242,5 +251,5 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets}:
 function Formula({value,onChange,columns,filter,disabled}:{value:string;onChange:(v:string)=>void;columns:{value:string;label:string}[];filter:boolean;disabled:boolean}){
   const [left,setLeft]=useState(''),[right,setRight]=useState(''),[operator,setOperator]=useState(filter?'==':'+'),[constant,setConstant]=useState(''),[operand,setOperand]=useState('column');
   return <div className="prepare-formula"><div className="prepare-fields"><SelectField searchable label={t("왼쪽 컬럼")} value={left} onChange={setLeft} options={columns} disabled={disabled}/><SelectField label={t("연산")} value={operator} onChange={setOperator} options={(filter?['==','!=','>','>=','<','<=']:['+','-','*','/','%']).map(v=>({value:v,label:v}))} disabled={disabled}/>{!filter&&<SelectField label={t('Right operand')} value={operand} onChange={setOperand} options={[{value:'column',label:t('Column')},{value:'constant',label:t('Constant value')}]} disabled={disabled}/>}
-    {filter||operand==='constant'?<label className="field"><span>{filter?t("비교 값"):t("Constant value")}</span><input value={constant} onChange={e=>setConstant(e.target.value)} disabled={disabled}/></label>:<SelectField searchable label={t("오른쪽 컬럼")} value={right} onChange={setRight} options={columns} disabled={disabled}/>}<button className="button" disabled={disabled||!left||(!filter&&operand==='column'&&!right)||((filter||operand==='constant')&&!constant.trim())} onClick={()=>onChange(`col(${JSON.stringify(left)}) ${operator} ${filter||operand==='constant'?pythonLiteral(constant):`col(${JSON.stringify(right)})`}`)}>{t("수식 적용")}</button></div><label className="field"><span>{tx("{0} · 직접 편집 가능",[filter?t("필터 조건"):t("계산 수식")])}</span><input value={value} onChange={e=>onChange(e.target.value)} disabled={disabled} placeholder={t("col(\"매출\") - col(\"비용\")")}/></label><p className="small-note">{t("컬럼은 col(\"이름\")으로 참조합니다. 사칙연산·비교·괄호·&amp;·| 지원, 0으로 나누면 결측값으로 처리합니다.").replace('&amp;','&')}</p></div>;
+    {filter||operand==='constant'?<label className="field"><span>{filter?t("비교 값"):t("Constant value")}</span><input value={constant} onChange={e=>setConstant(e.target.value)} disabled={disabled}/></label>:<SelectField searchable label={t("오른쪽 컬럼")} value={right} onChange={setRight} options={columns} disabled={disabled}/>}<button className="button" disabled={disabled||!left||(!filter&&operand==='column'&&!right)||((filter||operand==='constant')&&!constant.trim())} onClick={()=>onChange(`col(${JSON.stringify(left)}) ${operator} ${filter||operand==='constant'?pythonLiteral(constant):`col(${JSON.stringify(right)})`}`)}>{t("수식 적용")}</button></div><label className="field"><span>{tx("{0} · 직접 편집 가능",[filter?t("필터 조건"):t("계산 수식")])}</span><input value={value} maxLength={4000} onChange={e=>onChange(e.target.value)} disabled={disabled} placeholder={t("col(\"매출\") - col(\"비용\")")}/></label><p className="small-note">{t("컬럼은 col(\"이름\")으로 참조합니다. 사칙연산·비교·괄호·&amp;·| 지원, 0으로 나누면 결측값으로 처리합니다.").replace('&amp;','&')}</p></div>;
 }

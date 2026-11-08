@@ -14,7 +14,7 @@ function CardNode({id,data,selected}:NodeProps<Card>){
   const connections=useNodeConnections();
   const connected=(type:'source'|'target',handle?:string)=>connections.some(connection=>type==='source'?connection.source===id&&connection.sourceHandle===handle:connection.target===id&&connection.targetHandle===handle);
 
-  return <div className={`dag-card ${selected?'selected':''} ${data.kind} tone-${nodeAppearance(data.operation||data.kind).group}`}>
+  return <div className={`dag-card ${selected?'selected':''} ${data.kind} tone-${nodeAppearance(data.operation||data.kind).group}`} onClick={event=>{if((event.target as Element).closest('.react-flow__handle'))event.stopPropagation();}}>
     {data.kind!=='source'&&<Handle className={connected('target','left')?'is-connected':''} id="left" type="target" position={Position.Left} style={{top:data.kind==='join'||data.kind==='concat'?'30%':'50%'}} isConnectable={data.kind!=='output'}/>}
     {(data.kind==='join'||data.kind==='concat')&&<Handle className={connected('target','right')?'is-connected':''} id="right" type="target" position={Position.Left} style={{top:'75%'}}/>}
     <div className="dag-card-heading"><NodeIcon kind={data.operation||data.kind}/><strong>{data.title}</strong></div>

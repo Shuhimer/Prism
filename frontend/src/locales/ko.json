@@ -3507,5 +3507,22 @@
   "Maximum": "최댓값",
   "Approximate median": "근사 중앙값",
   "Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.": "저장된 통계는 유효한 유한 수치를 사용합니다. 표준편차는 표본 기준(ddof=1)이며 근사 중앙값은 별도로 표시합니다.",
-  "Column kind": "컬럼 유형"
+  "Column kind": "컬럼 유형",
+  "Choose the same number of left and right Join keys.": "왼쪽과 오른쪽 Join 키를 같은 개수로 선택하세요.",
+  "Keep at least one input column.": "입력 컬럼은 하나 이상 남겨야 합니다.",
+  "Add at least one preparation step.": "전처리 단계를 하나 이상 추가하세요.",
+  "The result column already exists. Choose another name.": "결과 컬럼이 이미 있습니다. 다른 이름을 입력하세요.",
+  "Preview: first 1,000 input rows; at most 100 result rows and 50 columns.": "미리보기: 입력 앞 1,000행 · 결과 최대 100행·50개 컬럼",
+  "The result column already exists. Enable overwrite or choose another name.": "결과 컬럼이 이미 있습니다. 덮어쓰기를 선택하거나 다른 이름을 입력하세요.",
+  "Enter Python code and assign the result to result.": "Python 코드를 입력하고 최종 표를 result에 지정하세요.",
+  "A Join key is missing from its input. Review the selected keys.": "입력에 없는 Join 키가 있습니다. 선택한 키를 확인하세요.",
+  "Python isolation is unavailable. Ask an administrator to enable it.": "관리자가 격리 Python 실행 환경을 활성화해야 실행할 수 있습니다.",
+  "Join key pairs": "Join 키 연결 순서",
+  "Workflow execution": "워크플로우 실행",
+  "Join keys must not be repeated.": "Join 키는 중복 선택할 수 없습니다.",
+  "Enter a node name.": "노드 이름을 입력하세요.",
+  "Use a whole-number Python timeout from 1 to 3,600 seconds.": "Python 제한 시간은 1~3,600초의 정수로 입력하세요.",
+  "Concat inputs have different columns. Choose the union mode or prepare matching columns.": "Concat 입력의 컬럼이 다릅니다. 합집합 모드나 컬럼 정리를 사용하세요.",
+  "Select a source dataset.": "소스 데이터셋을 선택하세요.",
+  "Join key cardinality validation failed. Check duplicate keys or choose m:m.": "Join 키 관계 검증에 실패했습니다. 중복 키를 확인하거나 m:m 관계를 선택하세요."
 }

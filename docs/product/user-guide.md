@@ -165,6 +165,8 @@ Join·Concat·Pivot은 결과 데이터셋을 만드는 전처리 작업입니�
 
 ### 전처리 워크플로우
 
+[최신 전처리 화면과 설정·취소·분기 실행 안내](data-preparation.md)를 참고하세요. [기능 점검과 실제 Python/클러스터 검증](../validation/preparation-fifty-round-review-20261108.md)도 확인할 수 있습니다.
+
 [![계산 컬럼과 행 필터를 연결한 기능별 노드 그래프](../images/guide/59-preparation-function-nodes.png)](../images/guide/59-preparation-function-nodes.png)
 
 그래프는 **왼쪽 원본 → 중앙 변환 → 오른쪽 출력** 순서로 읽습니다. 원본을 수정하는 대신 결과 데이터셋을 새로 만드는 구조입니다.

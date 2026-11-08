@@ -18,7 +18,7 @@ with sync_playwright() as pw:
  select_value(dialog.get_by_label('컬럼',exact=True),'day');select_value(dialog.get_by_label('변환 자료형',exact=True),'datetime')
  dialog.get_by_label('새 데이터셋 이름',exact=True).fill('Corrected timestamps')
  dialog.get_by_role('button',name='자료형 변경 미리보기',exact=True).click()
- expect(dialog.get_by_role('grid',name='자료형 변경 결과',exact=True)).to_contain_text('Datetime',timeout=30000)
+ expect(dialog.get_by_role('grid',name='자료형 변경 결과',exact=True)).to_contain_text('TIMESTAMP',timeout=30000)
  for width in [1440,390]:
   page.set_viewport_size({'width':width,'height':1000});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   rect=dialog.bounding_box();assert rect['x']>=0 and rect['x']+rect['width']<=width+1

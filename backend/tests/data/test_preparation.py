@@ -458,3 +458,27 @@ def test_preview_schema_uses_same_type_names_as_registered_dataset(source):
     after={column['name']:column['dtype'] for column in preview['schema']}
     assert after['매출']=='BIGINT'
     assert {key:value for key,value in after.items() if key!='매출'}=={key:value for key,value in before.items() if key!='매출'}
+
+
+@pytest.mark.parametrize('how,expected',[('left',4),('inner',2),('right',4),('full',6),('semi',2),('anti',2)])
+def test_all_dag_join_modes_keep_null_keys_unmatched(source,how,expected):
+    left=storage.save('left join modes',pd.DataFrame({'key':[1.,1.,2.,None],'value':[10,11,20,30]}))
+    right=storage.save('right join modes',pd.DataFrame({'key':[1.,3.,None],'value':[100,300,400]}))
+    graph=[{'id':'right','mode':'source','dataset_id':right['id'],'source_version':right['id']},
+           {'id':'merge','mode':'join','right_parent':'right','left_keys':['key'],'right_keys':['key'],'join_how':how,'join_validation':'m:1'}]
+    result=prep.run(left['id'],dag(left,graph,'merge').model_dump())
+    assert result['rows']==expected
+    if how not in {'semi','anti'}:assert 'value_right' in [column['name'] for column in result['columns']]
+    assert storage.get(left['id'])['rows']==4 and storage.get(right['id'])['rows']==3
+
+
+@pytest.mark.parametrize('how,expected',[('right',3),('semi',1),('anti',1)])
+def test_non_native_join_modes_still_reject_duplicate_keys(source,how,expected):
+    left=storage.save('left',pd.DataFrame({'key':[1,4],'value':[10,40]}))
+    right=storage.save('duplicate right',pd.DataFrame({'key':[1,1,2],'value':[100,101,200]}))
+    graph=[{'id':'right','mode':'source','dataset_id':right['id'],'source_version':right['id']},
+           {'id':'merge','mode':'join','right_parent':'right','left_keys':['key'],'right_keys':['key'],'join_how':how,'join_validation':'m:1'}]
+    with pytest.raises(HTTPException) as error:prep.run(left['id'],dag(left,graph,'merge').model_dump())
+    assert error.value.status_code==422 and 'cardinality' in error.value.detail
+    graph[1]['join_validation']='m:m'
+    assert prep.run(left['id'],dag(left,graph,'merge').model_dump())['rows']==expected
