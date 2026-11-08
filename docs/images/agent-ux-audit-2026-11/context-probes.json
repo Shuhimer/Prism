@@ -1,0 +1,15 @@
+{
+  "chart_scope": {
+    "dataset_id": "costs",
+    "text_dataset": "sales",
+    "consistent": false
+  },
+  "wide_context": {
+    "text_length": 16000,
+    "valid_json": false,
+    "total_columns": 300
+  },
+  "analysis_context_guard": {
+    "accepts_changed_analysis": true
+  }
+}
