@@ -113,3 +113,10 @@ def test_renewable_preparation_keeps_derived_origin_and_authorized_parents():
     # Public lineage must never reveal an inaccessible parent or physical pin.
     assert 'physical-' not in json.dumps(result[1]['lineage'])
     assert 'hidden' not in json.dumps(result[1]['lineage'])
+
+
+def test_model_snapshots_and_outputs_are_derived_with_authorized_source_only():
+    definition={'kind':'file','path':'secret','lineage':{'source_dataset_id':'a','source_snapshot_dataset_id':'hidden','model_id':'private'}}
+    assert metadata(definition,VISIBLE)=={'classification':'derived','lineage':{'operation':'model','parents':[{'id':'a','name':'Source A'}],'status':'complete'}}
+    definition['lineage']['source_dataset_id']='hidden'
+    assert metadata(definition,VISIBLE)['lineage']=={'operation':'model','parents':[],'status':'partial'}

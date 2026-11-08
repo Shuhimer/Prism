@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-08",
+  "method": "Playwright Chromium, real disposable API; synthetic sources only",
+  "stages": [
+    "modeling",
+    "management",
+    "home",
+    "library",
+    "settings",
+    "metrics"
+  ],
+  "sizes": [
+    "1600x1100",
+    "1500x1050",
+    "1440x1000",
+    "390x900",
+    "390x844"
+  ],
+  "production_data": false
+}

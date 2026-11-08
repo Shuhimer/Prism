@@ -292,3 +292,10 @@ def test_duckdb_timeout_releases_query_slot_and_temporary_files(catalog,monkeypa
     assert not list((catalog/'query-tmp').iterdir())
     monkeypatch.setenv('DATA_VIZ_QUERY_TIMEOUT','2')
     with engine.session() as connection: assert connection.execute('SELECT 1').fetchone()[0]==1
+
+
+def test_join_rejects_repeated_key_roles_before_execution():
+    from pydantic import ValidationError
+    from app.query_models import JoinSpec
+    with pytest.raises(ValidationError,match='repeat'):
+        JoinSpec(left_id='a',right_id='b',keys=[{'left':'id','right':'key'},{'left':'id','right':'other'}])

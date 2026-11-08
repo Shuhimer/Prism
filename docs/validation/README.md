@@ -4,6 +4,7 @@
 
 | 대상 | 실행·근거 |
 | --- | --- |
+| 남은 10개 기능 순차 점검 | [모델링·데이터 관리·홈·모델·권한·설정·예약·공유·운영·설치](remaining-features-review-20261108.md) |
 | 최대 30라운드 후속 점검 — 5회 종료 | [복수 질문·관찰 실패·중단 제안 실행 차단·조기 종료 근거](agent-thirty-round-followup.md) |
 | 에이전트 20라운드 후속 개선 | [실행·복원·취소·원천 버전·SQL 재사용·최종 검증](agent-twenty-round-improvements.md) |
 | 에이전트 10라운드 개선 | [맥락·응답 적용·완료 안내·모바일·영수증 복구·최신 캡처](agent-ten-round-improvements.md) |

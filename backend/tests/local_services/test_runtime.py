@@ -3,14 +3,23 @@
 This is not a fresh image-build or Kubernetes deployment acceptance.
 """
 import os,shutil
+import pytest
 from pathlib import Path
 import httpx
-from ..support.local_services import container,eventually
+from ..support.local_services import container,eventually,docker
 
 ROOT=Path(__file__).resolve().parents[3]
 
 def test_readonly_nonroot_runtime(tmp_path):
     image=os.environ.get('PRISM_QA_RUNTIME_IMAGE','prism:local')
+    # vfs copies whole runtime layers for each container. Check before Docker can
+    # exhaust storage needed by the source checkout and the other test services.
+    if not docker('image','inspect','--format','{{.Id}}',image,check=False).startswith('sha256:'):
+        pytest.skip('Build prism:local or set PRISM_QA_RUNTIME_IMAGE to a cached app image')
+    driver=docker('info','--format','{{.Driver}}')
+    minimum=(8 if driver=='vfs' else 2)*1024**3
+    if shutil.disk_usage(ROOT).free<minimum:
+        pytest.skip(f'Runtime acceptance requires {minimum//1024**3} GiB free for Docker {driver}')
     bundle=tmp_path/'bundle';bundle.mkdir()
     shutil.copytree(ROOT/'backend/app',bundle/'app',ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(ROOT/'frontend/dist',bundle/'web')

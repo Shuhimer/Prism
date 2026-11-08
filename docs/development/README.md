@@ -210,3 +210,11 @@ npm run build --prefix frontend
 Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필요합니다. 도구는 임시 PostgreSQL 17·로컬 API·비공개 임시 인증정보를 준비해 UI 연결 등록, 날짜 파라미터, 전체 추출, 갱신, 허용 테이블/읽기 경계, 실제 statement timeout과 실패 후 복구를 검사하고 정리합니다. [실측·제한](../validation/postgres-connector.md)을 참고하세요.
 
 `tools/ux_release_acceptance.py`는 8개 브라우저 흐름을 실행합니다. 마지막 `designer_layout_acceptance.py`는 반응형 AI 도킹, 노드 편집 크기/닫기/초기 포커스, 긴 관계명, 로컬 실행 용량 표시를 확인합니다. `ui_detail_audit.py --sections analysis --methods normality,regression,ruptures`는 지정 분석만 실제 실행하고 촬영합니다. 모두 폐기 가능한 로컬 API를 사용합니다. [전체 디자이너 검토](../validation/designer-review-f09f6f3.md)도 참고하세요.
+
+## 남은 기능의 독립적인 브라우저 검증
+
+[남은 10개 영역 점검](../validation/remaining-features-review-20261108.md)은 모델링·관리·홈·저장 모델·지표·설정별 `tools/remaining_features_review.py --stage ...` 명령과 실제 클러스터 검사의 근거를 제공합니다. 각 실행은 임시 API·카탈로그를 만들고 종료하므로 운영 서버 주소를 넣지 않습니다. 출력 경로를 재사용해도 SQLite 연결용 fixture는 메모리에서 새로 만들어 등록합니다. 관리/홈의 과거 UI 선택자도 현재 상단 메뉴·우클릭·표 선택 흐름으로 갱신했습니다.
+
+설정 공용 변경 잠금은 `features/settings/useExclusiveAction.ts`에 있습니다. 폴링/목록의 `loading`과 변경 작업의 `pending`을 분리하고, 서버 변경에는 기존 revision과 권한 검사를 유지하세요. Join/Pivot의 실행 전 검사는 `features/modeling/validation.ts`, 서버의 중복 키 거절은 `JoinSpec`이 소유합니다.
+
+Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.

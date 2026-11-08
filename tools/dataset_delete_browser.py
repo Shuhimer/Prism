@@ -17,8 +17,10 @@ with sync_playwright() as pw:
     expect(menu).to_be_visible()
     menu.get_by_role('menuitem',name='데이터셋 삭제',exact=True).click()
     page.get_by_role('dialog',name='데이터셋 삭제',exact=True).get_by_role('button',name='취소',exact=True).click()
-    delete=page.locator('.sidebar-library').get_by_role('button',name='데이터셋 삭제',exact=True)
-    expect(delete).to_be_enabled();delete.click()
+    def delete():
+        page.locator('.dataset-list button').filter(has_text='Delete QA dataset').click(button='right')
+        page.get_by_role('menuitem',name='데이터셋 삭제',exact=True).click()
+    delete()
     dialog=page.get_by_role('dialog',name='데이터셋 삭제',exact=True)
     expect(dialog).to_contain_text('Delete QA dataset')
     # No dependency checkbox is needed, but a blocking job must have a visible reason.
@@ -27,7 +29,7 @@ with sync_playwright() as pw:
         response=route.fetch();value=response.json();value.update(blocked=True,blocking_reasons=['active_job'])
         route.fulfill(response=response,json=value)
     page.route('**/deletion-preview?cascade=true',no_dependencies_blocked)
-    delete.click()
+    delete()
     expect(dialog.get_by_role('checkbox')).to_have_count(0)
     expect(dialog.get_by_role('alert')).to_contain_text('삭제 대상 데이터셋을 사용하는 작업이 실행 중입니다.')
     expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_disabled()
@@ -36,7 +38,7 @@ with sync_playwright() as pw:
     expect(dialog.get_by_role('button',name='휴지통으로 이동',exact=True)).to_be_enabled()
     dialog.get_by_role('button',name='취소',exact=True).click();expect(dialog).not_to_be_visible()
     assert any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
-    delete.click();dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
+    delete();dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
     expect(dialog).not_to_be_visible();expect(page.locator('.dataset-list button')).to_have_count(0)
     assert not any(d['id']==identifier for d in page.request.get(args.url+'/api/datasets').json())
     assert any(d['asset_id']==identifier for d in page.request.get(args.url+'/api/assets/trash').json())
@@ -49,7 +51,7 @@ with sync_playwright() as pw:
         response=route.fetch();value=response.json();value['blocked']=True
         route.fulfill(response=response,json=value)
     page.route('**/deletion-preview?cascade=true',blocked_preview)
-    delete.click()
+    delete()
     consent=dialog.get_by_role('checkbox',name='하위 데이터셋과 학습 모델 삭제 및 연결된 대시보드 객체 제거에 동의합니다.',exact=True)
     expect(consent).to_be_enabled()
     dialog.locator('.dataset-detach-option').click();expect(consent).to_be_checked()
@@ -72,7 +74,7 @@ with sync_playwright() as pw:
     child=page.request.post(args.url+'/api/datasets/join',data={'name':'Delete impact child','left_id':identifier,'right_id':identifier,'keys':[{'left':'x','right':'x'}]})
     assert child.ok,child.text()
     child_id=child.json()['id']
-    delete.click()
+    delete()
     expect(dialog).to_contain_text('Delete protection QA')
     expect(dialog).to_contain_text('Delete impact child')
     dialog.get_by_role('checkbox',name='하위 데이터셋과 학습 모델 삭제 및 연결된 대시보드 객체 제거에 동의합니다.',exact=True).check()

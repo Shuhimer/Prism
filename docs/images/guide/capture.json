@@ -267,5 +267,40 @@
         "sha256": "7eb0c456ab9eaac0cc5f7fd1e2b16280506e26db5454165c7c1a72fe6a60e08e"
       }
     ]
+  },
+  "remaining_review_20261108": {
+    "base_commit": "34707064f0d98262eac7e4fca8dcc0870e2170c0",
+    "source_note": "Working tree; real disposable API, synthetic 80-row sources for management and 2400-row nine-widget workspace reports",
+    "captured_at": "2026-11-08T07:07:10.503588+00:00",
+    "refreshed_images": [
+      {
+        "path": "docs/images/guide/31-home.png",
+        "sha256": "8e2ae377df0f1805b7e8954f5614c156e2be7ffe7ba47a3989ae552cf63d4a56"
+      },
+      {
+        "path": "docs/images/guide/32-home-report-dark.png",
+        "sha256": "ea47a45b8844f7531368e6dba013723a41986fb1abffdc60d34c42e1fc1d8e5d"
+      },
+      {
+        "path": "docs/images/guide/54-management-light.png",
+        "sha256": "ba1baa9d3460daf0a32d300a63258e69887e68109a56e62430e5b10c4f24b6fa"
+      },
+      {
+        "path": "docs/images/guide/55-management-register.png",
+        "sha256": "711d456cfadf5487b9150e24f0a7199c2ec904a2e7895aef8d19e984a8e1be90"
+      },
+      {
+        "path": "docs/images/guide/56-management-mobile-list.png",
+        "sha256": "3258459564008207ab915c54876bca15770cf90f23c33dec8776fa191d2f510c"
+      },
+      {
+        "path": "docs/images/guide/57-management-mobile-detail.png",
+        "sha256": "cef22b0e87feb6643f404744562533aaac183e40415d62a4ec2316a9f03204cd"
+      },
+      {
+        "path": "docs/images/guide/58-management-dark.png",
+        "sha256": "445d155a5031cb725095c3de37c128abed917623bac99a5558b2855920417dc5"
+      }
+    ]
   }
 }

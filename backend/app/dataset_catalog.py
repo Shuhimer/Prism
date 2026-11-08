@@ -15,7 +15,9 @@ def metadata(definition, visible, *, managed=False):
         return unknown
     kind = definition.get('kind')
     preparation = definition.get('preparation')
-    operation = 'preparation' if preparation else kind if kind in {'join', 'pivot'} else None
+    model_lineage=definition.get('lineage')
+    model_lineage=model_lineage if isinstance(model_lineage,dict) else {}
+    operation = 'model' if model_lineage.get('source_dataset_id') else 'preparation' if preparation else kind if kind in {'join', 'pivot'} else None
     if operation is None:
         return {'classification': 'source', 'lineage': {'operation': None, 'parents': [], 'status': 'complete'}} if kind == 'file' else unknown
     pins = definition.get('pinned_dependencies') or []
@@ -23,6 +25,7 @@ def metadata(definition, visible, *, managed=False):
     aliases = {p['version_id']: p['dataset_id'] for p in pins[:MAX_PARENTS]
                if isinstance(p, dict) and isinstance(p.get('version_id'), str) and isinstance(p.get('dataset_id'), str)}
     candidates = []
+    if operation=='model':candidates.append(model_lineage.get('source_dataset_id'))
     if kind == 'join':
         candidates.extend([definition.get('left_id'), definition.get('right_id')])
     elif kind == 'pivot':

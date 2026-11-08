@@ -39,17 +39,18 @@ with sync_playwright() as pw:
  page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=8")
  for theme in ['light','dark']:
   page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme);page.wait_for_timeout(500);page.screenshot(path=f'/tmp/prism-home-report-{theme}.png')
- selector=page.get_by_label('지역별 매출 연동 항목',exact=True)
- selector.select_option('0');expect(page.locator('.dashboard-links')).to_be_visible()
+ table=page.get_by_role('region',name='실적 상세',exact=True)
+ cell=table.locator('td.selectable-cell').filter(has_text='서울').first
+ expect(cell).to_be_visible(timeout=30000);cell.click();expect(page.locator('.dashboard-links')).to_be_visible()
  assert not writes,writes
  page.keyboard.press('Escape');expect(page.get_by_role('heading',name='홈',exact=True)).to_be_visible()
  page.locator('.home-workspace-select').filter(has_text='연구 프로젝트').click();expect(page.locator('.home-board')).to_have_count(0)
  page.locator('.home-workspaces article').filter(has_text='영업 분석').get_by_role('link',name='작업 공간 열기',exact=True).click()
- expect(page.locator('.workspace-switch')).to_contain_text('영업 분석')
+ assert page.request.get(args.url+'/api/me'+suffix).json()['workspace_name']=='영업 분석'
  expect(page.locator('.dataset-list')).to_contain_text('영업 실적.csv',timeout=15000)
  # A second tab has an independent request scope.
  other=context.new_page();other.goto(args.url+'/?view=work&workspace='+second)
- expect(other.locator('.workspace-switch')).to_contain_text('연구 프로젝트')
+ assert other.request.get(args.url+'/api/me?__workspace='+second).json()['workspace_name']=='연구 프로젝트'
  expect(other.locator('.dataset-list')).not_to_contain_text('영업 실적.csv')
  expect(page.locator('.dataset-list')).to_contain_text('영업 실적.csv')
  assert page.request.get(args.url+'/api/datasets/'+dataset+'?__workspace='+second).status==404

@@ -44,6 +44,12 @@ class JoinSpec(BaseModel):
     keys: list[JoinKey] = Field(min_length=1, max_length=8)
     relationship: Literal['many_to_one', 'one_to_one', 'one_to_many', 'many_to_many'] = 'many_to_one'
 
+    @model_validator(mode='after')
+    def distinct_keys(self):
+        if len({key.left for key in self.keys})!=len(self.keys) or len({key.right for key in self.keys})!=len(self.keys):
+            raise ValueError('Join keys must not repeat a column.')
+        return self
+
 
 class PivotSpec(BaseModel):
     name: str = Field(default='Virtual pivot', min_length=1, max_length=120)

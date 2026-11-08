@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, FolderOpen, LayoutDashboard, Plus, Search } from 'lucide-react';
 import { api, post } from '../../api';
 import { t, useLocale } from '../../i18n';
@@ -38,11 +38,14 @@ export function Home() {
     Promise.all([api<Board[]>('/dashboards'+suffix,{signal:controller.signal}),directory.mode==='cluster'?api<Board[]>('/shared-dashboards'+suffix,{signal:controller.signal}):Promise.resolve([] as Board[])]).then(([owned,incoming])=>{if(!controller.signal.aborted){setBoards([...owned,...incoming.map(b=>({...b,shared:true}))]);setLoadedWorkspace(selected);}}).catch(e=>{if(!controller.signal.aborted)setBoardError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[selected,directory,retry]);
+  const createPending=useRef(false);
   async function create(){
+    if(createPending.current||!name.trim())return;
+    createPending.current=true;
     setCreating(true);setError('');
     try{const workspace=await api<Workspace>('/workspaces',post({name:name.trim()}));setSelected(workspace.id);setName('');setShowCreate(false);setRetry(v=>v+1);}
     catch(e){setError(e instanceof Error?e.message:String(e));}
-    finally{setCreating(false);}
+    finally{createPending.current=false;setCreating(false);}
   }
   const active=directory?.workspaces.find(w=>w.id===selected);
   const listed=(loadedWorkspace===selected?boards:[]).filter(b=>b.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
@@ -52,7 +55,7 @@ export function Home() {
     {error&&<div role="alert" className="error-banner">{error}<button className="button" onClick={()=>setRetry(v=>v+1)}>{t('다시 시도')}</button></div>}
     {!directory&&!error&&<p role="status">{t('불러오는 중')}</p>}
     {directory&&<>
-      <section aria-labelledby="home-workspaces"><div className="home-section-heading"><h2 id="home-workspaces">{t('Workspaces')}</h2>{directory.can_create&&<button className="button" aria-expanded={showCreate} onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/>{t('New workspace')}</button>}</div>
+      <section aria-labelledby="home-workspaces"><div className="home-section-heading"><h2 id="home-workspaces">{t('Workspaces')}</h2>{directory.can_create&&<button className="button" aria-expanded={showCreate} disabled={creating} onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/>{t('New workspace')}</button>}</div>
         {showCreate&&<form className="home-create" onSubmit={e=>{e.preventDefault();void create();}}><label className="field"><span>{t('Workspace name')}</span><input autoFocus value={name} onChange={e=>setName(e.target.value)} maxLength={80} required disabled={creating}/></label><button type="submit" className="button primary" disabled={creating||!name.trim()}>{t('Create workspace')}</button><button type="button" className="button" disabled={creating} onClick={()=>setShowCreate(false)}>{t('취소')}</button></form>}
         <div className="home-workspaces">{directory.workspaces.map(workspace=><article key={workspace.id} className={selected===workspace.id?'selected':''}><button className="home-workspace-select" aria-pressed={selected===workspace.id} disabled={!workspace.available} onClick={()=>setSelected(workspace.id)}><FolderOpen size={22}/><span><strong>{workspace.name}</strong><small>{workspace.available?t('Select to browse dashboards'):t('Access suspended')}</small></span></button>{workspace.available&&<a className="button" href={workspaceHref(workspace.id)}>{t('Open workspace')}<ArrowRight size={15}/></a>}</article>)}</div>
       </section>
