@@ -3528,5 +3528,17 @@
   "Available analysis methods": "분석 방법 목록",
   "Group column": "집단 구분 열",
   "Enter a valid number.": "유효한 숫자를 입력하세요.",
-  "Numeric codes and text values can be group labels. The group column must differ from measured features. Each feature is tested separately; Welch t and Mann–Whitney require two groups.": "숫자 코드와 문자를 집단명으로 사용할 수 있습니다. 측정 변수와 다른 컬럼을 선택하세요. 각 변수는 개별 검정하며 Welch t·Mann–Whitney는 두 집단이 필요합니다."
+  "Numeric codes and text values can be group labels. The group column must differ from measured features. Each feature is tested separately; Welch t and Mann–Whitney require two groups.": "숫자 코드와 문자를 집단명으로 사용할 수 있습니다. 측정 변수와 다른 컬럼을 선택하세요. 각 변수는 개별 검정하며 Welch t·Mann–Whitney는 두 집단이 필요합니다.",
+  "Loading columns…": "컬럼을 불러오는 중…",
+  "Unable to load dataset columns.": "컬럼을 불러오지 못했습니다.",
+  "Search recommendations": "추천 관계 검색",
+  "No matching recommendations.": "일치하는 추천이 없습니다.",
+  "Discard unsaved relationship changes and reload?": "저장하지 않은 관계 변경을 버리고 다시 불러올까요?",
+  "Discard current mapping changes?": "현재 매핑 변경을 버릴까요?",
+  "Apply or cancel the mapping before saving the model.": "매핑을 적용하거나 취소한 뒤 모델을 저장하세요.",
+  "Relationship keys must not repeat a column.": "같은 컬럼을 복합 키에 중복 지정할 수 없습니다.",
+  "A relationship column is unavailable. Check the dataset schema.": "컬럼을 찾을 수 없습니다. 데이터셋 구조를 확인하세요.",
+  "Use scalar relationship keys.": "숫자·문자·날짜·참/거짓 컬럼을 키로 사용하세요.",
+  "Choose between 1 and 8 key pairs.": "키는 1~8쌍으로 지정하세요.",
+  "Relationship paths support at most 12 links.": "관계 경로는 최대 12개 연결까지 지원합니다."
 }

@@ -19,3 +19,29 @@ test('reverse relationships and defensive cycle traversal terminate',()=>{
  assert.ok(routes.some(r=>r.source==='b'&&r.target==='a'));
  assert.deepEqual(relationshipRoutes({relationships:[]}),[]);
 });
+const {relationshipProblem,relationshipPosition,scalarKeyType}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const profile={columns:[{name:'id',dtype:'BIGINT'},{name:'second',dtype:'VARCHAR'},{name:'nested',dtype:'BIGINT[]'}]};
+const relation=(source,target,id=source+target)=>({id,source,target,keys:[{source:'id',target:'id'}],direction:'forward',cardinality:'one_to_many'});
+const graph=relationships=>({revision:1,positions:{},relationships});
+test('mapping validates duplicates, stale columns and scalar types before applying',()=>{
+ const profiles={a:profile,b:profile},draft=relation('a','b');
+ assert.equal(relationshipProblem(graph([]),draft,profiles),'');
+ assert.match(relationshipProblem(graph([]),{...draft,keys:[...draft.keys,...draft.keys]},profiles),/repeat/);
+ assert.match(relationshipProblem(graph([]),{...draft,keys:[{source:'gone',target:'gone'}]},profiles),/unavailable/);
+ assert.match(relationshipProblem(graph([]),{...draft,keys:[{source:'nested',target:'nested'}]},profiles),/scalar/);
+ assert.equal(relationshipProblem(graph([]),draft,{...profiles,b:{columns:[{name:'id',dtype:'bigint'}]}}),'');
+ for(const dtype of ['BIGINT[]','INTEGER[3]','STRUCT(a INTEGER)','MAP(VARCHAR, INTEGER)'])assert.equal(scalarKeyType(dtype),false);
+ for(const dtype of ['BIGINT','DATE','TIMESTAMP_NS','VARCHAR','DECIMAL(18,2)'])assert.equal(scalarKeyType(dtype),true);
+});
+test('editing an existing edge is allowed, cycles and paths above twelve links are explained',()=>{
+ const profiles=Object.fromEntries(Array.from({length:14},(_,i)=>[String(i),profile]));
+ const edges=Array.from({length:12},(_,i)=>relation(String(i),String(i+1)));
+ assert.equal(relationshipProblem(graph(edges),{...edges[0],direction:'both'},profiles),'');
+ assert.match(relationshipProblem(graph(edges),relation('0','12'),profiles),/cycle/);
+ assert.match(relationshipProblem(graph(edges),relation('12','13'),profiles),/12 links/);
+ assert.match(relationshipProblem({...graph([]),positions:Object.fromEntries(Array.from({length:101},(_,i)=>[String(i),{x:0,y:0}]))},relation('0','1'),profiles),/100 datasets/);
+});
+test('canvas positions stay within the persisted API bounds',()=>{
+ assert.deepEqual(relationshipPosition({x:100001,y:-100001}),{x:100000,y:-100000});
+ assert.deepEqual(relationshipPosition({x:Infinity,y:NaN}),{x:0,y:0});
+});

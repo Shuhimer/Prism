@@ -15,3 +15,24 @@
 .relationship-row>.text-button{min-width:0;white-space:normal}
 .relationship-row strong{max-width:100%;overflow-wrap:anywhere}
 .relationship-row>.icon-button{flex-shrink:0}
+
+.relationship-inspector-fields{border:0;padding:0;margin:0;min-width:0}
+.relation-columns>.relation-column-spacer{display:block;position:relative;padding:0;box-sizing:border-box}
+.relation-column-window{position:absolute;left:0;right:0}
+.relation-column-row{display:flex;justify-content:space-between;align-items:center;gap:10px;height:28px;padding:0 12px;box-sizing:border-box;font-size:12px}
+.relation-column-row small{flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.relation-column-count{display:block;padding:5px 12px;color:var(--text-muted);font-size:11px}
+.relation-node>p,.relation-node-error{padding:0 12px;font-size:12px;overflow-wrap:anywhere}
+.relation-columns:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.relation-confirm{padding:12px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;background:var(--surface)}
+.relation-confirm .button+.button{margin-left:8px}
+
+.relation-suggestion-pages{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px}
+.relation-suggestion-pages>span{margin-right:auto}
+
+.relationship-error{padding:10px 12px;margin:10px 0;border:1px solid var(--danger);border-radius:6px;color:var(--danger);font-size:13px;overflow-wrap:anywhere}
+.relationship-inspector{scroll-padding-bottom:100px}
+.relation-mapping-actions{position:sticky;bottom:-16px;z-index:2;padding:10px 0 16px;background:var(--surface);border-top:1px solid var(--border)}
+.relation-mapping-actions>.small-note{margin:0 0 8px;color:var(--danger)}
+
+.relation-suggestion-pages{position:sticky;bottom:-16px;z-index:1;background:var(--surface);padding:8px 0 16px}

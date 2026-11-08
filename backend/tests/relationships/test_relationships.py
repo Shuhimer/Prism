@@ -156,3 +156,53 @@ def test_conditions_meeting_on_intermediate_dataset_match_same_row(data,monkeypa
         {'dataset_id':b,'filters':[{'column':'flag','operator':'in','values':['yes']}]}]})
     assert r.status_code==200,r.text
     assert r.json()['total_rows']==0 # no intermediate row satisfies both conditions
+
+
+def test_recommendation_top_hundred_includes_late_high_score(monkeypatch):
+    from app.features.relationships.schemas import Graph
+    columns=[{'name':f'low_{i}_id','dtype':'BIGINT','unique':2,'missing':0} for i in range(120)]
+    columns.append({'name':'best_key','dtype':'BIGINT','unique':10,'missing':0})
+    monkeypatch.setattr(storage,'get',lambda identifier:{'rows':10,'columns':columns})
+    monkeypatch.setattr(service,'read',lambda:Graph())
+    suggestions=service.recommend(['a','b'])
+    assert len(suggestions)==100
+    assert suggestions[0]['keys'][0]['source']=='best_key'
+    assert suggestions[0]['score']==90
+    assert [item['score'] for item in suggestions]==sorted([item['score'] for item in suggestions],reverse=True)
+
+
+@pytest.mark.parametrize('dtype',['BIGINT[]','INTEGER[3]','STRUCT(a BIGINT)','MAP(VARCHAR, BIGINT)'])
+def test_array_and_nested_keys_are_not_scalar(dtype):
+    from app.features.relationships.schemas import Relationship
+    from fastapi import HTTPException
+    profiles={key:{'columns':[{'name':'id','dtype':dtype}]} for key in ['a','b']}
+    with pytest.raises(HTTPException) as failure:
+        service.validate_keys(Relationship(**edge('a','b','id','id')),profiles)
+    assert failure.value.status_code==422 and 'scalar' in failure.value.detail
+
+
+def test_empty_datasets_do_not_claim_unique_recommendations(monkeypatch):
+    from app.features.relationships.schemas import Graph
+    monkeypatch.setattr(storage,'get',lambda identifier:{'rows':0,'columns':[{'name':'id','dtype':'BIGINT','unique':0,'missing':0}]})
+    monkeypatch.setattr(service,'read',lambda:Graph())
+    assert service.recommend(['a','b'])==[]
+
+
+def test_transitive_relationships_suppress_ambiguous_recommendations(monkeypatch):
+    from app.features.relationships.schemas import Graph
+    monkeypatch.setattr(storage,'get',lambda identifier:{'rows':10,'columns':[{'name':'id','dtype':'BIGINT','unique':10,'missing':0}]})
+    monkeypatch.setattr(service,'read',lambda:Graph(relationships=[edge('a','middle','id','id'),edge('b','middle','id','id')]))
+    assert service.recommend(['a','b'])==[]
+
+
+def test_schema_response_contains_metadata_without_row_samples(data):
+    c,_,_=data
+    response=client.get(f'/api/datasets/{c}/schema')
+    assert response.status_code==200,response.text
+    schema=response.json()
+    assert set(schema)=={'id','name','rows','columns'}
+    assert schema['rows']==3
+    assert [column['name'] for column in schema['columns']]==['customer_id','region']
+    assert 'East' not in response.text and 'preview' not in schema and 'summary' not in schema
+    assert client.get(f'/api/datasets/{c}').json()['preview']
+    assert client.get('/api/datasets/missing-schema-source/schema').status_code==404

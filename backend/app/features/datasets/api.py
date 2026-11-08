@@ -60,6 +60,12 @@ def dataset(identifier: str):
     return dataset_response(service.get(identifier))
 
 
+@router.get('/api/datasets/{identifier}/schema')
+def dataset_schema(identifier: str):
+    profile=service.get(identifier)
+    return {key:profile[key] for key in ('id','name','rows','columns')}
+
+
 @router.post('/api/datasets/{identifier}/chart')
 def chart(identifier: str, config: ChartConfig, idempotency_key: str | None = Header(default=None)):
     if enabled():
