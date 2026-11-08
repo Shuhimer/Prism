@@ -146,3 +146,13 @@ def test_calendar_bucket_boundaries(instant,unit,expected_hours):
         source=Source(conn,f"SELECT TIMESTAMPTZ '{instant}' AS t",{'t':'TIMESTAMP WITH TIME ZONE'},ChartConfig(kind='line',x='t',y='v',time_unit=unit,time_zone='America/New_York'))
         row=source.rows(f'SELECT {source.x()} AS start,{source.x_end()} AS finish FROM ({source.sql})')[0]
         assert (row['finish']-row['start'])/3600000==expected_hours
+
+
+def test_temporal_bubble_preserves_zero_size(dataset):
+    # The temporal path must agree with the numeric path: zero is a real value.
+    response=request(dataset,{'kind':'bubble','x':'time','y':'value','size':'low'})
+    assert response.status_code==200,response.text
+    result=response.json()
+    assert result['data']
+    assert any(row['size']==0 for row in result['data'])
+    assert all(row['size']>=0 for row in result['data'])

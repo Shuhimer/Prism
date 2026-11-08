@@ -107,7 +107,7 @@ function selectionMatches(candidate: ChartSelection, selected: ChartSelection) {
 }
 
 export function exportImage(chart: ChartInstance | null, name: string, type: 'png' | 'svg') {
-  if (!chart) return;
+  if (!chart||chart.isDisposed()) return;
   const theme = readChartTheme();
   const option = themedChartOption(originalChartOption(chart), theme);
   const renderer = echarts.init(type === 'svg' ? null : document.createElement('div'), undefined, { renderer: type === 'svg' ? 'svg' : 'canvas', ssr: type === 'svg', width: chart.getWidth(), height: chart.getHeight() });

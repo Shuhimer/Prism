@@ -1,4 +1,4 @@
-import { live, t } from './i18n';
+import { t } from './i18n';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
@@ -44,5 +44,6 @@ const analysisGroups: Record<AnalysisMethod, string> = {
 };
 const commonCharts=['bar','line','scatter','box','histogram','pie','donut','area','horizontal','heatmap'];
 const chartRank=(id:string)=>{const rank=commonCharts.indexOf(id);return rank<0?commonCharts.length:rank;};
-export const chartPickerItems = live(chartCatalog.map(item => ({ id:item.kind, label:item.label, description:item.en, category:chartGroups[item.kind], icon:item.icon })).sort((a,b)=>chartRank(a.id)-chartRank(b.id)));
+/** Translate display fields lazily while preserving service-owned chart IDs. */
+export const chartPickerItems = chartCatalog.map(item => ({ id:item.kind, get label(){return item.label;}, description:item.en, get category(){return chartGroups[item.kind];}, icon:item.icon })).sort((a,b)=>chartRank(a.id)-chartRank(b.id));
 export const analysisPickerItems = (mining: boolean, allowed?: readonly string[]) => methods.filter(item => allowed ? allowed.includes(item.method) : item.mining === mining).map(item => ({ id:item.method, label:item.label, description:item.desc, category:analysisGroups[item.method], icon:item.icon }));

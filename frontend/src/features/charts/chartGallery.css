@@ -6,5 +6,9 @@
 .chart-gallery-grid button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:start;min-width:0;padding:5px;border:1px solid var(--divider);border-radius:7px;background:var(--surface);color:var(--text);cursor:pointer}.chart-gallery-grid button:hover{border-color:var(--accent);background:var(--surface-muted)}.chart-gallery-grid button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-subtle);box-shadow:inset 0 0 0 1px var(--accent)}
 .chart-thumbnail{width:100%;height:42px;color:var(--accent)}.chart-gallery-grid button>span{font-size:10px;line-height:1.3;min-height:26px;display:flex;align-items:center;text-align:center;overflow-wrap:anywhere}.chart-gallery-check{position:absolute;top:3px;right:3px;color:var(--accent);background:var(--surface);border-radius:50%}.chart-gallery>small{display:block;color:var(--text-muted);font-size:10px;margin-top:7px}
 @media(min-width:1201px){.builder-layout{grid-template-columns:minmax(0,1fr) 340px!important}}
+.chart-input-issues{font-size:12px;line-height:1.6;color:var(--text);border-left:3px solid var(--warning);padding-left:10px;margin-top:10px}
+.chart-input-issues ul{padding-left:16px;margin:0 0 6px}
 
 @media(min-width:1201px) and (min-height:800px){.builder-layout>.builder-main:not(:has(#builder-data-preview)){position:sticky;top:16px}}
+
+.chart-gallery-search input:focus{border:0;outline:0;box-shadow:none}
