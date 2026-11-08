@@ -3487,5 +3487,11 @@
   "This chart requires automatic X interpretation.": "This chart requires automatic X interpretation.",
   "Time buckets require a supported aggregate time axis.": "Time buckets require a supported aggregate time axis.",
   "Use a valid IANA time zone.": "Use a valid IANA time zone.",
-  "원본 데이터 미리보기": "Source data preview"
+  "원본 데이터 미리보기": "Source data preview",
+  "A dashboard supports up to 100 widgets.": "A dashboard supports up to 100 widgets.",
+  "Enter a dashboard name.": "Enter a dashboard name.",
+  "The dashboard changed while exporting. Try again.": "The dashboard changed while exporting. Try again.",
+  "Resolve widget errors before exporting.": "Resolve widget errors before exporting.",
+  "An image could not load. Check it before exporting.": "An image could not load. Check it before exporting.",
+  "Widgets are still loading. Try exporting again when they are ready.": "Widgets are still loading. Try exporting again when they are ready."
 }

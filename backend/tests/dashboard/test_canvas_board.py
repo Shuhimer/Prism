@@ -22,3 +22,50 @@ def test_shared_canvas_presentation_contains_no_dataset_reference():
         {'id':'note','kind':'markdown','content':'# Public note','layout':{'x':10,'y':20,'w':300,'h':180,'z':2},'datasetId':'secret-dataset'}]}
     result = sanitized(board)
     assert result['widgets'] == [{'id':'note','kind':'markdown','layout':{'x':10,'y':20,'w':300,'h':180,'z':2},'content':'# Public note'}]
+
+
+@pytest.mark.parametrize('kind',['image','background'])
+def test_empty_image_is_only_valid_as_unplaced_draft(kind):
+    assert validate_canvas_widget({'kind':kind,'content':'','placed':False})
+    for placed in [True,None]:
+        widget={'kind':kind,'content':''}
+        if placed is not None:widget['placed']=placed
+        with pytest.raises(HTTPException):validate_canvas_widget(widget)
+    with pytest.raises(HTTPException):validate_canvas_widget({'kind':kind,'content':'javascript:bad','placed':False})
+
+
+@pytest.mark.parametrize('config',[None,[],7,{'title':{'unexpected':'object'}}])
+def test_invalid_content_config_is_rejected_before_persistence(tmp_path,monkeypatch,config):
+    from fastapi.testclient import TestClient
+    from app import storage
+    from app.main import app
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'board-boundary.sqlite')
+    with TestClient(app) as client:
+        response=client.put('/api/dashboards/boundary',json={'name':'Boundary','widgets':[{'id':'note','kind':'text','content':'Safe text','config':config}]})
+        assert response.status_code==422,response.text
+
+
+def test_missing_static_config_gets_a_renderable_title(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import storage
+    from app.main import app
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'board-static.sqlite')
+    with TestClient(app) as client:
+        response=client.put('/api/dashboards/static',json={'name':'Static','widgets':[{'id':'note','kind':'markdown','content':'# Report'}]})
+        assert response.status_code==200,response.text
+        assert response.json()['widgets'][0]['config']=={'title':'markdown'}
+
+
+def test_dashboard_size_limit_counts_utf8_bytes(monkeypatch):
+    from app.features.dashboards import service
+    from app.features.dashboards.schemas import BoardBody
+    # 1.4 million characters, but over 4 MiB after UTF-8 encoding.
+    widgets=[{'id':str(i),'kind':'text','config':{'title':'Note'},'content':'가'*20000} for i in range(70)]
+    saved=[]
+    monkeypatch.setattr(service,'enabled',lambda:False)
+    monkeypatch.setattr(service.assets,'save_local',lambda *args:saved.append(args))
+    with pytest.raises(HTTPException) as error:service.put_dashboard('byte-limit',BoardBody(name='Bytes',widgets=widgets))
+    assert error.value.status_code==413
+    assert not saved

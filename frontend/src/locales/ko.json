@@ -3487,5 +3487,11 @@
   "This chart requires automatic X interpretation.": "This chart requires automatic X interpretation.",
   "Time buckets require a supported aggregate time axis.": "Time buckets require a supported aggregate time axis.",
   "Use a valid IANA time zone.": "올바른 IANA 시간대를 입력하세요.",
-  "원본 데이터 미리보기": "원본 데이터 미리보기"
+  "원본 데이터 미리보기": "원본 데이터 미리보기",
+  "A dashboard supports up to 100 widgets.": "대시보드에는 위젯을 100개까지 추가할 수 있습니다.",
+  "Enter a dashboard name.": "대시보드 이름을 입력하세요.",
+  "The dashboard changed while exporting. Try again.": "내보내는 동안 대시보드가 변경되었습니다. 다시 시도해 주세요.",
+  "Resolve widget errors before exporting.": "위젯 오류를 해결한 뒤 내보내세요.",
+  "An image could not load. Check it before exporting.": "이미지를 불러오지 못했습니다. 확인 후 내보내세요.",
+  "Widgets are still loading. Try exporting again when they are ready.": "위젯을 불러오는 중입니다. 완료 후 다시 내보내세요."
 }

@@ -6,7 +6,7 @@ from ...charts import ChartConfig
 from ...cluster.context import enabled
 from ...cluster import repository as cluster_jobs
 from .schemas import BoardBody
-from .policies import validate_canvas_layout, validate_canvas_widget
+from .policies import validate_canvas_layout, validate_canvas_widget, validate_widget_config
 
 
 def get_dashboards():
@@ -18,9 +18,10 @@ def put_dashboard(identifier: str, body: BoardBody):
     identifiers = [widget.get('id') for widget in body.widgets]
     if any(not isinstance(value, str) or not value for value in identifiers) or len(set(identifiers)) != len(identifiers):
         raise HTTPException(422, '위젯 ID는 비어 있거나 중복될 수 없습니다.')
-    if len(json.dumps(body.widgets, ensure_ascii=False)) > 4*1024*1024:
+    if len(json.dumps(body.widgets, ensure_ascii=False).encode('utf-8')) > 4*1024*1024:
         raise HTTPException(413, '대시보드 저장 크기 4 MiB를 초과했습니다.')
     for widget in body.widgets:
+        validate_widget_config(widget)
         if 'placed' in widget and type(widget['placed']) is not bool: raise HTTPException(422, '객체 배치 상태를 확인해 주세요.')
         if 'showTitle' in widget and type(widget['showTitle']) is not bool: raise HTTPException(422, 'Widget title visibility must be boolean.')
         validate_canvas_layout(widget)

@@ -1,12 +1,13 @@
+import {canAddWidget} from './features/dashboards/widgetPolicy';
 import {useContextMenu,type ContextAction} from './features/context-menu/ContextMenu';
 import { t } from './i18n';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
 import { Archive, ArrowDown, ArrowUp, Grip, Maximize, Minus, Plus } from 'lucide-react';
-import { canvasBounds, fitCanvas, fitCanvasWidth, snapRect, widgetRect } from './canvasLayout';
+import { boundedRect,changeLayer,canvasBounds, fitCanvas, fitCanvasWidth, snapRect, widgetRect } from './canvasLayout';
 import {uuid, widgetTitleVisible} from './types';
 import type { Board, CanvasRect, Widget } from './types';
 
-type Gesture = { mode: 'pan' | 'move' | 'resize'; id?: string; startX: number; startY: number; pan: { x: number; y: number }; rect?: CanvasRect };
+type Gesture = { pointerId:number;fitMode:'width'|'all'|'manual'; mode: 'pan' | 'move' | 'resize'; id?: string; startX: number; startY: number; pan: { x: number; y: number }; rect?: CanvasRect };
 
 function GeometryEditor({ value, onApply, onClose, showTitle, onTitle }: { showTitle: boolean; onTitle: (value:boolean)=>void; value: CanvasRect; onApply: (rect: CanvasRect) => void; onClose: () => void }) {
   const [fields, setFields] = useState(value);
@@ -53,15 +54,14 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
   const rect = (widget: Widget, index: number) => draft?.id === widget.id ? draft.rect : widgetRect(widget, index);
   const visible = board.widgets.filter(item => item.placed !== false);
   const ordered = visible.map(widget => ({ widget, rect: rect(widget, board.widgets.indexOf(widget)) })).sort((a, b) => a.rect.z - b.rect.z);
-  function commit(id: string, value: CanvasRect) { setFitMode('manual');update({ ...board, widgets: board.widgets.map(item => item.id === id ? { ...item, layout: value, placed: true } : item) }); }
+  function commit(id: string, value: CanvasRect) { setFitMode('manual');update({ ...board, widgets: board.widgets.map(item => item.id === id ? { ...item, layout: boundedRect(value), placed: true } : item) }); }
   function begin(event: PointerEvent, mode: Gesture['mode'], widget?: Widget) {
     if (presenting && fitMode==='width' && mode==='pan') return;
     if (event.button !== 0 || (mode !== 'pan' && !editable)) return;
     event.preventDefault(); event.stopPropagation();
     stage.current?.setPointerCapture(event.pointerId);
     const index = widget ? board.widgets.findIndex(item => item.id === widget.id) : -1;
-    gesture.current = { mode, id: widget?.id, startX: event.clientX, startY: event.clientY, pan, rect: widget ? widgetRect(widget, index) : undefined };
-    if (widget) setSelected(widget.id);
+    gesture.current = { pointerId:event.pointerId,fitMode, mode, id: widget?.id, startX: event.clientX, startY: event.clientY, pan, rect: widget ? widgetRect(widget, index) : undefined };
   }
   function move(event: PointerEvent) {
     const active = gesture.current;
@@ -73,7 +73,7 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
     const raw = active.mode === 'move' ? { ...active.rect, x: active.rect.x + dx / zoom, y: active.rect.y + dy / zoom } :
       { ...active.rect, w: Math.max(180, active.rect.w + dx / zoom), h: Math.max(100, active.rect.h + dy / zoom) };
     const others = visible.filter(item => item.id !== active.id && item.kind !== 'background').map(item => widgetRect(item, board.widgets.indexOf(item)));
-    const snapped = snapRect(raw, others, active.mode, 10 / zoom);
+    const snapped = boundedRect(snapRect(raw, others, active.mode, 10 / zoom));
     setGuides(active.mode === 'move' ? { x: snapped.x !== raw.x ? snapped.x : undefined, y: snapped.y !== raw.y ? snapped.y : undefined } :
       { x: snapped.w !== raw.w ? snapped.x + snapped.w : undefined, y: snapped.h !== raw.h ? snapped.y + snapped.h : undefined });
     setDraft({ id: active.id, rect: snapped });
@@ -81,33 +81,54 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
   function end(event: PointerEvent) {
     if (!gesture.current) return;
     if (gesture.current.id && draft?.id === gesture.current.id) commit(draft.id, draft.rect);
+    if(gesture.current.id)setSelected(gesture.current.id);
     gesture.current = null; setDraft(null); setGuides({});
     if (stage.current?.hasPointerCapture(event.pointerId)) stage.current.releasePointerCapture(event.pointerId);
   }
-  function layer(id: string, direction: number) {
-    const target = board.widgets.find(item => item.id === id);
-    if (!target) return;
-    const values = visible.map(item => widgetRect(item, board.widgets.indexOf(item)).z);
-    const z = direction > 0 ? Math.max(...values) + 1 : Math.min(...values) - 1;
-    commit(id, { ...widgetRect(target, board.widgets.indexOf(target)), z });
+  function cancelGesture() {
+    const active=gesture.current;if(!active)return;
+    gesture.current=null;setDraft(null);setGuides({});setPan(active.pan);setFitMode(active.fitMode);
+    if(stage.current?.hasPointerCapture(active.pointerId))stage.current.releasePointerCapture(active.pointerId);
   }
+  useEffect(()=>{
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&gesture.current){event.preventDefault();event.stopPropagation();cancelGesture();}};
+    window.addEventListener('keydown',escape,true);
+    return()=>window.removeEventListener('keydown',escape,true);
+  },[]);
+  useEffect(()=>{gesture.current=null;setDraft(null);setGuides({});setSelected(null);},[board.id]);
+  function layer(id:string,direction:number) { update({...board,widgets:changeLayer(board.widgets,id,direction)}); }
   const scale = (value: number) => {
     setFitMode('manual');
     const minimum = stage.current ? Math.min(0.25, fitCanvas(bounds, stage.current.clientWidth, stage.current.clientHeight).zoom) : 0.25;
     setZoom(Math.max(minimum, Math.min(2, value)));
   };
+  useEffect(()=>{
+    const node=stage.current;if(!node)return;
+    const wheel=(event:WheelEvent)=>{
+      if(!event.ctrlKey||!event.deltaY)return;
+      event.preventDefault();setFitMode('manual');
+      const minimum=Math.min(.25,fitCanvas(bounds,node.clientWidth,node.clientHeight).zoom);
+      setZoom(previous=>Math.max(minimum,Math.min(2,previous*(event.deltaY<0?1.1:.9))));
+    };
+    node.addEventListener('wheel',wheel,{passive:false});
+    return()=>node.removeEventListener('wheel',wheel);
+  },[bounds.x,bounds.y,bounds.w,bounds.h]);
   const selectedWidget = board.widgets.find(widget => widget.id === selected && widget.placed !== false);
   const printScale = Math.min(1, 720 / bounds.w);
   const printStyle = { '--print-height': `${bounds.h * printScale}px`, '--print-transform': `translate(${-bounds.x * printScale}px, ${-bounds.y * printScale}px) scale(${printScale})` } as CSSProperties;
   return <div className={`canvas-shell ${presenting ? 'canvas-presenting' : ''} ${presenting && fitMode==='width'?'canvas-width-fit':''}`} style={printStyle}>
     <div className="canvas-controls" data-export-ignore="true"><span>{presenting ? (fitMode==='width'?t("Fit to width · scroll vertically"):zoom < 0.65 ? t("전체 맞춤 · 글씨가 작으면 확대 후 빈 공간을 드래그하세요") : t("보고 보기 · 항목을 선택해 연동 조회")) : t("캔버스 · 빈 공간을 드래그해 이동")}</span><button className="icon-button" onClick={() => scale(zoom / 1.2)} aria-label={t("축소")}><Minus size={15} /></button><span>{Math.round(zoom * 100)}%</span><button className="icon-button" onClick={() => scale(zoom * 1.2)} aria-label={t("확대")}><Plus size={15} /></button><button className="button" aria-pressed={fitMode==='width'} onClick={()=>fit('width')}>{t("Fit to width")}</button><button className="icon-button" onClick={()=>fit('all')} aria-label={t("전체 위젯 맞춤")} title={t("전체 위젯 맞춤")}><Maximize size={15} /></button></div>
     {editable && selectedWidget && <GeometryEditor showTitle={widgetTitleVisible(selectedWidget)} onTitle={showTitle=>update({...board,widgets:board.widgets.map(widget=>widget.id===selectedWidget.id?{...widget,showTitle}:widget)})} value={widgetRect(selectedWidget, board.widgets.indexOf(selectedWidget))} onApply={value => { if ([value.x, value.y, value.w, value.h].every(Number.isFinite) && Math.abs(value.x) <= 1000000 && Math.abs(value.y) <= 1000000 && value.w >= 180 && value.w <= 20000 && value.h >= 100 && value.h <= 20000) commit(selectedWidget.id, value); }} onClose={() => setSelected(null)} />}
-    <div onContextMenu={event=>contextMenu(event,[{label:t("가로폭 맞춤"),run:()=>fit('width')},{label:t("전체 맞춤"),run:()=>fit('all')},{label:t("확대"),separator:true,run:()=>scale(zoom*1.2)},{label:t("축소"),run:()=>scale(zoom/1.2)},{label:t("Reset zoom"),run:()=>scale(1)}])} ref={stage} className="canvas-stage" aria-label={t("대시보드 캔버스 · 빈 공간 드래그로 이동")} style={{ ...(presenting&&fitMode==='width'?{height:Math.max(350,bounds.h*zoom)}:{}), backgroundSize: `${24 * zoom}px ${24 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }} onDragOver={event => { if (editable && [...event.dataTransfer.types].includes('application/x-prism-widget')) event.preventDefault(); }} onDrop={event => { const id = event.dataTransfer.getData('application/x-prism-widget'); if (!editable || !id || !board.widgets.some(item => item.id === id)) return; event.preventDefault(); const bounds = stage.current!.getBoundingClientRect(); onPlace(id, (event.clientX - bounds.left - pan.x) / zoom, (event.clientY - bounds.top - pan.y) / zoom); }} onPointerDown={event => begin(event, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onWheel={event => { if (event.ctrlKey) { event.preventDefault(); scale(zoom * (event.deltaY < 0 ? 1.1 : 0.9)); } }} tabIndex={0} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; if(presenting&&fitMode==='width')return; if (presenting && event.target === event.currentTarget) { event.preventDefault(); setPan(previous => ({ x: previous.x + (event.key === 'ArrowRight' ? -40 : event.key === 'ArrowLeft' ? 40 : 0), y: previous.y + (event.key === 'ArrowDown' ? -40 : event.key === 'ArrowUp' ? 40 : 0) })); return; } if (!editable || !selected || event.target !== event.currentTarget) return; const item = board.widgets.find(w => w.id === selected); if (!item) return; event.preventDefault(); const current = widgetRect(item, board.widgets.indexOf(item)); commit(selected, { ...current, x: current.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: current.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) }); }}>
+    <div onContextMenu={event=>contextMenu(event,[{label:t("가로폭 맞춤"),run:()=>fit('width')},{label:t("전체 맞춤"),run:()=>fit('all')},{label:t("확대"),separator:true,run:()=>scale(zoom*1.2)},{label:t("축소"),run:()=>scale(zoom/1.2)},{label:t("Reset zoom"),run:()=>scale(1)}])} ref={stage} className="canvas-stage" aria-label={t("대시보드 캔버스 · 빈 공간 드래그로 이동")} style={{ ...(presenting&&fitMode==='width'?{height:Math.max(350,bounds.h*zoom)}:{}), backgroundSize: `${24 * zoom}px ${24 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }} onDragOver={event => { if (editable && [...event.dataTransfer.types].includes('application/x-prism-widget')) event.preventDefault(); }} onDrop={event => { const id = event.dataTransfer.getData('application/x-prism-widget'); if (!editable || !id || !board.widgets.some(item => item.id === id)) return; event.preventDefault(); const bounds = stage.current!.getBoundingClientRect(); onPlace(id, (event.clientX - bounds.left - pan.x) / zoom, (event.clientY - bounds.top - pan.y) / zoom); }} onPointerDown={event => begin(event, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} tabIndex={0} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; if(presenting&&fitMode==='width')return; if (presenting && event.target === event.currentTarget) { event.preventDefault(); setPan(previous => ({ x: previous.x + (event.key === 'ArrowRight' ? -40 : event.key === 'ArrowLeft' ? 40 : 0), y: previous.y + (event.key === 'ArrowDown' ? -40 : event.key === 'ArrowUp' ? 40 : 0) })); return; } if (!editable || !selected || event.target !== event.currentTarget) return; const item = board.widgets.find(w => w.id === selected); if (!item) return; event.preventDefault(); const current = widgetRect(item, board.widgets.indexOf(item)); commit(selected, { ...current, x: current.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: current.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) }); }}>
       <div className="canvas-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
         {guides.x !== undefined && <div className="canvas-guide vertical" style={{ left: guides.x }} />}{guides.y !== undefined && <div className="canvas-guide horizontal" style={{ top: guides.y }} />}
         {/* Select after the chart click: opening geometry on pointerdown moves the hit target before pointerup. */}
-        {ordered.map(({ widget, rect: item }) => <div className={`canvas-item ${editable && selected === widget.id ? 'selected' : ''} ${widget.kind === 'background' ? 'canvas-background' : ''}`} key={widget.id} tabIndex={0} onContextMenu={event=>contextMenu(event,[...(widgetActions?.(widget)||[]),{label:t("Duplicate widget"),disabled:!editable,run:()=>{const duplicate={...structuredClone(widget),id:uuid(),layout:{...item,x:item.x+24,y:item.y+24,z:Math.max(...ordered.map(entry=>entry.rect.z))+1}};update({...board,widgets:[...board.widgets,duplicate]});setSelected(duplicate.id);}},{label:t("위젯 편집"),disabled:!editable||widget.kind==='analysis',run:()=>onEdit?.(widget)},{label:t("선택 위젯 위치와 크기"),disabled:!editable,run:()=>setSelected(widget.id)},{label:t("Bring to front"),separator:true,disabled:!editable,run:()=>layer(widget.id,1)},{label:t("Send to back"),disabled:!editable,run:()=>layer(widget.id,-1)},{label:t("미배치 위젯로 이동"),disabled:!editable,run:()=>onUnplace(widget.id)},{label:t("위젯 삭제"),separator:true,danger:true,disabled:!editable,run:()=>update({...board,widgets:board.widgets.filter(w=>w.id!==widget.id)})}])} style={{ left: item.x, top: item.y, width: item.w, height: item.h, zIndex: item.z }} onPointerDown={event => event.stopPropagation()} onClick={event => { if (editable && !(event.target as HTMLElement).closest('button,input,select,textarea,a,summary,label,[role="button"],.chart-canvas,.virtual-table')) setSelected(widget.id); }}>
-          {editable && <div className="canvas-item-bar" data-export-ignore="true" onPointerDown={event => begin(event, 'move', widget)}><Grip size={15} /><span title={widget.config.title} aria-label={widget.config.title}>{widgetTitleVisible(widget) ? '' : widget.kind === 'background' ? t("배경 레이어") : widget.kind === 'image' ? t("이미지") : widget.kind === 'markdown' ? 'Markdown' : widget.kind === 'text' ? t("텍스트") : widget.config.title}</span><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, -1)} aria-label={t("뒤 레이어로")}><ArrowDown size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, 1)} aria-label={t("앞 레이어로")}><ArrowUp size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => onUnplace(widget.id)} aria-label={t("미배치 위젯로 이동")}><Archive size={13} /></button></div>}
+        {ordered.map(({ widget, rect: item }) => <div className={`canvas-item ${editable && (selected === widget.id||draft?.id===widget.id) ? 'selected' : ''} ${widget.kind === 'background' ? 'canvas-background' : ''}`} key={widget.id} tabIndex={0} aria-label={widget.config?.title||widget.kind||t('위젯')} onFocus={event=>{if(editable&&event.target===event.currentTarget)setSelected(widget.id);}} onKeyDown={event=>{
+            if(!editable||event.target!==event.currentTarget||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+            event.preventDefault();event.stopPropagation();const step=event.shiftKey?1:10;
+            commit(widget.id,{...item,x:item.x+(event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0),y:item.y+(event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0)});
+          }} onContextMenu={event=>contextMenu(event,[...(widgetActions?.(widget)||[]),{label:t("Duplicate widget"),disabled:!editable||!canAddWidget(board.widgets),hint:!canAddWidget(board.widgets)?t("A dashboard supports up to 100 widgets."):undefined,run:()=>{if(!canAddWidget(board.widgets))return;const duplicate={...structuredClone(widget),id:uuid(),layout:boundedRect({...item,x:item.x+24,y:item.y+24,z:Math.max(...ordered.map(entry=>entry.rect.z))+1})};update({...board,widgets:changeLayer([...board.widgets,duplicate],duplicate.id,1)});setSelected(duplicate.id);}},{label:t("위젯 편집"),disabled:!editable||widget.kind==='analysis',run:()=>onEdit?.(widget)},{label:t("선택 위젯 위치와 크기"),disabled:!editable,run:()=>setSelected(widget.id)},{label:t("Bring to front"),separator:true,disabled:!editable,run:()=>layer(widget.id,1)},{label:t("Send to back"),disabled:!editable,run:()=>layer(widget.id,-1)},{label:t("미배치 위젯로 이동"),disabled:!editable,run:()=>onUnplace(widget.id)},{label:t("위젯 삭제"),separator:true,danger:true,disabled:!editable,run:()=>update({...board,widgets:board.widgets.filter(w=>w.id!==widget.id)})}])} style={{ left: item.x, top: item.y, width: item.w, height: item.h, zIndex: item.z }} onPointerDown={event => event.stopPropagation()} onClick={event => { if (editable && !(event.target as HTMLElement).closest('button,input,select,textarea,a,summary,label,[role="button"],.chart-canvas,.virtual-table')) setSelected(widget.id); }}>
+          {editable && <div className="canvas-item-bar" data-export-ignore="true" onPointerDown={event => begin(event, 'move', widget)}><Grip size={15} /><span title={widget.config.title} aria-label={widget.config.title}>{widgetTitleVisible(widget) ? '' : widget.kind === 'background' ? t("배경 레이어") : widget.kind === 'image' ? t("이미지") : widget.kind === 'markdown' ? 'Markdown' : widget.kind === 'text' ? t("텍스트") : widget.config.title}</span><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, -1)} aria-label={t("Send to back")} title={t("Send to back")}><ArrowDown size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, 1)} aria-label={t("Bring to front")} title={t("Bring to front")}><ArrowUp size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => onUnplace(widget.id)} aria-label={t("미배치 위젯로 이동")}><Archive size={13} /></button></div>}
           <div className="canvas-item-content">{widget.showTitle === true && ["text","markdown","image","background"].includes(widget.kind || "") && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{renderWidget(widget)}</div>
           {editable && <div className="canvas-resize" data-export-ignore="true" role="button" tabIndex={0} aria-label={t("크기 조절")} onPointerDown={event => begin(event, 'resize', widget)} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; event.preventDefault(); event.stopPropagation(); commit(widget.id, { ...item, w: Math.max(180, item.w + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0)), h: Math.max(100, item.h + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0)) }); }} />}
         </div>)}

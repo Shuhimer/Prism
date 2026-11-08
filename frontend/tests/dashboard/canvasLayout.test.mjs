@@ -92,3 +92,19 @@ test('reading order is a non-mutating projection with decorations and shelf excl
   assert.equal(JSON.stringify(widgets),before);
   assert.deepEqual(readingOrder([{id:'legacy1'},{id:'legacy2'}]).map(widget=>widget.id),['legacy1','legacy2']);
 });
+
+test('pointer, drop and keyboard rectangles stay within the persistence limits',async()=>{
+ const {boundedRect}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+ assert.deepEqual(boundedRect({x:1000010,y:-1000020,w:20010,h:30000,z:10001}),{x:1000000,y:-1000000,w:20000,h:20000,z:10000});
+ const value={x:-2.5,y:4,w:400,h:200,z:-1};assert.deepEqual(boundedRect(value),value);
+ assert.deepEqual(boundedRect({x:NaN,y:Infinity,w:-2,h:0,z:NaN}),{x:0,y:0,w:180,h:100,z:0});
+});
+test('layer changes preserve order and stay bounded at the maximum stored z',async()=>{
+ const {changeLayer}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+ const widgets=[{id:'a',layout:{x:0,y:0,w:300,h:200,z:9999}},{id:'b',layout:{x:0,y:0,w:300,h:200,z:10000}},{id:'shelf',placed:false}];
+ const before=JSON.stringify(widgets);let moved=changeLayer(widgets,'a',1);
+ assert.ok(moved[0].layout.z>moved[1].layout.z);assert.equal(moved[0].layout.x,0);
+ for(let i=0;i<100;i++)moved=changeLayer(moved,'a',i%2?1:-1);
+ assert.ok(moved.every(widget=>!widget.layout||Math.abs(widget.layout.z)<=10000));
+ assert.equal(JSON.stringify(widgets),before);assert.deepEqual(moved[2],widgets[2]);
+});

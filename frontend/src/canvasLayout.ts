@@ -65,3 +65,22 @@ export function readingOrder(widgets:Widget[]):Widget[]{
     .sort((a,b)=>a.rect.y-b.rect.y||a.rect.x-b.rect.x||a.rect.z-b.rect.z||a.index-b.index)
     .map(({widget})=>widget);
 }
+
+/** All canvas mutations must remain within the server's persisted layout contract. */
+export function boundedRect(value:CanvasRect):CanvasRect {
+  const clamp=(value:number,min:number,max:number,fallback:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+  return {x:clamp(value.x,-1000000,1000000,0),y:clamp(value.y,-1000000,1000000,0),
+    w:clamp(value.w,MIN_W,20000,MIN_W),h:clamp(value.h,MIN_H,20000,MIN_H),z:clamp(value.z,-10000,10000,0)};
+}
+
+/** Renumber visible layers to avoid overflowing z after repeated front/back actions. */
+export function changeLayer(widgets:Widget[],id:string,direction:number):Widget[] {
+  const ordered=widgets.map((widget,index)=>({widget,rect:widgetRect(widget,index),index})).filter(entry=>entry.widget.placed!==false)
+    .sort((a,b)=>a.rect.z-b.rect.z||a.index-b.index);
+  const target=ordered.find(entry=>entry.widget.id===id);
+  if(!target)return widgets;
+  const others=ordered.filter(entry=>entry!==target);
+  const result=direction>0?[...others,target]:[target,...others];
+  const layouts=new Map(result.map((entry,index)=>[entry.widget.id,{...entry.rect,z:index+1}]));
+  return widgets.map(widget=>layouts.has(widget.id)?{...widget,layout:layouts.get(widget.id)!}:widget);
+}

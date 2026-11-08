@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
  toolbar=page.locator('.dashboard-toolbar-compact')
  expect(page.locator('.page-heading')).to_have_count(0)
- expect(page.locator('.dashboard-links')).to_have_count(0)
+ expect(page.locator('.dashboard-links')).to_have_count(1)
  assert toolbar.locator('button').count()==6
  expect(toolbar.get_by_role('button',name='위젯 연동 ON',exact=True)).to_have_attribute('aria-pressed','true')
  toolbar.get_by_role('button',name='위젯 연동 ON',exact=True).click()
