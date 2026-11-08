@@ -1,7 +1,7 @@
 import {t} from '../../i18n';
 import type {AgentReply} from './agentContext';
 export function AgentQuestion({question,busy,onAnswer,onDismiss}:{question:NonNullable<AgentReply['question']>;busy:boolean;onAnswer:(answer:string)=>void;onDismiss:()=>void}) {
- return <section className="agent-question" aria-label={t('Agent question')}>
+ return <section data-question-id={question.id} className="agent-question" aria-label={t('Agent question')}>
   <strong>{question.question}</strong>
   {question.reason&&<p className="small-note">{question.reason}</p>}
   {question.answered?<p>{t('Your answer')}: {question.answered}</p>:question.dismissed?<p className="small-note">{t('Question cancelled')}</p>:<>

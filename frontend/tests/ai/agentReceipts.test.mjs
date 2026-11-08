@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/ai/agentReceipts.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
-const {refreshAgentServices,acknowledgeAgentActions}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {canApplyAgentReply,refreshAgentServices,acknowledgeAgentActions}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 test('refresh failure preserves the saved receipt without replaying a service change',async()=>{
  const reply={service_changes:['profile.update'],proposals:[]};let refresh=0;
  await refreshAgentServices(reply,async operations=>{refresh++;assert.deepEqual(operations,['profile.update']);throw Error('offline');});
@@ -20,4 +20,14 @@ test('ack failure preserves applied state and only acknowledges applied executio
  assert.equal(reply.application_ack_error,true);assert.equal(proposal.applied,true);assert.equal(calls,1);
  await acknowledgeAgentActions(reply,async()=>{});assert.equal(reply.application_ack_error,undefined);
  await acknowledgeAgentActions({proposals:[]},async()=>{throw Error('must not call');});
+});
+test('stopped or unobserved tasks cannot apply or acknowledge pending proposals',async()=>{
+ for(const state of [{task_state:'paused'},{task_state:'cancelled'},{observation_lost:true}]){
+  const reply={...state,run_id:'run',proposals:[{application_id:'p',execution:'apply',applied:true}]};
+  assert.equal(canApplyAgentReply(reply,false,'chart'),false);assert.equal(canApplyAgentReply(reply,false,'app_action'),false);
+  await acknowledgeAgentActions(reply,async()=>{throw Error('must not acknowledge');});
+ }
+ assert.equal(canApplyAgentReply({proposals:[]},true,'app_action'),true);
+ assert.equal(canApplyAgentReply({proposals:[]},true,'chart'),false);
+ assert.equal(canApplyAgentReply({proposals:[]},false,'chart'),true);
 });

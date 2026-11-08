@@ -3453,5 +3453,6 @@
   "Background tasks submitted.": "Background tasks submitted.",
   "Submitted background tasks": "Submitted background tasks",
   "Task paused. Completed results are kept.": "Task paused. Completed results are kept.",
-  "Task cancelled. Completed results are kept.": "Task cancelled. Completed results are kept."
+  "Task cancelled. Completed results are kept.": "Task cancelled. Completed results are kept.",
+  "Task observation stopped. The server may still be working. Open recent tasks instead of resubmitting the same goal.": "Task observation stopped. The server may still be working. Open recent tasks instead of resubmitting the same goal."
 }

@@ -102,6 +102,15 @@ test('execution memory stays in its source, filter, analysis and board scope',as
  assert.deepEqual(agentTaskMemory([{context,reply,error:true}],context).analysis_job_ids,[]);
  assert.equal(agentTaskMemory(turns,{...context,dataset_version:'refreshed'}).task_summary,undefined);
 });
+test('answering an older question selects its task instead of the latest question',async()=>{
+ const {pendingAgentQuestion}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const first={resume:{model_id:'first-model'},reply:{run_id:'first-run',question:{id:'first',question:'Audience?'}}};
+ const second={resume:{model_id:'second-model'},reply:{run_id:'second-run',question:{id:'second',question:'Period?'}}};
+ assert.equal(pendingAgentQuestion([first,second]),second);
+ assert.equal(pendingAgentQuestion([first,second],'first'),first);
+ assert.equal(pendingAgentQuestion([first,second],'missing'),undefined);
+ for(const patch of [{task_state:'cancelled'},{observation_lost:true},{question:{...first.reply.question,answered:'Done'}},{question:{...first.reply.question,dismissed:true}}])assert.equal(pendingAgentQuestion([{...first,reply:{...first.reply,...patch}},second],'first'),undefined);
+});
 test('source refresh and edits after the first 100 widgets invalidate old actions',()=>{
  const large={...board,widgets:Array.from({length:120},(_,index)=>({...board.widgets[0],id:'widget-'+index}))};
  const before=screenContext({...input,board:large});
