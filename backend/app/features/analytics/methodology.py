@@ -1,29 +1,32 @@
 """Primary navigation and overlapping methodology facets; no algorithm aliases."""
-REFERENCE_URL='https://chatgpt.com/s/t_6af1c633ce6c8191adcf518fb7c381e2'
-# Editorial defaults: common foundational methods first, never measured usage ranks.
-CATEGORIES=[
- {'id':'descriptive','label':'Descriptive statistics & distributions','methods':['descriptive','qq','ecdf']},
- {'id':'relationships','label':'Exploratory analysis & correlation','methods':['correlation','kendall']},
- {'id':'testing','label':'Statistical inference & tests','methods':['normality','ttest','paired_t','onesample_t','anova','levene','chi_square','welch_anova','mannwhitney','wilcoxon','kruskal','fisher_exact','ks_2samp','mcnemar','friedman','bootstrap_mean_ci','hotelling']},
- {'id':'prediction','label':'Regression models','methods':['regression','ridge','lasso','elasticnet','random_forest_regression','gradient_boosting_regression','svr','huber','quantile_regression','pls_regression','regression_compare']},
- {'id':'classification','label':'Classification models','methods':['logistic_classification','random_forest_classification','gradient_boosting_classification']},
- {'id':'clustering','label':'Cluster analysis','methods':['kmeans','agglomerative_clustering','dbscan','gaussian_mixture','hdbscan']},
- {'id':'temporal','label':'Time series analysis','methods':['autoregression','seasonal_decompose']},
- {'id':'anomalies','label':'Anomaly & change detection','methods':['isolation_forest','lof','ruptures','cusum','pettitt']},
- {'id':'patterns','label':'Association & pattern analysis','methods':['association_rules']},
- {'id':'dimension_reduction','label':'Dimension reduction & features','methods':['pca']},
- {'id':'survival','label':'Survival analysis','methods':['kaplan_meier','cox_ph']},
-]
-
-
 from pathlib import Path
 import json
+
+REFERENCE_URL='https://chatgpt.com/s/t_6af1c633ce6c8191adcf518fb7c381e2'
+# Editorial defaults: common foundational methods first, never measured usage ranks.
+# Declare the complete display order here; adding parameter metadata cannot reorder it.
+CATEGORIES=[
+ {'id': 'descriptive', 'label': 'Descriptive statistics & distributions', 'methods': ['descriptive', 'qq', 'ecdf', 'distribution_fit']},
+ {'id': 'relationships', 'label': 'Exploratory analysis & correlation', 'methods': ['correlation', 'kendall']},
+ {'id': 'testing', 'label': 'Statistical inference & tests', 'methods': ['normality', 'ttest', 'paired_t', 'onesample_t', 'anova', 'chi_square', 'levene', 'mannwhitney', 'wilcoxon', 'kruskal', 'welch_anova', 'fisher_exact', 'ks_2samp', 'mcnemar', 'friedman', 'bootstrap_mean_ci', 'bartlett', 'dagostino_normality', 'anderson_normality', 'bayesian_mean', 'hotelling']},
+ {'id': 'prediction', 'label': 'Regression models', 'methods': ['regression', 'ridge', 'lasso', 'elasticnet', 'polynomial_regression', 'decision_tree_regression', 'random_forest_regression', 'knn_regression', 'gradient_boosting_regression', 'svr', 'xgboost_regression', 'lightgbm_regression', 'catboost_regression', 'huber', 'quantile_regression', 'pls_regression', 'bayesian_ridge', 'gam', 'mixed_effects', 'regression_compare']},
+ {'id': 'classification', 'label': 'Classification models', 'methods': ['logistic_classification', 'decision_tree_classification', 'gaussian_naive_bayes', 'knn_classification', 'random_forest_classification', 'svm_classification', 'gradient_boosting_classification', 'xgboost_classification', 'lightgbm_classification', 'catboost_classification']},
+ {'id': 'clustering', 'label': 'Cluster analysis', 'methods': ['kmeans', 'agglomerative_clustering', 'dbscan', 'gaussian_mixture', 'minibatch_kmeans', 'hdbscan', 'birch', 'spectral_clustering']},
+ {'id': 'temporal', 'label': 'Time series analysis', 'methods': ['seasonal_decompose', 'autoregression', 'arima', 'holt_winters', 'sarima', 'ets', 'prophet', 'garch']},
+ {'id': 'anomalies', 'label': 'Anomaly & change detection', 'methods': ['iqr_outliers', 'robust_zscore', 'isolation_forest', 'lof', 'hbos', 'one_class_svm', 'cusum', 'pettitt', 'ruptures']},
+ {'id': 'patterns', 'label': 'Association & pattern analysis', 'methods': ['association_rules', 'fpgrowth', 'eclat']},
+ {'id': 'dimension_reduction', 'label': 'Dimension reduction & features', 'methods': ['pca', 'truncated_svd', 'tsne', 'umap', 'kernel_pca', 'fast_ica', 'nmf', 'mutual_information']},
+ {'id': 'optimization', 'label': 'Optimization & decision analysis', 'methods': ['linear_programming', 'mixed_integer_programming']},
+ {'id': 'survival', 'label': 'Survival analysis', 'methods': ['kaplan_meier', 'cox_ph']},
+]
+
 ADDITIONAL_METHODS=json.loads((Path(__file__).parent/'additional/catalog.json').read_text())
-CATEGORIES.insert(-1,{'id':'optimization','label':'Optimization & decision analysis','methods':[]})
+_registered={method:group['id'] for group in CATEGORIES for method in group['methods']}
+if len(_registered)!=sum(len(group['methods']) for group in CATEGORIES):
+    raise ValueError('Every analysis method must have exactly one primary category.')
 for method,spec in ADDITIONAL_METHODS.items():
-    group=next(group for group in CATEGORIES if group['id']==spec['category'])
-    methods=group['methods'];after=spec.get('after')
-    methods.insert(methods.index(after)+1 if after in methods else len(methods),method)
+    if _registered.get(method)!=spec['category']:
+        raise ValueError(f'Place {method} explicitly in its primary category before publishing its controls.')
 
 
 def methodology_catalog():

@@ -1,6 +1,6 @@
 # 분석 방법론과 기본 표시 순서
 
-현재 분석 catalog는 실행 가능한 97개 방법을 12개 주분야에 한 번씩 배치합니다. 각 분야 안의 기본 순서는 기초적이고 일반적인 방법을 먼저 보여 주는 편집 순서입니다. 실사용 횟수를 수집한 인기 순위가 아닙니다.
+현재 분석 catalog는 실행 가능한 97개 방법을 12개 주분야에 한 번씩 배치합니다. 각 분야 안의 기본 순서는 기초적이고 일반적인 방법을 먼저 보여 주는 편집 순서입니다. 실사용 횟수를 수집한 인기 순위가 아닙니다. 정규성 검정은 Shapiro–Wilk를 첫 항목으로 유지하고 대체 진단법은 뒤에 둡니다. 회귀는 선형·규제 회귀부터, 이상치는 단순 통계 기준부터, 차원축소는 PCA·SVD부터 시작합니다. 시계열의 탐색용 분해는 앞에, 전문적인 변동성 모형은 뒤에 배치합니다. Mutual Information은 임베딩이 아닌 피처 점수 기능이므로 차원축소 방법 뒤에 배치합니다.
 
 ## 실행 가능한 주분야
 
@@ -8,14 +8,14 @@
 | --- | --- |
 | 기술통계·분포 (4) | 기술 통계 → 정규 Q–Q 그림 → 누적분포(ECDF) → 정규·감마·Weibull 최대우도 분포 적합 |
 | 탐색적 분석·상관 (2) | 상관 분석(Pearson·Spearman) → Kendall tau-b |
-| 통계적 추론·검정 (21) | 기존 검정에 D’Agostino–Pearson·Anderson–Darling 정규성, Bartlett 등분산 검정, Bayesian 정규 평균 구간 추가 |
-| 회귀 (20) | 기존 회귀에 다항·가산 스플라인(GAM)·Bayesian Ridge·결정 트리·K-nearest neighbors·XGBoost·LightGBM·CatBoost 회귀와 랜덤 절편 선형 혼합모형 추가 |
-| 분류 (10) | 기존 분류에 Decision tree·SVM·K-nearest neighbors·Gaussian naive Bayes·XGBoost·LightGBM·CatBoost 추가 |
-| 군집 분석 (8) | 기존 방법에 Mini-batch K-means·Spectral·BIRCH 추가 |
-| 시계열 분석 (8) | 자기회귀·ARIMA·SARIMA·Holt–Winters·ETS 상태공간·GARCH 조건부 변동성·Prophet·고전적 계절 분해 |
-| 이상·변화 탐지 (9) | 기존 방법에 One-class SVM·강건 Z 점수·IQR 울타리·HBOS 추가 |
+| 통계적 추론·검정 (21) | Shapiro–Wilk 정규성 → 독립표본 t(Welch) → 대응표본 t → 단일표본 t → ANOVA → 카이제곱 → Levene → Mann–Whitney → Wilcoxon → Kruskal–Wallis → Welch ANOVA → Fisher 정확 → 두 표본 KS → McNemar → Friedman → Bootstrap 평균 신뢰구간 → Bartlett → D’Agostino–Pearson → Anderson–Darling → 베이지안 정규 평균 구간 → Hotelling T² |
+| 회귀 (20) | 선형 → Ridge → Lasso → Elastic Net → 다항 → Decision Tree → Random Forest → KNN → Gradient Boosting → SVR → XGBoost → LightGBM → CatBoost → Huber → 분위수 → PLS → Bayesian Ridge → 가산 스플라인(GAM) → 혼합효과 → 회귀 모델 비교 |
+| 분류 (10) | Logistic → Decision Tree → Gaussian Naive Bayes → KNN → Random Forest → SVM → Gradient Boosting → XGBoost → LightGBM → CatBoost |
+| 군집 분석 (8) | KMeans → 계층적 군집(Agglomerative) → DBSCAN → Gaussian Mixture → MiniBatch KMeans → HDBSCAN → BIRCH → Spectral |
+| 시계열 분석 (8) | 고전적 계절 분해 → 자기회귀 → ARIMA → Holt–Winters → SARIMA → ETS → Prophet → GARCH 조건부 변동성 |
+| 이상·변화 탐지 (9) | IQR → Robust Z-score → Isolation Forest → LOF → HBOS → One-Class SVM → CUSUM → Pettitt → ruptures |
 | 연관·패턴 분석 (3) | Apriori·FP-Growth·Eclat 연관 규칙 |
-| 차원 축소·특징 (8) | PCA·상호정보량 점수·Kernel PCA·FastICA·NMF·Truncated SVD·UMAP·t-SNE |
+| 차원 축소·특징 (8) | PCA → Truncated SVD → t-SNE → UMAP → Kernel PCA → FastICA → NMF → Mutual Information(피처 점수) |
 | 최적화·의사결정 (2) | 선형계획법 (LP)·혼합 정수 선형계획법 (MILP) |
 | 생존 분석 (2) | Kaplan–Meier 생존 추정 → Cox 비례위험 회귀 |
 
@@ -27,8 +27,8 @@
 
 | 원문 방법론 facet | 현재 카탈로그와의 관계 |
 | --- | --- |
-| 기술통계 분석 | 기술 통계, Q–Q, ECDF |
-| 탐색적 데이터 분석(EDA) | 기술 통계, Q–Q, ECDF, 분포 적합, 정규성, 상관, Kendall, PCA·기타 임베딩, 상호정보량 점수 |
+| 기술통계 분석 | 기술 통계, Q–Q, ECDF, 분포 적합 |
+| 탐색적 데이터 분석(EDA) | 기술 통계, Q–Q, ECDF, 정규성, 상관, Kendall, PCA |
 | 통계적 추론 및 검정 | 추론·검정 주분야의 21개 방법 |
 | 회귀 분석 | 회귀 주분야의 GAM 포함 및 Cox 비례위험 회귀 |
 | 분류 분석 | 분류 주분야의 10개 방법 |
@@ -42,8 +42,8 @@
 | 딥러닝 및 비정형 데이터 분석 | 실행 가능한 방법 없음. CPU 부스팅·UMAP은 딥러닝으로 분류하지 않음 |
 | 생성형 AI 및 지능형 분석 | 분석 추정 method ID는 없음. 앱의 AI agent 기능은 별도이며 통계 모델로 등록되지 않음. AutoML도 제공하지 않음 |
 
-정규성 검정은 통계적 추론·검정에 주배치하고, 분포 탐색 목적으로도 쓰일 수 있어 EDA facet에 포함합니다. PCA 계열과 특징 점수는 차원 축소·특징에 주배치하고 EDA에도 포함합니다. 변화점 방법은 이상·변화 탐지에 주배치하고 시계열 분석 facet에도 포함합니다. 생존 분석은 원문 14개 분류에 직접 속하지 않아 별도 확장 주분야로 둡니다. 인과 추론·실험, 딥러닝·비정형 데이터, 생성형 AI 분석은 계속 미지원입니다.
+정규성 검정은 통계적 추론·검정에 주배치하고, 분포 탐색 목적으로도 쓰일 수 있어 EDA facet에 포함합니다. 차원축소와 피처 점수는 차원 축소·특징에 주배치하며, PCA는 EDA facet에도 포함합니다. 변화점 방법은 이상·변화 탐지에 주배치하고 시계열 분석 facet에도 포함합니다. 생존 분석은 원문 14개 분류에 직접 속하지 않아 별도 확장 주분야로 둡니다. 인과 추론·실험, 딥러닝·비정형 데이터, 생성형 AI 분석은 계속 미지원입니다.
 
 ## 구현 기준
 
-주분야, 분야 안의 순서, 교차 facet은 `backend/app/features/analytics/methodology.py`의 catalog가 기준입니다. 서버 분석 catalog와 agent catalog는 이 메타데이터를 함께 제공합니다. 프런트엔드의 생성 파일을 바꾼 뒤에는 저장소 루트에서 `python scripts/update_analysis_catalog.py`를 실행하고, `python scripts/update_analysis_catalog.py --check`로 동기화 여부를 확인합니다. [작업 흐름과 메뉴 안내](navigation.md)에는 현재 UI의 실행 분야가, [분석 가이드](analytics.md)에는 분석 절차와 제한이 설명되어 있습니다.
+주분야, 분야 안의 순서, 교차 facet은 `backend/app/features/analytics/methodology.py`의 catalog가 기준입니다. 서버 분석 catalog와 agent catalog는 이 메타데이터를 함께 제공합니다. 방법을 추가하거나 순서를 바꿀 때에는 이 목록에 위치를 명시합니다. 매개변수 정의의 등록 순서는 표시 순서에 영향을 주지 않습니다. 원본 목록을 수정한 뒤에는 저장소 루트에서 `python scripts/update_analysis_catalog.py`를 실행하고, `python scripts/update_analysis_catalog.py --check`로 동기화 여부를 확인합니다. [작업 흐름과 메뉴 안내](navigation.md)에는 현재 UI의 실행 분야가, [분석 가이드](analytics.md)에는 분석 절차와 제한이 설명되어 있습니다.

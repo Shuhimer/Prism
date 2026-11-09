@@ -48,7 +48,6 @@
         ]
       }
     },
-    "after": "logistic_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -114,7 +113,6 @@
         }
       }
     },
-    "after": "random_forest_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -169,7 +167,6 @@
         ]
       }
     },
-    "after": "svm_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -206,7 +203,6 @@
         "maximum": 1
       }
     },
-    "after": "knn_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -248,7 +244,6 @@
         "default": false
       }
     },
-    "after": "regression",
     "persist_model": false,
     "tuning": false
   },
@@ -292,7 +287,6 @@
         "maximum": 100
       }
     },
-    "after": "elasticnet",
     "persist_model": false,
     "tuning": false
   },
@@ -347,7 +341,6 @@
         ]
       }
     },
-    "after": "gradient_boosting_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -398,7 +391,6 @@
         "maximum": 1000
       }
     },
-    "after": "ridge",
     "persist_model": false,
     "tuning": false
   },
@@ -442,7 +434,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "kmeans",
     "persist_model": false,
     "tuning": false
   },
@@ -479,7 +470,6 @@
         "maximum": 200
       }
     },
-    "after": "hdbscan",
     "persist_model": false,
     "tuning": false
   },
@@ -516,7 +506,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "birch",
     "persist_model": false,
     "tuning": false
   },
@@ -556,7 +545,6 @@
         "maximum": 100
       }
     },
-    "after": "pca",
     "persist_model": false,
     "tuning": false
   },
@@ -600,7 +588,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "kernel_pca",
     "persist_model": false,
     "tuning": false
   },
@@ -637,7 +624,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "fast_ica",
     "persist_model": false,
     "tuning": false,
     "nonnegative": true
@@ -675,7 +661,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "nmf",
     "persist_model": false,
     "tuning": false
   },
@@ -719,7 +704,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "truncated_svd",
     "persist_model": false,
     "tuning": false
   },
@@ -749,7 +733,6 @@
         "maximum": 100
       }
     },
-    "after": "lof",
     "persist_model": false,
     "tuning": false
   },
@@ -772,7 +755,6 @@
         "maximum": 10
       }
     },
-    "after": "isolation_forest",
     "persist_model": false,
     "tuning": false
   },
@@ -795,7 +777,6 @@
         "maximum": 5
       }
     },
-    "after": "robust_zscore",
     "persist_model": false,
     "tuning": false
   },
@@ -825,7 +806,6 @@
         "maximum": 0.5
       }
     },
-    "after": "one_class_svm",
     "persist_model": false,
     "tuning": false
   },
@@ -840,7 +820,6 @@
     "max_rows": 10000,
     "minimum_rows": 8,
     "controls": {},
-    "after": "normality",
     "persist_model": false,
     "tuning": false
   },
@@ -855,7 +834,6 @@
     "max_rows": 10000,
     "minimum_rows": 8,
     "controls": {},
-    "after": "dagostino_normality",
     "persist_model": false,
     "tuning": false
   },
@@ -870,7 +848,6 @@
     "max_rows": 10000,
     "minimum_rows": 4,
     "controls": {},
-    "after": "levene",
     "persist_model": false,
     "tuning": false
   },
@@ -921,7 +898,6 @@
         "maximum": 0.999
       }
     },
-    "after": "bootstrap_mean_ci",
     "persist_model": false,
     "tuning": false
   },
@@ -958,7 +934,6 @@
         "maximum": 5
       }
     },
-    "after": "association_rules",
     "persist_model": false,
     "tuning": false
   },
@@ -1030,7 +1005,6 @@
         "maximum": 0.999
       }
     },
-    "after": "autoregression",
     "persist_model": false,
     "tuning": false
   },
@@ -1130,7 +1104,6 @@
         "maximum": 0.999
       }
     },
-    "after": "arima",
     "persist_model": false,
     "tuning": false
   },
@@ -1218,7 +1191,6 @@
         }
       }
     },
-    "after": "sarima",
     "persist_model": false,
     "tuning": false
   },
@@ -1241,7 +1213,6 @@
         "maximum": 500
       }
     },
-    "after": "pls_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -1292,7 +1263,6 @@
         "maximum": 60
       }
     },
-    "after": null,
     "persist_model": false,
     "tuning": false
   },
@@ -1343,7 +1313,6 @@
         "maximum": 60
       }
     },
-    "after": null,
     "persist_model": false,
     "tuning": false
   },
@@ -1373,7 +1342,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "pca",
     "persist_model": false,
     "tuning": false
   },
@@ -1424,7 +1392,6 @@
         "maximum": 0.5
       }
     },
-    "after": "gradient_boosting_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -1475,7 +1442,6 @@
         "maximum": 0.5
       }
     },
-    "after": "xgboost_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -1526,7 +1492,6 @@
         "maximum": 0.5
       }
     },
-    "after": "lightgbm_classification",
     "persist_model": false,
     "tuning": false
   },
@@ -1577,7 +1542,6 @@
         "maximum": 0.5
       }
     },
-    "after": "gradient_boosting_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -1628,7 +1592,6 @@
         "maximum": 0.5
       }
     },
-    "after": "xgboost_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -1679,7 +1642,6 @@
         "maximum": 0.5
       }
     },
-    "after": "lightgbm_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -1725,7 +1687,6 @@
         "maximum": 2147483647
       }
     },
-    "after": "truncated_svd",
     "persist_model": false,
     "tuning": false
   },
@@ -1758,7 +1719,6 @@
         "maximum": 80
       }
     },
-    "after": "ecdf",
     "persist_model": false,
     "tuning": false
   },
@@ -1809,7 +1769,6 @@
         "maximum": 100000
       }
     },
-    "after": "polynomial_regression",
     "persist_model": false,
     "tuning": false
   },
@@ -1846,7 +1805,6 @@
         "maximum": 5
       }
     },
-    "after": "fpgrowth",
     "persist_model": false,
     "tuning": false
   },
@@ -1931,7 +1889,6 @@
         "default": false
       }
     },
-    "after": "holt_winters",
     "persist_model": false,
     "tuning": false
   },
@@ -1998,7 +1955,6 @@
         ]
       }
     },
-    "after": "ets",
     "persist_model": false,
     "tuning": false
   },
@@ -2078,7 +2034,6 @@
         "default": false
       }
     },
-    "after": "garch",
     "persist_model": false,
     "tuning": false
   }

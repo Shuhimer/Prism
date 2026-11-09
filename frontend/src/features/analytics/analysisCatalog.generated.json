@@ -23,24 +23,24 @@
       "label": "Statistical inference & tests",
       "methods": [
         "normality",
-        "dagostino_normality",
-        "anderson_normality",
         "ttest",
         "paired_t",
         "onesample_t",
         "anova",
-        "levene",
-        "bartlett",
         "chi_square",
-        "welch_anova",
+        "levene",
         "mannwhitney",
         "wilcoxon",
         "kruskal",
+        "welch_anova",
         "fisher_exact",
         "ks_2samp",
         "mcnemar",
         "friedman",
         "bootstrap_mean_ci",
+        "bartlett",
+        "dagostino_normality",
+        "anderson_normality",
         "bayesian_mean",
         "hotelling"
       ]
@@ -50,23 +50,23 @@
       "label": "Regression models",
       "methods": [
         "regression",
-        "polynomial_regression",
-        "gam",
         "ridge",
-        "bayesian_ridge",
         "lasso",
         "elasticnet",
+        "polynomial_regression",
         "decision_tree_regression",
         "random_forest_regression",
+        "knn_regression",
         "gradient_boosting_regression",
+        "svr",
         "xgboost_regression",
         "lightgbm_regression",
         "catboost_regression",
-        "knn_regression",
-        "svr",
         "huber",
         "quantile_regression",
         "pls_regression",
+        "bayesian_ridge",
+        "gam",
         "mixed_effects",
         "regression_compare"
       ]
@@ -77,10 +77,10 @@
       "methods": [
         "logistic_classification",
         "decision_tree_classification",
+        "gaussian_naive_bayes",
+        "knn_classification",
         "random_forest_classification",
         "svm_classification",
-        "knn_classification",
-        "gaussian_naive_bayes",
         "gradient_boosting_classification",
         "xgboost_classification",
         "lightgbm_classification",
@@ -92,10 +92,10 @@
       "label": "Cluster analysis",
       "methods": [
         "kmeans",
-        "minibatch_kmeans",
         "agglomerative_clustering",
         "dbscan",
         "gaussian_mixture",
+        "minibatch_kmeans",
         "hdbscan",
         "birch",
         "spectral_clustering"
@@ -105,29 +105,29 @@
       "id": "temporal",
       "label": "Time series analysis",
       "methods": [
+        "seasonal_decompose",
         "autoregression",
         "arima",
-        "sarima",
         "holt_winters",
+        "sarima",
         "ets",
-        "garch",
         "prophet",
-        "seasonal_decompose"
+        "garch"
       ]
     },
     {
       "id": "anomalies",
       "label": "Anomaly & change detection",
       "methods": [
-        "isolation_forest",
-        "robust_zscore",
         "iqr_outliers",
+        "robust_zscore",
+        "isolation_forest",
         "lof",
-        "one_class_svm",
         "hbos",
-        "ruptures",
+        "one_class_svm",
         "cusum",
-        "pettitt"
+        "pettitt",
+        "ruptures"
       ]
     },
     {
@@ -144,13 +144,13 @@
       "label": "Dimension reduction & features",
       "methods": [
         "pca",
-        "mutual_information",
+        "truncated_svd",
+        "tsne",
+        "umap",
         "kernel_pca",
         "fast_ica",
         "nmf",
-        "truncated_svd",
-        "umap",
-        "tsne"
+        "mutual_information"
       ]
     },
     {
@@ -220,7 +220,6 @@
           ]
         }
       },
-      "after": "logistic_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -286,7 +285,6 @@
           }
         }
       },
-      "after": "random_forest_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -341,7 +339,6 @@
           ]
         }
       },
-      "after": "svm_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -378,7 +375,6 @@
           "maximum": 1
         }
       },
-      "after": "knn_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -420,7 +416,6 @@
           "default": false
         }
       },
-      "after": "regression",
       "persist_model": false,
       "tuning": false
     },
@@ -464,7 +459,6 @@
           "maximum": 100
         }
       },
-      "after": "elasticnet",
       "persist_model": false,
       "tuning": false
     },
@@ -519,7 +513,6 @@
           ]
         }
       },
-      "after": "gradient_boosting_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -570,7 +563,6 @@
           "maximum": 1000
         }
       },
-      "after": "ridge",
       "persist_model": false,
       "tuning": false
     },
@@ -614,7 +606,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "kmeans",
       "persist_model": false,
       "tuning": false
     },
@@ -651,7 +642,6 @@
           "maximum": 200
         }
       },
-      "after": "hdbscan",
       "persist_model": false,
       "tuning": false
     },
@@ -688,7 +678,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "birch",
       "persist_model": false,
       "tuning": false
     },
@@ -728,7 +717,6 @@
           "maximum": 100
         }
       },
-      "after": "pca",
       "persist_model": false,
       "tuning": false
     },
@@ -772,7 +760,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "kernel_pca",
       "persist_model": false,
       "tuning": false
     },
@@ -809,7 +796,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "fast_ica",
       "persist_model": false,
       "tuning": false,
       "nonnegative": true
@@ -847,7 +833,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "nmf",
       "persist_model": false,
       "tuning": false
     },
@@ -891,7 +876,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "truncated_svd",
       "persist_model": false,
       "tuning": false
     },
@@ -921,7 +905,6 @@
           "maximum": 100
         }
       },
-      "after": "lof",
       "persist_model": false,
       "tuning": false
     },
@@ -944,7 +927,6 @@
           "maximum": 10
         }
       },
-      "after": "isolation_forest",
       "persist_model": false,
       "tuning": false
     },
@@ -967,7 +949,6 @@
           "maximum": 5
         }
       },
-      "after": "robust_zscore",
       "persist_model": false,
       "tuning": false
     },
@@ -997,7 +978,6 @@
           "maximum": 0.5
         }
       },
-      "after": "one_class_svm",
       "persist_model": false,
       "tuning": false
     },
@@ -1012,7 +992,6 @@
       "max_rows": 10000,
       "minimum_rows": 8,
       "controls": {},
-      "after": "normality",
       "persist_model": false,
       "tuning": false
     },
@@ -1027,7 +1006,6 @@
       "max_rows": 10000,
       "minimum_rows": 8,
       "controls": {},
-      "after": "dagostino_normality",
       "persist_model": false,
       "tuning": false
     },
@@ -1042,7 +1020,6 @@
       "max_rows": 10000,
       "minimum_rows": 4,
       "controls": {},
-      "after": "levene",
       "persist_model": false,
       "tuning": false
     },
@@ -1093,7 +1070,6 @@
           "maximum": 0.999
         }
       },
-      "after": "bootstrap_mean_ci",
       "persist_model": false,
       "tuning": false
     },
@@ -1130,7 +1106,6 @@
           "maximum": 5
         }
       },
-      "after": "association_rules",
       "persist_model": false,
       "tuning": false
     },
@@ -1202,7 +1177,6 @@
           "maximum": 0.999
         }
       },
-      "after": "autoregression",
       "persist_model": false,
       "tuning": false
     },
@@ -1302,7 +1276,6 @@
           "maximum": 0.999
         }
       },
-      "after": "arima",
       "persist_model": false,
       "tuning": false
     },
@@ -1390,7 +1363,6 @@
           }
         }
       },
-      "after": "sarima",
       "persist_model": false,
       "tuning": false
     },
@@ -1413,7 +1385,6 @@
           "maximum": 500
         }
       },
-      "after": "pls_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -1464,7 +1435,6 @@
           "maximum": 60
         }
       },
-      "after": null,
       "persist_model": false,
       "tuning": false
     },
@@ -1515,7 +1485,6 @@
           "maximum": 60
         }
       },
-      "after": null,
       "persist_model": false,
       "tuning": false
     },
@@ -1545,7 +1514,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "pca",
       "persist_model": false,
       "tuning": false
     },
@@ -1596,7 +1564,6 @@
           "maximum": 0.5
         }
       },
-      "after": "gradient_boosting_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -1647,7 +1614,6 @@
           "maximum": 0.5
         }
       },
-      "after": "xgboost_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -1698,7 +1664,6 @@
           "maximum": 0.5
         }
       },
-      "after": "lightgbm_classification",
       "persist_model": false,
       "tuning": false
     },
@@ -1749,7 +1714,6 @@
           "maximum": 0.5
         }
       },
-      "after": "gradient_boosting_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -1800,7 +1764,6 @@
           "maximum": 0.5
         }
       },
-      "after": "xgboost_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -1851,7 +1814,6 @@
           "maximum": 0.5
         }
       },
-      "after": "lightgbm_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -1897,7 +1859,6 @@
           "maximum": 2147483647
         }
       },
-      "after": "truncated_svd",
       "persist_model": false,
       "tuning": false
     },
@@ -1930,7 +1891,6 @@
           "maximum": 80
         }
       },
-      "after": "ecdf",
       "persist_model": false,
       "tuning": false
     },
@@ -1981,7 +1941,6 @@
           "maximum": 100000
         }
       },
-      "after": "polynomial_regression",
       "persist_model": false,
       "tuning": false
     },
@@ -2018,7 +1977,6 @@
           "maximum": 5
         }
       },
-      "after": "fpgrowth",
       "persist_model": false,
       "tuning": false
     },
@@ -2103,7 +2061,6 @@
           "default": false
         }
       },
-      "after": "holt_winters",
       "persist_model": false,
       "tuning": false
     },
@@ -2170,7 +2127,6 @@
           ]
         }
       },
-      "after": "ets",
       "persist_model": false,
       "tuning": false
     },
@@ -2250,7 +2206,6 @@
           "default": false
         }
       },
-      "after": "garch",
       "persist_model": false,
       "tuning": false
     }
@@ -2296,24 +2251,24 @@
         "label": "Statistical inference & tests",
         "methods": [
           "normality",
-          "dagostino_normality",
-          "anderson_normality",
           "ttest",
           "paired_t",
           "onesample_t",
           "anova",
-          "levene",
-          "bartlett",
           "chi_square",
-          "welch_anova",
+          "levene",
           "mannwhitney",
           "wilcoxon",
           "kruskal",
+          "welch_anova",
           "fisher_exact",
           "ks_2samp",
           "mcnemar",
           "friedman",
           "bootstrap_mean_ci",
+          "bartlett",
+          "dagostino_normality",
+          "anderson_normality",
           "bayesian_mean",
           "hotelling"
         ],
@@ -2324,23 +2279,23 @@
         "label": "Regression models",
         "methods": [
           "regression",
-          "polynomial_regression",
-          "gam",
           "ridge",
-          "bayesian_ridge",
           "lasso",
           "elasticnet",
+          "polynomial_regression",
           "decision_tree_regression",
           "random_forest_regression",
+          "knn_regression",
           "gradient_boosting_regression",
+          "svr",
           "xgboost_regression",
           "lightgbm_regression",
           "catboost_regression",
-          "knn_regression",
-          "svr",
           "huber",
           "quantile_regression",
           "pls_regression",
+          "bayesian_ridge",
+          "gam",
           "mixed_effects",
           "regression_compare",
           "cox_ph"
@@ -2353,10 +2308,10 @@
         "methods": [
           "logistic_classification",
           "decision_tree_classification",
+          "gaussian_naive_bayes",
+          "knn_classification",
           "random_forest_classification",
           "svm_classification",
-          "knn_classification",
-          "gaussian_naive_bayes",
           "gradient_boosting_classification",
           "xgboost_classification",
           "lightgbm_classification",
@@ -2369,10 +2324,10 @@
         "label": "Cluster analysis",
         "methods": [
           "kmeans",
-          "minibatch_kmeans",
           "agglomerative_clustering",
           "dbscan",
           "gaussian_mixture",
+          "minibatch_kmeans",
           "hdbscan",
           "birch",
           "spectral_clustering"
@@ -2383,14 +2338,14 @@
         "id": "time_series",
         "label": "Time series analysis",
         "methods": [
+          "seasonal_decompose",
           "autoregression",
           "arima",
-          "sarima",
           "holt_winters",
+          "sarima",
           "ets",
-          "garch",
           "prophet",
-          "seasonal_decompose",
+          "garch",
           "ruptures",
           "cusum",
           "pettitt"
@@ -2401,15 +2356,15 @@
         "id": "anomaly",
         "label": "Anomaly & change detection",
         "methods": [
-          "isolation_forest",
-          "robust_zscore",
           "iqr_outliers",
+          "robust_zscore",
+          "isolation_forest",
           "lof",
-          "one_class_svm",
           "hbos",
-          "ruptures",
+          "one_class_svm",
           "cusum",
-          "pettitt"
+          "pettitt",
+          "ruptures"
         ],
         "supported": true
       },
@@ -2434,13 +2389,13 @@
         "label": "Dimension reduction & features",
         "methods": [
           "pca",
-          "mutual_information",
+          "truncated_svd",
+          "tsne",
+          "umap",
           "kernel_pca",
           "fast_ica",
           "nmf",
-          "truncated_svd",
-          "umap",
-          "tsne"
+          "mutual_information"
         ],
         "supported": true
       },

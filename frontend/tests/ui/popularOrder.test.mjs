@@ -27,6 +27,14 @@ test('common choices lead without losing specialized or future items', () => {
 });
 test('category restrictions keep popular models first and never add forbidden models', () => {
   const allowed = ['bootstrap_mean_ci', 'kruskal', 'welch_anova', 'anova', 'ttest'];
-  assert.deepEqual(prioritize(allowed, popularAnalyses, id => id), ['ttest', 'anova', 'welch_anova', 'kruskal', 'bootstrap_mean_ci']);
+  assert.deepEqual(prioritize(allowed, popularAnalyses, id => id), ['ttest', 'anova', 'kruskal', 'welch_anova', 'bootstrap_mean_ci']);
   assert.deepEqual(prioritize(['future_b', 'line', 'future_a', 'bar'], popularCharts, id => id), ['bar', 'line', 'future_b', 'future_a']);
+});
+
+test('category picker restores the editorial order from shuffled method cards', () => {
+  const expected = Object.fromEntries(analysisCatalog.categories.map(category => [category.id, category.methods]));
+  for (const [category, ids] of Object.entries(expected)) {
+    const shuffled = ids.map(id => ({ id })).reverse();
+    assert.deepEqual(prioritize(shuffled, popularAnalyses, item => item.id).map(item => item.id), ids, category);
+  }
 });
