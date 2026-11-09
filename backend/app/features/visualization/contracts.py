@@ -2,13 +2,13 @@
 from fastapi import HTTPException
 from ... import engine
 
-NEW_KINDS = {'qq','network','gantt','acf','bump','bland_altman','candlestick','mosaic','dumbbell','ecdf','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'}
-TIME_X = {'gantt','acf','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin'}
+NEW_KINDS = {'missingness','pacf','qq','network','gantt','acf','bump','bland_altman','candlestick','mosaic','dumbbell','ecdf','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'}
+TIME_X = {'pacf','gantt','acf','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin'}
 POINTS = {'scatter','bubble','density2d'}
 DISTRIBUTIONS = {'qq','ecdf','histogram','box','violin','kde'}
 MULTI = {'line','area','grouped','percent_stacked','stacked_area','multi_line','combo'}
-DIMENSIONS = {'heatmap','sunburst','parallel','scatter_matrix'}
-NO_X = {'qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix'}
+DIMENSIONS = {'missingness','heatmap','sunburst','parallel','scatter_matrix'}
+NO_X = {'missingness','qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix'}
 GROUP_REQUIRED = {'network','gantt','bump','mosaic','stacked','grouped','percent_stacked','stacked_area','matrix_heatmap','sankey'}
 
 
@@ -22,7 +22,7 @@ def validate(config, columns):
         if name:exists(name,'configured')
     if config.kind not in NO_X and config.kind not in {'box','violin'}:exists(config.x,'X')
     if config.kind in {'box','violin'} and config.x:exists(config.x,'group')
-    if config.kind not in {'network','gantt','mosaic','heatmap','parallel','scatter_matrix'}:
+    if config.kind not in {'missingness','network','gantt','mosaic','heatmap','parallel','scatter_matrix'}:
         if config.kind in POINTS and engine.temporal(columns.get(config.y,'')):pass
         elif config.aggregation=='count' and config.kind not in POINTS|DISTRIBUTIONS|{'interval','bullet','geo'}:exists(config.y,'counted measure')
         else:numeric(config.y,'Y measure')
@@ -36,6 +36,10 @@ def validate(config, columns):
     if config.kind in GROUP_REQUIRED and not config.measures:exists(config.group,'group')
     if config.kind=='sankey':exists(config.group,'target node')
     if config.kind=='matrix_heatmap':exists(config.group,'matrix row')
+    if config.kind=='missingness':
+        maximum=8 if config.missingness_view=='patterns' else 20
+        if not 2<=len(config.dimensions)<=maximum:raise HTTPException(422,f'Missingness {config.missingness_view} requires 2–{maximum} distinct dimensions.')
+        if config.metric is not None or config.group or config.measures:raise HTTPException(422,'Missingness uses selected dimensions without saved metric formulas or grouping.')
     if config.kind=='qq':
         from ..analytics.categorical import allowed_dtype
         if config.group and not allowed_dtype(columns[config.group]):raise HTTPException(422,'QQ comparison groups require scalar categorical values.')
@@ -59,7 +63,7 @@ def validate(config, columns):
             if not allowed_dtype(columns[name]):raise HTTPException(422,'Gantt task/resource labels require scalar text, boolean or numeric-code columns.')
         if config.metric is not None or config.measures or config.dimensions:raise HTTPException(422,'Gantt uses supplied typed-time endpoints and task/resource labels without metric formulas or extra measures.')
         if config.x_type not in {'auto','time'} or config.time_unit!='raw':raise HTTPException(422,'Gantt preserves supplied intervals without time buckets or categorical compression.')
-    if config.kind=='acf':
+    if config.kind in {'acf','pacf'}:
         if config.metric is not None or config.group or config.measures or config.dimensions:raise HTTPException(422,'ACF uses one ordinary numeric measurement and one order column, without groups or saved metric formulas.')
         if config.x==config.y or not(engine.numeric(columns[config.x]) or engine.temporal(columns[config.x])):raise HTTPException(422,'ACF requires a separate numeric or typed time order column.')
         if config.x_type=='category' or config.time_unit!='raw':raise HTTPException(422,'ACF preserves the supplied regular order without time buckets or category compression.')
@@ -131,13 +135,15 @@ def extended(config,columns):
 def catalog():
     from typing import get_args
     from ...charts import ChartKind
-    return {'charts':[{'kind':kind,'time_x':kind in TIME_X,'time_bucket':kind in TIME_X-POINTS-{'candlestick','acf','gantt'},
+    return {'charts':[{'kind':kind,'time_x':kind in TIME_X,'time_bucket':kind in TIME_X-POINTS-{'candlestick','acf','pacf','gantt'},
                        'numeric_or_time_y':kind in POINTS,'multi_measures':kind in MULTI,
                        'dimensions':kind in DIMENSIONS,'x_required':kind not in NO_X|{'box','violin'},
                        'group_required':kind in GROUP_REQUIRED,
-                       'required_extra':{'network':['group'],'gantt':['group'],'bump':['group'],'candlestick':['secondary_y','lower','upper'],'mosaic':['group'],'dumbbell':['secondary_y'],'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
+                       'required_extra':{'missingness':['dimensions'],'network':['group'],'gantt':['group'],'bump':['group'],'candlestick':['secondary_y','lower','upper'],'mosaic':['group'],'dumbbell':['secondary_y'],'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
                        'point_modes':['sample','full'] if kind in {'scatter','bubble','bland_altman'} else [],
-                       'dimension_limit':{'heatmap':20,'parallel':8,'scatter_matrix':5,'sunburst':4}.get(kind),
+                       'dimension_limit':{'missingness':20,'heatmap':20,'parallel':8,'scatter_matrix':5,'sunburst':4}.get(kind),
+                       'missingness_contract':{'numeric_y_required':False,'minimum_dimensions':2,'views':['patterns','co_missing'],'dimensions':{'patterns':[2,8],'co_missing':[2,20]},'pattern_display_limit':30,'full_pattern_limit':256,'pattern_policy':'NULL only; nonfinite counts separately; blanks observed','selection':'none; masks and pair rates are derived aggregates'} if kind=='missingness' else None,
+                       'pacf_contract':{'minimum_rows':3,'order':'x','measurement':'y','max_rows':100000,'max_lags':1000,'default_lags':40,'estimator':'Yule–Walker/Durbin with biased autocovariances','reference':'pointwise white-noise approximation','selection':'none; lag is not a source coordinate'} if kind=='pacf' else None,
                        'qq_contract':{'measurement':'y','x_required':False,'optional_group':'group','group_limit':12,'group_missing':'NULL separate; native numeric special group aliases retained','plotting_positions':'Hazen (rank-0.5)/full group N','reference_line':'Full-population type7 Q1/Q3 through standard normal quartiles; N1 line unavailable, constants flat','display_budget':'max_points default5000/cap20000; deterministic rank thinning preserves tails, never source sampling','selection':'native measurement IN plus optional group IN; all native ties, no theoretical-X brush','precision':'native numeric sorting/keys; engineering Float64 display with original text/status','global_cost':'Full source count/order/rank can scan and spill; bounded output is not constant work'} if kind=='qq' else None,
                        'network_contract':{'source':'x','target':'group','optional_weight':'y','aggregation':'count without weight; nonnegative finite weight sum otherwise, normalized in saved requests','numeric_y_required':False,'node_limit':100,'edge_limit':1000,'layout':'canonical typed-node deterministic circle; layout distances are not statistical distances','topology':'cycles, reciprocal edges, self-loops and zero-weight edges retained','selection':'original source AND target membership; nodes informational, no incident OR/brush','identity':'typed native numeric/boolean/string keys; role predicates preserve native labels and signed-zero aliases','invalid_rows':'explicit error; never silently drop relationships'} if kind=='network' else None,
                        'gantt_contract':{'start':'x','end':'y','task':'group','optional_resource':'resource','full_interval_limit':2000,'endpoints':'typed date/timestamps; native end >= start; same-column milestone allowed','viewport':'all bounded intervals retained; no hidden latest or random sampling','selection':'native task/start/end/resource membership; all exact duplicate tuples','overlap_brush':False,'precision':'native nanosecond duration distinguishes milestones from Float64 collapsed positive intervals'} if kind=='gantt' else None,
@@ -165,7 +171,7 @@ def selection_roles(config, columns):
     if kind=='qq':return [(config.y,'in')]+([(config.group,'in')] if config.group else [])
     if kind=='network':return [(config.x,'in'),(config.group,'in')]
     if kind=='gantt':return [(config.x,'in'),(config.y,'in'),(config.group,'in')]+([(config.resource,'in')] if config.resource else [])
-    if kind=='acf':return []
+    if kind in {'acf','pacf','missingness'}:return []
     if kind=='bump':return [(config.x,'range'),(config.group,'in')]
     if kind=='bland_altman':return [(config.x,'range'),(config.y,'range')]
     if kind=='candlestick':return [(config.x,'range')]

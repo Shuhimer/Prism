@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
-ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq']
+ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq','missingness','pacf']
 
 
 from .query_models import CrossFilter, RelatedFilter
@@ -52,6 +52,8 @@ class ChartConfig(BaseModel):
     series_window_rows: int = Field(100000,ge=2,le=100000)
     series_grid: Literal['auto','elapsed','calendar'] = 'auto'
     acf_lags: int = Field(40,ge=1,le=1000)
+    pacf_lags: int = Field(40,ge=1,le=1000)
+    missingness_view: Literal['patterns','co_missing'] = 'patterns'
     series_mode: Literal['single','group'] = 'single'
     measures: list[str] = Field(default_factory=list,max_length=6)
     dimensions: list[str] = Field(default_factory=list,max_length=20)

@@ -1,0 +1,17 @@
+{
+  "status": "final compact scale fix frozen; targeted actual recapture pending",
+  "manifest": "/tmp/followup-r04-compact-ux-manifest.json",
+  "build_path": "/tmp/followup-r04-compact-ux-dist",
+  "full_frontend_test_files": 69,
+  "full_frontend_tests_log": "/tmp/followup-r04-full-npm-test.log",
+  "last_change": "Actual compact QQ exponent clipping: concise scale label and separate semantic qualifier; raw factor unchanged",
+  "final_targeted_test_log": "/tmp/followup-compact-scale-test.log",
+  "final_tsc_log": "/tmp/followup-compact-scale-tsc.log",
+  "final_vite_log": "/tmp/followup-r04-compact-build.log",
+  "final_vite_seconds": 14.52,
+  "source_whitespace": "diff check and tracked/untracked frontend text EOF audit PASS",
+  "production_dist_modified": false,
+  "actual_browser_claim": false,
+  "full_frontend_tests": "PASS after all final source changes",
+  "full_frontend_test_duration_ms": 35959.980311
+}

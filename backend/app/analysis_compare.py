@@ -2,16 +2,14 @@
 import math
 from scipy import stats
 
-def welch_effect(rows):
-    a,b = rows
-    va,vb = a['std']**2/a['count'], b['std']**2/b['count']
-    se = math.sqrt(va+vb)
-    df = (va+vb)**2/(va**2/(a['count']-1)+vb**2/(b['count']-1))
-    delta = a['mean']-b['mean']; margin = stats.t.ppf(.975, df)*se
-    return {'title':'Mean difference: first group minus second (95% CI)',
-            'columns':['first_group','second_group','difference','ci_lower','ci_upper','degrees_of_freedom'],
-            'rows':[{'first_group':a['group'],'second_group':b['group'],'difference':delta,
-                     'ci_lower':float(delta-margin),'ci_upper':float(delta+margin),'degrees_of_freedom':df}]}
+def welch_effect(rows,confidence_level=.95):
+    """Compatibility formatter using the same stable kernel and actual level."""
+    from decimal import Decimal
+    from .features.analytics.mean_inference import welch
+    summaries=[{'n':row['count'],'mean':Decimal(row['mean_text']) if row.get('mean_text') is not None else row['mean'],'variance':Decimal(row['variance_text']) if row.get('variance_text') is not None else Decimal.from_float(float(row['std']))**2} for row in rows]
+    receipt=welch(*summaries,confidence_level=confidence_level)
+    receipt.update(first_group=rows[0]['group'],second_group=rows[1]['group'],difference=receipt['estimate'],degrees_of_freedom=receipt['df'])
+    return {'title':f'Mean difference: first group minus second ({confidence_level:.1%} CI)','columns':list(receipt),'rows':[receipt]}
 
 
 def compare(left, right):

@@ -2,6 +2,8 @@ import { t } from './i18n';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
+  get missingness(){return t('분포');},
+  get pacf(){return t('추세');},
   get qq(){return t('분포');},
   get network(){return t('흐름·계층');},
   get gantt(){return t('추세');},

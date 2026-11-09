@@ -4,7 +4,7 @@ export type BrushArea = { panelId?:string; coordRange?: number[] | number[][]; x
 export type BrushMode = 'rect' | 'lineX' | 'lineY';
 const aggregates = new Set(['bar','line','area','horizontal','histogram','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','interval','waterfall','box','violin','matrix_heatmap','kde','ecdf','dumbbell','candlestick']);
 export function brushMode(config: ChartConfig, data: ChartResult): BrushMode | null {
-  if(config.kind==='qq'||config.kind==='gantt'||config.kind==='network')return null;
+  if(config.kind==='missingness'||config.kind==='pacf'||config.kind==='qq'||config.kind==='gantt'||config.kind==='network')return null;
   if(config.kind==='acf')return null;
   if(config.kind==='bump')return data.x_axis_type==='time'?'lineX':null;
   if (['scatter','bubble','scatter_matrix','density2d','geo','matrix_heatmap'].includes(config.kind)) return 'rect';

@@ -123,7 +123,9 @@ def definition(identifier):
 
 
 def profile_source(sql):
+    import duckdb
     from . import engine
+    from .features.datasets.profile_numeric import needs_recovery, recover_chunk, summary_column
     with engine.session() as connection:
         columns = engine.schema(connection,sql)
         if not columns: raise HTTPException(422, '데이터에 열이 없습니다.')
@@ -148,11 +150,17 @@ def profile_source(sql):
                               f'{"approx_quantile" if approximate else "quantile_cont"}({val},0.5) AS d{index}',
                               f'count(*) FILTER (WHERE {val} NOT IN (0,1)) AS b{index}',
                               (f'approx_count_distinct({val})' if approximate else f'count(DISTINCT {val})')+f' AS f{index}']
-            stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
+            try:
+                stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
+            except duckdb.OutOfRangeException:
+                stats=recover_chunk(connection,sql,chunk,approximate)
+            else:
+                if needs_recovery(stats,chunk):
+                    stats=recover_chunk(connection,sql,chunk,approximate)
             for index,(name,dtype) in enumerate(chunk):
                 is_numeric=engine.numeric(dtype)
                 result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-                if is_numeric: summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
+                if is_numeric: summary.append(summary_column(stats,index,name,approximate))
         selected,limit,preview_meta=engine.preview_window(columns)
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
         preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}',exact_decimals=True)

@@ -32,7 +32,7 @@ flowchart LR
 | 작업·복구 | 접수와 outbox 트랜잭션, lane admission, lease·fencing, 로컬 큐 슬롯 소유권 | `cluster/test_cluster.py`, `test_cache_scheduling.py`, `infrastructure/test_job_admission.py` |
 | 데이터·모델링 | 불변 Parquet, 다중 소스 join/pivot, 관리 소스의 원자적 버전 게시·schema drift | `data/`, `cluster/test_managed_sources_cluster.py` |
 | 전처리 | DAG source/분기/Join/Concat, GUI 표현식, 자유 Python의 별도 컨테이너/Job | `data/test_preparation.py`, `cluster/test_preparation_cluster.py` |
-| 차트·대시보드 | 44종의 입력과 선택 조건, 시간 집계, 공유 화면의 실제 표시 컬럼 제한 | `dashboard/test_chart_catalog.py`, `tools/charts_acceptance.py` |
+| 차트·대시보드 | 46종의 입력과 선택 조건, 시간 집계, 공유 화면의 실제 표시 컬럼 제한 | `dashboard/test_chart_catalog.py`, `tools/charts_acceptance.py` |
 | 통계·ML | 목적별 분석, 저장 실행·모델·시나리오, JSON 기반 안전한 예측 상태 | `analytics/`, `tools/analytics_acceptance.py` |
 | AI | 집계 메타데이터·텍스트 화면 맥락·typed tool, 제안 검증과 사용자 적용 | `ai/`, `tools/improvement_acceptance.py` |
 | 운영 | 계정·활동·보존·복구·스케줄·SMTP, 백업/복원과 비루트 배포 | `accounts/`, `infrastructure/`, `cluster/test_backup_restore.py` |
@@ -99,4 +99,4 @@ Parquet 조회·프로파일링은 Polars와 DuckDB 모두 S3 범위 읽기를 �
 Kubernetes 실행은 로컬 중첩 환경에서 overlay mount 제약과 `/dev/kmsg` 부재 때문에 kubelet을 시작하지 못했다. Docker의 실제 격리·출력 전달 테스트와 Kubernetes Job 설정/전달 코드 검증은 통과했지만, 실제 Kubernetes/CNI, IAM 및 외부 AI 제공자 연동은 대상 환경의 인수 항목이다.
 
 
-최신 차트·분석 확장과 카탈로그44종/52종의 실제 실행·공유·UI 검증은 [확장 검증 기록](../validation/chart-analysis-expansion.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신44종 전체의 단일 실행으로 재명명하지 않는다.
+최신 차트·분석 확장과 카탈로그46종/52종의 실제 실행·공유·UI 검증은 [추가 확장 검증 기록](../validation/chart-analysis-followup.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신46종 전체의 단일 실행으로 재명명하지 않는다.

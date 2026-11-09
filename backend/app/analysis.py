@@ -37,6 +37,7 @@ class AnalysisConfig(BaseModel):
     confidence_level: float = Field(default=.95,ge=.5,le=.999,allow_inf_nan=False)
     positive_category: str = Field(default='',max_length=8192)
     null_mean: float = Field(default=0, allow_inf_nan=False)
+    null_mean_by_feature: dict[str, float] | None = None
     order_column: str = ''
     order_columns: list[str] = Field(default_factory=list, max_length=16)
 
@@ -193,16 +194,19 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         groups = [frame.loc[frame[request.group].notna() & frame[request.group].astype(str).eq(label), features[0]].replace([np.inf, -np.inf], np.nan).dropna().to_numpy() for label in labels]
         if any(len(group) < 2 for group in groups):
             raise HTTPException(422, '각 집단에 유효한 관측값이 2개 이상 필요합니다.')
-        if all(np.var(group) == 0 for group in groups):
+        if request.method!='ttest' and all(np.var(group) == 0 for group in groups):
             raise HTTPException(422, '집단 내 변동이 없어 검정을 계산할 수 없습니다.')
-        test = stats.ttest_ind(*groups, equal_var=False) if request.method == 'ttest' else stats.f_oneway(*groups)
-        result['metrics'] = [{'label': '검정 통계량', 'value': test.statistic}, {'label': 'p-value', 'value': test.pvalue}]
+        test = None if request.method == 'ttest' else stats.f_oneway(*groups)
+        result['metrics'] = [] if test is None else [{'label': '검정 통계량', 'value': test.statistic}, {'label': 'p-value', 'value': test.pvalue}]
         result['tables'] = [table('집단별 요약', pd.DataFrame([{'group': label, 'count': len(group), 'mean': np.mean(group), 'std': np.std(group, ddof=1)} for label, group in zip(labels, groups)]))]
         result['used_rows'] = sum(map(len, groups))
         result['dropped_rows'] = len(frame) - result['used_rows']
         if request.method == 'ttest':
-            from .analysis_compare import welch_effect
-            result['tables'].append(welch_effect(result['tables'][0]['rows']))
+            from .features.analytics import mean_inference as mean
+            from .features.analytics.mean_result import attach
+            receipt=mean.welch(mean.summarize(groups[0]),mean.summarize(groups[1]),request.confidence_level)
+            receipt.update(first_group=str(labels[0]),second_group=str(labels[1]),feature=features[0])
+            attach(result,receipt)
         result['notes'].append('첫 번째 선택 변수만 검정합니다. 독립 관측·표본 추출 및 분포 가정은 사용자가 검토해야 합니다. ANOVA는 등분산 가정을 사용합니다.')
     elif request.method == 'regression':
         if request.target not in numeric or request.target in features:
@@ -229,6 +233,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         from .features.analytics.estimators import record as record_estimator
         record_estimator(result,model)
         prediction = model.predict(test_x)
+        from .features.analytics.residual_diagnostics import evaluate as residual_evaluate
+        from .features.analytics.evaluation import public_evaluation
+        result['diagnostics']=residual_evaluate(test_y,prediction,evaluation=public_evaluation(result.get('evaluation')))
         from .features.analytics.linear_state import encode_linear
         result['simulation'] = encode_linear(model,train_x,features,request.target)
         result['used_rows'] = len(joined)

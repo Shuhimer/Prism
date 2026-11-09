@@ -32,7 +32,7 @@ def rank(columns, stats, rows, request):
     min_rows=30 if method in CLASSIFIERS else 20 if method in REGRESSIONS else 10 if method in CHANGES|{'friedman'} else 5 if method in MINING|SUPERVISED|{'kaplan_meier'} else 0 if method=='descriptive' else 1 if method=='association_rules' else 3
     if method=='ruptures':min_rows=2*request.change_points.min_size
     if method=='seasonal_decompose':min_rows=2*request.hyperparameters.seasonal_period
-    if method=='welch_anova':min_rows=2
+    if method in {'onesample_t','paired_t','ttest','welch_anova'}:min_rows=2
     if method=='ks_2samp':min_rows=1
     if method=='hdbscan':
         from .density_hierarchy_policy import effective_min_samples
@@ -61,7 +61,7 @@ def rank(columns, stats, rows, request):
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
             constant=(low is None or low==high) if column['numeric'] and method not in {'chi_square','mcnemar','fisher_exact'} else unique<=1
             if method in {'chi_square','mcnemar','fisher_exact'} and unique>(2 if method in {'mcnemar','fisher_exact'} else 20):excluded.append('category_limit')
-            if constant and method not in {'descriptive','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan'}:excluded.append('no_variation')
+            if constant and method not in {'descriptive','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan','onesample_t','paired_t','ttest'}:excluded.append('no_variation')
             if method=='association_rules' and (metric.get('non_binary',0)>0 or constant):excluded.append('binary_required')
             if method=='association_rules' and metric.get('mean',0) is not None and metric.get('mean',0)<request.hyperparameters.min_support:excluded.append('insufficient_support')
             if constant:reasons.append('constant')

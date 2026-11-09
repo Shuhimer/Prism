@@ -173,7 +173,8 @@ def check(identifier,request,source_override=None,profile_override=None):
         minimum=30 if method in CLASSIFIERS else 10 if method=='friedman' else max(5,len(features)+2) if method in REGRESSIONS|MINING|{'regression','regression_compare','cox_ph','kaplan_meier'} else 3
         if method in REGRESSIONS:minimum=20
         if method in CHANGES:minimum=10
-        if method=='hotelling':minimum=len(features)+2
+        if method=='hotelling':minimum=len(features)+1
+        if method in {'onesample_t','paired_t'}:minimum=2
         if method=='ks_2samp':minimum=2
         if method=='gaussian_mixture':minimum=max(2,request.hyperparameters.mixture_components)
         if method=='regression_compare':minimum=max(12,len(features)+4)
@@ -191,14 +192,14 @@ def check(identifier,request,source_override=None,profile_override=None):
             warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
         else:
             require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
-        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp','onesample_t','paired_t','ttest'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
         if method=='ruptures':require(n==selected_rows,'Change-point analysis requires complete finite measures; prepare missing values first.')
         if method=='normality' and effective>5000:warnings.append(NORMALITY_WARNING)
         if method=='kendall':require(all(stats[f'u{i}']>1 for i in range(len(features))),'Kendall tau-b requires variation in both paired columns.')
-        if method in {'onesample_t','ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
+        if method in {'ecdf','qq','normality'}:require(stats['u0']>1,'The measured feature must have variation.')
         if method=='kmeans':require(request.k<effective,'Cluster count must be smaller than the valid row count.')
         if method in GROUPED|CLASSIFIERS:
             key=request.group if method in GROUPED else request.target
@@ -233,13 +234,10 @@ def check(identifier,request,source_override=None,profile_override=None):
             binary=' OR '.join(f'{e.ident(c)} NOT IN (0,1)' for c in features)
             invalid=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({binary})')[0]['n']
             require(not invalid,'Association rules require binary 0/1 item indicators.')
-        if method in {'paired_t','wilcoxon'}:
+        if method=='wilcoxon':
             difference=f'({e.finite(features[0])})-({e.finite(features[1])})'
-            count=scan(connection,f'SELECT count(DISTINCT ({difference})) AS n FROM {source} WHERE {where}')[0]['n']
-            if method=='paired_t':require(count>1,'Paired differences must vary across observations.')
-            else:
-                nonzero=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({difference})<>0')[0]['n']
-                require(nonzero>0,'Wilcoxon requires at least one nonzero paired difference.')
+            nonzero=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({difference})<>0')[0]['n']
+            require(nonzero>0,'Wilcoxon requires at least one nonzero paired difference.')
         if method=='ecdf' and not(request.execution_mode=='sample' and request.sample_size<=5000):
             distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {e.ident(features[0])} FROM {source} WHERE {where} LIMIT 5001)')[0]['n']
             require(distinct<=5000,'ECDF supports at most 5,000 distinct plotted values. Reduce the explicit sample size.')
@@ -254,12 +252,16 @@ def check(identifier,request,source_override=None,profile_override=None):
             values=','.join(e.ident(c) for c in features)
             count=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {request.k})')[0]['n']
             require(request.k<=count,'Cluster count cannot exceed distinct observations.')
-        if method=='hotelling' and n>len(features)+1:
-            import numpy as np
-            covariances=[f'covar_samp({e.finite(a)},{e.finite(b)}) AS c{i}_{j}' for i,a in enumerate(features) for j,b in enumerate(features)]
-            cov=scan(connection,f'SELECT {",".join(covariances)} FROM {source} WHERE {where}')[0]
-            matrix=np.array([[cov[f'c{i}_{j}'] for j in range(len(features))] for i in range(len(features))])
-            require(np.linalg.matrix_rank(matrix)==len(features),'Remove linearly dependent or constant predictors: the covariance matrix is singular.')
+        if method=='hotelling':
+            from .hotelling import reference_vector,validate as validate_hotelling
+            try:
+                reference_vector(features,request.null_mean_by_feature,request.null_mean)
+                if not errors and n<=cap:
+                    values=connection.execute(f'SELECT {",".join(e.finite(c)+" AS "+e.ident(c) for c in features)} FROM {source} WHERE {where} LIMIT {cap+1}').fetchnumpy()
+                    import numpy as np
+                    checked=validate_hotelling(np.column_stack([values[c] for c in features]),features,request.null_mean_by_feature,request.null_mean)
+                    if checked['test_status']!='computed':warnings.append('Hotelling inference unavailable: covariance is ill-conditioned; no pseudoinverse is applied.')
+            except HTTPException as exc:errors.append(str(exc.detail))
         if method=='friedman':
             varied=' OR '.join(f'{e.ident(c)}!={e.ident(features[0])}' for c in features[1:])
             count=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({varied})')[0]['n']

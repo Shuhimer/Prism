@@ -1,6 +1,6 @@
 # 차트 선택과 시간축
 
-새로 추가한 분포·비교·구성·시간 차트와 분석의 입력과 해석은 [확장 기능 가이드](chart-analysis-expansion.md)를 참고하세요.
+최신 [공동 결측·PACF와 모델 진단](diagnostics.md), 그리고 새로 추가한 분포·비교·구성·시간 차트와 분석의 입력과 해석은 [확장 기능 가이드](chart-analysis-expansion.md)를 참고하세요.
 
 화면은 2026-11-04 현재 UI와 합성 데이터로 재촬영했습니다. [촬영 목록과 소스 기준](../images/capture.json)을 확인할 수 있습니다. 기본 차트 빌더는 본문 스크롤을 사용합니다. 최신 [차트 편집 팝업](exploration-reporting.md)은 하나의 내용 스크롤과 고정된 저장·닫기 영역을 사용하며 데스크톱에서는 미리보기를 유지합니다. 아래 기존 갤러리와 최신 편집창의 촬영 시점은 구별해 주세요.
 
@@ -8,7 +8,7 @@
 
 ![모바일에서 설정 후 같은 미리보기로 이동](../images/ux-remaining-candidates/07-mobile-preview.png)
 
-차트 빌더는 **44종**을 제공합니다. 데이터셋을 선택한 뒤 목적에 맞는 차트를 검색하고 오른쪽 **데이터 매핑**에서 컬럼을 지정합니다. 컬럼 선택에는 검색이 있으며, 추가 측정값·차원 목록도 검색할 수 있습니다. 대시보드의 **차트 편집** 팝업에서도 같은 설정을 사용합니다.
+차트 빌더는 **46종**을 제공합니다. 데이터셋을 선택한 뒤 목적에 맞는 차트를 검색하고 오른쪽 **데이터 매핑**에서 컬럼을 지정합니다. 컬럼 선택에는 검색이 있으며, 추가 측정값·차원 목록도 검색할 수 있습니다. 대시보드의 **차트 편집** 팝업에서도 같은 설정을 사용합니다.
 
 [![산점도 전체 유효 행 표시 설정](../images/charts/scatter-full-editor.png)](../images/charts/scatter-full-editor.png)
 
@@ -44,6 +44,8 @@
 | 분포 | 상자그림, 바이올린 | Y 수치, 선택적 X 그룹·시간 구간. 바이올린은 대역폭 설정 |
 | 분포 | KDE 밀도 곡선 | Y 수치, 선택적 그룹, 대역폭 0은 자동 |
 | 분포 | 누적분포 (ECDF) | 숫자 측정 열, 선택적 비교 집단. 전수 누적 빈도와 구간 근사를 구별 |
+| 데이터 품질 | 공동 결측 | NULL 패턴2–8컬럼 또는 공동 결측 행렬2–20컬럼. 전체 집계·관측/유한값/생략 수를 구별 |
+| 시계열 진단 | 편자기상관 (PACF) | 규칙적 순서·수치 측정값. 편향 자기공분산의 Yule–Walker/Durbin 추정과 점별 백색잡음 기준 |
 | 분포 진단 | 정규 Q–Q | 수치 측정값, 선택적 집단. 전체 순위·사분위수 기준선과 표시 분위수 수를 구별 |
 | 관계 | 방향 네트워크 | 출발·도착 노드와 선택적 비음수 가중치. 순환·자기 연결을 유지 |
 | 일치도 | Bland–Altman | 같은 대상의 수치 측정 A·B. 전수 평균 차이·일치한계와 제한된 표시점을 구별 |
@@ -96,6 +98,6 @@
 
 ## AI와 개발 계약
 
-Agent의 `chart_catalog` 도구와 `GET /api/chart-catalog`는 44종의 시간축·다중 측정값·추가 입력 계약을 제공합니다. `ChartConfig`의 `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth`, `max_points`를 제안에 사용할 수 있습니다. 서버 실행과 AI 제안은 같은 입력 검증을 사용합니다.
+Agent의 `chart_catalog` 도구와 `GET /api/chart-catalog`는 46종의 시간축·다중 측정값·추가 입력 계약을 제공합니다. `ChartConfig`의 `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth`, `max_points`를 제안에 사용할 수 있습니다. 서버 실행과 AI 제안은 같은 입력 검증을 사용합니다.
 
 실제 화면 재생성: `python tools/charts_acceptance.py --output docs/images/charts` (프런트엔드 빌드, 백엔드 개발 의존성, Playwright와 Chromium 필요). 격리 임시 데이터·API를 사용하며 운영 데이터에 쓰지 않습니다. 테스트는 `backend/tests/dashboard/test_chart_catalog.py`, `frontend/tests/charts/extendedCharts.test.mjs`에 있습니다.

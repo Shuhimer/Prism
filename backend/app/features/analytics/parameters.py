@@ -106,13 +106,15 @@ def catalog():
         "lof": ["contamination"],
         "isolation_forest": ["contamination"],
         "correlation": ["correlation"],
-        "onesample_t": ["null_mean"],
-        "hotelling": ["null_mean"],
+        "onesample_t": ["null_mean","confidence_level"],
+        "hotelling": ["null_mean","null_mean_by_feature"],
         "quantile_regression": ["alpha", "quantile"],
     }.items():
         controls[m]["settings"] = keys
     controls['hdbscan']['hyperparameters']=['hdbscan_min_cluster_size','hdbscan_min_samples','hdbscan_selection_method','hdbscan_allow_single_cluster','hdbscan_selection_epsilon','seed']
     controls['bootstrap_mean_ci']['hyperparameters']=['bootstrap_resamples','bootstrap_method','seed']
+    controls['ttest']['settings']=['group','confidence_level']
+    controls['paired_t']['settings']=['confidence_level']
     controls['bootstrap_mean_ci']['settings']=['confidence_level','observation_unit']
     controls['agglomerative_clustering']['hyperparameters']=['agglomerative_clusters','agglomerative_linkage','agglomerative_metric','seed']
     controls['seasonal_decompose']['hyperparameters']=['seasonal_period','seasonal_model','series_window_rows','series_grid','series_time_zone','seasonal_component_view']

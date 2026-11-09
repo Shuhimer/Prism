@@ -28,24 +28,26 @@ def run(frame,request,features,result):
     data=frame[features].replace([np.inf,-np.inf],np.nan).dropna()
     if method=='onesample_t': data=frame[[features[0]]].replace([np.inf,-np.inf],np.nan).dropna()
     usage(result,frame,data)
-    if len(data)<3: fail('유효한 관측값이 3개 이상 필요합니다.')
+    if len(data)<(2 if method in {'onesample_t','paired_t'} else len(features)+1 if method=='hotelling' else 3): fail('유효한 관측값이 3개 이상 필요합니다.')
     if method in REGRESSIONS: return regression(frame,request,features,result)
     if method in CHANGES: return change(frame,request,features,result)
-    if method=='onesample_t':
-        x=data.iloc[:,0].to_numpy()
-        if np.std(x,ddof=1)==0: fail('변동이 없는 표본입니다.')
-        test=stats.ttest_1samp(x,request.null_mean)
-        half=stats.t.ppf(.975,len(x)-1)*stats.sem(x)
-        result['metrics']=[metric('평균',x.mean()),metric('평균 95% CI 하한',x.mean()-half),metric('평균 95% CI 상한',x.mean()+half),metric('t',test.statistic),metric('p-value',test.pvalue)]
-        result['notes'].append('해당 변수의 평균을 지정 기준 평균과 양측 비교합니다. 독립 관측·평균의 정규 근사 가정을 확인하세요.')
-    elif method in {'paired_t','wilcoxon'}:
-        if len(features)!=2: fail('대응 검정에는 동일 행에서 짝지어진 두 변수만 선택하세요.')
-        a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy();diff=a-b
-        if method=='paired_t' and np.ptp(diff)==0: fail('차이에 변동이 없어 검정을 지원하지 않습니다.')
-        if method=='wilcoxon' and not np.any(diff!=0): fail('Wilcoxon requires at least one nonzero paired difference.')
-        test=stats.ttest_rel(a,b) if method=='paired_t' else stats.wilcoxon(a,b,zero_method='wilcox',correction=True,method='approx')
-        result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue),metric('평균 대응 차이',diff.mean())]
-        result['notes'].append('행 안의 두 값은 실제 대응 관측이어야 합니다. 대응 t는 차이의 정규성을, Wilcoxon은 차이 분포의 대칭성을 검토하세요. Wilcoxon은 영차이 제외·연속성 보정 점근 양측 검정입니다.')
+    if method in {'onesample_t','paired_t'}:
+        from .features.analytics import mean_inference as mean
+        from .features.analytics.mean_result import attach
+        if method=='onesample_t':
+            receipt=mean.one_sample(mean.summarize(data.iloc[:,0].to_numpy()),request.null_mean,request.confidence_level)
+            receipt['feature']=features[0]
+        else:
+            if len(features)!=2:fail('Paired t requires exactly two matched measurements.')
+            receipt=mean.paired(data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy(),request.confidence_level)
+            receipt.update(first_feature=features[0],second_feature=features[1])
+        attach(result,receipt)
+    elif method=='wilcoxon':
+        if len(features)!=2:fail('Paired tests require two matched measurements.')
+        a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy()
+        if not np.any(a!=b):fail('Wilcoxon requires at least one nonzero paired difference.')
+        test=stats.wilcoxon(a,b,zero_method='wilcox',correction=True,method='approx')
+        result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue)]
     elif method=='levene':
         if request.group not in frame or request.group in features: fail('범주형 집단 열이 필요합니다.')
         groups=[g[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy() for _,g in frame.loc[frame[request.group].notna()].groupby(request.group,sort=False)]
@@ -60,20 +62,17 @@ def run(frame,request,features,result):
         test=stats.friedmanchisquare(*(data[c] for c in features));result['metrics']=[metric('Friedman χ²',test.statistic),metric('p-value',test.pvalue)]
         result['notes'].append('각 행은 동일 대상, 각 열은 반복 조건입니다. 작은 표본·조건 수에서 카이제곱 근사의 정확도가 제한됩니다. 사후 집단 비교는 포함하지 않습니다.')
     elif method=='hotelling':
-        n,p=data.shape
-        if p<2 or n<=p+1: fail('Hotelling T²에는 변수 2개 이상과 변수 수보다 충분히 많은 행이 필요합니다.')
-        covariance=np.cov(data.to_numpy(),rowvar=False)
-        if np.linalg.matrix_rank(covariance)<p: fail('공분산이 특이합니다. 중복·상수·선형 종속 변수를 제거하세요.')
-        delta=data.mean().to_numpy()-request.null_mean
-        t2=float(n*delta@np.linalg.solve(covariance,delta));f=(n-p)*t2/(p*(n-1))
-        result['metrics']=[metric('Hotelling T²',t2),metric('F',f),metric('p-value',stats.f.sf(f,p,n-p))]
-        result['notes'].append('다변량 일표본 평균 검정입니다. 모든 변수의 기준 평균에 동일한 설정값을 적용합니다. 다변량 정규성과 독립 관측을 가정합니다.')
+        from .features.analytics.hotelling import evaluate
+        receipt=evaluate(data.to_numpy(),features,request.null_mean_by_feature,request.null_mean)
+        result['hotelling']=receipt
+        result['metrics']=[metric('Hotelling T²',receipt.get('statistic')),metric('F',receipt.get('f_statistic')),metric('p-value',receipt.get('p_value'))]
+        result['tables']=[{'title':'Hotelling named reference','columns':list(receipt['features'][0]) if receipt['features'] else [],'rows':receipt['features']}]
     elif method=='kendall':
         if len(features)!=2: fail('Kendall tau-b에는 두 변수만 선택하세요.')
         if any(data[column].nunique()<2 for column in features):fail('Kendall tau-b requires variation in both paired columns.')
         test=stats.kendalltau(data.iloc[:,0],data.iloc[:,1]);result['metrics']=[metric('Kendall tau-b',test.statistic),metric('p-value',test.pvalue)]
         result['notes'].append('동률을 고려한 순위 상관입니다. 완전한 두 변수 쌍으로 계산하며 인과관계를 뜻하지 않습니다.')
-    result['tables']=[table('사용 변수 요약',data.describe().T.reset_index(names='feature'))]
+    result.setdefault('tables',[]).append(table('사용 변수 요약',data.describe().T.reset_index(names='feature')))
     return result
 
 
@@ -111,6 +110,9 @@ def regression(frame,request,features,result):
         prediction=np.asarray(model.predict(xtest)).reshape(-1)
     except (ValueError,np.linalg.LinAlgError): fail('선택한 변수·매개변수로 회귀를 학습할 수 없습니다.')
     if not np.isfinite(prediction).all(): fail('회귀 예측에 유한하지 않은 값이 발생했습니다.')
+    from .features.analytics.residual_diagnostics import evaluate as residual_evaluate
+    from .features.analytics.evaluation import public_evaluation
+    result['diagnostics']=residual_evaluate(ytest,prediction,evaluation=public_evaluation(result.get('evaluation')))
     result['metrics']=[metric('홀드아웃 R²',r2_score(ytest,prediction)),metric('RMSE',np.sqrt(mean_squared_error(ytest,prediction))),metric('MAE',mean_absolute_error(ytest,prediction))]
     if request.method=='quantile_regression':result['metrics'].append(metric('Pinball loss',mean_pinball_loss(ytest,prediction,alpha=request.quantile)))
     indexes=np.linspace(0,len(prediction)-1,min(5000,len(prediction)),dtype=int)

@@ -1,6 +1,10 @@
 """PostgreSQL metadata. Schema initialization is a separate deployment Job."""
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from threading import get_ident
+import asyncio
 from functools import lru_cache
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -12,10 +16,42 @@ def pool():
     return ConnectionPool(url,min_size=0,max_size=int(os.environ.get('PRISM_DB_POOL_SIZE','4')),timeout=10,kwargs={'row_factory':dict_row,'connect_timeout':5,'application_name':'prism'},open=True)
 
 
+@dataclass
+class _ConnectionLease:
+    owner: tuple
+    conn: object
+    active: bool = True
+
+
+_active_connection=ContextVar('prism_metadata_connection',default=None)
+
+
+def _connection_owner():
+    # Contexts may be copied into worker threads or child asyncio tasks. They
+    # must never concurrently borrow a parent's psycopg connection.
+    try:task=asyncio.current_task()
+    except RuntimeError:task=None
+    return get_ident(),task
+
+
 @contextmanager
 def connection():
+    owner=_connection_owner()
+    active=_active_connection.get()
+    if active is not None and active.active and active.owner==owner:
+        # psycopg creates a savepoint for nested transactions. In particular,
+        # shared-grant locks remain held by the original outer transaction.
+        with active.conn.transaction():yield active.conn
+        return
     with pool().connection() as conn:
-        with conn.transaction(): yield conn
+        with conn.transaction():
+            lease=_ConnectionLease(owner,conn)
+            token=_active_connection.set(lease)
+            try:yield conn
+            finally:
+                # A captured context cannot revive a returned pool connection.
+                lease.active=False
+                _active_connection.reset(token)
 
 
 @contextmanager

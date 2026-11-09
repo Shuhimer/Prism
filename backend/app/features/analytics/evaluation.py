@@ -38,7 +38,10 @@ def enforce(request):
 
 def record(result, request, *, kind, split, train_rows, test_rows, seed=None,
            requested_test_fraction=None, **details):
+    from uuid import uuid4
+    evaluation_id=result.get('evaluation',{}).get('evaluation_id') or uuid4().hex
     result['evaluation'] = {
+        'evaluation_id':evaluation_id,
         **result.get('evaluation', {}), 'schema_version': 2,
         'evaluation_kind': kind, 'split': split,
         'observation_unit': request.observation_unit,
@@ -65,7 +68,7 @@ def public_evaluation(evidence):
     """Only display evidence may cross a dashboard share boundary, never row IDs."""
     if not isinstance(evidence, dict):
         return None
-    fields = {'schema_version', 'evaluation_kind', 'assumption_status', 'observation_unit',
+    fields = {'evaluation_id','schema_version', 'evaluation_kind', 'assumption_status', 'observation_unit',
               'split', 'train_rows', 'test_rows', 'seed', 'requested_test_fraction',
               'actual_test_fraction'}
     return {key: value for key, value in evidence.items()

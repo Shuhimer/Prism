@@ -1,0 +1,127 @@
+{
+  "review": "chart-analysis-followup",
+  "supporting_browser_role": true,
+  "canonical_discussion_rounds_claimed": false,
+  "passed": true,
+  "distinct_validated_checks": 19,
+  "checks": [
+    "The actual NULL-pattern chart distinguishes native NULL from observed blank/NaN/Infinity on all8 rows; exact intersections, marginals and finite-complete denominators agree independently",
+    "Co-missing and pairwise observed/finite-complete counts stay separately named; all-missing columns remain selectable and informational cells create no unsupported native source filters",
+    "Real PNG and SVG downloads have valid image signatures (joint missingness)",
+    "All64 native intersections remain exact while30 displayed patterns disclose34 omitted patterns/rows without a synthetic Other; incoming source filters recompute the actual denominator",
+    "PACF of96 ordered observations matches independent direct Toeplitz solves at all8 lags and shows the qualified pointwise white-noise reference, rather than relabeling ACF",
+    "Real PNG and SVG downloads have valid image signatures (PACF)",
+    "Latest32 is a declared contiguous PACF cohort saved through the UI, with no random row selection or invented lag-to-source predicate",
+    "A constant PACF remains explicitly unavailable instead of zero bars, while a missing selected time step is rejected rather than dropped or interpolated",
+    "Requested90% and99% one-sample intervals match independent Student-t references and widen with confidence while test statistic/p-value remain unchanged",
+    "Existing paired t uses38 complete matched differences at custom97.5% confidence; existing Welch uses its actual two-group standard error/df and requested90% interval, without new method IDs",
+    "A partial Hotelling reference map is specifically rejected before Run without filling values; a complete feature-keyed vector matches an independent full-rank F reference and feature-order permutation",
+    "Existing mean and multivariate-reference artifacts save and restore with their original completed-run evidence and requested settings",
+    "Three classification diagnostics switch and save from one completed evaluation/run without new fitting; canonical diagnosticKey survives every actual dashboard save and the legacy result is unchanged",
+    "An actual completed three-class fit keeps its original result while binary probability diagnostics explicitly explain unavailability; switching back recovers the stored default without refit or invented one-vs-rest averaging",
+    "Three regression diagnostics switch and save from one completed evaluation/run without new fitting; canonical diagnosticKey survives every actual dashboard save and the legacy result is unchanged",
+    "The actual native OLS sufficient-statistics adapter supplies all three residual views from its full recorded evaluation, distinct from the advanced-model adapter and any bounded legacy scatter display",
+    "The real saved-analysis popup changes diagnosticKey and plot/table artifact on the authorized completed run, then restores the original choice without fitting",
+    "Unavailable cross-family diagnostic keys and invalid selected table indices are rejected on the actual completed run rather than falling back to its legacy or sibling artifact",
+    "All six selected diagnostic artifacts restore at physical400\u00d7300 with useful actual plot grids, one component receipt, persisted diagnosticKey and no refit or derived source-range filters"
+  ],
+  "accepted_source_reports": [
+    {
+      "path": "initial-full/browser-report.json",
+      "accepted_checks": 15,
+      "raw_report_passed": false,
+      "failure": "('Full evaluation must exceed the incidental legacy display', 500, 500)",
+      "index_sha256": "7bd6a69b4f521666a2f4d5f5de8c295055d0c9d691d2a5b92bb1752787560f45"
+    },
+    {
+      "path": "native-continuation/browser-report.json",
+      "accepted_checks": 1,
+      "raw_report_passed": true,
+      "failure": null,
+      "index_sha256": "7bd6a69b4f521666a2f4d5f5de8c295055d0c9d691d2a5b92bb1752787560f45"
+    },
+    {
+      "path": "final-compact/browser-report.json",
+      "accepted_checks": 3,
+      "raw_report_passed": true,
+      "failure": null,
+      "index_sha256": "bcf3076fa3af0fcd6fab0d57833095ffc9602a2b7297e235a43dc07d5d166721"
+    }
+  ],
+  "page_errors": [],
+  "minimum_plot_grid_policy_px": 100,
+  "actual_grid_heights_px": {
+    "reliability": 147,
+    "precision_recall": 147,
+    "roc": 147,
+    "residual_vs_fitted": 147,
+    "residual_distribution": 182,
+    "residual_qq": 132
+  },
+  "visual_continuations_not_added_to_count": [
+    "clean-classification/browser-report.json",
+    "compact-accepted/browser-report.json"
+  ],
+  "initial_driver_corrections": [
+    "Accepted equivalent bundle_files_sha256 manifest schema after strict bundle/index comparison.",
+    "Native evaluation fixture enlarged from2000 to24000 after discovering actual legacy scatter cap5000, not200.",
+    "Dashboard restore uses actual collection GET rather than nonexistent individual GET.",
+    "HTTPx response.text is a property; corrected driver call before final selected-key/table rejection proof."
+  ],
+  "resolved_product_visual_finding": {
+    "finding": "Residual Q\u2013Q multiplier exponent clipped at physical400px.",
+    "resolution": "Concise complete factor on first axis line; display qualifier on second; raw factor preserved in tooltip/ARIA; coordinates unchanged.",
+    "final_frontend_index_sha256": "bcf3076fa3af0fcd6fab0d57833095ffc9602a2b7297e235a43dc07d5d166721"
+  },
+  "public_guest_scope": "Not a claim of local guest authorization testing. See independent mining/provider evidence and root real-cluster/browser receipts.",
+  "independent_public_evidence": {
+    "path": "../r04/ui/public/browser-report.json",
+    "authenticated_guest": true,
+    "selected_diagnostic_count": 6,
+    "route_mocks": false,
+    "added_to_local_check_count": false,
+    "whole_board_visual_acceptance_claimed": false
+  },
+  "r05_legacy_layout_continuation": {
+    "report": "../r05/ui/legacy-final/browser-report.json",
+    "report_sha256": "4ea203c07e3f1be8da562d89f9dc410031db0e5e96ca764c0a7eff76c8605962",
+    "frontend_index_sha256": "5d99caa0ee4083f63059db206c2fd1e544422ab0d2d5e56187e1168871e1f171",
+    "execution_checks": 3,
+    "added_algorithm_count": 0,
+    "added_to_selected_scope_check_count": false,
+    "legacy_default_diagnostic_key_absent": true,
+    "observed_plot_grid_px": 150.00001525878906,
+    "minimum_grid_policy_px": 100,
+    "native_class_labels": [
+      "negative",
+      "positive"
+    ],
+    "native_confusion_cells": [
+      [
+        0,
+        0,
+        45
+      ],
+      [
+        1,
+        0,
+        7
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        48
+      ]
+    ],
+    "manual_visual_accepted": true,
+    "axis_title_inside_canvas": true,
+    "axis_title_scale_overlap": false,
+    "initial_75ffe2d9_visual_acceptance": false,
+    "initial_reason": "Horizontal scale overlapped orientation title/class label despite numeric/grid assertions passing."
+  }
+}

@@ -233,14 +233,20 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
         if request.method in {'ttest','anova'}:
             if request.group not in {col['name'] for col in profile['columns']} or request.group in features: raise HTTPException(422,'범주형 집단 구분 열을 선택해 주세요.')
             v=e.finite(features[0]);g=e.ident(request.group)
-            rows=e.rows(connection,f'SELECT CAST({g} AS VARCHAR) AS "group",count({v}) AS count,avg({v}) AS mean,stddev_samp({v}) AS std FROM ({source}) WHERE {g} IS NOT NULL GROUP BY {g} ORDER BY {g} LIMIT 21')
+            if request.method=='ttest':
+                from .features.analytics.sql_mean_summary import collect
+                rows,summaries=collect(connection,source,features[0],request.group)
+            else:
+                rows=e.rows(connection,f'SELECT CAST({g} AS VARCHAR) AS "group",count({v}) AS count,avg({v}) AS mean,stddev_samp({v}) AS std FROM ({source}) WHERE {g} IS NOT NULL GROUP BY {g} ORDER BY {g} LIMIT 21')
             if request.method=='ttest' and len(rows)!=2: raise HTTPException(422,'Welch t 검정에는 정확히 두 집단이 필요합니다.')
             if not 2<=len(rows)<=20 or any(row['count']<2 for row in rows): raise HTTPException(422,'2~20집단이며 집단별 유효 관측값이 2개 이상이어야 합니다.')
-            if all(not row['std'] for row in rows): raise HTTPException(422,'집단 내 변동이 없습니다.')
+            if request.method!='ttest' and all(not row['std'] for row in rows): raise HTTPException(422,'집단 내 변동이 없습니다.')
             n=sum(row['count'] for row in rows)
             if request.method=='ttest':
-                test=stats.ttest_ind_from_stats(rows[0]['mean'],rows[0]['std'],rows[0]['count'],rows[1]['mean'],rows[1]['std'],rows[1]['count'],equal_var=False)
-                statistic,p=float(test.statistic),float(test.pvalue)
+                from .features.analytics.mean_inference import welch
+                receipt=welch(*summaries,confidence_level=request.confidence_level)
+                receipt.update(first_group=rows[0]['group'],second_group=rows[1]['group'],feature=features[0])
+                statistic,p=receipt['statistic'],receipt['p_value']
             else:
                 mean=sum(row['mean']*row['count'] for row in rows)/n
                 between=sum(row['count']*(row['mean']-mean)**2 for row in rows)
@@ -248,8 +254,8 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 statistic=(between/(len(rows)-1))/(within/(n-len(rows)));p=stats.f.sf(statistic,len(rows)-1,n-len(rows))
             result.update(used_rows=n,dropped_rows=profile['rows']-n,tables=[table('집단별 요약',rows)],metrics=[{'label':'검정 통계량','value':statistic},{'label':'p-value','value':p}],notes=['전체 데이터에서 집단별 충분통계량으로 계산 · 첫 번째 선택 변수 사용 · 독립성·표본 추출·분포 가정은 사용자가 검토해야 합니다.'])
             if request.method=='ttest':
-                from .analysis_compare import welch_effect
-                result['tables'].append(welch_effect(rows))
+                from .features.analytics.mean_result import attach
+                attach(result,receipt)
             return clean(result)
         if request.method=='regression': return regression(connection,source,profile,request)
         if profile['rows']>100000 and request.method!='ruptures':
@@ -320,6 +326,9 @@ def regression(connection,source,profile,request):
            requested_test_fraction=h.test_size, hash_algorithm='duckdb_hash_mod_1000000',
            reason=None if holdout else 'insufficient_hash_holdout',
            membership='Equal predictor/target tuples share a partition; requested fraction is approximate.')
+    from .features.analytics.streamed_residual_diagnostics import build as residual_build
+    from .features.analytics.evaluation import public_evaluation
+    result['diagnostics']=residual_build(connection,test,target,prediction,evaluation=public_evaluation(result.get('evaluation')))
     bounds=e.rows(connection,'SELECT '+','.join(f'min({v}) AS lo{i},max({v}) AS hi{i}' for i,v in enumerate(values))+f' FROM ({train})')[0]
     result['simulation']={'version':1,'kind':'linear','classification':False,'features':features,'target':request.target,'mean':[0.0]*len(features),'scale':[1.0]*len(features),'baseline':[float(summary[f"m{i}"]) for i in range(len(features))],'minimum':[bounds[f"lo{i}"] for i in range(len(features))],'maximum':[bounds[f"hi{i}"] for i in range(len(features))],'coef':coefficients.tolist(),'intercept':float(intercept)}
     from .features.analytics.input_support import from_moments

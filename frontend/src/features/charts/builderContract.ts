@@ -2,6 +2,8 @@ import type {ChartConfig,Dataset,ChartKind} from '../../types';
 
 /** Presentation edits reuse computed data; resource is relevant only to task intervals. */
 export function chartComputation(config:ChartConfig) {
+ if(config.kind==='pacf')return {kind:config.kind,x:config.x,y:config.y,pacf_lags:config.pacf_lags??40,series_scope:config.series_scope||'auto',series_window_rows:config.series_window_rows??100000,series_grid:config.series_grid||'auto',time_zone:config.time_zone||'UTC',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='missingness')return {...(config.metric?{metric:config.metric}:{}),kind:config.kind,dimensions:config.dimensions||[],missingness_view:config.missingness_view||'patterns',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]]))};
  if(config.kind==='qq')return {kind:config.kind,x:'',y:config.y,group:config.group||'',max_points:config.max_points??5000,...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
  if(config.kind==='network')return {kind:config.kind,x:config.x,group:config.group||'',y:config.y||'',aggregation:config.y?'sum':'count',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
  const {title:_title,color:_color,resource,...query}=config;
@@ -17,8 +19,8 @@ export function chartResultKey(datasetId:string,version:string,config:ChartConfi
 export const timeKinds=new Set(['gantt','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin']);
 export const pointKinds=new Set(['scatter','bubble','density2d']);
 export const multiKinds=new Set(['line','area','grouped','percent_stacked','stacked_area','multi_line','combo']);
-export const noX=new Set(['qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
-export const noY=new Set(['network','gantt','mosaic','heatmap','parallel','scatter_matrix']);
+export const noX=new Set(['missingness','qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
+export const noY=new Set(['missingness','network','gantt','mosaic','heatmap','parallel','scatter_matrix']);
 export const distribution=new Set(['qq','ecdf','histogram','box','violin','kde']);
 export const scalarCategory=(column:{numeric:boolean;dtype:string})=>column.numeric||/^(VARCHAR|TEXT|STRING|CHAR|BOOLEAN|BOOL|U?INT|SMALLINT|BIGINT|HUGEINT|FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC|LONG)/i.test(column.dtype);
 export const temporal=(dtype:string)=>/^(DATE$|TIMESTAMP)/i.test(dtype.trim());
@@ -50,26 +52,27 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  const bucket=kind==='calendar'?'day':timeKinds.has(kind)&&!pointKinds.has(kind)&&dates.includes(x)&&x===config.x&&xType!=='category'?config.time_unit||'raw':'raw';
  const grouped=['stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap','sankey'].includes(kind);
  const coordinateNames=columns.filter(column=>column.numeric||temporal(column.dtype)).map(column=>column.name);
+ if(kind==='missingness'){x='';y='';xType='auto';}
  if(kind==='qq'){x='';y=numeric.includes(config.y)?config.y:numeric[0]||'';xType='auto';}
  if(kind==='ecdf'){x='';xType='auto';}
  if(kind==='dumbbell')xType='auto';
  if(kind==='bland_altman'){x=numeric.includes(config.x)?config.x:numeric[0]||'';y=numeric.includes(config.y)&&config.y!==x?config.y:numeric.find(name=>name!==x)||'';xType='auto';}
  if(kind==='gantt'){x=dates.includes(config.x)?config.x:dates.find(name=>/start|시작/i.test(name))||dates[0]||'';y=dates.includes(config.y)?config.y:dates.find(name=>/end|finish|종료/i.test(name))||dates.find(name=>name!==x)||x;xType='auto';}
  if(kind==='candlestick'){x=dates.includes(config.x)?config.x:dates[0]||'';xType='auto';}
- if(['acf','bump'].includes(kind)){y=numeric.includes(config.y)?config.y:numeric[0]||'';x=dates.includes(config.x)||numeric.includes(config.x)?config.x:dates[0]||numeric.find(name=>name!==y)||'';xType='auto';}
+ if(['pacf','acf','bump'].includes(kind)){y=numeric.includes(config.y)?config.y:numeric[0]||'';x=dates.includes(config.x)||numeric.includes(config.x)?config.x:dates[0]||numeric.find(name=>name!==y)||'';xType='auto';}
  if(kind==='network'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y=config.kind==='network'&&numeric.includes(config.y)?config.y:'';xType='auto';}
  if(kind==='mosaic'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y='';xType='auto';}
- return {...config,kind,x,y,resource:kind==='gantt'&&exists(config.resource)&&scalarCategory(columns.find(column=>column.name===config.resource)!)?config.resource:'',series_scope:kind==='acf'&&config.kind==='acf'&&['auto','full','latest'].includes(config.series_scope||'')?config.series_scope:'auto',series_window_rows:Number.isInteger(config.series_window_rows)&&config.series_window_rows!>=2&&config.series_window_rows!<=100000?config.series_window_rows:100000,series_grid:kind==='acf'&&config.kind==='acf'&&['auto','elapsed','calendar'].includes(config.series_grid||'')?config.series_grid:'auto',acf_lags:Number.isInteger(config.acf_lags)&&config.acf_lags!>=1&&config.acf_lags!<=1000?config.acf_lags:40,rank_order:config.rank_order==='low'?'low':'high',bins:kind==='ecdf'?(config.kind==='ecdf'&&Number.isInteger(config.bins)&&config.bins>=5&&config.bins<=60?config.bins:60):config.bins,aggregation:kind==='network'?(y?'sum':'count'):kind==='mosaic'?'count':kind==='dumbbell'?'mean':!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
+ return {...config,kind,x,y,resource:kind==='gantt'&&exists(config.resource)&&scalarCategory(columns.find(column=>column.name===config.resource)!)?config.resource:'',series_scope:['pacf','acf'].includes(kind)&&['pacf','acf'].includes(config.kind)&&['auto','full','latest'].includes(config.series_scope||'')?config.series_scope:'auto',series_window_rows:Number.isInteger(config.series_window_rows)&&config.series_window_rows!>=2&&config.series_window_rows!<=100000?config.series_window_rows:100000,series_grid:['pacf','acf'].includes(kind)&&['pacf','acf'].includes(config.kind)&&['auto','elapsed','calendar'].includes(config.series_grid||'')?config.series_grid:'auto',pacf_lags:Number.isInteger(config.pacf_lags)&&config.pacf_lags!>=1&&config.pacf_lags!<=1000?config.pacf_lags:40,acf_lags:Number.isInteger(config.acf_lags)&&config.acf_lags!>=1&&config.acf_lags!<=1000?config.acf_lags:40,rank_order:config.rank_order==='low'?'low':'high',bins:kind==='ecdf'?(config.kind==='ecdf'&&Number.isInteger(config.bins)&&config.bins>=5&&config.bins<=60?config.bins:60):config.bins,aggregation:kind==='network'?(y?'sum':'count'):kind==='mosaic'?'count':kind==='dumbbell'?'mean':!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
   max_points:['qq','candlestick','bland_altman'].includes(kind)?(config.kind===kind&&Number.isInteger(config.max_points)&&config.max_points!>=1&&config.max_points!<=20000?config.max_points:5000):config.max_points!=null&&Number.isInteger(config.max_points)&&config.max_points>=1&&config.max_points<=1e9?config.max_points:undefined,
   bandwidth:config.bandwidth!=null&&Number.isFinite(config.bandwidth)&&config.bandwidth>=0&&config.bandwidth<=1e12?config.bandwidth:0,
   point_mode:kind==='bland_altman'?(config.kind==='bland_altman'?config.point_mode||'sample':'sample'):['scatter','bubble'].includes(kind)&&['scatter','bubble'].includes(config.kind)?config.point_mode||'sample':'sample',
   group:kind==='qq'?(config.kind==='qq'&&columns.some(column=>column.name===config.group&&scalarCategory(column))?config.group:''):kind==='network'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||x):kind==='gantt'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>!temporal(column.dtype)&&scalarCategory(column))?.name||''):kind==='bump'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&!column.numeric&&!temporal(column.dtype))?.name||''):kind==='mosaic'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||''):grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
-  dimensions:kind==='sunburst'?categories.slice(0,2):kind==='heatmap'?numeric.slice(0,20):['parallel','scatter_matrix'].includes(kind)?coordinateNames.slice(0,3):[],
+  missingness_view:config.missingness_view==='co_missing'?'co_missing':'patterns',dimensions:kind==='missingness'?(config.kind==='missingness'?(config.dimensions||[]).filter(exists):columns.slice(0,Math.min(4,columns.length)).map(column=>column.name)):kind==='sunburst'?categories.slice(0,2):kind==='heatmap'?numeric.slice(0,20):['parallel','scatter_matrix'].includes(kind)?coordinateNames.slice(0,3):[],
   secondary_y:kind==='candlestick'?(config.kind==='candlestick'&&numeric.includes(config.secondary_y||'')?config.secondary_y:numeric.find(name=>/close|종가/i.test(name))||numeric.find(name=>name!==y)||y):kind==='dumbbell'?(numeric.includes(config.secondary_y||'')&&config.secondary_y!==y?config.secondary_y:numeric.find(name=>name!==y)||''):numeric.find(name=>name!==y)||y,
   lower:['interval','candlestick'].includes(kind)?numeric.find(name=>/lower|low|하한/i.test(name))||'':'',
   upper:['interval','candlestick'].includes(kind)?numeric.find(name=>/upper|high|상한/i.test(name))||'':'',
   target:kind==='bullet'?numeric.find(name=>/target|goal|목표/i.test(name))||'':'',
-  series_mode:'single',x_type:xType,time_unit:['gantt','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
+  series_mode:'single',x_type:xType,time_unit:['gantt','pacf','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
 }
 
 /** Metadata-only preflight; value-dependent checks remain authoritative on the server. */
@@ -81,19 +84,22 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
  const time=(name:string|undefined)=>!!name&&temporal(columns.get(name)?.dtype||'');
  const c=config,kind=c.kind,issues:string[]=[];
  const add=(condition:boolean,message:string)=>{if(condition)issues.push(message);};
+ if(kind==='missingness'){add(!!c.metric,'Missingness requires original columns, not a saved metric.');const cap=c.missingness_view==='co_missing'?20:8,names=c.dimensions||[];add(names.length<2||names.length>cap||new Set(names).size!==names.length||names.some(name=>!exists(name)),cap===8?'Select 2–8 distinct existing columns for exact NULL patterns.':'Select 2–20 distinct existing columns for co-missing evidence.');return issues;}
  if(kind==='qq'){add(!numeric(c.y),'Select a numeric Y column.');add(!!c.group&&(!exists(c.group)||!scalarCategory(columns.get(c.group)!)),'Select an existing group column.');add(!!c.metric,'Q–Q plots require a supplied numeric measurement.');add(c.max_points!=null&&(!Number.isInteger(c.max_points)||c.max_points<1||c.max_points>20000),'Displayed quantiles must be a whole number from 1 to 20,000.');return issues;}
  if(kind==='network'){add([c.x,c.group].some(name=>!exists(name)||!scalarCategory(columns.get(name)!)),'Choose scalar source and target node columns.');add(!!c.y&&!numeric(c.y),'Edge weight must be numeric.');add(!!c.metric,'Network edges require raw counts or supplied weights.');return issues;}
  add(!noX.has(kind)&&!['box','violin'].includes(kind)&&!exists(c.x),'Select an X column.');
  add(['box','violin'].includes(kind)&&!!c.x&&!exists(c.x),'Select an existing group column.');
- const countable=!['acf','dumbbell','bump'].includes(kind)&&c.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind);
+ const countable=!['pacf','acf','dumbbell','bump'].includes(kind)&&c.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind);
  if(!noY.has(kind))add(countable?!exists(c.y):!numeric(c.y)&&!(pointKinds.has(kind)&&time(c.y)),countable?'Select a column to count.':'Select a numeric Y column.');
  add(pointKinds.has(kind)&&exists(c.x)&&!numeric(c.x)&&!time(c.x),'Point X must be numeric or date/time.');
  add(pointKinds.has(kind)&&c.x_type==='category','Point charts require a continuous X axis.');
  add(kind==='gantt'&&(!time(c.x)||!time(c.y)),'Choose typed start and end time columns.');
  add(kind==='gantt'&&(!exists(c.group)||!scalarCategory(columns.get(c.group)!)),'Choose a scalar task label column.');
  add(kind==='gantt'&&!!c.resource&&(!exists(c.resource)||!scalarCategory(columns.get(c.resource)!)),'Resource must be an existing scalar column.');
- add(kind==='acf'&&(!numeric(c.x)&&!time(c.x)),'Series order must be numeric or typed time.');
- add(kind==='acf'&&c.series_window_rows!=null&&(!Number.isInteger(c.series_window_rows)||c.series_window_rows<2||c.series_window_rows>100000),'Series window rows must be a whole number from 2 to 100,000.');
+ add(['pacf','acf'].includes(kind)&&(!numeric(c.x)&&!time(c.x)),'Series order must be numeric or typed time.');
+ add(['pacf','acf'].includes(kind)&&c.series_window_rows!=null&&(!Number.isInteger(c.series_window_rows)||c.series_window_rows<2||c.series_window_rows>100000),'Series window rows must be a whole number from 2 to 100,000.');
+ add(kind==='pacf'&&c.series_window_rows!=null&&c.series_window_rows<3,'PACF window requires at least 3 ordered observations.');
+ add(kind==='pacf'&&c.pacf_lags!=null&&(!Number.isInteger(c.pacf_lags)||c.pacf_lags<1||c.pacf_lags>1000),'Maximum lag must be a whole number from 1 to 1,000.');
  add(kind==='acf'&&c.acf_lags!=null&&(!Number.isInteger(c.acf_lags)||c.acf_lags<1||c.acf_lags>1000),'Maximum lag must be a whole number from 1 to 1,000.');
  add(kind==='bump'&&(!numeric(c.x)&&!time(c.x)||c.x_type==='category'),'Rank periods must be numeric or typed time.');
  add(kind==='bump'&&(!exists(c.group)||c.group===c.x||!scalarCategory(columns.get(c.group)!)),'Select a scalar entity column distinct from periods.');

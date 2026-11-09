@@ -318,9 +318,23 @@ def analysis(grant_id: str, widget_id: str):
         from ..features.analytics.column_batches import select_result
         source=select_result(source,widget.get('columnIndex'))
         view = widget.get('view', 'summary')
+        from ..features.analytics.diagnostic_contract import widget_diagnostic_key
+        diagnostic_key=widget_diagnostic_key(widget)
+        if diagnostic_key is not None:
+            from ..features.analytics.diagnostic_contract import diagnostic_projection
+            selected = diagnostic_projection(source,diagnostic_key,view=view,table_index=widget.get('tableIndex',0))
+            from ..result_basis import public
+            selected['basis'] = public(source.get('basis'))
+            selected.update({key:source[key] for key in ('source_rows','used_rows','dropped_rows') if key in source})
+            return {'id': widget_id, 'created_at': job['created_at'], 'result': selected}
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
         from ..result_basis import public
         result.update(metrics=[], tables=[], plot=None, notes=source.get('notes', []), basis=public(source.get('basis')))
+        from ..features.analytics.approved_evidence import mean_receipt, hotelling_receipt
+        mean = mean_receipt(source.get('mean_inference'))
+        if mean is not None:result['mean_inference'] = mean
+        hotelling = hotelling_receipt(source.get('hotelling'))
+        if hotelling is not None:result['hotelling'] = hotelling
         if source.get('method') == 'hdbscan':
             from ..features.analytics.density_receipts import public_density_receipt
             receipt = public_density_receipt(source.get('density_model'),
@@ -394,6 +408,11 @@ def analysis(grant_id: str, widget_id: str):
             if not isinstance(index, int) or not 0 <= index < len(source.get('tables', [])):
                 raise HTTPException(404, '공유 분석 테이블이 없습니다.')
             result['tables'] = [source['tables'][index]]
+            if source.get('method') in {'onesample_t','paired_t','ttest','hotelling'}:
+                from ..features.analytics.approved_evidence import inference_table
+                projected=inference_table(source['tables'][index])
+                if projected is None:raise HTTPException(422,'No approved inference table projection is available.')
+                result['tables']=[projected]
             if source.get('method') == 'bootstrap_mean_ci':
                 from ..features.analytics.bootstrap_receipts import selected_interval_table
                 result['tables'] = [selected_interval_table(source['tables'][index])]
@@ -404,6 +423,9 @@ def analysis(grant_id: str, widget_id: str):
                     result['tables'] = [combined]
         else:
             result['metrics'] = source.get('metrics', [])
+            if source.get('method') in {'onesample_t','paired_t','ttest','hotelling'}:
+                from ..features.analytics.diagnostic_contract import safe_metrics
+                result['metrics']=safe_metrics(source.get('metrics'))
             result['notes'] = source.get('notes', [])
             if source.get('method') == 'bootstrap_mean_ci':
                 # A selected CI summary is an interval artifact, including its

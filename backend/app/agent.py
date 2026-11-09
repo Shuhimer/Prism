@@ -179,6 +179,9 @@ class WidgetUpdate(Strict):
     placed: bool | None = Field(default=None, strict=True)
 
 
+from .features.analytics.diagnostic_contract import DiagnosticKey
+
+
 class AnalysisWidget(Strict):
     dataset_id: str | None = Field(default=None, min_length=1,max_length=200)
     job_id: str = Field(min_length=1,max_length=200)
@@ -186,6 +189,7 @@ class AnalysisWidget(Strict):
     view: Literal['summary','plot','table'] = 'summary'
     table_index: int = Field(default=0,ge=0,le=100)
     column_index: int | None = Field(default=None,ge=0,le=29)
+    diagnostic_key: DiagnosticKey | None = None
 
 
 class Proposal(Strict):
@@ -271,6 +275,8 @@ def metadata(identifier, request, *, deadline=None):
             item['unique_approximate'] = cached[name].get('unique_approximate', False)
             if item['numeric']:
                 item.update({key: summaries[name].get(key) for key in ('count','mean','min','max','std','median','median_approximate','std_ddof')})
+                item.update({key: summaries[name][key] for key in ('mean_status','mean_text','std_status','std_text',
+                    'median_status','median_text','statistics_recovery') if key in summaries[name]})
                 item['statistics_scope'] = 'unfiltered population'
             result['columns'].append(item)
         return result
@@ -292,7 +298,16 @@ def metadata(identifier, request, *, deadline=None):
                 terms.extend([f'stddev_samp({val}) AS s{i}', f'{median} AS d{i}'])
                 if request.filters:
                     terms.extend([f'count({val}) AS n{i}', f'avg({val}) AS a{i}', f'min({val}) AS l{i}', f'max({val}) AS h{i}'])
-        stats = engine.rows(connection, f'SELECT {",".join(terms)} FROM ({source}) WHERE {clause}')[0] if terms else {}
+        from duckdb import OutOfRangeException
+        from .features.datasets.profile_numeric import needs_recovery, recover_chunk
+        filtered_sql=f'SELECT * FROM ({source}) AS metadata_input WHERE {clause}'
+        items=[(name,available[name]) for name in selected]
+        try:
+            stats = engine.rows(connection, f'SELECT {",".join(terms)} FROM ({filtered_sql})')[0] if terms else {}
+        except OutOfRangeException:
+            stats=recover_chunk(connection,filtered_sql,items,count>100000)
+        else:
+            if needs_recovery(stats,items):stats=recover_chunk(connection,filtered_sql,items,count>100000)
         for i, name in enumerate(selected):
             cached = cached_cols[name]
             item = {k: cached[k] for k in ('name', 'dtype', 'numeric', 'missing', 'unique')}
@@ -304,6 +319,11 @@ def metadata(identifier, request, *, deadline=None):
                 if request.filters: item.update(count=stats[f'n{i}'], mean=stats[f'a{i}'], min=stats[f'l{i}'], max=stats[f'h{i}'])
                 item.update(std=stats[f's{i}'], median=stats[f'd{i}'], median_approximate=count > 100000,
                             statistics_scope='filtered population', std_ddof=1)
+                if f'a{i}_status' in stats:item['statistics_recovery']='bounded_duckdb_numeric_moments'
+                for prefix,label in [('a','mean'),('s','std'),('d','median')]:
+                    for suffix in ('status','text'):
+                        key=f'{prefix}{i}_{suffix}'
+                        if key in stats:item[f'{label}_{suffix}']=stats[key]
             result['columns'].append(item)
     return result
 
@@ -372,6 +392,8 @@ def validate_proposal(value, context=None):
             raise ValueError('Completed analysis for the selected dataset required')
         from .features.analytics.column_batches import select_result
         result=select_result(result,widget.column_index)
+        from .features.analytics.diagnostic_contract import select_diagnostic
+        result=select_diagnostic(result,widget.diagnostic_key,view=widget.view,table_index=widget.table_index)
         if widget.view=='plot' and not result.get('plot'):raise ValueError('Analysis plot unavailable')
         if widget.view=='table' and widget.table_index>=len(result.get('tables',[])):raise ValueError('Analysis table unavailable')
     for index, chart in enumerate(proposal.charts):
@@ -422,6 +444,7 @@ def category_counts(args, *, deadline=None):
 class AnalysisResultTool(Strict):
     job_id: str = Field(min_length=1, max_length=200)
     column_index: int | None = Field(default=None, ge=0)
+    diagnostic_key: DiagnosticKey | None = None
 
 
 def analysis_result(args):
@@ -460,6 +483,14 @@ def analysis_result(args):
                     'scope': 'Authorized failed-column explanation; the parent job may contain other successful columns.'}
         from .features.analytics.column_batches import select_result
         source = select_result(source, args.column_index)
+    from .features.analytics.diagnostic_contract import available_diagnostics, diagnostic_projection
+    if args.diagnostic_key is not None:
+        projected = diagnostic_projection(source, args.diagnostic_key, for_agent=True)
+        return {**result, **projected, 'status': job['status'], 'diagnostic_status': 'available',
+                'dataset_id': source.get('dataset_id'), 'available_views': {'summary': True,
+                    'plot': bool((source['diagnostics'][args.diagnostic_key]).get('plot')),
+                    'tables': [{'table_index': i, 'title': table.get('title', '')} for i, table in enumerate(source['diagnostics'][args.diagnostic_key].get('tables', []))]},
+                'scope': 'Only stored diagnostic aggregates; individual observations, probabilities and predictions are excluded.'}
     result.update({key: source[key] for key in ('dataset_id', 'method', 'parameters', 'source_rows', 'used_rows', 'dropped_rows', 'sampled', 'population_rows', 'sample_rows', 'provenance', 'filters', 'automatic_selection','applied_parameters') if key in source})
     if source.get('column_results'):
         result['column_results']=[{'column_index':i,'column':entry['column'],'status':entry['status'],'error':entry.get('error'),
@@ -467,6 +498,11 @@ def analysis_result(args):
     result['available_views'] = {'summary': True, 'plot': bool(source.get('plot')), 'tables': [{'table_index':i,'title':table.get('title','')} for i,table in enumerate(source.get('tables',[])[:101])]}
     result['metrics'] = source.get('metrics', [])[:30]
     result['notes'] = source.get('notes', [])[:10]
+    from .features.analytics.evaluation import public_evaluation
+    evaluation = public_evaluation(source.get('evaluation'))
+    if evaluation is not None:result['evaluation'] = evaluation
+    available = available_diagnostics(source)
+    if available:result['available_diagnostics'] = available
     if source['method'] == 'fisher_exact' and isinstance(source.get('inference'), dict):
         # This receipt contains bounded aggregate inference, including missing
         # component statuses that cannot be represented by numeric cards alone.
@@ -577,6 +613,29 @@ def analysis_result(args):
         for table in source.get('tables',[]):
             if table.get('title')=='Segment summaries':
                 result['tables'].append({**table,'rows':table.get('rows',[])[:40]})
+    from .features.analytics.approved_evidence import CLASSIFIERS, REGRESSORS, existing_tables, mean_receipt, hotelling_receipt, inference_columns, mean_tables, confusion_receipt
+    if source['method'] in CLASSIFIERS | REGRESSORS | {'pca'}:
+        result['tables'], result['table_summary'] = existing_tables(source)
+    confusion=confusion_receipt(source)
+    if confusion is not None:result['confusion_matrix']=confusion
+    if source['method'] in CLASSIFIERS | REGRESSORS | {'pca','ttest','onesample_t','paired_t','hotelling'}:
+        from .features.analytics.diagnostic_contract import safe_metrics
+        result['metrics'] = safe_metrics(source.get('metrics'))
+    mean = mean_receipt(source.get('mean_inference'))
+    if mean is not None:
+        result['mean_inference'] = mean
+        result['tables'] = mean_tables(source,mean)
+    if source['method'] in {'ttest','onesample_t','paired_t'} and source.get('column_results'):
+        result['column_results'] = inference_columns(source['column_results'])
+        result['automatic_selection'] = {'strategy':'per_column','effective_mode':'per_column'}
+        result['tables'] = []
+        result['table_summary'] = {'source_tables':len(source.get('tables',[])), 'returned_tables':0,
+                                   'reason':'All per-column interval/effect/status evidence is retained in column_results; use column_index for full selected tables.'}
+    hotelling = hotelling_receipt(source.get('hotelling'), include_features=True)
+    if hotelling is not None:
+        result['hotelling'] = hotelling
+        result['tables'] = [{'title':'Hotelling reference and differences','columns':list(hotelling['features'][0]) if hotelling.get('features') else [],
+                             'rows':hotelling.get('features',[])}]
     result['scope'] = 'Only computed aggregate summaries; plots and individual observations are excluded. Tables and notes may be truncated.'
     return result
 

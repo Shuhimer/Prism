@@ -1,0 +1,12 @@
+import {useState} from 'react';
+import {Table,SelectField} from '../../components';
+import {t} from '../../i18n';
+import type {ChartResult} from '../../types';
+import type {MissingEvidence} from './missingnessOptions';
+export function MissingnessData({result}:{result:ChartResult}){
+ const [open,setOpen]=useState(false),[view,setView]=useState('selected'),m=result.missingness as MissingEvidence|undefined;if(!m)return null;
+ const marginal=view==='marginals',patterns=!marginal&&m.view==='patterns';
+ const columns=marginal?['Column','Missing (NULL)','Observed','NaN values','Positive infinity values','Negative infinity values','Finite numeric complete rows']:patterns?['Pattern','Missing (NULL)','Observed','Count','Fraction']:['First category','Second category','NULL co-occurrence count','Pairwise observed rows','Pairwise complete rows','Pair denominator'];
+ const rows=marginal?m.marginals.map(row=>({'Column':row.column,'Missing (NULL)':row.null_count,'Observed':row.observed_count,'NaN values':row.nan_count,'Positive infinity values':row.positive_infinity_count,'Negative infinity values':row.negative_infinity_count,'Finite numeric complete rows':row.finite_complete_count})):patterns?(m.patterns||[]).map(row=>({'Pattern':row.label,'Missing (NULL)':row.missing_columns.join(', '),'Observed':row.observed_columns.join(', '),'Count':row.count,'Fraction':row.fraction})):m.pairs.map(row=>({'First category':row.row,'Second category':row.column,'NULL co-occurrence count':row.co_missing_count,'Pairwise observed rows':row.pairwise_observed_count,'Pairwise complete rows':row.pairwise_complete_count,'Pair denominator':row.denominator}));
+ return <details className="distribution-data" data-export-ignore="true" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t('Missingness data')}</summary>{open&&<><p>{t('NULL-only policy')} · N={m.source_rows} · {t('All-observed rows')}: {m.all_observed_rows} · {t('All-missing rows')}: {m.all_missing_rows} · {t('Finite numeric complete rows')}: {m.finite_numeric_complete_rows}</p>{m.omitted_pattern_count>0&&<p>{t('Omitted patterns')}: {m.omitted_pattern_count} · {t('Omitted rows')}: {m.omitted_row_count} · {t('The complete exact pattern table is retained below.')}</p>}<SelectField label={t('Missingness data view')} value={view} options={[{value:'selected',label:t(m.view==='patterns'?'NULL patterns':'Co-missing matrix')},{value:'marginals',label:t('Column missingness counts')}]} onChange={setView}/><Table label={t('Missingness data')} translateHeaders columns={columns} rows={rows}/></>}</details>;
+}

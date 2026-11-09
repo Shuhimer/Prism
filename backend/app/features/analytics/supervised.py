@@ -82,8 +82,13 @@ def run(frame, request, features, result):
     result['metrics']=[{'label':k,'value':float(v)} for k,v in {'Accuracy':accuracy_score(yv,pred),'Balanced accuracy':balanced_accuracy_score(yv,pred),'Macro F1':f1_score(yv,pred,average='macro',zero_division=0),'Log loss':log_loss(yv,proba,labels=classes)}.items()]
     if len(classes)==2:result['metrics'].append({'label':f'ROC AUC (positive={classes[1]})','value':float(roc_auc_score(yv.eq(classes[1]),proba[:,1]))})
     matrix=confusion_matrix(yv,pred,labels=classes)
-    result['tables'].append({'title':'Confusion matrix (actual rows, predicted columns)','columns':['actual',*classes],'rows':[{'actual':c,**dict(zip(classes,map(int,matrix[i])))} for i,c in enumerate(classes)]})
+    actual_column='actual'
+    while actual_column in classes:actual_column='_'+actual_column
+    result['tables'].append({'title':'Confusion matrix (actual rows, predicted columns)','columns':[actual_column,*classes],
+        'rows':[{actual_column:c,**dict(zip(classes,map(int,matrix[i])))} for i,c in enumerate(classes)]})
     result['plot']={'kind':'heatmap','value_min':0,'value_max':int(matrix.max()),'value_format':'count','x_label':'Predicted class','y_label':'Actual class','labels':classes,'data':[[j,i,int(matrix[i,j])] for i in range(len(classes)) for j in range(len(classes))]}
+    from .classifier_diagnostics import build as probability_diagnostics
+    result['diagnostics'] = probability_diagnostics(yv.to_numpy(), proba, classes, result.get('evaluation'))
     result['simulation']=encode(fitted,xt,features,request.target,classification=True)
     result['notes'].append(f'Stratified holdout {h.test_size:.0%}; seed={h.seed}. Numeric predictors, no automatic categorical encoding. Probabilities are model estimates, not causal effects or calibrated guarantees.')
     return result

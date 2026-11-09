@@ -1,0 +1,56 @@
+[
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_1samp.html",
+    "status": 200,
+    "title": "ttest_1samp &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html",
+    "status": 200,
+    "title": "ttest_rel &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html",
+    "status": 200,
+    "title": "ttest_ind &#8212; SciPy v1.18.0 Manual",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.stats.multivariate.test_mvmean.html",
+    "status": 200,
+    "title": "statsmodels.stats.multivariate.test_mvmean &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.pacf_yw.html",
+    "status": 200,
+    "title": "statsmodels.tsa.stattools.pacf_yw &#8212; statsmodels 0.15.0",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html",
+    "status": 200,
+    "title": "average_precision_score &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.brier_score_loss.html",
+    "status": 200,
+    "title": "brier_score_loss &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html",
+    "status": 200,
+    "title": "roc_curve &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  },
+  {
+    "url": "https://scikit-learn.org/stable/modules/calibration.html",
+    "status": 200,
+    "title": "1.16. Probability calibration &#8212; scikit-learn 1.9.1 documentation",
+    "checked_date": "2026-11-08"
+  }
+]

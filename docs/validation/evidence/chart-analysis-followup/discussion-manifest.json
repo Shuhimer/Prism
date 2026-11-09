@@ -1,0 +1,158 @@
+{
+  "joint_rounds": 5,
+  "canonical_responses": 25,
+  "per_round_addition_quota": null,
+  "supporting_files_are_not_extra_perspectives": true,
+  "responses": [
+    {
+      "round": 1,
+      "perspective": "visual",
+      "path": "r01/visual.md",
+      "sha256": "f7e5b3d01967baf843bd8571cfceeebb41eeb0c98b1a386515e51e2e9d59eb4e"
+    },
+    {
+      "round": 1,
+      "perspective": "inference",
+      "path": "r01/inference.md",
+      "sha256": "198f091f30e75d75ee30a138baa7745066ec2f28d25e380e9bc633ec24901d9b"
+    },
+    {
+      "round": 1,
+      "perspective": "mining",
+      "path": "r01/mining.md",
+      "sha256": "c2c00100360325c9be38eb3947ff640bf6ffd35c2e64afb610157d0b2c6c5214"
+    },
+    {
+      "round": 1,
+      "perspective": "ux",
+      "path": "r01/ux.md",
+      "sha256": "801f148d4b06ff85ff18194e39abab9aa8ab9a67fbc23cf7c33519321b554219"
+    },
+    {
+      "round": 1,
+      "perspective": "compute",
+      "path": "r01/compute.md",
+      "sha256": "11b0306f9058a60660279a2fa819c1f1970606222372970af86ccbf0ee6bda6f"
+    },
+    {
+      "round": 2,
+      "perspective": "visual",
+      "path": "r02/visual.md",
+      "sha256": "2872df4735dbd1a7f151be4d73ada03d37e5194f4d461efb085c07fb5b22b614"
+    },
+    {
+      "round": 2,
+      "perspective": "inference",
+      "path": "r02/inference.md",
+      "sha256": "c115ce9c57fdd8191d356af7564dc36766eecee345146b09605b3b66a3ea1199"
+    },
+    {
+      "round": 2,
+      "perspective": "mining",
+      "path": "r02/mining.md",
+      "sha256": "66c8081f3072880a57ac063f26f8db3e4e1b2a436607ec83f7a2cdd58c005dfd"
+    },
+    {
+      "round": 2,
+      "perspective": "ux",
+      "path": "r02/ux.md",
+      "sha256": "0876ac8f0c4232b6a6ff00840fdaa1c0dc68fc8fa80682157425a6ae63bc1f57"
+    },
+    {
+      "round": 2,
+      "perspective": "compute",
+      "path": "r02/compute.md",
+      "sha256": "8e2f30788f748d66031df193572abd9ecba1d49892e9307dad231580732cd83b"
+    },
+    {
+      "round": 3,
+      "perspective": "visual",
+      "path": "r03/visual.md",
+      "sha256": "e8647aaf7618ffc66ce5882815221236f5f5e0ca172990be211191dc2296b63f"
+    },
+    {
+      "round": 3,
+      "perspective": "inference",
+      "path": "r03/inference.md",
+      "sha256": "7d5036e8e6ffbaad83172669fe88857a7acd943274ddf063f7defc246c20de87"
+    },
+    {
+      "round": 3,
+      "perspective": "mining",
+      "path": "r03/mining.md",
+      "sha256": "1f0d46fd0bd3401681a87e7722771ca5d0928e58bcac82540e48cd278f1248d9"
+    },
+    {
+      "round": 3,
+      "perspective": "ux",
+      "path": "r03/ux.md",
+      "sha256": "6377cfffb73f1e03bc2db5859bcc8500cc846dc63dcd53b5524cf86fb912edc9"
+    },
+    {
+      "round": 3,
+      "perspective": "compute",
+      "path": "r03/compute.md",
+      "sha256": "20632f28f059db2d64b28f2f7a4230df4f7dbbb45825cd59398935223daffeec"
+    },
+    {
+      "round": 4,
+      "perspective": "visual",
+      "path": "r04/visual.md",
+      "sha256": "e28889761be52c84fe1e11159868e3c9900ef3046accc3d355dad6e1fda4e95e"
+    },
+    {
+      "round": 4,
+      "perspective": "inference",
+      "path": "r04/inference.md",
+      "sha256": "7065a55425d5d1c3bdc244901789b6191fb95727c79e4172dbbe7140ac3d919a"
+    },
+    {
+      "round": 4,
+      "perspective": "mining",
+      "path": "r04/mining.md",
+      "sha256": "c32bd8b0de33a12b477cca468569ebe2edf99d911efd0a024cceffebdd71e4e0"
+    },
+    {
+      "round": 4,
+      "perspective": "ux",
+      "path": "r04/ux.md",
+      "sha256": "2e9e85dd90c273e2afb083eacffafaeb674c31d212ef8c42381217ac948f22cf"
+    },
+    {
+      "round": 4,
+      "perspective": "compute",
+      "path": "r04/compute.md",
+      "sha256": "f7f487ea7940f00612ee0026fa0cc017787706539c07a5e040c75ce618f8073e"
+    },
+    {
+      "round": 5,
+      "perspective": "visual",
+      "path": "r05/visual.md",
+      "sha256": "22c7a7d7e9152fa3d0eeedbbb243663729e317b5478917a2018fda8069a79837"
+    },
+    {
+      "round": 5,
+      "perspective": "inference",
+      "path": "r05/inference.md",
+      "sha256": "7773afd9a8521f579373415e12653fd8a882c7b16fc5aa2b500b017c185eac4f"
+    },
+    {
+      "round": 5,
+      "perspective": "mining",
+      "path": "r05/mining.md",
+      "sha256": "142395adec1f2f3c345505f8bf2f1340773d5cd0893e1aca05a7b84c889e2c79"
+    },
+    {
+      "round": 5,
+      "perspective": "ux",
+      "path": "r05/ux.md",
+      "sha256": "09b17e4857676981b79ffedb09e5ecc74fbf75a008a40ec771a7cadb88028617"
+    },
+    {
+      "round": 5,
+      "perspective": "compute",
+      "path": "r05/compute.md",
+      "sha256": "e28e5f80bf5cfeb68cbf19fcf2f783106e547e3d85c27add656b81af90070f4d"
+    }
+  ]
+}

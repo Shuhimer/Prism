@@ -19,10 +19,16 @@ def prepare(identifier,config):
         source=Source(conn,sql,columns,config)
         count=source.rows(f'SELECT count(*) AS n FROM ({sql})')[0]['n'] if config.cross_filters or config.related_filters or config.filter_column and config.filter_value else profile['rows']
         result={'kind':config.kind,'source_rows':count,'total_rows':profile['rows'],'engine':'duckdb','truncated':False,'selections':[], 'data':[], 'note':'Full filtered population · bounded server aggregation · DuckDB spill execution','time_zone':source.zone,'time_unit':source.unit,'x_label':config.x,'y_label':config.y,'extended':True}
-        if not count:
+        if not count and config.kind!='missingness':
             if config.cross_filters or config.related_filters:return {**result,'empty':True}
             raise HTTPException(422,'No rows match the filters.')
-        if config.kind=='heatmap':
+        if config.kind=='missingness':
+            from . import missingness
+            result=missingness.run(source,result)
+        elif config.kind=='pacf':
+            from . import pacf
+            result=pacf.run(source,result)
+        elif config.kind=='heatmap':
             labels=config.dimensions or [key for key,dtype in columns.items() if e.numeric(dtype)][:20]
             if len(labels)<2:raise HTTPException(422,'Select at least two numeric dimensions.')
             terms=[f'corr({e.finite(a)},{e.finite(b)}) AS c{i}_{j}' for i,a in enumerate(labels) for j,b in enumerate(labels) if j>=i]
@@ -62,5 +68,5 @@ def prepare(identifier,config):
         elif config.kind=='density2d':result=distributions.density2d(source,result)
         elif config.kind in {'kde','violin','box'}:result=distributions.run(source,result)
         else:result=aggregates.run(source,result)
-        if not result['data']:raise HTTPException(422,'No valid observations for this chart.')
+        if not result['data'] and config.kind!='missingness':raise HTTPException(422,'No valid observations for this chart.')
         return display_categories(result)

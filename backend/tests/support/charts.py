@@ -7,10 +7,11 @@ def spec(kind):
     if kind=='sunburst':config['dimensions']=['category','region']
     if kind=='calendar':config.update(x='time',time_unit='day')
     if kind=='mosaic':config.update(group='region',y='')
+    if kind=='missingness':config.update(x='',y='',dimensions=['value','other'])
     if kind=='qq':config.update(x='',group='region')
     if kind=='network':config.update(x='category',group='region',y='')
     if kind=='gantt':config.update(x='time',y='time',group='category',resource='region',time_unit='raw')
-    if kind=='acf':config.update(x='time',time_unit='raw')
+    if kind in {'acf','pacf'}:config.update(x='time',time_unit='raw')
     if kind=='bump':config.update(x='time',group='region',time_unit='day')
     if kind=='bland_altman':config.update(x='value',y='other')
     if kind=='candlestick':config.update(x='time',secondary_y='value',lower='low',upper='high')

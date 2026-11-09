@@ -13,9 +13,24 @@ def local_lock(identifier):
 
 def complete(profile):
     summaries = {item['column']: item for item in profile.get('summary', [])}
-    return bool(profile.get('columns')) and profile.get('statistics_version') == VERSION and all(
-        not col['numeric'] or {'count', 'mean', 'min', 'max', 'std', 'median', 'non_binary', 'unique_finite'} <= summaries.get(col['name'], {}).keys()
-        for col in profile.get('columns', []))
+    if not profile.get('columns') or profile.get('statistics_version') != VERSION:
+        return False
+    required = {'count', 'mean', 'min', 'max', 'std', 'median', 'non_binary', 'unique_finite'}
+    for column in profile['columns']:
+        if not column['numeric']:
+            continue
+        summary = summaries.get(column['name'], {})
+        if not required <= summary.keys():
+            return False
+        n = summary['count']
+        # Legacy overflowed moments were stored as NULL without a reason. Repair
+        # only those ambiguous profiles; explicit new numeric statuses are final.
+        for key, minimum in [('mean', 1), ('median', 1), ('std', 2)]:
+            if n >= minimum and summary[key] is None and summary.get(key + '_status') not in {'overflow', 'underflow'}:
+                return False
+        if n >= 2 and summary['std'] == 0 and summary['min'] != summary['max']:
+            return False
+    return True
 
 
 @storage.pinned_entry

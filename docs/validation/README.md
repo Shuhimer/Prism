@@ -177,3 +177,5 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 - [d854190 이후 20개 개선 구현·검증 범위](service-improvements-d854190.md)
 
 - [6c7a47d 이후 UI/UX 검토·개선 및 최신 화면](ui-ux-review-6c7a47d.md)
+
+- [차트·분석 추가5라운드](chart-analysis-followup.md): 개수 할당 없이 선정·구현·통과한 실제 관점별 교환과 수치/API/공유/화면 검증.

@@ -1,0 +1,36 @@
+{
+  "rows": 1000000,
+  "source": "portable DuckDB range; actual=i, prediction=i+sin(i)",
+  "entrypoint": "streamed_residual_diagnostics.build; no fitting, upload, HTTP or source profile included",
+  "threads": 1,
+  "duckdb_memory_limit_bytes": 268435456,
+  "elapsed_seconds": 3.62263726699166,
+  "baseline_process_highwater_kib": 141192,
+  "peak_process_highwater_kib": 364280,
+  "highwater_increment_kib": 223088,
+  "rss_meaning": "Linux process maximum resident highwater includes Python/SciPy/engine imports; increment is highwater change, not isolated allocation",
+  "observed_peak_spill_file_bytes": 0,
+  "spill_observation": "Temporary directory sampled every10ms; zero would not prove no transient spill",
+  "output_bytes": 4168640,
+  "components": {
+    "residual_vs_fitted": {
+      "status": "available",
+      "full_valid_rows": 1000000,
+      "displayed_rows": 5000,
+      "plot_points": 5000
+    },
+    "residual_distribution": {
+      "status": "available",
+      "full_valid_rows": 1000000,
+      "displayed_rows": 20,
+      "plot_points": 20
+    },
+    "residual_qq": {
+      "status": "available",
+      "full_valid_rows": 1000000,
+      "displayed_rows": 5000,
+      "plot_points": 5000
+    }
+  },
+  "qualification": "One-million-row adapter measurement, not100-million validation, end-to-end service timing or SLA. Full SQL scans, exponent reductions and external ranks may spill."
+}

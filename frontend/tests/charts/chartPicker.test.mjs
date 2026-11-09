@@ -11,9 +11,9 @@ const catalogURL=url(compile(catalog.replace(/import \{[^}]+\} from 'lucide-reac
 const source=await readFile(new URL('../../src/pickerCatalog.ts',import.meta.url),'utf8');
 const picker=await import(url(compile(source.replace("'./i18n'",JSON.stringify(localeURL)).replace("'./catalog'",JSON.stringify(catalogURL)))));
 const {setLocale}=await import(localeURL);
-test('all 44 chart IDs stay stable while display names and groups change locale',()=>{
+test('all 46 chart IDs stay stable while display names and groups change locale',()=>{
  const ids=picker.chartPickerItems.map(item=>item.id);
- assert.equal(new Set(ids).size,44);assert.ok(ids.includes('grouped'));
+ assert.equal(new Set(ids).size,46);assert.ok(ids.includes('grouped'));
  for(const language of ['ko','en','ja']){
   setLocale(language);assert.deepEqual(picker.chartPickerItems.map(item=>item.id),ids);
   const grouped=picker.chartPickerItems.find(item=>item.id==='grouped');

@@ -37,3 +37,5 @@
 설치 상세: [요구사항](install/00-requirements.md) · [이미지 빌드](install/07-images.md) · [전체 기능 활성화](install/08-full-service.md)
 
 최신 개선 검토는 [10개 역할·10라운드 서비스 검토](validation/service-review-dc83ecc.md)에 정리했습니다. 기준 버전의 구현 상태와 향후 추진·조건부·보류 항목을 구분하며, 검토가 개선 구현 완료를 뜻하지 않습니다.
+
+- [데이터 품질·모델 진단](product/diagnostics.md): 공동 결측, PACF, 신뢰구간·변수별 기준과 같은 실행의 진단 보기.

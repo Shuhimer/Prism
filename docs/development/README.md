@@ -220,4 +220,11 @@ Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필
 Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.
 
 
-추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그44종과 혼동하지 않는다.
+추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그46종과 혼동하지 않는다.
+
+
+추가 진단은 기존 `result.plot`을 기본값으로 유지하고 `result.diagnostics`의 고정 키로 보관한다. 대시보드는 `diagnosticKey`, Python 도구는 `diagnostic_key`로 선택하며 승인된 완료 실행·실제 자식·방법·진단 상태·선택 표를 검증한다. UI 선택은 재적합하지 않고 공유 응답은 선택한 결과와 최소 근거만 반환한다. 진단 보기만을 위한 중복 알고리즘 ID를 만들지 않는다.
+
+`features/analytics`의 mean_inference·hotelling·partial_autocorrelation·classifier_diagnostics·residual_diagnostics는 과학 커널이고, sql_mean_summary·streamed_residual_diagnostics는 원천 행을 수집하지 않는 SQL 어댑터다. `features/datasets/profile_numeric.py`는 예외적인 숫자 통계의 안정적 복구를 공통화하며 정상 프로파일의 기존 경로는 유지한다. 원인 없는 옛 통계 NULL은 `statistics.ensure`에서 한 번 보강하고, 명시된 overflow/underflow는 재시도하지 않는다. PostgreSQL 연결은 같은 실행 소유자의 중첩 범위에서 savepoint를 사용하고 다른 스레드·자식 task·만료 lease는 공유하지 않는다.
+
+사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](../validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.

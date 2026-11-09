@@ -50,3 +50,4 @@ test('decorative chart grids use quiet separators while axes retain control cont
   assert.equal(result.yAxis.splitLine.lineStyle.color, '#3a3a3a');
   assert.equal(result.yAxis.axisLine.lineStyle.color, dark.border);
 });
+test('unavailable diagnostic text follows actual foreground theme without recoloring shape glyphs',()=>{const source={graphic:[{type:'text',style:{text:'PACF unavailable',fill:'#8b9aaf'}},{type:'rect',style:{fill:'#123456'}}]};for(const theme of [dark,light]){const output=themedChartOption(source,theme);assert.equal(output.graphic[0].style.fill,theme.text);assert.equal(output.graphic[1].style.fill,'#123456');}assert.equal(source.graphic[0].style.fill,'#8b9aaf');});

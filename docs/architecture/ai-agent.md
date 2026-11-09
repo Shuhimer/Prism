@@ -148,7 +148,7 @@ on_analysis_job_finished(job):
 브라우저 재현: `scripts/agent-qa.py`. 통신 통합 검사: `backend/tests/ai/test_agent_http_integration.py`. 운영 설정: [AI 운영 안내](../operations/ai-agent.md).
 
 
-차트 제안은 `chart_catalog`로 44종의 입력 역할과 시간축·시간 집계·시간대 계약을 조회합니다. `supported_features`는 기능 개수·분야와 상세 카탈로그 도구 포인터를 제공합니다. 입력·파라미터의 전체 계약은 `chart_catalog`와 `analysis_catalog`에서 별도로 조회하며, 같은 카탈로그를 결합 응답에 중복하지 않아 기존 64,000자 도구 응답 한도를 유지합니다. 실행과 제안 검증은 `features/visualization/contracts.py`를 공유하며 날짜처럼 보이는 문자열을 시간 좌표로 허용하지 않습니다. [차트 가이드](../product/charts.md)의 제한과 근사 여부를 설명해야 합니다.
+차트 제안은 `chart_catalog`로 46종의 입력 역할과 시간축·시간 집계·시간대 계약을 조회합니다. `supported_features`는 기능 개수·분야와 상세 카탈로그 도구 포인터를 제공합니다. 입력·파라미터의 전체 계약은 `chart_catalog`와 `analysis_catalog`에서 별도로 조회하며, 같은 카탈로그를 결합 응답에 중복하지 않아 기존 64,000자 도구 응답 한도를 유지합니다. 실행과 제안 검증은 `features/visualization/contracts.py`를 공유하며 날짜처럼 보이는 문자열을 시간 좌표로 허용하지 않습니다. [차트 가이드](../product/charts.md)의 제한과 근사 여부를 설명해야 합니다.
 
 ## UI 실행 신뢰성
 

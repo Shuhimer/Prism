@@ -1,3 +1,4 @@
+import {MissingnessData} from './features/charts/MissingnessData';
 import {QqData} from './features/charts/QqData';
 import {NetworkData} from './features/charts/NetworkData';
 import {GanttData} from './features/charts/GanttData';
@@ -81,8 +82,8 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
         {result?.comparison&&<ComparisonData result={result}/>}
         {result?.mosaic&&<MosaicData result={result}/>}
         {result?.ohlc&&<OhlcData result={result}/>}
-        {result?.gantt&&<GanttData result={result}/>} {result?.network&&<NetworkData result={result}/>} {result?.qq&&<QqData result={result}/>}
-        {result?.acf&&<AcfData result={result}/>}
+        {result?.gantt&&<GanttData result={result}/>} {result?.network&&<NetworkData result={result}/>} {result?.qq&&<QqData result={result}/>} {result?.missingness&&<MissingnessData result={result}/>}
+        {(result?.acf||result?.pacf)&&<AcfData result={result!}/>}
         {result?.bump&&<BumpData result={result}/>}
         {result?.agreement&&<AgreementData result={result}/>}
       </section>

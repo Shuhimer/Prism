@@ -192,6 +192,7 @@ def _source(identifier,seen=None):
 
 
 def profile(identifier):
+    from .features.datasets.profile_numeric import needs_recovery, recover_chunk, summary_column
     frame=source(identifier);schema=frame.collect_schema()
     if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
     definition=storage.definition(identifier)
@@ -221,9 +222,13 @@ def profile(identifier):
             if medians:
                 with sql.session() as connection:
                     stats.update(sql.rows(connection,f'SELECT {",".join(medians)} FROM ({sql.source(identifier)})')[0])
+        native_chunk=[(name,dtype_name(dtype)) for name,dtype in chunk]
+        if needs_recovery(stats,native_chunk):
+            with sql.session() as connection:
+                stats=recover_chunk(connection,sql.source(identifier),native_chunk,approximate)
         for index,(name,dtype) in enumerate(chunk):
             columns.append({'name':name,'dtype':dtype_name(dtype),'numeric':dtype.is_numeric(),'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-            if dtype.is_numeric(): summary.append({'column':name,'count':stats[f'n{index}'],'mean':stats[f'a{index}'],'min':stats[f'l{index}'],'max':stats[f'h{index}'],'std':stats[f's{index}'],'std_ddof':1,'median':stats[f'd{index}'],'median_approximate':approximate,'non_binary':stats[f'b{index}'],'unique_finite':stats[f'f{index}'],'unique_approximate':approximate})
+            if dtype.is_numeric(): summary.append(summary_column(stats,index,name,approximate))
     selected,limit,preview_meta=sql.preview_window(schema)
     return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit),exact_decimals=True),**preview_meta,'engine':'polars','profile_cached':True,'statistics_version':1}
 

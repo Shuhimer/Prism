@@ -84,7 +84,8 @@ def test_streamed_regression_split_settings_and_version_receipt(dataset):
     assert receipt['assumption_status'] == 'declared_independent'
     assert result['engine'] == 'duckdb'
     repeated = sql_analysis.run(saved['id'], request)
-    assert repeated['evaluation'] == receipt
+    assert repeated['evaluation']['evaluation_id'] != receipt['evaluation_id']
+    assert {k:v for k,v in repeated['evaluation'].items() if k!='evaluation_id'} == {k:v for k,v in receipt.items() if k!='evaluation_id'}
     assert repeated['metrics'] == result['metrics']
     changed = sql_analysis.run(saved['id'], request.model_copy(update={'hyperparameters': request.hyperparameters.model_copy(update={'seed': 11})}))
     assert changed['metrics'] != result['metrics']

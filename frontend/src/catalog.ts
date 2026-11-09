@@ -2,6 +2,8 @@ import { t } from './i18n';
 import { Globe, CalendarDays, GitBranch, BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
 import type { ChartKind, AnalysisMethod } from './types';
 export const chartCatalog = [
+ {kind:'missingness',get label(){return t('Joint missingness');},en:'Missingness · null intersections · completeness · co-missing · 공동 결측 · 완전성',icon:Grid2X2},
+ {kind:'pacf',get label(){return t('Partial autocorrelation (PACF)');},en:'PACF · conditional lag dependence · AR lag · 편자기상관',icon:ChartNoAxesColumnIncreasing},
   {kind:'qq',get label(){return t('Normal Q–Q plot');},en:'Normal QQ · quantiles · tails · Gaussian reference · 정규 분위수 · 꼬리',icon:ScatterChart},
   {kind:'network',get label(){return t('Directed network');},en:'Network · cyclic directed relationships · nodes edges · 연결망 · 순환 관계',icon:Network},
   {kind:'gantt',get label(){return t('Task intervals (Gantt)');},en:'Gantt · task schedule · start end · resource · milestone · 작업 기간 · 일정',icon:CalendarDays},

@@ -1,0 +1,13 @@
+# R03 selected statistical kernels — implementation checkpoint
+
+Pure owned modules mean_inference.py, hotelling.py, partial_autocorrelation.py are importable/compiled. Final scientific subset:20 passed in2.55s. The sole warning was from the intentionally constant-group independent SciPy reference, now explicitly asserted in the test; application kernels did not issue it. Shared schemas, adapters and legacy entrypoints remain compute-owned and untouched by this agent.
+
+Mean inference tests compare one-sample/Welch t, p and CI against independent SciPy90/95/99/custom confidence references; paired missingness/direction/reversal, one zero-variance Welch group, empirical constant intervals with unavailable zero-variance tests, exact1e16-offset raw moments, overflowing paired effects, subnormal means and p underflow statuses are covered. Summary contract uses stable sample moments; paired raw helper uses exact Float64-derived Decimal differences. Coverage is pointwise, with no t interval on Wilcoxon.
+
+Hotelling tests use an independent Cholesky-whitened quadratic/F reference, clinical heterogeneous nulls, feature permutation/unit rescaling, exact large translation, full-rank n=p+1, null-map partial/extra/empty/nonfinite errors, singular rejection and explicit ill-conditioned unavailable outcomes. Rank validation shares execution's unit transform but computes neither means nor the test; no covariance arrays leave its scalar receipt. Original-unit means/differences have numeric statuses/text. No pseudoinverse/regularization is used.
+
+PACF tests independently solve small biased-covariance Toeplitz systems and check an AR2 example, periodic input, exact offsets/opposite extremes, constants, N−2 cap, missing rejection and a degenerate lag-system fixture retaining earlier valid lags. FFT covariance has commonN normalization; recursion does not clip or regularize. Bands are approximate pointwise white-noise reference bands, not general PACF/simultaneous intervals or an automatic order choice.
+
+Actual one-process/thread1 observations (JSON inference-cost.json): PACF100k observations/1000lags0.0576s, high-water increment9976KiB; Hotelling10k×30,1.366s/+78180KiB; exact raw moments100k,0.2678s/+260KiB. Absolute high-water includes imports, later increments share allocator history. These exclude SQL/order validation/network/serialization/rendering and are not worst-case time/RSS guarantees. Hotelling measurement does not claim the100k×30 maximum was benchmarked.
+
+Exact kernel interfaces and receipt fields were sent early to compute/mining/UX. MODULE_READY precedes any shared public bridge. Actual frame/SQL/API/Agent/public integration remains a subsequent shared-adapter gate, not claimed complete by these pure tests.

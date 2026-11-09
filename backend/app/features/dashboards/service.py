@@ -21,6 +21,10 @@ def put_dashboard(identifier: str, body: BoardBody):
     if len(json.dumps(body.widgets, ensure_ascii=False).encode('utf-8')) > 4*1024*1024:
         raise HTTPException(413, '대시보드 저장 크기 4 MiB를 초과했습니다.')
     for widget in body.widgets:
+        from ..analytics.diagnostic_contract import widget_diagnostic_key
+        widget_diagnostic_key(widget)
+        if widget.get('diagnosticKey') is not None and widget.get('kind') != 'analysis':
+            raise HTTPException(422, 'Saved diagnostic selection requires an analysis widget.')
         validate_widget_config(widget)
         if 'placed' in widget and type(widget['placed']) is not bool: raise HTTPException(422, '객체 배치 상태를 확인해 주세요.')
         if 'showTitle' in widget and type(widget['showTitle']) is not bool: raise HTTPException(422, 'Widget title visibility must be boolean.')
@@ -56,6 +60,9 @@ def put_dashboard(identifier: str, body: BoardBody):
                 raise HTTPException(422, '분석 위젯 종류를 확인해 주세요.')
             from ..analytics.column_batches import select_result
             selected_result=select_result(run['result'],widget.get('columnIndex'))
+            from ..analytics.diagnostic_contract import select_diagnostic
+            selected_result=select_diagnostic(selected_result,widget.get('diagnosticKey'),
+                view=widget.get('view','summary'),table_index=widget.get('tableIndex',0))
             if widget.get('view') == 'plot' and not selected_result.get('plot'):
                 raise HTTPException(422, '이 분석에는 그림이 없습니다.')
             index = widget.get('tableIndex', 0)

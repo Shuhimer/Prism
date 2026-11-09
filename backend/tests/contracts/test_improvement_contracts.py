@@ -55,7 +55,12 @@ def test_welch_difference_matches_scipy(source):
     expected=stats.ttest_ind_from_stats(a['mean'],a['std'],a['count'],b['mean'],b['std'],b['count'],equal_var=False)
     effect=value['tables'][1]['rows'][0]
     assert effect['difference']==pytest.approx(a['mean']-b['mean'])
+    assert effect['estimate']==effect['difference']
+    assert effect['degrees_of_freedom']==effect['df']
+    assert effect['confidence_level']==.95
+    assert effect['first_group']==a['group'] and effect['second_group']==b['group']
     assert value['metrics'][1]['value']==pytest.approx(expected.pvalue)
+    assert value['metrics'][1]['label']=='p-value'
     frame=pd.read_parquet(storage.catalog_path().parent/storage.definition(source['id'])['path'])
     reference=stats.ttest_ind(frame[frame.g=='a'].y,frame[frame.g=='b'].y,equal_var=False).confidence_interval()
     assert effect['ci_lower']==pytest.approx(reference.low)

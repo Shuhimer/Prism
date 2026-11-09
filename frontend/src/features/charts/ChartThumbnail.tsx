@@ -18,7 +18,8 @@ export function ChartThumbnail({kind}:{kind:ChartKind}){
  else if(kind==='qq')shape=<><path d="M10 50L90 8" stroke="currentColor" opacity={.3}/>{[0,1,2,3,4,5,6].map(i=><circle key={i} cx={14+i*12} cy={48-i*6-(i===0?6:0)} r={3} fill="currentColor"/>)}</>;
  else if(kind==='network')shape=<><path d="M22 35Q50 0 78 35Q50 58 22 35M22 35C0 5 45 5 22 35" stroke="currentColor" fill="none" strokeWidth={2}/>{[[22,35],[50,12],[78,35]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r={7} fill="currentColor"/>)}</>;
  else if(kind==='gantt')shape=<>{[[7,9,30,8],[25,26,45,8],[56,43,35,8]].map(([x,y,w,h],i)=><rect key={i} x={x} y={y} width={w} height={h} fill="currentColor" opacity={1-i*.2}/>)}</>;
- else if(kind==='acf')shape=<>{[0,1,2,3,4,5,6].map(i=><path key={i} d={`M${10+i*13} 45V${9+i*5}`} stroke="currentColor" strokeWidth={5}/>)}</>;
+ else if(kind==='missingness')shape=<>{[0,1,2,3].map(i=><g key={i}><rect x={15+i*20} y={4+i*4} width={12} height={22-i*4} fill="currentColor"/>{[0,1,2].map(j=><circle key={j} cx={21+i*20} cy={35+j*9} r={2.5} fill={(i+j)%2?'currentColor':'none'} stroke="currentColor"/>)}</g>)}</>;
+ else if(['pacf','acf'].includes(kind))shape=<>{[0,1,2,3,4,5,6].map(i=><path key={i} d={`M${10+i*13} 45V${9+i*5}`} stroke="currentColor" strokeWidth={5}/>)}</>;
  else if(kind==='bump')shape=<><path d="M6 12L36 40L66 22L94 42M6 42L36 12L66 40L94 12" stroke="currentColor" strokeWidth={3} fill="none"/></>;
  else if(kind==='bland_altman')shape=<><path d="M6 12H94M6 47H94" stroke="currentColor" strokeDasharray="4 3" opacity={.5}/><path d="M6 30H94" stroke="currentColor"/>{[0,1,2,3,4,5,6].map(i=><circle key={i} cx={12+i*12} cy={20+(i*7)%22} r={3} fill="currentColor"/>)}</>;
  else if(kind==='candlestick')shape=<>{[0,1,2,3].map(i=><g key={i}><path d={`M${18+i*21} ${5+i*3}V${50-i*3}`} stroke="currentColor"/ ><rect x={12+i*21} y={14+i*4} width={12} height={21-i*2} fill={i%2?'currentColor':'var(--surface)'} stroke="currentColor" strokeWidth={2}/></g>)}</>;
