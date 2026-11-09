@@ -82,3 +82,5 @@ POLARS_MAX_THREADS=2 .venv/bin/python tools/performance_review_distributions.py 
 ```
 
 기준 비교 도구는 해당 Git 이력이 로컬에 있어야 합니다. 실제 환경의 동시 사용자 수·원격 데이터 원천·1억 행 처리량·지연 시간 SLA를 이 로컬 검증으로 보장하지 않습니다. 서비스 기능·차트/분석 종류는 제거하지 않았습니다. 적용하려면 최신 이미지 또는 프런트엔드 빌드를 재배포해야 합니다.
+
+후속 사용자 실행에서 Vite 개발 서버의 lazy import 순서 문제가 발견됐으며 [별도 수정·개발 서버 회귀 검증](home-workspace-dev-fix.md)을 추가했습니다. 위 프로덕션 빌드 점검과 개발 서버 검증은 구별합니다.

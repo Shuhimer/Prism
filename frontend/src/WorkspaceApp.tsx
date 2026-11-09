@@ -8,7 +8,6 @@ import {excelExportIssue} from './features/exports/exportLimits';
 import {canAddWidget,MAX_BOARD_WIDGETS} from './features/dashboards/widgetPolicy';
 import {refreshAppServices} from './features/ai/appBridge';
 import {useWorkspaceScrollReset} from './features/navigation/useWorkspaceScrollReset';
-const RelationshipModel=lazy(()=>import('./features/relationships/RelationshipModel').then(module=>({default:module.RelationshipModel})));
 import './features/workbench/workbench.css';
 import {DataManagement} from './features/datasets/DataManagement';
 import {DataExploration} from './features/datasets/DataExploration';
@@ -27,7 +26,6 @@ import { AgentPanel, type AgentTurn } from './features/ai/AgentPanel';
 import { assertProposalCurrent, patchBoardWidgets, proposalWidgets, screenContext, type AgentProposal } from './features/ai/agentContext';
 import type { CrossFilter, AnalysisConfig } from './types';
 import {SettingsLoading} from './features/settings/SettingsLoading';
-const Settings=lazy(()=>import('./Settings').then(module=>({default:module.Settings})));
 import { applyProfile,type Profile,type Preferences } from './preferences';
 import { Settings2 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
@@ -35,11 +33,9 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEve
 import { toPng } from 'html-to-image';
 import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, FolderOpen, GitMerge, Hexagon, LayoutDashboard, Menu, Network, Plus, Sparkles, Table2, Upload, X } from 'lucide-react';
 import { api, download, downloadJSON, number, waitJob, exportDataset } from './api';
-const Analysis=lazy(()=>import('./Analysis').then(module=>({default:module.Analysis})));
 import { Builder } from './Builder';
 import { Dashboard } from './Dashboard';
 import { canvasBounds } from './canvasLayout';
-const Modeler=lazy(()=>import('./Modeler').then(module=>({default:module.Modeler})));
 import { exportImage, type ChartInstance } from './features/charts/ChartView';
 import { Empty, Loading, SelectField } from './components';
 import { uuid, initialChart, type AnalysisResult, type Board, type ChartConfig, type Dataset, type DatasetInfo, type Widget, type Job } from './types';
@@ -48,6 +44,11 @@ import './features/navigation/hierarchicalNavigation.css';
 import { pageNames, pageGroup, type WorkspacePage } from './features/navigation/navigationModel';
 import { uploadFile } from './DirectUpload';
 import { useBoards } from './useBoards';
+
+const RelationshipModel=lazy(()=>import('./features/relationships/RelationshipModel').then(module=>({default:module.RelationshipModel})));
+const Settings=lazy(()=>import('./Settings').then(module=>({default:module.Settings})));
+const Analysis=lazy(()=>import('./Analysis').then(module=>({default:module.Analysis})));
+const Modeler=lazy(()=>import('./Modeler').then(module=>({default:module.Modeler})));
 
 type Page = WorkspacePage;
 const descriptions: Record<Page, { eyebrow: string; title: string; text: string }> = {

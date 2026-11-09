@@ -241,3 +241,5 @@ Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐�
 - 새 저장 모델의 좌표 전처리는 아티팩트 **v2**이며 기존 v1을 계속 읽는다. 새 시나리오는 `preconditioned_v2` 봉투에서 버전·실제 모델 종류·변환을 검증한다. 구버전 소비자는 새 의미를 조용히 무시하지 않고 지원 불가로 종료한다. JSON/HMAC·워크스페이스 권한·선택 결과만 공유하는 경계는 유지한다.
 
 전체 suite와 부분 suite는 중복 집계하지 않는다. 새 전처리 상태를 검사할 때 원래 단위의 평균을 복원하고 학습 분할의 경계·행 수를 독립적으로 확인한다. 같은 helper를 호출하는 테스트만으로 학습 누수나 수치 정확성을 주장하지 않는다.
+
+React named import를 사용하는 모듈은 모든 import 뒤에서 최상위 `lazy()` 화면을 선언합니다. Vite 개발 서버의 CommonJS interop은 named binding을 import 위치에서 초기화하므로 일반 ESM import hoisting에 의존하면 안 됩니다. [실제 개발 서버 진입 회귀](../validation/home-workspace-dev-fix.md)를 함께 검증합니다.
