@@ -9,27 +9,40 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
   const state=(value:string)=>translate(value==='finite'?'Finite value':value==='overflow'?'Exceeds numeric range':value==='underflow'?'Below numerical precision':value.startsWith('unavailable')?'Unavailable':value);
   const rows=p.data as Record<string,any>[];
   const kind=p.kind,axis=p.x_axis_type||'category',zone=p.time_zone||'UTC';
-  const date=(value:number,displayZone=zone)=>new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,year:'numeric',month:'short',day:'2-digit',...(p.time_unit==='day'||p.time_unit==='week'||p.time_unit==='month'||p.time_unit==='quarter'||p.time_unit==='year'?{}:{hour:'2-digit',minute:'2-digit',...(p.time_unit==='raw'?{second:'2-digit',fractionalSecondDigits:3}:{})})}).format(value);
+  const dates=new Map<string,Intl.DateTimeFormat>(),clocks=new Map<string,Intl.DateTimeFormat>(),axisDates=new Map<string,Intl.DateTimeFormat>();
+  const date=(value:number,displayZone=zone)=>{
+    let format=dates.get(displayZone);
+    if(!format){format=new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,year:'numeric',month:'short',day:'2-digit',...(['day','week','month','quarter','year'].includes(p.time_unit||'')?{}:{hour:'2-digit',minute:'2-digit',...(p.time_unit==='raw'?{second:'2-digit',fractionalSecondDigits:3}:{})})});dates.set(displayZone,format);}
+    return format.format(value);
+  };
   // Axis ticks need a compact label; tooltip metadata keeps the full timestamp.
   const axisDate=(value:number,displayZone=zone)=> {
     const unit=p.time_unit;
     const dateOnly=['day','week','month','quarter','year'].includes(unit||'');
     const format:Intl.DateTimeFormatOptions={timeZone:displayZone,year:'numeric',month:'2-digit',...(['month','quarter','year'].includes(unit||'')?{}:{day:'2-digit'})};
     if(unit==='year') { delete format.month; format.year='numeric'; }
-    const clock=new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(value);
+    let clockFormat=clocks.get(displayZone);
+    if(!dateOnly&&!clockFormat){clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:displayZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});clocks.set(displayZone,clockFormat);}
+    const clock=dateOnly?[]:clockFormat!.formatToParts(value);
     const seconds=Number(clock.find(part=>part.type==='second')?.value||0),fraction=Math.abs(value%1000);
     const hasClock=fraction!==0||clock.some(part=>['hour','minute','second'].includes(part.type)&&Number(part.value)!==0);
     if(!dateOnly&&hasClock){format.hour='2-digit';format.minute='2-digit';format.hourCycle='h23';
       if(seconds!==0||fraction!==0||unit==='second')format.second='2-digit';
       if(fraction!==0)format.fractionalSecondDigits=3;
     }
-    return new Intl.DateTimeFormat('en-GB',format).format(value).replace(', ', '\n');
+    const key=JSON.stringify(format);let formatter=axisDates.get(key);
+    if(!formatter){formatter=new Intl.DateTimeFormat('en-GB',format);axisDates.set(key,formatter);}
+    return formatter.format(value).replace(', ', '\n');
   };
   const keys=[...new Set(rows.map(r=>r.x))];
-  const label=(value:any)=>axis==='time'?date(value):String((axis==='category'?rows.find(r=>r.x===value)?.label:value)??value??'(missing)');
+  const keyIndexes=new Map(keys.map((key,index)=>[key,index]));
+  const firstLabels=new Map<any,any>();
+  if(axis==='category')for(const row of rows)if(row.x===row.x&&!firstLabels.has(row.x))firstLabels.set(row.x,row.label);
+  const keyIndex=(value:any)=>value===value?(keyIndexes.get(value)??-1):-1;
+  const label=(value:any)=>axis==='time'?date(value):String((axis==='category'?firstLabels.get(value):value)??value??'(missing)');
   const timeAxis=(name:string,type:string,displayZone=zone)=>({type,name:type==='time'?`${name} (${displayZone})`:name,nameLocation:'middle',nameGap:30,axisLabel:type==='time'?{formatter:(v:number)=>axisDate(v,displayZone),hideOverlap:true}:{hideOverlap:true}});
   const xProjection=aggregateXDomain(kind,p),xFactor=xProjection?.factor||1;
-  const coordinate=(r:any)=>axis==='category'?keys.indexOf(r.x):r.x/xFactor;
+  const coordinate=(r:any)=>axis==='category'?keyIndex(r.x):r.x/xFactor;
   const item=(r:any,index:number,value:any)=>({value,sourceRow:r,linkedSelection:p.selections?.[index],meta:{[p.x_label||config.x||'X']:label(r.x??r.label),...(r.x_end>r.x?{[translate('Range end')]:label(r.x_end)}:{}),...(r.y!=null?{Y:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y}:{}),...(r.group!=null?{[translate('Series')]:r.group}:{}),[translate('Value')]:r.value,...(r.raw_value!=null?{[translate('Raw value')]:r.raw_value}:{}),...(r.raw_value_text!=null?{[translate('Raw value text')]:r.raw_value_text}:{}),...(r.raw_value_status?{[translate('Raw value status')]:state(r.raw_value_status)}:{}),...(r.cumulative_text!=null?{[translate('Cumulative share text')]:r.cumulative_text}:{}),...(r.cumulative_status?{[translate('Cumulative share status')]:state(r.cumulative_status)}:{}),...(r.value_text!=null?{[translate('Value text')]:r.value_text}:{}),...(r.value_status?{[translate('Numeric status')]:state(r.value_status)}:{}),...(r.measurement_text!=null?{[translate('Measurement')]:r.measurement_text}:{}),...(r.density_text!=null?{[translate('Density')]:r.density_text}:{}),...(r.contributing_count!=null?{[translate('Contributing rows')]:r.contributing_count}:{}),...(r.source_count!=null?{[translate('Source rows')]:r.source_count}:{}),...(r.excluded_count!=null?{[translate('Excluded rows')]:r.excluded_count}:{}),...(r.lower!=null?{[translate('Lower')]:r.lower,[translate('Upper')]:r.upper}:{}),...(r.target!=null?{[translate('Target')]:r.target}:{})}});
   const option:any={animation:false,useUTC:true,aria:{enabled:true},color:[config.color||palette[0],...palette.filter(c=>c!==(config.color||palette[0]))],grid:{left:80,right:55,top:40,bottom:85},xAxis:{...timeAxis(p.x_label||config.x||'X',axis),...(axis==='category'?{data:keys.map(label)}:{})},yAxis:timeAxis(p.y_label||config.y||'Value',p.y_axis_type||'value',p.y_time_zone),legend:{bottom:0,type:'scroll'},tooltip:{trigger:'item',confine:true,formatter:(event:any)=>{const data=event.data||{};return Object.entries(data.meta||{Name:event.name,Value:data.value??event.value}).map(([k,v])=>`${escape(k)}: ${escape(Array.isArray(v)?v.join(', '):v)}`).join('<br/>');}}};
   let pointAxisNames=false;
@@ -42,7 +55,15 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
   const groups=[...new Set(rows.map(r=>r.group??p.y_label??'Value'))];
   if(['line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','kde','waterfall','pie','donut','radar','funnel','treemap'].includes(kind)){
     const line=['line','area','multi_line','stacked_area','kde'].includes(kind);
-    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?rows.flatMap((r,i)=>(r.group??p.y_label??'Value')===group?[item(r,i,[coordinate(r),r.value])]:[]):keys.map(x=>{const i=rows.findIndex(r=>r.x===x&&(r.group??p.y_label??'Value')===group);return i<0?{value:[axis==='category'?keys.indexOf(x):x,null]}:item(rows[i],i,[coordinate(rows[i]),value(rows[i].value)]);})}));
+    const groupPoints=new Map<any,number[]>(),groupIndexes=new Map<any,Map<any,number>>();
+    rows.forEach((row,index)=>{
+      const group=row.group??p.y_label??'Value';
+      if(!groupPoints.has(group)){groupPoints.set(group,[]);groupIndexes.set(group,new Map());}
+      groupPoints.get(group)!.push(index);
+      const indexes=groupIndexes.get(group)!;
+      if(row.x===row.x&&!indexes.has(row.x))indexes.set(row.x,index);
+    });
+    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:[axis==='category'?keyIndex(x):x,null]}:item(rows[i],i,[coordinate(rows[i]),value(rows[i].value)]);})}));
     if(kind==='percent_stacked'){option.yAxis.max=100;option.yAxis.name='%';}
     if(kind==='combo'||kind==='pareto'){
       const second=kind==='combo'?'secondary':'cumulative';
@@ -66,6 +87,7 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     if(rows.length>1)option.series.unshift({type:'custom',name:'Interval envelope',silent:true,z:0,data:[[0]],renderItem:(_params:any,api:any)=>({type:'polygon',shape:{points:[...rows.map(r=>api.coord([coordinate(r),value(r.lower)])),...rows.slice().reverse().map(r=>api.coord([coordinate(r),value(r.upper)]))]},style:{fill:config.color||palette[0],opacity:.15}})});
   }else if(kind==='matrix_heatmap'||kind==='density2d'){
     const matrix=kind==='matrix_heatmap',ys=[...new Set(rows.map(r=>r.group))];
+    const ysIndexes=new Map<any,number>();ys.forEach((value,index)=>{if(value===value)ysIndexes.set(value,index);});
     const dx=densityCoordinateDomain(rows.flatMap(r=>[r.x,r.x_end])),dy=densityCoordinateDomain(rows.flatMap(r=>[r.y,r.y_end])),xf=matrix||axis==='time'?1:dx.factor,yf=matrix||p.y_axis_type==='time'?1:dy.factor,constants=p.density2d?.constant_axes||{},xo=matrix||axis==='time'?0:dx.origin,yo=matrix||p.y_axis_type==='time'?0:dy.origin;
     if(!matrix){
       pointAxisNames=true;
@@ -92,7 +114,7 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
       const visible={type:'rect',name:'occupied-bin',shape:{x,y,width:Math.max(1,width),height:Math.max(1,height)},style:{fill:api.visual('color'),stroke:'#ffffff',lineWidth:.5}};
       const constantX=!matrix&&Object.hasOwn(constants,'x')&&api.value(0)===api.value(1),constantY=!matrix&&Object.hasOwn(constants,'y')&&api.value(2)===api.value(3);
       return constantX||constantY?{type:'group',children:[{type:'rect',name:'constant-axis-hit-target',shape:{x:constantX?a[0]-3:x,y:constantY?a[1]-3:y,width:constantX?6:visible.shape.width,height:constantY?6:visible.shape.height},style:{fill:'rgba(0,0,0,0)'}},visible]}:visible;
-    },encode:{x:[0,1],y:[2,3]},data:rows.map((r,i)=>item(r,i,matrix?[coordinate(r)-(axis==='category'?.5:0),(axis==='category'?coordinate(r)+.5:r.x_end>r.x?r.x_end:r.x+step),ys.indexOf(r.group)-.5,ys.indexOf(r.group)+.5,value(r.value,colorFactor)]:[(r.x-xo)/xf,(r.x_end-xo)/xf,(r.y-yo)/yf,(r.y_end-yo)/yf,r.value]))}];
+    },encode:{x:[0,1],y:[2,3]},data:rows.map((r,i)=>item(r,i,matrix?[coordinate(r)-(axis==='category'?.5:0),(axis==='category'?coordinate(r)+.5:r.x_end>r.x?r.x_end:r.x+step),(ysIndexes.get(r.group)??-1)-.5,(ysIndexes.get(r.group)??-1)+.5,value(r.value,colorFactor)]:[(r.x-xo)/xf,(r.x_end-xo)/xf,(r.y-yo)/yf,(r.y_end-yo)/yf,r.value]))}];
   }else if(kind==='violin'||kind==='box'){
     const format=(r:any)=>p.group_axis_type==='time'?date(r.x):String(r.label);
     option.xAxis={type:'category',data:rows.map(format)};
@@ -138,7 +160,8 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     pointAxisNames=xf!==1||yf!==1||axis==='time'||p.y_axis_type==='time';
     option.tooltip={trigger:'item',confine:true,formatter:(event:any)=>{const r=event.data?.sourceRow;if(!r)return '';return [`X · ${p.x_label||config.x||'X'}: ${axis==='time'?date(r.x):r.x}`,`Y · ${p.y_label||config.y||'Y'}: ${p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y}`,`${translate('Series group')}: ${r.group}`].map(escape).join('<br/>');}};
     if(interactive)option.brush={toolbox:['rect','clear'],xAxisIndex:0,yAxisIndex:0,brushMode:'single'};
-    option.series=groups.map(group=>({type:'scatter',name:String(group),symbolSize:kind==='bubble'?(v:number[])=>Math.max(4,Math.min(36,Math.sqrt(v[2]||1)*3)):7,data:rows.flatMap((r,i)=>r.group===group?[{...item(r,i,[r.x/xf,r.y/yf,r.size]),meta:{[config.x||'X']:axis==='time'?date(r.x):r.x,[config.y||'Y']:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y,Group:r.group}}]:[])}));
+    const pointGroups=new Map<any,number[]>();rows.forEach((row,index)=>{if(!pointGroups.has(row.group))pointGroups.set(row.group,[]);pointGroups.get(row.group)!.push(index);});
+    option.series=groups.map(group=>({type:'scatter',name:String(group),symbolSize:kind==='bubble'?(v:number[])=>Math.max(4,Math.min(36,Math.sqrt(v[2]||1)*3)):7,data:(group===group?pointGroups.get(group)||[]:[]).map(i=>{const r=rows[i];return {...item(r,i,[r.x/xf,r.y/yf,r.size]),meta:{[config.x||'X']:axis==='time'?date(r.x):r.x,[config.y||'Y']:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y,Group:r.group}};})}));
   }
   if(xFactor!==1){const key=kind==='horizontal'?'yAxis':'xAxis',axes=Array.isArray(option[key])?option[key]:[option[key]];if(axes[0])axes[0].name=`${axes[0].name||p.x_label||config.x||'X'} (× ${xFactor.toExponential()})`;pointAxisNames=true;}
   if(primaryFactor!==1){

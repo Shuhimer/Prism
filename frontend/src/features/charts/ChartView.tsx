@@ -1,3 +1,6 @@
+import {useChartActivation} from './useChartActivation';
+import {selectionHighlights} from './selectionHighlights';
+import {frameTask} from '../../lib/async/frameTask';
 import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
 import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
@@ -16,8 +19,8 @@ import { chartExportOptions, readChartTheme, themedChartOption } from './chartTh
 echarts.use([BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
-export function ChartView({ compact = false, option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {
-  compact?: boolean; option: EChartsOption; onReady?: (chart: ChartInstance | null) => void; className?: string;
+export function ChartView({ defer=false, compact = false, option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {
+  defer?:boolean;compact?: boolean; option: EChartsOption; onReady?: (chart: ChartInstance | null) => void; className?: string;
   onParallelRange?:(index:number,range:number[]|null)=>void;
   axisSelections?:ChartSelection[];
   onBrushSelect?: (area:BrushArea|null)=>void; brushType?:BrushMode;
@@ -31,6 +34,7 @@ export function ChartView({ compact = false, option, onReady, className = '', on
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
   const scatter = (Array.isArray(option.series) ? option.series : [option.series]).every(series => series?.type === 'scatter' && (!series.coordinateSystem || series.coordinateSystem==='cartesian2d') && !series.xAxisIndex && !series.yAxisIndex);
   const container = useRef<HTMLDivElement>(null);
+  const awake=useChartActivation(container,defer);
   const instance = useRef<ChartInstance | null>(null);
   const gpu = useRef<GpuScatter | null>(null);
   const previousOption = useRef<EChartsOption | null>(null);
@@ -38,13 +42,16 @@ export function ChartView({ compact = false, option, onReady, className = '', on
   const interactionActive = Boolean(selection || rangeSelection);
   interacting.current = interactionActive;
   const hadSelection = useRef(false);
+  const appliedTheme = useRef('');
   const callbacks = useRef({ onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange });
   callbacks.current = { onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange };
   useEffect(() => {
-    if (!container.current) return;
-    const chart = echarts.init(container.current, undefined, { renderer: 'canvas' });
+    if (!container.current||!awake) return;
+    const node=container.current;node.dataset.chartReady='false';
+    const chart = echarts.init(node, undefined, { renderer: 'canvas' });
     instance.current = chart;
     gpu.current = new GpuScatter(chart, container.current, setActiveRenderer);
+    const finished=()=>{node.dataset.chartReady='true';};chart.on('finished',finished);
     callbacks.current.onReady?.(chart);
     chart.on('click', event => {
       const radarEvent=event as unknown as {componentType?:string;name?:string;radarIndex?:number};
@@ -72,59 +79,64 @@ export function ChartView({ compact = false, option, onReady, className = '', on
         callbacks.current.onRangeSelect?.(bounds.map(axis => [...axis as number[]].sort((a, b) => a - b)) as [[number, number], [number, number]]);
       }
     });
-    const observer = new ResizeObserver(() => { if (!chart.isDisposed()) { gpu.current?.invalidate(); chart.resize(); } });
+    const resizeTask=frameTask(()=>{
+      const node=container.current;if(!node||chart.isDisposed())return;
+      const width=node.clientWidth,height=node.clientHeight;
+      if(width<=0||height<=0)return;
+      if(Math.abs(chart.getWidth()-width)<.5&&Math.abs(chart.getHeight()-height)<.5)return;
+      node.dataset.chartReady='false';gpu.current?.invalidate();chart.resize({width,height,animation:{duration:0}});
+    });
+    const observer = new ResizeObserver(() => resizeTask.request());
     observer.observe(container.current);
-    const updateTheme = () => { if (!chart.isDisposed()) { const themed = themedChartOption(originalChartOption(chart), readChartTheme()); chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed); } };
+    const themeTask=frameTask(()=>{
+      if(chart.isDisposed())return;
+      const theme=readChartTheme(),key=JSON.stringify(theme);
+      if(appliedTheme.current===key)return;
+      appliedTheme.current=key;
+      const themed=themedChartOption(originalChartOption(chart),theme);
+      node.dataset.chartReady='false';chart.setOption(gpu.current?.apply(themed,interacting.current,modeRef.current)||themed);
+    });
+    const updateTheme=()=>themeTask.request();
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('prism-theme-change', updateTheme);
-    return () => { themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede queued progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
-  }, []);
+    return () => { resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede queued progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
+  }, [awake]);
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
     const source = previousOption.current === option ? originalChartOption(chart) : option;
     previousOption.current = option;
-    const themed = themedChartOption(source, readChartTheme());
+    const theme=readChartTheme();appliedTheme.current=JSON.stringify(theme);
+    const themed = themedChartOption(source, theme);
     const started=performance.now();
+    if(container.current)container.current.dataset.chartReady='false';
     chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed, { notMerge: true });
     recordMeasurement('chart_option_submission',performance.now()-started);
     const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
     // Next-frame latency includes scheduling; it is not GPU completion time.
     return () => cancelAnimationFrame(painted);
-  }, [language, option, interactionActive, rendererMode]);
+  }, [awake, language, option, interactionActive, rendererMode]);
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
-    if (onRangeSelect || onBrushSelect) {
-      chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
-      chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
-    }
+    if (onRangeSelect || onBrushSelect) chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
+  },[awake,language,option,interactionActive,rangeSelection,!!onRangeSelect,!!onBrushSelect,brushType,rendererMode]);
+  useEffect(()=>{
+    const chart=instance.current;if(!chart)return;
+    if(onRangeSelect||onBrushSelect)chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
     if(onParallelRange){const axes=(Array.isArray(option.parallelAxis)?option.parallelAxis:[option.parallelAxis]).filter(Boolean) as {id:string;name:string}[];axes.forEach(axis=>{const condition=selection?.conditions.find(c=>c.column===axis.name&&c.operator==='range');chart.dispatchAction({type:'axisAreaSelect',parallelAxisId:axis.id,intervals:condition?[[condition.lower,condition.upper]]:[]},{silent:true});});}
     if (selection || hadSelection.current) chart.dispatchAction({type:'downplay'});
     hadSelection.current = !!selection;
     if (selection) {
       const series = (Array.isArray(option.series) ? option.series : [option.series]) as { data?: { linkedSelection?: ChartSelection }[] }[];
-      const batch:{seriesIndex:number;dataIndex:number}[]=[];
-      series.forEach((item, seriesIndex) => item?.data?.forEach((datum, dataIndex) => {
-        if (datum?.linkedSelection && selectionMatches(datum.linkedSelection, selection)) batch.push({seriesIndex,dataIndex});
-      }));
+      const batch=selectionHighlights(series,selection);
       if(batch.length)chart.dispatchAction({type:'highlight',batch});
     }
-  }, [language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
-  return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>{t("차트 렌더러")}<select aria-label={t("차트 렌더러")} value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">{t("자동")}</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? t("WebGL 활성") : t("Canvas 활성")}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} style={{ position: 'relative' }} title={compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다.")} role="img" aria-label={onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트")} /></>;
+  }, [awake, language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
+  return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>{t("차트 렌더러")}<select aria-label={t("차트 렌더러")} value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">{t("자동")}</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? t("WebGL 활성") : t("Canvas 활성")}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다.")} role="img" aria-label={onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트")} /></>;
 }
 
-function selectionMatches(candidate: ChartSelection, selected: ChartSelection) {
-  return selected.conditions.every(condition => {
-    const item = candidate.conditions.find(item => item.column === condition.column && item.operator === condition.operator);
-    if (!item) return false;
-    if (condition.operator === 'in') return item.values?.every(value => condition.values?.includes(value));
-    const lower = condition.lower ?? -Infinity;
-    const upper = condition.upper ?? Infinity;
-    return item.lower != null && item.upper != null && item.lower >= lower && item.upper <= upper && !(condition.upper_inclusive === false && item.upper_inclusive !== false && item.upper === upper);
-  });
-}
 
 export function exportImage(chart: ChartInstance | null, name: string, type: 'png' | 'svg') {
   if (!chart||chart.isDisposed()) return;

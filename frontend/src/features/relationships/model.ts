@@ -51,3 +51,18 @@ export function relationshipPosition(position:{x:number;y:number}){
  const clamp=(value:number)=>Number.isFinite(value)?Math.min(100000,Math.max(-100000,value)):0;
  return {x:clamp(position.x),y:clamp(position.y)};
 }
+
+/** Conservative weak components include every possible intermediate filter source. */
+export function relationshipVersionKeys(routes:readonly RelationshipRoute[],versions:Record<string,string>) {
+ const neighbors=new Map<string,Set<string>>();
+ for(const {source,target} of routes){if(!neighbors.has(source))neighbors.set(source,new Set());if(!neighbors.has(target))neighbors.set(target,new Set());neighbors.get(source)!.add(target);neighbors.get(target)!.add(source);}
+ const keys=new Map<string,string>(),seen=new Set<string>();
+ for(const start of neighbors.keys()){
+  if(seen.has(start))continue;
+  const members=[start];seen.add(start);
+  for(const id of members)for(const next of neighbors.get(id)||[])if(!seen.has(next)){seen.add(next);members.push(next);}
+  members.sort();const key=JSON.stringify(members.map(id=>[id,versions[id]??id]));
+  for(const id of members)keys.set(id,key);
+ }
+ return keys;
+}

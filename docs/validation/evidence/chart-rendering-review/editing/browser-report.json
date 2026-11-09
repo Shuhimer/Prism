@@ -1,0 +1,61 @@
+{
+  "cycle": 0,
+  "real_api": true,
+  "mocked_routes": false,
+  "build": "/workspace/data-viz-service/frontend/dist",
+  "bundle_sha256": {
+    "assets/Analysis-Ba2Ugmda.css": "4ff90f2023a612dbafc757114d377437e83f9b32ad2807c117f87708fb951ff1",
+    "assets/Analysis-D2Y3nBMQ.js": "054a55a23a468339fa5786fbff9b4a6f34d8883d8b29766a0705fb1f37adac52",
+    "assets/Dashboard-CkxIkl9z.js": "2e6b04bd2234bfbac090887a7bc66eee32db99b97e217a53aa94948a9c08f086",
+    "assets/Dashboard-D7bkPeg9.css": "c10920e78dd0b2044a036b594127e2fc7683a7baa1833369abfadc7a167b84e0",
+    "assets/Modeler-CC8igOfI.css": "0bf4aee176b802ec91d88157c41d1d7e1b8316807670b76226a4897b6bf5689b",
+    "assets/Modeler-DkdwE4YY.js": "5235006294f6fdb5ee7dc64b114a035fc0f9353596dac6a8ee975ca6b15e064a",
+    "assets/Operations-0dTEuKOd.css": "692e4ac9feecc1995df57f6d84abc4d2fdea9b373738c938131e0f9ab1dc635c",
+    "assets/Operations-IcfiWtvs.js": "0db47ccb70499862a81012210e0e8d5556b57b4501add7785d6c421350468b5e",
+    "assets/RelationshipModel-BYO4qwuJ.css": "2d6db504dd6a73c55b374c945edb452bf7ea6193b9e411983ae7f80d9b52d9c6",
+    "assets/RelationshipModel-Bqw9IvIU.js": "913c165587c4fb064ff5c01ef11ef0b9619b637ab1a1a2d48086d1b03c53dd72",
+    "assets/ReportHome-CllqY0if.js": "7c287028d437789cf4822e52132f357d6cf0e2fdd20db9a1409106f16b01bd77",
+    "assets/Settings-BkA5wShr.css": "217a09e9fc3e65c246bb496f81fb6bca65880ed212124252bab8efbbf8695a66",
+    "assets/Settings-DEWCc0AK.js": "770e0eac60d889e4403b73a9bd3d2570922e1f4c229f1cebfc49cc69be86ca63",
+    "assets/WorkspaceApp-CWOnNLI1.css": "dc3965f54857d96b18aca4abf16d12803f440d691e20b0b1a8128ca36c56ea7e",
+    "assets/WorkspaceApp-Cpqm18cz.js": "2b50b859edde9fa3d5ea11a88a6bf970f6e3eeb27a951ba28f57baeaa67db42d",
+    "assets/ar-CIT_XWYW.js": "e95d9b5637b6d7bc1399ebb7a4ba6efee04dd45d2819e419da4c433a5cee1ec4",
+    "assets/de-vhF2dRuf.js": "67566a7b9d4f9c3c5d484a40e37cf4b40f988cf7be0a4d4a5040cff53f6855cb",
+    "assets/es-Df8l79Kz.js": "233b6823a319432e318b3b9db56f2050f0adaeddb5164623524134cb3c333c24",
+    "assets/fr-IqyWdtk2.js": "0f1f3669460c31b1ee128bd4b004990f6c33e85f58ee88705a848e6345fe125a",
+    "assets/hi-CMx4s3Pj.js": "ca67b1d7163bfd291defb74891dae92701891a84ebd71cb186e0cafa7f165884",
+    "assets/index-DXsYLyZ6.js": "35646998dc142625d89303ce6f4eb044be3408dd9663a6a710b26c22766f29fd",
+    "assets/index-Dn-wnIv1.css": "e793eebecc4d46457516e16212aa96853886b842d3eeea8e2ab953e7237600b2",
+    "assets/it-L89Q6aDO.js": "362165f9a25d354ac5f96eb1c27c42d9d8164c675cbab23b2cdf4c8264ae2b6f",
+    "assets/ja-51cfaAvU.js": "e1921205f7f39bc0c01dfbbb161f1ffd90e34a6b7290972708c5a25f390f1618",
+    "assets/ko-D8Woq3-Y.js": "3a49bd37f1d9146c68badf5d371958e1f7a1af57b1996d1b0a6a3a18b7d0137d",
+    "assets/pt-nrwsYv9F.js": "26b07f4bfe4132ddcc849d715bc9478cc7bd6e731b5bfed2393cb3c4ebd703da",
+    "assets/ru-DEXDuXLA.js": "08361f830ed55501429a499336ba5715833c2f45da8b6ab828fc1360eede347d",
+    "assets/style-BnuhLJ6X.css": "1243b61a71923367ce620fb944427c80c9b03e863e18374fcf4f74d6d06f63fc",
+    "assets/style-CM3wNDND.js": "9f8af62c66478556390972d968ea69a2fc88c8de392250a54fd34408efaea9dd",
+    "assets/zh-CN-CZRrXg0y.js": "ecbe0555e40d3e5904be432ffcbdfa881738e1226fcafe92f227ce9c677cebfe",
+    "index.html": "a7aabb3a4e28070cfb947862b6459caaeb2e4905f0e28d76a15d1d9421f34b76",
+    "theme-init.js": "7224ac8897f0892c4b22928023306620c6e3288c30024e393ad1e6e0da149a8d"
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1050
+  },
+  "checks": [
+    "A real saved title-only edit updates the heading without resubmitting mounted chart options"
+  ],
+  "page_errors": [],
+  "screenshots_sha256": {
+    "04-title-only-edit.png": "f2905bd8ac433817bde811cc92c8d21c8aee3a531b6974e538e36f70de7f3619"
+  },
+  "review": "chart-dashboard-rendering",
+  "optimized": true,
+  "cpu_slowdown": 4,
+  "title_only_edit": {
+    "setOption": 0,
+    "resize": 0,
+    "getOption": 0
+  },
+  "actual_surface": "#ffffff",
+  "passed": true
+}

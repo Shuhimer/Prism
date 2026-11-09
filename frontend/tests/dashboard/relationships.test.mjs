@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/relationships/model.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {relationshipRoutes}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const {relationshipVersionKeys,relationshipRoutes}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const edge=(source,target,direction='forward')=>({source,target,direction});
 test('relationship filter directions and multihop reachability',()=>{
  const routes=relationshipRoutes({relationships:[edge('customers','orders'),edge('products','orders','both')]});
@@ -44,4 +44,15 @@ test('editing an existing edge is allowed, cycles and paths above twelve links a
 test('canvas positions stay within the persisted API bounds',()=>{
  assert.deepEqual(relationshipPosition({x:100001,y:-100001}),{x:100000,y:-100000});
  assert.deepEqual(relationshipPosition({x:Infinity,y:NaN}),{x:0,y:0});
+});
+
+test('unrelated dataset refreshes do not invalidate linked charts; intermediate versions still do',()=>{
+ const routes=[{source:'a',target:'b'},{source:'b',target:'c'},{source:'x',target:'y'}];
+ const versions={a:'v1',b:'v1',c:'v1',x:'v1',y:'v1'};
+ const first=relationshipVersionKeys(routes,versions);
+ assert.equal(first.get('a'),first.get('c'));
+ assert.equal(relationshipVersionKeys(routes,{...versions,x:'v2'}).get('c'),first.get('c'));
+ assert.notEqual(relationshipVersionKeys(routes,{...versions,b:'v2'}).get('c'),first.get('c'));
+ assert.notEqual(relationshipVersionKeys(routes,{a:'v1',c:'v1',x:'v1',y:'v1'}).get('c'),first.get('c'));
+ assert.equal(first.get('unmapped'),undefined);
 });

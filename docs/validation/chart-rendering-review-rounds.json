@@ -1,0 +1,179 @@
+{
+  "date": "2026-11-09",
+  "baseline": "94daf77c3e1534500eb38083fd8c0c96e80cd8af",
+  "maximum_rounds": 30,
+  "completed_rounds": 21,
+  "consecutive_clean_stop": 3,
+  "stopped_after_round": 21,
+  "stop_reason": "No additional reproducible improvement found in rounds 19–21; scoped review, not proof of absence of defects.",
+  "rounds": [
+    {
+      "round": 1,
+      "scope": "같은 테마 재적용",
+      "result": "improved",
+      "finding": "같은 값에도 attribute/event를 반복 기록",
+      "change": "실제 팔레트 변경에만 테마 이벤트 발생",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 2,
+      "scope": "테마 알림 합치기",
+      "result": "improved",
+      "finding": "DOM 관찰자와 사용자 이벤트가 옵션을 중복 제출",
+      "change": "frameTask 및 팔레트 signature로 한 프레임에 반영",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 3,
+      "scope": "차트 크기 변경",
+      "result": "improved",
+      "finding": "같은 크기의 ResizeObserver도 resize 수행",
+      "change": "변경된 실제 크기만 프레임당 한 번 반영",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 4,
+      "scope": "캔버스 포인터 이동",
+      "result": "improved",
+      "finding": "모든 포인터 이벤트가 동기 상태 갱신",
+      "change": "좌표 합치기·최종 flush·취소 cleanup",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 5,
+      "scope": "캔버스 기하 계산",
+      "result": "improved",
+      "finding": "렌더마다 경계·정렬 재계산 및 중첩 indexOf",
+      "change": "memo와 ID 인덱스 재사용",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 6,
+      "scope": "GPU shader bindings",
+      "result": "improved",
+      "finding": "hover마다 shader 위치와 한도 조회",
+      "change": "프로그램별 위치·하드웨어 점 크기 재사용",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 7,
+      "scope": "GPU 범례 상태",
+      "result": "improved",
+      "finding": "geometry 재생성 때 전체 옵션 복제",
+      "change": "legend model 조회와 호환 fallback",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 8,
+      "scope": "GPU hover",
+      "result": "improved",
+      "finding": "이벤트별 전체 draw와 outline 조회",
+      "change": "최신 hover를 프레임당 한 번 처리·색상 재사용",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 9,
+      "scope": "대량 선택 강조",
+      "result": "improved",
+      "finding": "선택된 점마다 batch 객체와 반복 membership 검사",
+      "change": "시리즈별 인덱스 배열·Set membership",
+      "evidence": "evidence/chart-rendering-review/native-points/browser-report.json"
+    },
+    {
+      "round": 10,
+      "scope": "숫자 축 formatter",
+      "result": "improved",
+      "finding": "tick/tooltip마다 formatter 생성",
+      "change": "숫자 표기 방식별 formatter 재사용",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 11,
+      "scope": "확장 차트 범주 인덱스",
+      "result": "improved",
+      "finding": "범주×그룹마다 원본 행을 반복 검색",
+      "change": "좌표·첫 행·그룹 인덱스 구성",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 12,
+      "scope": "시간 축 formatter",
+      "result": "improved",
+      "finding": "다수의 시간 값마다 DateTimeFormat 생성",
+      "change": "시간대별 formatter 재사용·date-only clock 계산 생략",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 13,
+      "scope": "화면 밖 차트 최초 표시",
+      "result": "improved",
+      "finding": "20개 차트가 동시에 renderer를 초기화",
+      "change": "화면 근처 최초 활성화·export wake",
+      "evidence": "evidence/chart-rendering-review/after/browser-report.json"
+    },
+    {
+      "round": 14,
+      "scope": "내보내기 paint 대기",
+      "result": "improved",
+      "finding": "차트 DOM 생성만으로 캡처 준비를 판정",
+      "change": "실제 finished 완료 marker 대기·서버 동일 적용",
+      "evidence": "evidence/chart-rendering-review/report-tests.txt"
+    },
+    {
+      "round": 15,
+      "scope": "확장 산점도 그룹 분할",
+      "result": "improved",
+      "finding": "각 그룹이 모든 행을 재검색",
+      "change": "그룹별 원본 인덱스를 한 번 구성",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 16,
+      "scope": "위젯 제목 편집",
+      "result": "improved",
+      "finding": "제목만 바뀌어도 시각화 옵션 재생성",
+      "change": "차트 표현에 사용하는 설정 필드만 의존",
+      "evidence": "evidence/chart-rendering-review/editing/browser-report.json"
+    },
+    {
+      "round": 17,
+      "scope": "관계 연동 버전",
+      "result": "improved",
+      "finding": "무관한 데이터셋 갱신이 관련 조회를 무효화",
+      "change": "중간 노드를 포함한 관계 연결 성분별 버전키",
+      "evidence": "evidence/chart-rendering-review/frontend-tests.txt"
+    },
+    {
+      "round": 18,
+      "scope": "선택·브러시 cursor",
+      "result": "improved",
+      "finding": "선택 표시마다 global cursor를 재설정",
+      "change": "cursor 상태와 선택 강조 effect 분리",
+      "evidence": "evidence/chart-rendering-review/kde-brush/browser-report.json"
+    },
+    {
+      "round": 19,
+      "scope": "선택·축·그룹 계약 재검토",
+      "result": "no_additional_issue",
+      "finding": null,
+      "change": null,
+      "evidence": "evidence/chart-rendering-review/native-points/browser-report.json"
+    },
+    {
+      "round": 20,
+      "scope": "캡처·취소·캐시 경계 재검토",
+      "result": "no_additional_issue",
+      "finding": null,
+      "change": null,
+      "evidence": "evidence/chart-rendering-review/report-tests.txt"
+    },
+    {
+      "round": 21,
+      "scope": "최종 빌드·개발 모드·실제 UI 재검토",
+      "result": "no_additional_issue",
+      "finding": null,
+      "change": null,
+      "evidence": "evidence/chart-rendering-review/dev/report.json"
+    }
+  ]
+}

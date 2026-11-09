@@ -8,9 +8,10 @@ function stored(): Theme | null {
 }
 export function applyTheme(preference: Theme | null): Theme {
   const theme = preference ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = theme;
+  const changed=document.documentElement.dataset.theme!==theme;
+  if(changed)document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  window.dispatchEvent(new Event('prism-theme-change'));
+  if(changed)window.dispatchEvent(new Event('prism-theme-change'));
   return theme;
 }
 export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:Theme|null)=>void}) {

@@ -97,4 +97,10 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - 숫자 formatter는 locale·표기 방식별로 최대 32개를 보존합니다. 데이터 행·계정·토큰을 전역 캐시에 보존하지 않습니다.
 - `AgentMarkdown`은 HTML·이미지를 제한하는 동일 렌더링 정책을 유지하며 변경 없는 답변의 파싱을 재사용합니다. `CanvasBoard`는 기하 wrapper와 memo 위젯 본문을 나눕니다. `ChartView`는 옵션 제출과 선택 표시를 분리하고 강조를 batch 처리합니다.
 
+- `lib/async/frameTask.ts`는 최신 입력만 다음 프레임에서 처리합니다. pointerup에는 `flush()`, 취소·unmount에는 `cancel()`을 사용하세요. RAF 함수를 주입해 DOM 없이 검증할 수 있습니다.
+- `useChartActivation()`은 대시보드 차트의 최초 paint만 지연합니다. `prism-render-chart` 이벤트로 내보내기 전에 활성화하고 `data-chart-ready`가 실제 ECharts `finished`를 반영할 때까지 기다립니다. `exportReadiness.ts`와 서버 `report_capture.py`의 계약을 함께 유지하세요.
+- `selectionHighlights.ts`는 시리즈별 raw `dataIndex[]`를 반환합니다. 임의 downsampling이나 시리즈 재정렬을 추가하면 선택 계약도 함께 검증하세요. `relationshipVersionKeys()`는 연결된 중간 데이터셋 버전도 포함해 transitive filter의 오래된 캐시 사용을 방지합니다.
+
+[차트·대시보드 렌더링 점검과 재현](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-rendering-review.md)도 참고하세요.
+
 [성능 점검 원장과 재현 방법](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/performance-review.md)을 참고하세요.

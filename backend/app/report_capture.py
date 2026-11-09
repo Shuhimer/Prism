@@ -75,7 +75,7 @@ def capture(board,theme='light',language=None,timezone=None):
             if language or timezone:
                 page.wait_for_function("expected=>(!expected.language||document.documentElement.lang===expected.language)&&(!expected.timezone||localStorage.getItem('prism.timezone')===expected.timezone)",arg={'language':language,'timezone':timezone},timeout=15000)
             page.wait_for_function("expected=>document.querySelectorAll('.canvas-item').length===expected && !!document.querySelector('.report-heading')",arg=len(widgets),timeout=15000)
-            page.wait_for_function("expected=>document.querySelectorAll('.chart-canvas').length>=expected && [...document.querySelectorAll('.chart-canvas')].every(e=>e.querySelector('canvas,svg')) && !document.querySelector('.loading') && window.__prismPendingReports===0",arg=sum(w.get('kind','chart')=='chart' for w in widgets),timeout=60000)
+            page.wait_for_function("expected=>{document.querySelectorAll('[data-chart-deferred=true]').forEach(e=>e.dispatchEvent(new Event('prism-render-chart')));return document.querySelectorAll('.chart-canvas').length>=expected && [...document.querySelectorAll('.chart-canvas')].every(e=>e.querySelector('canvas,svg')&&e.dataset.chartReady!=='false') && !document.querySelector('.loading') && window.__prismPendingReports===0;}",arg=sum(w.get('kind','chart')=='chart' for w in widgets),timeout=60000)
             page.evaluate('document.fonts.ready');page.wait_for_timeout(700)
             if errors or page.locator('.error-banner,.chart-error,.widget-error').count():raise HTTPException(422,'보고서 일부를 렌더링하지 못해 발송을 중단했습니다.')
             content=page.screenshot(type='png')

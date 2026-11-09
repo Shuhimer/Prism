@@ -8,6 +8,10 @@ import { extendedOptions,escapeTooltip } from './extendedOptions';
 import type { EChartsOption, CustomSeriesRenderItem } from 'echarts';
 import type { ChartConfig, ChartResult } from '../../types';
 
+const compactAxisFormat=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2});
+const measuredFormats={standard:new Intl.NumberFormat('en',{maximumSignificantDigits:6}),scientific:new Intl.NumberFormat('en',{maximumSignificantDigits:6,notation:'scientific'})};
+const measurementFormat=(value:number)=>Number.isFinite(value)?measuredFormats[Math.abs(value)>=1e9||Math.abs(value)>0&&Math.abs(value)<1e-5?'scientific':'standard'].format(value):'';
+
 export type ChartLabels = {unavailable?:string;translate?:(value:string)=>string;sourceRows?:string;contributingRows?:string;numericOverflow?:string;numericUnderflow?:string;displayedGroups?:string;bandwidth?:string;displayedOutliers?:string;offsetScaled?:string;binnedDensity?:string;approximateQuantiles?:string;numericUnavailable?:string;survivalProbability?:string;atRisk?:string;events?:string;censored?:string;censorMarks?:string;strip?:string;suppliedEstimate?:string;suppliedLower?:string;suppliedUpper?:string;referenceAnnotation?:string;reportedIntervals?:string;quartileEvaluation?:string;referenceEquality?:string;diagnosticObserved?:string;prevalence?:string;positiveClass?:string;binCount?:string;residualDefinition?:string;actual?:string;fitted?:string;missingNull?:string;observed?:string;nullPolicy?:string;informational?:string;patternRows?:string;coMissing?:string;pairObserved?:string;pairComplete?:string;patternsShown?:string;omittedRows?:string;pacf?:string;pacfEstimator?:string;pacfUnavailable?:string;lagUnavailable?:string;normalQuantile?:string;observedQuantile?:string;quartileReference?:string;hazen?:string;qqThinned?:string;qqExact?:string;rankLabel?:string;nativeTies?:string;membershipStrength?:string;densityAllocation?:string;noise?:string;additionalClusters?:string; size: string; outliers: string; nodeCount?:string;edgeCount?:string;edgeWeight?:string;nodeInfo?:string;layoutInfo?:string;nodeType?:string;outgoing?:string;incoming?:string;edgeInteraction?:string;matchingRows?:string;taskViewport?:string;clusterProjection?:string;tasks?:string;startTime?:string;endTime?:string;duration?:string;nativeStart?:string;nativeEnd?:string;resource?:string;milestone?:string;collapsed?:string;tupleSelection?:string;whiteNoiseShort?:string;seriesLatest?:string;acf?:string;lag?:string;whiteNoise?:string;priorityHigh?:string;priorityLow?:string;rank?:string;rankValue?:string;ties?:string;participants?:string;periodSelection?:string;precision?:string;mean?:string;overflow?:string;complete?:string;excluded?:string;categorySelection?:string;area?:string;count?:string;totalShare?:string;rowShare?:string;columnShare?:string;latest?:string;open?:string;close?:string;low?:string;high?:string;up?:string;down?:string;flat?:string;membership?:string;entropy?:string;allocation?:string;bias?:string;lowerAgreement?:string;upperAgreement?:string;pairMean?:string;difference?:string;agreement?:string;pairSelection?:string };
 
 const palette = ['#6c5ce7', '#38b9a0', '#f2ad58', '#68a6f1', '#e67b9e', '#8b9aaf', '#9b79d2'];
@@ -147,7 +151,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const rows=payload.data as {x:number;label:string;open:number;close:number;low:number;high:number;direction:string}[];
     const prices=rows.flatMap(row=>[row.low,row.high]),magnitude=Math.max(...prices.map(Math.abs),0),factor=magnitude>1e150||magnitude>0&&magnitude<1e-150?magnitude:1;
     const low=prices.length?Math.min(...prices)/factor:0,high=prices.length?Math.max(...prices)/factor:1;
-    const format=(value:number)=>Number.isFinite(value)?new Intl.NumberFormat('en',{maximumSignificantDigits:6,notation:Math.abs(value)>=1e9||Math.abs(value)>0&&Math.abs(value)<1e-5?'scientific':'standard'}).format(value):'';
+    const format=measurementFormat;
     const scope=payload.ohlc,zone=scope?.time_zone||payload.time_zone||'UTC',mode=scope&&scope.older_valid_rows>0?`${labels.latest||'Latest valid candles'}: ${scope.displayed_rows}/${scope.valid_rows}`:'';
     const directionMarkers=rows.flatMap((row,i)=>row.direction!=='flat'&&row.open/factor===row.close/factor?[{value:[row.x,row.close/factor],ohlcRow:row,linkedSelection:payload.selections?.[i],symbolRotate:row.direction==='down'?180:0}]:[]);
     return {animation:false,useUTC:true,aria:{enabled:true,label:{description:[payload.x_label,'OHLC',mode,scope?.projection_warning].filter(Boolean).join('. ')}},
@@ -184,7 +188,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const magnitude=Math.max(...values.map(Math.abs),0);
     const factor=magnitude>1e150||magnitude>0&&magnitude<1e-150?magnitude:1;
     const coordinates=values.map(value=>value/factor),lo=coordinates.length?Math.min(...coordinates):0,hi=coordinates.length?Math.max(...coordinates):1;
-    const formatted=(value:number)=>Number.isFinite(value)?new Intl.NumberFormat('en',{maximumSignificantDigits:6,notation:Math.abs(value)>=1e9||Math.abs(value)>0&&Math.abs(value)<1e-5?'scientific':'standard'}).format(value):'';
+    const formatted=measurementFormat;
     const a=`A · ${payload.y_label||config.y}`,b=`B · ${payload.secondary_label||config.secondary_y||'B'}`;
     const change=(row:typeof rows[number])=>row.delta_status==='overflow'?labels.overflow||'Difference exceeds numeric range':`${row.delta!=null&&row.delta>0?'+':''}${row.delta==null?'—':formatted(row.delta)}`;
     const makeItem=(row:typeof rows[number],i:number,value:number[])=>({value,comparisonRow:row,linkedSelection:payload.selections?.[i]});
@@ -244,7 +248,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#e9eaf1', textStyle: { color: '#32354d' }, confine: true },
     grid: { top: 30, right: 30, bottom: 55, left: 75, containLabel: false },
     xAxis: { type: 'category', data: data.map(row => row.label), axisLine: { lineStyle: { color: '#e7eaf1' } }, axisTick: { show: false }, axisLabel: { hideOverlap: true, width: 90, overflow: 'truncate' } },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eff0f6', type: 'dashed' } }, axisLabel: { formatter: (value: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(value) } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eff0f6', type: 'dashed' } }, axisLabel: { formatter: (value: number) => compactAxisFormat.format(value) } },
     aria: { enabled: true },
   };
   if (continuous) option.xAxis = { type: axisType, scale: payload.x_axis_scale === true, name: axisType === 'time' ? `${config.x} (UTC)` : config.x, nameLocation: 'middle', nameGap: 30, axisLabel: { hideOverlap: true } };

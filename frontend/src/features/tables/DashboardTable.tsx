@@ -18,15 +18,15 @@ import type { Cell, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } 
 
 type QueryResult = { column_types?: Record<string,string>; basis?:ResultBasis; rows: Record<string, Cell>[]; total_rows: number; columns: string[] };
 
-export function TableWidget({ widget, filters, relatedFilters, relationshipRevision, selected, linking, editable, onSelect, onEdit, onRemove }: {
-  widget: Widget; filters: CrossFilter[]; relatedFilters:RelatedFilter[];relationshipRevision?:number; selected: ChartSelection | null; linking: boolean; editable: boolean;
+export function TableWidget({ relationVersionKey,widget, filters, relatedFilters, relationshipRevision, selected, linking, editable, onSelect, onEdit, onRemove }: {
+  relationVersionKey?:string;widget: Widget; filters: CrossFilter[]; relatedFilters:RelatedFilter[];relationshipRevision?:number; selected: ChartSelection | null; linking: boolean; editable: boolean;
   onSelect: (selection: ChartSelection | null) => void; onEdit: () => void; onRemove: () => void;
 }) {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [view, setView] = useState<TableView>(emptyTableView);
   const dataVersion = useDatasetVersion(widget.datasetId);
   const versions=useContext(DatasetVersions);
-  const relatedVersion=relatedFilters.length?JSON.stringify(versions):"";
+  const relatedVersion=relatedFilters.length?(relationVersionKey??JSON.stringify(versions)):"";
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
   const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 20, columnStart: 0, columnEnd: 6 });
   const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number;columnTypes?:Record<string,string>;basis?:ResultBasis } | null>(null);

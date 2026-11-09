@@ -63,3 +63,35 @@ test('time ticks omit midnight noise and retain meaningful clock precision',()=>
 });
 test('native point tooltip preserves a coordinate named Group instead of overwriting it with the series label',()=>{const option=extendedOptions({kind:'scatter',x:'Group',y:'Measurement'},{kind:'scatter',x_axis_type:'value',data:[{x:2,y:3,size:1,group:'Cohort A'}]});const tooltip=option.tooltip.formatter({data:option.series[0].data[0]});assert.match(tooltip,/X · Group: 2/);assert.match(tooltip,/Y · Measurement: 3/);assert.match(tooltip,/Series group: Cohort A/);});
 test('native temporal point coordinates stay epochs and time axes retain their declared IANA formatter',()=>{const start=Date.UTC(2025,0,1),option=extendedOptions({kind:'bubble',x:'start',y:'finish'},{kind:'bubble',x_axis_type:'time',y_axis_type:'time',time_zone:'Asia/Seoul',y_time_zone:'UTC',data:[{x:start,y:start+86400000,size:1,group:'A'}]},false,true);assert.equal(option.xAxis.type,'time');assert.equal(option.yAxis.type,'time');assert.deepEqual(option.series[0].data[0].value.slice(0,2),[start,start+86400000]);assert.match(option.xAxis.name,/Asia\/Seoul/);assert.match(option.yAxis.name,/UTC/);assert.match(option.tooltip.formatter({data:option.series[0].data[0]}),/09:00/);});
+
+test('grouped categorical construction reads rows linearly and keeps original selection indices',()=>{
+ let reads=0;
+ const rows=Array.from({length:8000},(_,i)=>new Proxy({x:i%200,label:'Category '+i%200,group:'Group '+Math.floor(i/200),value:i},{get(row,key){if(key==='x')reads++;return row[key];}}));
+ const option=extendedOptions({kind:'grouped',x:'x',y:'value'},{kind:'grouped',extended:true,x_axis_type:'category',data:rows,selections:rows.map((_,i)=>({conditions:[{column:'id',operator:'in',values:[String(i)]}]}))});
+ assert.equal(option.series.length,40);assert.equal(option.series[0].data.length,200);
+ assert.equal(option.series[39].data[199].sourceRow.value,7999);
+ assert.equal(option.series[39].data[199].linkedSelection.conditions[0].values[0],'7999');
+ assert.ok(reads<rows.length*30,`Unexpected repeated scanning: ${reads} x reads`);
+ const duplicate=extendedOptions({kind:'grouped'},{kind:'grouped',data:[{x:1,label:'first',group:'A',value:2},{x:1,label:'second',group:'A',value:99},{x:2,label:'last',group:'B',value:4}]});
+ assert.equal(duplicate.series[0].data[0].sourceRow.value,2);assert.equal(duplicate.series[0].data[1].value[1],null);
+});
+
+test('time-series metadata and ticks reuse timezone formatters',()=>{
+ const Native=Intl.DateTimeFormat;let constructed=0;
+ Intl.DateTimeFormat=class extends Native {constructor(...args){super(...args);constructed++;}};
+ try {
+  const start=Date.UTC(2026,0,1,1,2,3,456),rows=Array.from({length:2000},(_,i)=>({x:start+i*1000,value:i,group:'A'}));
+  const option=extendedOptions({kind:'multi_line',x:'time',y:'value'},{kind:'multi_line',x_axis_type:'time',time_zone:'Asia/Seoul',time_unit:'raw',data:rows});
+  assert.equal(option.series[0].data.length,2000);
+  assert.equal(option.series[0].data[0].meta.time,new Native('en-GB',{timeZone:'Asia/Seoul',year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3}).format(start));
+  for(let i=0;i<100;i++)option.xAxis.axisLabel.formatter(start+i*1000);
+  assert.ok(constructed<=4,`${constructed} formatters for 2000 data rows and 100 ticks`);
+ }finally{Intl.DateTimeFormat=Native;}
+});
+
+test('extended point groups do not rescan all data for every series',()=>{
+ let reads=0;const rows=Array.from({length:10000},(_,i)=>new Proxy({x:i,y:i%23,group:'G'+i%100},{get(row,key){if(key==='group')reads++;return row[key];}}));
+ const option=extendedOptions({kind:'scatter',x:'x',y:'y'},{kind:'scatter',extended:true,x_axis_type:'value',data:rows});
+ assert.equal(option.series.length,100);assert.equal(option.series.reduce((n,s)=>n+s.data.length,0),10000);
+ assert.ok(reads<100000,`${reads} group reads`);
+});

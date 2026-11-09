@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
-const source = await readFile(new URL('../../src/features/charts/GpuScatter.ts', import.meta.url), 'utf8');
+const frameSource=await readFile(new URL('../../src/lib/async/frameTask.ts',import.meta.url),'utf8');
+const frameURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(frameSource,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText).toString('base64');
+const source = (await readFile(new URL('../../src/features/charts/GpuScatter.ts', import.meta.url), 'utf8')).replace("'../../lib/async/frameTask'",JSON.stringify(frameURL));
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer, scatterAccess } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { legendSelections, gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer, scatterAccess } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const option = count => ({ series: [{type:'scatter',data:Array.from({length:count},(_,i)=>({value:[i,i],linkedSelection:{conditions:[{column:'x',values:[i]}]}})),itemStyle:{color:'#ff0099',opacity:.72}}] });
 test('GPU threshold applies only to scatter and yields to selection/brush', () => {
   assert.equal(gpuScatterEligible(option(999)),false);
@@ -39,9 +41,10 @@ test('geo and scatter matrices stay on their own coordinate systems',()=>{
 });
 
 test('large scatter reuses geometry and resolves hover after clipped points', () => {
-  const saved = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle };
+  const saved = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame };
   const handlers = {}, uploads = [], patches = [];
-  let conversions = 0, optionReads = 0, canvases = 0, width = 100;
+  const frames=new Map();let frameId=0;globalThis.requestAnimationFrame=cb=>{frames.set(++frameId,cb);return frameId;};globalThis.cancelAnimationFrame=id=>frames.delete(id);const paint=()=>{const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(0));};
+  let conversions = 0, optionReads = 0, canvases = 0, width = 100, parameterReads=0, attributeReads=0, uniformReads=0;
   const ctx = {clearRect(){},fillRect(){},getImageData(){return {data:new Uint8ClampedArray([255,0,153,255])};}};
   const canvas = () => ({style:{},width:0,height:0,setAttribute(){},addEventListener(){},removeEventListener(){},remove(){},getContext(){return ctx;}});
   globalThis.document = { createElement(){canvases++;return canvas();}, documentElement:{} };
@@ -58,7 +61,7 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
     };}};},
   };
   const gl = new Proxy({
-    getParameter(){return [1,64];},bufferData(_target,vertices){uploads.push(vertices.slice());},
+    getParameter(){parameterReads++;return [1,64];},getAttribLocation(){attributeReads++;return 0;},getUniformLocation(){uniformReads++;return null;},bufferData(_target,vertices){uploads.push(vertices.slice());},
     bufferSubData(_target,offset,value){patches.push([offset,...value]);},getExtension(){return null;},
   }, {get(target,key){return key in target ? target[key] : ()=>{};}});
   const host={dataset:{},appendChild(){}};
@@ -73,11 +76,12 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
     assert.equal(uploads[0].length,(count-1)*7);
     assert.equal(conversions,3);
     assert.equal(optionReads,1);
-    handlers.mouseover({seriesIndex:0,dataIndex:0});
+    handlers.mouseover({seriesIndex:0,dataIndex:0});paint();
     assert.equal(patches.length,0);
-    handlers.mouseover({seriesIndex:0,dataIndex:count-1});
+    for(let i=0;i<1000;i++)handlers.mouseover({seriesIndex:0,dataIndex:count-1});
+    assert.equal(frames.size,1);paint();
     assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,11]);
-    handlers.mouseout();
+    handlers.mouseout();paint();
     assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,8]);
     assert.equal(uploads.length,1);
     assert.equal(conversions,3);
@@ -89,6 +93,7 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
     width=150;handlers.finished();
     assert.equal(uploads.length,3);
     assert.equal(conversions,9);
+    assert.equal(parameterReads,1);assert.equal(attributeReads,3);assert.equal(uniformReads,1);
   } finally {
     gpu.dispose();
     Object.assign(globalThis,saved);
@@ -148,3 +153,11 @@ test('unavailable, nonlinear and unvalidated transforms use the public coordinat
 
 test('circle-only GPU capability preserves noncolor path and cluster symbols through Canvas fallback',()=>{const data=Array.from({length:1000},()=>[0,0]),option={series:[{type:'scatter',data}]};assert.equal(gpuScatterEligible(option),true);for(const symbol of ['rect','triangle','path://M-4,-1L4,-1L4,1Z']){assert.equal(gpuScatterEligible({series:[{type:'scatter',symbol,data}]}),false);assert.equal(gpuScatterEligible({series:[{type:'scatter',symbol,data:[[0,0]]}]},false,1),false);}assert.equal(gpuScatterEligible({series:[{type:'scatter',data:[{value:[0,0],symbol:'diamond'}]}]},false,1),false);assert.equal(gpuScatterEligible({series:[{type:'scatter',symbol:'circle',data}]},false,1),true);});
 test('forced WebGL on initialized hardware still honors circle-only capability without hiding Canvas glyphs',()=>{const canvas={style:{},setAttribute(){},addEventListener(){},removeEventListener(){},remove(){},getContext(){throw Error('Already initialized hardware needs no new context');}};globalThis.document={createElement(){return canvas;}};const chart={on(){},off(){},getOption(){return {};}};const host={dataset:{},appendChild(){}};const gpu=new GpuScatter(chart,host);gpu.gl={deleteBuffer(){},deleteProgram(){},getExtension(){return null;}};gpu.program={};gpu.software=false;try{const unsupported={series:[{type:'scatter',symbol:'path://M0,0L1,1L1,0Z',data:[[0,0]],itemStyle:{opacity:.8}}]};assert.equal(gpu.apply(unsupported,false,'webgl'),unsupported);assert.equal(host.dataset.renderer,'canvas');assert.equal(canvas.style.display,'none');const circles={series:[{type:'scatter',symbol:'circle',data:[[0,0]],itemStyle:{opacity:.8}}]};assert.equal(gpu.apply(circles,false,'webgl').series[0].itemStyle.opacity,0);assert.equal(host.dataset.renderer,'webgl');}finally{gpu.dispose();delete globalThis.document;}});
+
+test('legend visibility reads model state without cloning the full point option',()=>{
+ let fallback=0;
+ const selected={north:false,south:true};
+ const chart={getModel:()=>({eachComponent(type,visit){assert.equal(type,'legend');visit({get:key=>{assert.equal(key,'selected');return selected;}});}}),getOption(){fallback++;return {legend:[{selected}]};}};
+ assert.deepEqual(legendSelections(chart),[{selected}]);assert.equal(fallback,0);
+ assert.deepEqual(legendSelections({getOption:chart.getOption}),[{selected}]);assert.equal(fallback,1);
+});

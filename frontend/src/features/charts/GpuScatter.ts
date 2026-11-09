@@ -1,3 +1,4 @@
+import {frameTask} from '../../lib/async/frameTask';
 import type { EChartsType } from 'echarts/core';
 import type { EChartsOption } from 'echarts';
 
@@ -54,6 +55,18 @@ export function scatterAccess(chart: EChartsType, seriesIndex: number) {
   } catch { /* Public visual fallback. */ }
   return { project, color };
 }
+/** Read legend state without getOption() cloning every plotted point. */
+export function legendSelections(chart:EChartsType):{selected?:Record<string,boolean>}[]|undefined {
+  try {
+    const model=(chart as unknown as {getModel?:()=>{eachComponent?:(type:string,visit:(legend:{get:(name:string)=>Record<string,boolean>})=>void)=>void}}).getModel?.();
+    if(typeof model?.eachComponent==='function'){
+      const values:{selected?:Record<string,boolean>}[]=[];
+      model.eachComponent('legend',legend=>values.push({selected:legend.get('selected')}));
+      return values;
+    }
+  } catch { /* Fall back for unsupported ECharts runtimes. */ }
+  return chart.getOption().legend as {selected?:Record<string,boolean>}[]|undefined;
+}
 const originals = new WeakMap<EChartsType, EChartsOption>();
 export const originalChartOption = (chart: EChartsType): EChartsOption => {
   const current = chart.getOption() as EChartsOption, original = originals.get(chart);
@@ -71,12 +84,16 @@ export class GpuScatter {
   private previousHoverIndex = -1;
   private program: WebGLProgram | null = null;
   private buffer: WebGLBuffer | null = null;
+  private locations: {outline:WebGLUniformLocation|null;position:number;size:number;color:number}|null=null;
+  private pointSizeLimit:number|undefined;
   private option: EChartsOption | null = null;
   private active = false;
   private started = 0;
   private failed = false;
   private software = false;
   private hovered: [number, number] | null = null;
+  private hoverTask:ReturnType<typeof frameTask>|null=null;
+  private outline:number[]|null=null;
   constructor(private chart: EChartsType, private host: HTMLDivElement, private onRenderer?: (renderer: 'webgl' | 'canvas') => void) {
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -113,11 +130,21 @@ export class GpuScatter {
     }
   }
   invalidate = () => { this.geometry = null; };
-  private refresh = () => { this.draw(); if (this.started) { this.host.dataset.renderMs = (performance.now() - this.started).toFixed(2); this.host.dataset.renderSequence = String(Number(this.host.dataset.renderSequence || 0) + 1); this.started = 0; } };
-  private over = (event: unknown) => { const item = event as { seriesIndex?: number; dataIndex?: number }; this.hovered = item.seriesIndex != null && item.dataIndex != null ? [item.seriesIndex, item.dataIndex] : null; this.draw(); };
-  private out = () => { this.hovered = null; this.draw(); };
-  private lost = (event: Event) => { event.preventDefault(); this.failed = true; this.active = false; this.started = performance.now(); this.canvas.style.display = 'none'; this.host.dataset.renderer = 'canvas'; this.onRenderer?.('canvas'); if (this.option) this.chart.setOption(originalChartOption(this.chart), { notMerge: true }); };
+  private refresh = () => { this.hoverTask?.cancel(); this.draw(); if (this.started) { this.host.dataset.renderMs = (performance.now() - this.started).toFixed(2); this.host.dataset.renderSequence = String(Number(this.host.dataset.renderSequence || 0) + 1); this.started = 0; } };
+  private requestHover() {
+    if(!this.active)return;
+    this.hoverTask ||= frameTask(()=>this.draw());this.hoverTask.request(undefined);
+  }
+  private over = (event: unknown) => {
+    const item=event as {seriesIndex?:number;dataIndex?:number};
+    const next:[number,number]|null=item.seriesIndex!=null&&item.dataIndex!=null?[item.seriesIndex,item.dataIndex]:null;
+    if(next?.[0]===this.hovered?.[0]&&next?.[1]===this.hovered?.[1])return;
+    this.hovered=next;this.requestHover();
+  };
+  private out = () => {if(!this.hovered)return;this.hovered=null;this.requestHover();};
+  private lost = (event: Event) => { this.hoverTask?.cancel(); event.preventDefault(); this.failed = true; this.active = false; this.started = performance.now(); this.canvas.style.display = 'none'; this.host.dataset.renderer = 'canvas'; this.onRenderer?.('canvas'); if (this.option) this.chart.setOption(originalChartOption(this.chart), { notMerge: true }); };
   apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
+    this.hoverTask?.cancel();this.outline=null;
     this.started = performance.now();
     originals.set(this.chart, option); this.option = option;
     const eligible = mode !== 'canvas' && gpuScatterEligible(option, interacting, mode === 'webgl' ? 1 : GPU_SCATTER_THRESHOLD);
@@ -143,10 +170,11 @@ export class GpuScatter {
     const series = (Array.isArray(this.option.series) ? this.option.series : [this.option.series]) as Series[];
     const ctx = this.colorContext ||= document.createElement('canvas').getContext('2d')!;
     const colors = new Map<string, Uint8ClampedArray>();
-    const maxSize = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+    const maxSize = this.pointSizeLimit ??= gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+    const locations=this.locations ||= {outline:gl.getUniformLocation(this.program,'outline'),position:gl.getAttribLocation(this.program,'position'),size:gl.getAttribLocation(this.program,'size'),color:gl.getAttribLocation(this.program,'color')};
     const geometryChanged = !this.geometry;
     if (!this.geometry) {
-    const legends = this.chart.getOption().legend as { selected?: Record<string, boolean> }[] | undefined;
+    const legends = legendSelections(this.chart);
     const points = new Float32Array(series.reduce((count, item) => count + (item.data?.length || 0), 0) * 7);
     let pointCount = 0;
     this.indices = series.map(item => new Int32Array(item.data?.length || 0).fill(-1));
@@ -180,8 +208,11 @@ export class GpuScatter {
     }
     const vertices = this.geometry;
     gl.useProgram(this.program);
-    ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim() || '#737b91'; ctx.fillRect(0, 0, 1, 1);
-    const outline = ctx.getImageData(0, 0, 1, 1).data; gl.uniform3f(gl.getUniformLocation(this.program, 'outline'), outline[0] / 255, outline[1] / 255, outline[2] / 255);
+    if(!this.outline){
+      ctx.clearRect(0,0,1,1);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#737b91';ctx.fillRect(0,0,1,1);
+      this.outline=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(value=>value/255);
+    }
+    gl.uniform3f(locations.outline,this.outline[0],this.outline[1],this.outline[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     if (geometryChanged) { gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW); this.previousHoverIndex = -1; }
     const hoveredIndex = this.hovered ? (this.indices[this.hovered[0]]?.[this.hovered[1]] ?? -1) : -1;
@@ -190,10 +221,10 @@ export class GpuScatter {
       if (hoveredIndex >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, (hoveredIndex * 7 + 2) * 4, new Float32Array([Math.min(maxSize, vertices[hoveredIndex * 7 + 2] + 3 * ratio)]));
       this.previousHoverIndex = hoveredIndex;
     }
-    for (const [name, size, offset] of [['position', 2, 0], ['size', 1, 2], ['color', 4, 3]] as const) { const location = gl.getAttribLocation(this.program, name); gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, offset * 4); }
+    for (const [name, size, offset] of [['position', 2, 0], ['size', 1, 2], ['color', 4, 3]] as const) { const location = locations[name]; gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, offset * 4); }
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, vertices.length / 7);
     this.host.dataset.gpuPoints = String(vertices.length / 7);
     this.host.dataset.gpuError = String(gl.getError());
   };
-  dispose() { this.chart.off('finished', this.refresh); this.chart.off('datazoom', this.invalidate); this.chart.off('legendselectchanged', this.invalidate); this.chart.off('mouseover', this.over); this.chart.off('mouseout', this.out); this.canvas.removeEventListener('webglcontextlost', this.lost); this.gl?.deleteBuffer(this.buffer); this.gl?.deleteProgram(this.program); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.canvas.remove(); originals.delete(this.chart); }
+  dispose() { this.hoverTask?.cancel(); this.chart.off('finished', this.refresh); this.chart.off('datazoom', this.invalidate); this.chart.off('legendselectchanged', this.invalidate); this.chart.off('mouseover', this.over); this.chart.off('mouseout', this.out); this.canvas.removeEventListener('webglcontextlost', this.lost); this.gl?.deleteBuffer(this.buffer); this.gl?.deleteProgram(this.program); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.canvas.remove(); originals.delete(this.chart); }
 }
