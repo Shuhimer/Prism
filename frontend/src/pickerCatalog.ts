@@ -1,3 +1,4 @@
+import {popularCharts,popularAnalyses,prioritize} from './features/workbench/popularOrder';
 import { t } from './i18n';
 import {chartPurpose} from './features/charts/chartPurposes';
 import { chartCatalog, methods } from './catalog';
@@ -66,11 +67,9 @@ const analysisGroups: Record<AnalysisMethod, string> = {
   get regression_compare(){return t("회귀·예측");}, get regression(){return t("회귀·예측");}, get ridge(){return t("회귀·예측");}, get lasso(){return t("회귀·예측");}, get elasticnet(){return t("회귀·예측");}, get huber(){return t("회귀·예측");}, get quantile_regression(){return t("회귀·예측");}, get pls_regression(){return t("회귀·예측");}, get random_forest_regression(){return t("회귀·예측");}, get gradient_boosting_regression(){return t("회귀·예측");}, get svr(){return t("회귀·예측");},
   get kmeans(){return t("군집·차원 축소");}, get dbscan(){return t("군집·차원 축소");}, get pca(){return t("군집·차원 축소");}, get lof(){return t("이상치 탐지");}, get isolation_forest(){return t("이상치 탐지");}, get cusum(){return t("변화 탐지");}, get pettitt(){return t("변화 탐지");},
 };
-const commonCharts=['bar','line','scatter','box','histogram','pie','donut','area','horizontal','heatmap'];
-const chartRank=(id:string)=>{const rank=commonCharts.indexOf(id);return rank<0?commonCharts.length:rank;};
 /** Translate display fields lazily while preserving service-owned chart IDs. */
-export const chartPickerItems = chartCatalog.map(item => ({ id:item.kind, get label(){return item.label;}, get description(){return t(chartPurpose[item.kind]);},keywords:`${item.en} ${chartPurpose[item.kind]}`, get category(){return chartGroups[item.kind];}, icon:item.icon })).sort((a,b)=>chartRank(a.id)-chartRank(b.id));
-export const analysisPickerItems = (mining:boolean,allowed?:readonly string[])=>methods.filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
+export const chartPickerItems = prioritize(chartCatalog,popularCharts,item=>item.kind).map(item => ({ id:item.kind, get label(){return item.label;}, get description(){return t(chartPurpose[item.kind]);},keywords:`${item.en} ${chartPurpose[item.kind]}`, get category(){return chartGroups[item.kind];}, icon:item.icon }));
+export const analysisPickerItems = (mining:boolean,allowed?:readonly string[])=>prioritize(methods,popularAnalyses,item=>item.method).filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
  const resultViews=['logistic_classification','random_forest_classification','gradient_boosting_classification'].includes(item.method)?t('Binary evaluation views: probability reliability, Brier score, precision–recall, ROC'):['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'].includes(item.method)?t('Evaluation views: residual versus fitted, residual distribution, residual Q–Q'):undefined;
  return {id:item.method,label:item.label,description:item.desc,keywords:resultViews,resultViews,category:analysisGroups[item.method],icon:item.icon};
 });

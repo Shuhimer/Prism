@@ -9,8 +9,9 @@ const localeURL=url(`let locale='ko';export const setLocale=value=>locale=value;
 const catalog=await readFile(new URL('../../src/catalog.ts',import.meta.url),'utf8');
 const catalogURL=url(compile(catalog.replace(/import \{[^}]+\} from 'lucide-react';/,'').replace(/icon:\s*\w+/g,'icon:null').replace("'./i18n'",JSON.stringify(localeURL))));
 const purposesURL=url(compile(await readFile(new URL('../../src/features/charts/chartPurposes.ts',import.meta.url),'utf8')));
+const orderURL=url(compile(await readFile(new URL('../../src/features/workbench/popularOrder.ts',import.meta.url),'utf8')));
 const source=await readFile(new URL('../../src/pickerCatalog.ts',import.meta.url),'utf8');
-const picker=await import(url(compile(source.replace("'./features/charts/chartPurposes'",JSON.stringify(purposesURL)).replace("'./i18n'",JSON.stringify(localeURL)).replace("'./catalog'",JSON.stringify(catalogURL)))));
+const picker=await import(url(compile(source.replace("'./features/workbench/popularOrder'",JSON.stringify(orderURL)).replace("'./features/charts/chartPurposes'",JSON.stringify(purposesURL)).replace("'./i18n'",JSON.stringify(localeURL)).replace("'./catalog'",JSON.stringify(catalogURL)))));
 const {setLocale}=await import(localeURL);
 test('all 47 chart IDs stay stable while display names and groups change locale',()=>{
  const ids=picker.chartPickerItems.map(item=>item.id);

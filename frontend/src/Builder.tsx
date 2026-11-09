@@ -71,7 +71,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
     return () => { controller.abort(); clearTimeout(timer); };
   }, [requestKey, matchingMetric, metricError,issueKey,requestRevision]);
   const language=useLocale();
-  const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config, result,language]);
+  const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config.kind, config.color, config.x, config.y, config.size, config.secondary_y, config.lower, config.upper, result, language]);
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
   const saveActions=<div className="save-chart">{!editing&&targetBoard&&!canAddWidget(targetBoard.widgets)&&<p role="status" className="small-note">{t("A dashboard supports up to 100 widgets.")}</p>}{!editing&&<SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<div className="context-action"><button className="button primary full" onClick={save} disabled={!canSave}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button>{!editing&&<HelpTip label={t('Dashboard placement')}>{t('보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.')}</HelpTip>}</div></div>;
   return <div className="builder-layout">

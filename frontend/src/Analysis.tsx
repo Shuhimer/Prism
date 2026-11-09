@@ -72,7 +72,7 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   const [featurePolicies,setFeaturePolicies]=useState<Record<string,FeaturePolicy>>({});
   useEffect(()=>{const controller=new AbortController();api<{feature_policies:typeof featurePolicies}>('/analysis-runs/catalog',{signal:controller.signal}).then(value=>setFeaturePolicies(value.feature_policies||{})).catch(()=>{});return()=>controller.abort();},[]);
 
-  const [config, setConfig] = useState<AnalysisConfig>({ method: initialMethod || category?.methods[0] || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'auto', sample_size: 50000, persist_model: false });
+  const [config, setConfig] = useState<AnalysisConfig>(()=>({ method: initialMethod || (analysisPickerItems(mining,category?.methods)[0]?.id as AnalysisMethod) || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'auto', sample_size: 50000, persist_model: false }));
   const [storedResult, setResult] = useState<AnalysisResult | null>(null);
   const [diagnosticKey,setDiagnosticKey]=useState('');
   const selectedDiagnostic=useMemo(()=>selectDiagnostic(storedResult,diagnosticKey),[storedResult,diagnosticKey]);
@@ -134,7 +134,7 @@ export function Analysis({ category, requestedRun, onRestored, dataset, mining, 
   useEffect(() => {
     if(!category||category.methods.includes(config.method))return;
     pending.current?.abort();submission.current=false;setRestoring(false);setBusy(false);
-    const method=category.methods[0]||(mining?'kmeans':'descriptive');
+    const method=(analysisPickerItems(mining,category.methods)[0]?.id as AnalysisMethod)||(mining?'kmeans':'descriptive');
     setConfig(previous=>({...previous,method,features:categoricalPair(method)?[]:categoricalPair(previous.method)?numeric.map(column=>column.name).slice(0,method==='seasonal_decompose'?1:3):((regressions.includes(method)||classifiers.includes(method)||method==='cox_ph')?previous.features.filter(name=>name!==previous.target):previous.features).slice(0,featurePolicies[method]?.maximum??(['hdbscan','agglomerative_clustering'].includes(method)?20:method==='seasonal_decompose'?1:method==='descriptive'?previous.features.length:30)),tuning:{enabled:false},...(['ecdf','qq','onesample_t','ttest','paired_t','hotelling','hdbscan','bootstrap_mean_ci','agglomerative_clustering','welch_anova','seasonal_decompose'].includes(method)?{execution_mode:'auto' as const,persist_model:false}:{}),...(categoricalPair(method)?{execution_mode:'auto' as const,persist_model:false,target:'',group:''}:{})}));
     setResult(null);onResult(null);
   },[category?.id,mining]);

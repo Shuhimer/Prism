@@ -1,0 +1,64 @@
+{
+  "cycle": 0,
+  "real_api": true,
+  "mocked_routes": false,
+  "build": "/tmp/reassessment-r08-ux-dist",
+  "bundle_sha256": {
+    "assets/ar-CIT_XWYW.js": "e95d9b5637b6d7bc1399ebb7a4ba6efee04dd45d2819e419da4c433a5cee1ec4",
+    "assets/de-vhF2dRuf.js": "67566a7b9d4f9c3c5d484a40e37cf4b40f988cf7be0a4d4a5040cff53f6855cb",
+    "assets/es-Df8l79Kz.js": "233b6823a319432e318b3b9db56f2050f0adaeddb5164623524134cb3c333c24",
+    "assets/fr-IqyWdtk2.js": "0f1f3669460c31b1ee128bd4b004990f6c33e85f58ee88705a848e6345fe125a",
+    "assets/hi-CMx4s3Pj.js": "ca67b1d7163bfd291defb74891dae92701891a84ebd71cb186e0cafa7f165884",
+    "assets/index-BgC-EDdG.css": "6c57271b255431f6cc2b3e43cc676d7769ed3a56b4d57eecd47157f0ff7e5226",
+    "assets/index-tIgFGG6g.js": "0ca89ef248f402afc5e2e46da566b352626c79dd9f3de6df1e923f209dfe8ee9",
+    "assets/it-L89Q6aDO.js": "362165f9a25d354ac5f96eb1c27c42d9d8164c675cbab23b2cdf4c8264ae2b6f",
+    "assets/ja-51cfaAvU.js": "e1921205f7f39bc0c01dfbbb161f1ffd90e34a6b7290972708c5a25f390f1618",
+    "assets/ko-D8Woq3-Y.js": "3a49bd37f1d9146c68badf5d371958e1f7a1af57b1996d1b0a6a3a18b7d0137d",
+    "assets/pt-nrwsYv9F.js": "26b07f4bfe4132ddcc849d715bc9478cc7bd6e731b5bfed2393cb3c4ebd703da",
+    "assets/ru-DEXDuXLA.js": "08361f830ed55501429a499336ba5715833c2f45da8b6ab828fc1360eede347d",
+    "assets/zh-CN-CZRrXg0y.js": "ecbe0555e40d3e5904be432ffcbdfa881738e1226fcafe92f227ce9c677cebfe",
+    "index.html": "ae5c3b9b144757065c95149e76e42d4f7f5da06bb2293c66b8bbf6d16bdd40d9",
+    "theme-init.js": "7224ac8897f0892c4b22928023306620c6e3288c30024e393ad1e6e0da149a8d"
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1050
+  },
+  "checks": [],
+  "page_errors": [],
+  "screenshots_sha256": {
+    "builder.png": "ca3fe225eea2df93e2c620824cf6856978e08049cfb958444f3463c5ab47ad10"
+  },
+  "hidden_analysis_nodes": 1,
+  "analysis_requests_before_visit": [
+    "analysis-runs/catalog",
+    "analysis-runs/catalog",
+    "analysis-runs?dataset_id=3a611cc8f23b45b3a8c3f8d62cea4d1b&limit=20&offset=0",
+    "datasets/3a611cc8f23b45b3a8c3f8d62cea4d1b/analysis/validate"
+  ],
+  "initial_dom_nodes": 1270,
+  "title_edit_next_frame_ms": [
+    369.97,
+    244.48,
+    211.83,
+    252.78,
+    205.06,
+    225.29,
+    224.24,
+    209.01,
+    170.42,
+    213.02,
+    236.6,
+    168.55
+  ],
+  "title_chart_submissions": 12,
+  "actual_surface": "#ffffff",
+  "first_analysis_methods": [
+    "Bootstrap mean confidence interval",
+    "Empirical cumulative distribution (ECDF)",
+    "Normal Q-Q plot",
+    "Normality test",
+    "Descriptive statistics"
+  ],
+  "passed": true
+}

@@ -82,3 +82,9 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - 프런트 `features/tables/numericCell.ts`는 자료형이 있는 정밀 문자열의 비교·필터·정렬을 소유합니다. 모든 문자 컬럼을 숫자로 해석하지 않습니다. `dialogHost`와 `useDialogFocus`는 호출한 창·상위 dialog를 기준으로 팝업, 포커스, 문서별 스크롤 잠금을 관리합니다.
 - `features/exports/xlsx.py`는 두 엔진의 XLSX 스트리밍 writer·형식 한도·원문 보존·실패 정리를 공유합니다. 프런트 `features/exports/exportLimits.ts`는 알려진 행·열 한도를 시작 전에 안내합니다. 데이터셋 자체나 CSV·Parquet의 컬럼 제한이 아닙니다.
 - `SettingsDraftContext`는 하위 설정의 dirty/busy·명시적 버리기를 부모 닫기·탭 이동과 연결합니다. 성공한 서버 저장과 후속 목록 조회 실패를 구분하고, 저장 결과를 다시 생성하지 않도록 보존합니다.
+
+## 화면 보존과 선택 목록 순서
+
+`frontend/src/features/workbench/RetainedPanel.tsx`는 React만 의존하는 지연 초기화 패널입니다. 첫 활성화 이전에는 자식을 마운트하지 않습니다. 방문 후 숨겨지면 부모 변경으로 인한 자식 트리 재조정을 건너뛰고, 복귀 시 최신 props와 콜백을 반영합니다. 자식의 자체 상태 변경과 이미 실행 중인 작업은 계속됩니다. 데이터셋 등 자원의 수명이 바뀌면 `key`를 바꿔 초기화하세요. 현재 분석 화면에서 사용합니다.
+
+`popularOrder.ts`의 `prioritize()`는 원본 배열을 변경하지 않는 순수 정렬 함수입니다. 대표 항목 뒤에 전문 항목과 신규 항목을 기존 상대 순서로 보존합니다. 표시 순서는 서비스 ID나 저장된 분석·차트 구성을 변경하지 않습니다.

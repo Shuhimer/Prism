@@ -1,6 +1,7 @@
+import {memo} from 'react';
 import type {ChartKind} from '../../types';
 /** Fixed illustrations of chart structure; these never display dataset values. */
-export function ChartThumbnail({kind}:{kind:ChartKind}){
+export const ChartThumbnail = memo(function ChartThumbnail({kind}:{kind:ChartKind}){
  const rect=(x:number,y:number,w:number,h:number,key:number|string)=> <rect key={key} x={x} y={y} width={w} height={h} rx={1} fill="currentColor"/>;
  const path=(d:string,key=0)=> <path key={key} d={d} fill="none" stroke="currentColor" strokeWidth={2.5}/>;
  let shape;
@@ -33,4 +34,4 @@ export function ChartThumbnail({kind}:{kind:ChartKind}){
  else if(['line','multi_line','area','stacked_area','combo'].includes(kind))shape=<>{['area','stacked_area'].includes(kind)&&<path d="M7 50 24 30 42 36 63 14 91 7V53H7Z" fill="currentColor" opacity={.25}/>} {kind==='combo'&&[0,1,2,3].map(i=><g key={i} opacity={.3}>{rect(12+i*22,45-i*8,12,9+i*8,i)}</g>)}{path('M7 50 24 30 42 36 63 14 91 7')}{['multi_line','stacked_area'].includes(kind)&&<g opacity={.5}>{path('M7 41 24 46 42 22 63 30 91 19',1)}</g>}</>;
  else shape=<>{[0,1,2,3,4].map(i=>{const h=kind==='histogram'?[13,32,43,32,13][i]:kind==='pareto'?43-i*8:12+i*8;return <g key={i}>{rect(8+i*17,53-h,kind==='histogram'?16:11,h,i)}{kind==='grouped'&&<rect x={14+i*17} y={40-i*4} width={5} height={13+i*4} fill="var(--surface)" opacity={.6}/ >}{['stacked','percent_stacked'].includes(kind)&&<rect x={8+i*17} y={kind==='percent_stacked'?8:53-h} width={11} height={kind==='percent_stacked'?45:h/2} fill="currentColor" opacity={.4}/>}</g>;})}{kind==='pareto'&&path('M8 42 28 26 46 18 64 12 87 7')}</>;
  return <svg viewBox="0 0 100 60" className="chart-thumbnail" aria-hidden="true" focusable="false">{shape}</svg>;
-}
+});

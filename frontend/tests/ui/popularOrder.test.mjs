@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+const source = await readFile(new URL('../../src/features/workbench/popularOrder.ts', import.meta.url), 'utf8');
+const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { prioritize, popularCharts, popularAnalyses } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const catalog = await readFile(new URL('../../src/catalog.ts', import.meta.url), 'utf8');
+const chartIds = [...catalog.matchAll(/kind:\s*'([^']+)'/g)].map(match => match[1]);
+const methodIds = [...catalog.matchAll(/method:\s*'([^']+)'/g)].map(match => match[1]);
+
+test('common choices lead without losing specialized or future items', () => {
+  for (const [ids, preferred] of [[chartIds, popularCharts], [methodIds, popularAnalyses]]) {
+    assert.equal(new Set(preferred).size, preferred.length);
+    assert.ok(preferred.every(id => ids.includes(id)));
+    const input = ids.map(id => ({ id }));
+    const ordered = prioritize(input, preferred, item => item.id);
+    assert.deepEqual(ordered.slice(0, preferred.length).map(item => item.id), preferred);
+    assert.deepEqual(new Set(ordered.map(item => item.id)), new Set(ids));
+    assert.deepEqual(input.map(item => item.id), ids);
+    assert.deepEqual(ordered.filter(item => !preferred.includes(item.id)).map(item => item.id), ids.filter(id => !preferred.includes(id)));
+  }
+});
+test('category restrictions keep popular models first and never add forbidden models', () => {
+  const allowed = ['bootstrap_mean_ci', 'kruskal', 'welch_anova', 'anova', 'ttest'];
+  assert.deepEqual(prioritize(allowed, popularAnalyses, id => id), ['ttest', 'anova', 'welch_anova', 'kruskal', 'bootstrap_mean_ci']);
+  assert.deepEqual(prioritize(['future_b', 'line', 'future_a', 'bar'], popularCharts, id => id), ['bar', 'line', 'future_b', 'future_a']);
+});
