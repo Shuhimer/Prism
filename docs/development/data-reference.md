@@ -74,7 +74,7 @@ Join은 결과 행 전체를 저장하지 않는 선언형 데이터셋입니다
 
 ## 통계·마이닝과 대용량 처리 범위
 
-새 군집 방법의 안정적인 표준 좌표는 `features/analytics/stable_coordinates.py`의 순수 계산 함수로 분리합니다. GMM·계층 군집만 이 함수를 공유하며, 유한한 차이를 먼저 계산한 뒤 스케일을 조정하고 원래 단위의 affine 계수를 보존합니다. 기존 다른 모델의 전처리 정책을 일괄 변경하지 않습니다. 방법별 입력·계산 예산과 독립 과학 검사는 [확장 가이드](../product/chart-analysis-expansion.md)와 [검증 장부](../validation/chart-analysis-expansion.md)를 참고하세요.
+새 군집 방법의 안정적인 표준 좌표는 `features/analytics/stable_coordinates.py`의 순수 계산 함수로 분리합니다. GMM·계층 군집만 이 함수를 공유하며, 유한한 차이를 먼저 계산한 뒤 스케일을 조정하고 원래 단위의 affine 계수를 보존합니다. 기존 다른 모델의 전처리 정책을 일괄 변경하지 않습니다. 방법별 입력·계산 예산과 독립 과학 검사는 [확장 가이드](../product/chart-analysis-expansion.md)와 [검증 장부](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-expansion.md)를 참고하세요.
 
 | 방법 | 대용량 실행 방식 |
 | --- | --- |
@@ -135,7 +135,7 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 .venv/bin/python backend/benchmarks/large_scale.py --engine duckdb --rows 100000001 --report /tmp/prism-duckdb.json
 ```
 
-기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](../validation/scale.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. 원격 CI는 `.github/workflows/ci.yml`에서 두 엔진·프런트엔드·실제 cluster 경로를 검사합니다. 최신 실행 결과는 GitHub Actions에서 해당 커밋 기준으로 확인하세요.
+기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. 원격 CI는 `.github/workflows/ci.yml`에서 두 엔진·프런트엔드·실제 cluster 경로를 검사합니다. 최신 실행 결과는 GitHub Actions에서 해당 커밋 기준으로 확인하세요.
 
 ## 주요 API
 
@@ -225,7 +225,7 @@ UUID 생성은 `crypto.randomUUID()`를 우선 사용하고, 해당 API가 없�
 
 WebGL은 점을 그리고 ECharts는 축·tooltip·hit-testing을 유지합니다. 선택 강조·범위 브러시 중에는 Canvas로 전환하고 해제 후 다시 선택한 경로를 사용합니다. 지원되지 않거나 컨텍스트를 잃으면 Canvas로 복원합니다. hover 때 전체 GPU buffer를 재생성하지 않고 두 점의 크기만 갱신합니다. PNG/SVG는 원본 옵션을 별도 Canvas/SVG renderer로 그려 모든 표시 대상 점과 현재 테마 배경을 보존합니다. 서버는 여전히 최대5,000점의 결정적 표본을 반환하며 원본 전체를 브라우저로 보내지 않습니다.
 
-[동일 조건 초기 렌더 측정](../validation/benchmarks/chart-render.json)은 실제 Chromium **SwiftShader**에서 각각 새chart/context를5회 생성했습니다(900×500,DPR1,animation off; process/shader cache는 남을 수 있음).
+[동일 조건 초기 렌더 측정](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/benchmarks/chart-render.json)은 실제 Chromium **SwiftShader**에서 각각 새chart/context를5회 생성했습니다(900×500,DPR1,animation off; process/shader cache는 남을 수 있음).
 
 | 점 수 | Canvas median / p95 | WebGL median / p95 |
 | --- | --- | --- |

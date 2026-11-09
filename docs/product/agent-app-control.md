@@ -1,6 +1,6 @@
 # 에이전트의 모델 선택과 앱 작업
 
-[사용자 가이드](user-guide.md) · [검증·캡처](../validation/agent-app-control.md)
+[사용자 가이드](user-guide.md) · [검증·캡처](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-app-control.md)
 
 ## 채팅과 모델
 
@@ -59,13 +59,13 @@
 
 1,100px 이하 화면에서는 채팅 상단의 **채팅 크게 보기**로 대화를 확대하고 **채팅 크기 복원**으로 작업 화면과 나눠 봅니다. 확대·복원 시 초안과 대화를 유지합니다.
 
-설정이 저장된 뒤 화면 갱신만 실패하면 동일한 변경을 다시 요청하지 말고 페이지를 새로고침하거나 최근 작업을 다시 여세요. 차트는 적용되었지만 작업 이력 기록만 실패한 경우에도 적용 결과를 유지합니다. [검증과 캡처](../validation/agent-ten-round-improvements.md)
+설정이 저장된 뒤 화면 갱신만 실패하면 동일한 변경을 다시 요청하지 말고 페이지를 새로고침하거나 최근 작업을 다시 여세요. 차트는 적용되었지만 작업 이력 기록만 실패한 경우에도 적용 결과를 유지합니다. [검증과 캡처](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-ten-round-improvements.md)
 
 실행 중인 작업은 **최근 에이전트 작업 → 진행 보기**에서 다시 열어 진행을 확인합니다. 일시적인 상태 조회 실패는 읽기만 재시도합니다. 작업이 중단되면 완료된 결과와 중단 사유를 보존하고 자동 적용을 멈춥니다. 질문 취소 후에는 새 질문을 입력할 수 있습니다. 작업 ID를 받기 전에 관찰을 중지했다면 최근 작업에서 서버 작업 여부를 확인하세요.
 
-데이터셋·필터·분석 설정·원천 버전이 달라지면 이전 실행 의존성을 새 요청에 그대로 연결하지 않습니다. SQL 등은 **백그라운드 작업을 제출했습니다** 표시와 작업 ID를 제공합니다. 제출 당시 상태와 실제 분석 완료는 구분합니다. [20라운드 검증](../validation/agent-twenty-round-improvements.md)
+데이터셋·필터·분석 설정·원천 버전이 달라지면 이전 실행 의존성을 새 요청에 그대로 연결하지 않습니다. SQL 등은 **백그라운드 작업을 제출했습니다** 표시와 작업 ID를 제공합니다. 제출 당시 상태와 실제 분석 완료는 구분합니다. [20라운드 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-twenty-round-improvements.md)
 
-여러 작업의 질문을 열어 둔 경우 각 질문 카드의 답변 버튼은 그 질문에 답합니다. 입력창은 가장 최근의 미응답 질문에 사용합니다. 작업 상태 조회가 계속 실패하면 마지막 확인 결과를 유지하고 **관찰 중지** 안내를 표시합니다. 서버 작업은 계속될 수 있으므로 같은 목표를 다시 제출하지 말고 최근 작업을 다시 여세요. 중단·취소·관찰 중지 상태의 미적용 제안은 실행할 수 없습니다. [후속 검증과 캡처](../validation/agent-thirty-round-followup.md)
+여러 작업의 질문을 열어 둔 경우 각 질문 카드의 답변 버튼은 그 질문에 답합니다. 입력창은 가장 최근의 미응답 질문에 사용합니다. 작업 상태 조회가 계속 실패하면 마지막 확인 결과를 유지하고 **관찰 중지** 안내를 표시합니다. 서버 작업은 계속될 수 있으므로 같은 목표를 다시 제출하지 말고 최근 작업을 다시 여세요. 중단·취소·관찰 중지 상태의 미적용 제안은 실행할 수 없습니다. [후속 검증과 캡처](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-thirty-round-followup.md)
 
 ## 응답과 작업 맥락
 
@@ -73,4 +73,4 @@
 
 모델 응답과 JSON 대체 응답은 데이터 수신이 멈춘 시간을 기준으로 타임아웃을 판단합니다. 출력이 잘렸다면 부분 도구 호출을 실행하지 않고 확인된 결과부터 작은 단계로 재시도합니다. 서버의 메모리·전송 가드와 모델 출력 토큰 한도는 별개입니다.
 
-[최대 50라운드 재검토: 수정 내역·테스트·최신 화면](../validation/agent-fifty-round-review-20261108.md)
+[최대 50라운드 재검토: 수정 내역·테스트·최신 화면](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-fifty-round-review-20261108.md)

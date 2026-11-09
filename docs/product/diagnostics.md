@@ -77,7 +77,7 @@
 
 에이전트는 평가 방식·학습/평가 관측 수·가정 상태와 허용된 혼동행렬·PCA 적재량·계수/중요도 등 기존 집계 결과도 활용할 수 있습니다. 새 진단을 검색·선택해 저장할 수 있지만 개별 확률·예측 배열·행 식별자나 내부 모델 상태를 일반 요약에 포함하지 않습니다.
 
-[추가5라운드의 선정·검증 기록](../validation/chart-analysis-followup.md)에서 실제 지원 상태와 시험 범위를 확인할 수 있습니다.
+[추가5라운드의 선정·검증 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-followup.md)에서 실제 지원 상태와 시험 범위를 확인할 수 있습니다.
 
 
 ## 수치 범위와 기존 통계 캐시

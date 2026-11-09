@@ -69,4 +69,10 @@ Pod를 늘리면 **동시 처리량**이 늘어난다. 단일 Polars 작업이 �
 
 ## 문서의 검증 범위
 
-이 가이드는 저장소의 Helm 값·환경변수·실행 경로를 기준으로 작성했다. 예제의 구문과 Helm 렌더링을 검사하며, **운영 클러스터 설치나 각 외부 제공업체 계정의 접속을 완료했다는 뜻은 아니다.** 외부 서비스 설치는 각 조직의 Kubernetes/스토리지/TLS 환경에서 인수 검사해야 한다. 공급자별 보장 범위는 [커넥터 계약](../product/connector-guarantees.md), 대용량 검증 범위는 [규모 검증](../validation/scale.md)을 참고한다.
+이 가이드는 저장소의 Helm 값·환경변수·실행 경로를 기준으로 작성했다. 예제의 구문과 Helm 렌더링을 검사하며, **운영 클러스터 설치나 각 외부 제공업체 계정의 접속을 완료했다는 뜻은 아니다.** 외부 서비스 설치는 각 조직의 Kubernetes/스토리지/TLS 환경에서 인수 검사해야 한다. 공급자별 보장 범위는 [커넥터 계약](../product/connector-guarantees.md), 대용량 검증 범위는 [규모 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)을 참고한다.
+
+## GitHub ZIP과 개발용 checkout
+
+GitHub의 **Code → Download ZIP**은 설치용 소스입니다. 실행 소스·의존성 잠금 파일·Dockerfile·Kubernetes/Helm 구성·설치/운영 문서와 사용자 가이드에서 사용하는 이미지를 포함합니다. 테스트 코드, 벤치마크, 검증 기록과 안내서에서 참조하지 않는 캡처는 `.gitattributes`의 `export-ignore`로 제외합니다. 이 자료들은 Git 저장소에 보존하며 문서의 검증 링크는 GitHub에서 열립니다.
+
+개발·테스트와 원시 검증 이력이 필요하면 ZIP 대신 `git clone`을 사용하세요. `.dockerignore`는 Docker 빌드에만 적용되며 GitHub ZIP에는 적용되지 않습니다. ZIP 크기는 운영 컨테이너 이미지 크기와도 다릅니다.

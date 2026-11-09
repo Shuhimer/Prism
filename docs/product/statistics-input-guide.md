@@ -1,6 +1,6 @@
 # 통계·예측 입력과 결과 확인
 
-[사용자 가이드](user-guide.md) · [방법별 반복 검토 근거](../validation/audit36-statistics.md)
+[사용자 가이드](user-guide.md) · [방법별 반복 검토 근거](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/audit36-statistics.md)
 
 ## 기술통계·분포
 

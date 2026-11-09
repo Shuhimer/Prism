@@ -2,7 +2,7 @@
 
 새로 추가한 범주형·분포 검정, 혼합 모형과 차트의 입력과 해석은 [확장 기능 가이드](chart-analysis-expansion.md)를 참고하세요.
 
-2026-11-08 점검에서 숫자형 집단 코드, 실행 중 설정 보호, 입력 검증 재시도와 분석 복원을 보강했습니다. [기능별 최신 화면과 검증 결과](../validation/analysis-fifty-round-review-20261108.md)를 확인하세요.
+2026-11-08 점검에서 숫자형 집단 코드, 실행 중 설정 보호, 입력 검증 재시도와 분석 복원을 보강했습니다. [기능별 최신 화면과 검증 결과](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/analysis-fifty-round-review-20261108.md)를 확인하세요.
 
 아래 기존 종합 화면은 2026-11-04 UI와 합성 데이터로 촬영했습니다. 최신 처리 범위와 설정 화면은 [자동 처리 범위](analysis-scope.md)와 [모델 설정 가이드](model-parameters.md)에 2026-11-06 기준으로 보강했습니다. [촬영 목록과 소스 기준](../images/capture.json)을 확인할 수 있습니다. 분석 설정은 본문 스크롤을 사용합니다. 넓은 화면에서 AI가 우측에 열리면 본문 스크롤바가 AI 패널 바로 왼쪽에 표시됩니다. 화면 폭이 1,100px 이하이면 작업 화면과 AI를 상하로 나눕니다.
 

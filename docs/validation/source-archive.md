@@ -1,0 +1,9 @@
+# 설치 ZIP 범위 정리 · 2026-11-09
+
+기준 `342bd3e`의 전체 Git archive ZIP은 131,770,211 B(125.67 MiB)였습니다. 추적 파일 155.5MB 중 문서가 143.0MB였고, PNG 1,188개가 133.8MB였습니다. 의존성 폴더·가상환경·빌드 출력이 Git에 들어간 원인은 아닙니다. `.dockerignore`는 이미 문서·검증 자료를 운영 이미지에서 제외했지만 GitHub Download ZIP에 적용되지 않았습니다.
+
+`.gitattributes`의 `export-ignore`로 테스트, 벤치마크, CI, 연구/검증 기록과 문서 캡처를 기본 제외합니다. 설치/운영/사용자 문서에서 실제로 참조하는 이미지·촬영 메타데이터는 파일 단위 예외로 유지합니다. 검증 문서 링크는 GitHub 주소로 바꿔 ZIP 내부의 끊어진 상대 경로를 방지했습니다. 원본 테스트와 검증 자료는 Git checkout에 그대로 보존합니다.
+
+정리한 설치 ZIP은 약 **28.2 MiB**로 기존보다 약 **78% 작습니다**. 필요한 UI 안내 이미지 211개를 유지합니다. Dockerfile, 프런트엔드 잠금 파일과 전체 실행 소스, Python runtime lock, 격리 Python Dockerfile, 배포 구성, 사용자/설치 가이드의 참조 이미지가 남는 것을 실제 Git archive TAR로 검사했습니다. 문서에 없는 검증 이미지와 제외 대상 코드가 재포함되지 않는 것도 검사합니다.
+
+재현: `python scripts/update_source_archive.py --check`, `pytest backend/tests/contracts/test_source_archive.py`, `git archive --format=zip --output=/tmp/prism-install.zip HEAD`. 새 가이드 이미지는 생성 스크립트로 보존 목록을 갱신해야 합니다. Git clone에는 제외 정책이 적용되지 않습니다.

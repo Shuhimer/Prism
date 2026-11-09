@@ -1,0 +1,36 @@
+"""Check installation archives without deleting source tests or guide illustrations."""
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+
+ROOT=Path(__file__).resolve().parents[3]
+spec=importlib.util.spec_from_file_location('source_archive',ROOT/'scripts/update_source_archive.py')
+archive=importlib.util.module_from_spec(spec);spec.loader.exec_module(archive)
+
+
+def test_archive_rules_follow_current_public_guides():
+    assert (ROOT/'.gitattributes').read_text()==archive.content(archive.tracked())
+
+
+def test_installation_archive_keeps_runtime_and_guide_assets():
+    process=subprocess.Popen(['git','archive','--worktree-attributes','--format=tar',os.environ.get('PRISM_ARCHIVE_TREE','HEAD')],cwd=ROOT,stdout=subprocess.PIPE)
+    try:
+        with tarfile.open(fileobj=process.stdout,mode='r|') as tar:
+            files={entry.name for entry in tar if entry.isfile()}
+        assert process.wait(timeout=30)==0
+    finally:
+        process.stdout.close()
+        if process.poll() is None:process.kill();process.wait()
+    assert {'Dockerfile','frontend/package-lock.json','frontend/src/main.tsx','frontend/src/WorkspaceApp.tsx','backend/requirements-runtime.lock','backend/app/main.py','deploy/python-preparation/Dockerfile','docs/install/README.md','docs/product/user-guide.md'}<=files
+    assert not any(path.startswith(('.github/','backend/tests/','frontend/tests/','backend/benchmarks/','docs/research/')) for path in files)
+    assert not any(path.startswith('docs/validation/') and Path(path).suffix.lower() not in {'.png','.jpg','.jpeg','.svg','.webp'} for path in files)
+    assets=archive.guide_assets(archive.tracked())
+    assert assets<=files
+    assert {path for path in files if path.startswith(('docs/images/','docs/validation/'))}<=assets
+    for document in archive.public_markdown(archive.tracked()):
+        for raw in archive.LINK.findall((ROOT/document).read_text()):
+            path=archive.local_target(document,raw)
+            if path and path.startswith(archive.EXCLUDED) and (ROOT/path).is_file():
+                assert path in files, (document,path)

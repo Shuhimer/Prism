@@ -22,4 +22,4 @@ Queued queries include all source/intermediate dataset references before version
 
 Deletion or schema drift invalidates the affected relationship at query time. The editor can remove unavailable nodes and their edges. Relation removal does not delete source datasets. Snapshot analysis/AI widgets do not automatically recompute and are excluded from the new query propagation path.
 
-The validation suite covers both engines, compound keys, duplicate keys, range/empty results, multiple sources, same-source AND semantics, direction/path constraints, optimistic conflicts, shared allowlists and queue/cache behavior. See [validation](../validation/dataset-relationships.md).
+The validation suite covers both engines, compound keys, duplicate keys, range/empty results, multiple sources, same-source AND semantics, direction/path constraints, optimistic conflicts, shared allowlists and queue/cache behavior. See [validation](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/dataset-relationships.md).

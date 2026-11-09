@@ -66,13 +66,13 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 
 `features/ai/AgentComposerControls.tsx`는 모델 목록·선택값·관리 콜백·표시 옵션을 props로 받는 입력창 UI입니다. 서비스 API를 직접 호출하지 않습니다. `appBridge.ts`는 중첩 전처리 대화가 앱 호스트의 화면 이동·저장 상태 갱신을 요청하는 어댑터이며, 호스트가 없으면 거부합니다.
 
-입력창은 `scopeDescription`과 `suggestionControl`을 선택적으로 받아 대상 확인·추천 재열기를 표시합니다. `AgentHost`는 동일 portal을 유지하면서 작은 화면 확대 버튼을 `headerControls`로 전달합니다. `agentContext.ts`는 완전한 레코드 단위로 화면 설명의 예산을 줄이며 분석·전처리 변경도 자동 적용 검사에 포함합니다. `agentReceipts.ts`는 UI 갱신·적용 확인 콜백 실패 시 이미 저장/적용된 결과를 유지합니다. 모델 호출이나 서비스 변경을 다시 실행하지 않습니다. [10라운드 검증](../validation/agent-ten-round-improvements.md)을 참고하세요.
+입력창은 `scopeDescription`과 `suggestionControl`을 선택적으로 받아 대상 확인·추천 재열기를 표시합니다. `AgentHost`는 동일 portal을 유지하면서 작은 화면 확대 버튼을 `headerControls`로 전달합니다. `agentContext.ts`는 완전한 레코드 단위로 화면 설명의 예산을 줄이며 분석·전처리 변경도 자동 적용 검사에 포함합니다. `agentReceipts.ts`는 UI 갱신·적용 확인 콜백 실패 시 이미 저장/적용된 결과를 유지합니다. 모델 호출이나 서비스 변경을 다시 실행하지 않습니다. [10라운드 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-ten-round-improvements.md)을 참고하세요.
 
-`agentRunLifecycle.ts`는 `read`·`delay`·재시도 판정 콜백을 받아 실행 상태를 관찰합니다. 전송 API와 분리되어 읽기 재시도가 새 모델 작업을 만들지 않습니다. `AgentServiceReceipt.tsx`는 제출된 작업과 저장된 변경의 표현을 구분합니다. `agentContext.ts`의 후속 실행 메모리는 화면 원천·버전·필터에 묶이고, 전체 위젯 설정의 짧은 지문은 100개 초과 위젯의 변경도 감지합니다. 지문은 접근 권한 검사를 대신하지 않습니다. [20라운드 검증](../validation/agent-twenty-round-improvements.md)을 참고하세요.
+`agentRunLifecycle.ts`는 `read`·`delay`·재시도 판정 콜백을 받아 실행 상태를 관찰합니다. 전송 API와 분리되어 읽기 재시도가 새 모델 작업을 만들지 않습니다. `AgentServiceReceipt.tsx`는 제출된 작업과 저장된 변경의 표현을 구분합니다. `agentContext.ts`의 후속 실행 메모리는 화면 원천·버전·필터에 묶이고, 전체 위젯 설정의 짧은 지문은 100개 초과 위젯의 변경도 감지합니다. 지문은 접근 권한 검사를 대신하지 않습니다. [20라운드 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-twenty-round-improvements.md)을 참고하세요.
 
-`pendingAgentQuestion`은 질문 ID를 받아 해당 작업을 선택하고, 명시한 ID가 종료되었거나 존재하지 않으면 다른 질문으로 대체하지 않습니다. `AgentObservationError.reply`는 상태 조회를 재시도한 뒤에도 실패할 때 마지막으로 확인한 실행 데이터를 보존합니다. 권한 실패·취소는 이 예외로 바꾸지 않습니다. `canApplyAgentReply`는 UI와 수동 실행에서 동일한 중단 상태 규칙을 적용하며, ACK도 이를 다시 검사합니다. [후속 검증](../validation/agent-thirty-round-followup.md)을 참고하세요.
+`pendingAgentQuestion`은 질문 ID를 받아 해당 작업을 선택하고, 명시한 ID가 종료되었거나 존재하지 않으면 다른 질문으로 대체하지 않습니다. `AgentObservationError.reply`는 상태 조회를 재시도한 뒤에도 실패할 때 마지막으로 확인한 실행 데이터를 보존합니다. 권한 실패·취소는 이 예외로 바꾸지 않습니다. `canApplyAgentReply`는 UI와 수동 실행에서 동일한 중단 상태 규칙을 적용하며, ACK도 이를 다시 검사합니다. [후속 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-thirty-round-followup.md)을 참고하세요.
 
-백엔드 `features/agent_support/app_tools.py`는 고정 작업 이름과 Pydantic 계약을 기존 서비스에 연결합니다. 새 기능은 등록·권한·읽기/쓰기 구분·개정 충돌·비밀정보 제한 검사를 함께 추가합니다. `profile.update`는 부분 변경을 기존 설정과 합친 뒤 원래 프로필 서비스로 검증·저장합니다. 임의 모듈/함수/HTTP 경로를 모델 인자로 실행하지 않습니다. [실행 검증](../validation/agent-app-control.md)을 참고하세요.
+백엔드 `features/agent_support/app_tools.py`는 고정 작업 이름과 Pydantic 계약을 기존 서비스에 연결합니다. 새 기능은 등록·권한·읽기/쓰기 구분·개정 충돌·비밀정보 제한 검사를 함께 추가합니다. `profile.update`는 부분 변경을 기존 설정과 합친 뒤 원래 프로필 서비스로 검증·저장합니다. 임의 모듈/함수/HTTP 경로를 모델 인자로 실행하지 않습니다. [실행 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-app-control.md)을 참고하세요.
 
 
 ## 정밀한 표·미리보기와 파일 내보내기
@@ -97,4 +97,4 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - 숫자 formatter는 locale·표기 방식별로 최대 32개를 보존합니다. 데이터 행·계정·토큰을 전역 캐시에 보존하지 않습니다.
 - `AgentMarkdown`은 HTML·이미지를 제한하는 동일 렌더링 정책을 유지하며 변경 없는 답변의 파싱을 재사용합니다. `CanvasBoard`는 기하 wrapper와 memo 위젯 본문을 나눕니다. `ChartView`는 옵션 제출과 선택 표시를 분리하고 강조를 batch 처리합니다.
 
-[성능 점검 원장과 재현 방법](../validation/performance-review.md)을 참고하세요.
+[성능 점검 원장과 재현 방법](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/performance-review.md)을 참고하세요.

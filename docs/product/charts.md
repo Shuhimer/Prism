@@ -16,7 +16,7 @@
 
 차트 목록은 막대 → 선 → 산점도 → 히스토그램 → 박스플롯 → 원형 → 도넛 순으로 시작합니다. 이어서 가로 막대·그룹 막대·누적 막대 등 자주 쓰는 유형을 배치합니다. 검색·목적별 분류에서도 이 순서를 유지하며 전문 차트를 포함한 47종은 모두 사용할 수 있습니다. 대시보드 차트 편집창에도 같은 순서를 적용합니다.
 
-제목 입력은 차트를 다시 그리지 않습니다. 색상·데이터 매핑 변경은 미리보기에 반영하며, 제목은 미리보기 제목과 저장 결과에 바로 반영합니다. 최신 [화면과 성능 검증](../validation/ui-responsiveness.md)을 참고하세요.
+제목 입력은 차트를 다시 그리지 않습니다. 색상·데이터 매핑 변경은 미리보기에 반영하며, 제목은 미리보기 제목과 저장 결과에 바로 반영합니다. 최신 [화면과 성능 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/ui-responsiveness.md)을 참고하세요.
 
 ## 입력과 결과 확인
 
@@ -30,7 +30,7 @@
 
 ![차트 빌더와 유형 갤러리](../images/chart-builder-review/builder-light-1600.png)
 
-[다크 테마](../images/chart-builder-review/builder-dark-1600.png) · [모바일](../images/chart-builder-review/builder-light-390.png) · [반복 검토·테스트 결과](../validation/chart-builder-review-20261108.md)
+[다크 테마](../images/chart-builder-review/builder-dark-1600.png) · [모바일](../images/chart-builder-review/builder-light-390.png) · [반복 검토·테스트 결과](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-builder-review-20261108.md)
 
 ## 목적별 선택
 

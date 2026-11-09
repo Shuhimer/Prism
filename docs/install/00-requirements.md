@@ -57,7 +57,7 @@ Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `netwo
 
 현재 Parquet 조회는 S3 **범위 읽기**로 필요한 바이트를 읽는다. 객체 크기만큼 로컬 캐시를 반드시 확보하는 구조가 아니다. 다만 업로드 변환·일부 커넥터·내보내기·spill의 전체 파일 공간은 여전히 필요하다. 범위 캐시는 프로세스별 기본 64 MiB이며 디코딩/계산 메모리와 별도다. Pod 증설은 동시 작업 수를 늘리며 단일 작업을 여러 Pod로 분산하지 않는다.
 
-1억 행 검증은 4컬럼의 압축이 잘 되는 합성 데이터에서 수행했다. 300컬럼 운영 데이터의 자원 보장으로 해석하지 않는다. [측정 조건과 결과](../validation/scale.md)를 참고한다.
+1억 행 검증은 4컬럼의 압축이 잘 되는 합성 데이터에서 수행했다. 300컬럼 운영 데이터의 자원 보장으로 해석하지 않는다. [측정 조건과 결과](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)를 참고한다.
 
 ## 네트워크·인증정보 준비
 

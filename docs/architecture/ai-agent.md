@@ -258,7 +258,7 @@ local 서버가 종료되면 이미 실행 중이던 native 연산을 되살리�
 
 워크스페이스 AI 정책의 실행 예산은 기본 모델 호출 128회·총 8,000,000토큰이며 요약 호출도 포함한다. 모델 호출 전 예상 사용량을 예약하고 공급자의 유효한 total_tokens가 있으면 보정한다. 모델별 1M 컨텍스트/80% compact와 전체 run 예산은 서로 다른 한도다. 요청당 12회 모델·24회 도구 한도도 유지한다. 기본 이력 보존은 30일이고 관리자 정책에서 변경한다. 활성 실행은 삭제 대상에서 제외하며 `ready`, `waiting_user`, `paused`를 포함한 비활성 이력은 마지막 변경 이후 보존 기간이 지나면 정리된다. 이력 삭제는 별도 생성 데이터셋/대시보드의 삭제 정책을 대체하지 않는다.
 
-현재 검증 근거는 `backend/tests/ai/test_agent_runs_contract.py`, `test_questions_compaction.py`, `test_compaction_references.py`와 [실제 API 경로 계약 E2E](../validation/agent-contract-e2e.md)를 함께 확인한다. 과거 테스트 개수와 이번 구현의 전체 테스트 수를 합산하지 않는다. 결정적 SSE/provider 대역은 전송·도구·저장 계약의 근거이며 운영 모델의 분석 품질 보증은 아니다.
+현재 검증 근거는 `backend/tests/ai/test_agent_runs_contract.py`, `test_questions_compaction.py`, `test_compaction_references.py`와 [실제 API 경로 계약 E2E](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-contract-e2e.md)를 함께 확인한다. 과거 테스트 개수와 이번 구현의 전체 테스트 수를 합산하지 않는다. 결정적 SSE/provider 대역은 전송·도구·저장 계약의 근거이며 운영 모델의 분석 품질 보증은 아니다.
 
 ### 긴 분류 클래스명 조회
 

@@ -55,7 +55,7 @@ frontend/src/
 - 프런트엔드 `CommonModelOptions`와 `NumericParameter`: 모델별 조건부 컨트롤과 숫자 편집. 미완성 숫자는 `numericValidity`에서 차단하여 JSON null과 혼동하지 않습니다.
 - 결과의 `automatic_selection`과 `applied_parameters`는 Agent·대시보드에서도 사용합니다. 공유 응답은 표시용 스칼라만 전달하며 모델 상태를 노출하지 않습니다.
 
-관련 테스트: `backend/tests/analytics/test_adaptive_scope.py`, `test_parameter_controls.py`, `test_models.py`, `frontend/tests/ui/numericValidity.test.mjs`. 실제 화면 재현은 [분석 입력·모델 설정 검증](../validation/analysis-controls.md)을 참고하세요.
+관련 테스트: `backend/tests/analytics/test_adaptive_scope.py`, `test_parameter_controls.py`, `test_models.py`, `frontend/tests/ui/numericValidity.test.mjs`. 실제 화면 재현은 [분석 입력·모델 설정 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/analysis-controls.md)을 참고하세요.
 
 ## 연결과 스키마 수명
 
@@ -104,13 +104,13 @@ make check
 
 `backend/tests/local_services`는 실제 DB, HTTPS/REST, SSH/SFTP, STARTTLS SMTP, OIDC 제공자와 스토리지 에뮬레이터를 실행하는 선택 검사입니다. `PRISM_RUN_LOCAL_SERVICES=1`로 켜며 기본 단위 테스트 실행에서는 외부 컨테이너를 만들지 않습니다. Docker는 로컬 소켓만 사용하고 테스트마다 임의 이름·임시 암호·루프백 포트를 사용합니다. 메일 검사는 실제 5분 예약 경과를 기다립니다.
 
-실행 명령, 의존성, 서비스별 성공 범위와 디스크·이미지 접근·Kubernetes 제약은 [로컬 서비스 통합 검증](../validation/local-integrations.md)에 기록합니다. 공용 PostgreSQL schema fixture는 `tests/support/cluster_database.py`, 프로토콜 서버는 `tests/support/local_protocols.py`에서 공유합니다.
+실행 명령, 의존성, 서비스별 성공 범위와 디스크·이미지 접근·Kubernetes 제약은 [로컬 서비스 통합 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/local-integrations.md)에 기록합니다. 공용 PostgreSQL schema fixture는 `tests/support/cluster_database.py`, 프로토콜 서버는 `tests/support/local_protocols.py`에서 공유합니다.
 
 ## Agent 질문·분석·보고서 통합 계약
 
 `python tools/agent_questions_browser.py`는 자체 임시 데이터 디렉터리·API·SSE 제공자를 생성하고 종료 시 정리한다. 기존 서버 주소나 보드는 필요하지 않다. 프런트엔드 빌드와 Playwright Chromium이 필요하며, 브라우저 경로는 `PRISM_CHROMIUM_PATH`, 시스템 Chromium, Playwright 설치본 순으로 선택한다. 기본 fixture는 30,000행·300열이며 페이지 새로고침 후 질문 복원·추천 답변·직접 입력·실제 분석·차트 2개와 분석 표의 대시보드 저장을 검사한다. `--rows 600`으로 빠른 로컬 점검을 할 수 있다. 결과·스크린샷·trace·API 로그는 기본 `.tools/acceptance/agent-questions/`에 저장한다. `make browser-check`와 CI browser job에 포함된다.
 
-`backend/tests/ai/test_agent_http_integration.py`는 로컬 HTTP/SSE 제공자와 실제 API·작업 큐를 통해 분할 tool-call 인자, 모델 고정, 질문 재개, 실분석 결과 참조를 검사한다. 제공자의 답변은 결정적 fixture이므로 실제 GLM/DeepSeek 등의 도구 선택 품질이나 운영 성능을 보증하지 않는다. 자세한 범위는 [Agent 계약 검증](../validation/agent-contract-e2e.md)을 참고한다.
+`backend/tests/ai/test_agent_http_integration.py`는 로컬 HTTP/SSE 제공자와 실제 API·작업 큐를 통해 분할 tool-call 인자, 모델 고정, 질문 재개, 실분석 결과 참조를 검사한다. 제공자의 답변은 결정적 fixture이므로 실제 GLM/DeepSeek 등의 도구 선택 품질이나 운영 성능을 보증하지 않는다. 자세한 범위는 [Agent 계약 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-contract-e2e.md)을 참고한다.
 
 ## UI 배치 회귀 검사
 
@@ -126,13 +126,13 @@ python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
 
 첫 도구는 기능 메뉴·분석 8개 분류·설정 16개 메뉴를 1440/780/390px에서 선택하고 캡처·가로 넘침·JavaScript 오류를 기록한다. 두 번째 도구는 같은 API의 점검 대시보드에서 폭 맞춤, AI 패널 열기/닫기, 수동 확대 유지, 전처리 그래프 배치와 탐색 탭을 확인한다. 캡처는 사람이 확인해야 하며, 외부 연결과 모든 분석 알고리즘의 실행 성공을 의미하지 않는다.
 
-`ui_detail_audit.py`는 동일 임시 API에서 42개 분석을 실제 실행·복원하고, 34종 차트 편집창·전처리 노드·21종 연결 폼·설정 하단을 추가 촬영한다. `--sections data,preparation,analysis,charts,dashboard,agent,settings`로 범위를 지정할 수 있다. PNG·DOM snapshot·result.json·오프라인 index.html을 생성하며 실패 흐름은 별도로 기록한다. `ui_audit_regressions.py`는 포털 비활성 상태·자료형 배치·분포 숫자·분석 이력 닫기와 325컬럼 양축 가상 스크롤을 검사한다. [실제 점검과 한계](../validation/ui-detail-audit.md)를 참고한다.
+`ui_detail_audit.py`는 동일 임시 API에서 42개 분석을 실제 실행·복원하고, 34종 차트 편집창·전처리 노드·21종 연결 폼·설정 하단을 추가 촬영한다. `--sections data,preparation,analysis,charts,dashboard,agent,settings`로 범위를 지정할 수 있다. PNG·DOM snapshot·result.json·오프라인 index.html을 생성하며 실패 흐름은 별도로 기록한다. `ui_audit_regressions.py`는 포털 비활성 상태·자료형 배치·분포 숫자·분석 이력 닫기와 325컬럼 양축 가상 스크롤을 검사한다. [실제 점검과 한계](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/ui-detail-audit.md)를 참고한다.
 
 ## 컬럼 분포와 보고 레이아웃
 
 `features/datasets/distributionPool.ts`는 UI 범위의 요청 동시성·LRU·취소를, `useDistributions`는 실제 API와 React 생명주기를, `DistributionColumnList`는 가상 목록과 미니 분포를 담당합니다. 캐시는 워크스페이스·데이터 버전·조회 방식·N별로 분리합니다. `distribution.ts`의 기본 조회 정책은 10만 행 이하 전체, 초과 시 무작위 10,000행입니다. 백엔드 `features/datasets/distributions.py`는 API 기본 `auto`도 실제 행 수로 판정하고 Polars 집계·중복 없는 표본·처음/마지막 N행을 실행합니다. 전체 행을 Python/브라우저로 수집하지 않고 구간/범주 집계 결과만 반환합니다. 전체 범주 집계의 자원은 고유값 수에 따라 증가합니다. 로컬의 전체/무작위/마지막·가상 데이터 조회와 클러스터 조회는 기존 distribution 작업 큐를 사용합니다.
 
-`features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](../validation/exploration-reporting.md)을 참고하세요.
+`features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/exploration-reporting.md)을 참고하세요.
 
 ## 전체 회귀와 실제 인프라 검사
 
@@ -189,13 +189,13 @@ make cluster-down
 
 ### ruptures 분석 모듈
 
-`features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](../validation/change-points.md)를 참고하세요.
+`features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/change-points.md)를 참고하세요.
 
 ### 탐색·설정 후속 UX
 
 `features/datasets/distribution.ts`는 자료형 분류·검색·원래 순번 보존과 조회 분모 기반 결측률을 계산합니다. 기존 가상 범위·요청 풀을 재사용하고, 필터 변경으로 선택 컬럼을 바꾸지 않습니다. 명시적 선택 이동은 필터를 초기화하고 해당 카드에 스크롤·포커스를 복원합니다.
 
-`features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](../validation/ux-remaining-candidates.md)를 참고하세요.
+`features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/ux-remaining-candidates.md)를 참고하세요.
 
 ## 모듈·컴포넌트 재사용
 
@@ -208,31 +208,31 @@ npm run build --prefix frontend
 .venv/bin/python tools/postgres_connector_qa.py --output /tmp/prism-postgres-qa
 ```
 
-Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필요합니다. 도구는 임시 PostgreSQL 17·로컬 API·비공개 임시 인증정보를 준비해 UI 연결 등록, 날짜 파라미터, 전체 추출, 갱신, 허용 테이블/읽기 경계, 실제 statement timeout과 실패 후 복구를 검사하고 정리합니다. [실측·제한](../validation/postgres-connector.md)을 참고하세요.
+Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필요합니다. 도구는 임시 PostgreSQL 17·로컬 API·비공개 임시 인증정보를 준비해 UI 연결 등록, 날짜 파라미터, 전체 추출, 갱신, 허용 테이블/읽기 경계, 실제 statement timeout과 실패 후 복구를 검사하고 정리합니다. [실측·제한](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/postgres-connector.md)을 참고하세요.
 
-`tools/ux_release_acceptance.py`는 8개 브라우저 흐름을 실행합니다. 마지막 `designer_layout_acceptance.py`는 반응형 AI 도킹, 노드 편집 크기/닫기/초기 포커스, 긴 관계명, 로컬 실행 용량 표시를 확인합니다. `ui_detail_audit.py --sections analysis --methods normality,regression,ruptures`는 지정 분석만 실제 실행하고 촬영합니다. 모두 폐기 가능한 로컬 API를 사용합니다. [전체 디자이너 검토](../validation/designer-review-f09f6f3.md)도 참고하세요.
+`tools/ux_release_acceptance.py`는 8개 브라우저 흐름을 실행합니다. 마지막 `designer_layout_acceptance.py`는 반응형 AI 도킹, 노드 편집 크기/닫기/초기 포커스, 긴 관계명, 로컬 실행 용량 표시를 확인합니다. `ui_detail_audit.py --sections analysis --methods normality,regression,ruptures`는 지정 분석만 실제 실행하고 촬영합니다. 모두 폐기 가능한 로컬 API를 사용합니다. [전체 디자이너 검토](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/designer-review-f09f6f3.md)도 참고하세요.
 
 ## 남은 기능의 독립적인 브라우저 검증
 
-[남은 10개 영역 점검](../validation/remaining-features-review-20261108.md)은 모델링·관리·홈·저장 모델·지표·설정별 `tools/remaining_features_review.py --stage ...` 명령과 실제 클러스터 검사의 근거를 제공합니다. 각 실행은 임시 API·카탈로그를 만들고 종료하므로 운영 서버 주소를 넣지 않습니다. 출력 경로를 재사용해도 SQLite 연결용 fixture는 메모리에서 새로 만들어 등록합니다. 관리/홈의 과거 UI 선택자도 현재 상단 메뉴·우클릭·표 선택 흐름으로 갱신했습니다.
+[남은 10개 영역 점검](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/remaining-features-review-20261108.md)은 모델링·관리·홈·저장 모델·지표·설정별 `tools/remaining_features_review.py --stage ...` 명령과 실제 클러스터 검사의 근거를 제공합니다. 각 실행은 임시 API·카탈로그를 만들고 종료하므로 운영 서버 주소를 넣지 않습니다. 출력 경로를 재사용해도 SQLite 연결용 fixture는 메모리에서 새로 만들어 등록합니다. 관리/홈의 과거 UI 선택자도 현재 상단 메뉴·우클릭·표 선택 흐름으로 갱신했습니다.
 
 설정 공용 변경 잠금은 `features/settings/useExclusiveAction.ts`에 있습니다. 폴링/목록의 `loading`과 변경 작업의 `pending`을 분리하고, 서버 변경에는 기존 revision과 권한 검사를 유지하세요. Join/Pivot의 실행 전 검사는 `features/modeling/validation.ts`, 서버의 중복 키 거절은 `JoinSpec`이 소유합니다.
 
 Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.
 
 
-추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그47종과 혼동하지 않는다.
+추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그47종과 혼동하지 않는다.
 
 
 추가 진단은 기존 `result.plot`을 기본값으로 유지하고 `result.diagnostics`의 고정 키로 보관한다. 대시보드는 `diagnosticKey`, Python 도구는 `diagnostic_key`로 선택하며 승인된 완료 실행·실제 자식·방법·진단 상태·선택 표를 검증한다. UI 선택은 재적합하지 않고 공유 응답은 선택한 결과와 최소 근거만 반환한다. 진단 보기만을 위한 중복 알고리즘 ID를 만들지 않는다.
 
 `features/analytics`의 mean_inference·hotelling·partial_autocorrelation·classifier_diagnostics·residual_diagnostics는 과학 커널이고, sql_mean_summary·streamed_residual_diagnostics는 원천 행을 수집하지 않는 SQL 어댑터다. `features/datasets/profile_numeric.py`는 예외적인 숫자 통계의 안정적 복구를 공통화하며 정상 프로파일의 기존 경로는 유지한다. 원인 없는 옛 통계 NULL은 `statistics.ensure`에서 한 번 보강하고, 명시된 overflow/underflow는 재시도하지 않는다. PostgreSQL 연결은 같은 실행 소유자의 중첩 범위에서 savepoint를 사용하고 다른 스레드·자식 task·만료 lease는 공유하지 않는다.
 
-사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](../validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.
+사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.
 
 ## 차트·분석의 수치·저장 계약
 
-현재 [재검토 가이드](../product/chart-analysis-reassessment.md)와 [라운드별 증거](../validation/chart-analysis-reassessment.md)는 차트 선택, 실행, Agent, 저장·공유를 함께 검증한다. 기능 수를 늘리기 위해 진단을 별도 분석 ID로 만들지 않는다.
+현재 [재검토 가이드](../product/chart-analysis-reassessment.md)와 [라운드별 증거](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-reassessment.md)는 차트 선택, 실행, Agent, 저장·공유를 함께 검증한다. 기능 수를 늘리기 위해 진단을 별도 분석 ID로 만들지 않는다.
 
 - `visualization/forest.py`, `distributions.py`, `numeric_aggregates.py`: 원본 행별 입력 구간, 단위·집단을 유지하는 분포, 정확한 집계·생략·수치 상태. 실제 원본 필터와 표시 좌표를 분리한다.
 - `analytics/stable_coordinates.py`, `sql_preprocessing.py`: 큰 원점·작은 단위를 먼저 정규화한 뒤 평균·분산을 계산한다. 학습·CV 내부에서만 적합하고 저장 상태로 같은 변환을 적용한다. K-means 사전 검증도 처리 좌표의 고유 벡터 수를 확인한다.
@@ -242,4 +242,6 @@ Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐�
 
 전체 suite와 부분 suite는 중복 집계하지 않는다. 새 전처리 상태를 검사할 때 원래 단위의 평균을 복원하고 학습 분할의 경계·행 수를 독립적으로 확인한다. 같은 helper를 호출하는 테스트만으로 학습 누수나 수치 정확성을 주장하지 않는다.
 
-React named import를 사용하는 모듈은 모든 import 뒤에서 최상위 `lazy()` 화면을 선언합니다. Vite 개발 서버의 CommonJS interop은 named binding을 import 위치에서 초기화하므로 일반 ESM import hoisting에 의존하면 안 됩니다. [실제 개발 서버 진입 회귀](../validation/home-workspace-dev-fix.md)를 함께 검증합니다.
+React named import를 사용하는 모듈은 모든 import 뒤에서 최상위 `lazy()` 화면을 선언합니다. Vite 개발 서버의 CommonJS interop은 named binding을 import 위치에서 초기화하므로 일반 ESM import hoisting에 의존하면 안 됩니다. [실제 개발 서버 진입 회귀](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/home-workspace-dev-fix.md)를 함께 검증합니다.
+
+설치 ZIP에서는 테스트·검증 자료를 제외하므로 개발 검증은 `git clone`에서 수행합니다. 공개 가이드의 이미지를 추가·변경하면 `python scripts/update_source_archive.py`로 `.gitattributes`의 보존 목록을 갱신합니다. `--check`와 `contracts/test_source_archive.py`는 실행 파일·가이드 이미지 누락 및 검증 자료 재포함을 검사합니다.

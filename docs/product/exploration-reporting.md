@@ -87,7 +87,7 @@ N은 1~1,000,000 정수로 입력합니다. N이 원본 행 수보다 크면 오
 
 데스크톱에서도 읽기 보기를 직접 선택할 수 있습니다. 작업 화면에서 연 보고 보기의 PNG 내보내기는 현재 보기의 폭과 높이를 기준으로 하며 기존 이미지 크기 제한을 유지합니다. 표 이미지는 화면에 렌더링한 행·열을 포함하며 전체 원본은 데이터 내보내기를 사용합니다.
 
-[전체 사용자 가이드](user-guide.md) · [차트 종류와 입력](charts.md) · [검증 범위](../validation/exploration-reporting.md)
+[전체 사용자 가이드](user-guide.md) · [차트 종류와 입력](charts.md) · [검증 범위](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/exploration-reporting.md)
 
 대형 조인·피벗 분포가 SQL 실행기로 전환되면 부분 조회는 전체 컬럼의 논리 정렬 순서를 사용해 컬럼 간 표본 행을 맞춥니다. 파일 데이터는 파일 행 순서를 유지합니다. 가상 데이터의 처음·마지막은 시간순 의미가 아니며, 전체 논리 정렬 때문에 부분 조회도 큰 연산이 될 수 있습니다.
 
@@ -123,8 +123,8 @@ N은 1~1,000,000 정수로 입력합니다. N이 원본 행 수보다 크면 오
 
 분포 요약이 표본이어도 선택한 필터는 서버에서 **전체 원천 데이터**에 적용합니다. 팝업의 빈도와 비율은 현재 요약 처리 범위 기준입니다. 서버 표는 필터 결과가 10만 행 이하이면 전체, 초과하면 기본 무작위 10,000행을 집계합니다. 화면에 보이는 영역과 소량의 여유 컬럼만 순차 조회합니다. 일반 분석 결과처럼 이미 메모리에 있는 표는 전달된 결과의 필터 적용 행을 사용합니다. 작은 대시보드 표는 헤더를 우클릭한 뒤 **헤더 요약 표시**로 켤 수 있습니다. 요약을 켜도 행·열 스크롤과 헤더의 정렬·돋보기를 계속 사용할 수 있습니다.
 
-[기능별 14개 화면과 검증 결과](../validation/table-ux-audit-3b6ad5c.md)에서 자료형별 필터, 정렬 우선순위, 모바일·다크 테마와 요약 동작을 확인할 수 있습니다.
+[기능별 14개 화면과 검증 결과](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/table-ux-audit-3b6ad5c.md)에서 자료형별 필터, 정렬 우선순위, 모바일·다크 테마와 요약 동작을 확인할 수 있습니다.
 
-[100만 행·300컬럼 예시](../validation/header-summary-large.md)에서 10,000행 표본의 헤더 요약, 마지막 컬럼, 다크 테마를 볼 수 있습니다. 요약 요청은 행 조회와 다른 보조 요청 대기열을 사용합니다.
+[100만 행·300컬럼 예시](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/header-summary-large.md)에서 10,000행 표본의 헤더 요약, 마지막 컬럼, 다크 테마를 볼 수 있습니다. 요약 요청은 행 조회와 다른 보조 요청 대기열을 사용합니다.
 
-[클릭·드래그·범주 팝업 검증](../validation/header-brush.md)에서 실제 필터 결과와 테마별 화면을 확인할 수 있습니다.
+[클릭·드래그·범주 팝업 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/header-brush.md)에서 실제 필터 결과와 테마별 화면을 확인할 수 있습니다.

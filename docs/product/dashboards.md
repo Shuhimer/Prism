@@ -50,4 +50,4 @@ PNG에서는 비어 있는 필터 안내줄, 표의 조작 아이콘과 스크�
 
 대시보드는 미배치를 포함해 **100개 객체**, 위젯 설정·콘텐츠 합계 **4MiB(UTF-8 기준)**까지 저장합니다. 큰 이미지는 줄여 사용하세요. PNG는 레이아웃 범위 8,192px를 넘으면 나누어 내보내도록 안내합니다.
 
-[검토·회귀 테스트와 재현 방법](../validation/audit36-report-export.md)
+[검토·회귀 테스트와 재현 방법](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/audit36-report-export.md)

@@ -1,6 +1,6 @@
 # Supporting reassessment browser harness
 
-This is supporting actual UI QA, not a sixth canonical reviewer or a discussion-round record. Root selected the R03 scope below; the owner contracts are implemented and executable groups are registered. Actual execution used root-released immutable builds. Accepted coverage, exact hashes, measured geometry and transparent initial failures are recorded in [the supporting receipt](../../docs/validation/evidence/chart-analysis-reassessment/ui/browser.md) and its machine-readable summary.
+This is supporting actual UI QA, not a sixth canonical reviewer or a discussion-round record. Root selected the R03 scope below; the owner contracts are implemented and executable groups are registered. Actual execution used root-released immutable builds. Accepted coverage, exact hashes, measured geometry and transparent initial failures are recorded in [the supporting receipt](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/evidence/chart-analysis-reassessment/ui/browser.md) and its machine-readable summary.
 
 The harness reuses the disposable local API lifecycle, immutable-build manifest/hash checks, actual Chromium navigation and jobs, notification dismissal through the normal Close button, screenshot hashes, actual PNG/SVG download verification, no-refit request listener, and physical ECharts/ZRender layout measurements. It does not mock routes or use root's cluster service ports. Root/mining's independent actual guest/cluster gates cover public authorization/isolation.
 

@@ -144,7 +144,7 @@ Local AI cancellation is cooperative: cancelling a queued agent prevents it from
 
 1M/80% compact는 한 번의 모델 입력 예산이고 작업당 호출/토큰 예산은 여러 phase의 누적 비용이다. 요약 요청도 같은 run 예산을 사용한다. 사용량 정보가 없는 호환 API는 보수적 추정치로 예약하며 실제 비용을 정확히 측정했다고 표시하지 않는다. 요약 실패·참조 손상·한도 초과는 기존 체크포인트를 유지한 채 새 도구 진행을 중단한다.
 
-재현 범위는 [Agent 계약 E2E](../validation/agent-contract-e2e.md), [AI 아키텍처](../architecture/ai-agent.md#서버-실행재개게시-경계)와 `backend/tests/ai/test_agent_runs_contract.py`를 확인한다. 이 문서의 이전 테스트 기록은 당시 결과이며 새 전체 회귀 통과 수로 재사용하지 않는다. 실제 운영 모델 품질·CNI·분산 장애 인수는 결정적 provider 대역 테스트와 구분한다.
+재현 범위는 [Agent 계약 E2E](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/agent-contract-e2e.md), [AI 아키텍처](../architecture/ai-agent.md#서버-실행재개게시-경계)와 `backend/tests/ai/test_agent_runs_contract.py`를 확인한다. 이 문서의 이전 테스트 기록은 당시 결과이며 새 전체 회귀 통과 수로 재사용하지 않는다. 실제 운영 모델 품질·CNI·분산 장애 인수는 결정적 provider 대역 테스트와 구분한다.
 
 
 ### 이미지 지원 재검사

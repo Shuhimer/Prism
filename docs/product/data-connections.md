@@ -107,7 +107,7 @@ SQLite·DuckDB 파일은 서비스 저장소에 버전별 스냅샷으로 보관
 
 ![실제 PostgreSQL SQL 테스트와 날짜 파라미터](../images/postgres-connector/02-postgres-sql-preview.png)
 
-[실제 서버 검증 결과와 재현 명령](../validation/postgres-connector.md)에서 12,000행 추출·원천 변경 후 갱신·시간 초과·오류 처리를 확인할 수 있습니다.
+[실제 서버 검증 결과와 재현 명령](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/postgres-connector.md)에서 12,000행 추출·원천 변경 후 갱신·시간 초과·오류 처리를 확인할 수 있습니다.
 
 ## 실행 시점의 날짜·시간 매개변수
 

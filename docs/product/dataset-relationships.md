@@ -61,4 +61,4 @@ AI 에이전트도 `dataset_relationships`와 `recommend_relationships` 도구�
 
 ![충돌 후 최신 모델 재조회 확인](../images/relationships-review50-20261108/03-conflict-recovery.png)
 
-[반복 점검 결과·테스트와 화면](../validation/relationships-fifty-round-review-20261108.md)에서 현재 검증 범위를 확인할 수 있습니다.
+[반복 점검 결과·테스트와 화면](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/relationships-fifty-round-review-20261108.md)에서 현재 검증 범위를 확인할 수 있습니다.
