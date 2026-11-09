@@ -18,5 +18,6 @@ def spec(kind):
     if kind=='dumbbell':config.update(secondary_y='other',aggregation='mean')
     if kind=='combo':config['secondary_y']='other'
     if kind=='interval':config.update(lower='low',upper='high')
+    if kind=='forest':config.update(lower='low',upper='high')
     if kind=='bullet':config['target']='other'
     return config

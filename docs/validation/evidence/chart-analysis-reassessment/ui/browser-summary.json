@@ -1,0 +1,653 @@
+{
+  "status": "accepted",
+  "supporting_browser_only": true,
+  "canonical_rounds_claimed": false,
+  "real_api": true,
+  "mocked_routes": false,
+  "distinct_checks": 21,
+  "selected_workflow_checks": 17,
+  "additional_regressions": [
+    "Exact supplied estimate numeric sort/filter",
+    "Native extreme scatter/bubble click/brush and empty interior",
+    "Local header unavailable/recovery",
+    "KDE original-unit brush and explicit offset restriction"
+  ],
+  "scope": "A full18-check run plus targeted affected-path and theme continuations across recorded immutable bundles; repetitions are not new checks or algorithms. R05 targeted deltas are recorded separately and are not a full21 rerun on the newest artifact.",
+  "latest_accepted_ui_index_sha256": "ae5c3b9b144757065c95149e76e42d4f7f5da06bb2293c66b8bbf6d16bdd40d9",
+  "runs": [
+    {
+      "report": "r04-final/browser-report.json",
+      "index_sha256": "251960636b92751a43a6f7a3a2d9be5394590f6f9caa6eaada71259bb074b52a",
+      "theme": "light",
+      "executed_checks": 18,
+      "checks": [
+        "Five supplied intervals retain duplicate lanes, an estimate outside ordered bounds and a zero-width interval; optional0/1 references annotate without calculating confidence intervals",
+        "Real PNG and SVG downloads have valid image signatures",
+        "Actual authoring export/save/restore works; native label/estimate/bounds membership selects both identical original rows without an interval-overlap brush",
+        "501 valid supplied intervals explain the full500-row cap instead of silently truncating or aggregating",
+        "Supplied raw numeric estimates sort2before10 and preserve adjacent integers beyond2^53; an exact table equality filter isolates the requested original numeric text",
+        "Density automatic bandwidth and inverse-unit density are equivariant at1e−20; native NULL, literal None and blank groups remain three distinct curves with applied-bandwidth evidence",
+        "Full200 box outliers retain100 in each tail;50 deterministic displayed ranks preserve both extremes and disclose150 omissions",
+        "Percent stacks remain77.2727/22.7273 for raw3.4e308/1e308 and50/50 for finite1e307 groups; raw overflow is explicit rather than contaminating finite percentages",
+        "Opt-in existing Welch produces all6 typed feature×group pairs with requested90% pointwise intervals; independent Welch-t and global Holm references agree, including an unavailable zero-variance pair",
+        "The completed Welch run restores its selected contrast table without refitting or changing the parent6-comparison Holm family",
+        "Actual selected-cohort class counts populate the explicit event selector; selecting event changes probability/diagnostic orientation while fixed-seed holdout, confusion counts and orientation-invariant model metrics remain unchanged",
+        "A selected ROC artifact restores the recorded explicit positive event from its completed run without refitting or reverting to legacy class order",
+        "Analysis ECDF/QQ reuse exact builder full5001-observation payloads and conventions before display bounds; explicit17-row sampling changes the declared cohort and creates no source filters",
+        "Existing descriptive ECDF/QQ accept a genuine singleton constant without inventing variation or a normality inference",
+        "Existing KMeans,DBSCAN,LOF,isolation forest and one-component PCA accept one measured feature and explicitly mark their second display coordinate unmeasured",
+        "Korean interval-purpose search finds the supplied-row chart; descriptive accessible cards support keyboard selection and distinguish numeric correlation dimensions from aggregated matrix roles",
+        "Kaplan–Meier time-zero baseline and tied risk/event/censor counts match direct risk-set references; actual saved ECharts draws right-continuous steps rather than interpolated scatter",
+        "Three saved400×300 supplied-interval/survival/one-component-PCA figures restore without refitting and retain actual≥100px plotting grids; PCA declares its second coordinate display-only"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    },
+    {
+      "report": "r04-reviewed-parity/browser-report.json",
+      "index_sha256": "f5b7334023f7cf8dc3be350935bbc5fea56271df292abb5650af758db20e2d5e",
+      "theme": "light",
+      "executed_checks": 3,
+      "checks": [
+        "Analysis ECDF/QQ reuse exact builder full5001-observation payloads and conventions before display bounds; explicit17-row sampling changes the declared cohort and creates no source filters",
+        "Existing descriptive ECDF/QQ accept a genuine singleton constant without inventing variation or a normality inference",
+        "Existing KMeans,DBSCAN,LOF,isolation forest and one-component PCA accept one measured feature and explicitly mark their second display coordinate unmeasured"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    },
+    {
+      "report": "r04-boundary-final/browser-report.json",
+      "index_sha256": "b71421aa3a72c11e19ec5150d93465c5ae183edb3d7af50522169beea4f606a3",
+      "theme": "light",
+      "executed_checks": 3,
+      "checks": [
+        "Actual400px native scatter and bubble render finite±1.6e308/tiny-Y geometry and raw tooltips; real point clicks and inverse-projected rectangle brushes each replay both duplicate original rows",
+        "Local numeric header summaries honestly expose an accessible unavailable state for overflowing ranges and recover to a real histogram for valid zero-valued rows",
+        "A real tiny-unit KDE brush emits original measurement bounds and replays the independently counted original cohort rather than comparing engineering display coordinates with raw values"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    },
+    {
+      "report": "r04-boundary-dark-compact/browser-report.json",
+      "index_sha256": "b71421aa3a72c11e19ec5150d93465c5ae183edb3d7af50522169beea4f606a3",
+      "theme": "dark",
+      "executed_checks": 2,
+      "checks": [
+        "Kaplan–Meier time-zero baseline and tied risk/event/censor counts match direct risk-set references; actual saved ECharts draws right-continuous steps rather than interpolated scatter",
+        "Three saved400×300 supplied-interval/survival/one-component-PCA figures restore without refitting and retain actual≥100px plotting grids; PCA declares its second coordinate display-only"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    },
+    {
+      "report": "r04-legend-final/browser-report.json",
+      "index_sha256": "693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f",
+      "theme": "light",
+      "executed_checks": 2,
+      "checks": [
+        "A real tiny-unit KDE brush emits original measurement bounds and replays the independently counted original cohort; offset density explicitly disables range selection while retaining native group membership",
+        "Full200 box outliers retain100 in each tail;50 deterministic displayed ranks preserve both extremes and disclose150 omissions"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    },
+    {
+      "report": "r04-legend-dark/browser-report.json",
+      "index_sha256": "693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f",
+      "theme": "dark",
+      "executed_checks": 1,
+      "checks": [
+        "A real tiny-unit KDE brush emits original measurement bounds and replays the independently counted original cohort; offset density explicitly disables range selection while retaining native group membership"
+      ],
+      "backend_source": {
+        "python_files": 255,
+        "sha256": "ef56db2d6c2a237fa7193b9d68d7536535d46df545c56eb04aa0f651c28a28dc"
+      }
+    }
+  ],
+  "compact400x300_grids": {
+    "intervals": {
+      "x": 100,
+      "y": 24,
+      "width": 256,
+      "height": 219
+    },
+    "survival": {
+      "x": 54,
+      "y": 24.999984741210938,
+      "width": 308,
+      "height": 145.00001525878906
+    },
+    "pca": {
+      "x": 46,
+      "y": 24,
+      "width": 320,
+      "height": 146
+    }
+  },
+  "kde400x300_grids": {
+    "tiny": {
+      "x": 57.999969482421875,
+      "y": 24,
+      "width": 320.0000305175781,
+      "height": 160
+    },
+    "offset": {
+      "x": 60.25545349121096,
+      "y": 24,
+      "width": 317.744546508789,
+      "height": 160
+    }
+  },
+  "kde_layout": {
+    "tiny": {
+      "name": "measure (× 1.0000e-20)",
+      "axis": [
+        {
+          "x": 164.21824645996094,
+          "y": 208.90009155273435,
+          "width": 107.5634765625,
+          "height": 9.999984741210938
+        }
+      ],
+      "legend": {
+        "x": 171.83203125,
+        "y": 223,
+        "width": 54.3359375,
+        "height": 25
+      },
+      "width": 398,
+      "height": 248
+    },
+    "offset": {
+      "name": "measure (Offset and scaled coordinate)",
+      "axis": [
+        {
+          "x": 131.39579315185546,
+          "y": 208.90009155273435,
+          "width": 175.4638671875,
+          "height": 9.999984741210938
+        }
+      ],
+      "legend": {
+        "x": 171.83203125,
+        "y": 223,
+        "width": 54.3359375,
+        "height": 25
+      },
+      "width": 398,
+      "height": 248
+    }
+  },
+  "kde_membership": {
+    "condition": {
+      "column": "measure",
+      "operator": "range",
+      "lower": 6.812503165006336e-21,
+      "upper": 1.262500261068319e-20
+    },
+    "actual_rows": 20,
+    "expected_rows": 20,
+    "factor": 1e-20,
+    "origin": 0.0
+  },
+  "public_scope": "Independent root/mining guest and cluster evidence covers public authorization and artifact isolation; this local browser harness makes no guest claim.",
+  "protected_user_paths": "Untouched",
+  "open_supporting_qa_issues": [],
+  "r04_baseline_latest_ui_index_sha256": "693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f",
+  "r05_targeted": {
+    "status": "accepted",
+    "latest_accepted_interaction_ui_index_sha256": "55681e258f0f1d87b28768d9b96744f427cc6d8909c4093222363471725dc441",
+    "scope": "Separate targeted contexts, not a fresh full21 run or new methods; repeated corrected executions count once.",
+    "runs": [
+      {
+        "report": "r05-copy-actions-03/browser-report.json",
+        "passed": true,
+        "checks": [
+          "Keyboard Reset search and category clears chart query/category and restores the full gallery while preserving the selected supplied-interval kind, roles, reference and title",
+          "Keyboard Reset search and category restores all methods in the current analysis taxonomy while preserving PCA, its two features, component count1 and the completed run without refitting",
+          "Canvas Clear selection closes only geometry selection; the linked filter, both objects and every saved widget setting remain intact",
+          "Dashboard Clear linked filters restores the original240-row cohort while retaining the selected canvas object, both objects and all widget settings without refitting"
+        ],
+        "index_sha256": "25f1f276243c528931f723ab81dd4d5db1904386210f81223345bfab92d8f56a",
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r05-pca-label-02/browser-report.json",
+        "passed": true,
+        "checks": [
+          "One completed PCA run keeps its original ratio value/backend metric label while workbench, saved summary, read-only report and edit popup display PC1 explained variance ratio without refitting"
+        ],
+        "index_sha256": "f752253f1bd3ce6b922e0cce4cdd8d33d8ee8a9f514f88821d6504a6f95e4ad8",
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r05-density-tooltip-final-02/browser-report.json",
+        "passed": true,
+        "checks": [
+          "Density constant-1e16: actual400px finite constant-coordinate strip/cell retains raw bin equality; native click matches1, inverse brush matches4, and count/constant axis meaning is explicit",
+          "Density constant-1e308: actual400px finite constant-coordinate strip/cell retains raw bin equality; native click matches1, inverse brush matches4, and count/constant axis meaning is explicit",
+          "Density both-MAX: actual400px finite constant-coordinate strip/cell retains raw bin equality; native click matches10, inverse brush matches10, and count/constant axis meaning is explicit",
+          "Density constant-time: actual400px finite constant-coordinate strip/cell retains raw bin equality; native click matches1, inverse brush matches4, and count/constant axis meaning is explicit"
+        ],
+        "index_sha256": "55681e258f0f1d87b28768d9b96744f427cc6d8909c4093222363471725dc441",
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r05-density-tick-dark/browser-report.json",
+        "passed": true,
+        "checks": [
+          "Density both-MAX: actual400px finite constant-coordinate strip/cell retains raw bin equality; native click matches10, inverse brush matches10, and count/constant axis meaning is explicit"
+        ],
+        "index_sha256": "b7b4d480e4486a9ce9896048a5ecef9a4bd87c32d887178b6e1462da013c6ed8",
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": false,
+        "purpose": "Final constant-only numeric tick formatting and dark visual continuation of accepted both-MAX context"
+      }
+    ],
+    "density_variants": {
+      "constant-1e16": {
+        "visible_shape": {
+          "x": 203.5,
+          "y": 100.8,
+          "width": 1,
+          "height": 18.200000000000003
+        },
+        "hit_shape": {
+          "x": 200.5,
+          "y": 100.8,
+          "width": 6,
+          "height": 18.200000000000003
+        },
+        "tooltip_pointer_events": "none",
+        "click_rows": 1,
+        "brush_rows": 4,
+        "grid_height": 182,
+        "post_selection_grid_height": 160
+      },
+      "constant-1e308": {
+        "visible_shape": {
+          "x": 203.5,
+          "y": 100.8,
+          "width": 1,
+          "height": 18.200000000000003
+        },
+        "hit_shape": {
+          "x": 200.5,
+          "y": 100.8,
+          "width": 6,
+          "height": 18.200000000000003
+        },
+        "tooltip_pointer_events": "none",
+        "click_rows": 1,
+        "brush_rows": 4,
+        "grid_height": 182,
+        "post_selection_grid_height": 160
+      },
+      "both-MAX": {
+        "visible_shape": {
+          "x": 239.89453125,
+          "y": 119,
+          "width": 1,
+          "height": 1
+        },
+        "hit_shape": {
+          "x": 236.89453125,
+          "y": 116,
+          "width": 6,
+          "height": 6
+        },
+        "tooltip_pointer_events": "none",
+        "click_rows": 10,
+        "brush_rows": 10,
+        "grid_height": 182,
+        "post_selection_grid_height": 160
+      },
+      "constant-time": {
+        "visible_shape": {
+          "x": 203.5,
+          "y": 100.8,
+          "width": 1,
+          "height": 18.200000000000003
+        },
+        "hit_shape": {
+          "x": 200.5,
+          "y": 100.8,
+          "width": 6,
+          "height": 18.200000000000003
+        },
+        "tooltip_pointer_events": "none",
+        "click_rows": 1,
+        "brush_rows": 4,
+        "grid_height": 182,
+        "post_selection_grid_height": 160
+      }
+    },
+    "latest_accepted_ui_index_sha256": "b7b4d480e4486a9ce9896048a5ecef9a4bd87c32d887178b6e1462da013c6ed8",
+    "constant_tick_continuation": {
+      "formatted_ticks": [
+        [
+          {
+            "value": 1.6976931348623157,
+            "label": "1.69769"
+          },
+          {
+            "value": 1.7,
+            "label": "1.7"
+          },
+          {
+            "value": 1.75,
+            "label": "1.75"
+          },
+          {
+            "value": 1.8,
+            "label": "1.8"
+          },
+          {
+            "value": 1.85,
+            "label": "1.85"
+          },
+          {
+            "value": 1.8976931348623158,
+            "label": "1.89769"
+          }
+        ],
+        [
+          {
+            "value": 1.6976931348623157,
+            "label": "1.69769"
+          },
+          {
+            "value": 1.7,
+            "label": "1.7"
+          },
+          {
+            "value": 1.75,
+            "label": "1.75"
+          },
+          {
+            "value": 1.8,
+            "label": "1.8"
+          },
+          {
+            "value": 1.85,
+            "label": "1.85"
+          },
+          {
+            "value": 1.8976931348623158,
+            "label": "1.89769"
+          }
+        ]
+      ],
+      "physical_grid": {
+        "x": 55,
+        "y": 28,
+        "width": 297,
+        "height": 182
+      },
+      "click_rows": 10,
+      "brush_rows": 10,
+      "visible_tooltip_pointer_events": "none"
+    }
+  },
+  "r06_targeted": {
+    "status": "accepted",
+    "scope": "R06 targeted density corrections; repeated builder/PCA presentations are not new R04 checks or algorithms.",
+    "runs": [
+      {
+        "report": "r06-density-offset-replay-02/browser-report.json",
+        "passed": true,
+        "index_sha256": "24a5295cfdf279aade8292ebb8f657fe5121daf8835c67c801a0fb11df8c4efb",
+        "checks": [
+          "Tight Float64 density exposes requested20/effective2×1 and two raw nonempty intervals with counts4/8 over all12 source rows",
+          "Actual400px tight-offset density has useful finite cell widths and native first/last clicks4/8; real original-coordinate brushes select middle4 and full12",
+          "Native incoming subset shifts tight density origin while raw mid/high selection replays from coordinate0; translated and zero-origin cell widths match their own effective raw intervals without conflating2 versus20 bins"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r06-copy-density-builder/browser-report.json",
+        "passed": true,
+        "index_sha256": "3a9cb877e92405d4ae05421929d0fd770f7efbce076f87097964d9be2148d38f",
+        "checks": [
+          "Tight Float64 density exposes requested20/effective2×1 and two raw nonempty intervals with counts4/8 over all12 source rows"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r06-copy-pca-label/browser-report.json",
+        "passed": true,
+        "index_sha256": "3a9cb877e92405d4ae05421929d0fd770f7efbce076f87097964d9be2148d38f",
+        "checks": [
+          "One completed PCA run keeps its original ratio value/backend metric label while workbench, saved summary, read-only report and edit popup display PC1 explained variance ratio without refitting"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r06-density-chip-final/browser-report.json",
+        "passed": true,
+        "index_sha256": "e326068bcc2642ea273e3e05f61e42ac7a4954f898ebfe2903e49c350c15e80c",
+        "checks": [
+          "Tight density chip retains distinct original Float64 +2/+4 endpoints while incoming subset replays the same native8-row selection at the changed origin"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": false,
+        "purpose": "Corrected exact raw endpoint chip text on the existing native origin-replay context"
+      }
+    ],
+    "latest_accepted_ui_index_sha256": "e326068bcc2642ea273e3e05f61e42ac7a4954f898ebfe2903e49c350c15e80c"
+  },
+  "r07_targeted": {
+    "status": "accepted",
+    "scope": "Seven R07 affected contexts; interval clean recapture repeats an existing check, not a new method or full21 baseline rerun.",
+    "runs": [
+      {
+        "report": "r07-numeric-axes/browser-report.json",
+        "passed": true,
+        "index_sha256": "b2af4d6e2ef86b552a4a920362a7d1b7c79830414c3c73c08afba5fbdd7053ec",
+        "checks": [
+          "Actual400px interval: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row",
+          "Actual400px line: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row",
+          "Actual400px area: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row",
+          "Actual400px bar: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": true
+      },
+      {
+        "report": "r07-represented-histograms/browser-report.json",
+        "passed": true,
+        "index_sha256": "b2af4d6e2ef86b552a4a920362a7d1b7c79830414c3c73c08afba5fbdd7053ec",
+        "checks": [
+          "Histogram opposite-MAX: requested20/effective20, finite raw bounds and full5 counts partition native source rows exactly, with visible resolution/raw-table evidence",
+          "Histogram tight: requested20/effective2, finite raw bounds and full12 counts partition native source rows exactly, with visible resolution/raw-table evidence",
+          "Histogram constant: requested20/effective1, finite raw bounds and full10 counts partition native source rows exactly, with visible resolution/raw-table evidence"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": true
+      },
+      {
+        "report": "r07-interval-clean/browser-report.json",
+        "passed": true,
+        "index_sha256": "b2af4d6e2ef86b552a4a920362a7d1b7c79830414c3c73c08afba5fbdd7053ec",
+        "checks": [
+          "Actual400px interval: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": false
+      },
+      {
+        "report": "r07-final-interval-colors/browser-report.json",
+        "passed": true,
+        "index_sha256": "11d8340c5ba373d831d49ba3b90036bf5cfe287f9028967a5f315b618889ec87",
+        "checks": [
+          "Actual400px interval: finite source±1.6e308 uses qualified engineering axis, all item layouts/custom shapes stay finite and native X click replays one original row"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "counted_as_new_context": false,
+        "purpose": "Clean interval legend/cap primary-color correspondence on final axis renderer"
+      },
+      {
+        "report": "r07-tooltip-pointer-final/browser-report.json",
+        "index_sha256": "ef9df52aa2b3113e8eade42a07874d704b7d37db2c432d44d72c995a76e8e8a9",
+        "raw_report_checks": [
+          "Safe waterfall single: all cumulative bar layouts stay finite inside the400px plot with qualified extent, original raw increments and native choice matching one source row",
+          "Safe waterfall signed: all cumulative bar layouts stay finite inside the400px plot with qualified extent, original raw increments and native choice matching one source row",
+          "Unsafe finite increments with an overflowing original cumulative prefix keep the actual frontend Exceeds numeric range sentinel; HTTP API remains valid"
+        ],
+        "visually_accepted_checks": [
+          "Safe waterfall single: all cumulative bar layouts stay finite inside the400px plot with qualified extent, original raw increments and native choice matching one source row",
+          "Safe waterfall signed: all cumulative bar layouts stay finite inside the400px plot with qualified extent, original raw increments and native choice matching one source row"
+        ],
+        "unsafe_sentinel_accepted": false,
+        "qualification": "Raw3pass report had overweak aria-only sentinel assertion. Actual empty painter/screenshot not accepted; strengthened actual painted-text gate awaits owner fix.",
+        "page_errors": [],
+        "backend_source_unchanged": true
+      },
+      {
+        "report": "r07-painted-guard-final/browser-report.json",
+        "passed": true,
+        "index_sha256": "37a8170f7e1100a63f3cb93ab95151fd08ecb645d6264b0f35395ff13d601384",
+        "checks": [
+          "Unsafe finite increments with an overflowing original cumulative prefix keep the actual frontend Exceeds numeric range sentinel; HTTP API remains valid"
+        ],
+        "page_errors": [],
+        "backend_source_unchanged": true,
+        "painted_sentinel_text": [
+          "Exceeds numeric range"
+        ],
+        "purpose": "Actual painted runtime sentinel closes prior aria-only gap; safe pointer checks remain separately accepted on ef9"
+      }
+    ],
+    "latest_accepted_ui_index_sha256": "37a8170f7e1100a63f3cb93ab95151fd08ecb645d6264b0f35395ff13d601384"
+  },
+  "r08_targeted": {
+    "status": "accepted",
+    "scope": "One simplified combined representative flow,3 contexts/3 PNGs; no optional variant sweep or full baseline rerun.",
+    "report": "r08-representative-02/browser-report.json",
+    "index_sha256": "ae5c3b9b144757065c95149e76e42d4f7f5da06bb2293c66b8bbf6d16bdd40d9",
+    "checks": [
+      "Numeric X line-endpoints: finite400px layouts with qualified engineering axis retain raw point identity; actual inverse brush matches3 original rows",
+      "Representative matrix unit colors and subunit legend agree with independent palette interpolation; NULL remains uncolored and raw native pair membership is preserved",
+      "Actual native matrix rectangles retain distinct NULL and literal missing-label rows: original server IN[null] brushes2, literal IN[(결측)] brushes3, without deriving source IDs from display text"
+    ],
+    "page_errors": [],
+    "backend_source_unchanged": true,
+    "numeric_x": {
+      "raw_native_click": [
+        {
+          "column": "position",
+          "operator": "range",
+          "lower": -1e+308,
+          "upper": -1e+308,
+          "upper_inclusive": true
+        }
+      ],
+      "middle_brush": {
+        "conditions": [
+          {
+            "column": "position",
+            "operator": "range",
+            "lower": -2.5077399380804957e+307,
+            "upper": 2.5077399380804957e+307
+          }
+        ],
+        "rows": 1
+      },
+      "full_endpoint_brush": {
+        "conditions": [
+          {
+            "column": "position",
+            "operator": "range",
+            "lower": -1e+308,
+            "upper": 1e+308
+          }
+        ],
+        "rows": 3
+      },
+      "grid": {
+        "x": 55,
+        "y": 28,
+        "width": 323,
+        "height": 182
+      }
+    },
+    "native_matrix_rows": {
+      "NULL": {
+        "conditions": [
+          {
+            "column": "column",
+            "operator": "in",
+            "values": [
+              "A"
+            ]
+          },
+          {
+            "column": "row",
+            "operator": "in",
+            "values": [
+              null
+            ]
+          }
+        ],
+        "rows": 2,
+        "shape": {
+          "x": 55,
+          "y": 28,
+          "width": 323,
+          "height": 90
+        }
+      },
+      "literal": {
+        "conditions": [
+          {
+            "column": "column",
+            "operator": "in",
+            "values": [
+              "A"
+            ]
+          },
+          {
+            "column": "row",
+            "operator": "in",
+            "values": [
+              "(결측)"
+            ]
+          }
+        ],
+        "rows": 3,
+        "shape": {
+          "x": 55,
+          "y": 118,
+          "width": 323,
+          "height": 90
+        }
+      }
+    },
+    "first_failure": "r08-representative/browser-report.json; driver aimed at positive endpoint under widget toolbar and opened Choice of item. Geometry was already finite. Corrected to visible negative native endpoint, preserving raw identity assertion; no product edit."
+  }
+}

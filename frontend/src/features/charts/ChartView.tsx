@@ -1,11 +1,11 @@
-import type {BrushArea,BrushMode} from './chartInteraction';
+import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
 import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
+import { GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
@@ -13,7 +13,7 @@ import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuSc
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
-echarts.use([BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
+echarts.use([BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
 export function ChartView({ compact = false, option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {
@@ -52,7 +52,17 @@ export function ChartView({ compact = false, option, onReady, className = '', on
     });
     chart.on('axisareaselected', event=>{const value=event as {parallelAxisId?:string;intervals?:number[][]};const index=Number(value.parallelAxisId?.replace('prism-dimension-',''));if(Number.isInteger(index)&&value.intervals&&value.intervals.length<=1)callbacks.current.onParallelRange?.(index,value.intervals[0]||null);});
     chart.on('brushEnd', event => {
-      const area = (event as { areas?: BrushArea[] }).areas?.[0];
+      const rawArea = (event as { areas?: BrushArea[] }).areas?.[0];
+      const endpoints=(dimension:'x'|'y'):BrushAxisEndpoints|undefined=>{
+        const index=dimension==='x'?rawArea?.xAxisIndex??0:rawArea?.yAxisIndex??0;
+        if(!Number.isInteger(index)||index<0)return undefined;
+        const runtime=chart as unknown as {getModel:()=>{getComponent:(type:string,index:number)=>{axis?:{scale:{type:string;getExtent:()=>number[]}}}|undefined}};
+        const axis=runtime.getModel().getComponent(`${dimension}Axis`,index)?.axis;
+        if(!axis||!['interval','time'].includes(axis.scale.type))return undefined;
+        const values=axis.scale.getExtent(),pixels=values.map(value=>chart.convertToPixel({[`${dimension}AxisIndex`]:index},value));
+        return pixels.every(value=>typeof value==='number'&&Number.isFinite(value))?{values,pixels:pixels as number[]}:undefined;
+      };
+      const area=rawArea?brushAreaWithAxisEndpoints(rawArea,[endpoints('x'),endpoints('y')]):undefined;
       if(callbacks.current.onBrushSelect){callbacks.current.onBrushSelect(area||null);return;}
       if (!area) { callbacks.current.onRangeSelect?.(null); return; }
       const bounds = area.coordRange;

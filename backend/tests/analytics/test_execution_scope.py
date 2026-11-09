@@ -56,11 +56,24 @@ def test_ten_thousand_row_methods_offer_a_working_sample(method):
 def test_ecdf_sample_avoids_distinct_value_plot_limit():
     source=storage.save('ecdf',pd.DataFrame({'x':range(10001)}))
     request=AnalysisConfig(method='ecdf',features=['x'],execution_mode='exact')
-    assert not check(source['id'],request)['valid']
-    assert policy(request)['sample_limit']==5000
+    checked=check(source['id'],request)
+    assert checked['valid'] and checked['automatic_selection']['selected_rows']==10001
+    assert policy(request)['streamed'] and policy(request)['sample_limit']==100000
+    full=sql_analysis.run(source['id'],request)
+    assert full['used_rows']==10001 and not full['sampled']
+    assert full['automatic_selection']==checked['automatic_selection']
+    assert full['plot']['distribution']['mode']=='binned' and full['plot']['distribution']['approximate']
+    assert sum(point['count'] for point in full['plot']['data'])==10001
     sampled=request.model_copy(update={'execution_mode':'sample','sample_size':5000})
-    assert check(source['id'],sampled)['valid']
-    assert sql_analysis.run(source['id'],sampled)['used_rows']==5000
+    checked_sample=check(source['id'],sampled)
+    assert checked_sample['valid'] and checked_sample['automatic_selection']['selected_rows']==5000
+    result=sql_analysis.run(source['id'],sampled)
+    assert result['used_rows']==5000 and result['source_rows']==10001 and result['sampled']
+    assert result['automatic_selection']==checked_sample['automatic_selection']
+    assert result['distribution_diagnostic']['source_sampling'] and result['distribution_diagnostic']['cohort_scope']=='explicit_uniform_sample'
+    assert result['plot']['distribution']['mode']=='exact' and not result['plot']['distribution']['approximate']
+    assert len([point for point in result['plot']['data'] if not point['synthetic']])==5000
+    assert sum(point['count'] for point in result['plot']['data'])==5000 and result['plot']['data'][-1]['value']==1
 
 @pytest.mark.parametrize('method',['cusum','pettitt','autoregression','kaplan_meier','cox_ph'])
 def test_ordered_and_survival_limits_do_not_recommend_random_sampling(method):

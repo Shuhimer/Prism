@@ -20,6 +20,7 @@ def policy(request):
         details=budget(request)
         return {'source_limit':None,'valid_limit':details['row_budget'],'sample_limit':details['row_budget'],'sampling':True,'streamed':False,'tuning_limit':None,'resource_budget':details}
     if method=='seasonal_decompose':return {'source_limit':None,'valid_limit':request.hyperparameters.series_window_rows,'sample_limit':None,'sampling':False,'streamed':False,'tuning_limit':None,'ordered_window':True,'validation_cost':'Exact global order validation scans full filtered source; bounded native returned rows, engine aggregation may spill.'}
+    if method in {'ecdf','qq'}:return {'source_limit':None,'valid_limit':None,'sample_limit':100000,'sampling':True,'streamed':True,'tuning_limit':None}
     if method=='welch_anova':return {'source_limit':None,'valid_limit':None,'sample_limit':None,'sampling':False,'streamed':True,'tuning_limit':None}
     if method=='ks_2samp':return {'source_limit':None,'valid_limit':10000,'sample_limit':10000,'sampling':True,'streamed':False,'tuning_limit':None}
     if method=='gaussian_mixture':

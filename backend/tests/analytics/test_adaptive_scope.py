@@ -162,12 +162,19 @@ def test_actual_preflight_and_execution_agree_on_selected_rows(
     request = config(method)
     checked = check(source["id"], request)
     assert checked["valid"], checked
-    assert checked["automatic_selection"]["selected_rows"] == 100
+    expected_selected=500 if method=='ecdf' else 100
+    assert checked["automatic_selection"]["selected_rows"] == expected_selected
     result = sql_analysis.run(source["id"], request)
     assert result["parameters"]["execution_mode"] == "auto"
-    assert result["used_rows"] == 100 and result["source_rows"] == 500
+    assert result["used_rows"] == expected_selected and result["source_rows"] == 500
     assert result["automatic_selection"] == checked["automatic_selection"]
-    assert result["dropped_rows"] == 400
+    assert result["dropped_rows"] == 500-expected_selected
+    if method=='ecdf':
+        assert result['automatic_selection']['strategy']=='full' and result['automatic_selection']['limit'] is None
+        assert not result['sampled'] and result['distribution_diagnostic']['cohort_scope']=='full_filtered_source'
+        assert result['plot']['distribution']['mode']=='exact'
+        assert sum(point['count'] for point in result['plot']['data'])==500
+        assert result['plot']['data'][-1]['value']==1
     assert (
         result["execution_scope"]["selected_scope"]
         if "selected_scope" in result["execution_scope"]

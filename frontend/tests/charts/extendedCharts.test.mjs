@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 import * as echarts from 'echarts';
 const source=await readFile(new URL('../../src/features/charts/extendedOptions.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const scale='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(await readFile(new URL('../../src/features/charts/coordinateScale.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
+const js=ts.transpileModule(source.replace("'./coordinateScale'",JSON.stringify(scale)),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const {extendedOptions}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 echarts.registerMap('prism-world',JSON.parse(await readFile(new URL('../../src/assets/maps/world.json',import.meta.url),'utf8')));
 const selection={conditions:[{column:'x',operator:'range',lower:0,upper:1,upper_inclusive:false}]};
@@ -60,3 +61,5 @@ test('time ticks omit midnight noise and retain meaningful clock precision',()=>
  assert.match(tick(midnight+123),/00:00:00\.123/);
  assert.match(tick(midnight+17000),/00:00:17/);
 });
+test('native point tooltip preserves a coordinate named Group instead of overwriting it with the series label',()=>{const option=extendedOptions({kind:'scatter',x:'Group',y:'Measurement'},{kind:'scatter',x_axis_type:'value',data:[{x:2,y:3,size:1,group:'Cohort A'}]});const tooltip=option.tooltip.formatter({data:option.series[0].data[0]});assert.match(tooltip,/X · Group: 2/);assert.match(tooltip,/Y · Measurement: 3/);assert.match(tooltip,/Series group: Cohort A/);});
+test('native temporal point coordinates stay epochs and time axes retain their declared IANA formatter',()=>{const start=Date.UTC(2025,0,1),option=extendedOptions({kind:'bubble',x:'start',y:'finish'},{kind:'bubble',x_axis_type:'time',y_axis_type:'time',time_zone:'Asia/Seoul',y_time_zone:'UTC',data:[{x:start,y:start+86400000,size:1,group:'A'}]},false,true);assert.equal(option.xAxis.type,'time');assert.equal(option.yAxis.type,'time');assert.deepEqual(option.series[0].data[0].value.slice(0,2),[start,start+86400000]);assert.match(option.xAxis.name,/Asia\/Seoul/);assert.match(option.yAxis.name,/UTC/);assert.match(option.tooltip.formatter({data:option.series[0].data[0]}),/09:00/);});

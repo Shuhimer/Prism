@@ -39,3 +39,5 @@
 최신 개선 검토는 [10개 역할·10라운드 서비스 검토](validation/service-review-dc83ecc.md)에 정리했습니다. 기준 버전의 구현 상태와 향후 추진·조건부·보류 항목을 구분하며, 검토가 개선 구현 완료를 뜻하지 않습니다.
 
 - [데이터 품질·모델 진단](product/diagnostics.md): 공동 결측, PACF, 신뢰구간·변수별 기준과 같은 실행의 진단 보기.
+
+- [차트·분석 재선정 사용자 안내](product/chart-analysis-reassessment.md): 입력된 구간, Welch 대비, 양성 클래스, 생존·1차원 결과와 선택 기준. [검증 기록](validation/chart-analysis-reassessment.md).

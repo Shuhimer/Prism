@@ -445,6 +445,10 @@ class AnalysisResultTool(Strict):
     job_id: str = Field(min_length=1, max_length=200)
     column_index: int | None = Field(default=None, ge=0)
     diagnostic_key: DiagnosticKey | None = None
+    contrast_offset: int = Field(default=0,ge=0)
+    contrast_limit: int = Field(default=20,ge=1,le=100)
+    class_offset: int = Field(default=0,ge=0)
+    class_limit: int = Field(default=20,ge=1,le=20)
 
 
 def analysis_result(args):
@@ -474,6 +478,12 @@ def analysis_result(args):
             from .features.analytics.bootstrap_receipts import interval_family
             receipt = interval_family(source.get('interval_family'))
             if receipt is not None:result['interval_family'] = receipt
+        if source.get('method')=='welch_anova' and source.get('welch_contrasts') is not None:
+            from .features.analytics.contrast_receipts import family_receipt
+            receipt=family_receipt(source['welch_contrasts'])
+            if receipt is not None:
+                result['welch_contrasts']={**receipt,'column_requested_comparisons':receipt.get('pairs_per_feature'),
+                    'column_available_p_values':0 if entry.get('status')!='succeeded' else receipt.get('column_available_p_values')}
         if family is not None:
             result['multiple_testing'] = family
         if entry.get('status') != 'succeeded':
@@ -484,6 +494,11 @@ def analysis_result(args):
         from .features.analytics.column_batches import select_result
         source = select_result(source, args.column_index)
     from .features.analytics.diagnostic_contract import available_diagnostics, diagnostic_projection
+    from .features.analytics.approved_evidence import CLASSIFIERS
+    if (args.class_offset or args.class_limit!=20) and (source.get('method') not in CLASSIFIERS or args.diagnostic_key is not None):
+        raise HTTPException(422,'Class-label paging requires an authorized classifier result, without a diagnostic selector.')
+    if (args.contrast_offset or args.contrast_limit!=20) and not isinstance(source.get('welch_contrasts'),dict):
+        raise HTTPException(422,'Contrast paging requires an authorized saved Welch contrast family.')
     if args.diagnostic_key is not None:
         projected = diagnostic_projection(source, args.diagnostic_key, for_agent=True)
         return {**result, **projected, 'status': job['status'], 'diagnostic_status': 'available',
@@ -491,6 +506,9 @@ def analysis_result(args):
                     'plot': bool((source['diagnostics'][args.diagnostic_key]).get('plot')),
                     'tables': [{'table_index': i, 'title': table.get('title', '')} for i, table in enumerate(source['diagnostics'][args.diagnostic_key].get('tables', []))]},
                 'scope': 'Only stored diagnostic aggregates; individual observations, probabilities and predictions are excluded.'}
+    from .features.analytics.scenario_receipts import is_scenario,agent_summary
+    if is_scenario(source):
+        return {**result,**agent_summary(source,offset=args.class_offset,limit=args.class_limit)}
     result.update({key: source[key] for key in ('dataset_id', 'method', 'parameters', 'source_rows', 'used_rows', 'dropped_rows', 'sampled', 'population_rows', 'sample_rows', 'provenance', 'filters', 'automatic_selection','applied_parameters') if key in source})
     if source.get('column_results'):
         result['column_results']=[{'column_index':i,'column':entry['column'],'status':entry['status'],'error':entry.get('error'),
@@ -613,9 +631,16 @@ def analysis_result(args):
         for table in source.get('tables',[]):
             if table.get('title')=='Segment summaries':
                 result['tables'].append({**table,'rows':table.get('rows',[])[:40]})
-    from .features.analytics.approved_evidence import CLASSIFIERS, REGRESSORS, existing_tables, mean_receipt, hotelling_receipt, inference_columns, mean_tables, confusion_receipt
-    if source['method'] in CLASSIFIERS | REGRESSORS | {'pca'}:
+    from .features.analytics.approved_evidence import CLASSIFIERS, REGRESSORS, ARTIFACT_TABLES, existing_tables, mean_receipt, hotelling_receipt, inference_columns, mean_tables, confusion_receipt, method_receipts, bound_method_tables
+    if source['method'] in CLASSIFIERS | REGRESSORS | {'pca'} | set(ARTIFACT_TABLES):
         result['tables'], result['table_summary'] = existing_tables(source)
+    result.update(method_receipts(source))
+    if source.get('method') in {'ecdf','qq'}:
+        from .features.analytics.approved_evidence import distribution_scope_table
+        if result.get('distribution_diagnostic') is not None:
+            result['tables']=[distribution_scope_table(result['distribution_diagnostic'])]
+        for item,entry in zip(result.get('column_results',[]),source.get('column_results',[])):
+            item.update(method_receipts(entry.get('result') or {}))
     confusion=confusion_receipt(source)
     if confusion is not None:result['confusion_matrix']=confusion
     if source['method'] in CLASSIFIERS | REGRESSORS | {'pca','ttest','onesample_t','paired_t','hotelling'}:
@@ -637,6 +662,13 @@ def analysis_result(args):
         result['tables'] = [{'title':'Hotelling reference and differences','columns':list(hotelling['features'][0]) if hotelling.get('features') else [],
                              'rows':hotelling.get('features',[])}]
     result['scope'] = 'Only computed aggregate summaries; plots and individual observations are excluded. Tables and notes may be truncated.'
+    result=bound_method_tables(result)
+    if source.get('welch_contrasts') is not None:
+        from .features.analytics.contrast_receipts import attach_agent
+        result=attach_agent(result,source,offset=args.contrast_offset,limit=args.contrast_limit)
+    if source.get('method') in CLASSIFIERS:
+        from .features.analytics.approved_evidence import class_label_page
+        result=class_label_page(result,source,offset=args.class_offset,limit=args.class_limit)
     return result
 
 
@@ -696,13 +728,13 @@ TOOLS = {
     'get_task_result': (AnalysisResultTool, 'Read an authorized preparation or analysis job. Completed preparation returns the real output dataset ID; then inspect dataset_overview.'),
     'dataset_overview': (OverviewTool, 'Read a bounded, role-balanced overview of the full authorized dataset schema using cached unfiltered statistics. For filtered statistics call dataset_metadata.'),
     'recommend_analysis_features': (AnalysisTool, 'Rank features across the entire schema for a chosen analysis using valid counts, unique counts and spread. Same method-aware scoring as the UI. Aggregate-only and unfiltered; choose target/group/order roles first when required. Returns at most 32 recommendations and evidence rows.'),
-    'validate_analysis': (AnalysisTool, 'Check analysis input settings before submission, using the same preflight as the UI. Does not execute the analysis. Row checks are unfiltered; actual filtered execution may have fewer valid observations.'),
+    'validate_analysis': (AnalysisTool, 'Check analysis input settings before submission using the supplied typed source filters and the same preflight as the UI. Does not execute the analysis. Use the same filters when running; absent filters check the whole source.'),
     'dataset_relationships': (Empty, 'Read the current workspace dataset relationship graph, key mappings and filter directions. Does not join data.'),
     'recommend_relationships': (RecommendationRequest, 'Suggest key relationships using metadata only. Recommendations require review and saving in Data relationship model; never claim they are applied.'),
     'plan_task': (PublicPlan, 'Publish 1–6 short user-facing task steps, not private reasoning. Use for multi-step work; revise after evidence changes. Never include secrets.'),
     'preparation_sql_sources': (Sources, 'Inspect authorized SQL source identity, table names and dialects without credentials or raw rows. Confirm same_database before suggesting SQL pushdown across sources. Ordinary snapshots may have unknown SQL provenance.'),
     'propose_preparation': (PreparationProposal, 'Draft a complete DAG recipe with GUI operations or isolated pandas/Polars Python code, or a sql_tuning advisory for verified same-database sources. The user reviews and applies the draft; no execution or source query mutation occurs.'),
-    'get_analysis_result': (AnalysisResultTool, 'Read an authorized analysis job status and bounded aggregate metrics/tables. Batch overviews retain all test statuses and correction families; use optional column_index from that authorized batch for full group-aggregate detail or a failed-column explanation. Never returns plots, individual observations or prediction rows.'),
+    'get_analysis_result': (AnalysisResultTool, 'Read authorized bounded analysis aggregates, intentional future forecasts, or exactly two recorded hypothetical scenario outputs with indexed class probabilities. Use column_index for batch detail or a failed-column explanation. Long classifier labels use exact indexed pages or explicit unavailable-label status: follow class_label_summary.next_offset with class_offset/class_limit. Never returns plots, individual observations, historical prediction rows or private model state.'),
     'category_counts': (CategoryTool, 'Discover bounded aggregate category values and counts for natural-language filters; no raw rows.'),
     'set_filters': (Proposal, 'Validate a set_filters proposal with real CrossFilter conditions; UI applies it after user confirmation.'),
     'run_analysis': (AnalysisTool, 'Execute actual statistical or mining analysis as a background job. Include current filters explicitly; no child job waiting. Cannot persist trained models.'),
@@ -1022,11 +1054,23 @@ def _chat(request, config):
                 elif name == 'validate_analysis':
                     from .features.analytics.preflight import check
                     validate_columns(args.dataset_id, args.config.features)
-                    result = check(args.dataset_id, args.config)
+                    if args.filters:
+                        profile=storage.get(args.dataset_id)
+                        available={column['name']:column['dtype'] for column in profile['columns']}
+                        filtered=f'SELECT * FROM ({engine.source(args.dataset_id)}) WHERE {engine.where(args.filters,available)}'
+                        with engine.session() as connection:
+                            count=engine.rows(connection,f'SELECT count(*) AS n FROM ({filtered})')[0]['n']
+                        result=check(args.dataset_id,args.config,source_override=filtered,profile_override={**profile,'rows':count})
+                    else:
+                        result = check(args.dataset_id, args.config)
                     if args.config.method == 'bootstrap_mean_ci':
                         from .features.analytics.bootstrap_receipts import interval_preflight
                         result = interval_preflight(result)
-                    result['scope_note'] = 'Unfiltered input preflight; filters can reduce valid observations at execution.'
+                    from .features.analytics.approved_evidence import CLASSIFIERS,bound_preflight_class_labels
+                    if args.config.method in CLASSIFIERS:
+                        result=bound_preflight_class_labels(result)
+                    result['scope_note'] = ('Input preflight within supplied typed source filters; use these same filters at execution.'
+                                            if args.filters else 'Whole-source input preflight; no source filters supplied.')
                 elif name == 'dataset_metadata':
                     result = metadata(args.dataset_id, args.model_dump(exclude={'dataset_id'}), deadline=deadline)
                 elif name == 'list_datasets':

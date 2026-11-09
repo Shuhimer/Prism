@@ -10,10 +10,6 @@ from scipy import stats
 from sklearn.cluster import DBSCAN, KMeans
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
 
 from .ingestion import records
 
@@ -36,6 +32,8 @@ class AnalysisConfig(BaseModel):
     quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
     confidence_level: float = Field(default=.95,ge=.5,le=.999,allow_inf_nan=False)
     positive_category: str = Field(default='',max_length=8192)
+    classification_positive_class: str | None = Field(default=None,max_length=8192)
+    welch_contrasts: Literal['none','all_pairs'] = 'none'
     null_mean: float = Field(default=0, allow_inf_nan=False)
     null_mean_by_feature: dict[str, float] | None = None
     order_column: str = ''
@@ -115,6 +113,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request.model_copy(update={'features':features}),lambda spec:run(frame,spec))
+    if request.method in {'ecdf','qq'}:
+        from .features.analytics.descriptive_distribution import run_frame
+        return clean(run_frame(frame,request.model_copy(update={'features':features})))
     from .features.analytics.numeric_summary_handlers import get_handler as numeric_summary_handler
     summary=numeric_summary_handler(request.method)
     if summary is not None:
@@ -184,6 +185,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         result['used_rows'] = len(frame)
         result['dropped_rows'] = 0
     elif request.method in {'ttest', 'anova'}:
+        if request.method=='anova':
+            from .features.analytics.classical_anova import run_frame as classical_anova
+            return clean(classical_anova(frame,request,features,result))
         if request.group not in frame or request.group in features:
             raise HTTPException(422, '집단 구분에 사용할 범주형 열을 선택해 주세요.')
         labels = frame[request.group].dropna().astype(str).unique().tolist()
@@ -209,48 +213,16 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             attach(result,receipt)
         result['notes'].append('첫 번째 선택 변수만 검정합니다. 독립 관측·표본 추출 및 분포 가정은 사용자가 검토해야 합니다. ANOVA는 등분산 가정을 사용합니다.')
     elif request.method == 'regression':
-        if request.target not in numeric or request.target in features:
-            raise HTTPException(422, '설명 변수와 다른 수치형 목표 변수를 선택해 주세요.')
-        joined = frame[features + [request.target]].replace([np.inf, -np.inf], np.nan).dropna()
-        if len(joined) < max(5, len(features) + 2):
-            raise HTTPException(422, '회귀 분석에 사용할 완전한 데이터가 부족합니다.')
-        x, y = joined[features], joined[request.target]
-        if y.nunique() < 2:
-            raise HTTPException(422, '목표 변수에 변동이 있어야 합니다.')
-        if len(joined) >= 20:
-            train_x, test_x, train_y, test_y = train_test_split(x, y, test_size=request.hyperparameters.test_size, random_state=request.hyperparameters.seed)
-            scope = f'홀드아웃 {request.hyperparameters.test_size:.0%} 평가 · seed={request.hyperparameters.seed}'
-        else:
-            train_x, test_x, train_y, test_y = x, x, y, y
-            scope = '학습 데이터 평가 · 표본 20개 미만'
-        from .features.analytics.evaluation import record
-        record(result, request, kind='holdout' if len(joined)>=20 else 'training',
-               split='random_holdout' if len(joined)>=20 else 'resubstitution',
-               train_rows=len(train_x), test_rows=len(test_x), seed=request.hyperparameters.seed,
-               requested_test_fraction=request.hyperparameters.test_size,
-               reason=None if len(joined)>=20 else 'fewer_than_20_complete_rows')
-        model = LinearRegression().fit(train_x, train_y)
-        from .features.analytics.estimators import record as record_estimator
-        record_estimator(result,model)
-        prediction = model.predict(test_x)
-        from .features.analytics.residual_diagnostics import evaluate as residual_evaluate
-        from .features.analytics.evaluation import public_evaluation
-        result['diagnostics']=residual_evaluate(test_y,prediction,evaluation=public_evaluation(result.get('evaluation')))
-        from .features.analytics.linear_state import encode_linear
-        result['simulation'] = encode_linear(model,train_x,features,request.target)
-        result['used_rows'] = len(joined)
-        result['dropped_rows'] = len(frame) - len(joined)
-        result['metrics'] = [{'label': 'R²', 'value': r2_score(test_y, prediction)}, {'label': 'RMSE', 'value': np.sqrt(mean_squared_error(test_y, prediction))}]
-        result['tables'] = [table('회귀 계수', pd.DataFrame({'feature': ['절편'] + features, 'coefficient': [model.intercept_] + model.coef_.tolist()}))]
-        result['plot'] = {'kind': 'scatter', 'data': [{'x': float(actual), 'y': float(predicted), 'group': '예측', 'size': 1} for actual, predicted in list(zip(test_y, prediction))[:5000]]}
-        result['notes'].append(scope + ' · X=실제, Y=예측. 계수의 통계적 유의성 검정은 포함하지 않습니다.')
+        from .features.analytics.streamed_ols import run_frame
+        return clean(run_frame(frame,request.model_copy(update={'features':features})))
     else:
-        if len(features) < 2 or len(complete) < 5:
-            raise HTTPException(422, '마이닝 분석은 2개 이상의 수치형 열과 5개 이상의 완전한 행이 필요합니다.')
+        if len(features) < 1 or len(complete) < 5:
+            raise HTTPException(422, 'Mining requires at least one numeric feature and five complete observations.')
         if (complete.nunique() < 2).all():
             raise HTTPException(422, '변수에 변동이 없어 모델을 학습할 수 없습니다.')
-        scaled = StandardScaler().fit_transform(complete)
-        result['notes'].append('선택 변수에 StandardScaler 표준화 적용 · 시각화는 최대 5,000행')
+        from .features.analytics.stable_coordinates import fit_portable
+        scaled,preprocessing = fit_portable(complete.to_numpy())
+        result['notes'].append('Stable training-cohort anchor/range preprocessing before StandardScaler moments; visualization uses at most 5,000 rows.')
         if request.method == 'kmeans':
             if request.k >= len(complete) or request.k > len(np.unique(scaled, axis=0)):
                 raise HTTPException(422, '군집 수는 유효 행 수보다 작고 고유 관측값 수 이하여야 합니다.')
@@ -278,7 +250,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             projected = model.transform(scaled)
             result['metrics'] = [{'label':f'PC{j+1} 설명 분산','value':v} for j,v in enumerate(model.explained_variance_ratio_)]
             result['tables'] = [table('성분 가중치', pd.DataFrame({'feature':features,**{f'PC{j+1}':v for j,v in enumerate(model.components_)}}))]
-            result['plot'] = {'kind': 'scatter', 'data': [{'x': float(row[0]), 'y': float(row[1]), 'group': 'PCA', 'size': 1} for row in projected[:5000]]}
+            from .features.analytics.mining_projection import scatter, annotate
+            result['plot'] = scatter(projected, [f'PC{i+1}' for i in range(projected.shape[1])])
+            annotate(result)
             from .features.analytics.estimators import record as record_estimator
             record_estimator(result,model)
             return clean(result)
@@ -302,5 +276,7 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         grouped = pd.DataFrame({'group': labels}).value_counts().reset_index(name='count')
         result['tables'].insert(0, table('집단별 행 수', grouped))
         indexes = np.linspace(0, len(complete) - 1, min(5000, len(complete)), dtype=int)
-        result['plot'] = {'kind': 'scatter', 'data': [{'x': float(complete.iloc[i, 0]), 'y': float(complete.iloc[i, 1]), 'group': str(labels[i]), 'size': 1} for i in indexes]}
+        from .features.analytics.mining_projection import scatter, annotate
+        result['plot'] = scatter(complete.to_numpy(), features, labels=labels, indexes=indexes)
+        annotate(result)
     return clean(result)

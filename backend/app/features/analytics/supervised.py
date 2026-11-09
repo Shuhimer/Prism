@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from .stable_coordinates import StableStandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.model_selection import train_test_split, RandomizedSearchCV, StratifiedKFold, KFold, TimeSeriesSplit
@@ -16,7 +16,9 @@ CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_
 
 
 def fit(model, x, y, request, result, classification=False, temporal=False):
-    pipeline=Pipeline([('scale',StandardScaler()),('model',model)])
+    pipeline=Pipeline([('scale',StableStandardScaler()),('model',model)])
+    note='Predictors use stable anchor/range preconditioning followed by standardization, fitted inside each training fold; held-out observations never determine preprocessing moments.'
+    if note not in result['notes']:result['notes'].append(note)
     def final_fit(estimator):
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always',ConvergenceWarning)
@@ -62,8 +64,10 @@ def run(frame, request, features, result):
     from .simulation import encode
     if request.target not in frame or request.target in features:raise HTTPException(422,'Select a target distinct from predictors.')
     data=frame[features+[request.target]].replace([np.inf,-np.inf],np.nan).dropna()
-    y=data[request.target].astype(str);x=data[features]
+    from .classifier_orientation import normalize_labels,orientation
+    y=normalize_labels(data[request.target]);x=data[features]
     if len(data)<30 or not 2<=y.nunique()<=20 or y.value_counts().min()<4:raise HTTPException(422,'Classification requires 30 complete rows, 2–20 classes, and at least 4 rows per class.')
+    orientation(sorted(y.unique().tolist()),request.classification_positive_class)
     h=request.hyperparameters
     try:xt,xv,yt,yv=train_test_split(x,y,test_size=h.test_size,stratify=y,random_state=h.seed)
     except ValueError as exc:raise HTTPException(422,'Insufficient observations per class for the selected holdout.') from exc
@@ -80,7 +84,11 @@ def run(frame, request, features, result):
     pred=fitted.predict(xv);proba=fitted.predict_proba(xv);classes=fitted.classes_.tolist()
     result.update(used_rows=len(data),dropped_rows=len(frame)-len(data))
     result['metrics']=[{'label':k,'value':float(v)} for k,v in {'Accuracy':accuracy_score(yv,pred),'Balanced accuracy':balanced_accuracy_score(yv,pred),'Macro F1':f1_score(yv,pred,average='macro',zero_division=0),'Log loss':log_loss(yv,proba,labels=classes)}.items()]
-    if len(classes)==2:result['metrics'].append({'label':f'ROC AUC (positive={classes[1]})','value':float(roc_auc_score(yv.eq(classes[1]),proba[:,1]))})
+    selected=orientation(classes,request.classification_positive_class)
+    result['classification']=selected
+    if len(classes)==2:
+        index=selected['probability_column']
+        result['metrics'].append({'label':f'ROC AUC (positive={classes[index]})','value':float(roc_auc_score(yv.eq(classes[index]),proba[:,index]))})
     matrix=confusion_matrix(yv,pred,labels=classes)
     actual_column='actual'
     while actual_column in classes:actual_column='_'+actual_column
@@ -88,7 +96,8 @@ def run(frame, request, features, result):
         'rows':[{actual_column:c,**dict(zip(classes,map(int,matrix[i])))} for i,c in enumerate(classes)]})
     result['plot']={'kind':'heatmap','value_min':0,'value_max':int(matrix.max()),'value_format':'count','x_label':'Predicted class','y_label':'Actual class','labels':classes,'data':[[j,i,int(matrix[i,j])] for i in range(len(classes)) for j in range(len(classes))]}
     from .classifier_diagnostics import build as probability_diagnostics
-    result['diagnostics'] = probability_diagnostics(yv.to_numpy(), proba, classes, result.get('evaluation'))
+    result['diagnostics'] = probability_diagnostics(yv.to_numpy(), proba, classes, result.get('evaluation'),
+        positive_class=request.classification_positive_class)
     result['simulation']=encode(fitted,xt,features,request.target,classification=True)
     result['notes'].append(f'Stratified holdout {h.test_size:.0%}; seed={h.seed}. Numeric predictors, no automatic categorical encoding. Probabilities are model estimates, not causal effects or calibrated guarantees.')
     return result

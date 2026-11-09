@@ -4,7 +4,8 @@ export function ChartThumbnail({kind}:{kind:ChartKind}){
  const rect=(x:number,y:number,w:number,h:number,key:number|string)=> <rect key={key} x={x} y={y} width={w} height={h} rx={1} fill="currentColor"/>;
  const path=(d:string,key=0)=> <path key={key} d={d} fill="none" stroke="currentColor" strokeWidth={2.5}/>;
  let shape;
- if(['pie','donut','sunburst'].includes(kind))shape=<><circle cx={50} cy={29} r={22} fill="currentColor" opacity={.3}/><path d="M50 29V7A22 22 0 0 1 71 36Z" fill="currentColor"/>{kind!=='pie'&&<circle cx={50} cy={29} r={kind==='sunburst'?8:13} fill="var(--surface)"/>}{kind==='sunburst'&&<circle cx={50} cy={29} r={14} fill="none" stroke="var(--surface)" strokeWidth={2}/>}</>;
+ if(kind==='forest')shape=<>{[14,28,42].map((y,i)=><g key={y}>{path(`M${14+i*9} ${y}H${64+i*5}`)}<circle cx={37+i*11} cy={y} r={4} fill="currentColor"/></g>)}</>;
+ else if(['pie','donut','sunburst'].includes(kind))shape=<><circle cx={50} cy={29} r={22} fill="currentColor" opacity={.3}/><path d="M50 29V7A22 22 0 0 1 71 36Z" fill="currentColor"/>{kind!=='pie'&&<circle cx={50} cy={29} r={kind==='sunburst'?8:13} fill="var(--surface)"/>}{kind==='sunburst'&&<circle cx={50} cy={29} r={14} fill="none" stroke="var(--surface)" strokeWidth={2}/>}</>;
  else if(kind==='radar')shape=<><path d="M50 5 88 23 72 54 28 54 12 23Z" stroke="currentColor" opacity={.25} fill="none"/><path d="M50 12 78 25 65 47 35 40 22 25Z" fill="currentColor" opacity={.6}/></>;
  else if(kind==='funnel')shape=<>{[0,1,2,3].map(i=>rect(12+i*8,6+i*12,76-i*16,9,i))}</>;
  else if(kind==='treemap')shape=<>{[[8,7,46,44],[57,7,35,20],[57,30,16,21],[76,30,16,21]].map(([x,y,w,h],i)=><g key={i} opacity={1-i*.18}>{rect(x,y,w,h,i)}</g>)}</>;

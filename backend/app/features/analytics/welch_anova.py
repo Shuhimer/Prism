@@ -12,7 +12,7 @@ from .categorical import _dtype, _key, _labels, _profile_columns, _sort_key, all
 
 PRECISION_NOTE = ("Measurements use finite Float64 projection; finer source distinctions may merge. "
                   "Native group identity is separate. High-precision summary arithmetic does not restore lost source measurement precision.")
-MOMENT_POLICY = "Within-group anchor and scale; finite raw residual before scaled overflow fallback"
+MOMENT_POLICY = "Exact raw binary64 signed mean; within-group anchor/scaled sample variance; finite raw residual before overflow fallback"
 WEIGHT_POLICY = "Decimal80 inverse variances and normalized weights; no epsilon or group removal"
 
 
@@ -71,10 +71,21 @@ def _collect_sql(connection, source_sql, request, profile):
         GROUP BY s.g,s.source_n,s.n,s.anchor,s.scale
     """
     rows = connection.execute(query).fetchall()
+    # Exact binary64 raw sums keep finite cancellation residues that an inverse
+    # anchor/scale mean cannot recover. At most 20×2048 exponent summaries.
+    exponent = "CASE WHEN v=0 THEN 0 ELSE greatest(-1074,CAST(floor(log2(abs(v)))-54 AS INTEGER)) END"
+    coefficients = connection.execute(f"SELECT g,{exponent} AS exponent,CAST(sum(CAST(CAST(v/pow(2.0,{exponent}) AS BIGINT) AS BIGNUM)) AS VARCHAR) FROM ({base}) WHERE v IS NOT NULL GROUP BY g,exponent").fetchall()
     # DuckDB FLOAT fetchall promotes Float32; restore its category representation.
     native = lambda value: np.float32(value) if dtype.upper() in {"FLOAT", "FLOAT32", "REAL"} else value
-    records = [(_key(native(g)), int(raw), int(n), anchor, scale, mean, variance)
-               for g, raw, n, anchor, scale, mean, variance in rows]
+    totals = {}
+    with localcontext() as context:
+        context.prec = 1600
+        for g, exponent, coefficient in coefficients:
+            key = _key(native(g))
+            totals[key] = totals.get(key, Decimal(0)) + Decimal(coefficient) * Decimal(2) ** exponent
+        records = [(_key(native(g)), int(raw), int(n), anchor, scale, mean, variance,
+                    totals.get(_key(native(g)), Decimal(0)) / int(n) if n else None)
+                   for g, raw, n, anchor, scale, mean, variance in rows]
     return records, source_rows, _dtype(columns[feature])
 
 
@@ -92,13 +103,15 @@ def _collect_frame(frame, request):
         key = _key(raw_key)
         if key is None:
             continue
-        entry = groups.setdefault(key, {"source_n": 0, "n": 0, "anchor": None, "high": None})
+        entry = groups.setdefault(key, {"source_n": 0, "n": 0, "anchor": None, "high": None, "raw_sum_units": 0})
         if len(groups) > 20:
             _reject("Welch ANOVA supports at most 20 source groups; filter the group universe.")
         entry["source_n"] += 1
         if math.isfinite(value):
             value = float(value)
             entry["n"] += 1
+            numerator, denominator = value.as_integer_ratio()
+            entry["raw_sum_units"] += numerator << (1074 - (denominator.bit_length() - 1))
             entry["anchor"] = value if entry["anchor"] is None else min(entry["anchor"], value)
             entry["high"] = value if entry["high"] is None else max(entry["high"], value)
     _structure(groups)
@@ -119,10 +132,14 @@ def _collect_frame(frame, request):
         delta = d - entry["mean"]
         entry["mean"] += delta / entry["seen"]
         entry["m2"] += delta * (d - entry["mean"])
-    records = [(key, entry["source_n"], entry["n"], entry["anchor"], entry["scale"],
-                entry["mean"] if entry["n"] else None,
-                entry["m2"] / (entry["n"] - 1) if entry["n"] >= 2 else None)
-               for key, entry in groups.items()]
+    with localcontext() as context:
+        context.prec = 1600
+        quantum = Decimal(2) ** -1074
+        records = [(key, entry["source_n"], entry["n"], entry["anchor"], entry["scale"],
+                    entry["mean"] if entry["n"] else None,
+                    entry["m2"] / (entry["n"] - 1) if entry["n"] >= 2 else None,
+                    Decimal(entry["raw_sum_units"]) * quantum / entry["n"] if entry["n"] else None)
+                   for key, entry in groups.items()]
     return records, len(frame), str(frame[request.features[0]].dtype)
 
 
@@ -145,7 +162,9 @@ def _summaries(records):
     public, internal = [], []
     with localcontext() as context:
         context.prec = SUMMARY_PRECISION
-        for label, (_, source_n, n, anchor, scale, mean, variance) in zip(labels, records):
+        for label, record in zip(labels, records):
+            _, source_n, n, anchor, scale, mean, variance = record[:7]
+            exact_mean = record[7] if len(record) > 7 else None
             reasons = []
             center, dispersion = None, None
             numerical = False
@@ -154,7 +173,7 @@ def _summaries(records):
                     numerical = True
                 else:
                     # fma avoids rounding a huge product before cancellation.
-                    center = Decimal.from_float(float(scale)).fma(
+                    center = exact_mean if exact_mean is not None else Decimal.from_float(float(scale)).fma(
                         Decimal.from_float(float(mean)), Decimal.from_float(float(anchor)))
             if n < 2:
                 reasons.append("Fewer than two finite observations")
@@ -179,7 +198,7 @@ def _summaries(records):
                 "eligible": eligibility == "eligible", "eligibility_status": eligibility, "reasons": reasons,
                 "relative_weight": None, "relative_weight_status": "not_computed",
             })
-            internal.append({"n": n, "mean": center, "variance": dispersion})
+            internal.append({"n": n, "mean": center, "variance": dispersion, "key": record[0]})
     return public, internal
 
 
@@ -264,7 +283,7 @@ def _evaluate(records, source_rows, dtype, request):
                      "F": outcome["statistic"], "df1": outcome["df1"], "df2": outcome["df2"],
                      "p_value": outcome["p_value"], "p_status": outcome["p_status"],
                      "eligible_rows": eligible, "test_rows": receipt["test_rows"], "group_count": len(groups)}
-    return {
+    result = {
         "method": "welch_anova", "parameters": request.model_dump(),
         "source_rows": int(source_rows), "used_rows": eligible, "dropped_rows": int(source_rows - eligible),
         "sampled": False, "automatic_selection": Selection("full", int(source_rows), eligible, eligible, None).receipt(),
@@ -275,6 +294,8 @@ def _evaluate(records, source_rows, dtype, request):
                    {"title": "Group descriptive statistics", "columns": list(groups[0]), "rows": groups}],
         "plot": None, "notes": notes,
     }
+    from .welch_contrasts import attach
+    return attach(result, groups, internal, request)
 
 
 def run_sql(connection, source_sql, request, profile):
@@ -288,11 +309,14 @@ def run_frame(frame, request):
 def preflight(connection, source_sql, request, profile):
     try:
         records, source_rows, dtype = _collect_sql(connection, source_sql, request, profile)
-        groups, _ = _summaries(records)
+        groups, internal = _summaries(records)
         status = _test_status(groups)
         warnings = [] if status == "computed" else [
             f"Test will be {status}; all group descriptives remain available. Correct or review the flagged groups to obtain inference."]
-        return {"valid": True, "errors": [], "warnings": warnings,
+        pairs=len(groups)*(len(groups)-1)//2
+        eligible_pairs=sum(a['n']>=2 and b['n']>=2 and a['variance'] is not None and b['variance'] is not None and (a['variance']>0 or b['variance']>0) for index,a in enumerate(internal) for b in internal[index+1:])
+        contrast_family=({"mode":"all_pairs","group_count":len(groups),"pairs_per_feature":pairs,"feature_count":1,"requested_comparisons":pairs,"eligible_comparisons":eligible_pairs,"coverage":"pointwise","confidence_level":request.confidence_level,"correction":"Holm"} if getattr(request,'welch_contrasts','none')=='all_pairs' else None)
+        return {**({"contrast_family":contrast_family} if contrast_family else {}),"valid": True, "errors": [], "warnings": warnings,
                 "valid_rows": sum(group["n"] for group in groups),
                 "test_status": status, "group_summaries": groups,
                 "invalid_groups": [{"label": group["label"], "reasons": group["reasons"]} for group in groups if not group["eligible"]],

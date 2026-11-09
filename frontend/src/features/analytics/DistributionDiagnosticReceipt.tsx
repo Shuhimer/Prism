@@ -1,0 +1,4 @@
+import type {ReactNode} from 'react';
+import type {AnalysisResult} from '../../types';
+import {t} from '../../i18n';
+export function DistributionDiagnosticReceipt({result,context}:{result:AnalysisResult;context?:ReactNode}){const r=result.distribution_diagnostic;if(!r)return null;return <div className="analysis-compact-receipt" data-distribution-diagnostic role="note"><div className="compact-receipt-line"><span>N={String(r.selected_rows??'—')} · {t('Displayed points')}: {String(r.displayed_points??'—')} · {t(r.cohort_scope==='explicit_uniform_sample'?'Explicit observation sample':'Full filtered source')}</span><details className="compact-receipt-details"><summary>{t('Analysis context')}</summary><p>{t('Source rows')}: {String(r.source_rows??'—')} · {t('Valid rows')}: {String(r.eligible_rows??'—')}</p><p>{String(r.convention??'')}</p><p>{String(r.projection_warning??'')}</p>{context}</details></div></div>;}

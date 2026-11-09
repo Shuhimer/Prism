@@ -220,7 +220,7 @@ Docker 로컬 소켓·프로젝트 Python 의존성·Playwright·Chromium이 필
 Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.
 
 
-추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그46종과 혼동하지 않는다.
+추가10종 차트·10종 분석은 `tools/chart_analysis_expansion_review.py`의 사이클별 실행기와 관련 모듈 시험을 사용한다. [확장 검증 기록](../validation/chart-analysis-expansion.md)에서 실제 전체 범위와 빌드 해시를 확인한다. 기존34종 전용 도구의 개수를 현재 카탈로그47종과 혼동하지 않는다.
 
 
 추가 진단은 기존 `result.plot`을 기본값으로 유지하고 `result.diagnostics`의 고정 키로 보관한다. 대시보드는 `diagnosticKey`, Python 도구는 `diagnostic_key`로 선택하며 승인된 완료 실행·실제 자식·방법·진단 상태·선택 표를 검증한다. UI 선택은 재적합하지 않고 공유 응답은 선택한 결과와 최소 근거만 반환한다. 진단 보기만을 위한 중복 알고리즘 ID를 만들지 않는다.
@@ -228,3 +228,15 @@ Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐�
 `features/analytics`의 mean_inference·hotelling·partial_autocorrelation·classifier_diagnostics·residual_diagnostics는 과학 커널이고, sql_mean_summary·streamed_residual_diagnostics는 원천 행을 수집하지 않는 SQL 어댑터다. `features/datasets/profile_numeric.py`는 예외적인 숫자 통계의 안정적 복구를 공통화하며 정상 프로파일의 기존 경로는 유지한다. 원인 없는 옛 통계 NULL은 `statistics.ensure`에서 한 번 보강하고, 명시된 overflow/underflow는 재시도하지 않는다. PostgreSQL 연결은 같은 실행 소유자의 중첩 범위에서 savepoint를 사용하고 다른 스레드·자식 task·만료 lease는 공유하지 않는다.
 
 사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](../validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.
+
+## 차트·분석의 수치·저장 계약
+
+현재 [재검토 가이드](../product/chart-analysis-reassessment.md)와 [라운드별 증거](../validation/chart-analysis-reassessment.md)는 차트 선택, 실행, Agent, 저장·공유를 함께 검증한다. 기능 수를 늘리기 위해 진단을 별도 분석 ID로 만들지 않는다.
+
+- `visualization/forest.py`, `distributions.py`, `numeric_aggregates.py`: 원본 행별 입력 구간, 단위·집단을 유지하는 분포, 정확한 집계·생략·수치 상태. 실제 원본 필터와 표시 좌표를 분리한다.
+- `analytics/stable_coordinates.py`, `sql_preprocessing.py`: 큰 원점·작은 단위를 먼저 정규화한 뒤 평균·분산을 계산한다. 학습·CV 내부에서만 적합하고 저장 상태로 같은 변환을 적용한다. K-means 사전 검증도 처리 좌표의 고유 벡터 수를 확인한다.
+- `analytics/streamed_ols.py`, `classical_anova.py`, `welch_contrasts.py`: bounded sufficient statistics를 공유한다. 프레임 OLS의 기존 무작위 평가 분할·학습 중앙값과 SQL OLS의 해시 분할·학습 평균 기준값은 각각 유지한다. 삭제된 미사용 `linear_state` 생산자 대신 같은 OLS 계산 경로를 재사용한다.
+- `analytics/portable_linear.py`, `finite_affine.py`: 검증된 정규화 모델과 유한 결과를 유지하는 아핀 계산을 제공한다. 표현할 수 없는 예측은 원본 행을 보존한 채 명시적 상태·NULL로 기록한다.
+- 새 저장 모델의 좌표 전처리는 아티팩트 **v2**이며 기존 v1을 계속 읽는다. 새 시나리오는 `preconditioned_v2` 봉투에서 버전·실제 모델 종류·변환을 검증한다. 구버전 소비자는 새 의미를 조용히 무시하지 않고 지원 불가로 종료한다. JSON/HMAC·워크스페이스 권한·선택 결과만 공유하는 경계는 유지한다.
+
+전체 suite와 부분 suite는 중복 집계하지 않는다. 새 전처리 상태를 검사할 때 원래 단위의 평균을 복원하고 학습 분할의 경계·행 수를 독립적으로 확인한다. 같은 helper를 호출하는 테스트만으로 학습 누수나 수치 정확성을 주장하지 않는다.

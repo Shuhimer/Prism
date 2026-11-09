@@ -2,7 +2,7 @@
 from fastapi import HTTPException
 from ... import engine
 
-NEW_KINDS = {'missingness','pacf','qq','network','gantt','acf','bump','bland_altman','candlestick','mosaic','dumbbell','ecdf','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'}
+NEW_KINDS = {'forest','missingness','pacf','qq','network','gantt','acf','bump','bland_altman','candlestick','mosaic','dumbbell','ecdf','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo'}
 TIME_X = {'pacf','gantt','acf','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin'}
 POINTS = {'scatter','bubble','density2d'}
 DISTRIBUTIONS = {'qq','ecdf','histogram','box','violin','kde'}
@@ -99,6 +99,11 @@ def validate(config, columns):
     if config.kind=='combo':numeric(config.secondary_y,'secondary measure')
     if config.kind=='interval':
         numeric(config.lower,'lower bound');numeric(config.upper,'upper bound')
+    if config.kind=='forest':
+        from ..analytics.categorical import allowed_dtype
+        if not allowed_dtype(columns[config.x]):raise HTTPException(422,'Forest labels must be scalar categorical values.')
+        numeric(config.y,'reported estimate');numeric(config.lower,'supplied lower bound');numeric(config.upper,'supplied upper bound')
+        if config.metric is not None or config.group or config.measures or config.dimensions:raise HTTPException(422,'Forest preserves supplied interval rows without aggregation, metric formulas or series grouping.')
     if config.kind=='bullet':numeric(config.target,'target')
     for name in config.measures:numeric(name,'additional measure')
     if config.measures and config.kind not in MULTI:raise HTTPException(422,'Multiple measures are not supported by this chart.')
@@ -120,7 +125,7 @@ def validate(config, columns):
         raise HTTPException(422,'Time buckets require a temporal X axis supported by this chart.')
     if config.time_unit!='raw' and config.kind in POINTS:raise HTTPException(422,'Point charts preserve individual timestamps; use an aggregate chart for time bucketing.')
     if config.kind=='calendar' and config.time_unit not in {'raw','day'}:raise HTTPException(422,'Calendar uses daily buckets.')
-    if config.x_type!='auto' and config.kind not in TIME_X and not(config.kind in {'mosaic','dumbbell','network'} and config.x_type=='category') and not(config.kind=='bland_altman' and config.x_type=='value'):raise HTTPException(422,'This chart does not expose a continuous X axis.')
+    if config.x_type!='auto' and config.kind not in TIME_X and not(config.kind in {'forest','mosaic','dumbbell','network'} and config.x_type=='category') and not(config.kind=='bland_altman' and config.x_type=='value'):raise HTTPException(422,'This chart does not expose a continuous X axis.')
 
 
 def extended(config,columns):
@@ -139,7 +144,8 @@ def catalog():
                        'numeric_or_time_y':kind in POINTS,'multi_measures':kind in MULTI,
                        'dimensions':kind in DIMENSIONS,'x_required':kind not in NO_X|{'box','violin'},
                        'group_required':kind in GROUP_REQUIRED,
-                       'required_extra':{'missingness':['dimensions'],'network':['group'],'gantt':['group'],'bump':['group'],'candlestick':['secondary_y','lower','upper'],'mosaic':['group'],'dumbbell':['secondary_y'],'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
+                       'required_extra':{'forest':['lower','upper'],'missingness':['dimensions'],'network':['group'],'gantt':['group'],'bump':['group'],'candlestick':['secondary_y','lower','upper'],'mosaic':['group'],'dumbbell':['secondary_y'],'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
+                       'forest_contract':{'label':'x','estimate':'y','supplied_lower':'lower','supplied_upper':'upper','reference':'forest_reference=None,0,1; annotation only','full_valid_row_limit':500,'aggregation':False,'bounds':'lower <= upper; point containment is not required','missing_policy':'Exclude missing/nonfinite numeric rows and reversed bounds with explicit source/valid/reason counts','selection':'native label AND estimate AND lower AND upper; all identical tuples, no derived brush','precision':'Original numeric texts plus affine engineering Float64 coordinates; duplicate labels retain separate lanes'} if kind=='forest' else None,
                        'point_modes':['sample','full'] if kind in {'scatter','bubble','bland_altman'} else [],
                        'dimension_limit':{'missingness':20,'heatmap':20,'parallel':8,'scatter_matrix':5,'sunburst':4}.get(kind),
                        'missingness_contract':{'numeric_y_required':False,'minimum_dimensions':2,'views':['patterns','co_missing'],'dimensions':{'patterns':[2,8],'co_missing':[2,20]},'pattern_display_limit':30,'full_pattern_limit':256,'pattern_policy':'NULL only; nonfinite counts separately; blanks observed','selection':'none; masks and pair rates are derived aggregates'} if kind=='missingness' else None,
@@ -168,6 +174,7 @@ def selection_roles(config, columns):
     Correlation cells, bubble size and numerical measures are not row selectors.
     """
     kind=config.kind
+    if kind=='forest':return [(config.x,'in'),(config.y,'in'),(config.lower,'in'),(config.upper,'in')]
     if kind=='qq':return [(config.y,'in')]+([(config.group,'in')] if config.group else [])
     if kind=='network':return [(config.x,'in'),(config.group,'in')]
     if kind=='gantt':return [(config.x,'in'),(config.y,'in'),(config.group,'in')]+([(config.resource,'in')] if config.resource else [])

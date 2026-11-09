@@ -1,5 +1,6 @@
 """LazyFrame chart plans: filtering and grouping happen before bounded collection."""
 import math
+import sys
 import numpy as np
 from fastapi import HTTPException
 from . import engine as sql, storage, polars_engine as p
@@ -37,6 +38,11 @@ def prepare(identifier,config):
         return prepare_sql(identifier,config)
     from .features.visualization.contracts import validate, extended
     validate(config,columns)
+    if config.kind=='box':
+        from .features.visualization.service import prepare as shared_box
+        result=shared_box(identifier,config)
+        result['execution_receipt']={'entrypoint':'polars','engine':'duckdb','reason':'Shared full-source box quantile/tail contract'}
+        return result
     if extended(config,columns):
         from .features.visualization.service import prepare
         return prepare(identifier,config)
@@ -58,16 +64,83 @@ def prepare(identifier,config):
         prepared=frame.select(*keys,measure.alias('__measure'))
         value=pl.col('__measure')
         aggregate={'sum':value.sum,'mean':value.mean,'count':value.count,'median':value.median,'min':value.min,'max':value.max}[config.aggregation]()
-        grouped=prepared.group_by(names).agg(aggregate.alias('value'),pl.len().alias('__rows'))
-        grouped=grouped.with_columns(pl.col('__rows').sum().alias('__source_rows'),(pl.col('value')<0).any().alias('__negative'))
+        numeric_measure=config.y in numeric
+        expressions=[aggregate.alias('value'),pl.len().alias('__rows'),value.count().alias('__n')]
+        if numeric_measure:
+            expressions.extend([value.abs().max().alias('__absmax'),value.abs().filter(value!=0).min().alias('__absmin'),value.min().alias('__minimum'),value.max().alias('__maximum')])
+        else:expressions.extend(pl.lit(0.).alias(name) for name in ['__absmax','__absmin','__minimum','__maximum'])
+        if numeric_measure and config.aggregation=='median':
+            expressions.extend([value.quantile(.5,interpolation='lower').alias('__median_lower'),value.quantile(.5,interpolation='higher').alias('__median_upper')])
+        grouped=prepared.group_by(names).agg(*expressions)
+        visible=pl.col('label').is_not_null() if continuous else pl.lit(True)
+        additive=config.aggregation in {'sum','count'}
+        grouped=grouped.with_columns(
+            pl.col('__rows').sum().alias('__source_rows'),visible.sum().alias('__groups') if continuous else pl.len().alias('__groups'),
+            pl.when(visible).then(pl.col('__rows')).otherwise(0).sum().alias('__coordinate_rows'),
+            pl.when(visible).then(pl.col('__n')).otherwise(0).sum().alias('__full_n'),
+            (pl.col('value')<0).any().alias('__negative'),pl.col('__absmax').max().alias('__global_absmax'),pl.col('__absmin').min().alias('__global_absmin'),
+            pl.col('__minimum').min().alias('__global_min'),pl.col('__maximum').max().alias('__global_max'),
+            (pl.when(visible).then(pl.col('value')).otherwise(0).sum() if additive else pl.lit(None)).alias('__full_value'))
         limit=20 if config.kind=='radar' else 200
-        if continuous: grouped=grouped.filter(pl.col('label').is_not_null())
+        if continuous:grouped=grouped.filter(pl.col('label').is_not_null())
         data=p.rows(grouped.sort(names).limit(limit+1))
         count=data[0]['__source_rows'] if data else 0
-        if config.kind in {'pie','donut','treemap','funnel','radar'} and data and data[0]['__negative']: raise HTTPException(422,'이 차트에는 음수 집계 결과를 사용할 수 없습니다.')
+        if not data:
+            result['source_rows']=int(p.collect(frame.select(pl.len())).item())
+            return empty(result,config)
+        info=data[0];risks=[]
+        if info['__groups']>limit:risks.append('category_overflow_receipt')
+        if any(row['value'] is None and row['__n']>0 for row in data):risks.append('nonfinite_aggregate')
+        if additive and info['__full_value'] is None and info['__full_n']>0:risks.append('nonfinite_full_mass')
+        if numeric_measure and config.aggregation in {'min','max','median'}:
+            dtype=columns[config.y].upper()
+            magnitude=info['__global_absmax'] or 0.
+            if 'DECIMAL' in dtype or 'HUGEINT' in dtype or 'INT' in dtype and magnitude>=2**53:
+                risks.append('native_order_statistic_precision')
+            if config.aggregation=='median':
+                from decimal import Decimal,localcontext
+                with localcontext() as decimal_context:
+                    decimal_context.prec=1600
+                    for row in data:
+                        if row['value'] is None or abs(row['value'])>=sys.float_info.min or row['__median_lower'] is None:continue
+                        midpoint=(Decimal.from_float(float(row['__median_lower']))+Decimal.from_float(float(row['__median_upper'])))/2
+                        rounded=float(midpoint)
+                        if row['value']!=rounded or (midpoint!=0 and rounded==0):
+                            risks.append('subnormal_median_resolution');break
+        if numeric_measure and config.aggregation in {'sum','mean'}:
+            magnitude=info['__global_absmax'] or 0.;smallest=info['__global_absmin'] or magnitude or 1.
+            bound=magnitude*info['__full_n']
+            dtype=columns[config.y].upper()
+            if config.aggregation=='mean' and any(row['value']==0 and row['__absmin'] is not None and 0<row['__absmin']<sys.float_info.min for row in data):
+                risks.append('subnormal_mean_resolution')
+            if 'DECIMAL' in dtype or 'HUGEINT' in dtype:risks.append('native_precision')
+            if bound>=2**53:risks.append('integer_or_float_accumulation_precision')
+            if info['__global_min'] is not None and info['__global_max'] is not None and info['__global_min']<0<info['__global_max'] and magnitude/smallest>2**40:risks.append('cancellation_dynamic_range')
+            if 'INT' in dtype:
+                bits=128 if '128' in dtype or 'HUGE' in dtype else 64 if '64' in dtype or 'BIG' in dtype else 32 if '32' in dtype or dtype in {'INT','INTEGER','UINTEGER'} else 16 if '16' in dtype or 'SMALL' in dtype else 8
+                capacity=2**bits-1 if dtype.startswith('U') else 2**(bits-1)-1
+                if bound>capacity:risks.append('fixed_width_sum_capacity')
+        if risks:
+            from .sql_charts import prepare as stable_aggregate
+            value=stable_aggregate(identifier,config)
+            value['execution_receipt']={'entrypoint':'polars','engine':value.get('engine','duckdb'),'reason':'Stable aggregate fallback','risks':list(dict.fromkeys(risks))}
+            return value
+        if config.kind in {'pie','donut','treemap','funnel','radar'} and info['__negative']:raise HTTPException(422,'This chart requires non-negative aggregate values.')
+        from decimal import Decimal
+        from .features.visualization.numeric_aggregates import fields
+        details=[]
+        for index,row in enumerate(data[:limit]):
+            number=row['value'];raw=Decimal.from_float(float(number)) if isinstance(number,float) else Decimal(number) if number is not None else None
+            details.append({'index':index,**{name:row[name] for name in names},'source_count':row['__rows'],'contributing_count':row['__n'],'excluded_count':row['__rows']-row['__n'],**fields(raw)})
+        total=info['__full_value'];total=Decimal.from_float(float(total)) if isinstance(total,float) else Decimal(total) if total is not None else None
+        receipt={'method':config.aggregation,'source_rows':count,'coordinate_rows':info['__coordinate_rows'],'excluded_coordinate_rows':count-info['__coordinate_rows'],'contributing_rows':info['__full_n'],'excluded_rows':count-info['__full_n'],
+            'full_groups':info['__groups'],'displayed_groups':len(data),'omitted_groups':0,'display_limit':limit,'overflow_policy':'complete_bounded_groups','denominator_scope':'full_filtered_groups' if additive else 'not_applicable_to_nonadditive','additive_mass':additive,
+            **fields(total,'full_value'),**fields(total,'displayed_value'),**fields(Decimal(0) if additive else None,'omitted_value'),'groups':details,
+            'numeric_policy':'Native Polars finite-coordinate aggregation. Explicit stable SQL fallback for capacity, precision, nonfinite results or category omission; no source sampling.'}
         for row in data:
-            for key in ['__rows','__source_rows','__negative']: row.pop(key,None)
-        result.update(source_rows=count,data=data[:limit],truncated=len(data)>limit,note=f'Polars streaming · 전체 행 집계 · 분류 이름순 최대 {limit}개 조합')
+            for key in list(row):
+                if key.startswith('__'):row.pop(key)
+        result.update(source_rows=count,data=data[:limit],truncated=False,aggregation=receipt,note='Polars streaming · full finite contributions and explicit aggregate accounting')
         native_labels=([row['label'] for row in result['data']] if continuous else p._canonical_float_selection_labels(columns[config.x],[row['label'] for row in result['data']]))
         native_groups=p._canonical_float_selection_labels(columns[config.group],[row['group'] for row in result['data']]) if config.kind=='stacked' else []
         result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,native_labels[i],result['x_axis_type']),*([value_condition(config.group,native_groups[i])] if config.kind=='stacked' else [])) for i,row in enumerate(result['data'])]
@@ -109,15 +182,12 @@ def prepare(identifier,config):
             bounds=p.rows(frame.select(measure.min().alias('lo'),measure.max().alias('hi')))[0]
             low,high=bounds['lo'],bounds['hi']
             if low is None: raise HTTPException(422,'유효한 수치가 없습니다.')
-            if low==high: low-=.5;high+=.5
-            edges=np.linspace(low,high,config.bins+1)
-            bucket=pl.lit(config.bins-1)
-            for i in reversed(range(config.bins-1)): bucket=pl.when(pl.col('v')<float(edges[i+1])).then(pl.lit(i)).otherwise(bucket)
+            from .features.visualization.finite_edges import finite_edges,histogram_result
+            edges=finite_edges(low,high,config.bins)
+            bucket=pl.lit(len(edges)-2)
+            for i in reversed(range(len(edges)-2)):bucket=pl.when(pl.col('v')<edges[i+1]).then(pl.lit(i)).otherwise(bucket)
             data=p.rows(frame.select(measure.alias('v')).filter(pl.col('v').is_not_null()).with_columns(bucket.alias('bucket')).group_by('bucket').agg(pl.len().alias('count')))
-            counts={row['bucket']:row['count'] for row in data}
-            result['data']=[{'label':f'{edges[i]:.3g}–{edges[i+1]:.3g}','value':counts.get(i,0)} for i in range(config.bins)]
-            result['selections']=[selection(f'{config.y}: {edges[i]:.6g}–{edges[i+1]:.6g}',range_condition(config.y,edges[i],edges[i+1],i==config.bins-1)) for i in range(config.bins)]
-            result['note']='Polars streaming · 전체 유효 수치의 구간별 빈도'
+            histogram_result(result,config.y,edges,{row['bucket']:row['count'] for row in data},config.bins)
         else:
             label=p.category(config.x) if config.x in columns else pl.lit('전체')
             base=frame.select(label.alias('label'),measure.alias('v')).filter(pl.col('v').is_not_null())

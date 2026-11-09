@@ -35,6 +35,9 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         raise HTTPException(422, '분석 필터의 열, 연산자와 값을 확인해 주세요.') from exc
     if filters and request.persist_model:
         raise HTTPException(422, '필터가 적용된 분석의 모델 저장은 지원하지 않습니다. persist_model을 해제해 주세요.')
+    if request.method in {'ecdf','qq'}:
+        from .features.analytics.descriptive_distribution import validate_workflow
+        validate_workflow(request)
     if request.method=='hdbscan':
         from .features.analytics.density_hierarchy_policy import validate
         validate(request,request.features or ['__default_numeric_features__'])
@@ -161,6 +164,9 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
             profile = {**profile, 'rows': count}
             if not count and (request.execution_mode == 'sample' or request.method not in {'descriptive', 'correlation'}):
                 raise HTTPException(422, '필터 범위에 분석할 행이 없습니다.')
+        if request.method in {'ecdf','qq'}:
+            from .features.analytics.descriptive_distribution import run_sql
+            return clean(run_sql(connection,source,request,profile))
         from .features.analytics.numeric_summary_handlers import get_handler as numeric_summary_handler
         summary=numeric_summary_handler(request.method)
         if summary is not None:
@@ -230,6 +236,9 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
             result['plot']={'kind':'heatmap','labels':features,'data':plot}
             result['notes']=['전체 행의 열 쌍별 유효 관측값 · Pearson 상관계수 · 유효 쌍 3개 미만 또는 상수 변수는 null']
             return clean(result)
+        if request.method=='anova':
+            from .features.analytics.classical_anova import run_sql as classical_anova
+            return clean(classical_anova(connection,source,request,profile,result))
         if request.method in {'ttest','anova'}:
             if request.group not in {col['name'] for col in profile['columns']} or request.group in features: raise HTTPException(422,'범주형 집단 구분 열을 선택해 주세요.')
             v=e.finite(features[0]);g=e.ident(request.group)
@@ -280,81 +289,31 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
 
 
 def regression(connection,source,profile,request):
-    names={col['name'] for col in profile['columns'] if col['numeric']}
-    if request.target not in names or request.target in request.features: raise HTTPException(422,'설명 변수와 다른 수치형 목표 변수를 선택해 주세요.')
-    features=request.features
-    values=[e.finite(col) for col in features];target=e.finite(request.target)
-    valid=' AND '.join(f'{value} IS NOT NULL' for value in values+[target])
-    base=f'SELECT * FROM ({source}) WHERE {valid}'
-    h=request.hyperparameters
-    # Hash membership is deterministic within the recorded DuckDB version.
-    # Equal predictor/target tuples stay together; fractions are approximate.
-    split=f'hash({h.seed},{",".join(values+[target])})%1000000'
-    threshold=round(h.test_size*1000000)
-    counts=e.rows(connection,f'SELECT count(*) AS n,count(*) FILTER (WHERE {split}>={threshold}) AS train,count(*) FILTER (WHERE {split}<{threshold}) AS test FROM ({base})')[0]
-    if counts['n']<max(5,len(features)+2): raise HTTPException(422,'회귀 분석에 사용할 유효 데이터가 부족합니다.')
-    holdout=counts['n']>=20 and counts['train']>=len(features)+2 and counts['test']>=2
-    train=f'SELECT * FROM ({base})'+(f' WHERE {split}>={threshold}' if holdout else '')
-    test=f'SELECT * FROM ({base})'+(f' WHERE {split}<{threshold}' if holdout else '')
-    terms=[f'avg({target}) AS my',f'var_pop({target}) AS vy']
-    for i,x in enumerate(values):
-        terms += [f'avg({x}) AS m{i}',f'covar_pop({x},{target}) AS cy{i}']
-        terms += [f'covar_pop({x},{y}) AS c{i}_{j}' for j,y in enumerate(values)]
-    summary=e.rows(connection,f'SELECT {",".join(terms)} FROM ({train})')[0]
-    if not summary['vy']: raise HTTPException(422,'목표 변수에 변동이 없습니다.')
-    matrix=np.array([[summary[f'c{i}_{j}'] for j in range(len(values))] for i in range(len(values))],dtype=float)
-    # Normalize before solving: raw covariance can erase valid small-unit
-    # directions through the SVD cutoff (e.g. currency vs. proportions).
-    scales=np.sqrt(np.maximum(np.diag(matrix),0))
-    active=scales>0
-    coefficients=np.zeros(len(values))
-    correlation=matrix[np.ix_(active,active)]/np.outer(scales[active],scales[active])
-    rhs=np.array([summary[f'cy{i}'] for i in range(len(values))])[active]/scales[active]
-    coefficients[active]=(np.linalg.pinv(correlation,hermitian=True)@rhs)/scales[active]
-    intercept=summary['my']-sum(summary[f'm{i}']*coefficient for i,coefficient in enumerate(coefficients))
-    prediction=e.literal(float(intercept))+'+'+'+'.join(f'({e.literal(float(coefficient))}*{x})' for coefficient,x in zip(coefficients,values))
-    score=e.rows(connection,f'SELECT avg(pow({target}-({prediction}),2)) AS mse,var_pop({target}) AS variance FROM ({test})')[0]
-    points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
-    result=result_base(profile,request)
-    result['applied_parameters']={'estimator':'OLS sufficient statistics','parameters':{'fit_intercept':True}}
-    result.update(used_rows=counts['n'],dropped_rows=profile['rows']-counts['n'],metrics=[{'label':'R²','value':1-score['mse']/score['variance'] if score['variance'] else None},{'label':'RMSE','value':math.sqrt(score['mse'])}],tables=[table('회귀 계수',[{'feature':'절편','coefficient':float(intercept)}]+[{'feature':name,'coefficient':float(value)} for name,value in zip(features,coefficients)])],plot={'kind':'scatter','data':points},notes=['전체 유효 행의 평균·공분산 충분통계량으로 OLS 계산 · 원본 전체를 Python에 적재하지 않습니다.', f'결정적 hash 홀드아웃 약 {h.test_size:.0%} 평가 · seed={h.seed}' if holdout else '학습 데이터 평가 · 홀드아웃 표본 부족', 'X=실제값, Y=예측값 · 계수의 유의성 검정은 포함하지 않습니다.'])
-    from .features.analytics.evaluation import record
-    record(result, request, kind='holdout' if holdout else 'training',
-           split='deterministic_hash_holdout' if holdout else 'resubstitution',
-           train_rows=counts['train'] if holdout else counts['n'],
-           test_rows=counts['test'] if holdout else counts['n'], seed=h.seed,
-           requested_test_fraction=h.test_size, hash_algorithm='duckdb_hash_mod_1000000',
-           reason=None if holdout else 'insufficient_hash_holdout',
-           membership='Equal predictor/target tuples share a partition; requested fraction is approximate.')
-    from .features.analytics.streamed_residual_diagnostics import build as residual_build
-    from .features.analytics.evaluation import public_evaluation
-    result['diagnostics']=residual_build(connection,test,target,prediction,evaluation=public_evaluation(result.get('evaluation')))
-    bounds=e.rows(connection,'SELECT '+','.join(f'min({v}) AS lo{i},max({v}) AS hi{i}' for i,v in enumerate(values))+f' FROM ({train})')[0]
-    result['simulation']={'version':1,'kind':'linear','classification':False,'features':features,'target':request.target,'mean':[0.0]*len(features),'scale':[1.0]*len(features),'baseline':[float(summary[f"m{i}"]) for i in range(len(features))],'minimum':[bounds[f"lo{i}"] for i in range(len(features))],'maximum':[bounds[f"hi{i}"] for i in range(len(features))],'coef':coefficients.tolist(),'intercept':float(intercept)}
-    from .features.analytics.input_support import from_moments
-    result['simulation']['input_support'] = from_moments(
-        counts['train'] if holdout else counts['n'],
-        [summary[f'm{i}'] for i in range(len(values))], matrix)
-    return clean(result)
+    from .features.analytics.streamed_ols import run
+    return clean(run(connection,source,profile,request))
 
 
 def incremental(connection,source,profile,request):
     features=request.features
-    if len(features)<2: raise HTTPException(422,'두 개 이상의 수치형 변수를 선택해 주세요.')
+    if len(features)<1: raise HTTPException(422,'한 개 이상의 수치형 변수를 선택해 주세요.')
     values=[e.finite(col) for col in features]
     valid=' AND '.join(f'{value} IS NOT NULL' for value in values)
     base=f'SELECT {",".join(f"{v} AS {e.ident(col)}" for v,col in zip(values,features))} FROM ({source}) WHERE {valid}'
-    terms=['count(*) AS n']+[f'avg({e.ident(col)}) AS m{i},stddev_pop({e.ident(col)}) AS s{i}' for i,col in enumerate(features)]
-    summary=e.rows(connection,f'SELECT {",".join(terms)} FROM ({base})')[0]
-    if summary['n']<max(5,request.k if request.method=='kmeans' else 5): raise HTTPException(422,'유효한 학습 행이 부족합니다.')
-    means=np.array([summary[f'm{i}'] for i in range(len(features))]);scales=np.array([summary[f's{i}'] or 1 for i in range(len(features))])
-    if all(not summary[f's{i}'] for i in range(len(features))): raise HTTPException(422,'변수에 변동이 없습니다.')
+    from .features.analytics.stable_coordinates import transform_portable
+    from .features.analytics.sql_preprocessing import fit_sql as preprocessing_sql,count_unique
+    fitted=preprocessing_sql(connection,source,features)
+    base=fitted['base'];preprocessing=fitted['state']
+    bounds={'n':fitted['rows']};summary={'n':fitted['rows']}
+    if bounds['n']<max(5,request.k if request.method=='kmeans' else 5):raise HTTPException(422,'Insufficient complete rows for incremental training.')
+    if all(fitted['constant']):raise HTTPException(422,'Selected features have no variation.')
+    if request.method=='kmeans' and request.k>count_unique(connection,source,features,fitted=fitted):
+        raise HTTPException(422,'Cluster count cannot exceed distinct observations after Float64 preprocessing.')
     model=MiniBatchKMeans(**kmeans_options(request,True)) if request.method=='kmeans' else IncrementalPCA(n_components=request.hyperparameters.pca_components,batch_size=request.hyperparameters.batch_size)
     def batches():
         reader=connection.execute(base).fetch_record_batch(rows_per_batch=request.hyperparameters.batch_size)
         for batch in reader:
             raw=np.column_stack([batch.column(i).to_numpy(zero_copy_only=False) for i in range(len(features))])
-            yield raw,(raw-means)/scales
+            yield raw,transform_portable(raw,preprocessing)
     trained_rows=0
     minimum=request.k if request.method=='kmeans' else request.hyperparameters.pca_components
     passes=request.hyperparameters.kmeans_batch_passes if request.method=='kmeans' else 1
@@ -377,14 +336,21 @@ def incremental(connection,source,profile,request):
             inertia+=float(((scaled-model.cluster_centers_[labels])**2).sum())
             for key,value in zip(*np.unique(labels,return_counts=True)): groups[int(key)]=groups.get(int(key),0)+int(value)
             for i in range(min(len(raw),max(0,1000-len(output)))): output.append({row_name:ordinal+i+1,**dict(zip(features,map(float,raw[i]))),cluster_name:int(labels[i])})
-            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(raw[i,0]),'y':float(raw[i,1]),'group':str(labels[i]),'size':1})
+            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(raw[i,0]),'y':0.0 if raw.shape[1]==1 else float(raw[i,1]),'group':str(labels[i]),'size':1})
         else:
             projected=model.transform(scaled)
-            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(projected[i,0]),'y':float(projected[i,1]),'group':'PCA','size':1})
+            for i in range(min(len(raw),max(0,5000-len(points)))): points.append({'x':float(projected[i,0]),'y':0.0 if projected.shape[1]==1 else float(projected[i,1]),'group':'PCA','size':1})
         ordinal+=len(raw)
     result=result_base(profile,request)
     record_estimator(result,model,batch=True,passes=passes)
-    result.update(training_rows=trained_rows,used_rows=summary['n'],dropped_rows=profile['rows']-summary['n'],plot={'kind':'scatter','data':points},notes=[f'전체 유효 행을 {request.hyperparameters.batch_size:,}행 배치로 처리 · 전체 데이터의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · {row_name}는 유효 행 처리 순서입니다.'])
+    result['preprocessing']={'kind':'portable_affine_standardization','features':features,'fit_rows':bounds['n'],'scope':'full_complete_source','streaming':True,**preprocessing}
+    result.update(training_rows=trained_rows,used_rows=summary['n'],dropped_rows=profile['rows']-summary['n'],plot={'kind':'scatter','data':points},notes=[f'전체 유효 행을 {request.hyperparameters.batch_size:,}행 배치로 처리 · 원본 범위 전처리 후 정규화 좌표의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · {row_name}는 유효 행 처리 순서입니다.'])
+    strip=len(features)==1 if request.method=='kmeans' else model.components_.shape[0]==1
+    xlabel=features[0] if request.method=='kmeans' else 'PC1'
+    result['plot'].update(x_label=xlabel,y_label='Display strip (not a measured variable)' if strip else features[1] if request.method=='kmeans' else 'PC2')
+    if strip:result['plot']['projection']={'kind':'one_dimensional_strip','coordinate_count':1,'axes':[xlabel],'y_display_only':True}
+    from .features.analytics.mining_projection import annotate
+    annotate(result)
     if request.method=='kmeans':
         result['algorithm']='MiniBatchKMeans';result['notes'].append('대용량에서는 MiniBatchKMeans를 사용합니다. 전체 Lloyd K-Means와 동일한 중심을 보장하지 않습니다.')
         result['metrics']=[{'label':'군집 수','value':len(groups)},{'label':'Inertia','value':inertia}]

@@ -5,16 +5,18 @@ from sklearn.metrics import average_precision_score, brier_score_loss, precision
 KEYS = ('reliability', 'precision_recall', 'roc')
 
 
-def build(actual, probabilities, classes, evaluation=None, *, max_points=200):
+def build(actual, probabilities, classes, evaluation=None, *, max_points=200, positive_class=None):
     from .evaluation import public_evaluation
     evaluation = public_evaluation(evaluation) or {}
     actual = np.asarray(actual)
     probabilities = np.asarray(probabilities, dtype=float)
     labels = list(classes)
     n = len(actual)
+    from .classifier_orientation import orientation
+    selected=orientation(labels,positive_class)
     base = {'evaluation_rows': n, 'source_filtering': False, 'point_selection': 'none',
             'same_evaluation': True, 'evaluation_id': evaluation.get('evaluation_id'),
-            'positive_class': str(labels[1]) if len(labels) == 2 else None,
+            **selected,
             'class_count': len(labels), 'reference': 'Existing untouched holdout; no refit, calibration fitting or threshold selection.'}
     def unavailable(reason):
         return {key: {'status': 'unavailable', 'reason': reason, 'plot': None, 'tables': [], 'metrics': [],
@@ -23,12 +25,13 @@ def build(actual, probabilities, classes, evaluation=None, *, max_points=200):
     if probabilities.shape != (n, 2) or not np.isfinite(probabilities).all() or np.any((probabilities < 0) | (probabilities > 1)) or not np.allclose(probabilities.sum(axis=1), 1, rtol=0, atol=1e-7):
         return unavailable('Evaluation probabilities are unavailable or invalid; the completed model result is retained.')
     if n == 0 or not np.isin(actual, labels).all():return unavailable('Evaluation class labels do not match the recorded fitted class order.')
-    y = (actual == labels[1]).astype(int)
+    index=selected['probability_column']
+    y = (actual == labels[index]).astype(int)
     if len(np.unique(y)) != 2:return unavailable('Both recorded classes must occur in the evaluation cohort; discrimination and calibration diagnostics are unavailable.')
-    scores = probabilities[:, 1]
+    scores = probabilities[:, index]
     prevalence = float(y.mean())
     base.update(positive_rows=int(y.sum()), negative_rows=int(n-y.sum()), prevalence=prevalence,
-                negative_class=str(labels[0]), probability_column=1)
+                negative_class=selected['negative_class'], probability_column=index)
     notes = ['These are descriptive diagnostics of the existing evaluation cohort, not guarantees of calibration or future performance.',
              'Derived probability/curve coordinates create no original-source filters. No individual prediction or probability vectors are stored in these diagnostics.']
     result = {}

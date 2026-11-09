@@ -93,7 +93,7 @@ def test_catalog_policies_and_no_derived_selections():
     assert len(value['feature_policies'])==52
     assert all(method in value['input_roles'] for method in ['onesample_t','paired_t','ttest','hotelling','regression','ridge','logistic_classification'])
     assert len(json.dumps(value,ensure_ascii=False).encode())<64000
-    kinds=chart_catalog()['charts'];assert len(kinds)==46
+    kinds=chart_catalog()['charts'];assert len(kinds)==47
     missing=next(item for item in kinds if item['kind']=='missingness')
     assert missing['required_extra']==['dimensions'] and missing['dimension_limit']==20
     assert not missing['missingness_contract']['numeric_y_required']

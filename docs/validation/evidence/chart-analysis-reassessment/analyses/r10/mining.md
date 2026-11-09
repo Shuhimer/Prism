@@ -1,0 +1,5 @@
+# Analyses R10 — scoped integration review
+
+**change_needed.** Read peer R09 conclusions and current shared plot dispatch. A stored autoregression scenario first uses the approved scenario projector, then an independent ordinary-forecast branch overwrites it. That forecast projector retains x/label/value, dropping the sensitivity scatter's y. Reported this direct normal-workflow control-flow conflict to root; no fresh runtime test or repair is claimed under the fast-review instruction. Other prior issues remain closed. No new hypothesis sweep, tests, source edits, historical changes or future files.
+
+Same-round selected correction: changed the fallback to elif. One actual stored autoregression scenario now saves/shares three finite Y values without refitting. Existing ordinary forecast, KM and ridge/logistic scenario checks remain green: **11 passed in9.06s**. Source frozen; no full-suite/browser repetition or frontend rebuild. The initial paragraph records the read-only finding before root authorized this focused fix; R01–R09 remain untouched.

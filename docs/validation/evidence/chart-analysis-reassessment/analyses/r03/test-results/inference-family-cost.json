@@ -1,0 +1,28 @@
+{
+  "features": 30,
+  "groups": 20,
+  "source_rows": 60,
+  "contrast_rows": 5700,
+  "family": {
+    "mode": "all_pairs",
+    "feature_count": 30,
+    "group_count": 20,
+    "pairs_per_feature": 190,
+    "requested_comparisons": 5700,
+    "available_p_values": 5700,
+    "unavailable_comparisons": 0,
+    "correction": "Holm",
+    "family_definition": "All requested features \u00d7 all typed source-group pairs, including unavailable comparisons",
+    "coverage": "pointwise",
+    "confidence_level": 0.95,
+    "status": "computed",
+    "direction": "canonical typed first group minus second; no omnibus significance gate",
+    "family_scope": "all_requested_features",
+    "interval_policy": "Ordinary pointwise Welch t intervals; Holm adjusts p-values only, not CI coverage. Not Games\u2013Howell."
+  },
+  "elapsed_seconds": 1.9296723659936106,
+  "result_json_bytes": 13390126,
+  "absolute_peak_kib": 282480,
+  "highwater_increment_kib": 75144,
+  "scope": "One complete maximal-cardinality contrast artifact observation, not full-source SQL scan/browser or wall/RSS SLA."
+}

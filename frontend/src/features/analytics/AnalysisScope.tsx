@@ -9,7 +9,7 @@ export type ExecutionScope={source_limit:number|null;valid_limit:number|null;sam
 export function AnalysisScope({config,scope,rows,change,disabled=false}:{disabled?:boolean;config:AnalysisConfig;scope?:ExecutionScope;rows:number;change:(value:Partial<AnalysisConfig>)=>void}){
  if(config.method==='seasonal_decompose'){const h=config.hyperparameters||{},mode=orderedExecutionMode(config.execution_mode);return <RegularSeriesControls disabled={disabled} scopeLabel={t('처리 범위')} value={{scope:mode==='exact'?'full':mode,windowRows:h.series_window_rows??100000,grid:h.series_grid||'auto',timeZone:h.series_time_zone??'UTC'}} change={next=>change({execution_mode:next.scope==='full'?'exact':next.scope,hyperparameters:{...h,series_window_rows:next.windowRows,series_grid:next.grid,series_time_zone:next.timeZone}})}/>;}
  const bootstrap=config.method==='bootstrap_mean_ci',hierarchy=['hdbscan','agglomerative_clustering'].includes(config.method),mixture=config.method==='gaussian_mixture',fisher=config.method==='fisher_exact',categorical=['chi_square','mcnemar','welch_anova'].includes(config.method),ruptures=config.method==='ruptures',ordered=['autoregression','cusum','pettitt'].includes(config.method);
- const meanInputs=['onesample_t','ttest','paired_t','hotelling'].includes(config.method);
+ const meanInputs=['ecdf','qq','onesample_t','ttest','paired_t','hotelling'].includes(config.method);
  const mode=hierarchy||bootstrap||meanInputs?sampledExecutionMode(config.execution_mode):config.method==='welch_anova'?fullExecutionMode(config.execution_mode):ruptures&&config.execution_mode==='auto'?'exact':config.execution_mode||'auto';
  const automatic=mode==='auto',sample=mode==='sample',latest=mode==='latest';
  const limit=bootstrap?scope?.sample_limit||10000:hierarchy?scope?.sample_limit||2000:fisher?8000:mixture?scope?.sample_limit||10000:ordered?Math.min(scope?.valid_limit||100000,scope?.tuning_limit||100000):scope?.sample_limit||100000;
@@ -23,7 +23,7 @@ export function AnalysisScope({config,scope,rows,change,disabled=false}:{disable
    {latest&&<p>{t('Select unique, complete time/order keys. Observation steps restart within the selected window.')}</p>}
    {fisher&&<p>{t('Full data keeps full category counts. Conditional effects have a support budget and a 5-second solver deadline. Explicit sampling uses one uniformly selected cohort for all statistics, up to 8,000 complete rows; rare levels can be lost.')}</p>}
    {config.method==='normality'&&<p>{t('Normality: each selected numeric feature independently, 3–10,000 valid values per feature. Shapiro–Wilk p-values above 5,000 may be inaccurate; use Q–Q plots as well. To stay within the p-value accuracy guidance, sample at most 5,000 rows.')}</p>}
-   {config.method==='ecdf'&&<p>{t('ECDF plots at most 5,000 distinct values. A sample of up to 5,000 rows avoids exceeding this plotting limit.')}</p>}
+   {config.method==='ecdf'&&<p>{t('ECDF uses full selected counts: up to 5,000 distinct values are exact; larger results use a labeled binned approximation. Explicit sampling changes the observation cohort.')}</p>}
   </div>}
  </div>;
 }

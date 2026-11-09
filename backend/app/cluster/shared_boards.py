@@ -330,6 +330,11 @@ def analysis(grant_id: str, widget_id: str):
         result = {k: copy.deepcopy(source[k]) for k in ('method', 'source_rows', 'used_rows', 'dropped_rows') if k in source}
         from ..result_basis import public
         result.update(metrics=[], tables=[], plot=None, notes=source.get('notes', []), basis=public(source.get('basis')))
+        from ..features.analytics.approved_evidence import method_receipts
+        result.update(method_receipts(source))
+        from ..features.analytics.contrast_receipts import family_receipt
+        contrast_family=family_receipt(source.get('welch_contrasts'))
+        if contrast_family is not None:result['welch_contrasts']=contrast_family
         from ..features.analytics.approved_evidence import mean_receipt, hotelling_receipt
         mean = mean_receipt(source.get('mean_inference'))
         if mean is not None:result['mean_inference'] = mean
@@ -403,11 +408,28 @@ def analysis(grant_id: str, widget_id: str):
         if applied is not None:result['applied_parameters']=applied
         if view == 'plot':
             result['plot'] = source.get('plot')
+            from ..features.analytics.scenario_receipts import is_scenario,public_plot
+            from ..features.analytics.approved_evidence import CLASSIFIERS,public_confusion_plot
+            if is_scenario(source):
+                result['plot']=public_plot(source)
+            elif source.get('method') in CLASSIFIERS:
+                result['plot']=public_confusion_plot(source)
+            elif source.get('method') in {'kaplan_meier','autoregression'}:
+                from ..features.analytics.approved_evidence import public_method_plot
+                result['plot']=public_method_plot(source)
         elif view == 'table':
             index = widget.get('tableIndex', 0)
             if not isinstance(index, int) or not 0 <= index < len(source.get('tables', [])):
                 raise HTTPException(404, '공유 분석 테이블이 없습니다.')
             result['tables'] = [source['tables'][index]]
+            if source['tables'][index].get('title')=='Welch pairwise contrasts' and source.get('method')=='welch_anova':
+                from ..features.analytics.contrast_receipts import contrast_table
+                result['tables']=[contrast_table(source['tables'][index])]
+            from ..features.analytics.approved_evidence import ARTIFACT_TABLES,public_method_table
+            if source.get('method') in ARTIFACT_TABLES:
+                projected=public_method_table(source,index)
+                if projected is None:raise HTTPException(422,'No approved aggregate artifact table is available.')
+                result['tables']=[projected]
             if source.get('method') in {'onesample_t','paired_t','ttest','hotelling'}:
                 from ..features.analytics.approved_evidence import inference_table
                 projected=inference_table(source['tables'][index])
@@ -436,6 +458,9 @@ def analysis(grant_id: str, widget_id: str):
                 result['tables'] = [table] if table is not None else []
             if not result['metrics'] and source.get('tables'):
                 result['tables'] = [source['tables'][0]]
+                if source.get('method') in {'ecdf','qq'} and result.get('distribution_diagnostic') is not None:
+                    from ..features.analytics.approved_evidence import distribution_scope_table
+                    result['tables']=[distribution_scope_table(result['distribution_diagnostic'])]
                 if source.get('method') == 'bootstrap_mean_ci':
                     from ..features.analytics.bootstrap_receipts import interval_table
                     table = interval_table(source)

@@ -1,0 +1,30 @@
+{
+  "status": "completed",
+  "chart_rounds": 11,
+  "chart_final_pass_rounds": [
+    9,
+    10,
+    11
+  ],
+  "analysis_rounds": 13,
+  "analysis_final_pass_rounds": [
+    11,
+    12,
+    13
+  ],
+  "canonical_perspectives": 5,
+  "canonical_response_count": 120,
+  "user_simplified_from_round": 8,
+  "fast_rounds_from": 9,
+  "chart_kinds": 47,
+  "analysis_methods": 52,
+  "new_chart_kind": "forest",
+  "removed_chart_or_method_ids": [],
+  "backend_full_gate": "3114 passed,110 skipped (R08 source)",
+  "cluster_gate": "92 passed,14 skipped",
+  "final_backend_delta": "One shared scenario dispatch line;11 affected tests passed, not a fresh full-suite claim.",
+  "frontend_test_files": 70,
+  "frontend_index_sha256": "ae5c3b9b144757065c95149e76e42d4f7f5da06bb2293c66b8bbf6d16bdd40d9",
+  "representative_r08_browser_contexts": 3,
+  "production_deployed": false
+}

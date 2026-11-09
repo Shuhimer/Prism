@@ -1,0 +1,9 @@
+{
+  "command": "PRISM_RUN_CLUSTER_TESTS=1 PRISM_REVIEW_STATIC_DIR=/tmp/reassessment-r06-chip-ux-dist .venv/bin/python -m pytest backend/tests/cluster -q --tb=short",
+  "result": "92 passed, 14 skipped, 3 warnings in 169.50s (0:02:49)",
+  "exit_code": 0,
+  "log_sha256": "7530eca4ca082ed352668932d2f63047d4bbe05338ccec365b8e8f496b667b58",
+  "backend_source_sha256": "3431d3ca13295cacc2a87905f0c24e8fccc418f7e2e7a3eed7a43ef8ebca362e",
+  "source_unchanged_after_run": true,
+  "scope": "Actual full frozen R07 gate, overlapping earlier tests not summed."
+}

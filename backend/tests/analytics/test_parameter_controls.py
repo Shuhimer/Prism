@@ -286,9 +286,15 @@ def test_custom_isolation_bootstrap_and_feature_fraction_match_native_scores(
     trained = models.train(profile["id"], request)
     artifact = models.get(trained["model_id"])["artifact"]
     values = data[["x", "z", "w"]].iloc[:5].to_numpy()
-    standardized = (values - artifact["parameters"]["mean"]) / artifact["parameters"][
-        "scale"
-    ]
+    params=artifact['parameters']
+    training=data[['x','z','w']].to_numpy()
+    conditioning=params['preconditioning']
+    assert conditioning['anchor']==pytest.approx(training.min(axis=0))
+    assert conditioning['prescale']==pytest.approx(training.max(axis=0)-training.min(axis=0))
+    stage=(training-conditioning['anchor'])/conditioning['prescale']
+    assert params['mean']==pytest.approx(stage.mean(axis=0))
+    assert params['scale']==pytest.approx(stage.std(axis=0))
+    standardized=((values-conditioning['anchor'])/conditioning['prescale']-params['mean'])/params['scale']
     expected = captured["model"].score_samples(standardized)
     assert models.infer(artifact, values)["anomaly_score"] == pytest.approx(
         expected, abs=1e-12

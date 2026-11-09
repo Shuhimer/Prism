@@ -1,0 +1,16 @@
+{
+  "round": 7,
+  "perspective": "mining",
+  "charts_verdict": "PASS",
+  "analyses_verdict": "change_needed",
+  "actual_red_probes": [
+    {"test": "/tmp/test_reassessment_r07_classifier_scenario.py", "failed": 1, "seconds": 4.08, "cause": "Actual saved classifier sensitivity plot rejected422 by confusion-only selected-public guard"},
+    {"test": "/tmp/test_reassessment_r07_scenario_agent.py", "failed": 1, "seconds": 3.95, "cause": "Actual saved scenario Agent summary contained no computed hypothetical outcome"}
+  ],
+  "final_affected_command": ".venv/bin/python -m pytest backend/tests/ai/test_reassessment_saved_scenario_artifacts.py backend/tests/ai/test_reassessment_class_label_pages.py backend/tests/ai/test_reassessment_oversized_labels.py backend/tests/analytics/test_response_surface.py backend/tests/analytics/test_extended_methods.py::test_portable_prediction_matches_sklearn backend/tests/ai/test_expansion_catalog_wire_budget.py backend/tests/contracts/test_architecture.py -q --tb=short",
+  "final_affected_result": {"passed": 47, "seconds": 13.72},
+  "post_description_delta_command": ".venv/bin/python -m pytest backend/tests/ai/test_expansion_catalog_wire_budget.py backend/tests/ai/test_reassessment_saved_scenario_artifacts.py -q --tb=short",
+  "post_description_delta_result": {"passed": 7, "seconds": 6.47},
+  "scope": "Recorded ridge/classifier hypothetical outcomes and selected curve/surface artifacts, no refit, original public evaluation preserved, malformed/oversized/forged guards, private-field stripping, existing oversized-label contract reuse",
+  "limits": "Root owns fresh full backend/cluster acceptance. No owned real-browser run, new estimator, generic row access, historical-prediction disclosure, private-state output, frontend changes or future-round claim. Overlapping counts are not additive."
+}

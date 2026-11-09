@@ -74,12 +74,14 @@ def canonical(value):
 
 def checked_artifact(value):
     """Verify sizes/shapes and allowlisted numeric parameters before interpretation."""
-    if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('method') not in KINDS:
+    if not isinstance(value, dict) or value.get('schema_version') not in {1,2} or value.get('method') not in KINDS:
         raise HTTPException(409, '지원하지 않는 모델 형식입니다.')
     features = value.get('features')
     if not isinstance(features, list) or not 1 <= len(features) <= 30 or len(set(features)) != len(features) or any(not isinstance(v, str) for v in features):
         raise HTTPException(409, '모델 변수 정의가 올바르지 않습니다.')
     n = len(features)
+    if value['schema_version']==1 and isinstance(value.get('parameters'),dict) and {'normalized_ols','preconditioning'} & value['parameters'].keys():
+        raise HTTPException(409,'Portable coordinate preprocessing requires model artifact version 2.')
     def array(key, shape):
         try:
             data = np.asarray(value['parameters'][key], dtype=float)
@@ -89,17 +91,31 @@ def checked_artifact(value):
             raise HTTPException(409, '모델 매개변수의 크기나 수치가 올바르지 않습니다.') from None
     method = value['method']
     if method == 'regression':
-        array('coefficients', (n,)); array('intercept', ())
+        if 'normalized_ols' in value['parameters']:
+            from .features.analytics.portable_linear import validate
+            validate(value['parameters'],n)
+        else:
+            array('coefficients', (n,)); array('intercept', ())
     elif method != 'dbscan':
         array('mean', (n,))
         if np.any(array('scale', (n,)) <= 0): raise HTTPException(409, '모델 표준화 정의가 올바르지 않습니다.')
+        if 'preconditioning' in value['parameters']:
+            conditioning=value['parameters']['preconditioning']
+            if not isinstance(conditioning,dict):raise HTTPException(409,'Invalid portable preprocessing state.')
+            try:
+                for name in ['anchor','prescale']:
+                    vector=np.asarray(conditioning[name],dtype=float)
+                    if vector.shape!=(n,) or not np.isfinite(vector).all() or name=='prescale' and np.any(vector<=0):
+                        raise ValueError()
+            except (KeyError,TypeError,ValueError,OverflowError):
+                raise HTTPException(409,'Invalid portable preprocessing state.') from None
         if method == 'kmeans':
             centers = value['parameters'].get('centers', [])
             if not 2 <= len(centers) <= 12: raise HTTPException(409, '군집 수가 올바르지 않습니다.')
             array('centers', (len(centers), n))
         elif method == 'pca':
             components=value['parameters'].get('components',[])
-            if not isinstance(components,(list,tuple)) or not 2<=len(components)<=min(10,n):raise HTTPException(409,'Invalid PCA component count')
+            if not isinstance(components,(list,tuple)) or not 1<=len(components)<=min(10,n):raise HTTPException(409,'Invalid PCA component count')
             array('components', (len(components),n)); array('pca_mean', (n,))
         elif method == 'isolation_forest':
             trees = value['parameters'].get('trees', [])
@@ -286,29 +302,30 @@ def training_data(path,features,request):
 def fit(path,features,request,rows):
     """Fit portable parameters; large exact KMeans/PCA use bounded incremental batches."""
     from sklearn.preprocessing import StandardScaler
+    from .features.analytics.stable_coordinates import from_bounds,precondition,fit_portable
     method=request.method
+    incremental=rows>100000 and request.execution_mode=='exact' and method in {'kmeans','pca'}
     if method=='regression' and request.execution_mode=='exact':
-        values=[e.finite(n) for n in features];target=e.finite(request.target)
-        valid=' AND '.join(f'{v} IS NOT NULL' for v in values+[target])
-        terms=['count(*) AS n',f'avg({target}) AS my']
-        for i,x in enumerate(values):
-            terms += [f'avg({x}) AS m{i}',f'covar_pop({x},{target}) AS cy{i}']
-            terms += [f'covar_pop({x},{y}) AS c{i}_{j}' for j,y in enumerate(values)]
-        with e.session() as conn: summary=e.rows(conn,f'SELECT {",".join(terms)} FROM read_parquet({e.literal(path)}) WHERE {valid}')[0]
-        if summary['n']<max(5,len(features)+2): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
-        matrix=np.array([[summary[f'c{i}_{j}'] for j in range(len(values))] for i in range(len(values))]);scales=np.sqrt(np.maximum(np.diag(matrix),0));active=scales>0
-        coefficients=np.zeros(len(values));normalized=matrix[np.ix_(active,active)]/np.outer(scales[active],scales[active])
-        rhs=np.array([summary[f'cy{i}'] for i in range(len(values))])[active]/scales[active]
-        coefficients[active]=(np.linalg.pinv(normalized,hermitian=True)@rhs)/scales[active]
-        intercept=summary['my']-sum(summary[f'm{i}']*c for i,c in enumerate(coefficients))
-        return {'coefficients':coefficients.tolist(),'intercept':float(intercept)},int(summary['n']),None
-    if rows>100000 and request.execution_mode=='exact' and method in {'kmeans','pca'}:
+        from .features.analytics.streamed_ols import fit_sql
+        with e.session() as conn:
+            fit=fit_sql(conn,f'SELECT * FROM read_parquet({e.literal(path)})',features,request.target)
+        if fit['rows']<max(5,len(features)+2): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
+        from .features.analytics.portable_linear import parameters
+        return parameters(fit),fit['rows'],None
+    if incremental:
         from sklearn.cluster import MiniBatchKMeans
         from sklearn.decomposition import IncrementalPCA
+        expressions=[e.finite(name) for name in features]
+        valid=' AND '.join(f'{value} IS NOT NULL' for value in expressions)
+        terms=[term for expression in expressions for term in [f'min({expression})',f'max({expression})']]
+        with e.session() as connection:
+            bounds=connection.execute(f'SELECT {",".join(terms)} FROM read_parquet({e.literal(path)}) WHERE {valid}').fetchone()
+        if any(value is None for value in bounds):raise HTTPException(422,'No complete finite observations for model preprocessing.')
+        conditioning=from_bounds(bounds[::2],bounds[1::2])
         scaler=StandardScaler();used=0
         for batch in batches(path,features):
             data,valid=numeric_batch(batch,features);data=data[valid]
-            if len(data): scaler.partial_fit(data);used+=len(data)
+            if len(data): scaler.partial_fit(precondition(data,conditioning));used+=len(data)
         minimum=request.k if method=='kmeans' else request.hyperparameters.pca_components
         if used<max(5,minimum): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
         model=MiniBatchKMeans(**kmeans_options(request,True)) if method=='kmeans' else IncrementalPCA(n_components=request.hyperparameters.pca_components,batch_size=request.hyperparameters.batch_size)
@@ -317,7 +334,7 @@ def fit(path,features,request,rows):
             for batch in batches(path,features,request.hyperparameters.batch_size):
                 data,valid=numeric_batch(batch,features);data=data[valid]
                 if not len(data):continue
-                scaled=scaler.transform(data)
+                scaled=scaler.transform(precondition(data,conditioning))
                 if len(pending)>=minimum and len(scaled)>=minimum:
                     model.partial_fit(pending);pending=scaled
                 else:pending=np.concatenate([pending,scaled])
@@ -327,12 +344,14 @@ def fit(path,features,request,rows):
         if len(data)<5: raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
         used=len(data)
         if method=='regression':
-            from sklearn.linear_model import LinearRegression
-            x,y=data[:,:-1],data[:,-1];scaler=StandardScaler().fit(x)
-            model=LinearRegression().fit(scaler.transform(x),y)
-            coefficients=model.coef_/scaler.scale_
-            return {'coefficients':coefficients.tolist(),'intercept':float(model.intercept_-coefficients@scaler.mean_)},used,None
-        scaler=StandardScaler().fit(data);scaled=scaler.transform(data)
+            from .features.analytics.streamed_ols import fit_sql
+            from .features.analytics.portable_linear import parameters
+            with e.session() as connection:
+                connection.register('portable_selected_training',pa.table({name:data[:,i] for i,name in enumerate([*features,request.target])}))
+                fitted=fit_sql(connection,'SELECT * FROM portable_selected_training',features,request.target)
+            return parameters(fitted),used,None
+        scaled,preparation=fit_portable(data)
+        conditioning={key:preparation[key] for key in ['anchor','prescale']}
         if method=='kmeans':
             from sklearn.cluster import KMeans
             if request.k>len(np.unique(scaled,axis=0)): raise HTTPException(422,'고유 관측값보다 군집이 많습니다.')
@@ -348,7 +367,9 @@ def fit(path,features,request,rows):
             if request.execution_mode!='exact' or rows>10000: raise HTTPException(422,'DBSCAN 전체 행 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
             labels=DBSCAN(eps=request.eps,min_samples=request.min_samples,**neighbor_options(request.hyperparameters)).fit_predict(scaled)
             return {},used,labels
-    parameters={'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist()}
+    parameters={'mean':scaler.mean_.tolist() if incremental else preparation['mean'],
+                'scale':scaler.scale_.tolist() if incremental else preparation['scale'],
+                'preconditioning':conditioning}
     if method=='kmeans': parameters['centers']=model.cluster_centers_.tolist()
     elif method=='pca': parameters.update(components=model.components_.tolist(),pca_mean=model.mean_.tolist())
     elif method=='isolation_forest':
@@ -367,11 +388,20 @@ def average_path(n):
 
 def infer(artifact,data):
     method=artifact['method'];p=artifact['parameters']
-    if method=='regression': return {'prediction':data@np.array(p['coefficients'])+p['intercept']}
-    scaled=(data-np.array(p['mean']))/np.array(p['scale'])
+    if method=='regression':
+        if 'normalized_ols' in p:
+            from .features.analytics.portable_linear import predict
+            return {'prediction':predict(p,data)}
+        from .features.analytics.finite_affine import dot
+        return {'prediction':dot(data,p['coefficients'],p['intercept'])}
+    if 'preconditioning' in p and len(data):
+        from .features.analytics.stable_coordinates import transform_portable
+        scaled=transform_portable(data,{**p['preconditioning'],'mean':p['mean'],'scale':p['scale']})
+    else:
+        scaled=(data-np.array(p['mean']))/np.array(p['scale'])
     if method=='kmeans':
-        centers=np.array(p['centers']);distance=np.sum((scaled[:,None,:]-centers[None,:,:])**2,axis=2)
-        return {'cluster':np.argmin(distance,axis=1)}
+        from .features.analytics.nearest_centers import assign
+        return {'cluster':assign(scaled,p['centers'])}
     if method=='pca':
         projected=(scaled-np.array(p['pca_mean']))@np.array(p['components']).T
         return {f'PC{i+1}':projected[:,i] for i in range(projected.shape[1])}
@@ -406,11 +436,15 @@ def write_output(path,artifact,row_id,dbscan_labels=None):
             if artifact['method']=='dbscan':
                 count=int(valid.sum());predictions={'cluster':dbscan_labels[ordinal:ordinal+count]};ordinal+=count
             else: predictions=infer(artifact,data[valid])
+            prediction_valid=np.ones(int(valid.sum()),dtype=bool)
+            for prediction in predictions.values():prediction_valid &= np.isfinite(prediction)
+            output_valid=valid.copy();output_valid[valid]=prediction_valid
+            status=np.where(valid,'predicted','invalid_features').astype(object);status[valid & ~output_valid]='unrepresentable_prediction'
             table=pa.Table.from_batches([batch])
-            table=table.append_column(result_names['status'],pa.array(np.where(valid,'predicted','invalid_features')))
+            table=table.append_column(result_names['status'],pa.array(status))
             for name,prediction in predictions.items():
                 values=np.full(len(data),np.nan);values[valid]=prediction
-                table=table.append_column(result_names[name],pa.array(values,mask=~valid))
+                table=table.append_column(result_names[name],pa.array(values,mask=~output_valid))
             if writer is None: writer=pq.ParquetWriter(output,table.schema,compression='zstd')
             writer.write_table(table)
     except BaseException:
@@ -439,14 +473,14 @@ def train(identifier,request):
     features=list(dict.fromkeys(request.features or numeric[:8]))
     validate_estimator(request,features)
     if any(f not in numeric for f in features): raise HTTPException(422,'모델 수치형 변수를 확인해 주세요.')
-    if request.method!='regression' and len(features)<2: raise HTTPException(422,'모델에는 수치형 변수가 두 개 이상 필요합니다.')
+    if not features: raise HTTPException(422,'A model requires at least one numeric feature.')
     if request.method=='regression' and (request.target not in numeric or request.target in features): raise HTTPException(422,'회귀 목표 변수를 확인해 주세요.')
     if request.method=='dbscan' and (request.execution_mode!='exact' or profile['rows']>10000): raise HTTPException(422,'DBSCAN 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
     path,row_id,profile=snapshot(identifier,'training')
     output=None;registered=[];complete=False
     try:
         parameters,used,labels=fit(path,features,request,profile['rows'])
-        artifact={'schema_version':1,'method':request.method,'features':features,'parameters':parameters,
+        artifact={'schema_version':2 if {'normalized_ols','preconditioning'} & parameters.keys() else 1,'method':request.method,'features':features,'parameters':parameters,
             'source_dataset_id':identifier,'row_id_column':row_id,
             'configuration':request.model_dump(),
             'source_definition_sha256':hashlib.sha256(canonical(storage.definition(identifier))).hexdigest(),

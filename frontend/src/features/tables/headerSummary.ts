@@ -1,17 +1,21 @@
 import {compareNumericCells} from './numericCell';
 import type {TableCell,TableColumnKind,TableView,TableFilter} from './tableView';
-export type HeaderSummary={kind:'numeric'|'categorical';status:'ready'|'unavailable';analyzed_rows:number;coverage:string;observation_basis?:string;valid_count:number;missing_count:number;invalid_count:number;bins:{lower:number;upper:number;filter_lower?:string;filter_upper?:string;count:number;upper_inclusive:boolean}[];categories:{value:string;count:number;percentage:number}[];other_count:number;category_total?:number;category_offset?:number;has_more_categories?:boolean};
+export type HeaderSummary={kind:'numeric'|'categorical';status:'ready'|'unavailable';analyzed_rows:number;coverage:string;observation_basis?:string;reason?:string;valid_count:number;missing_count:number;invalid_count:number;bins:{lower:number;upper:number;filter_lower?:string;filter_upper?:string;count:number;upper_inclusive:boolean}[];categories:{value:string;count:number;percentage:number}[];other_count:number;category_total?:number;category_offset?:number;has_more_categories?:boolean};
 export type HeaderSummaryOptions={offset?:number;search?:string};
 export type HeaderSummaryLoader=(column:string,view:TableView,signal:AbortSignal,options?:HeaderSummaryOptions)=>Promise<HeaderSummary>;
 /** Complete local results only. Remote tables must inject a server summary loader. */
 export function summarizeHeader(values:TableCell[],kind:TableColumnKind,options?:HeaderSummaryOptions):HeaderSummary {
   const usable=values.filter(value=>value!=null),numeric=kind==='numeric';
-  const rawNumbers=numeric?usable.filter(value=>(typeof value==='number'||typeof value==='string')&&String(value).trim()!==''&&Number.isFinite(Number(value))):[];
+  const rawNumbers=numeric?usable.filter(value=>compareNumericCells(value,value)!==null):[];
   const numbers=rawNumbers.map(Number);
   const base:HeaderSummary={kind:numeric?'numeric':'categorical',status:'ready',analyzed_rows:values.length,coverage:'full',observation_basis:'all',valid_count:numeric?numbers.length:usable.length,missing_count:values.length-usable.length,invalid_count:numeric?usable.length-numbers.length:0,bins:[],categories:[],other_count:0};
+  const unavailable=()=>({...base,status:'unavailable' as const,reason:'Local histogram coordinates cannot represent this numeric range. Exact sorting and filtering remain available.'});
   if(numeric&&numbers.length){
+    if(numbers.some((value,i)=>!Number.isFinite(value)||(value===0&&compareNumericCells(rawNumbers[i],0)!==0)))return unavailable();
     let low=Infinity,high=-Infinity;for(const value of numbers){low=Math.min(low,value);high=Math.max(high,value);}
-    const count=low===high?1:8,edges=Array.from({length:count+1},(_,i)=>low*(1-i/count)+high*i/count);
+    if(!Number.isFinite(high-low))return unavailable();
+    const count=low===high?1:8,edges=Array.from({length:count+1},(_,i)=>low*(1-i/count)+high*(i/count));
+    if(edges.some(value=>!Number.isFinite(value)))return unavailable();
     base.bins=Array.from({length:count},(_,i)=>({lower:edges[i],upper:edges[i+1],count:0,upper_inclusive:i===count-1}));
     if(rawNumbers.some(value=>typeof value==='string')){
       const sorted=[...rawNumbers].sort((a,b)=>compareNumericCells(a,b)??0);

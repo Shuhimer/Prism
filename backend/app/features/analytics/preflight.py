@@ -27,11 +27,12 @@ GROUPED={'welch_anova','ks_2samp','ttest','anova','mannwhitney','kruskal','leven
 MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
 @storage.pinned_entry
-def check(identifier,request,source_override=None,profile_override=None):
+def check(identifier,request,source_override=None,profile_override=None,*,_frame_ols=False):
     from .evaluation import validation_policy
     validation = validation_policy(request)
     profile=profile_override or storage.get(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
     features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
+    class_details={};processed_details={};ols_details={}
     if method=='gaussian_mixture':scope=policy(request.model_copy(update={'features':features}))
     from .feature_policy import INDEPENDENT,feature_policy
     if method=='hdbscan':
@@ -61,9 +62,21 @@ def check(identifier,request,source_override=None,profile_override=None):
             checks=[{'column':name,**check(identifier,request.model_copy(update={'features':[name]}),source_override,profile_override)} for name in features]
         valid=any(item['valid'] for item in checks)
         failed=[f'{item["column"]}: '+ '; '.join(item['errors']) for item in checks if not item['valid']]
-        return {'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
+        contrast_family=None
+        if method=='welch_anova' and getattr(request,'welch_contrasts','none')=='all_pairs':
+            template=next((item['contrast_family'] for item in checks if item.get('contrast_family')),None)
+            if template:
+                contrast_family={**template,'feature_count':len(features),'requested_comparisons':len(features)*template['pairs_per_feature'],'eligible_comparisons':sum(item.get('contrast_family',{}).get('eligible_comparisons',0) for item in checks)}
+                for item in checks:
+                    if item.get('contrast_family'):item['contrast_family']={**contrast_family,'column_eligible_comparisons':item['contrast_family'].get('eligible_comparisons',0)}
+        return {**({'contrast_family':contrast_family} if contrast_family else {}),'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
             'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':feature_policy(method)}
 
+    if method in {'ecdf','qq'}:
+        from .descriptive_distribution import preflight as distribution_preflight
+        with e.session() as connection:
+            checked=distribution_preflight(connection,dataset_source,request,profile)
+        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     if method=='bootstrap_mean_ci':
         from .bootstrap_preflight import check as check_bootstrap
         with e.session() as connection:
@@ -80,7 +93,7 @@ def check(identifier,request,source_override=None,profile_override=None):
         if not ok:errors.append(message)
     require(bool(features),'Select at least one numeric feature.')
     require(all(c in columns and (method=='descriptive' or columns[c]['numeric']) for c in features),'Every selected column must exist.' if method=='descriptive' else 'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
-    if method in {'correlation','kendall','hotelling','association_rules'}|MINING:require(len(features)>=2,'Select at least two numeric features.')
+    if method in {'correlation','kendall','hotelling','association_rules'}:require(len(features)>=2,'Select at least two numeric features.')
     if method in {'paired_t','wilcoxon','kendall'}:require(len(features)==2,'Paired tests require exactly two matched columns.')
     if method=='friedman':require(len(features)>=3,'Friedman requires at least three matched columns.')
     if method in CHANGES|{'autoregression'}:require(len(features)==1,'Select exactly one measured feature for ordered analysis.')
@@ -134,7 +147,7 @@ def check(identifier,request,source_override=None,profile_override=None):
         try:
             with e.session() as connection:
                 selected,selection=prepare_sql(connection,dataset_source,request.model_copy(update={'features':features}),profile,scan)
-            checked=check(identifier,effective,selected,{**profile,'rows':selection.selected})
+            checked=check(identifier,effective,selected,{**profile,'rows':selection.selected},_frame_ols=method=='regression' and selection.strategy!='full')
             checked['scope']=scope
             checked['automatic_selection']=selection.receipt()
             if method=='ks_2samp':checked['group_counts']=selection.groups
@@ -192,7 +205,7 @@ def check(identifier,request,source_override=None,profile_override=None):
             warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
         else:
             require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
-        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp','onesample_t','paired_t','ttest'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp','onesample_t','paired_t','ttest','anova'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
@@ -218,7 +231,29 @@ def check(identifier,request,source_override=None,profile_override=None):
                     variation=scan(connection,f'SELECT min({e.finite(features[0])}) AS lo,max({e.finite(features[0])}) AS hi FROM {source} WHERE {retained}')[0]
                     require(variation['lo']!=variation['hi'],'Included groups have no variation; the rank test cannot be computed.')
             else:
-                groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
+                if method in CLASSIFIERS:
+                    from .classifier_orientation import aggregate_levels,orientation
+                    native_key=e.ident(key)
+                    floating=columns[key]['dtype'].upper() in {'FLOAT','REAL','DOUBLE','FLOAT4','FLOAT8'}
+                    # Native numeric equality merges +/-0, whereas the legacy
+                    # fitted string labels distinguish them. Preserve that exact
+                    # model-label convention without changing fitting/cohorts.
+                    grouped_by=native_key+(f',signbit({native_key})' if floating else '')
+                    grouped=connection.execute(f'SELECT any_value({native_key}) AS label,count(*) AS n FROM {source} WHERE {where} GROUP BY {grouped_by} LIMIT 21').fetchdf()
+                    levels=aggregate_levels(grouped)
+                    groups=[{'n':level['count']} for level in levels]
+                    class_details={'class_levels':levels[:20],'class_count':len(levels),
+                                   'class_levels_truncated':len(grouped)>20,
+                                   'classification_positive_class':request.classification_positive_class}
+                    require(len(grouped)<=20,'Classification supports at most 20 distinguishable selected-cohort class levels.')
+                    try:class_details.update(orientation([level['label'] for level in levels],request.classification_positive_class))
+                    except HTTPException as exc:errors.append(str(exc.detail))
+                else:
+                    if method=='anova':
+                        group_valid=f'{e.ident(key)} IS NOT NULL'+(f' AND isfinite({e.ident(key)})' if columns[key].get('numeric') else '')
+                        groups=scan(connection,f'SELECT count({e.finite(features[0])}) AS n FROM {source} WHERE {group_valid} GROUP BY {e.ident(key)} LIMIT 21')
+                    else:
+                        groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
                 require(len(groups)==2 if method in {'ttest','mannwhitney','ks_2samp'} else 2<=len(groups)<=20,'Two-sample KS requires exactly two groups with at least one finite measurement each.' if method=='ks_2samp' else 'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
                 minimum_group=1 if method=='ks_2samp' else 4 if method in CLASSIFIERS else 3 if method=='levene' else 2
                 require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
@@ -230,6 +265,11 @@ def check(identifier,request,source_override=None,profile_override=None):
         if method in REGRESSIONS|{'regression','regression_compare'}:
             count=scan(connection,f'SELECT count(DISTINCT {e.ident(request.target)}) AS n FROM {source} WHERE {where}')[0]['n']
             require(count>1,'Target must vary across valid observations.')
+        if method=='regression' and not _frame_ols and not errors:
+            from .streamed_ols import hash_partition
+            partition=hash_partition(connection,f'SELECT * FROM {source} WHERE {where}',features,request.target,request.hyperparameters,reader=scan)
+            ols_details={'ols_partition':{'split':'deterministic_hash_holdout' if partition['holdout'] else 'resubstitution',**{key:partition[key] for key in ['complete_rows','train_rows','test_rows','training_target_varies']}}}
+            require(partition['training_target_varies'],'OLS training target is constant in the recorded hash partition; change the seed/holdout fraction or cohort before Run. No split or estimator fallback is applied.')
         if method=='association_rules':
             binary=' OR '.join(f'{e.ident(c)} NOT IN (0,1)' for c in features)
             invalid=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({binary})')[0]['n']
@@ -249,9 +289,10 @@ def check(identifier,request,source_override=None,profile_override=None):
             distinct=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {k})')[0]['n']
             require(distinct>=k,'Mixture component count cannot exceed distinct complete observations.')
         if method=='kmeans':
-            values=','.join(e.ident(c) for c in features)
-            count=scan(connection,f'SELECT count(*) AS n FROM (SELECT DISTINCT {values} FROM {source} WHERE {where} LIMIT {request.k})')[0]['n']
-            require(request.k<=count,'Cluster count cannot exceed distinct observations.')
+            from .sql_preprocessing import count_unique
+            count=count_unique(connection,f'SELECT * FROM {source} WHERE {where}',features,reader=scan)
+            processed_details={'processed_unique':count,'processed_unique_basis':'Finite Float64 complete-row anchor/range and SQL normalized mean/population-standard-deviation coordinates; full distinct-vector aggregation may scan/spill.'}
+            require(request.k<=count,'Cluster count cannot exceed distinct observations after Float64 preprocessing.')
         if method=='hotelling':
             from .hotelling import reference_vector,validate as validate_hotelling
             try:
@@ -299,4 +340,4 @@ def check(identifier,request,source_override=None,profile_override=None):
     if method=='gaussian_mixture':
         from .adaptive import Selection
         mixture_details={'resource_budget':scope['resource_budget'],'automatic_selection':Selection('valid_only',profile['rows'],n,n,scope['valid_limit']).receipt()}
-    return {**mixture_details,'valid':not errors,'errors':errors,'valid_rows':n,'scope':scope,'warnings':warnings+([] if method=='ruptures' else ['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.'])}
+    return {**ols_details,**processed_details,**mixture_details,**class_details,'valid':not errors,'errors':errors,'valid_rows':n,'scope':scope,'warnings':warnings+([] if method=='ruptures' else ['Missing/nonfinite rows are excluded. Convergence, independence and representativeness still require review after fitting.'])}

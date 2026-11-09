@@ -124,6 +124,9 @@ def catalog():
     controls['gaussian_mixture']['hyperparameters']=['mixture_components','covariance_type','reg_covar','gmm_n_init','mixture_tol','max_iter','seed']
     controls['fisher_exact']['settings']=['confidence_level']
     controls['mcnemar']['settings']=['positive_category']
+    controls['welch_anova']['settings']=['group','confidence_level','welch_contrasts','observation_unit']
+    for method in ['logistic_classification','random_forest_classification','gradient_boosting_classification']:
+        controls[method]['settings'].append('classification_positive_class')
     controls["ruptures"]["settings"] = ["change_points"]
     return {
         "methods": controls,
@@ -131,7 +134,7 @@ def catalog():
         "notes": [
             "Only listed fields apply to a method. SVR degree applies to poly, coef0 to poly/sigmoid, gamma to nonlinear kernels.",
             "Batch KMeans/PCA use batch_hyperparameters; partial_fit does not use Lloyd max_iter, n_init or tolerance.",
-            "PCA plots show PC1/PC2; all requested components are retained in loadings and stored output.",
+            "One-component PCA uses a display-only zero strip for PC1; otherwise plots show PC1/PC2. All requested components remain in loadings and stored output.",
             "Applied estimator settings report actual fitted values, including CV-selected values.",
         ],
     }

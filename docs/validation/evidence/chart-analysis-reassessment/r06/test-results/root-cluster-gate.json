@@ -1,0 +1,8 @@
+{
+  "command": "PRISM_RUN_CLUSTER_TESTS=1 PRISM_REVIEW_STATIC_DIR=/tmp/reassessment-r05-tick-ux-dist .venv/bin/python -m pytest backend/tests/cluster -q --tb=short",
+  "result": "92 passed, 14 skipped, 3 warnings in 170.42s (0:02:50)",
+  "exit_code": 0,
+  "log_sha256": "66057b981da47d1718746be00c3788d64a9d4cc4c3bfedc3b1ce8e0a4eaf5ef1",
+  "backend_source_sha256": "5e68a71ae0ab943992471d5e6153af777ba6e3592a6cc8b6223f0770c4d471b5",
+  "scope": "Actual local cluster, frozen R06 backend; optional browser cases skipped, screenshots are separate."
+}

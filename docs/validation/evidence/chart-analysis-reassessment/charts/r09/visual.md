@@ -1,0 +1,3 @@
+# R09 — focused visual review
+
+**PASS.** Reviewed only R08 changes and accepted representative evidence. Current projection/interaction code uses the same numeric-X factor and IEEE inverse while retaining temporal/category policy and native predicates. Matrix color normalization preserves NULL; brushes union original server predicates rather than display labels. Accepted ae5c checks confirm finite endpoints, original-row click/brush and distinct NULL/literal membership. Prior catalog decisions remain appropriate; no unresolved confirmed chart action or necessary addition/removal remains from this scoped review. Root's3114/92 and frontend70 gates are attributed, not rerun. No source edits, new sweeps, future files or historical changes.

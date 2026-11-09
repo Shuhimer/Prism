@@ -8,3 +8,9 @@ export function defaultPredictiveContext(result:AnalysisResult){
  const evaluation=result.evaluation,label=evaluation?.evaluation_kind==='holdout'?'Holdout evaluation':evaluation?.evaluation_kind==='training'?'Training-data evaluation':evaluation?.evaluation_kind==='fitted_without_validation'?'Fitted without validation':'Evaluation evidence not recorded';
  return {label,rows:evaluation?.test_rows};
 }
+
+/** Stored PCA metric labels remain stable; only their displayed statistical meaning is localized. */
+export function analysisMetricLabel<T>(method:string,label:string,translate:(key:string)=>string,format:(key:string,values:string[])=>T):string|T {
+ const component=method==='pca'?label.match(/^PC(\d+) 설명 분산$/):null;
+ return component?format('PC{0} explained variance ratio',[component[1]]):translate(label);
+}

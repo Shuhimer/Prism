@@ -18,9 +18,11 @@ def build(connection,source,actual,prediction,*,evaluation=None,max_points=5000)
     if not n:return unavailable('No finite evaluation pairs.',evaluation=evaluation,evaluation_rows=total)
     rawscale=rawscale or 1.;xscale=xscale or 1.
     residual=f'SELECT *,a-p AS dr,CASE WHEN isfinite(a-p) THEN (a-p)/{rawscale!r} ELSE a/{rawscale!r}-p/{rawscale!r} END AS r0 FROM ({valid})'
-    maxr=connection.execute(f'SELECT max(abs(r0)) FROM ({residual})').fetchone()[0]
+    maxr,max_finite_difference,overflowed=connection.execute(f'SELECT max(abs(r0)),max(abs(dr)) FILTER(WHERE isfinite(dr)),count(*) FILTER(WHERE NOT isfinite(dr)) FROM ({residual})').fetchone()
     candidate=rawscale*maxr
-    yscale=candidate if math.isfinite(candidate) and candidate>0 else rawscale if maxr else 1.
+    # A huge common target/prediction offset can make r0 underflow although the
+    # finite direct residual is nonzero. Prefer its own measured scale.
+    yscale=(max_finite_difference or 1.) if not overflowed else candidate if math.isfinite(candidate) and candidate>0 else rawscale
     coords=f'SELECT *,((a-(dr-(dr-a)))-(p+(dr-a))) AS residual_low,p/{xscale!r} AS x,CASE WHEN isfinite(dr) THEN dr/{yscale!r} ELSE a/{yscale!r}-p/{yscale!r} END AS r FROM ({residual})'
     stats=connection.execute(f'SELECT min(r),max(r),min(x),max(x),avg(abs(r)),avg(r*r),count(*) FILTER(WHERE NOT isfinite(dr)),count(*) FILTER(WHERE (r=0 AND a<>p) OR (x=0 AND p<>0)) FROM ({coords})').fetchone()
     lo,hi,xlo,xhi,absmean,meansq,overflow,limited=stats

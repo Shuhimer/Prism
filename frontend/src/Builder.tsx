@@ -1,3 +1,5 @@
+import {ChartEvidenceData} from './features/charts/ChartEvidenceData';
+import {ForestData} from './features/charts/ForestData';
 import {MissingnessData} from './features/charts/MissingnessData';
 import {QqData} from './features/charts/QqData';
 import {NetworkData} from './features/charts/NetworkData';
@@ -82,7 +84,7 @@ export function Builder({ dataset, config, setConfig, onSave, boards, boardId, s
         {result?.comparison&&<ComparisonData result={result}/>}
         {result?.mosaic&&<MosaicData result={result}/>}
         {result?.ohlc&&<OhlcData result={result}/>}
-        {result?.gantt&&<GanttData result={result}/>} {result?.network&&<NetworkData result={result}/>} {result?.qq&&<QqData result={result}/>} {result?.missingness&&<MissingnessData result={result}/>}
+        {result&&(result.aggregation||result.distribution_summary||result.density2d||result.histogram)&&<ChartEvidenceData result={result}/>} {result?.forest&&<ForestData result={result}/>} {result?.gantt&&<GanttData result={result}/>} {result?.network&&<NetworkData result={result}/>} {result?.qq&&<QqData result={result}/>} {result?.missingness&&<MissingnessData result={result}/>}
         {(result?.acf||result?.pacf)&&<AcfData result={result!}/>}
         {result?.bump&&<BumpData result={result}/>}
         {result?.agreement&&<AgreementData result={result}/>}

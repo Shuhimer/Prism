@@ -8,8 +8,14 @@ from app.analysis import run, AnalysisConfig
 def test_ecdf_ties_and_step():
     value=run(pd.DataFrame({'x':[1,1,2,4,np.nan]}),AnalysisConfig(method='ecdf',features=['x']))
     assert value['plot']['step']=='end'
-    assert [r['value'] for r in value['plot']['data']]==[.5,.75,1]
-    assert value['used_rows']==4
+    assert value['plot']['kind']=='ecdf' and value['plot']['distribution']['mode']=='exact'
+    anchor,*observed=value['plot']['data']
+    assert anchor['synthetic'] and anchor['value']==0 and anchor['count']==anchor['cumulative_count']==0 and anchor['x']==1
+    assert [(row['x'],row['count'],row['cumulative_count'],row['value']) for row in observed]==[(1,2,2,.5),(2,1,3,.75),(4,1,4,1)]
+    assert all(not row['synthetic'] and row['upper_inclusive'] for row in observed)
+    assert sum(row['count'] for row in value['plot']['data'])==4
+    assert value['used_rows']==4 and value['dropped_rows']==1
+    assert value['distribution_diagnostic']['excluded_invalid_rows']==1 and not value['sampled']
 
 @pytest.mark.parametrize('method',['mannwhitney','kruskal'])
 def test_rank_tests_match_scipy(method):
@@ -35,7 +41,24 @@ def test_lof_detects_isolated_point():
 
 @pytest.mark.parametrize('method,size',[('normality',10001),('ecdf',5001),('lof',10001)])
 def test_bounds_are_explicit(method,size):
-    with pytest.raises(HTTPException):run(pd.DataFrame({'x':np.arange(size),'y':np.arange(size)}),AnalysisConfig(method=method,features=['x','y'],execution_mode='exact'))
+    frame=pd.DataFrame({'x':np.arange(size),'y':np.arange(size)})
+    config=AnalysisConfig(method=method,features=['x','y'],execution_mode='exact')
+    if method=='ecdf':
+        result=run(frame,config)
+        assert result['row_accounting']=='per_column' and not result['sampled']
+        assert len(result['column_results'])==2
+        for entry in result['column_results']:
+            assert entry['status']=='succeeded'
+            child=entry['result'];meta=child['plot']['distribution'];points=child['plot']['data']
+            assert child['used_rows']==size and child['source_rows']==size and not child['sampled']
+            assert meta['mode']=='binned' and meta['approximate'] and meta['valid_rows']==size
+            assert len(points)<=62 and points[0]['synthetic'] and points[-1]['x']==size-1
+            expected,_=np.histogram(np.arange(size),bins=np.array(meta['edges']))
+            assert [point['count'] for point in points[1:]]==expected.tolist()
+            assert [point['value'] for point in points[1:]]==pytest.approx(np.cumsum(expected)/size)
+            assert points[-1]['value']==1 and sum(point['count'] for point in points)==size
+    else:
+        with pytest.raises(HTTPException):run(frame,config)
 
 @pytest.mark.parametrize('method',['ecdf','qq','normality','mannwhitney','kruskal','lof'])
 def test_api_saved_result_and_dataset_projection(tmp_path,monkeypatch,method):

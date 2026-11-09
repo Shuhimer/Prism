@@ -1,0 +1,20 @@
+{
+  "purpose": "R04 bounded SQL preprocessing and actual processed-vector distinct validation",
+  "source": "generated DuckDB range, no source rows materialized in Python",
+  "rows": 1000000,
+  "features": 2,
+  "timing_includes": "full finite-source bounds, normalized moments and exact transformed distinct aggregation; imports excluded",
+  "memory_units": "KiB Linux ru_maxrss absolute; delta is highwater difference, not total allocated memory",
+  "not_claimed": [
+    "100M validation",
+    "SLA",
+    "DuckDB 1.4 runtime verification"
+  ],
+  "elapsed_seconds": 0.41180908599926624,
+  "valid_rows": 1000000,
+  "processed_unique": 35,
+  "returned_state_numbers": 8,
+  "baseline_peak_rss_kib": 218440,
+  "peak_rss_kib": 229104,
+  "peak_delta_kib": 10664
+}

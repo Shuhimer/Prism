@@ -1,0 +1,26 @@
+{
+  "scope": "Read-only same-R04 generalization audit before supervised repair selection",
+  "source": "app.features.analytics.supervised.fit",
+  "fixture": "120 rows; x=tile(arange(8)*2.,15); z=tile([0,1,0,1,1,0,1,0],15); translated x+=1e16; all coordinates remain distinct as originally represented",
+  "split": "train_test_split on indices, random_state42,test_size.25; logistic additionally stratified; both transformations use identical train/holdout indices",
+  "ridge": {
+    "alpha": 1.0,
+    "target": ".3*x+.2*z in original coordinates, held fixed",
+    "heldout_mse_base": 0.00025105181414520337,
+    "heldout_mse_translated": 0.000001991149146726575,
+    "maximum_prediction_difference": 0.023089434984415735,
+    "training_x_scale_base": 4.53578365151308,
+    "training_x_scale_translated": 1.0
+  },
+  "logistic_classification": {
+    "C": 1.0,
+    "max_iter": 1000,
+    "target": "original x>=8, held fixed",
+    "heldout_log_loss_base": 0.14579983425272638,
+    "heldout_log_loss_translated": 0.02864873952366946,
+    "maximum_probability_difference": 0.26081152850277156,
+    "training_x_scale_base": 4.609169604651628,
+    "training_x_scale_translated": 1.0
+  },
+  "interpretation": "Both scores changed through preprocessing/regularization geometry despite equivalent predictors and identical held-out cases. Score improvement does not establish correctness. No supervised product file changed by this probe."
+}

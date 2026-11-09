@@ -38,7 +38,12 @@ def _run_columns(request, execute):
             child=entry['result']
             child['multiple_testing']={'method':'Holm','family_size':len(entries),'available_p_values':len(pvalues),'status':'computed' if pvalues else 'no_available_p_values'}
             if not any(metric['label']=='p-value (Holm)' for metric in child['metrics']):child['metrics'].append({'label':'p-value (Holm)','value':None})
-            if not pvalues:child['notes'].append(f'Holm family retains all {len(entries)} requested columns; no test supplied an available p-value.')
+            if not pvalues:child['notes'].append(f'Omnibus Holm family retains all {len(entries)} requested columns; no omnibus test supplied an available p-value.')
+    contrast_family=None
+    contrast_rows=[]
+    if request.method=='welch_anova' and getattr(request,'welch_contrasts','none')=='all_pairs':
+        from .welch_contrasts import finalize
+        contrast_family,contrast_rows=finalize(entries,request.confidence_level)
     interval_family=None
     if request.method=='bootstrap_mean_ci':
         from .bootstrap_family_summary import family
@@ -61,7 +66,9 @@ def _run_columns(request, execute):
         rows.append({'column':entry['column'],'status':entry['status'],'used_rows':child.get('used_rows'),'dropped_rows':child.get('dropped_rows'),
             **({'selection_method':child['automatic_selection']['strategy'],'selected_rows':child['automatic_selection']['selected_rows']} if child.get('automatic_selection') else {}),
             **({metric['label']:metric['value'] for metric in child.get('metrics',[])} if request.method!='bootstrap_mean_ci' else {}),**batch_extra,'error':entry.get('error')})
-        tables.extend({**table,'title':entry['column']+' · '+table['title']} for table in child.get('tables',[]))
+        tables.extend({**table,'title':entry['column']+' · '+table['title']} for table in child.get('tables',[]) if not(contrast_family is not None and table.get('title')=='Welch pairwise contrasts'))
+    if contrast_family is not None:
+        tables.append({'title':'Welch pairwise contrasts','columns':list(dict.fromkeys(key for row in contrast_rows for key in row)),'rows':contrast_rows})
     first=successful[0]['result']
     columns=list(dict.fromkeys(key for row in rows for key in row))
     return {**{key:first[key] for key in ('source_rows','sampled','sample_rows','population_rows','engine') if key in first},
@@ -71,9 +78,10 @@ def _run_columns(request, execute):
         'method':request.method,'parameters':request.model_dump(),'used_rows':None,'dropped_rows':None,'row_accounting':'per_column',
         **({'multiple_testing':{'method':'Holm','family_size':len(entries),'available_p_values':len(pvalues),'status':'computed' if pvalues else 'no_available_p_values'}} if request.method=='welch_anova' else {}),
         **({'interval_family':interval_family} if interval_family is not None else {}),
+        **({'welch_contrasts':contrast_family} if contrast_family is not None else {}),
         'metrics':[],'plot':None,'tables':[{'title':'Per-column results','columns':columns,'rows':rows}]+tables,'column_results':entries,
         'notes':['Each column is analyzed independently; valid and excluded rows are reported per column. Failed columns are shown, not silently dropped.',
-                 'Holm-adjusted p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.' if pvalues else f'All Welch tests are unavailable; no p-values are eligible for Holm, while the requested family of {len(entries)} columns and all group descriptives are retained.' if request.method=='welch_anova' else 'Mean confidence intervals are approximate pointwise intervals; they do not provide simultaneous family coverage. No p-values or Holm adjustment are computed.' if request.method=='bootstrap_mean_ci' else 'Distribution plots are descriptive; no multiple-test p-values are computed.']}
+                 ('Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.' if request.method=='welch_anova' else 'Holm-adjusted p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.') if pvalues else f'All Welch omnibus tests are unavailable; no omnibus p-values are eligible for their Holm family, while the requested {len(entries)} columns, group descriptives and any separately requested contrast family are retained.' if request.method=='welch_anova' else 'Mean confidence intervals are approximate pointwise intervals; they do not provide simultaneous family coverage. No p-values or Holm adjustment are computed.' if request.method=='bootstrap_mean_ci' else 'Distribution plots are descriptive; no multiple-test p-values are computed.']}
 
 
 def select_result(source, index):

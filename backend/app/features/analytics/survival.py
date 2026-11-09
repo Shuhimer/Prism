@@ -18,16 +18,51 @@ def run(frame,request,features,result):
     if request.method=='kaplan_meier':
         survival=np.cumprod(1-deaths/at_risk)
         variance=np.cumsum(np.divide(deaths,at_risk*(at_risk-deaths),out=np.zeros_like(deaths),where=at_risk>deaths))
-        rows=[{'time':float(time),'at_risk':int(n),'events':int(d),'survival':float(s),'greenwood_se':float(s*np.sqrt(v))} for time,n,d,s,v in zip(times,at_risk,deaths,survival,variance)]
-        idx=np.linspace(0,len(rows)-1,min(1000,len(rows)),dtype=int)
-        result['tables']=[{'title':'Kaplan–Meier (up to 1,000 time points)','columns':list(rows[0]),'rows':[rows[i] for i in idx]}]
-        result['plot']={'kind':'scatter','data':[{'x':r['time'],'y':r['survival'],'group':'Survival probability','size':1} for r in (rows[i] for i in np.linspace(0,len(rows)-1,min(5000,len(rows)),dtype=int))]}
-        if len(rows)>5000:result['notes'].append('The survival plot shows up to 5,000 points across the complete follow-up interval; estimation uses all selected observations.')
-        result['notes'].append('Right-censored Kaplan–Meier. At a tied time, events are processed before censoring. Greenwood standard error; points are survival estimates, not a fitted continuous trend.')
+        rows=[{'time':0.,'at_risk':len(t),'events':0,'censored':0,'survival':1.,'greenwood_se':0.}]
+        rows.extend({'time':float(time),'at_risk':int(n),'events':int(d),'censored':int(c-d),
+                     'survival':float(s),'greenwood_se':float(s*np.sqrt(v))}
+                    for time,n,d,c,s,v in zip(times,at_risk,deaths,counts,survival,variance))
+        # Preserve the existing observed-time risk table; time0 is the explicit
+        # plotting baseline, not an extra observed event/censor time.
+        table_indices=np.linspace(1,len(rows)-1,min(1000,len(rows)-1),dtype=int)
+        curve_indices=np.linspace(0,len(rows)-1,min(5000,len(rows)),dtype=int)
+        censor_rows=[row for row in rows if row['censored']]
+        mark_indices=np.linspace(0,len(censor_rows)-1,min(1000,len(censor_rows)),dtype=int) if censor_rows else []
+        marks=[censor_rows[i] for i in mark_indices]
+        scale=float(times[-1]) if times[-1]>1e100 or times[-1]<1e-100 else 1.
+        def point(row):
+            return {'x':row['time']/scale,'value':row['survival'],'time':row['time'],'time_text':str(row['time']),
+                    'label':str(row['time']),'group':'Survival probability','at_risk':row['at_risk'],
+                    'events':row['events'],'censored':row['censored']}
+        result['tables']=[{'title':'Kaplan–Meier (up to 1,000 time points)','columns':list(rows[0]),'rows':[rows[i] for i in table_indices]}]
+        result['plot']={'kind':'line','step':'end','x_axis_type':'value','x_label':request.target if scale==1 else f'{request.target} (×{scale:.6g})',
+            'y_label':'Survival probability','value_min':0.,'value_max':1.,'time_coordinate_scale':scale,
+            'data':[point(rows[i]) for i in curve_indices],
+            'censor_marks':[{'x':row['time']/scale,'y':row['survival'],'time':row['time'],'time_text':str(row['time']),
+                             'count':row['censored'],'at_risk':row['at_risk'],'events':row['events']} for row in marks]}
+        displayed_censored=sum(row['censored'] for row in marks)
+        result['survival']={'source_rows':len(frame),'used_rows':len(t),'excluded_rows':len(frame)-len(t),
+            'events':int(event.sum()),'censored':int(len(t)-event.sum()),'full_time_points':len(rows)-1,
+            'curve_population_points':len(rows),'baseline_included':True,
+            'displayed_curve_points':len(curve_indices),'omitted_curve_points':len(rows)-len(curve_indices),
+            'risk_table_rows':len(table_indices),'omitted_risk_time_points':len(rows)-1-len(table_indices),
+            'censor_time_points':len(censor_rows),'displayed_censor_time_points':len(marks),
+            'omitted_censor_time_points':len(censor_rows)-len(marks),'displayed_censored_rows':displayed_censored,
+            'omitted_censored_rows':int(len(t)-event.sum())-displayed_censored,
+            'display_thinned':len(curve_indices)<len(rows),'time_coordinate_scale':scale,
+            'curve_rule':'right_continuous_step_after','tie_rule':'events_before_censoring',
+            'confidence_band':'not_computed','estimation_scope':'selected_complete_cohort',
+            'event_definition':'1=event; 0=right censored','extrapolation':'none beyond the last observed duration',
+            'display_policy':'Full selected-cohort estimates first; deterministic endpoint-preserving curve/risk/censor-time thinning.'}
+        result['notes'].append('Right-censored Kaplan–Meier starts at time0/survival1. At tied times events precede censoring; marks count genuine right-censored observations at their post-event survival. Independent censoring is an assumption, not a verified finding.')
+        result['notes'].append('All estimates use the complete selected cohort. Displayed curve/risk/censor times may be thinned with explicit omissions; omitted jumps are not a complete event history. Greenwood standard error is not a confidence band; no tail extrapolation is provided.')
         return result
     if request.target in features or request.event_column in features:raise HTTPException(422,'Duration/event must not also be predictors.')
     if len(data)>20000:raise HTTPException(422,'Cox fitting is limited to 20,000 complete observations.')
-    x=data[features].to_numpy(float);mean=x.mean(axis=0);scale=x.std(axis=0);scale[scale==0]=1;x=(x-mean)/scale
+    from .stable_coordinates import fit_portable
+    raw=data[features].to_numpy(float)
+    x,conditioning=fit_portable(raw)
+    mean=conditioning['mean'];scale=conditioning['scale']
     events_x=(x*event[:,None]).sum(axis=0);penalty=request.alpha
     def objective(beta):
         eta=x@beta;shift=float(eta.max());weights=np.exp(eta-shift)
@@ -43,7 +78,10 @@ def run(frame,request,features,result):
     increments=deaths*np.exp(-shift)/np.maximum(risk,1e-300);horizon=request.hyperparameters.survival_time
     cumulative=float(increments[times<=horizon].sum())
     result['tables']=[{'title':'Cox PH coefficients (standardized predictors)','columns':['feature','coefficient','hazard_ratio'],'rows':[{'feature':name,'coefficient':float(b),'hazard_ratio':float(np.exp(b))} for name,b in zip(features,fit.x)]}]
-    result['simulation']={'version':1,'kind':'cox','features':features,'target':f'Survival probability at {horizon:g}','classification':False,'mean':mean.tolist(),'scale':scale.tolist(),'baseline':np.median(data[features].to_numpy(float),axis=0).tolist(),'minimum':data[features].min().tolist(),'maximum':data[features].max().tolist(),'coef':fit.x.tolist(),'cumulative_hazard':cumulative}
+    result['simulation']={'version':2,'kind':'preconditioned_v2','model_kind':'cox','features':features,'target':f'Survival probability at {horizon:g}','classification':False,
+        'mean':mean,'scale':scale,'preconditioning':{key:conditioning[key] for key in ('anchor','prescale')},
+        'baseline':np.asarray(np.median(raw.astype(np.longdouble),axis=0),dtype=float).tolist(),
+        'minimum':data[features].min().tolist(),'maximum':data[features].max().tolist(),'coef':fit.x.tolist(),'cumulative_hazard':cumulative}
     from .input_support import summarize
     result['simulation']['input_support'] = summarize(data[features])
     from .evaluation import record

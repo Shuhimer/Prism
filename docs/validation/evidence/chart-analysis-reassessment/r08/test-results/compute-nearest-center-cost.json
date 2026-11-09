@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "mode": "ordinary_baseline",
+      "rows": 8192,
+      "centers": 12,
+      "features": 30,
+      "seconds": 0.03842310899926815,
+      "precall_peak_rss_kib": 29752,
+      "peak_rss_kib": 53912,
+      "peak_delta_kib": 24160,
+      "reference_checked_rows": 16,
+      "mismatches": 0
+    },
+    {
+      "mode": "ordinary_helper",
+      "rows": 8192,
+      "centers": 12,
+      "features": 30,
+      "seconds": 0.05068022100022063,
+      "precall_peak_rss_kib": 29936,
+      "peak_rss_kib": 40504,
+      "peak_delta_kib": 10568,
+      "reference_checked_rows": 16,
+      "mismatches": 0
+    },
+    {
+      "mode": "risky_unique",
+      "rows": 8192,
+      "centers": 12,
+      "features": 30,
+      "seconds": 1.8717907579994062,
+      "precall_peak_rss_kib": 29764,
+      "peak_rss_kib": 43120,
+      "peak_delta_kib": 13356,
+      "reference_checked_rows": 16,
+      "mismatches": 0
+    },
+    {
+      "mode": "risky_repeated",
+      "rows": 8192,
+      "centers": 12,
+      "features": 30,
+      "seconds": 0.07581159099936485,
+      "precall_peak_rss_kib": 31692,
+      "peak_rss_kib": 40412,
+      "peak_delta_kib": 8720,
+      "reference_checked_rows": 16,
+      "mismatches": 0
+    }
+  ],
+  "qualifications": "One synthetic bounded8192-row batch per freshprocess, inputgeneration/imports excludedfromtime but includedinbaselineRSS; peakdelta ishighwater notallocation; no100M/SLA/speedupclaim; exactfullsquaredDecimal4096 oracle outsidecosttime",
+  "workspace": "8MiB difference+square Float64 chunk budget plus bounded masks/distance arrays; 2048-entry per-call differing-center-coordinate LRU; no rawsourceN collection"
+}

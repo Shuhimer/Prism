@@ -28,7 +28,7 @@ RECEIPT_FIELDS = frozenset({'evaluation_rows', 'valid_rows', 'excluded_rows', 'd
     'bin_rule', 'sparse_bins', 'empty_bins', 'full_curve_points', 'display_thinned', 'threshold_rule',
     'average_precision_rule', 'baseline', 'residual_definition', 'display_policy', 'fitted_coordinate_scale',
     'residual_coordinate_scale', 'numeric_policy', 'plotting_positions', 'reference_line', 'statistics_scope',
-    'coordinate_limited_rows'})
+    'coordinate_limited_rows','positive_class_source'})
 TABLE_COLUMNS = {
     'Reliability bins': {'bin', 'lower', 'upper', 'upper_inclusive', 'count', 'mean_probability', 'observed_fraction', 'status'},
     'Precision-recall curve': {'recall', 'precision'},
@@ -135,6 +135,9 @@ def diagnostic_projection(source, key, *, view='summary', table_index=0, for_age
         result['table_summary'] = {'source_tables': len(component.get('tables', [])), 'returned_tables': len(result['tables']),
                                    'row_limit': 200, 'individual_predictions_included': False,
                                    'numeric_text_policy':'Long numeric text is displayed to 30 significant decimal digits; original-unit statuses remain unchanged.'}
+        if source.get('method') in CLASSIFIERS:
+            from .approved_evidence import bound_diagnostic_class_labels
+            result=bound_diagnostic_class_labels(result,source)
         while len(json.dumps(result,ensure_ascii=False)) > 58000:
             table = max(result['tables'], key=lambda value:len(json.dumps(value,ensure_ascii=False)),default=None)
             if table is None or len(table['rows']) <= 2:break

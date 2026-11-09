@@ -50,7 +50,7 @@ class Hyperparameters(BaseModel):
     forest_bootstrap: bool = True
     max_leaf_nodes: int = Field(31, ge=2, le=128)
     l2_regularization: float = Field(0, ge=0, le=100000, allow_inf_nan=False)
-    pca_components: int = Field(2, ge=2, le=10)
+    pca_components: int = Field(2, ge=1, le=10)
     kmeans_init: Literal["k-means++", "random"] = "k-means++"
     kmeans_tol: float = Field(0.0001, gt=0, le=0.1, allow_inf_nan=False)
     batch_size: int = Field(8192, ge=128, le=32768)

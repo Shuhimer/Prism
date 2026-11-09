@@ -1,0 +1,3 @@
+# Analyses R11 — scoped dispatch review
+
+**PASS for this perspective.** Read peer R10 conclusions and current shared plot chain: recorded scenarios, ordinary classifier heatmaps and ordinary AR/KM projections are mutually exclusive. The accepted11-case delta covers saved autoregression finite-Y/no-refit plus ridge/logistic scenarios and ordinary forecast/KM artifacts. Authorization, selected-field privacy and original evaluation meaning remain unchanged. No other confirmed normal-workflow gap or necessary addition/removal found. Reused prior acceptance; no new tests, sweeps, source edits, historical changes or future files.

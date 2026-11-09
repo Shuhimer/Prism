@@ -1,0 +1,6 @@
+{
+  "command": "PRISM_RUN_CLUSTER_TESTS=1 PRISM_REVIEW_STATIC_DIR=/tmp/reassessment-r05-reset-ux-dist .venv/bin/python -m pytest backend/tests/cluster -q --tb=short",
+  "result": "92 passed, 14 skipped, 3 warnings in 155.90s",
+  "exit_code": 0,
+  "scope": "Actual local PostgreSQL/RabbitMQ/S3/multiple API and worker runtime on frozen R05 backend; optional browser checks remain skipped, screenshots have separate receipts."
+}

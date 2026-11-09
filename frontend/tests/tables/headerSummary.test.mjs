@@ -9,7 +9,7 @@ test('header histograms retain bounds, constants, missing and invalid values',()
  assert.equal(data.missing_count,1);assert.equal(data.invalid_count,1);
  assert.deepEqual(summarizeHeader([2,2],'numeric').bins,[{lower:2,upper:2,count:2,upper_inclusive:true}]);
  const extreme=summarizeHeader([-1e308,0,1e308],'numeric');
- assert.equal(extreme.bins.reduce((n,b)=>n+b.count,0),3);
+ assert.equal(extreme.status,'unavailable');assert.equal(extreme.valid_count,3);assert.deepEqual(extreme.bins,[]);
  assert.equal(summarizeHeader([null],'numeric').valid_count,0);
 });
 test('categorical summaries bound output without losing tail or missing counts',()=>{
@@ -48,3 +48,17 @@ test('typed local preview histogram bounds and selection match exact string valu
  assert.equal(summary.valid_count,2);assert.equal(summary.bins[0].count,2);assert.equal(summary.bins[0].filter_lower,values[0]);assert.equal(summary.bins[0].filter_upper,values[1]);
  assert.equal(summarySelection('n',summary,0)[1].value,values[1]);
 });
+
+ test('local numeric summaries reject unrepresentable coordinates without inventing invalid rows or bins',()=>{
+ for(const values of [['1e-400','2e-400'],['3.4e308','1'],[-1.6e308,1.6e308]]){
+  const data=summarizeHeader(values,'numeric');
+  assert.equal(data.status,'unavailable');assert.equal(data.valid_count,2);assert.equal(data.invalid_count,0);
+  assert.deepEqual(data.bins,[]);assert.match(data.reason,/cannot represent/);assert.deepEqual(summarySelection('n',data,0),[]);
+ }
+ const zeros=summarizeHeader(['0e-400','-0e-999',0],'numeric');
+ assert.equal(zeros.status,'ready');assert.equal(zeros.valid_count,3);assert.equal(zeros.bins.length,1);assert.equal(zeros.bins[0].count,3);
+ const ordinary=summarizeHeader(['0','1','2','3','4','5','6','7','8'],'numeric');
+ assert.equal(ordinary.status,'ready');assert.equal(ordinary.bins.reduce((n,b)=>n+b.count,0),9);
+ const large=summarizeHeader([1e308,1.2e308,1.6e308],'numeric');
+ assert.equal(large.status,'ready');assert.ok(large.bins.every(b=>Number.isFinite(b.lower)&&Number.isFinite(b.upper)));assert.equal(large.bins.reduce((n,b)=>n+b.count,0),3);
+ });

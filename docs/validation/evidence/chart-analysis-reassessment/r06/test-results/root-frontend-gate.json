@@ -1,0 +1,8 @@
+{
+  "scope": "Current b7b4 frozen frontend at the start of actual R06, before any R06 frontend edits. Full Node22 gate; overlapping earlier70-file/23-file runs are not summed.",
+  "command": "Node22 --test tests/*/*.test.mjs",
+  "test_files": 70,
+  "result": "426 passed, 0 failed, 0 skipped in30.712s",
+  "exit_code": 0,
+  "ui_index_sha256": "b7b4d480e4486a9ce9896048a5ecef9a4bd87c32d887178b6e1462da013c6ed8"
+}

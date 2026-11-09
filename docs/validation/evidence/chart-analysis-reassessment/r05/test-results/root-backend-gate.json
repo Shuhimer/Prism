@@ -1,0 +1,12 @@
+{
+  "command": ".venv/bin/python -m pytest backend/tests -q --tb=short",
+  "result": "3042 passed, 110 skipped, 90 warnings in 524.99s (0:08:44)",
+  "exit_code": 0,
+  "log_sha256": "89952b3b087d0c4096e2d093c09010ffba66cd924851c7d401a568af0b6c7a85",
+  "scope": "Full frozen R05 backend including exact class-label paging, selected-classifier public privacy, native OLS preflight, common-holdout stable preprocessing, constant-axis density2d and nullable saved ratios.",
+  "backend_source": {
+    "python_files": 255,
+    "sha256": "a4628a06fe722d33ff892f33b6e92dfe130265adf37dc10d87c2a6b3340654e8",
+    "algorithm": "Sorted relative path, NUL, binary SHA-256 for each backend/app Python source."
+  }
+}

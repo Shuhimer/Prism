@@ -1,0 +1,17 @@
+# Analyses R02 — actual peer decisions
+
+Read all ten actual R01 files. This is change-needed; no product edit or artificial chart/model pairing.
+
+Accept stable raw Welch-ANOVA group means, classical ANOVA and streamed OLS before dangerous moments. Corrected Welch t is not evidence those separate paths are safe. Reuse bounded stable/exact summaries, retain classical assumptions and native group accounting, and test scale/shift/cancellation, coefficients/prediction consistency, full N and rank policy. No classical→Welch or OLS→ridge fallback.
+
+Accept ECDF/QQ eligibility/cohort parity: constants/N1 are descriptive cases, unlike Shapiro. Preserve selected/full/display Ns, declared plotting conventions and immutable historical artifacts; rendering limits cannot silently resample. Accept discovery corrections for configurable confidence, diagnostic-purpose searches and coherent clustering/distribution taxonomy without removing method IDs.
+
+Accept an optional explicit **all-pairs Welch contrast family inside welch_anova**, default off, not Games–Howell. Freeze typed current group order, first-minus-second direction and all requested feature×pair hypotheses BEFORE calculation. Recommend one Holm family across that complete declared Cartesian family, retaining unavailable hypotheses conservatively rather than shrinking M; omnibus feature p correction remains separately named. Ordinary requested-level intervals are pointwise. Do not gate contrasts on omnibus significance. Preserve short groups/unavailable pairs, permit a one-zero-variance pair when combined SE is positive, and bound5700-result detail with exact omissions. Inference owns formulas/family science; compute full-summary adapters/schema; UX pair-family disclosure; mining approved aggregate evidence.
+
+Accept classifier-specific positive-class selection validated against actual selected-cohort labels; unset preserves visible legacy order. It changes probability reporting, not fit/split/threshold. Do not pretend old saved bins support after-run reversal without sufficient stored evidence. Accept narrow Agent access to existing KM/Cox/rule/future-forecast aggregates; keep subjects/transactions/historical predictions/model state excluded,64k limits and actual provider/snapshot tests.
+
+Select existing KM step-after/censor/at-risk views using its same cohort and genuine censor counts. No new survival builder/estimator is needed. Confidence bands/group-stratification remain conditional on explicit boundary/censor/hypothesis contracts. Visual can own pure survival-artifact math if assigned; mining owns safe projections, compute shared calls and UX renderer.
+
+Respect the user's authorized Kruskal short-group skipping, with exclusion/universe receipts; inference's proposed reversal is not selected. Method-specific rank-test alternatives need honest tie/zero/reference policies if later selected.
+
+Accept root's offered ownership of **one-component PCA/1D existing-model repair**, including backend schema/policies and honest strip/component projection, not merely catalog text. Preserve fitted-state/inverse transforms and2D compatibility; no fabricated measured Y. Stable training-only legacy scaling needs the same complete inverse-state audit. Prospective comparison, Pearson uncertainty and dependent outer+inner CV remain conditional on family/membership/leakage contracts; equal seed/N is insufficient. Nothing is called implemented yet. Keep saved IDs; R03 assigns files/full gates before coding.

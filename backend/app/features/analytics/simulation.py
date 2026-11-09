@@ -14,7 +14,12 @@ def tree_state(tree, classification=False):
 
 def encode(pipeline, x, features, target, classification=False):
     scaler,model=pipeline.steps[0][1],pipeline.steps[-1][1]
-    state={'version':1,'features':features,'target':target,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),'baseline':np.median(np.asarray(x),axis=0).tolist(),'minimum':np.min(np.asarray(x),axis=0).tolist(),'maximum':np.max(np.asarray(x),axis=0).tolist(),'classification':classification}
+    raw=np.asarray(x,dtype=float)
+    state={'version':1,'features':features,'target':target,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),
+        'baseline':np.asarray(np.median(raw.astype(np.longdouble),axis=0),dtype=float).tolist(),
+        'minimum':np.min(raw,axis=0).tolist(),'maximum':np.max(raw,axis=0).tolist(),'classification':classification}
+    if hasattr(scaler,'preconditioning_'):
+        state['preconditioning']={key:list(scaler.preconditioning_[key]) for key in ('anchor','prescale')}
     from .input_support import summarize
     state['input_support'] = summarize(x)
     if classification:state['classes']=model.classes_.tolist()
@@ -38,6 +43,8 @@ def encode(pipeline, x, features, target, classification=False):
         else:coef=np.asarray(model.coef_).tolist();intercept=np.asarray(model.intercept_).tolist()
         state.update(kind='linear',coef=coef,intercept=intercept)
     else:raise HTTPException(422,'This predictor cannot be represented safely for scenarios.')
+    if 'preconditioning' in state:
+        state.update(version=2,model_kind=state['kind'],kind='preconditioned_v2')
     import json
     if len(json.dumps(state))>8_000_000:raise HTTPException(422, 'Scenario state exceeds 8 MB. Reduce tree count/depth or training rows.')
     return state
@@ -52,9 +59,24 @@ def tree_predict(tree,x):
 
 
 def predict(state, values):
-    x=(np.asarray(values,dtype=float)-state['mean'])/state['scale']
-    kind=state['kind']
-    if kind=='linear':raw=np.asarray(state['coef'])@x+state['intercept']
+    kind=state.get('kind')
+    if kind=='preconditioned_v2':
+        if state.get('version')!=2 or state.get('model_kind') not in {'linear','forest','histogram','svr','cox'} or 'preconditioning' not in state:
+            raise HTTPException(422,'Invalid preconditioned scenario protocol.')
+        kind=state['model_kind']
+        from .stable_coordinates import transform_portable
+        conditioning=state['preconditioning']
+        if not isinstance(conditioning,dict):raise HTTPException(422,'Invalid portable preprocessing state.')
+        raw=np.asarray(values,dtype=float)
+        if raw.shape!=(len(state['features']),):raise HTTPException(422,'Scenario coordinates must match recorded features.')
+        x=transform_portable(raw.reshape(1,-1),{**conditioning,'mean':state['mean'],'scale':state['scale']})[0]
+    else:
+        if state.get('version') not in (None,1) or 'preconditioning' in state:
+            raise HTTPException(422,'Unsupported scenario protocol; preconditioned states require version2 and their explicit model wrapper.')
+        x=(np.asarray(values,dtype=float)-state['mean'])/state['scale']
+    if kind=='linear':
+        from .finite_affine import dot
+        raw=dot(x,state['coef'],state['intercept'])
     elif kind=='forest':raw=np.mean([tree_predict(t,x.astype(np.float32)) for t in state['trees']],axis=0)
     elif kind=='histogram':raw=np.asarray(state['intercept']).ravel()+np.sum([[tree_predict(t,x) for t in stage] for stage in state['trees']],axis=0)
     elif kind=='svr':

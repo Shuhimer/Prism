@@ -1,0 +1,13 @@
+# Charts R02 — actual peer response
+
+Read all ten actual R01 files. Accept the demonstrated chart corrections together; no product edits or additions quota.
+
+**Select existing correctness fixes.** Visual/inference reproduced native NULL versus literal None KDE merging, unit-dependent bandwidth, and outlier-cap tail asymmetry. Preserve native group tokens/predicates, use stable dimensionless density arithmetic with raw-unit applied bandwidth, and retain full finite N plus explicit approximation. Count all box outliers before deterministic two-tail display; expose displayed/omitted/per-tail counts. Compute’s finite-weight percentage/Pareto and unnecessary box-STDDEV failures require stable normalization/kind-specific summaries, never clipping or missing-as-zero. My legacy category-overflow concern remains complementary: report full/displayed category counts and omitted mass; no additive Other for means/medians. Test both engines and legacy/extended routes.
+
+Accept UX’s matrix-purpose naming, goal search and valid/unavailable ACF/PACF help. Preserve stable IDs and saved defaults. Review generic projected point ties versus native precision/group scope through actual replay; do not promise native row identity from rounded coordinates. No chart deletion is justified merely by shared glyphs.
+
+**Select reported-estimate intervals.** A row-preserving forest view is distinct from interval-band extrema and dumbbell means. Roles: category label, numeric estimate, supplied lower/upper, optional rendered group, explicit reference. Require lower<=upper, but not estimate containment. No CI fitting, automatic95% label or significance claim. Preserve duplicate lanes and exact native tuple selection; bounded full rows, engineering text/status and viewport/data alternatives. Linear axes can be complete initial scope; log/reference semantics require explicit agreement.
+
+**Conditionally select two-sample QQ.** It directly compares empirical group quantiles, unlike normal QQ/ECDF/KS. Prefer a QQ reference mode retaining normal as default: one measure, exactly two typed groups, full finite group Ns/type7 interpolation and bounded grid including tails. Native ranks precede bounded fetch, no hidden source sample. Use common units/engineering scale and identity reference; interpolated points generate no source predicates. Constants/unequal N are descriptive, not tests. Defer only if these contracts cannot be met.
+
+Ownership: visual science/shape, compute schemas/aggregate bindings, UX controls/rendering; I can own actual Agent apply/save/public/native-replay gates. Survival step/censor/risk is an existing analysis artifact, not another builder ID.

@@ -191,6 +191,8 @@ PYTHONPATH=backend .venv/bin/python tools/backup_restore.py restore \
 
 ## 업그레이드
 
+API·worker·dispatcher와 프런트엔드는 같은 릴리스의 이미지로 갱신합니다. 새 좌표 전처리가 포함된 저장 모델은 JSON 아티팩트 v2이며 기존 v1은 계속 읽습니다. 새 시나리오도 버전이 있는 종류 봉투를 사용합니다. 구버전 소비자는 새 상태를 지원 불가로 처리하므로, 업데이트가 끝나기 전에 새 분석·모델 생성을 재개하지 않습니다. 이 변경은 추가 DB 마이그레이션·인프라를 요구하지 않습니다. [수치·저장 계약](../development/README.md#차트분석의-수치저장-계약)과 실제 릴리스별 인수 결과를 확인합니다.
+
 1. 변경 사항·migration·의존 드라이버 변경을 검토하고 staging에서 같은 데이터 형태로 검증한다.
 2. 복구 가능한 백업과 현재 이미지/values/Secret 버전을 확보한다.
 3. 새 commit 태그 이미지를 빌드·push하고 `helm template`/`helm lint`를 실행한다.

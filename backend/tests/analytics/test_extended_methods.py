@@ -57,6 +57,8 @@ def test_km_right_censoring_ties():
     frame=pd.DataFrame({'duration':[1,2,2,3,4],'event':[1,1,0,1,0]})
     result=run(frame,AnalysisConfig(method='kaplan_meier',features=['duration'],target='duration',event_column='event'))
     assert [r['survival'] for r in result['tables'][0]['rows']]==pytest.approx([.8,.6,.3,.3])
+    assert [r['censored'] for r in result['tables'][0]['rows']]==[0,1,0,1]
+    assert result['plot']['step']=='end' and result['plot']['data'][0]['value']==1
 
 
 def test_cox_direction_and_scenario():
@@ -147,7 +149,11 @@ def test_search_does_not_train_on_holdout_labels(data):
     changed=run(altered,request)
     assert original['search']['best_parameters']==changed['search']['best_parameters']
     assert original['simulation']['coef']==pytest.approx(changed['simulation']['coef'])
-    assert original['simulation']['mean']==pytest.approx(data.iloc[train][['x','z']].mean().tolist())
+    training=data.iloc[train][['x','z']]
+    state=original['simulation'];conditioning=state['preconditioning']
+    assert conditioning['anchor']==pytest.approx(training.min().tolist())
+    assert conditioning['prescale']==pytest.approx((training.max()-training.min()).tolist())
+    assert np.asarray(conditioning['anchor'])+np.asarray(conditioning['prescale'])*state['mean']==pytest.approx(training.mean().tolist())
 
 
 def test_timestamp_forecast_keeps_calendar_units():
@@ -183,10 +189,10 @@ def test_km_plot_covers_complete_followup(n):
     frame=pd.DataFrame({'duration':np.arange(1,n+1),'event':np.ones(n)})
     result=run(frame,AnalysisConfig(method='kaplan_meier',target='duration',event_column='event'))
     points=result['plot']['data'];times=[p['x'] for p in points]
-    assert len(points)==min(n,5000) and times==sorted(set(times))
-    assert times[0]==1 and times[-1]==n
+    assert len(points)==min(n+1,5000) and times==sorted(set(times))
+    assert times[0]==0 and times[-1]==n and result['plot']['step']=='end'
     assert max(np.diff(times))<=np.ceil(n/4999)
-    for point in points:assert point['y']==pytest.approx((n-point['x'])/n,abs=1e-10)
+    for point in points:assert point['value']==pytest.approx((n-point['x'])/n,abs=1e-10)
     assert result['used_rows']==n and result['tables'][0]['rows'][-1]['time']==n
 
 

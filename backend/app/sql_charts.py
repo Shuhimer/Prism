@@ -15,6 +15,11 @@ def prepare(identifier: str, config: ChartConfig):
     profile,columns,sql=context(identifier,config)
     from .features.visualization.contracts import validate, extended
     validate(config,columns)
+    if config.kind=='box':
+        from .features.visualization.service import prepare as shared_box
+        result=shared_box(identifier,config)
+        result['execution_receipt']={'entrypoint':'duckdb','engine':'duckdb','reason':'Shared full-source box quantile/tail contract'}
+        return result
     if extended(config,columns):
         from .features.visualization.service import prepare
         return prepare(identifier,config)
@@ -59,14 +64,11 @@ def prepare(identifier: str, config: ChartConfig):
             bounds=e.rows(connection,f'SELECT min({measure}) AS lo,max({measure}) AS hi FROM ({sql})')[0]
             low,high=bounds['lo'],bounds['hi']
             if low is None: raise HTTPException(422,'유효한 수치가 없습니다.')
-            if low==high: low-=.5;high+=.5
-            edges=np.linspace(low,high,config.bins+1)
-            bucket='CASE '+ ' '.join(f'WHEN v<{e.literal(float(edges[i+1]))} THEN {i}' for i in range(config.bins-1))+f' ELSE {config.bins-1} END'
+            from .features.visualization.finite_edges import finite_edges,sql_bucket,histogram_result
+            edges=finite_edges(low,high,config.bins)
+            bucket=sql_bucket('v',edges,e.literal)
             counts=e.rows(connection,f'SELECT {bucket} AS bucket,count(*) AS count FROM (SELECT {measure} AS v FROM ({sql})) WHERE v IS NOT NULL GROUP BY bucket')
-            counts={row['bucket']:row['count'] for row in counts}
-            result['data']=[{'label':f'{edges[i]:.3g}–{edges[i+1]:.3g}','value':counts.get(i,0)} for i in range(config.bins)]
-            result['selections']=[selection(f'{config.y}: {edges[i]:.6g}–{edges[i+1]:.6g}',range_condition(config.y,edges[i],edges[i+1],i==config.bins-1)) for i in range(config.bins)]
-            result['note']='전체 유효 수치의 구간별 빈도 · 서버 집계'
+            histogram_result(result,config.y,edges,{row['bucket']:row['count'] for row in counts},config.bins)
         elif config.kind=='box':
             label=e.category(config.x) if config.x in columns else "'전체'"
             base=f'SELECT {label} AS label,{measure} AS v FROM ({sql}) WHERE {measure} IS NOT NULL'
@@ -88,26 +90,22 @@ def prepare(identifier: str, config: ChartConfig):
             result['note']='Tukey 1.5×IQR · 최대 60그룹, 이상치 그룹당 50개 · '+('근사 분위수(t-digest), 전체 행 집계' if approximate else '정확 분위수, 서버 집계')
             result['approximate']=approximate
         else:
-            if config.x not in columns: raise HTTPException(422,'X축 열을 선택해 주세요.')
-            continuous=result['x_axis_type']!='category'
-            key=e.coordinate(config.x,columns[config.x]) if continuous else e.category(config.x)
-            if continuous: sql=f'SELECT * FROM ({sql}) WHERE {key} IS NOT NULL'
-            keys=[f'{key} AS label'];groups=['label']
-            if config.kind=='stacked':
-                if config.group not in columns: raise HTTPException(422,'누적 막대의 그룹 열을 선택해 주세요.')
-                keys.append(f'{e.category(config.group)} AS "group"');groups.append('"group"')
-            aggregation={'sum':'sum','mean':'avg','count':'count','median':'median','min':'min','max':'max'}[config.aggregation]
-            value=f'{aggregation}({measure})'
-            if config.aggregation=='sum': value=f'coalesce({value},0)'
-            from .features.metrics.expressions import sql as metric_sql
-            value=metric_sql(config.y,value)
-            grouped=f'SELECT {",".join(keys)},{value} AS value FROM ({sql}) GROUP BY {",".join(groups)}'
-            limit=20 if config.kind=='radar' else 200
-            negative='bool_or(value<0) OVER ()' if config.kind in {'pie','donut','treemap','funnel','radar'} else 'FALSE'
-            data=e.rows(connection,f'SELECT *,{negative} AS _negative FROM ({grouped}) ORDER BY {",".join(groups)} LIMIT {limit+1}')
-            if config.kind in {'pie','donut','treemap','funnel','radar'} and data and data[0]['_negative']: raise HTTPException(422,'이 차트에는 음수 집계 결과를 사용할 수 없습니다.')
-            for row in data: row.pop('_negative',None)
-            result.update(data=data[:limit],truncated=len(data)>limit,note=f'전체 행을 서버 집계 · 분류 이름순 최대 {limit}개 조합 표시')
+            if config.x not in columns:raise HTTPException(422,'Select an X column.')
+            from .features.visualization.source import Source
+            from .features.visualization.numeric_aggregates import collect,number
+            source=Source(connection,sql,columns,config);source.axis=result['x_axis_type']
+            keys=[('label',source.x())]
+            if config.kind=='stacked':keys.append(('group',e.category(config.group)))
+            rows,receipt=collect(source,keys,[('value',config.y,config.aggregation)],20 if config.kind=='radar' else 200,partial=True,nonnegative=config.kind in {'pie','donut','treemap','funnel','radar'})
+            data=[]
+            for row in rows:
+                value,status,text=number(row['_values']['value']['value'])
+                datum={'label':row['label'],'value':value}
+                if config.kind=='stacked':datum['group']=row['group']
+                if status!='finite':datum.update(value_status=status,value_text=text,raw_value=value,source_count=row['source_count'],contributing_count=row['_values']['value']['contributing_count'],excluded_count=row['source_count']-row['_values']['value']['contributing_count'])
+                data.append(datum)
+            receipt.update(coordinate_rows=receipt['source_rows'],excluded_coordinate_rows=count-receipt['source_rows'],source_rows=count,excluded_rows=count-receipt['contributing_rows'])
+            result.update(data=data,aggregation=receipt,truncated=receipt['omitted_groups']>0,note='Full filtered aggregate population; bounded category prefix with explicit source/contribution/omission receipts; no hidden source sample.')
             result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
         if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
         return finish_axes(result,config)

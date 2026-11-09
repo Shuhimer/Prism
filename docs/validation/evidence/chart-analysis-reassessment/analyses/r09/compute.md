@@ -1,0 +1,3 @@
+# Analyses R09 — fast review, PASS
+
+Inspected nearest_centers.assign and models.infer's sole KMeans consumer. Ordinary NumPy distances remain; risky rows use exact relative scores with first-tie order,8MiB float-temporary chunks and bounded2048-entry per-call cache. Empty batches remain empty; fit, centers, preprocessing and schema stay unchanged. Prior actual saved predictions/invalid masks and measured ordinary/risky costs cover this change. Reuse root's3114-backend/92-cluster18330 acceptance; no new normal-workflow or resource defect is confirmed. PASS for this perspective. No repeated tests/benchmarks, product edits, forced estimator/removal or future-round response; root owns collective counters.

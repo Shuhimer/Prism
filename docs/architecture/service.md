@@ -32,7 +32,7 @@ flowchart LR
 | 작업·복구 | 접수와 outbox 트랜잭션, lane admission, lease·fencing, 로컬 큐 슬롯 소유권 | `cluster/test_cluster.py`, `test_cache_scheduling.py`, `infrastructure/test_job_admission.py` |
 | 데이터·모델링 | 불변 Parquet, 다중 소스 join/pivot, 관리 소스의 원자적 버전 게시·schema drift | `data/`, `cluster/test_managed_sources_cluster.py` |
 | 전처리 | DAG source/분기/Join/Concat, GUI 표현식, 자유 Python의 별도 컨테이너/Job | `data/test_preparation.py`, `cluster/test_preparation_cluster.py` |
-| 차트·대시보드 | 46종의 입력과 선택 조건, 시간 집계, 공유 화면의 실제 표시 컬럼 제한 | `dashboard/test_chart_catalog.py`, `tools/charts_acceptance.py` |
+| 차트·대시보드 | 47종의 입력과 선택 조건, 시간 집계, 공유 화면의 실제 표시 컬럼 제한 | `dashboard/test_chart_catalog.py`, `tools/charts_acceptance.py` |
 | 통계·ML | 목적별 분석, 저장 실행·모델·시나리오, JSON 기반 안전한 예측 상태 | `analytics/`, `tools/analytics_acceptance.py` |
 | AI | 집계 메타데이터·텍스트 화면 맥락·typed tool, 제안 검증과 사용자 적용 | `ai/`, `tools/improvement_acceptance.py` |
 | 운영 | 계정·활동·보존·복구·스케줄·SMTP, 백업/복원과 비루트 배포 | `accounts/`, `infrastructure/`, `cluster/test_backup_restore.py` |
@@ -99,4 +99,16 @@ Parquet 조회·프로파일링은 Polars와 DuckDB 모두 S3 범위 읽기를 �
 Kubernetes 실행은 로컬 중첩 환경에서 overlay mount 제약과 `/dev/kmsg` 부재 때문에 kubelet을 시작하지 못했다. Docker의 실제 격리·출력 전달 테스트와 Kubernetes Job 설정/전달 코드 검증은 통과했지만, 실제 Kubernetes/CNI, IAM 및 외부 AI 제공자 연동은 대상 환경의 인수 항목이다.
 
 
-최신 차트·분석 확장과 카탈로그46종/52종의 실제 실행·공유·UI 검증은 [추가 확장 검증 기록](../validation/chart-analysis-followup.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신46종 전체의 단일 실행으로 재명명하지 않는다.
+최신 차트·분석 확장과 카탈로그47종/52종의 실제 실행·공유·UI 검증은 [추가 확장 검증 기록](../validation/chart-analysis-followup.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신47종 전체의 단일 실행으로 재명명하지 않는다.
+
+### 차트·분석 재검토의 현재 경계
+
+[추정치·구간과 분석 결과 비교](../product/chart-analysis-reassessment.md)는 새 forest와 기존 분석의 대비·방향·분포·생존·1차원 기능을 설명한다. [실제 검토 기록](../validation/chart-analysis-reassessment.md)은 영역별 최대 30라운드와 연속 3회 PASS 종료 조건, 채택·제거 의견·조건부 설계 및 실행 범위를 구분한다.
+
+전처리는 학습 범위에서 적합하는 재사용 가능한 원점·배율 단계와 표준화 단계로 구성한다. 큰 상수 이동이나 단위 변경으로 모델 목적함수가 달라지지 않도록 프레임·SQL 배치·CV·저장 후 예측·시나리오가 같은 의미의 변환을 사용한다. 평가 분할은 새로 만들지 않는다. 원본 행, 실제 처리 행, 평가 행, 표시 행을 구분하며 표시 한도로 통계 범위를 바꾸지 않는다.
+
+새 좌표 변환을 포함한 저장 모델은 v2, 기존 저장 모델은 v1 읽기를 유지한다. 시나리오도 새 종류 봉투를 검증해 구버전 코드가 새 상태를 기존 원시 단위로 잘못 해석하지 않도록 한다. 데이터베이스 마이그레이션이나 추가 외부 서비스는 필요하지 않으며, API·worker는 같은 릴리스 이미지를 사용한다. 코드 함수 검증은 혼재 버전의 실제 Kubernetes 롤아웃 인수를 대체하지 않는다.
+
+### 저장된 K-means 예측의 수치 범위
+
+저장 모델의 중심·전처리는 유지하고, 일반 입력은 NumPy 최근접 중심 경로를 사용합니다. 거리 제곱의 오버플로·언더플로 또는 비교 정밀도가 위험한 행만 공통 항 `||x||²`를 제거한 표현을 정확한 Float64 기반 Decimal 비교로 확인합니다. 같은 거리의 선택 순서를 유지합니다. 임시 거리 작업 공간과 중복 행 캐시는 별도로 제한하며 기존 예측 배치를 사용합니다. 모델 재학습·새 스키마·원천 전체 Python 수집을 추가하지 않습니다. 예외적인 입력의 정확 비교 비용은 일반 경로와 다르므로 합성 배치 측정을 운영 SLA로 해석하지 않습니다.

@@ -1,0 +1,10 @@
+{
+  "base_full_backend_sha256": "18330d90beddcec0312bc1127ba2850623fc0c163c3afcf8342c34d6b1508ed1",
+  "current_backend_sha256": "7529d1cce45093206881c763d729fcaa8b5a5331fd2fb144eae2bd9ab5b119cb",
+  "backend_delta": "Only shared_boards.py scenario dispatch fallback if\u2192elif; verified from staged R08 source and current diff.",
+  "affected_gate": "11 passed in9.06s; actual saved AR scenario retains3finite y, no refit; original AR/KM/ridge/classifier scenario paths included.",
+  "frontend_source_files_verified": 312,
+  "frontend_source_sha256": "851d61c548f51e564198aa8fb325e3b605746b21ada94cf5e81817eef6b632c5",
+  "frontend_unchanged": true,
+  "full_gate_reused": "3114 passed/110 skipped; cluster92passed/14skipped from unchanged baseline plus targeted delta, not falsely relabeled a new full run."
+}

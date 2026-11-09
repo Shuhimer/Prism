@@ -1,7 +1,9 @@
 import { t } from './i18n';
+import {chartPurpose} from './features/charts/chartPurposes';
 import { chartCatalog, methods } from './catalog';
 import type { ChartKind, AnalysisMethod } from './types';
 const chartGroups: Record<ChartKind, string> = {
+ get forest(){return t('값 비교');},
   get missingness(){return t('분포');},
   get pacf(){return t('추세');},
   get qq(){return t('분포');},
@@ -38,12 +40,12 @@ const chartGroups: Record<ChartKind, string> = {
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
 const analysisGroups: Record<AnalysisMethod, string> = {
-  get hdbscan(){return t('군집·구조 탐색');},
+  get hdbscan(){return t('군집·차원 축소');},
   get bootstrap_mean_ci(){return t('평균·집단 비교');},
   get agglomerative_clustering(){return t('군집·차원 축소');},
   get seasonal_decompose(){return t('Time series');},
   get welch_anova(){return t('평균·집단 비교');},
-  get ks_2samp(){return t('평균·집단 비교');},
+  get ks_2samp(){return t('분포 탐색');},
   get gaussian_mixture(){return t('군집·차원 축소');},
   get fisher_exact(){return t('변수 관계');},
   get mcnemar(){return t('대응·반복측정');},
@@ -67,5 +69,8 @@ const analysisGroups: Record<AnalysisMethod, string> = {
 const commonCharts=['bar','line','scatter','box','histogram','pie','donut','area','horizontal','heatmap'];
 const chartRank=(id:string)=>{const rank=commonCharts.indexOf(id);return rank<0?commonCharts.length:rank;};
 /** Translate display fields lazily while preserving service-owned chart IDs. */
-export const chartPickerItems = chartCatalog.map(item => ({ id:item.kind, get label(){return item.label;}, description:item.en, get category(){return chartGroups[item.kind];}, icon:item.icon })).sort((a,b)=>chartRank(a.id)-chartRank(b.id));
-export const analysisPickerItems = (mining: boolean, allowed?: readonly string[]) => methods.filter(item => allowed ? allowed.includes(item.method) : item.mining === mining).map(item => ({ id:item.method, label:item.label, description:item.desc, category:analysisGroups[item.method], icon:item.icon }));
+export const chartPickerItems = chartCatalog.map(item => ({ id:item.kind, get label(){return item.label;}, get description(){return t(chartPurpose[item.kind]);},keywords:`${item.en} ${chartPurpose[item.kind]}`, get category(){return chartGroups[item.kind];}, icon:item.icon })).sort((a,b)=>chartRank(a.id)-chartRank(b.id));
+export const analysisPickerItems = (mining:boolean,allowed?:readonly string[])=>methods.filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
+ const resultViews=['logistic_classification','random_forest_classification','gradient_boosting_classification'].includes(item.method)?t('Binary evaluation views: probability reliability, Brier score, precision–recall, ROC'):['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'].includes(item.method)?t('Evaluation views: residual versus fitted, residual distribution, residual Q–Q'):undefined;
+ return {id:item.method,label:item.label,description:item.desc,keywords:resultViews,resultViews,category:analysisGroups[item.method],icon:item.icon};
+});

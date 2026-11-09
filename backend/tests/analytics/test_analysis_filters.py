@@ -125,5 +125,11 @@ def test_small_filtered_scope_uses_bounded_exact_path_for_large_dataset():
     value = sql_analysis.run(source['id'], config, [selection()])
     assert value['source_rows'] == value['used_rows'] == 10
     assert value['sampled'] is False
-    with pytest.raises(HTTPException, match='100,000'):
-        sql_analysis.run(source['id'], config.model_copy(update={'execution_mode':'exact'}))
+    assert value['distribution_diagnostic']['display_mode']=='exact'
+    assert sum(point['count'] for point in value['plot']['data'])==10
+    full=sql_analysis.run(source['id'], config.model_copy(update={'execution_mode':'exact'}))
+    assert full['source_rows']==full['used_rows']==100_001 and not full['sampled']
+    assert full['automatic_selection']['strategy']=='full'
+    assert full['distribution_diagnostic']['display_mode']=='binned'
+    assert len(full['plot']['data'])<=62 and full['plot']['data'][-1]['value']==1
+    assert sum(point['count'] for point in full['plot']['data'])==100_001

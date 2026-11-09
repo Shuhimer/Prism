@@ -22,7 +22,10 @@ def prepare(identifier,config):
         if not count and config.kind!='missingness':
             if config.cross_filters or config.related_filters:return {**result,'empty':True}
             raise HTTPException(422,'No rows match the filters.')
-        if config.kind=='missingness':
+        if config.kind=='forest':
+            from . import forest
+            result=forest.run(source,result)
+        elif config.kind=='missingness':
             from . import missingness
             result=missingness.run(source,result)
         elif config.kind=='pacf':

@@ -2,6 +2,7 @@ import { t } from './i18n';
 import { Globe, CalendarDays, GitBranch, BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
 import type { ChartKind, AnalysisMethod } from './types';
 export const chartCatalog = [
+ {kind:'forest',get label(){return t('Reported estimates with intervals');},en:'Forest · coefficient plot · supplied estimate bounds · 보고된 추정치 · 구간 비교',icon:AlignHorizontalJustifyCenter},
  {kind:'missingness',get label(){return t('Joint missingness');},en:'Missingness · null intersections · completeness · co-missing · 공동 결측 · 완전성',icon:Grid2X2},
  {kind:'pacf',get label(){return t('Partial autocorrelation (PACF)');},en:'PACF · conditional lag dependence · AR lag · 편자기상관',icon:ChartNoAxesColumnIncreasing},
   {kind:'qq',get label(){return t('Normal Q–Q plot');},en:'Normal QQ · quantiles · tails · Gaussian reference · 정규 분위수 · 꼬리',icon:ScatterChart},
@@ -38,7 +39,7 @@ export const chartCatalog = [
   { kind: 'stacked', get label(){return t("누적 막대");}, en: 'Stacked', icon: Layers3 }, { kind: 'scatter', get label(){return t("산점도");}, en: 'Scatter', icon: ScatterChart },
   { kind: 'bubble', get label(){return t("버블");}, en: 'Bubble', icon: CircleDot }, { kind: 'histogram', get label(){return t("히스토그램");}, en: 'Histogram', icon: ChartNoAxesColumnIncreasing },
   { kind: 'box', get label(){return t("상자그림");}, en: 'Box plot', icon: ChartCandlestick }, { kind: 'pie', get label(){return t("원형");}, en: 'Pie', icon: PieChart },
-  { kind: 'donut', get label(){return t("도넛");}, en: 'Donut', icon: CircleDashed }, { kind: 'heatmap', get label(){return t("히트맵");}, en: 'Heatmap', icon: Grid2X2 },
+  { kind: 'donut', get label(){return t("도넛");}, en: 'Donut', icon: CircleDashed }, { kind: 'heatmap', get label(){return t("Correlation matrix");}, en: 'Correlation matrix · Pearson · 상관 행렬', icon: Grid2X2 },
   { kind: 'radar', get label(){return t("레이더");}, en: 'Radar', icon: Radar }, { kind: 'funnel', get label(){return t("퍼널");}, en: 'Funnel', icon: Funnel },
   { kind: 'treemap', get label(){return t("트리맵");}, en: 'Treemap', icon: LayoutGrid }, { kind: 'waterfall', get label(){return t("폭포");}, en: 'Waterfall', icon: ChartWaterfall },
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
@@ -63,7 +64,7 @@ export const methods = [
   { method: 'cox_ph', get label(){return t("Cox proportional hazards");}, get desc(){return t("Regularized hazards and survival scenarios");}, icon: Sigma, mining: false },
 
   { method: 'regression_compare', get label(){return t("Fair regression comparison");}, get desc(){return t("OLS, Ridge and baseline on one shared holdout");}, icon: Sigma, mining: false },
-  { method: 'onesample_t', get label(){return t("일표본 t 검정");}, get desc(){return t("기준 평균·95% 평균 신뢰구간");}, icon: Sigma, mining: false },
+  { method: 'onesample_t', get label(){return t("일표본 t 검정");}, get desc(){return t("Reference mean and requested mean confidence interval");}, icon: Sigma, mining: false },
   { method: 'paired_t', get label(){return t("대응 t 검정");}, get desc(){return t("동일 행의 두 대응 조건 평균 비교");}, icon: Sigma, mining: false },
   { method: 'wilcoxon', get label(){return t("Wilcoxon 부호순위");}, get desc(){return t("두 대응 조건의 차이 순위 검정");}, icon: Sigma, mining: false },
   { method: 'levene', get label(){return t("분산 동질성 검정");}, get desc(){return t("중앙값 중심 Levene · Brown–Forsythe");}, icon: Sigma, mining: false },
