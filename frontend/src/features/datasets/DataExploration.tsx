@@ -1,4 +1,4 @@
-import {useId,useRef,useState} from 'react';
+import {useId,useMemo,useRef,useState} from 'react';
 import {Database,ChartNoAxesColumn,Columns3,Calculator,Search} from 'lucide-react';
 import {Table} from '../../components';
 import {DatasetSemantics} from '../../DatasetContext';
@@ -14,7 +14,7 @@ type Tab=typeof tabs[number][0];
 export function DataExploration({dataset,onManage}:{dataset:Dataset;onManage:()=>void}){
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
   const id=useId(),list=useRef<HTMLDivElement>(null);
-  const metadata=explorationMetadata(dataset,tab==='summary'?'summary':'schema',query);
+  const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query):{columns:[],rows:[]},[dataset,tab,query]);
   return <section className="panel data-exploration">
     <div className="section-heading"><div><h2>{t('데이터 탐색')}<HelpTip label={t('데이터 탐색')}>{t('표는 화면 영역을 나누어 조회합니다. 통계와 내보내기는 전체 데이터를 사용합니다.')}</HelpTip></h2><span className="badge neutral">{tx('{0}개 컬럼',[dataset.columns.length])}</span></div>
       <div ref={list} className="segmented exploration-tabs" role="tablist" aria-label={t('데이터 탐색')} onKeyDown={event=>{

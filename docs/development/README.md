@@ -22,7 +22,8 @@ backend/app/
   accounts.py, managed_sources.py ... 기존 업무 모듈
   cluster/                      영속 작업·인증·공유·객체 스토리지
 frontend/src/
-  main.tsx                      앱 조립과 최상위 상태
+  main.tsx                      언어 초기화·홈/작업 공간 지연 진입
+  WorkspaceApp.tsx              작업 공간 조립과 최상위 상태
   features/
     analytics/                  방법별 설정·예측 시나리오 UI
     tables/                     데이터 표·위젯·가상화·필터·선택
@@ -33,7 +34,7 @@ frontend/src/
       GpuScatter.ts             WebGL 경로
       chartTheme.ts             차트 테마
     ai/                         채팅·모델 설정·설명·화면 맥락
-  lib/async/deferredRequest.ts   debounce·취소·늦은 응답 억제
+  lib/async/                    debounce·취소·가시성 polling·동일 snapshot 재사용
   api.ts, types.ts, i18n.ts      공유 통신·타입·언어 계약
 ```
 

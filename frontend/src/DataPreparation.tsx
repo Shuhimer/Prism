@@ -49,7 +49,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
   const [python,setPython]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null),[result,setResult]=useState<Dataset|null>(null);
   const [previewColumns,setPreviewColumns]=useState<string[]>([]),[previewSchema,setPreviewSchema]=useState<string[]>([]);
-  const [sourceProfiles,setSourceProfiles]=useState<Record<string,Dataset>>({});
+  const [sourceProfiles,setSourceProfiles]=useState<Record<string,Pick<Dataset,'columns'>>>({});
   const [nodeSchemas,setNodeSchemas]=useState<Record<string,string[]>>({});
   const pending=useRef<AbortController|null>(null),running=useRef(false);
   const [metadataRetry,setMetadataRetry]=useState(0),[listRefreshFailed,setListRefreshFailed]=useState(false);
@@ -62,10 +62,10 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
     return()=>controller.abort();
   },[sourceId,version,metadataRetry]);
   useEffect(()=>()=>pending.current?.abort(),[]);
-  const sourceVersions=JSON.stringify(nodes.filter(n=>n.mode==='source'&&n.source_version).map(n=>n.source_version));
+  const sourceVersions=JSON.stringify([...new Set(nodes.filter(n=>n.mode==='source'&&n.source_version).map(n=>n.source_version))]);
   useEffect(()=>{
     const controller=new AbortController();
-    for(const id of JSON.parse(sourceVersions) as string[])if(!sourceProfiles[id])api<Dataset>(`/datasets/${id}`,{signal:controller.signal}).then(dataset=>setSourceProfiles(current=>({...current,[id]:dataset}))).catch(()=>{});
+    for(const id of JSON.parse(sourceVersions) as string[])if(!sourceProfiles[id])api<Pick<Dataset,'columns'>>(`/datasets/${id}/schema`,{signal:controller.signal}).then(dataset=>{if(!controller.signal.aborted)setSourceProfiles(current=>({...current,[id]:dataset}));}).catch(()=>{});
     return()=>controller.abort();
   },[sourceVersions]);
   const changeSteps=(value:Step[])=>{setSteps(value);setPreview(null);setResult(null);};

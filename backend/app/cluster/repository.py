@@ -245,8 +245,18 @@ def dataset_discard(identifier):
 
 
 def datasets(*, include_catalog_definition=False):
-    with db.connection() as conn: rows=conn.execute('SELECT id,name,created_at,definition,profile FROM prism_datasets WHERE workspace=%s AND published ORDER BY created_at DESC',(identity().workspace,)).fetchall()
-    return [{'id':row['id'],'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],'rows':row['profile']['rows'],'column_count':len(row['profile']['columns']),**({'_catalog_definition':row['definition']} if include_catalog_definition else {})} for row in rows]
+    # Catalog polling needs dimensions, not previews and every column statistic.
+    # Project in PostgreSQL to keep large profiles off the API connection.
+    definition = ',definition' if include_catalog_definition else ''
+    with db.connection() as conn:
+        rows=conn.execute("SELECT id,name,created_at,definition->>'kind' AS kind,"
+                          "(profile->>'rows')::bigint AS row_count,"
+                          "jsonb_array_length(profile->'columns') AS column_count"+definition+
+                          ' FROM prism_datasets WHERE workspace=%s AND published ORDER BY created_at DESC',
+                          (identity().workspace,)).fetchall()
+    return [{'id':row['id'],'name':row['name'],'created_at':row['created_at'].isoformat(),
+             'kind':row['kind'],'rows':row['row_count'],'column_count':row['column_count'],
+             **({'_catalog_definition':row['definition']} if include_catalog_definition else {})} for row in rows]
 
 
 def dashboards():

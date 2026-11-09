@@ -1,3 +1,5 @@
+import {startVisiblePolling} from './lib/async/visiblePolling';
+import {retainSnapshot} from './lib/async/retainSnapshot';
 import { useEffect, useState } from 'react';
 import { api, post } from './api';
 import { t } from './i18n';
@@ -8,10 +10,12 @@ export function InputStatus({ datasetId, version }: { datasetId: string; version
   const [inputs, setInputs] = useState<{ dataset_id?: string; status: string }[]>([]), [error, setError] = useState('');
   useEffect(() => {
     if (!datasetId) return;
-    const controller = new AbortController(); setInputs([]); setError('');
-    const poll = () => api<{ inputs: typeof inputs }>(`/datasets/${datasetId}/input-status`, { signal: controller.signal }).then(v => { setInputs(v.inputs); setError(''); }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
-    void poll(); const timer = setInterval(() => { if (!document.hidden) void poll(); }, 10000);
-    return () => { clearInterval(timer); controller.abort(); };
+    setInputs([]); setError('');
+    const poll=startVisiblePolling(async signal=>{
+      const value=await api<{inputs:typeof inputs}>(`/datasets/${datasetId}/input-status`,{signal});
+      if(!signal.aborted){setInputs(previous=>retainSnapshot(previous,value.inputs));setError('');}
+    },10000,error=>setError(error instanceof Error?error.message:String(error)));
+    return poll.stop;
   }, [datasetId, version]);
   return error ? <p className="context-status error" role="alert">{error}</p> : inputs.length > 0 ? <div className="input-context">
     {inputs.some(v => v.status !== 'unchanged') && <p className="context-status warning" role="status">{t("Preparation inputs need review.")}</p>}

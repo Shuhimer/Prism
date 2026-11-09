@@ -4,7 +4,7 @@ import { formatDate } from '../../preferences';
 import { useDatasetVersion } from '../../DatasetVersions';
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Sparkles, Trash2, X } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import {AgentMarkdown} from './AgentMarkdown';
 import { api, number, post, waitJob } from '../../api';
 import { FeatureSelector } from '../../FeatureSelector';
 import { useDialogFocus } from '../../useDialogFocus';
@@ -33,7 +33,7 @@ export function AgentWidget({widget,filters,editable,edit,remove,onSaved}:{widge
  }
  const changed=reply?.scope && JSON.stringify([reply.scope.columns,reply.scope.prompt,reply.scope.filters])!==JSON.stringify([widget.agentColumns,widget.agentPrompt,filters]);
  return <section aria-busy={busy||loadingSaved} className="panel dashboard-widget agent-widget"><WidgetHeading widget={widget}>{editable&&<div className="widget-tools"><button className="icon-button" onClick={edit} aria-label={t("AI 인사이트 편집")}><Pencil size={14}/></button><button className="icon-button danger" onClick={remove} aria-label={t("AI 인사이트 삭제")}><Trash2 size={14}/></button></div>}</WidgetHeading>
- <div className="agent-insight-body">{reply?<><ResultBasisView basis={reply.basis}/><ReactMarkdown skipHtml components={{img:()=>null}}>{reply.text}</ReactMarkdown><DetailSection title={t("통계 근거 확인")}><pre>{JSON.stringify(reply.metadata,null,2)}</pre><p>{reply.usage?JSON.stringify(reply.usage):t("Provider usage not reported")}</p></DetailSection><p className="small-note">{formatDate(reply.generated_at)} · {reply.model}</p></>:<p role="status">{loadingSaved?t("Loading saved explanation…"):t("No saved explanation. Generate one for the current conditions.")}</p>}
+ <div className="agent-insight-body">{reply?<><ResultBasisView basis={reply.basis}/><AgentMarkdown>{reply.text}</AgentMarkdown><DetailSection title={t("통계 근거 확인")}><pre>{JSON.stringify(reply.metadata,null,2)}</pre><p>{reply.usage?JSON.stringify(reply.usage):t("Provider usage not reported")}</p></DetailSection><p className="small-note">{formatDate(reply.generated_at)} · {reply.model}</p></>:<p role="status">{loadingSaved?t("Loading saved explanation…"):t("No saved explanation. Generate one for the current conditions.")}</p>}
  {changed&&<p className="context-status warning" role="status">{t("Saved explanation uses different conditions. Regenerate to use the current filters.")}</p>}
  {editable&&!widget.sharedBoardId&&<button className="button" disabled={busy||loadingSaved} onClick={()=>void generate()}>{busy?t("Generating…"):reply?t("Regenerate and save"):t("Generate and save")}</button>}
  {error&&<p className="context-status error" role="alert">{error}</p>}</div></section>;

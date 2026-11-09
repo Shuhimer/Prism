@@ -81,8 +81,3 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial='profile
     {message&&<p className="settings-success" role="status">{message}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
     </div></div></SettingsDraftContext.Provider></section>{discard&&<DiscardSettingsDialog cancel={()=>setDiscard(null)} discard={()=>{const destination=discard;setDiscard(null);setDraft(profile);for(const draft of drafts.current.values())if(draft.dirty)draft.discard();if(destination==='close')close();else if(typeof destination==='object'&&destination){if(destination.tab==='models')setModelsVisited(true);setTab(destination.tab);}else void act(async()=>{const fresh=await api<Profile>('/me');setDraft(fresh);onSaved(fresh);setMessage(t("설정을 다시 읽었습니다."));});}}/>}</div>;
 }
-
-export function SettingsLoading({error,retry,close}:{error:string;retry:()=>void;close:()=>void}){
-  const focus=useDialogFocus(close);
-  return <div className="modal-backdrop"><section ref={focus} tabIndex={-1} className="modal panel" role="dialog" aria-modal="true" aria-label={t("설정 불러오기")}><h2>{t("설정")}</h2><p role={error?'alert':'status'}>{error||t("내 설정을 불러오는 중…")}</p>{error&&<button className="button" onClick={retry}>{t("다시 시도")}</button>}<button className="button" onClick={close}>{t("닫기")}</button></section></div>;
-}

@@ -88,3 +88,13 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 `frontend/src/features/workbench/RetainedPanel.tsx`는 React만 의존하는 지연 초기화 패널입니다. 첫 활성화 이전에는 자식을 마운트하지 않습니다. 방문 후 숨겨지면 부모 변경으로 인한 자식 트리 재조정을 건너뛰고, 복귀 시 최신 props와 콜백을 반영합니다. 자식의 자체 상태 변경과 이미 실행 중인 작업은 계속됩니다. 데이터셋 등 자원의 수명이 바뀌면 `key`를 바꿔 초기화하세요. 현재 분석 화면에서 사용합니다.
 
 `popularOrder.ts`의 `prioritize()`는 원본 배열을 변경하지 않는 순수 정렬 함수입니다. 대표 항목 뒤에 전문 항목과 신규 항목을 기존 상대 순서로 보존합니다. 표시 순서는 서비스 ID나 저장된 분석·차트 구성을 변경하지 않습니다.
+
+## 성능과 로딩 경계
+
+- `main.tsx`는 홈과 작업 공간 진입만 조립하고, `WorkspaceApp.tsx`는 작업 공간 상태를 소유합니다. 전처리·관계 모델·분석·설정은 `DeferredView`를 통해 필요할 때 불러옵니다. 등록 drawer도 같은 lazy 경계를 사용합니다.
+- `lib/async/visiblePolling.ts`는 한 번에 하나의 조회만 실행하고 숨긴 탭을 건너뛴 뒤 복귀 시 갱신합니다. `stop()`은 요청·타이머·listener를 정리합니다. 성공 콜백에서 `signal.aborted`를 확인하세요. `retainSnapshot.ts`는 불변 JSON 응답이 같으면 기존 참조를 유지합니다.
+- `tableColumnKinds()`는 명시된 타입이 있으면 셀을 읽지 않고, 미지정 타입은 첫 유효 값까지만 읽습니다. 무필터·무정렬 `applyTableView()`는 원본 배열을 반환하므로 호출자는 결과를 불변으로 취급해야 합니다. 정렬은 복사본에 적용합니다.
+- 숫자 formatter는 locale·표기 방식별로 최대 32개를 보존합니다. 데이터 행·계정·토큰을 전역 캐시에 보존하지 않습니다.
+- `AgentMarkdown`은 HTML·이미지를 제한하는 동일 렌더링 정책을 유지하며 변경 없는 답변의 파싱을 재사용합니다. `CanvasBoard`는 기하 wrapper와 memo 위젯 본문을 나눕니다. `ChartView`는 옵션 제출과 선택 표시를 분리하고 강조를 batch 처리합니다.
+
+[성능 점검 원장과 재현 방법](../validation/performance-review.md)을 참고하세요.

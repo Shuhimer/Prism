@@ -180,3 +180,18 @@ for (const summaryPath of ['/datasets/demo/distribution','/shared-dashboards/gra
   }finally{controllers.forEach(controller=>controller.abort());await settled;}
  });
 }
+
+test('metadata fan-out is bounded independently and abandoned schemas never start',async()=>{
+ const {api}=await load();const pending=[],called=[];
+ globalThis.fetch=async url=>{called.push(url);return new Promise(resolve=>pending.push(()=>resolve(json({columns:[]}))));};
+ const controllers=Array.from({length:6},()=>new AbortController());
+ const requests=controllers.map((c,i)=>api(`/datasets/schema_${i}/schema`,{signal:c.signal}));
+ const abandoned=assert.rejects(requests[4],{name:'AbortError'});
+ await tick();assert.equal(called.length,4);
+ const chart=api('/datasets/a/chart',{method:'POST'});await tick();assert.equal(called.length,5);
+ controllers[4].abort();await abandoned;pending.shift()();await tick();
+ assert.ok(called.includes('/api/datasets/schema_5/schema'));
+ assert.ok(!called.includes('/api/datasets/schema_4/schema'));
+ pending.splice(0).forEach(done=>done());
+ await Promise.all([...requests.filter((_,i)=>i!==4),chart]);
+});

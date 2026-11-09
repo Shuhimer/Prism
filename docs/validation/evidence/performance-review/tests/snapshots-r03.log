@@ -1,0 +1,17 @@
+
+> data-viz-web@0.4.0 test:infrastructure
+> node --test tests/infrastructure/*.test.mjs
+
+✔ tests/infrastructure/api.test.mjs (18036.249238ms)
+✔ tests/infrastructure/deferredRequest.test.mjs (1353.630157ms)
+✔ tests/infrastructure/measurements.test.mjs (3180.999456ms)
+✔ tests/infrastructure/retainSnapshot.test.mjs (1128.906416ms)
+✔ tests/infrastructure/uuid.test.mjs (4111.454129ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18055.124288

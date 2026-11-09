@@ -505,3 +505,22 @@ def test_sql_unavailable_preserves_logical_dataset_identity(local,monkeypatch):
     result=d.distribution('logical-source',d.DistributionRequest(column='binary'))
     assert result['dataset_id']=='logical-source'
     assert result['version_id']==physical and result['status']=='unavailable'
+
+
+def test_categorical_page_reuses_grouping_and_preserves_total(monkeypatch):
+    import polars as pl
+    from app import polars_engine as p
+    from app.features.datasets.distributions import aggregate, DistributionRequest
+    original=p.collect
+    calls=[]
+    def counted(frame):
+        calls.append(1)
+        return original(frame)
+    monkeypatch.setattr(p,'collect',counted)
+    frame=pl.DataFrame({'value':['b','a','a','c',None]}).lazy()
+    result=aggregate(frame,numeric=False,spec=DistributionRequest(column='value',top_n=1,category_offset=1))
+    assert len(calls)==2  # statistics + one grouped/page query
+    assert result['category_total']==3 and result['has_more_categories']
+    assert result['categories'][0]['value']=='b' and result['other_count']==3
+    empty=aggregate(frame,numeric=False,spec=DistributionRequest(column='value',category_offset=99))
+    assert empty['category_total']==3 and empty['categories']==[] and not empty['has_more_categories']

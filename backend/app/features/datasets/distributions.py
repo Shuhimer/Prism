@@ -121,10 +121,12 @@ def aggregate(frame, *, numeric, spec):
         grouped=frame.filter(valid).select(value.cast(pl.String)).group_by('value').len()
         if spec.category_search:
             grouped=grouped.filter(pl.col('value').str.to_lowercase().str.contains(spec.category_search.lower(),literal=True))
-        result['category_total']=p.collect(grouped.select(pl.len())).item()
+        # A window total reuses the grouped relation instead of grouping twice.
+        ranked=p.collect(grouped.with_columns(pl.len().alias('_category_total'))
+                         .sort(['len','value'],descending=[True,False]).slice(spec.category_offset,spec.top_n))
+        result['category_total']=int(ranked['_category_total'][0]) if ranked.height else p.collect(grouped.select(pl.len())).item()
         result['category_offset']=spec.category_offset
         result['has_more_categories']=spec.category_offset+spec.top_n<result['category_total']
-        ranked=p.collect(grouped.sort(['len','value'],descending=[True,False]).slice(spec.category_offset,spec.top_n))
         result["categories"] = [
             {
                 "value": item["value"],

@@ -56,9 +56,12 @@ def policy_in(conn):
 def touch():
     with accounts.connection() as conn:
         current=stamp();threshold=(now()-timedelta(seconds=60)).isoformat()
-        execute(conn,'''INSERT INTO prism_user_access VALUES (?,?,?) ON CONFLICT(workspace,subject)
-          DO UPDATE SET last_seen_at=excluded.last_seen_at WHERE prism_user_access.last_seen_at<?''',(identity().workspace,identity().subject,current,threshold))
-        policy_in(conn)
+        touched=execute(conn,'''INSERT INTO prism_user_access VALUES (?,?,?) ON CONFLICT(workspace,subject)
+          DO UPDATE SET last_seen_at=excluded.last_seen_at WHERE prism_user_access.last_seen_at<?
+          RETURNING workspace''',(identity().workspace,identity().subject,current,threshold)).fetchone()
+        # The default retention policy needs initialization, not two more reads/
+        # writes on every chart request or job-observation poll.
+        if touched is not None: policy_in(conn)
 
 def record(kind,operation,status,duration_ms=0,conn=None):
     """Only caller-selected templates/enums, never raw URLs, payloads or errors."""

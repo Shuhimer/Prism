@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {selectOptions} from './selectOptions';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { t, tr } from '../../i18n';
 import './searchSelect.css';
@@ -9,8 +10,7 @@ export function SearchSelect({label,value,onChange,options,empty,disabled}:{labe
   const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[active,setActive]=useState(0);
   const composing=useRef(false);
   const selected=options.find(option=>option.value===value);
-  const matches=options.filter(option=>`${option.label} ${option.value}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const choices=query.trim()?matches:[{value:'',label:empty},...matches.filter(option=>option.value!=='')];
+  const {matches,choices}=useMemo(()=>selectOptions(options,query,empty,open),[options,query,empty,open]);
   const index=Math.min(active,choices.length-1);
   function close(){setOpen(false);setQuery('');}
   function show(){if(!disabled){setOpen(true);setQuery('');setActive(Math.max(0,options.filter(option=>option.value!=='').findIndex(option=>option.value===value)+1));}}

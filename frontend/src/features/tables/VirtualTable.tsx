@@ -5,7 +5,7 @@ import { useContextMenu } from '../context-menu/ContextMenu';
 import { copyText } from '../context-menu/clipboard';
 import { Search } from 'lucide-react';
 import { TableControls } from './TableControls';
-import { applyTableView, emptyTableView, nextTableSort, setHeaderSelection, tableSorts, tableColumnKind, MAX_SORT_COLUMNS, type TableView } from './tableView';
+import { applyTableView, emptyTableView, nextTableSort, setHeaderSelection, tableSorts, tableColumnKinds, MAX_SORT_COLUMNS, type TableView } from './tableView';
 import { t, tr, tx } from '../../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {formatNumber} from './numberFormat';
@@ -56,7 +56,7 @@ export function VirtualTable({ cellText, compact=false, loadHeaderSummary, summa
   const [localView, setLocalView] = useState<TableView>(emptyTableView);
   const view = controlledView || localView;
   const sorts = tableSorts(view);
-  const kinds = Object.fromEntries(columns.map(column => [column, tableColumnKind(columnTypes[column], suppliedRows.map(row => row[column]))]));
+  const kinds = useMemo(() => tableColumnKinds(columns, suppliedRows, columnTypes), [columns, suppliedRows, columnTypes]);
   const remote = !!onViewportChange;
   const rows = useMemo(() => remote ? suppliedRows : applyTableView(suppliedRows, view,columnTypes), [remote, suppliedRows, view,columnTypes]);
   const totalRows = remote ? suppliedTotal : rows.length;
@@ -146,7 +146,7 @@ export function VirtualTable({ cellText, compact=false, loadHeaderSummary, summa
   }
   const summaryColumns=visibleColumns.map(index=>columns[index-columnOffset]).filter(Boolean);
   const summaries=useHeaderSummary(showSummary&&remote,summaryColumns,view,loadHeaderSummary,summaryRevision);
-  const localSummaries=useMemo(()=>showSummary&&!remote?Object.fromEntries(summaryColumns.map(column=>[column,{value:summarizeHeader(rows.map(row=>row[column]),kinds[column])}])):{},[showSummary,remote,rows,JSON.stringify(summaryColumns),JSON.stringify(kinds)]);
+  const localSummaries=useMemo(()=>showSummary&&!remote?Object.fromEntries(summaryColumns.map(column=>[column,{value:summarizeHeader(rows.map(row=>row[column]),kinds[column])}])):{},[showSummary,remote,rows,JSON.stringify(summaryColumns),kinds]);
   return <div className="virtual-table-container">
     <TableControls compact={compact} summaryEnabled={showSummary} onSummaryChange={setShowSummary} summaryAvailable={!remote||!!loadHeaderSummary} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
     {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>

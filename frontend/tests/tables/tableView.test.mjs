@@ -96,3 +96,20 @@ test('typed preview Decimal and BIGINT strings sort and filter without Number co
 });
 
 test('native Float cells retain floating point literal semantics',()=>{assert.deepEqual(applyTableView([{x:.1}],{sort:null,table_filters:[{column:'x',operator:'eq',value:'0.10000000000000000001'}]},{x:'DOUBLE'}),[{x:.1}]);});
+
+test('type metadata reads no cells and inference stops after first non-null cell', async () => {
+ const {tableColumnKinds}=await loadTableModule('tableView');
+ let reads=0;
+ const rows=Array.from({length:10000},(_,i)=>new Proxy({x:i===0?null:42,y:'hello'}, {get(target,key){reads++;return target[key];}}));
+ assert.deepEqual(tableColumnKinds(['x','y'],rows,{x:'DOUBLE',y:'VARCHAR'}),{x:'numeric',y:'text'});
+ assert.equal(reads,0);
+ assert.deepEqual(tableColumnKinds(['x','y'],rows,{}),{x:'numeric',y:'text'});
+ assert.equal(reads,3);
+});
+
+test('unconfigured views reuse rows; sorting a no-filter view never mutates its source', () => {
+ const rows=[{x:3},{x:1},{x:2}];
+ assert.equal(applyTableView(rows,emptyTableView),rows);
+ assert.deepEqual(applyTableView(rows,nextTableSort(emptyTableView,'x')).map(row=>row.x),[1,2,3]);
+ assert.deepEqual(rows.map(row=>row.x),[3,1,2]);
+});

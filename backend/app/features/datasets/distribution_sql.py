@@ -64,10 +64,10 @@ def summarize(identifier,spec):
         else:
             search=f' AND contains(lower(CAST(value AS VARCHAR)),lower({engine.literal(spec.category_search)}))' if spec.category_search else ''
             grouped=f'SELECT CAST(value AS VARCHAR) AS category,count(*) AS n FROM ({selected}) WHERE ({valid}){search} GROUP BY 1'
-            result['category_total']=conn.execute(f'SELECT count(*) FROM ({grouped})').fetchone()[0]
+            ranked=conn.execute(f'SELECT category,n,count(*) OVER () FROM ({grouped}) ORDER BY n DESC,category LIMIT {spec.top_n} OFFSET {spec.category_offset}').fetchall()
+            result['category_total']=ranked[0][2] if ranked else conn.execute(f'SELECT count(*) FROM ({grouped})').fetchone()[0]
             result['category_offset']=spec.category_offset
             result['has_more_categories']=spec.category_offset+spec.top_n<result['category_total']
-            ranked=conn.execute(f'SELECT category,n FROM ({grouped}) ORDER BY n DESC,category LIMIT {spec.top_n} OFFSET {spec.category_offset}').fetchall()
-            result['categories']=[{'value':v,'count':n,'percentage':n/count*100} for v,n in ranked]
-            result['other_count']=usable-sum(n for _,n in ranked)
+            result['categories']=[{'value':v,'count':n,'percentage':n/count*100} for v,n,_ in ranked]
+            result['other_count']=usable-sum(n for _,n,_ in ranked)
         return result

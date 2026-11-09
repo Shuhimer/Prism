@@ -1,0 +1,18 @@
+
+> data-viz-web@0.4.0 test:tables
+> node --test tests/tables/*.test.mjs
+
+✔ tests/tables/headerSummary.test.mjs (1451.651358ms)
+✔ tests/tables/numberFormat.test.mjs (1576.756955ms)
+✔ tests/tables/tableLabels.test.mjs (1429.89495ms)
+✔ tests/tables/tableSelection.test.mjs (4908.059069ms)
+✔ tests/tables/tableView.test.mjs (1341.837221ms)
+✔ tests/tables/virtualGrid.test.mjs (1476.926234ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6394.396539

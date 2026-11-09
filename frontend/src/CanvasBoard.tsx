@@ -1,7 +1,7 @@
 import {canAddWidget} from './features/dashboards/widgetPolicy';
 import {useContextMenu,type ContextAction} from './features/context-menu/ContextMenu';
 import { t } from './i18n';
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
+import { memo, useEffect, useRef, useState, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
 import { Archive, ArrowDown, ArrowUp, Grip, Maximize, Minus, Plus } from 'lucide-react';
 import { boundedRect,changeLayer,canvasBounds, fitCanvas, fitCanvasWidth, snapRect, widgetRect } from './canvasLayout';
 import {uuid, widgetTitleVisible} from './types';
@@ -17,6 +17,11 @@ function GeometryEditor({ value, onApply, onClose, showTitle, onTitle }: { showT
     <span>px</span><button className="button primary" type="submit">{t("적용")}</button><button className="button" type="button" onClick={onClose}>{t("선택 해제")}</button>
   </form>;
 }
+
+// Geometry gestures update wrappers; unchanged charts/tables keep their React tree.
+const WidgetContent=memo(function WidgetContent({widget,renderWidget}:{widget:Widget;renderWidget:(widget:Widget)=>ReactNode}) {
+  return <div className="canvas-item-content">{widget.showTitle === true && ["text","markdown","image","background"].includes(widget.kind || "") && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{renderWidget(widget)}</div>;
+});
 
 export function CanvasBoard({ board, update, editable, renderWidget, onPlace, onUnplace, focusRequest, onEdit, widgetActions, presenting = false }: { widgetActions?:(widget:Widget)=>ContextAction[];onEdit?:(widget:Widget)=>void; presenting?: boolean; board: Board; update: (board: Board) => void; editable: boolean; renderWidget: (widget: Widget) => ReactNode; onPlace: (id: string, x?: number, y?: number) => void; onUnplace: (id: string) => void; focusRequest?: { id: string; nonce: number } | null }) {
   const contextMenu=useContextMenu();
@@ -129,7 +134,7 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
             commit(widget.id,{...item,x:item.x+(event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0),y:item.y+(event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0)});
           }} onContextMenu={event=>contextMenu(event,[...(widgetActions?.(widget)||[]),{label:t("Duplicate widget"),disabled:!editable||!canAddWidget(board.widgets),hint:!canAddWidget(board.widgets)?t("A dashboard supports up to 100 widgets."):undefined,run:()=>{if(!canAddWidget(board.widgets))return;const duplicate={...structuredClone(widget),id:uuid(),layout:boundedRect({...item,x:item.x+24,y:item.y+24,z:Math.max(...ordered.map(entry=>entry.rect.z))+1})};update({...board,widgets:changeLayer([...board.widgets,duplicate],duplicate.id,1)});setSelected(duplicate.id);}},{label:t("위젯 편집"),disabled:!editable||widget.kind==='analysis',run:()=>onEdit?.(widget)},{label:t("선택 위젯 위치와 크기"),disabled:!editable,run:()=>setSelected(widget.id)},{label:t("Bring to front"),separator:true,disabled:!editable,run:()=>layer(widget.id,1)},{label:t("Send to back"),disabled:!editable,run:()=>layer(widget.id,-1)},{label:t("미배치 위젯로 이동"),disabled:!editable,run:()=>onUnplace(widget.id)},{label:t("위젯 삭제"),separator:true,danger:true,disabled:!editable,run:()=>update({...board,widgets:board.widgets.filter(w=>w.id!==widget.id)})}])} style={{ left: item.x, top: item.y, width: item.w, height: item.h, zIndex: item.z }} onPointerDown={event => event.stopPropagation()} onClick={event => { if (editable && !(event.target as HTMLElement).closest('button,input,select,textarea,a,summary,label,[role="button"],.chart-canvas,.virtual-table')) setSelected(widget.id); }}>
           {editable && <div className="canvas-item-bar" data-export-ignore="true" onPointerDown={event => begin(event, 'move', widget)}><Grip size={15} /><span title={widget.config.title} aria-label={widget.config.title}>{widgetTitleVisible(widget) ? '' : widget.kind === 'background' ? t("배경 레이어") : widget.kind === 'image' ? t("이미지") : widget.kind === 'markdown' ? 'Markdown' : widget.kind === 'text' ? t("텍스트") : widget.config.title}</span><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, -1)} aria-label={t("Send to back")} title={t("Send to back")}><ArrowDown size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => layer(widget.id, 1)} aria-label={t("Bring to front")} title={t("Bring to front")}><ArrowUp size={13} /></button><button className="icon-button" onPointerDown={event => event.stopPropagation()} onClick={() => onUnplace(widget.id)} aria-label={t("미배치 위젯로 이동")}><Archive size={13} /></button></div>}
-          <div className="canvas-item-content">{widget.showTitle === true && ["text","markdown","image","background"].includes(widget.kind || "") && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{renderWidget(widget)}</div>
+          <WidgetContent widget={widget} renderWidget={renderWidget}/>
           {editable && <div className="canvas-resize" data-export-ignore="true" role="button" tabIndex={0} aria-label={t("크기 조절")} onPointerDown={event => begin(event, 'resize', widget)} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; event.preventDefault(); event.stopPropagation(); commit(widget.id, { ...item, w: Math.max(180, item.w + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0)), h: Math.max(100, item.h + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0)) }); }} />}
         </div>)}
       </div>

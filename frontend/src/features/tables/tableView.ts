@@ -18,7 +18,7 @@ export function nextTableSort(view: TableView, column: string): TableView {
   return setTableSort(view, column, !current ? 'asc' : current.direction === 'asc' ? 'desc' : null);
 }
 export type TableColumnKind = 'numeric' | 'date' | 'datetime' | 'boolean' | 'text';
-export function tableColumnKind(dtype: string | undefined, values: TableCell[]): TableColumnKind {
+export function tableColumnKind(dtype: string | undefined, values: Iterable<TableCell>): TableColumnKind {
   if (dtype) {
     if (/\[\]|\b(?:ARRAY|STRUCT|LIST|MAP|UNION|INTERVAL)\b/i.test(dtype)) return 'text';
     if (/BOOL/i.test(dtype)) return 'boolean';
@@ -27,18 +27,27 @@ export function tableColumnKind(dtype: string | undefined, values: TableCell[]):
     if (/INT|FLOAT|DOUBLE|DECIMAL|NUMERIC|REAL|HUGEINT/i.test(dtype)) return 'numeric';
     return 'text';
   }
-  const value = values.find(value => value != null);
-  return typeof value === 'number' ? 'numeric' : typeof value === 'boolean' ? 'boolean' : 'text';
+  for (const value of values) if (value != null) return typeof value === 'number' ? 'numeric' : typeof value === 'boolean' ? 'boolean' : 'text';
+  return 'text';
+}
+/** Lazy values: declared types read no cells; inferred types stop at the first valid cell. */
+function* columnValues(rows: readonly Record<string, TableCell>[], column: string) {
+  for (const row of rows) yield row[column];
+}
+export function tableColumnKinds(columns: readonly string[], rows: readonly Record<string, TableCell>[], types: Record<string,string>) {
+  return Object.fromEntries(columns.map(column => [column, tableColumnKind(types[column], columnValues(rows, column))]));
 }
 export function filterOperators(kind: TableColumnKind): TableFilter['operator'][] {
   return [...(kind === 'text' ? ['contains', 'not_contains', 'starts_with', 'ends_with', 'eq', 'neq'] : kind === 'boolean' ? ['eq', 'neq'] : ['eq', 'neq', 'gt', 'gte', 'lt', 'lte']), 'is_null', 'not_null'] as TableFilter['operator'][];
 }
 /** Only used for complete in-memory results, never for server viewport pages. */
 export function applyTableView(rows: Record<string, TableCell>[], view: TableView,columnTypes:Record<string,string>={}) {
+  const sorts = tableSorts(view);
+  if (!sorts.length && !view.table_filters.length) return rows;
   const numericColumns=new Map<string,boolean>();
   const operand=(cell:TableCell,value:string)=>typeof cell==='number'?(value.trim()!==''?Number(value):NaN):value;
-  const numeric=(column:string)=>{if(!numericColumns.has(column))numericColumns.set(column,tableColumnKind(columnTypes[column],rows.map(row=>row[column]))==='numeric');return numericColumns.get(column)!;};
-  const filtered = rows.filter(row => view.table_filters.every(filter => {
+  const numeric=(column:string)=>{if(!numericColumns.has(column))numericColumns.set(column,tableColumnKind(columnTypes[column],columnValues(rows,column))==='numeric');return numericColumns.get(column)!;};
+  const filtered = view.table_filters.length ? rows.filter(row => view.table_filters.every(filter => {
     const cell = row[filter.column];
     if (filter.operator === 'is_null') return cell == null;
     if (filter.operator === 'not_null') return cell != null;
@@ -66,8 +75,7 @@ export function applyTableView(rows: Record<string, TableCell>[], view: TableVie
     if (filter.operator === 'gte') return left >= right;
     if (filter.operator === 'lt') return left < right;
     return left <= right;
-  }));
-  const sorts = tableSorts(view);
+  })) : rows.slice();
   if (!sorts.length) return filtered;
   return filtered.sort((a, b) => {
     for (const {column, direction} of sorts) {

@@ -1,0 +1,35 @@
+
+> data-viz-web@0.4.0 test:charts
+> node --test tests/charts/*.test.mjs
+
+✔ tests/charts/agglomerativePresentation.test.mjs (1099.256435ms)
+✔ tests/charts/bootstrapPresentation.test.mjs (1256.356754ms)
+✔ tests/charts/builderContract.test.mjs (1165.776889ms)
+✔ tests/charts/catalogCompatibility.test.mjs (742.789541ms)
+✔ tests/charts/categoricalInputs.test.mjs (829.081625ms)
+✔ tests/charts/chartAxes.test.mjs (6695.129786ms)
+✔ tests/charts/chartInteraction.test.mjs (881.971678ms)
+✔ tests/charts/chartPicker.test.mjs (758.958108ms)
+✔ tests/charts/chartRuntime.test.mjs (3648.174782ms)
+✔ tests/charts/chartTheme.test.mjs (966.632735ms)
+✔ tests/charts/defaultFields.test.mjs (904.798103ms)
+✔ tests/charts/densityPresentation.test.mjs (1342.785529ms)
+✔ tests/charts/diagnosticSelection.test.mjs (1470.719518ms)
+✔ tests/charts/extendedCharts.test.mjs (2568.983754ms)
+✔ tests/charts/fisherPresentation.test.mjs (776.570186ms)
+✔ tests/charts/gpuScatter.test.mjs (2037.176955ms)
+✔ tests/charts/inferencePresentation.test.mjs (780.33137ms)
+✔ tests/charts/ksPresentation.test.mjs (1033.704977ms)
+✔ tests/charts/metricVersions.test.mjs (832.686232ms)
+✔ tests/charts/mixturePresentation.test.mjs (672.268496ms)
+✔ tests/charts/reassessmentContracts.test.mjs (982.757736ms)
+✔ tests/charts/seasonalPresentation.test.mjs (725.207466ms)
+✔ tests/charts/welchPresentation.test.mjs (775.27549ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11330.260912

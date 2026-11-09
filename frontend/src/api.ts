@@ -23,6 +23,7 @@ type Waiting = { start: () => void; cancel: () => void };
 const lanes = {
   visual: { active: 0, limit: 4, waiting: [] as Waiting[] },
   auxiliary: { active: 0, limit: 2, waiting: [] as Waiting[] },
+  metadata: { active: 0, limit: 4, waiting: [] as Waiting[] },
 };
 const auxiliary = (url: string) => /(?:distribution|agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
 function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promise<() => void> {
@@ -53,7 +54,8 @@ function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promis
 }
 export async function api<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
   const waitingSince=performance.now();
-  const release = interactive(url) ? await acquire(auxiliary(url) ? lanes.auxiliary : lanes.visual, init?.signal) : undefined;
+  const metadata = (!init?.method || init.method.toUpperCase()==='GET') && /^\/datasets\/[^/?]+(?:\/schema)?(?:\?|$)/.test(url);
+  const release = metadata || interactive(url) ? await acquire(metadata ? lanes.metadata : auxiliary(url) ? lanes.auxiliary : lanes.visual, init?.signal) : undefined;
   recordMeasurement('client_queue',performance.now()-waitingSince);
   const started=performance.now();
   try { const value=await request<T>(url, init);

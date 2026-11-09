@@ -66,3 +66,23 @@ def test_job_retention_advances_protected_batch_without_moving_dry_run_cursor(ca
         conn.execute("DELETE FROM prism_local_dashboards WHERE id='board'")
     # Wrapping revisits jobs that have since lost their saved references.
     assert activity.collect(apply=True,instant=future,limit=2)['deleted']['operational_jobs']==2
+
+
+def test_frequent_access_skips_redundant_policy_work_but_keeps_timestamps(catalog,monkeypatch):
+    accounts.me()
+    instant=activity.now()
+    monkeypatch.setattr(activity,'now',lambda:instant)
+    original=activity.policy_in
+    called=[]
+    def policy(conn):
+        called.append(1)
+        return original(conn)
+    monkeypatch.setattr(activity,'policy_in',policy)
+    with scope('polling-user','polling-team'):
+        activity.touch();activity.touch();activity.touch()
+        assert len(called)==1
+        instant+=timedelta(seconds=61)
+        activity.touch()
+        assert len(called)==2
+        with accounts.connection() as conn:
+            assert activity.access_times(conn,['polling-user'])['polling-user']==instant.isoformat()

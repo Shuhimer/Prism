@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {Check,LocateFixed,Search} from 'lucide-react';
 import {t,tr,tx} from '../../i18n';
 import type {Column} from '../../types';
@@ -19,7 +19,7 @@ export function DistributionColumnList({columns,selected,onSelect,onVisible,get}
   const [query,setQuery]=useState('');const [type,setType]=useState<DistributionColumnType|'all'>('all');const [scrollTop,setScrollTop]=useState(0),[height,setHeight]=useState(480);
   const root=useRef<HTMLDivElement>(null);
   const pendingFocus=useRef<string|null>(null);
-  const filtered=filterDistributionColumns(columns,query,type);
+  const filtered=useMemo(()=>filterDistributionColumns(columns,query,type),[columns,query,type]);
   function focusPending(){
     if(pendingFocus.current===null)return;
     const index=filtered.findIndex(item=>item.column.name===pendingFocus.current);

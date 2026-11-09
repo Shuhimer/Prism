@@ -1,3 +1,5 @@
+import {startVisiblePolling} from './lib/async/visiblePolling';
+import {retainSnapshot} from './lib/async/retainSnapshot';
 import {AnalysisDialog} from './features/analytics/AnalysisDialog';
 import {canAddWidget,canPlaceWidget} from './features/dashboards/widgetPolicy';
 import {chartComputation,chartQueryKey} from './features/charts/builderContract';
@@ -123,7 +125,15 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   const reportView=useReportView(board.id,presenting);
   const [relationshipGraph,setRelationshipGraph]=useState<RelationshipGraph>({revision:0,relationships:[],positions:{}});
   const [relationshipError,setRelationshipError]=useState('');
-  useEffect(()=>{if(board.shared)return;let alive=true;const controller=new AbortController();const refresh=()=>api<RelationshipGraph>('/relationships',{signal:controller.signal}).then(value=>{if(alive){setRelationshipGraph(value);setRelationshipError('');}}).catch(e=>{if(alive)setRelationshipError(e.message);});void refresh();const timer=setInterval(()=>void refresh(),30000);window.addEventListener('prism-relationships-change',refresh);return()=>{alive=false;controller.abort();clearInterval(timer);window.removeEventListener('prism-relationships-change',refresh);};},[board.id,board.shared]);
+  useEffect(()=>{
+    if(board.shared)return;
+    const poll=startVisiblePolling(async signal=>{
+      const value=await api<RelationshipGraph>('/relationships',{signal});
+      if(!signal.aborted){setRelationshipGraph(previous=>retainSnapshot(previous,value));setRelationshipError('');}
+    },30000,error=>setRelationshipError(error instanceof Error?error.message:String(error)));
+    window.addEventListener('prism-relationships-change',poll.refresh);
+    return()=>{poll.stop();window.removeEventListener('prism-relationships-change',poll.refresh);};
+  },[board.id,board.shared]);
   const routes=useMemo(()=>board.shared?board.relationshipRoutes||[]:relationshipRoutes(relationshipGraph),[board.shared,board.relationshipRoutes,relationshipGraph]);
   const relationshipRevision=board.shared?board.relationshipRevision:relationshipGraph.revision;
   const chartInstances=useRef(new Map<string,ChartInstance>());
