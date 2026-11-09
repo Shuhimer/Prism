@@ -34,12 +34,17 @@ def parameters(request):
     return values
 
 
-def roles(request):
-    result=list(request.features)
+def role_columns(request):
+    """Required role identity must survive stale overlap with selected features."""
+    result=[]
     if request.method in TARGETED:result.append(request.target)
     if request.method in GROUPED or METHODS[request.method]['family']=='optimization' and request.group:result.append(request.group)
     if request.method in FORECASTS:result.append(request.order_column)
     return list(dict.fromkeys(name for name in result if name))
+
+
+def roles(request):
+    return list(dict.fromkeys([*request.features,*role_columns(request)]))
 
 
 def validate_roles(request,columns):

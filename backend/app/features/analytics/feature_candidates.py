@@ -17,8 +17,8 @@ def limits(method):
 def required_roles(request):
     from .additional.catalog import get_spec
     if get_spec(request.method):
-        from .additional.contracts import roles as selected_roles
-        return [name for name in selected_roles(request) if name not in request.features]
+        from .additional.contracts import role_columns
+        return role_columns(request)
     roles=[]
     if request.method in SUPERVISED|{'kaplan_meier'}:roles.append(request.target)
     if request.method in GROUPED:roles.append(request.group)
@@ -48,12 +48,15 @@ def rank(columns, stats, rows, request):
     if method=='kmeans':min_rows=max(min_rows,request.k+1)
     from .additional.catalog import get_spec
     spec=get_spec(method)
-    if spec:min_rows=spec['minimum_rows']
+    from .recommendation_constraints import additional_limits,capacity
+    dynamic=additional_limits(request)
+    if dynamic:
+        min_rows=dynamic['minimum_rows'];minimum=max(minimum,dynamic['minimum_features'])
     candidates=[]
     for column in columns:
         name=column['name']; metric=stats.get(name,{})
         count=metric.get('count',max(0,rows-column.get('missing',rows))); joint=metric.get('joint_count',count)
-        unique=metric.get('unique_count',column.get('unique',0)); std=metric.get('std'); low=metric.get('min'); high=metric.get('max')
+        unique=column.get('unique',0) if method in {'chi_square','mcnemar','fisher_exact'} else metric.get('unique_count',column.get('unique',0)); std=metric.get('std'); low=metric.get('min'); high=metric.get('max')
         reasons=[]; excluded=[]
         if method in {'chi_square','mcnemar','fisher_exact'}:
             from .categorical import allowed_dtype
@@ -62,7 +65,8 @@ def rank(columns, stats, rows, request):
         elif name in roles:excluded.append('role_column')
         elif method=='kaplan_meier' and name!=request.target:excluded.append('duration_only')
         else:
-            if joint<min_rows:excluded.append('insufficient_valid_values')
+            available=min(joint,dynamic['parameters']['window_rows'],spec['max_rows']) if dynamic and spec['family']=='forecast' else joint
+            if available<min_rows:excluded.append('configured_window_too_small' if dynamic and spec['family']=='forecast' and joint>=min_rows else 'insufficient_valid_values')
             if method=='ruptures' and request.change_points.overflow=='error' and joint<rows:excluded.append('complete_ordered_values_required')
             if request.execution_mode=='sample' and request.sample_size<min_rows:excluded.append('sample_too_small')
             constant=(low is None or low==high) if column['numeric'] and method not in {'chi_square','mcnemar','fisher_exact'} else unique<=1
@@ -101,11 +105,15 @@ def rank(columns, stats, rows, request):
     # actual intersections/covariance still belong to preflight, not marginal metadata.
     if method in SUPERVISED|MINING|{'hotelling'} and eligible:
         maximum=min(maximum,max(0,min(min(item['joint_count'],request.sample_size) if request.execution_mode=='sample' else item['joint_count'] for item in eligible[:maximum])-3))
+    maximum=capacity(eligible,maximum,request,dynamic)
     selected=[item['column'] for item in eligible[:maximum]]
+    if len(selected)<minimum:selected=[]
     warnings=['Metadata screening does not prove joint completeness, independence, full rank or predictive value. Run preflight before analysis.']
+    if dynamic and spec['family']=='clustering' and eligible and maximum==0:
+        warnings.append('The requested cluster count exceeds the maximum distinct row combinations of these candidates. Reduce clusters or supply more varied features.')
     if len(selected)<minimum:warnings.append('Too few suitable columns for this method. Review the excluded columns and analysis settings.')
     if len(eligible)>maximum:warnings.append('Eligible columns exceed the method limit; the highest-ranked candidates were selected.')
-    return {'method':method,'selected':selected,'candidates':candidates,'rows':rows,'minimum_features':minimum,'maximum_features':maximum,'warnings':warnings,
+    return {'method':method,'selected':selected,'candidates':candidates,'rows':rows,'minimum_features':minimum,'maximum_features':maximum,'minimum_valid_rows':min_rows,'configured_window_rows':dynamic['parameters'].get('window_rows') if dynamic else None,'warnings':warnings,
         'basis':'Full-dataset finite-value aggregates; distinct counts are approximate above 100,000 rows. Coverage, scale-free spread and cardinality determine rank; likely identifiers are penalized. No target association is used.'}
 
 
@@ -129,6 +137,12 @@ def recommend(identifier, request):
                 result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
                 for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
+    from .recommendation_joint import refine
+    result=refine(identifier,request,profile,result)
+    from .recommendation_categories import refine as category_refine
+    result=category_refine(identifier,request,profile,result)
+    from .recommendation_optimization import refine as optimization_refine
+    result=optimization_refine(request,profile['rows'],result)
     if request.method=='ruptures' and request.change_points.overflow=='latest':result['warnings'].append('Full-dataset metadata may not represent the latest window; preflight checks the selected ordered rows.')
     if request.method in {'chi_square','mcnemar','fisher_exact'}:
         result['basis']='Marginal persisted coverage and category counts only; no numeric spread or association ranking. Preflight verifies pairwise completeness and method-specific exact category counts.'
