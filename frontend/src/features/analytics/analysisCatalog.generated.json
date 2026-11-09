@@ -21,21 +21,21 @@
       "id": "testing",
       "label": "Statistical inference & tests",
       "methods": [
+        "normality",
         "ttest",
-        "anova",
         "paired_t",
         "onesample_t",
+        "anova",
+        "levene",
+        "chi_square",
         "welch_anova",
         "mannwhitney",
-        "kruskal",
-        "chi_square",
-        "fisher_exact",
-        "normality",
         "wilcoxon",
-        "friedman",
-        "levene",
+        "kruskal",
+        "fisher_exact",
         "ks_2samp",
         "mcnemar",
+        "friedman",
         "bootstrap_mean_ci",
         "hotelling"
       ]
@@ -45,16 +45,16 @@
       "label": "Regression models",
       "methods": [
         "regression",
-        "regression_compare",
         "ridge",
         "lasso",
         "elasticnet",
         "random_forest_regression",
         "gradient_boosting_regression",
+        "svr",
         "huber",
         "quantile_regression",
-        "svr",
-        "pls_regression"
+        "pls_regression",
+        "regression_compare"
       ]
     },
     {
@@ -71,8 +71,8 @@
       "label": "Cluster analysis",
       "methods": [
         "kmeans",
-        "dbscan",
         "agglomerative_clustering",
+        "dbscan",
         "gaussian_mixture",
         "hdbscan"
       ]
@@ -158,21 +158,21 @@
         "id": "inference",
         "label": "Statistical inference & tests",
         "methods": [
+          "normality",
           "ttest",
-          "anova",
           "paired_t",
           "onesample_t",
+          "anova",
+          "levene",
+          "chi_square",
           "welch_anova",
           "mannwhitney",
-          "kruskal",
-          "chi_square",
-          "fisher_exact",
-          "normality",
           "wilcoxon",
-          "friedman",
-          "levene",
+          "kruskal",
+          "fisher_exact",
           "ks_2samp",
           "mcnemar",
+          "friedman",
           "bootstrap_mean_ci",
           "hotelling"
         ],
@@ -183,16 +183,16 @@
         "label": "Regression models",
         "methods": [
           "regression",
-          "regression_compare",
           "ridge",
           "lasso",
           "elasticnet",
           "random_forest_regression",
           "gradient_boosting_regression",
+          "svr",
           "huber",
           "quantile_regression",
-          "svr",
           "pls_regression",
+          "regression_compare",
           "cox_ph"
         ],
         "supported": true
@@ -212,8 +212,8 @@
         "label": "Cluster analysis",
         "methods": [
           "kmeans",
-          "dbscan",
           "agglomerative_clustering",
+          "dbscan",
           "gaussian_mixture",
           "hdbscan"
         ],

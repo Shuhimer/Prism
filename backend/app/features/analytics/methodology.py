@@ -4,10 +4,10 @@ REFERENCE_URL='https://chatgpt.com/s/t_6af1c633ce6c8191adcf518fb7c381e2'
 CATEGORIES=[
  {'id':'descriptive','label':'Descriptive statistics & distributions','methods':['descriptive','qq','ecdf']},
  {'id':'relationships','label':'Exploratory analysis & correlation','methods':['correlation','kendall']},
- {'id':'testing','label':'Statistical inference & tests','methods':['ttest','anova','paired_t','onesample_t','welch_anova','mannwhitney','kruskal','chi_square','fisher_exact','normality','wilcoxon','friedman','levene','ks_2samp','mcnemar','bootstrap_mean_ci','hotelling']},
- {'id':'prediction','label':'Regression models','methods':['regression','regression_compare','ridge','lasso','elasticnet','random_forest_regression','gradient_boosting_regression','huber','quantile_regression','svr','pls_regression']},
+ {'id':'testing','label':'Statistical inference & tests','methods':['normality','ttest','paired_t','onesample_t','anova','levene','chi_square','welch_anova','mannwhitney','wilcoxon','kruskal','fisher_exact','ks_2samp','mcnemar','friedman','bootstrap_mean_ci','hotelling']},
+ {'id':'prediction','label':'Regression models','methods':['regression','ridge','lasso','elasticnet','random_forest_regression','gradient_boosting_regression','svr','huber','quantile_regression','pls_regression','regression_compare']},
  {'id':'classification','label':'Classification models','methods':['logistic_classification','random_forest_classification','gradient_boosting_classification']},
- {'id':'clustering','label':'Cluster analysis','methods':['kmeans','dbscan','agglomerative_clustering','gaussian_mixture','hdbscan']},
+ {'id':'clustering','label':'Cluster analysis','methods':['kmeans','agglomerative_clustering','dbscan','gaussian_mixture','hdbscan']},
  {'id':'temporal','label':'Time series analysis','methods':['autoregression','seasonal_decompose']},
  {'id':'anomalies','label':'Anomaly & change detection','methods':['isolation_forest','lof','ruptures','cusum','pettitt']},
  {'id':'patterns','label':'Association & pattern analysis','methods':['association_rules']},

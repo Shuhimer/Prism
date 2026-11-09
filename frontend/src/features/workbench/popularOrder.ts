@@ -10,10 +10,10 @@ export const popularCharts = [
 export const popularAnalyses:readonly AnalysisMethod[] = [
   'descriptive','qq','ecdf',
   'correlation','kendall',
-  'ttest','anova','paired_t','onesample_t','welch_anova','mannwhitney','kruskal','chi_square','fisher_exact','normality','wilcoxon','friedman','levene','ks_2samp','mcnemar','bootstrap_mean_ci','hotelling',
-  'regression','regression_compare','ridge','lasso','elasticnet','random_forest_regression','gradient_boosting_regression','huber','quantile_regression','svr','pls_regression',
+  'normality','ttest','paired_t','onesample_t','anova','levene','chi_square','welch_anova','mannwhitney','wilcoxon','kruskal','fisher_exact','ks_2samp','mcnemar','friedman','bootstrap_mean_ci','hotelling',
+  'regression','ridge','lasso','elasticnet','random_forest_regression','gradient_boosting_regression','svr','huber','quantile_regression','pls_regression','regression_compare',
   'logistic_classification','random_forest_classification','gradient_boosting_classification',
-  'kmeans','dbscan','agglomerative_clustering','gaussian_mixture','hdbscan',
+  'kmeans','agglomerative_clustering','dbscan','gaussian_mixture','hdbscan',
   'autoregression','seasonal_decompose',
   'isolation_forest','lof','ruptures','cusum','pettitt',
   'association_rules',

@@ -8,10 +8,10 @@
 | --- | --- |
 | 기술통계·분포 (3) | 기술 통계 → 정규 Q–Q 그림 → 누적분포(ECDF) |
 | 탐색적 분석·상관 (2) | 상관 분석(Pearson·Spearman) → Kendall tau-b |
-| 통계적 추론·검정 (17) | Welch t 검정 → 일원 ANOVA → 대응 t 검정 → 일표본 t 검정 → Welch ANOVA → Mann–Whitney U → Kruskal–Wallis → 카이제곱 독립성 검정 → Fisher 정확 검정 → 정규성 검정 → Wilcoxon 부호순위 → Friedman → Levene/Brown–Forsythe → 2표본 Kolmogorov–Smirnov → McNemar → 평균 Bootstrap 신뢰구간 → Hotelling T² |
-| 회귀 (11) | 선형 회귀 → 공통 홀드아웃 회귀 비교 → Ridge → Lasso → Elastic Net → Random Forest 회귀 → Gradient Boosting 회귀 → Huber 강건 회귀 → 분위수 회귀 → SVR → PLS 회귀 |
+| 통계적 추론·검정 (17) | 정규성 검정 → 독립표본 Welch t 검정 → 대응 t 검정 → 일표본 t 검정 → 일원 ANOVA → Levene/Brown–Forsythe → 카이제곱 독립성 검정 → Welch ANOVA → Mann–Whitney U → Wilcoxon 부호순위 → Kruskal–Wallis → Fisher 정확 검정 → 2표본 Kolmogorov–Smirnov → McNemar → Friedman → 평균 Bootstrap 신뢰구간 → Hotelling T² |
+| 회귀 (11) | 선형 회귀 → Ridge → Lasso → Elastic Net → Random Forest 회귀 → Gradient Boosting 회귀 → SVR → Huber 강건 회귀 → 분위수 회귀 → PLS 회귀 → 공통 홀드아웃 회귀 비교 |
 | 분류 (3) | Logistic 분류 → Random Forest 분류 → Gradient Boosting 분류 |
-| 군집 분석 (5) | K-Means → DBSCAN → 계층적 군집 → Gaussian mixture → HDBSCAN |
+| 군집 분석 (5) | K-Means → 계층적 군집 → DBSCAN → Gaussian mixture → HDBSCAN |
 | 시계열 분석 (2) | 자기회귀 예측 → 고전적 계절 분해 |
 | 이상·변화 탐지 (5) | Isolation Forest → Local Outlier Factor → 다중 변화점(ruptures) → 회고적 CUSUM → Pettitt 변화점 |
 | 연관·패턴 분석 (1) | Apriori 연관 규칙 |

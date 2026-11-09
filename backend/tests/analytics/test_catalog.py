@@ -41,3 +41,15 @@ def test_generated_client_taxonomy_and_order_are_current():
     spec=importlib.util.spec_from_file_location('update_analysis_catalog',root/'scripts/update_analysis_catalog.py')
     generator=importlib.util.module_from_spec(spec);spec.loader.exec_module(generator)
     for path,content in generator.outputs().items():assert path.read_text()==content,str(path)
+
+
+def test_inference_menu_starts_with_normality_diagnostics():
+    group=next(group for group in catalog()['categories'] if group['id']=='testing')
+    assert group['methods'][:3]==['normality','ttest','paired_t']
+
+
+def test_foundational_models_precede_specialists_and_comparison_utilities():
+    categories={group['id']:group['methods'] for group in catalog()['categories']}
+    assert categories['prediction'][:3]==['regression','ridge','lasso']
+    assert categories['prediction'][-1]=='regression_compare'
+    assert categories['clustering'][:2]==['kmeans','agglomerative_clustering']
