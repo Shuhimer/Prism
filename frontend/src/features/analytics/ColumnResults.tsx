@@ -17,12 +17,13 @@ import type {AnalysisResult} from '../../types';
 type Props={result:AnalysisResult;onSave:(index:number,view:'summary'|'plot'|'table',tableIndex?:number)=>void;canSave:boolean};
 export function ColumnResults({result,onSave,canSave}:Props){
  const [selected,setSelected]=useState(()=>selectedColumnIndex(result));
+ const [detailsOpen,setDetailsOpen]=useState(false);
  const language=useLocale();const entries=result.column_results||[];const index=selected<entries.length?selected:selectedColumnIndex(result);
  const entry=entries[index],child=entry?.result;
  const comparison=columnComparison(result);
  const displayed=['onesample_t','ttest','paired_t'].includes(result.method)?inferenceTable(comparisonPresentation(comparison,translateMessage)):result.method==='bootstrap_mean_ci'?bootstrapTablePresentation(comparisonPresentation(comparison,translateMessage)):result.method==='welch_anova'?welchTablePresentation(comparisonPresentation(comparison,translateMessage),t):result.method==='ks_2samp'?ksTablePresentation(comparisonPresentation(comparison,translateMessage),t):comparisonPresentation(comparison,translateMessage);
  const option=useMemo(()=>child?.plot?chartOption({kind:child.plot.kind,color:'#6c5ce7',x:entry.column,y:''},child.plot):null,[child,language,entry?.column]);
- const selector=<SelectField searchable label={t('Result column')} value={String(index)} options={entries.map((item,i)=>({value:String(i),label:item.column+(item.status==='failed'?` · ${t('Failed')}`:'')}))} onChange={value=>setSelected(Number(value))}/>;
+ const selector=<SelectField searchable label={t('Result column')} value={String(index)} options={entries.map((item,i)=>({value:String(i),label:item.column+(item.status==='failed'?` · ${t('Failed')}`:'')}))} onChange={value=>{setSelected(Number(value));setDetailsOpen(true);}}/>;
  const details=<>
    {!child?<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>:<>
      {child.tables.map((table,i)=>{const shown=(child.mean_inference||child.hotelling)?inferenceTable(table):child.method==='bootstrap_mean_ci'?bootstrapTablePresentation(table):child.method==='welch_anova'?welchTablePresentation(table,t):child.method==='ks_2samp'?ksTablePresentation(table,t):table;return <details className="column-result-table" key={i}><summary>{t(table.title)}</summary>
@@ -36,11 +37,11 @@ export function ColumnResults({result,onSave,canSave}:Props){
  const hasPlots=entries.some(item=>item.result?.plot);
  return <div className="column-analysis-results"><BootstrapReceipt result={result}/>
    <div className="section-heading"><h3>{t('Column comparison')}</h3><button type="button" className="icon-button" aria-label={t('Export column comparison CSV')} title={t('Export column comparison CSV')} onClick={()=>download(csvText(comparison.rows,comparison.columns),`${result.method}-columns.csv`,'text/csv')}><ArrowDownToLine size={17}/></button></div>
-   <Table columns={displayed.columns} rows={displayed.rows} cellText={['onesample_t','ttest','paired_t'].includes(result.method)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders label={t('Column comparison')}/>
+   <Table columns={displayed.columns} rows={displayed.rows} onRowActivate={row=>{const next=entries.findIndex(item=>item.column===row.column);if(next>=0){setSelected(next);setDetailsOpen(true);}}} selectedCells={{column:'column',values:entry?[entry.column]:[]}} cellText={['onesample_t','ttest','paired_t'].includes(result.method)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders label={t('Column comparison')}/>
    {hasPlots?<div className="column-analysis-selected"><div className="column-result-toolbar">{selector}{option&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}</div>
      {child&&<KsReceipt result={child}/>}
      {option&&<ChartView option={option}/>}
-     <details><summary>{t('Selected column details')}</summary>{details}</details>
-   </div>:<details className="column-analysis-selected"><summary>{t('Column details')}</summary>{selector}{child&&<><WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
+     {child?<details><summary>{t('Selected column details')}</summary>{details}</details>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
+   </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{selector}{child&&<><WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
  </div>;
 }

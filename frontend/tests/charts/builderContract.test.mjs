@@ -153,3 +153,16 @@ test('PACF uses its independent lag key and chronological roles, ignoring stale 
 
 test('forest projects only supplied row roles and nullable reference, ignores stale aggregation/time/size state',()=>{const p=chartComputation({...config,kind:'forest',x:'label',y:'estimate',lower:'lo',upper:'hi',forest_reference:0,aggregation:'count',time_unit:'month',size:'unused',dimensions:['old'],max_points:NaN});assert.deepEqual(p,{kind:'forest',x:'label',y:'estimate',lower:'lo',upper:'hi',forest_reference:0,cross_filters:config.cross_filters});assert.equal(chartQueryKey(config),chartQueryKey({...config,forest_reference:1}));const ds={columns:[{name:'label',numeric:false,dtype:'VARCHAR'},{name:'estimate',numeric:true,dtype:'DOUBLE'},{name:'lo',numeric:true,dtype:'DOUBLE'},{name:'hi',numeric:true,dtype:'DOUBLE'}]};assert.deepEqual(chartInputIssues({...config,kind:'forest',x:'label',y:'estimate',lower:'lo',upper:'hi',forest_reference:1},ds),[]);assert.match(chartInputIssues({...config,kind:'forest',x:'label',y:'estimate',lower:'lo',upper:'hi',forest_reference:2},ds).join(),/zero or one/);const next=chartDefaults({...config,kind:'forest',lower:'lo',upper:'hi',forest_reference:0},'forest',ds);assert.equal(next.forest_reference,0);assert.equal(next.lower,'lo');assert.equal(next.upper,'hi');});
 test('forest chooses a scalar label default instead of an impossible nested field',()=>{const ds={columns:[{name:'nested',numeric:false,dtype:'LIST(VARCHAR)'},{name:'label',numeric:false,dtype:'VARCHAR'},{name:'estimate',numeric:true,dtype:'DOUBLE'},{name:'lower',numeric:true,dtype:'DOUBLE'},{name:'upper',numeric:true,dtype:'DOUBLE'}]};const next=chartDefaults({...config,x:'nested'},'forest',ds);assert.equal(next.x,'label');assert.deepEqual(chartInputIssues(next,ds),[]);const numeric=chartDefaults({...config,kind:'forest',x:'estimate',y:'estimate',lower:'lower',upper:'upper'},'forest',ds);assert.equal(numeric.x,'estimate');});
+
+
+test('heatmap rejects over-limit dimensions before submitting a query',()=>{
+ const columns=Array.from({length:21},(_,i)=>({name:'n'+i,numeric:true,dtype:'DOUBLE'}));
+ const c={...config,kind:'heatmap',dimensions:columns.map(c=>c.name),group:'',size:''};
+ assert.ok(chartInputIssues(c,{columns}).some(message=>message.includes('2–20')));
+ assert.deepEqual(chartInputIssues({...c,dimensions:c.dimensions.slice(0,20)},{columns}),[]);
+});
+test('categorical node roles exclude array values and accept enum values',()=>{
+ const columns=[{name:'array',numeric:false,dtype:'VARCHAR[]'},{name:'enum',numeric:false,dtype:'ENUM(\"A\",\"B\")'},{name:'label',numeric:false,dtype:'VARCHAR'}];
+ assert.ok(chartInputIssues({...config,kind:'network',x:'array',group:'label',y:'',aggregation:'count'},{columns}).length);
+ assert.deepEqual(chartInputIssues({...config,kind:'network',x:'enum',group:'label',y:'',aggregation:'count'},{columns}),[]);
+});

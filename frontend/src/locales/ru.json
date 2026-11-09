@@ -1897,7 +1897,7 @@
   "Source as of": "Source as of",
   "Rows used / excluded": "Rows used / excluded",
   "Sampled result": "Sampled result",
-  "Fair regression comparison": "Fair regression comparison",
+  "Fair regression comparison": "Shared-holdout regression comparison",
   "OLS, Ridge and baseline on one shared holdout": "OLS, Ridge and baseline on one shared holdout",
   "Place in dashboard": "Place in dashboard",
   "Meaning was declared for an earlier input version. Review before saving.": "Meaning was declared for an earlier input version. Review before saving.",

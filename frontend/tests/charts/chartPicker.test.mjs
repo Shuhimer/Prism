@@ -10,9 +10,11 @@ const catalog=await readFile(new URL('../../src/catalog.ts',import.meta.url),'ut
 const catalogURL=url(compile(catalog.replace(/import \{[^}]+\} from 'lucide-react';/,'').replace(/icon:\s*\w+/g,'icon:null').replace("'./i18n'",JSON.stringify(localeURL))));
 const purposesURL=url(compile(await readFile(new URL('../../src/features/charts/chartPurposes.ts',import.meta.url),'utf8')));
 const orderURL=url(compile(await readFile(new URL('../../src/features/workbench/popularOrder.ts',import.meta.url),'utf8')));
+const analysisCatalog=JSON.parse(await readFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8'));
 const source=await readFile(new URL('../../src/pickerCatalog.ts',import.meta.url),'utf8');
-const picker=await import(url(compile(source.replace("'./features/workbench/popularOrder'",JSON.stringify(orderURL)).replace("'./features/charts/chartPurposes'",JSON.stringify(purposesURL)).replace("'./i18n'",JSON.stringify(localeURL)).replace("'./catalog'",JSON.stringify(catalogURL)))));
+const picker=await import(url(compile(source.replace("import analysisCatalog from './features/analytics/analysisCatalog.generated.json';",`const analysisCatalog=${JSON.stringify(analysisCatalog)};`).replace("'./features/workbench/popularOrder'",JSON.stringify(orderURL)).replace("'./features/charts/chartPurposes'",JSON.stringify(purposesURL)).replace("'./i18n'",JSON.stringify(localeURL)).replace("'./catalog'",JSON.stringify(catalogURL)))));
 const {setLocale}=await import(localeURL);
+const {methods}=await import(catalogURL);
 test('all 47 chart IDs stay stable while display names and groups change locale',()=>{
  const ids=picker.chartPickerItems.map(item=>item.id);
  assert.equal(new Set(ids).size,47);assert.ok(ids.includes('grouped'));
@@ -25,3 +27,17 @@ test('all 47 chart IDs stay stable while display names and groups change locale'
 });
 
 test('goal aliases remain searchable in a translated UI without mixing keyword prose into accessible descriptions',()=>{setLocale('ko');for(const item of picker.chartPickerItems){assert.ok(item.description.startsWith('ko:'));assert.ok(item.keywords.length>item.label.length);}const correlation=picker.chartPickerItems.find(item=>item.id==='heatmap');assert.match(correlation.keywords,/Pearson|correlations/);const target=picker.chartPickerItems.find(item=>item.id==='bullet');assert.match(target.keywords,/supplied target/);const diagnostic=picker.analysisPickerItems(true).find(item=>item.id==='logistic_classification');assert.match(diagnostic.keywords,/probability reliability/);assert.doesNotMatch(diagnostic.description,/Brier/);});
+
+test('generated analysis taxonomy drives all 52 category and fallback orders',()=>{
+ const generated=analysisCatalog.categories.flatMap(category=>category.methods);
+ assert.equal(generated.length,52);assert.equal(new Set(generated).size,52);
+ for(const category of analysisCatalog.categories){
+  const items=picker.analysisPickerItems(false,category.methods,category.label);
+  assert.deepEqual(items.map(item=>item.id),category.methods);
+  assert.ok(items.every(item=>item.category==='ko:'+category.label));
+ }
+ for(const mining of [false,true]){
+  const expected=generated.filter(id=>methods.find(item=>item.method===id)?.mining===mining);
+  assert.deepEqual(picker.analysisPickerItems(mining).map(item=>item.id),expected);
+ }
+});

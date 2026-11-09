@@ -57,7 +57,8 @@ def test_scale_invariance_ties_independent_of_column_order_and_survival_roles():
     second=rank(list(reversed(columns)),{'a':scaled,'z':metric},20,AnalysisConfig(method='normality'))
     assert first['selected']==second['selected']==['a','z']
     survival=rank(columns,{'a':metric,'z':metric},20,AnalysisConfig(method='kaplan_meier',target='z',event_column='a'))
-    assert survival['selected']==['z']
+    assert survival['selected']==[]
+    assert survival['minimum_features']==survival['maximum_features']==0
 
 
 def test_local_and_cluster_job_dispatch_and_pins(monkeypatch):
@@ -89,3 +90,13 @@ def test_every_catalog_method_has_a_bounded_deterministic_policy(method):
     result=rank(columns,{c['name']:metric for c in columns},100,spec)
     assert len(result['selected'])<=result['maximum_features']<=30
     assert result['selected']==rank(list(reversed(columns)),{c['name']:metric for c in columns},100,spec)['selected']
+
+
+def test_seasonal_recommendation_ignores_stale_composite_order_columns():
+    frame=pd.DataFrame({'time':pd.date_range('2026-01-01',periods=100),'measure':np.arange(100,dtype=float),'old_tie':[np.nan]*90+list(range(10))})
+    source=storage.save('seasonal roles',frame)
+    spec=AnalysisConfig(method='seasonal_decompose',order_column='time',order_columns=['time','old_tie'])
+    result=recommend(source['id'],spec)
+    measured=next(c for c in result['candidates'] if c['column']=='measure')
+    assert measured['joint_count']==100
+    assert result['selected']==['measure']

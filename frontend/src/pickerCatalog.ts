@@ -1,3 +1,4 @@
+import analysisCatalog from './features/analytics/analysisCatalog.generated.json';
 import {popularCharts,popularAnalyses,prioritize} from './features/workbench/popularOrder';
 import { t } from './i18n';
 import {chartPurpose} from './features/charts/chartPurposes';
@@ -40,36 +41,12 @@ const chartGroups: Record<ChartKind, string> = {
   get line(){return t("추세");}, get area(){return t("추세");}, get histogram(){return t("분포");}, get box(){return t("분포");}, get scatter(){return t("관계");}, get bubble(){return t("관계");}, get heatmap(){return t("관계");},
   get pie(){return t("구성 비율");}, get donut(){return t("구성 비율");}, get treemap(){return t("구성 비율");}, get funnel(){return t("구성 비율");},
 };
-const analysisGroups: Record<AnalysisMethod, string> = {
-  get hdbscan(){return t('군집·차원 축소');},
-  get bootstrap_mean_ci(){return t('평균·집단 비교');},
-  get agglomerative_clustering(){return t('군집·차원 축소');},
-  get seasonal_decompose(){return t('Time series');},
-  get welch_anova(){return t('평균·집단 비교');},
-  get ks_2samp(){return t('분포 탐색');},
-  get gaussian_mixture(){return t('군집·차원 축소');},
-  get fisher_exact(){return t('변수 관계');},
-  get mcnemar(){return t('대응·반복측정');},
-  get chi_square(){return t('변수 관계');},
-  get ruptures(){return t('변화 탐지');},
-  get logistic_classification(){return t("Classification");},
-  get random_forest_classification(){return t("Classification");},
-  get gradient_boosting_classification(){return t("Classification");},
-  get autoregression(){return t("Time series");},
-  get association_rules(){return t("Association rules");},
-  get kaplan_meier(){return t("Survival");},
-  get cox_ph(){return t("Survival");},
+const analysisGroups:Record<string,string>=Object.fromEntries(analysisCatalog.categories.flatMap(group=>group.methods.map(method=>[method,group.label])));
 
-  get descriptive(){return t("분포 탐색");}, get ecdf(){return t("분포 탐색");}, get qq(){return t("분포 탐색");}, get normality(){return t("분포 탐색");},
-  get onesample_t(){return t("평균·집단 비교");}, get ttest(){return t("평균·집단 비교");}, get anova(){return t("평균·집단 비교");}, get mannwhitney(){return t("평균·집단 비교");}, get kruskal(){return t("평균·집단 비교");}, get levene(){return t("평균·집단 비교");}, get hotelling(){return t("평균·집단 비교");},
-  get paired_t(){return t("대응·반복측정");}, get wilcoxon(){return t("대응·반복측정");}, get friedman(){return t("대응·반복측정");},
-  get correlation(){return t("변수 관계");}, get kendall(){return t("변수 관계");},
-  get regression_compare(){return t("회귀·예측");}, get regression(){return t("회귀·예측");}, get ridge(){return t("회귀·예측");}, get lasso(){return t("회귀·예측");}, get elasticnet(){return t("회귀·예측");}, get huber(){return t("회귀·예측");}, get quantile_regression(){return t("회귀·예측");}, get pls_regression(){return t("회귀·예측");}, get random_forest_regression(){return t("회귀·예측");}, get gradient_boosting_regression(){return t("회귀·예측");}, get svr(){return t("회귀·예측");},
-  get kmeans(){return t("군집·차원 축소");}, get dbscan(){return t("군집·차원 축소");}, get pca(){return t("군집·차원 축소");}, get lof(){return t("이상치 탐지");}, get isolation_forest(){return t("이상치 탐지");}, get cusum(){return t("변화 탐지");}, get pettitt(){return t("변화 탐지");},
-};
 /** Translate display fields lazily while preserving service-owned chart IDs. */
 export const chartPickerItems = prioritize(chartCatalog,popularCharts,item=>item.kind).map(item => ({ id:item.kind, get label(){return item.label;}, get description(){return t(chartPurpose[item.kind]);},keywords:`${item.en} ${chartPurpose[item.kind]}`, get category(){return chartGroups[item.kind];}, icon:item.icon }));
-export const analysisPickerItems = (mining:boolean,allowed?:readonly string[])=>prioritize(methods,popularAnalyses,item=>item.method).filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
+
+export const analysisPickerItems = (mining:boolean,allowed?:readonly string[],categoryLabel?:string)=>prioritize(methods,allowed||popularAnalyses,item=>item.method).filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
  const resultViews=['logistic_classification','random_forest_classification','gradient_boosting_classification'].includes(item.method)?t('Binary evaluation views: probability reliability, Brier score, precision–recall, ROC'):['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'].includes(item.method)?t('Evaluation views: residual versus fitted, residual distribution, residual Q–Q'):undefined;
- return {id:item.method,label:item.label,description:item.desc,keywords:resultViews,resultViews,category:analysisGroups[item.method],icon:item.icon};
+ return {id:item.method,label:item.label,description:item.desc,keywords:resultViews,resultViews,category:t(categoryLabel||analysisGroups[item.method]||'Analysis'),icon:item.icon};
 });

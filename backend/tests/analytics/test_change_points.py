@@ -256,7 +256,7 @@ def test_agent_submits_typed_change_point_job(signal, tmp_path, monkeypatch):
     job = agent.submit_analysis(
         agent.AnalysisTool(dataset_id=source["id"], config=spec(algorithm="binseg"))
     )
-    assert job["analysis_category"] == "temporal"
+    assert job["analysis_category"] == "anomalies"
     assert captured["result"]["segmentation"]["breakpoints"] == [80, 160]
     assert captured["result"]["provenance"]["versions"]["ruptures"]
 

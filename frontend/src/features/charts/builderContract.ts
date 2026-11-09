@@ -23,7 +23,7 @@ export const multiKinds=new Set(['line','area','grouped','percent_stacked','stac
 export const noX=new Set(['missingness','qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
 export const noY=new Set(['missingness','network','gantt','mosaic','heatmap','parallel','scatter_matrix']);
 export const distribution=new Set(['qq','ecdf','histogram','box','violin','kde']);
-export const scalarCategory=(column:{numeric:boolean;dtype:string})=>column.numeric||/^(VARCHAR|TEXT|STRING|CHAR|BOOLEAN|BOOL|U?INT|SMALLINT|BIGINT|HUGEINT|FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC|LONG)/i.test(column.dtype);
+export const scalarCategory=(column:{numeric:boolean;dtype:string})=>!/[\[\]]/.test(column.dtype)&&(column.numeric||/^(VARCHAR|TEXT|STRING|STR|OBJECT|CATEGORY|CHAR|BPCHAR|ENUM|BOOLEAN|BOOL|U?INT|SMALLINT|BIGINT|HUGEINT|FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC|LONG)(?:$|\()/i.test(column.dtype.trim()));
 export const temporal=(dtype:string)=>/^(DATE$|TIMESTAMP)/i.test(dtype.trim());
 /** Keep sorting controls aligned with the server's effective axis semantics. */
 export function chartXAxis(config:ChartConfig,dataset:Dataset|null):'time'|'value'|'category' {
@@ -128,7 +128,7 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
  add(!!c.size&&!numeric(c.size),'Select a numeric point size column.');
  const dimensions=c.dimensions||[],measures=c.measures||[];
  if(['parallel','scatter_matrix','sunburst'].includes(kind))add(dimensions.length<2||dimensions.length>(kind==='sunburst'?4:kind==='scatter_matrix'?5:8),'Select the required number of dimensions.');
- if(kind==='heatmap')add(dimensions.length===1||!dimensions.length&&dataset.columns.filter(column=>column.numeric).length<2,'Correlation needs at least two numeric columns.');
+ if(kind==='heatmap')add(dimensions.length>20||dimensions.length===1||!dimensions.length&&dataset.columns.filter(column=>column.numeric).length<2,'Correlation requires 2–20 numeric columns.');
  add(dimensions.some(name=>!exists(name)||kind!=='sunburst'&&!numeric(name)&&!(kind!=='heatmap'&&time(name))),'Check the selected dimension types.');
  add(new Set(dimensions).size!==dimensions.length||new Set(measures).size!==measures.length,'Selected columns must be distinct.');
  add(measures.length>6||measures.some(name=>!numeric(name))||measures.length>0&&!multiKinds.has(kind),'Check the additional numeric measures.');

@@ -390,7 +390,7 @@ def test_agent_catalog_and_screen_use_same_navigation(dataset, configured, monke
         return next(replies)
     monkeypatch.setattr(agent,'provider',fake)
     body=request(dataset)
-    body['context'].update(page='statistics',analysis_category='prediction',navigation_path=['Analysis','Regression & classification'])
+    body['context'].update(page='statistics',analysis_category='prediction',navigation_path=['Analysis','Regression models'])
     reply=agent.chat(body)
     assert all(t['summary']=='Completed validated tool' for t in reply['tools'])
     assert catalog() in captured

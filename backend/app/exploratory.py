@@ -29,6 +29,11 @@ def run(frame, request, features, result):
             warnings.filterwarnings('ignore',message='scipy.stats.shapiro: For N > 5000.*',category=UserWarning)
             test=stats.shapiro(valid)
         result['metrics']=[{'label':'Shapiro–Wilk W','value':test.statistic},{'label':'p-value','value':test.pvalue}]
+        # Plot the exact cohort used by Shapiro, never select a second sample.
+        from .analysis import AnalysisConfig
+        from .features.analytics.descriptive_distribution import run_frame
+        diagnostic=run_frame(frame,AnalysisConfig(method='qq',features=[features[0]],execution_mode='exact'))
+        result['plot']=diagnostic['plot']
         result['notes'].append('귀무가설: 정규분포에서 추출되었습니다. 큰 p-value는 정규성의 증명이 아닙니다. Q-Q 그림과 함께 판단하세요.')
     elif method in {'mannwhitney','kruskal'}:
         if request.group not in frame or request.group in features: raise HTTPException(422,'범주형 집단 열을 선택해 주세요.')

@@ -130,7 +130,7 @@ python tools/ui_layout_interactions_browser.py --url http://127.0.0.1:8000
 python tools/preparation_connections_browser.py --url http://127.0.0.1:8000
 ```
 
-첫 도구는 기능 메뉴·분석 8개 분류·설정 16개 메뉴를 1440/780/390px에서 선택하고 캡처·가로 넘침·JavaScript 오류를 기록한다. 두 번째 도구는 같은 API의 점검 대시보드에서 폭 맞춤, AI 패널 열기/닫기, 수동 확대 유지, 전처리 그래프 배치와 탐색 탭을 확인한다. 캡처는 사람이 확인해야 하며, 외부 연결과 모든 분석 알고리즘의 실행 성공을 의미하지 않는다.
+첫 도구는 기능 메뉴·분석 11개 주분류·설정 16개 메뉴를 1440/780/390px에서 선택하고 캡처·가로 넘침·JavaScript 오류를 기록한다. 원문의 14개 중첩 방법론 메타데이터는 API와 분석 agent에 제공되며 이 도구가 별도 UI facet 필터를 검사하는 것은 아니다. 두 번째 도구는 같은 API의 점검 대시보드에서 폭 맞춤, AI 패널 열기/닫기, 수동 확대 유지, 전처리 그래프 배치와 탐색 탭을 확인한다. 캡처는 사람이 확인해야 하며, 외부 연결과 모든 분석 알고리즘의 실행 성공을 의미하지 않는다.
 
 `ui_detail_audit.py`는 동일 임시 API에서 42개 분석을 실제 실행·복원하고, 34종 차트 편집창·전처리 노드·21종 연결 폼·설정 하단을 추가 촬영한다. `--sections data,preparation,analysis,charts,dashboard,agent,settings`로 범위를 지정할 수 있다. PNG·DOM snapshot·result.json·오프라인 index.html을 생성하며 실패 흐름은 별도로 기록한다. `ui_audit_regressions.py`는 포털 비활성 상태·자료형 배치·분포 숫자·분석 이력 닫기와 325컬럼 양축 가상 스크롤을 검사한다. [실제 점검과 한계](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/ui-detail-audit.md)를 참고한다.
 
@@ -175,7 +175,7 @@ make cluster-down
 
 ## 메뉴·AI 분석 카탈로그
 
-`features/analytics/catalog.py`는 52개 방법을 한 번씩 포함하는 목적별 분류의 단일 원본이다. `GET /api/analysis-runs/catalog`는 UI, agent의 `analysis_catalog`는 같은 상세 계약을 제공한다. `supported_features`는 개수·분야·상세 도구 포인터의 작은 개요를 반환해 카탈로그 중복으로 도구 응답 한도를 넘지 않게 한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
+`backend/app/features/analytics/methodology.py`는 52개 실행 방법을 11개 주분류에 각각 한 번씩 두고, 분야 안의 기본 표시 순서와 원문 기반 14개 중첩 방법론 facet을 정의한다. 생존 분석은 원문 taxonomy 밖의 확장이고, 인과·최적화·딥러닝/비정형·생성형 AI facet은 이 분석 방법 catalog에 실행 ID를 등록하지 않는다. 생성형 AI 기능은 분석 추정 알고리즘 등록과 별개인 앱 agent가 담당한다. 이 레지스트리를 수정한 뒤 `python scripts/update_analysis_catalog.py`로 `frontend/src/features/workbench/popularOrder.ts`와 `frontend/src/features/analytics/analysisCatalog.generated.json`을 갱신하고, `python scripts/update_analysis_catalog.py --check`로 생성 파일 동기화를 확인한다. 프런트엔드 UI와 `GET /api/analysis-runs/catalog`, agent의 `analysis_catalog`는 동일한 주분류·방법 순서 및 교차 방법론 메타데이터를 사용한다. 교차 facet은 API/agent용 메타데이터이며 UI 검색 필터가 아니다. `supported_features`는 개수·분야·상세 도구 포인터의 작은 개요를 반환해 카탈로그 중복으로 도구 응답 한도를 넘지 않게 한다. 프런트엔드 `features/navigation`은 로딩·실패/재시도·선택 상태를 담당하고 기존 statistics/mining page ID는 호환성을 위해 유지한다. 프로필의 기존 mining 시작 화면은 군집 분야로 연결한다.
 
 `ScreenContext.analysis_category`와 `navigation_path`는 현재 위치를 전달하는 비신뢰 입력이며 권한 근거가 아니다. 데이터셋·컬럼·필터 검증은 기존 도구에서 계속 수행한다. 대시보드 필터를 다른 페이지의 agent 요청에 암묵적으로 승계하지 않는다. `AgentAnalysis`의 상세 열기는 실제 job ID·데이터셋·방법으로 이력 화면을 복원한다.
 

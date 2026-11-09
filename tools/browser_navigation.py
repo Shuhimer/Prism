@@ -3,6 +3,7 @@ from playwright.sync_api import expect
 
 def navigation_item(page,name):
     aliases={'데이터 연결·준비':'데이터 전처리','Data connections & preparation':'Data preprocessing','대시보드':'대시보드 빌더','Dashboard':'Dashboard builder'}
+    aliases.update({'Statistical tests': 'Statistical inference & tests', 'Correlation & associations': 'Exploratory analysis & correlation', 'Regression & classification': 'Regression models', 'Clustering & dimension reduction': 'Cluster analysis', 'Time series & change detection': 'Time series analysis', 'Anomaly detection': 'Anomaly & change detection', '통계검정': '통계적 추론·검정', '기술통계·분포': '기술통계·분포', '상관·연관 분석': 'EDA·상관 분석', '회귀·분류': '회귀 분석', '군집·차원 축소': '군집 분석', '시계열·변화 탐지': '시계열 분석', '이상 탐지': '이상·변화 탐지'})
     name=aliases.get(name,name)
     data={'데이터 관리','데이터 탐색','데이터 전처리','데이터 관계 모델','Data management','Data explorer','Explore data','Data preprocessing','Dataset relationships','Data relationship model'}
     visual={'차트 빌더','Chart builder'}

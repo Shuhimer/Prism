@@ -10,3 +10,9 @@ test('collision-prefixed snapshot identities and internal status are excluded, o
  const text=defaultChartFields({columns:[numeric('__prism_row_id'),category('name')]});assert.equal(text.y,'name');assert.equal(text.aggregation,'count');
  const empty=defaultChartFields({columns:[numeric('__prism_row_id')]});assert.equal(empty.x,'');assert.equal(empty.y,'');
 });
+
+test('empty columns are excluded and coverage beats source position',()=>{
+ const value=defaultChartFields({rows:100,columns:[{...category('empty'),missing:100},{...numeric('empty_number'),missing:100},{...numeric('sparse'),missing:95},{...category('sparse_category'),missing:90},{...numeric('complete'),missing:0},{...category('complete_category'),missing:0}]});
+ assert.equal(value.x,'complete_category');assert.equal(value.y,'complete');
+ assert.equal(defaultChartFields({rows:100,columns:[{...numeric('empty'),missing:100}]}).y,'');
+});

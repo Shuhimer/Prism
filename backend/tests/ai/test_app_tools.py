@@ -89,6 +89,8 @@ def test_capabilities_have_real_schemas_and_navigation_is_validated(dataset,monk
         assert capabilities(CapabilityRequest(operation=name))['input_schema']['type']=='object'
     storage.authorize_payload(open_app(OpenApp(settings='profile')))
     assert open_app(OpenApp(page='data',dataset_id=dataset))['app_action']['dataset_id']==dataset
+    for category in ('classification','patterns','dimension_reduction'):
+        assert open_app(OpenApp(page='statistics',analysis_category=category))['app_action']['analysis_category']==category
     with pytest.raises(ValidationError):OpenApp(settings='shell',page='execute')
     with pytest.raises(HTTPException):open_app(OpenApp(dataset_id='missing'))
     monkeypatch.setattr(accounts,'is_admin',lambda:False)

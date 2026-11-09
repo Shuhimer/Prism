@@ -266,7 +266,7 @@ Join·Concat·Pivot은 결과 데이터셋을 만드는 전처리 작업입니�
 
 ![컬럼별 기술통계·분포 결과 비교](../images/audit36-statistics/12-r02-02-results.png)
 
-총 42개 방법의 결과를 대시보드에 연결할 수 있습니다. 시계열의 여러 구간 변화를 찾으려면 [다중 변화점 탐지 (ruptures)](change-points.md)를 사용하세요.
+총 52개 분석 방법의 결과를 대시보드에 연결할 수 있습니다. 시계열의 여러 구간 변화를 찾으려면 [다중 변화점 탐지 (ruptures)](change-points.md)를 사용하세요. 실행 가능한 방법과 분야별 기본 순서는 [분석 방법론](analysis-methodology.md)을 참고하세요.
 
 [![매출과 이익의 기술 통계 실행 결과](../images/guide/05-analysis.png)](../images/guide/05-analysis.png)
 

@@ -17,9 +17,11 @@ with sync_playwright() as pw:
 
     page.locator('.method-picker:visible .picker-options button').filter(has=page.get_by_text('대응 t 검정',exact=True)).click()
     run=page.get_by_role('button',name='분석 실행',exact=True)
+    expect(run).to_be_enabled(timeout=15000)
+    page.get_by_role('checkbox',name='z',exact=True).uncheck()
     expect(page.locator('.analysis-preflight')).to_contain_text('exactly two',timeout=15000)
     expect(run).to_be_disabled()
-    page.get_by_role('checkbox',name='y',exact=True).uncheck()
+    page.get_by_role('checkbox',name='z',exact=True).check()
     expect(run).to_be_enabled(timeout=15000)
     run.click();expect(page.locator('.analysis-meta')).to_be_visible(timeout=30000)
     page.get_by_role('button',name='설정 열기',exact=True).click()

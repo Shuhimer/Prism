@@ -38,13 +38,14 @@ export type TableProps = {
   label?: string;
   loading?: boolean;
   onCellClick?: (column: string, value: Cell, event: MouseEvent<HTMLTableCellElement> | KeyboardEvent<HTMLTableCellElement>) => void;
+  onRowActivate?: (row:Record<string,Cell>)=>void;
   selectedCells?: { column: string; values: (string | null)[] };
 };
 const ROW = 32, COLUMN = 160, INDEX = 48, HEIGHT = 340;
 
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
 const emptyColumnTypes:Record<string,string>={};
-export function VirtualTable({ cellText, compact=false, loadHeaderSummary, summaryRevision='', columnTypes=emptyColumnTypes, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, selectedCells }: TableProps) {
+export function VirtualTable({ cellText, compact=false, loadHeaderSummary, summaryRevision='', columnTypes=emptyColumnTypes, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, onRowActivate, selectedCells }: TableProps) {
   const contextMenu=useContextMenu();
   const [showSummary,setShowSummary]=useState(false);
   const HEADER=32+(showSummary?88:0);
@@ -178,9 +179,9 @@ export function VirtualTable({ cellText, compact=false, loadHeaderSummary, summa
               const value = row && column !== undefined ? row[column] : undefined;
               const pending = !row || column === undefined || !Object.hasOwn(row, column);
               const displayedText=pending?undefined:cellText?.(column!,value as Cell,row!);
-              const selectable = !!onCellClick && !pending && column !== undefined;
+              const selectable = (!!onCellClick||!!onRowActivate) && !pending && column !== undefined;
               const chosen = selectable && selectedCells?.column === column && selectedCells.values.some(item => item === (value === null ? null : String(value)));
-              return <td onContextMenu={event=>{if(pending)return;const doc=event.currentTarget.ownerDocument;contextMenu(event,cellActions(actionContext(column,doc),value as Cell,kinds[column]));}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} data-cell-row={index} data-cell-column={columnIndex} tabIndex={pending ? undefined : tabCell.row===index&&tabCell.column===columnIndex ? 0 : -1} onFocus={()=>setFocusedCell({row:index,column:columnIndex})} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => onCellClick(column!, value as Cell, event) : undefined} onKeyDown={event => { cellKeyboard(event,index,columnIndex); if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCellClick(column!, value as Cell, event); } }} title={pending ? t("불러오는 중") : displayedText??String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : displayedText??number(value)}</td>;
+              return <td onContextMenu={event=>{if(pending)return;const doc=event.currentTarget.ownerDocument;contextMenu(event,cellActions(actionContext(column,doc),value as Cell,kinds[column]));}} key={columnIndex} role="gridcell" aria-colindex={columnIndex + 2} aria-selected={chosen || undefined} data-cell-row={index} data-cell-column={columnIndex} tabIndex={pending ? undefined : tabCell.row===index&&tabCell.column===columnIndex ? 0 : -1} onFocus={()=>setFocusedCell({row:index,column:columnIndex})} className={selectable ? 'selectable-cell' : undefined} onClick={selectable ? event => {onCellClick?.(column!,value as Cell,event);onRowActivate?.(row!);} : undefined} onKeyDown={event => { cellKeyboard(event,index,columnIndex); if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCellClick?.(column!, value as Cell, event); onRowActivate?.(row!); } }} title={pending ? t("불러오는 중") : displayedText??String(value ?? '')} style={{ left: itemPosition(columnIndex, COLUMN, INDEX, horizontal), width: COLUMN }}>{pending ? '…' : displayedText??number(value)}</td>;
             })}
           </tr>;
         })}
