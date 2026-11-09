@@ -393,7 +393,11 @@ def test_agent_catalog_and_screen_use_same_navigation(dataset, configured, monke
     body['context'].update(page='statistics',analysis_category='prediction',navigation_path=['Analysis','Regression models'])
     reply=agent.chat(body)
     assert all(t['summary']=='Completed validated tool' for t in reply['tools'])
-    assert catalog() in captured
+    shared = catalog()
+    discovery = next(value for value in captured if 'categories' in value)
+    for field in ('categories', 'methodology', 'navigation'):
+        assert discovery[field] == shared[field]
+    assert discovery['method_count'] == sum(len(category['methods']) for category in shared['categories'])
     assert any(item.get('analysis_category')=='prediction' for item in captured)
     assert 'private row' not in json.dumps(captured)
 

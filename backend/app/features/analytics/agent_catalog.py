@@ -3,6 +3,7 @@ import json
 from fastapi import HTTPException
 from .catalog import catalog
 from .additional.catalog import METHODS
+from .agent_inputs import selection_contract
 
 
 def discover(methods=()):
@@ -15,7 +16,7 @@ def discover(methods=()):
             'limits':value['limits'],'workflow':value['workflow']}
     if selected:
         controls=value['parameter_controls']
-        result['details']={method:{'input_roles':value['input_roles'].get(method),
+        result['details']={method:{'input_roles':value['input_roles'].get(method), 'selection_contract':selection_contract(method),
             'feature_policy':value['feature_policies'][method],'automatic_strategy':value['automatic_strategies'][method],
             'execution_scope':value['execution_scopes'][method],'parameter_controls':controls['methods'][method],
             'hyperparameter_schema':{key:controls['schema'][key] for key in controls['methods'][method]['hyperparameters'] if key in controls['schema']}}

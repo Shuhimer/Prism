@@ -159,9 +159,13 @@ def test_analysis_recovery_uses_method_roles_and_preserves_numeric_guard(paired_
     assert 'analysis_catalog.input_roles' in hint and 'positive_category' in hint
     assert 'other methods require suitable numeric features' not in hint
     _, dataset = paired_client
-    with pytest.raises(ValueError, match='Numeric features required'):
+    from app.features.agent_support.recovery import InputFailure
+    with pytest.raises(InputFailure) as invalid:
         agent.submit_analysis(agent.AnalysisTool(dataset_id=dataset, config={
             'method': 'kmeans', 'features': ['before', 'after']}))
+    assert invalid.value.code == 'analysis_input_invalid'
+    assert invalid.value.validation['valid'] is False
+    assert any('numeric' in message.lower() for message in invalid.value.validation['errors'])
 
 
 def test_actual_large_chi_square_summary_discloses_cell_truncation(paired_client):

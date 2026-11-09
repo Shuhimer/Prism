@@ -1,6 +1,8 @@
 # 검증 범위와 재현
 
-최신 [97개 분석 방법 입력·결과·추천 검토](analysis-model-input-result-review.md): 모델별 최대 30라운드, 모두 연속 3회 무수정 종료. 최종 유효 라운드 291회.
+최신 에이전트 분석 선택 검토: [방법·컬럼·입력 검증과 실행](agent-analysis-selection-review.md).
+
+[97개 분석 방법 입력·결과·추천 검토](analysis-model-input-result-review.md): 모델별 최대 30라운드, 모두 연속 3회 무수정 종료. 최종 유효 라운드 291회.
 
 이전 [컬럼 선택·추천·정규성 진단과 방법론 분류 검토](column-selection-methodology-review.md): 최대 30라운드 중 27차 종료, 마지막 3회 추가 개선 없음.
 

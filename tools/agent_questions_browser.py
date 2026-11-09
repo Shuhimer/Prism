@@ -98,8 +98,17 @@ class Provider(BaseHTTPRequestHandler):
         jobs = context.get('analysis_job_ids', [])
         outputs = {m.get('tool_call_id'): json.loads(m['content']) for m in messages if m.get('role') == 'tool'}
         if not jobs:
+            if self.server.all_analysis_columns and 'fixture-analysis_catalog' not in outputs:
+                return tool('analysis_catalog', {'methods': ['descriptive']})
             if 'fixture-dataset_metadata' not in outputs:
                 return tool('dataset_metadata', {'dataset_id': context['dataset_id'], 'columns': ['x', 'y']})
+            if self.server.all_analysis_columns:
+                contract = outputs['fixture-analysis_catalog']['details']['descriptive']['selection_contract']
+                assert 'all_columns' in contract['features']['selection_modes']
+                if 'fixture-validate_analysis' not in outputs:
+                    return tool('validate_analysis', {'dataset_id': context['dataset_id'], 'config': {'method': 'descriptive'}, 'feature_selection': 'all_columns'})
+                assert outputs['fixture-validate_analysis']['valid'], outputs['fixture-validate_analysis']
+                return tool('run_analysis', {'dataset_id': context['dataset_id'], 'config': {'method': 'descriptive'}, 'feature_selection': 'all_columns'})
             return tool('run_analysis', {'dataset_id': context['dataset_id'], 'config': {'method': 'descriptive', 'features': ['x', 'y']}})
         if 'fixture-get_analysis_result' not in outputs:
             return tool('get_analysis_result', {'job_id': jobs[-1]})
@@ -201,6 +210,9 @@ def run_browser(url, provider, output, rows):
             assert job['result']['analysis']['dataset_id'] == dataset['id']
             assert len([widget for widget in saved['widgets'] if widget['kind'] == 'chart']) == chart_count
             verified = job['result']['analysis']
+            if provider.all_analysis_columns:
+                assert {row['column'] for row in verified['tables'][0]['rows']} == {column['name'] for column in dataset['columns']}
+                assert len(verified['tables'][0]['rows']) == 300
             means = {row['column']: row.get('mean') for table in verified['tables'] for row in table['rows'] if row.get('column') in ('x','y')}
             assert means == {'x': (rows + 1) / 2, 'y': rows + 2}, means
             starts = [item['body'] for item in requests if item['url'].endswith('/api/agent/runs')]
@@ -266,6 +278,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / '.tools/acceptance/agent-questions')
     parser.add_argument('--rows', type=int, default=30000)
     parser.add_argument('--report-charts', type=int, choices=[2, 6], default=2, help='Use 6 for a populated report capture.')
+    parser.add_argument('--all-analysis-columns', action='store_true', help='Validate and execute full-schema descriptive statistics through the selection tool contract.')
     args = parser.parse_args()
     if args.rows < 20:
         parser.error('--rows must be at least 20')
@@ -276,6 +289,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='prism-question-contract-') as directory:
         provider = ThreadingHTTPServer(('127.0.0.1', 0), Provider)
         provider.report_charts = args.report_charts
+        provider.all_analysis_columns = args.all_analysis_columns
         provider.fixture_rows = args.rows
         provider.requests = []
         provider.errors = []

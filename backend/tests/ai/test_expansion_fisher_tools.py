@@ -84,6 +84,10 @@ def test_actual_provider_full_and_cohort_fisher_submission_and_summary(fisher_cl
         assert summary['automatic_selection'] == original['automatic_selection']
     assert captured['summaries']['full']['inference']['effect_status'] == 'unavailable_budget'
     # Existing numeric methods remain outside the aggregate categorical registry.
-    with pytest.raises(ValueError, match='Numeric features required'):
+    from app.features.agent_support.recovery import InputFailure
+    with pytest.raises(InputFailure) as invalid:
         agent.submit_analysis(agent.AnalysisTool(dataset_id=dataset, config={
             'method': 'kmeans', 'features': ['row', 'column']}))
+    assert invalid.value.code == 'analysis_input_invalid'
+    assert invalid.value.validation['valid'] is False
+    assert any('numeric' in message.lower() for message in invalid.value.validation['errors'])

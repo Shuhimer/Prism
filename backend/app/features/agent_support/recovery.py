@@ -38,4 +38,6 @@ def recovery(name, error):
         result['recovery'] = KNOWN[str(error)]
     if isinstance(error, InputFailure):
         result.update(code=error.code, issues=error.issues[:12])
+        if error.code == 'analysis_input_invalid' and hasattr(error, 'validation'):
+            result['validation'] = error.validation
     return result
