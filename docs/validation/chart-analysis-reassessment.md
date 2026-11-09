@@ -17,9 +17,9 @@
 
 R05 원장 무결성 검사에서 R02의 두 ML 관점 보고서와 최초 기록 해시가 다른 것을 확인했습니다. 최초·현재 해시와 확인 시각·원인 확인의 한계를 원장에 함께 남겼습니다. 원래 기록을 숨기거나 새 라운드로 세지 않았습니다.
 
-`python tools/check_reassessment_progress.py`로 회차 순서·5개 응답·해시·연속 PASS·종료 상태를 독립 확인할 수 있습니다.
+`python tools/check_reassessment_progress.py --evidence /path/to/local-receipts`로 로컬 보관 원장이 있는 경우 회차 순서·5개 응답·해시·연속 PASS·종료 상태를 독립 확인할 수 있습니다.
 
-실제 회차·판정·개별 응답 SHA-256은 [진행 원장](evidence/chart-analysis-reassessment/progress.json), 선정·제거 의견·조건부 설계는 [결정 기록](evidence/chart-analysis-reassessment/selection.md)에 보존합니다. 위 완료 회차와 종료 판정은 실제 원장 기록과 일치합니다.
+실제 회차·판정·개별 응답 SHA-256은 진행 원장, 선정·제거 의견·조건부 설계는 결정 기록에 보존합니다. 위 완료 회차와 종료 판정은 실제 원장 기록과 일치합니다.
 
 ## 간소화한 후속 검토
 
@@ -63,26 +63,26 @@ R08 백엔드 수정 상태에서 전체 게이트를 실행했습니다. 그 �
 | 프런트엔드 | **70개 테스트 파일** 통과, 타입 검사·프로덕션 빌드 통과. 추가 차트 23개 파일 검사 및 다국어 키/인자 정합성 확인 |
 | 실제 브라우저 | **R04의 21개 서로 다른 기능 검사**와 R05의 영향 경로 재검사. 실제 API·저장·복원·내보내기·대시보드·선택·수치 경계. 테마 반복·재촬영은 새로운 검사로 세지 않음 |
 
-[브라우저 실행 기록](evidence/chart-analysis-reassessment/ui/browser.md)과 [JSON 원문](evidence/chart-analysis-reassessment/ui/browser-summary.json)에 빌드 해시·개별 검사·실패 후 수정·재촬영 범위가 있습니다. 전체 18항목 실행 후 영향을 받는 경로를 변경 빌드별로 재검사했습니다. 마지막 R04 승인 UI는 `693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f`이며, 이전 촬영을 이 해시로 바꿔 적지 않았습니다.
+브라우저 실행 기록과 JSON 원문에 빌드 해시·개별 검사·실패 후 수정·재촬영 범위가 있습니다. 전체 18항목 실행 후 영향을 받는 경로를 변경 빌드별로 재검사했습니다. 마지막 R04 승인 UI는 `693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f`이며, 이전 촬영을 이 해시로 바꿔 적지 않았습니다.
 
-- [추정치·원본 행·기준선](evidence/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
-- [Welch 대비·보정 가족](evidence/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
-- [양성 클래스 설정](evidence/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
-- [밀도·원래 단위 필터](evidence/chart-analysis-reassessment/ui/r04-legend-final/15-tiny-kde-brush-original-measurement-membership.png)
-- [다크 테마 밀도](evidence/chart-analysis-reassessment/ui/r04-legend-dark/15-tiny-kde-brush-original-measurement-membership.png)
-- [PCA 설명 분산 비율과 같은 실행](evidence/chart-analysis-reassessment/ui/r05-pca-label-02/18-pca-workbench-explained-variance-ratio.png)
-- [최대 수치·열린 툴팁·원본 선택](evidence/chart-analysis-reassessment/ui/r05-density-tick-dark/17-density-both-MAX-native-cell.png)
-- [작은 위젯의 실제 표시 영역](evidence/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
+- [추정치·원본 행·기준선](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
+- [Welch 대비·보정 가족](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
+- [양성 클래스 설정](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
+- 밀도·원래 단위 필터
+- 다크 테마 밀도
+- PCA 설명 분산 비율과 같은 실행
+- 최대 수치·열린 툴팁·원본 선택
+- [작은 위젯의 실제 표시 영역](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
 
 R05 화면 검증은 검색·선택·필터 해제 4개 맥락, 같은 실행의 PCA 비율 표현, 상수 축 밀도 4개 변형을 각각 실제 API로 확인했습니다. 마지막 `b7b4d480e4486a9ce9896048a5ecef9a4bd87c32d887178b6e1462da013c6ed8` 빌드에서는 다크 테마의 최대 수치 위젯을 다시 검증했습니다. 툴팁이 보이고 `pointer-events:none`인 상태에서 실제 클릭·드래그 모두 원본 10행을 조회했고, 그리기는 1픽셀·클릭 영역은 6픽셀·유용한 표시 높이는 182픽셀입니다. 테마 반복이나 작은 축 표현 재촬영을 새로운 기능 수로 세지 않습니다. 12개 언어의 키·인자 정합성은 각 4,319개 기준입니다.
 
-R06에서는 서로 가까운 큰 값의 실제 구간 4/8건, 가운데 범위 4건·전체 범위 12건, 다른 위젯 필터로 원점이 바뀐 뒤에도 같은 원본 조건의 8건과 선택 사각형 0–2를 확인했습니다. 마지막 칩 보정 빌드 `e326068b`에서도 원본 경계 `10000000000000002–10000000000000004`를 구분합니다. 요청 구간 20·유효 구간 X2/Y1과 원래 경계 표는 빌더의 접힌 상세 정보에서 확인합니다. 현재 언어 키는 12개 언어 × 4,322개입니다. [실제 재생 화면](evidence/chart-analysis-reassessment/ui/r06-density-chip-final/18c-density-origin-change-replay.png)과 [현재 PCA 가이드 화면](evidence/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)을 함께 참조하세요.
+R06에서는 서로 가까운 큰 값의 실제 구간 4/8건, 가운데 범위 4건·전체 범위 12건, 다른 위젯 필터로 원점이 바뀐 뒤에도 같은 원본 조건의 8건과 선택 사각형 0–2를 확인했습니다. 마지막 칩 보정 빌드 `e326068b`에서도 원본 경계 `10000000000000002–10000000000000004`를 구분합니다. 요청 구간 20·유효 구간 X2/Y1과 원래 경계 표는 빌더의 접힌 상세 정보에서 확인합니다. 현재 언어 키는 12개 언어 × 4,322개입니다. 실제 재생 화면과 [현재 PCA 가이드 화면](../images/guide/examples/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)을 함께 참조하세요.
 
-R07에서는 구간·선·영역·막대의 실제 도형, 히스토그램 3가지 경계 사례, 안전한 누적 막대의 실제 마우스 선택을 검증했습니다. 최종 `37a8170f`에서는 코어 구성요소 등록 누락을 수정한 뒤 [범위 초과 안내가 실제로 그려지는 화면](evidence/chart-analysis-reassessment/ui/r07-painted-guard-final/21-waterfall-unsafe-original-prefix-sentinel.png)을 확인했습니다. ARIA 문구만 있고 그림은 빈 초기 상태를 성공으로 세지 않았습니다. 기존 null 스택 값을 0으로 바꾸던 동작도 수정하되 없는 범주 조합의 0은 유지합니다. 최신 전체 프런트엔드는 70개 테스트 파일·타입 검사·다국어 검사·빌드를 통과했습니다.
+R07에서는 구간·선·영역·막대의 실제 도형, 히스토그램 3가지 경계 사례, 안전한 누적 막대의 실제 마우스 선택을 검증했습니다. 최종 `37a8170f`에서는 코어 구성요소 등록 누락을 수정한 뒤 범위 초과 안내가 실제로 그려지는 화면을 확인했습니다. ARIA 문구만 있고 그림은 빈 초기 상태를 성공으로 세지 않았습니다. 기존 null 스택 값을 0으로 바꾸던 동작도 수정하되 없는 범주 조합의 0은 유지합니다. 최신 전체 프런트엔드는 70개 테스트 파일·타입 검사·다국어 검사·빌드를 통과했습니다.
 
 초기 전체 검사에서 발견한 11건의 실패는 실제 결함과 변경된 계약의 기존 기대값으로 나누어 수정했고, 새 전체 실행으로 위 결과를 확인했습니다. 초기 실행이나 잘못된 드라이버 가정을 성공으로 계산하지 않습니다.
 
-공유 분기 수정은 [기존 전체 게이트와 단일 변경의 대조](evidence/chart-analysis-reassessment/r10/test-results/root-delta-reconciliation.json)에서 확인합니다. 프런트엔드 소스는 최종 승인 `ae5c3b9b` 이후 바뀌지 않았습니다.
+공유 분기 수정은 기존 전체 게이트와 단일 변경의 대조에서 확인합니다. 프런트엔드 소스는 최종 승인 `ae5c3b9b` 이후 바뀌지 않았습니다.
 
 ## 재현과 운영 적용
 

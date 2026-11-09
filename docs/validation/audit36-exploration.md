@@ -21,10 +21,10 @@
 문서는 [데이터 탐색](../product/data-exploration.md)의 nested 처리 안내·새 검증 링크를 보강한다. 기존 등록 nested 차단과 내부 classifier 방어를 혼동하지 않는다.
 
 
-![05 R2 대형 데이터 기본 표본](../images/audit36-exploration/05-r02-15-large-default-sample.png)
-![05 R3 긴 숫자 칩 발견](../images/audit36-exploration/05-r03-04-drag-range-result.png)
-![05 R4 표시만 축약](../images/audit36-exploration/05-r04-04-drag-range-result.png)
-![05 R4 모바일 분포](../images/audit36-exploration/05-r04-12-detail-dark-390.png)
+
+
+
+
 
 각 라운드 JSON 및 유형 방어의 전후 테스트 로그는 `evidence/audit36-exploration/`에 보존한다. 성공한 테스트 묶음에는 중복이 있으므로 합산하지 않는다. 헤더 브러시의 추가 실제UI 검사는 라운드3·4의 보강 증거이며 별도 라운드로 세지 않는다.
 
@@ -32,6 +32,3 @@
 최종 종료는 **05영역9라운드, 마지막 R7–R9 전체영역 연속3회 무개선**이다. R1스칼라 방어, R2ENUM호환, R3숫자칩 표시, R6DuckDB binary업로드 발견 때마다0으로 재설정했다. R4·R5의 무개선 누적은R6에서 폐기했다. 50회 최대치를 채웠다고 주장하지 않는다.
 
 최종 근거: 101개 엔진/분포/메타 검사, 63개 추천·통계계약, 14개 프론트 분포, 8개 표 상태/표시 검사 통과. TypeScript·사설Vite 빌드·공백·문서 링크 검사 정상. 테스트 묶음을 합산하지 않는다. 로컬workspace404를 cluster JWT·운영pod 취소 검증으로 확대하지 않는다.
-
-![05 R8 DuckDB 대형 표본](../images/audit36-exploration/05-r08-15-large-default-sample.png)
-![05 R9 최종 모바일](../images/audit36-exploration/05-r09-12-detail-dark-390.png)

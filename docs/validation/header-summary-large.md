@@ -8,11 +8,11 @@
 
 2. **마지막 컬럼 — 정상:** 가로 스크롤로 300번째 컬럼에 접근한 뒤 해당 분포를 조회했습니다. 전체 컬럼을 한 번에 렌더링하지 않습니다.
 
-![마지막 컬럼의 요약](../images/header-summary-large/02-last-columns.png)
+
 
 3. **다크 테마 — 정상:** 같은 원천의 처리 완료된 요약과 행을 다크 테마에서 확인했습니다.
 
-![다크 테마 대형 표](../images/header-summary-large/03-million-rows-dark.png)
+
 
 ## Lazy 조회와 행 조회 보호
 
@@ -24,6 +24,6 @@
 
 서버 CPU·메모리·I/O와 worker는 여전히 공유 자원입니다. 이 결과는 로컬 단일 사용자 동작 검증이며, 모든 환경에서 지연 영향이 없다는 보장이나 운영 SLA·1억 행·다중 사용자 부하 검증은 아닙니다. 무작위 표본을 고르는 과정에서도 원천 스캔 비용이 들 수 있습니다.
 
-[촬영·검증 명세](../images/header-summary-large/manifest.json), 재현 도구 `tools/capture_large_header_summary.py`를 참고하세요. `--url`은 폐기 가능한 로컬 API, `--data-dir`은 **같은 임시 API의 저장소**, `--output`은 캡처 폴더입니다. 도구는 실제 Parquet를 생성하므로 메모리와 디스크를 사용합니다. 큰 시험 파일은 Git에 포함하지 않습니다.
+촬영·검증 명세, 재현 도구 `tools/capture_large_header_summary.py`를 참고하세요. `--url`은 폐기 가능한 로컬 API, `--data-dir`은 **같은 임시 API의 저장소**, `--output`은 캡처 폴더입니다. 도구는 실제 Parquet를 생성하므로 메모리와 디스크를 사용합니다. 큰 시험 파일은 Git에 포함하지 않습니다.
 
 값 X축이 포함된 현재 UI로 캡처를 갱신했습니다. 클릭·드래그 필터와 문자형 상위 10개·더보기 팝업은 [추가 검증](header-brush.md)을 참고하세요.

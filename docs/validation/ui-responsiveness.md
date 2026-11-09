@@ -22,9 +22,9 @@
 
 차트는 막대·선·산점도·히스토그램·박스플롯을 앞에 배치했습니다. 분석은 범주 안에서 기술통계·정규성·t검정·ANOVA·선형 회귀·로지스틱 분류·K-means·PCA·Isolation Forest 등 대표 방법을 우선합니다. 범주 첫 진입의 기본 분석도 이 순서를 따릅니다. 저장된 ID와 전문 기능은 유지합니다. 이는 편집 기준의 순서이며 사용자 이용 통계에 따른 개인화는 아닙니다.
 
-![대표 차트와 렌더링 확인](evidence/ui-responsiveness/after/builder.png)
 
-![기술통계·분포 대표 분석 순서](evidence/ui-responsiveness/after/analysis.png)
+
+
 
 ## 검증과 재현
 
@@ -36,4 +36,4 @@ npm --prefix frontend run build
 .venv/bin/python tools/ui_responsiveness_review.py --dist frontend/dist --output /tmp/prism-ui-responsiveness --expect-optimized
 ```
 
-[수정 전 원시 측정](evidence/ui-responsiveness/before/browser-report.json)과 [수정 후 원시 측정 및 빌드 지문](evidence/ui-responsiveness/after/browser-report.json)에 각 입력 측정값과 번들 해시가 있습니다. 이 검증은 300컬럼의 대표 UI 경로를 대상으로 하며 운영 환경 네트워크·동시 사용자·모든 대시보드의 성능 시험을 대체하지 않습니다. 운영 반영에는 새 프런트엔드 빌드 또는 이미지 재빌드가 필요합니다.
+수정 전 원시 측정과 수정 후 원시 측정 및 빌드 지문에 각 입력 측정값과 번들 해시가 있습니다. 이 검증은 300컬럼의 대표 UI 경로를 대상으로 하며 운영 환경 네트워크·동시 사용자·모든 대시보드의 성능 시험을 대체하지 않습니다. 운영 반영에는 새 프런트엔드 빌드 또는 이미지 재빌드가 필요합니다.

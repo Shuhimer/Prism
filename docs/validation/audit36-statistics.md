@@ -14,9 +14,9 @@
 
 추가 계약 검사는 `test_feature_policy.py` 16건 통과: 1,005컬럼·혼합 자료형·일부 컬럼 실패·Holm 보정·공유 결과 투영을 포함한다. 실제 UI는 두 컬럼 비교 표를 제공하고 결과별 수를 표시한다. 정규성 5,000행 초과 p-value 정확도 경고·10,000행 유효값 한도는 여전히 필요하며 없애지 않는다.
 
-![12 R1 입력](../images/audit36-statistics/12-r01-01-inputs.png)
+
 ![12 R2 결측별 결과](../images/audit36-statistics/12-r02-02-results.png)
-![12 R3 모바일 결과](../images/audit36-statistics/12-r03-02-results.png)
+
 
 ## 영역 13 — 통계 검정
 
@@ -28,9 +28,9 @@
 
 | 4 | 전체10검정, 새 seed·260행, paired 3컬럼 입력 거절, paired-t 분산 조건 유지·Wilcoxon 상수차이 SciPy 대조, UI 결과·실패 재시도·권한·가정/도움말/문서 재검토. | 신규 개선 없음 / 3. 종료. 전체 양 엔진/결측 계약84통과. |
 
-![13 R1 잘못된 차단](../images/audit36-statistics/13-r01-03-paired-shift.png)
-![13 R2 수정 후 Wilcoxon](../images/audit36-statistics/13-r02-03-paired-shift.png)
-![13 R3 모바일 검정](../images/audit36-statistics/13-r03-02-results.png)
+
+
+
 
 ## 영역 14 — 상관·연관 분석
 
@@ -42,10 +42,10 @@
 | 4 | 전체 세 방법, 새seed·260행, Kendall 동률 tau-b/p-value SciPy 대조, 잘못된 이진 지시자 거절, 상수 Pearson 계수 null·양의 관측수 유지·범위 보정 확인. 실제 UI·입력 오류/재시도/중복/workspace·문서 전체 재검토. | 신규 개선 없음 / 2. 새경계10건 통과. |
 | 5 | 전체 세 방법·280행 결측, Spearman API와 실제 UI 선택·SciPy 대조, 쌍별 유효251행·실패/권한·도움말/문서 재검토. | 신규 개선 없음 / 3. 종료. |
 
-![14 R1 상수 Kendall의 잘못된 완료](../images/audit36-statistics/14-r01-03-kendall-constant.png)
-![14 R3 실행 전 차단](../images/audit36-statistics/14-r03-03-kendall-constant.png)
+
+
 ![14 R4 Pearson 유효수 표](../images/audit36-statistics/14-r04-02-results.png)
-![14 R5 결측 Spearman 유효수](../images/audit36-statistics/14-r05-02-results.png)
+
 
 ## 영역 15 — 회귀·분류
 
@@ -56,7 +56,7 @@
 | 3 | 전체14개·240행 새seed·390px 랜덤포레스트, 모델별 holdout/표본 제한과 하이퍼파라미터 계약·target 역할·단일 제출/실패 복구/권한/문서 재검토. | 신규 개선 없음 / 3. 종료. 시뮬레이션 저장/편집은 별도 영역20에서 검증하며 그 결함을 본 영역의 정상 판정으로 덮지 않는다. |
 
 ![15 R2 분류](../images/audit36-statistics/15-r02-02-results.png)
-![15 R3 모바일 회귀](../images/audit36-statistics/15-r03-02-results.png)
+
 
 ## 영역 16 — 시계열·변화점
 
@@ -68,8 +68,8 @@
 | 4 | 네 방법 전체·260행·다크 CUSUM, latest100행 자기회귀·불가능한 ruptures 최소구간 사전 차단·시간대/실패/중복/권한·문서 재검토. | 신규 개선 없음 / 2. 적응형 범위74검사 통과. |
 | 5 | 네 방법 전체·280행 새seed·숫자순서 예측의 화면폭 맞춤·시간대 예측표/UTC시간축·모델별 입력/표본 경계·503/중복/권한·문서 전체 재검토. | 신규 개선 없음 / 3. 종료. |
 
-![16 R2 축 압축 발견](../images/audit36-statistics/16-r02-02-results.png)
-![16 R3 모바일 변화점](../images/audit36-statistics/16-r03-02-results.png)
+
+
 ![16 R3 시간대 입력의 시간축](../images/audit36-statistics/16-r03-03-timezone-forecast.png)
 
 ## 재현과 범위
@@ -83,6 +83,6 @@
 
 최종 종료: 영역12 **3회(R1–R3)**,13 **4회(마지막R2–R4)**,14 **5회(마지막R3–R5)**,15 **3회(R1–R3)**,16 **5회(마지막R3–R5)**. 총20개 전체영역 라운드이며 테스트 개수를 라운드로 세지 않았다.
 
-![16 R5 예측 범위 자동맞춤](../images/audit36-statistics/16-r05-02-results.png)
+
 
 최종 추가 검증: 새 통계 경계 + 확장 분석 계약82건 통과, 시계열·변화점79건 통과, 적응 범위74건 통과, 차트 축14건 통과. 수치들은 서로 중복되는 묶음이므로 합계 테스트 수로 더하지 않는다. TypeScript 컴파일·사설 Vite 빌드 성공. 임시 샌드박스의 loopback 제한으로 API 포함 테스트가 대기했던 실행은 중단하고 네트워크 허용된 로컬 환경에서 재수행해 위 성공 결과를 얻었다.

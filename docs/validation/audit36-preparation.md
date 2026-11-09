@@ -20,9 +20,9 @@
 
 사용자 동작: 출력 생성 후 목록만 실패하면 ‘생성됨’ 안내의 **목록 새로고침**으로 목록을 다시 읽는다. 이 동작은 출력을 다시 계산하거나 서버 작업을 재제출하지 않는다. 여러 출력 중 실패한 가지의 설명도 유지한다.
 
-![R1 성공 출력과 오래된 제출 상태](../images/audit36-preparation/07-r01-stale-status.png)
+
 ![R3 목록 복구 후 성공 출력 보존](../images/audit36-preparation/07-r03-list-recovery.png)
-![R4 모바일 그래프·스크롤](../images/audit36-preparation/07-r04-mobile-workflow.png)
+
 
 ## 08 Python 전처리
 
@@ -38,8 +38,8 @@
 
 실행기 이미지의 네트워크 없음·비루트·읽기전용·서버 비밀값/소켓 미노출은 실제 Docker 검사와 전송/manifest 계약 검사를 함께 확인했다. Kubernetes CNI의 실제 네트워크 차단이나 RWX·sandbox runtime 인수는 이번 Docker 검증으로 대체하지 않는다.
 
-![R1 LazyFrame 설정](../images/audit36-preparation/08-r01-python-settings.png)
-![R2 pandas 설정](../images/audit36-preparation/08-r02-python-settings.png)
+
+
 
 ## 09 Join·Concat·가상 Pivot
 
@@ -55,7 +55,7 @@ GUI DAG의 Join/Concat과 별도로 virtual Join/Pivot 생성, 입력 검사, �
 **09는 4라운드에서 종료한다.** R2·R3·R4의 전체 UI 재검토와 자동 검사에서 새 개선이 없어 연속3회 조건을 만족했다. R4 자동 검사는 제한 sandbox 실행이 대기하여 중단하고 명시적 loopback network 권한으로 다시 수행했으며, 중단된 실행은 통과로 세지 않는다.
 
 ![정밀도 손실 Join 사전 차단](../images/audit36-preparation/09-r02-precision-guard.png)
-![모바일 Join 설정](../images/audit36-preparation/09-r03-mobile.png)
+
 
 허용 범위는 정수 family 내 폭 차이, float family 내 폭 차이, 동일 Decimal 선언이다. 모든 값이 결측인 키는 기존 동작을 유지한다. 정수↔float 또는 서로 다른 Decimal precision/scale은 사용자가 전처리에서 같은 타입으로 명시적으로 정렬한다. 현재 실행기가 손실 없이 자동 변환할 수 없는 조합을 조용히 Float64로 바꾸지 않는다. 이 변경은 다른 SQL DB 공급자의 암묵 캐스팅 규칙까지 바꾸는 것은 아니다. 과거 버전에서 이미 저장한 혼합 타입 virtual Join을 자동 수정/삭제하지 않으므로, 해당 자산은 키 타입을 명시적으로 맞춘 뒤 재생성해야 할 수 있다.
 
@@ -72,13 +72,13 @@ GUI DAG의 Join/Concat과 별도로 virtual Join/Pivot 생성, 입력 검사, �
 
 **10은 4라운드에서 조기 종료했다.** R2·R3·R4 모두 전체 범위를 재검토해 연속3회 무개선 조건을 만족했다.
 
-![R3 다크 관계 매핑](../images/audit36-preparation/10-r03-dark-mapping.png)
-![R4 모바일 관계 캔버스](../images/audit36-preparation/10-r04-mobile.png)
+
+
 
 정상 노드의 컬럼은 도착 즉시 표시하고, 아직 읽는 노드만 로딩 상태로 남는다. 둘 이상의 노드가 준비되면 수동 관계를 만들 수 있다. 전체 노드를 요구하는 자동 추천은 모두 준비될 때까지 비활성 상태를 유지한다. 개별 실패는 해당 노드에서 재조회하며, 원본 변경/이탈 후 오래된 응답은 AbortSignal로 폐기한다.
 
-![R1 느린 한 원본이 정상 노드도 막음](../images/audit36-preparation/10-r01-stalled-neighbors.png)
-![R2 먼저 준비된 두 원본은 즉시 사용 가능](../images/audit36-preparation/10-r02-ready-neighbors.png)
+
+
 
 ## 재현·증거와 제한
 

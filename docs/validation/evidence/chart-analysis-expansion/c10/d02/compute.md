@@ -1,5 +1,0 @@
-# C10-D02 — 실제 네 후보 교환과 규모 반론
-
-다섯 실제 D01을 확인하고 네 상대 응답을 읽었다. QQbuilder+HDBSCAN에 동의한다. Normal QQ는 기존 분석 검정을 재발명하는 것이 아니라 source-linked dashboard의 분포 tail 비교다. 그러나100M finite값을 Python/holistic quantile array에 모으거나 N×표시점수 반복 집계하면 이 목적을 달성하지 못한다. SQL full count와 spill-capable ordered rank를 한 번 계산한 뒤 bounded deterministic 표시 rank를 고르는 경로를 우선하자. Exact finite N/rank와 thinning을 기록하고 extreme ranks/ties를 보존한다. Theoretical normal X는 원자료가 아니므로 brush를 꺼야 하며, observed Float64 projection과 원래 selector의 precision/동률 범위를 명시한다. Reference line은 quartile 또는 LS 중 실제 구현한 한 규약을 선언하고 정규성 인증으로 설명하지 않는다.
-
-HDBSCAN은 설치된 sklearn의 실제 min_samples self-inclusion convention을 명시해야 한다는 inference 반론을 수용한다. 외부 hdbscan 패키지의 숫자 설정을 같다고 가정하지 않는다. 최근 agglomerative budget/stable preprocessing을 새 방법에만 재사용하되 알고리즘을 DBSCAN 재라벨링으로 대신하지 않는다. Fixed Euclidean·explicit standardized cohort·N²D/memory cap과 실제 측정을 제안한다. Auto sample이 min_cluster_size 이하로 줄어드는 경우 파라미터를 몰래 줄이지 말고 실행 전 설명한다. All-noise/duplicate/one-cluster 결과는 유효하고 noise를 cluster0/이상치 진실로 바꾸지 않는다. Membership strengths는 calibrated confidence가 아니며 raw hierarchy leaves/assignments는 AI로 보내지 않는다. 별도 controls로 global DBSCAN/kmeans 정책을 보존하자.

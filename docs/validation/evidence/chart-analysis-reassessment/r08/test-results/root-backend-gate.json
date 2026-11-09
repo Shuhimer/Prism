@@ -1,9 +1,0 @@
-{
-  "command": ".venv/bin/python -m pytest backend/tests -q --tb=short",
-  "result": "3114 passed, 110 skipped, 100 warnings in 542.06s (0:09:02)",
-  "exit_code": 0,
-  "backend_source_sha256": "18330d90beddcec0312bc1127ba2850623fc0c163c3afcf8342c34d6b1508ed1",
-  "source_unchanged_after_run": true,
-  "log_sha256": "332793ec0fab80aa2186bf2735219d651264695c754588de98715f93e2956de4",
-  "scope": "Full frozen R08 source; no summation of overlapping earlier gates."
-}

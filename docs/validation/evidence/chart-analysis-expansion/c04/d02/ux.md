@@ -1,7 +1,0 @@
-# C04-D02 · Actual opponent exchange
-
-Read all four D01 files. Accept unanimous OHLC + GMM and visual/inference/mining's supplied one-candle-per-time starting contract. Challenge compute's first-open/last-close bucketing in this cycle: it adds an ordering/tie decision that the five visible roles alone cannot express. Begin with unique typed time, no silent asset merging or bucket control. Keep actual elapsed-time gaps, timezone and open/high/low/close text. A bounded latest display window is preferable to random candle sampling or an unnecessary source-row error, provided selected/eligible candles and window dates are explicit.
-
-For GMM, accept complete-row standardization, diagonal covariance default, explicit component count and covariance regularization distinct from regression alpha. Expose covariance alternatives only if their cost/validation contract is implemented. Seed, starts and iteration limits can reuse parameter disclosure. Defer model persistence, scenarios and tuning as mining/compute suggest.
-
-Responsibilities must be named model membership, never confidence in true classes. AIC/BIC are same-cohort comparisons; show convergence and sampled cohort before interpretation. Small components need weights/counts, and a two-feature scatter needs a clear projection label. Prefer ten-feature fitting budget to an unexplained twelve-feature special case unless measurement supports the latter. UI defaults should adapt transparently above fitting budget and preserve replay metadata.

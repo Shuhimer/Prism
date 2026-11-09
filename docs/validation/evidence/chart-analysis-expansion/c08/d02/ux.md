@@ -1,5 +1,0 @@
-C08-D02 — 실제 네 D01 이후 UX 반론
-
-네 D01을 읽고 Gantt+agglomerative에 동의합니다. Gantt의 Task/Start/End는 각각 목적 역할로 표시하고 resource는 optional scalar role로 명명해야 합니다. 기존 numeric size helper를 그대로 노출하면 텍스트 resource를 선택할 수 없는 가짜 제약이 생깁니다. start=end인 동일 time column은 유효한 milestone을 만들 수 있으므로 무조건 distinct 두 열을 강제하지 않습니다. 같은 task명·같은 interval도 합치지 않고 각 lane을 유지하되 클릭이 모든 동일 원래 task/start/end를 선택한다는 뜻을 설명합니다. Compute의 latest 후보는 긴 기존 작업을 숨길 수 있으므로 기본은 bounded full 범위+task/resource/time 필터 복구를 선호합니다. 첫 범위에서 overlap brush를 정확히 구현하지 않으면 비활성화하고 단순 start-time range로 바꾸지 않습니다. Native end-before-start·결측 제외/오류 정책과 N을 명확히 합의해야 합니다.
-
-계층 군집은 네 역할의 Ward-Euclidean 제약과 명시 complete-row cohort를 수용합니다. Ward 선택 시 이전 Manhattan 설정이 숨은 payload에 남아 실패하지 않도록 compatible default/disabled controls가 필요합니다. Exact가 자동 sample로 바뀌어선 안 되며 auto가 sample이면 실행 전후 source/eligible/fitted/display N과 표본이라는 의미를 보존합니다. Cluster count는 식별·절단 설정이지 자연적 “정답 군집 수”가 아닙니다. Full dendrogram을 첫 조건으로 강제하지 않고 cluster profile/병합 aggregate와 표준화 projection을 우선합니다. Public/Agent에는 raw leaf identifiers·전체 linkage matrix를 기본 노출하지 않는 mining의 제한을 지지합니다.

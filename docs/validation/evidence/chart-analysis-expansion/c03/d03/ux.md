@@ -1,7 +1,0 @@
-# C03-D03 · Concrete UI contract
-
-Mosaic uses two distinct explicit categorical selectors: first category X and second category group. No Y or aggregation selector. Help explains width=first-category marginal proportion, segment height=conditional proportion, and tile area=count/N. Defaults use complete valid pairs; excluded N remains visible in builder data. Keep all zero cells in the shared virtual table, but draw no artificial area. Existing keyboard item selection can access intersections without relying on tiny tiles. Each selection preserves both native predicates.
-
-Fisher uses two categorical roles, no positive-state requirement or sampling/tuning/model settings. Server-returned typed level order controls matrix orientation; show the exact OR direction in text with row/column labels. Unbounded/undefined effect and CI endpoints have explicit status text, visible outside collapsed background notes. Tooltip is supplemental.
-
-Responding to root's common-parameter challenge: support a separate confidence_level selector with 90/95/99%, default 95%, if backend accepts this revision. It must not reinterpret regularization alpha. This is a useful decision parameter; additional orientation selectors remain unnecessary. Store confidence level in applied parameters, restored runs and Agent metadata. Browser tests compare the frozen 2×2 fixture, direction and CI behavior across confidence choices.

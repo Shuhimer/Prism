@@ -39,11 +39,11 @@
 5. **시뮬레이션과 대시보드 — 정상**: 독립변수 추가·슬라이더·두 변수 격자·입력 조합 진단·저장된 그림/표의 대시보드 조회 확인. 모델 예측은 인과 효과가 아니다.
 
 ![숫자 집단 코드 ANOVA](../images/analysis-review50-20261108/01-anova.png)
-![정규성 비교표](../images/analysis-review50-20261108/02-normality.png)
+
 ![다변수 시뮬레이션](../images/analysis-review50-20261108/03-simulation.png)
 ![대시보드 표와 선택한 그림](../images/analysis-review50-20261108/04-dashboard.png)
-![다크 방법 선택](../images/analysis-review50-20261108/05-dark.png)
-![390px 선택 항목 표시](../images/analysis-review50-20261108/06-mobile.png)
+
+
 
 접근성: 목록에 키보드 포커스와 포커스 표시를 제공한다. 숫자 입력은 aria-invalid 및 안내 연결을 유지한다. 캡처만으로 전체 스크린리더 호환·접근성 준수를 인증하지 않는다. 서버에 이미 제출된 작업의 실행 이력은 클라이언트의 요청 취소와 별개다.
 
@@ -53,14 +53,14 @@
 
 | 분야 | 현재 화면 |
 | --- | --- |
-| 기술통계·분포 | [화면](../images/analysis-review50-20261108/category-descriptive.png) |
-| 통계검정 | [화면](../images/analysis-review50-20261108/category-testing.png) |
-| 상관·연관 | [화면](../images/analysis-review50-20261108/category-relationships.png) |
-| 회귀·분류 | [화면](../images/analysis-review50-20261108/category-prediction.png) |
-| 시계열·변화 탐지 | [화면](../images/analysis-review50-20261108/category-temporal.png) |
-| 군집·차원 축소 | [화면](../images/analysis-review50-20261108/category-clustering.png) |
-| 이상치 탐지 | [화면](../images/analysis-review50-20261108/category-anomalies.png) |
-| 생존 분석 | [화면](../images/analysis-review50-20261108/category-survival.png) |
+| 기술통계·분포 | 화면 |
+| 통계검정 | 화면 |
+| 상관·연관 | 화면 |
+| 회귀·분류 | 화면 |
+| 시계열·변화 탐지 | 화면 |
+| 군집·차원 축소 | 화면 |
+| 이상치 탐지 | 화면 |
+| 생존 분석 | 화면 |
 
 ## 재현과 한계
 

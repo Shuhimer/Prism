@@ -37,13 +37,13 @@
 
 화면 상태: 확인 창은 데스크톱과 390px에서 읽을 수 있고 확정 버튼이 화면 안에 있다. 본문은 내부 스크롤을 제공한다. 파괴적 작업과 관리자 접근 경계는 유지했다. 캡처와 자동화는 전체 접근성 인증을 의미하지 않는다.
 
-![관리자 파일 연결](../images/connections-review50-20261108/01-admin.png)
-![테이블 검색과 SQL 미리보기](../images/connections-review50-20261108/02-query.png)
+
+
 ![라이트 확인 창](../images/connections-review50-20261108/03-confirm-light.png)
-![다크 확인 창](../images/connections-review50-20261108/04-confirm-dark.png)
-![390px 확인 창](../images/connections-review50-20261108/05-confirm-mobile.png)
-![재시도 가능한 실패](../images/connections-review50-20261108/06-retry.png)
-![증분 및 보관 설정](../images/connections-review50-20261108/07-incremental.png)
+
+
+
+
 
 ## 검증과 재현
 

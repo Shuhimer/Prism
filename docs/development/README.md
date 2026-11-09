@@ -2,6 +2,12 @@
 
 [문서 목록](../README.md) · [설치](../install/README.md) · [데이터 처리·API 참고](data-reference.md)
 
+## 검증 산출물과 가이드 이미지
+
+자동 촬영·벤치마크·브라우저 검사 결과는 `.tools/` 또는 `/tmp/`에 저장하고 Git에 추가하지 않습니다. 기존 도구의 기본 출력인 `docs/validation/evidence/`, `benchmarks/`, `reviews/`와 `docs/images/`도 Git에서 제외합니다. CI에서는 실행 결과를 artifact로 보관합니다. 검증 코드와 재현 설명은 계속 관리합니다.
+
+사용자 가이드에 필요한 이미지만 문서와 함께 명시적으로 등록합니다. 새 이미지는 가이드에 연결한 뒤 `git add -f docs/images/guide/<image>.png`로 추가하고 `python scripts/update_source_archive.py`로 설치 ZIP 보존 목록을 갱신하세요. 촬영 JSON·로그는 가이드 자산이 아닙니다. `backend/tests/contracts/test_source_archive.py`가 미사용 이미지의 추적, 끊어진 가이드 이미지, 원시 결과의 재등록을 검사합니다.
+
 ## 역할과 의존 방향
 
 기능 모듈은 화면/업무 단위로 묶고, 기능에 종속되지 않는 기술 처리는 공통 기반에 둔다. 파일 이동만으로 기존의 모든 도메인 간 의존성이 해소되었다고 보지는 않는다. 기존 저장소·연산 엔진의 계약을 유지하면서, 현재 분리한 경계는 아래와 같다.

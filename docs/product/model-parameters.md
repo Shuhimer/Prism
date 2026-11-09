@@ -38,7 +38,7 @@
 
 ## 화면으로 실험하기
 
-다음은 합성 관측 400행으로 실제 실행한 화면입니다. [촬영 조건](../images/analysis-controls/parameters-capture.json)은 운영 성능·예측 정확도를 보장하는 자료가 아닙니다.
+다음은 합성 관측 400행으로 실제 실행한 화면입니다. 이 예시는 운영 성능·예측 정확도를 보장하지 않습니다.
 
 ![부스팅 설정과 사전 검증](../images/analysis-controls/parameters-02-settings.png)
 

@@ -13,10 +13,10 @@
 
 도구: `PRISM_REVIEW_STATIC_DIR=/tmp/audit36-root-dist .venv/bin/python tools/audit36_core_browser.py --domain 1 --round N --rows 20 --output /tmp/audit36-core/01/rN`. 사설 Vite 빌드는 다른 담당의 빌드와 격리한다. 첫 시도의 한국어 선택자는 영어 기본 프로필과 달라 준비 실패했으며, 한국어 실제 프로필로 수정하여 전체 흐름을 완료했다. 준비 실패를 별도 라운드로 세지 않았다. 지연 응답은 실제 API body를 보류했다 반환하는 주입이며 서버 권한 판정은 실제 API다. local 인증 없음은 그대로이고 서버JWT 경계는 별도 cluster 회귀로 확인한다.
 
-![R1 실제 발견: 보이는1개인데2개 표시](../images/audit36-core/01/r1/01-home-placement.png)
-![R2 개선 후1개](../images/audit36-core/01/r2/01-home-placement.png)
-![R3](../images/audit36-core/01/r3/01-home-placement.png)
-![R4](../images/audit36-core/01/r4/01-home-placement.png)
+
+
+
+
 
 ## 30 개인 설정
 
@@ -28,9 +28,9 @@
 
 각 라운드 `tools/audit36_core_browser.py --domain 30 --round N` 전체 실행이 통과했다(`/tmp/audit36-core-30-rN.log`). 정상 UI는 실제 API이며 외부 프로필 변경/2회 submit·보존 미리보기 입력변경·별도 생성 fixture를 사용한다. 계정관리 local 화면을 cluster 역할 인증으로 해석하지 않는다. 사용자 모델 편집의 세부 검증은27영역이 수행하고 공용 부모 설정의 초안 계약은31에서 검사한다.
 
-![R1 dark](../images/audit36-core/30/r1/11-personal-round.png)
-![R2 English](../images/audit36-core/30/r2/11-personal-round.png)
-![R3 mobile/timezone](../images/audit36-core/30/r3/11-personal-round.png)
+
+
+
 
 ## 31 계정·관리자 권한
 
@@ -43,9 +43,9 @@
 
 실제JWT 증거: `backend/tests/cluster/test_core_audit36.py` round2/3/4, `test_ai_registry_audit36.py`, 계정/인증/managed-source/controls 통합19건 통과(`/tmp/audit36-cluster-core.log`,63.12초). local 정책 UI는 `/tmp/audit36-core-31-rN.log`. R4 첫 시도는 Chromium의 supportedValues 목록에 없는 IANA 별칭(Kolkata)을 자동화가 선택한 준비 실패로 세지 않고, 실제 목록의 Tokyo로 전체 재실행했다. API IANA 검증/시스템·개인 상속은 별도 서버 계약도 유지한다. 3개 JWT 테스트 모두 새공간·새계정을 생성하며 실제 서버 ACL을 대체하지 않았다.
 
-![초기 실패·재시도 부재](../images/audit36-core/31/r1/11-language-error.png)
-![직접 복구](../images/audit36-core/31/r2/12-language-recovered.png)
-![실제JWT 역할·접속·계정 UI](../images/audit36-core/31/r4/administrator.png)
+
+
+
 
 ## 32 데이터 빌드·자동 갱신
 
@@ -58,8 +58,8 @@
 
 도구: `tools/audit36_builds_browser.py`, `tools/audit36_core_browser.py --domain 32 --round N`. 실제 PostgreSQL만 사용하며 매 라운드 임시 DB를 생성하고 종료 후 삭제한다. 신규 SQL 등록 및 scheduler의 첫 작업 경쟁은04영역에서 별도로 수정·재검증 중이며 공통 인증/스케줄러 통합은 최종 회귀에 포함한다. `backend/tests/data/test_managed_defaults.py`는 신규 기본3,600초·명시적null·파일 예외·기존 등록 불변을 검사한다. R1 준비 과정의 DSN/테스트 커서 오류는 라운드로 추가하지 않았다.
 
-![성공 저장 후 보기 복구](../images/audit36-core/32/r2/03-saved-sync-recovery.png)
-![좁은 화면의 실제 갱신 상태](../images/audit36-core/32/r4/02-build-result.png)
+
+
 
 ## 35 삭제·보존·복구
 
@@ -72,10 +72,10 @@
 
 도구: `tools/audit36_core_browser.py --domain 35 --round N`, `tools/dataset_delete_browser.py`, `backend/tests/accounts/{test_assets,test_activity,test_model_cascade}.py`. R2는 전체 삭제 브라우저/계약을 같은 라운드에 보강하여 다시 실행했으며 별도 라운드로 더하지 않았다. 각 최종3회에31계약과 실제 삭제 UI 전여정이 모두 통과했다. 자산 이력 N·원본 불변·참조 토큰/수정 경쟁·학습 모델 cascade·게시 중 작업의 fencing도 포함한다. 실제 PostgreSQL/S3 백업 복원과 JWT 경계는 최종 cluster 통합 결과에 별도로 명시한다.
 
-![개선 전: 미저장 값이 있는데 바로 닫힘](../images/audit36-core/35/r1/11-asset-unsaved-close.png)
-![개선 후: 휴지통 전환에도23건 초안 보존](../images/audit36-core/35/r3/12-asset-draft-preserved.png)
-![초기 정책 조회 실패와 복구](../images/audit36-core/35/r3/14-policy-recovered.png)
-![실제 하위 데이터셋 삭제 동의](../images/audit36-core/35/r4/15-cascade-delete.png)
+
+
+
+
 
 ## 36 설치·이미지·Kubernetes·확장
 
@@ -92,8 +92,8 @@
 
 **미통과 인수 조건:** `tools/image_smoke.py --image prism:audit36`를 실제 실행했으나 Docker vfs의 최소8GiB에 비해4.2GiB 여유여서 안전 사전검사에서 중단했다. 새 앱 이미지는 빌드·기동 성공으로 기록하지 않는다. 기존 사용자 데이터/볼륨·사용중 테스트 이미지를 지우거나 용량 검사를 낮추지 않았다. 별도8GiB 이상 여유가 확보된 빌드/실행 호스트에서 문서의 실제 새 이미지·비루트/read-only API/worker/dispatcher 검사를 수행해야 한다. 실제 운영 배포는 사용자 담당이다. 1억행 운영 부하·외부 상용 DB/GLM/DeepSeek/SMTP 운영 목적지 인수는 이 로컬 검토의 합격 범위가 아니다.
 
-![개선 전 로컬 대시보드 보관 설명](../images/audit36-core/36/r1/11-install-help.png)
-![개선 후 서버 저장 설명·390px](../images/audit36-core/36/r3/11-install-help.png)
+
+
 
 ## 34 작업·운영 이력
 

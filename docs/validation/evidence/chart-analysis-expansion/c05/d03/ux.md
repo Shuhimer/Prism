@@ -1,7 +1,0 @@
-# C05-D03 · Concrete UI/API contract
-
-Bland–Altman uses distinct numeric first A and second B roles, visible signed B−A and same-unit/matched-subject guidance. Keep classical bias/sample-SD/95% agreement limits separate from confidence intervals. Show at most 5,000 reproducibly selected points by default; an explicit all-pairs display is acceptable within a declared 20,000 hard render cap. Full valid-pair moments remain unchanged by display settings. Raw-unit values and engineering-scale axis/status metadata must survive snapshots. Click uses the original A∧B predicates, including ties; no derived-axis brush.
-
-KS method ks_2samp supports 1–30 independent per-column results and exactly two group levels, with at least one valid observation per group; constants remain valid. Use existing numeric feature selection and a clearly separate group role. Preserve per-feature Ns, exclusions, selection and warnings rather than implying one shared complete-case cohort across a batch.
-
-Controls distinguish Data scope from KS p-value calculation (auto/exact/asymptotic). Alternative labels explicitly say first CDF versus second CDF; a greater CDF does not mean larger measured values. Group order comes from returned metadata, never inferred from display color. Ties/continuous-null calibration and display-thinned ECDF steps are explained in concise help. Hide unrelated persistence/scenario/tuning and stale model settings.

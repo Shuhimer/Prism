@@ -21,25 +21,25 @@
 
 1. **모델 선택·오류 복구 — 통과.** 삭제된 모델은 선택창과 대화 영역에서 안내한다. 전송 버튼과 Enter 모두 서버 제출을 막으며 사용자가 자동 선택으로 바꾸면 한 번만 제출한다. 모델 목록 확인 전 자동 추천도 보내지 않는다.
 
-![삭제된 모델의 전송 전 안내](../images/agent-review50-20261108/01-model-missing.png)
+
 
 2. **질문·답변·복원 — 통과.** 저장된 질문을 새로고침 후 열고 추천 답변과 직접 입력으로 이어간다. 질문은 원래 작업·목표·모델에 연결된다.
 
-![저장 질문과 추천 답변](../images/agent-review50-20261108/02-question-restored.png)
+
 
 3. **데이터 조회·분석·화면 반영 — 통과.** 합성 데이터 30,000행·300컬럼을 실제 서비스에 등록하고 통계를 검증했다. 실제 분석 평균은 x=15,000.5, y=30,002.0이다. 6차트·분석·Markdown을 생성하고 서버 저장 후 다시 읽었다. 모든 원천 데이터셋 탐색·개인 테마 변경·설정 화면 열기는 별도 실제 SSE 도구 경로로 검증했다.
 
-![차트와 분석이 연결된 보고서 및 대화](../images/agent-review50-20261108/03-report-chat-light.png)
 
-[다크 대화](../images/agent-review50-20261108/03-report-chat-dark.png) · [서버 저장 후 다시 읽은 대시보드](../images/agent-review50-20261108/04-report-saved.png)
+
+다크 대화 · 서버 저장 후 다시 읽은 대시보드
 
 4. **취소·중단·작업 복원 — 통과.** 일시적인 상태 조회 실패는 조회만 재시도한다. 최종 관찰 실패에도 마지막 확인 결과를 유지하며 동일 목표를 자동 재제출하지 않는다. 취소·중단된 제안을 적용하거나 완료로 확인하지 않는다.
 
-![중단 후 유지한 결과](../images/agent-review50-20261108/05-paused.png)
+
 
 5. **입력·표시 방식·반응형 — 통과.** 1440/780/390px와 밝은/어두운 테마에서 가로 넘침과 입력창·버튼 가시성을 검사했다. Enter·줄바꿈·오류 이력·닫기/재열기·명시적 모델 선택·별도 창 닫기도 기존 브라우저 도구로 검사했다.
 
-[다크 모바일](../images/agent-review50-20261108/06-mobile-dark.png) · [보고서 작업 중 모바일 대화](../images/agent-review50-20261108/06-mobile-report.png)
+다크 모바일 · 보고서 작업 중 모바일 대화
 
 ## 재현
 
@@ -54,7 +54,7 @@ POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python tools/agent_questio
 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python tools/agent_app_controls_browser.py --rows 20 --output /tmp/prism-agent-app-controls
 ```
 
-격리된 임시 API·저장소와 합성 데이터만 사용한다. Playwright·Chromium이 필요하다. [캡처·소스 해시·검증 결과](../images/agent-review50-20261108/capture.json)를 함께 보관한다.
+격리된 임시 API·저장소와 합성 데이터만 사용한다. Playwright·Chromium이 필요하다. 캡처·소스 해시·검증 결과를 함께 보관한다.
 
 ## 범위와 한계
 

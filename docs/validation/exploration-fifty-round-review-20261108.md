@@ -42,35 +42,35 @@
 - 이 검토는 동작·정확성·UI 회귀 검증이다. 1억 행 처리량·운영 K8s 부하·외부 모델 품질·실물 모바일·전체 스크린리더 인증은 포함하지 않는다. 스크린샷의 숫자는 합성 픽스처이며 성능 SLA가 아니다.
 - 임시 API·데이터·로컬 제공자 프로세스는 실행기에서 정리한다. 운영 환경에 배포하지 않았다.
 
-[캡처·소스 해시·브라우저 결과](../images/exploration-review50-20261108/capture.json) · [사용자 가이드](../product/data-exploration.md)
+캡처·소스 해시·브라우저 결과 · [사용자 가이드](../product/data-exploration.md)
 
 ## 화면별 결과
 
 1. **표·정렬·필터 — 통과.** 컬럼명을 누르면 바로 정렬하며 설정 팝업을 열지 않는다. 셀 우클릭은 해당 자료형 조건을 서버에 적용한다.
 
-![다중 정렬](../images/exploration-review50-20261108/01-table-sort.png)
+
 
 2. **컬럼 정보·기술 통계 — 통과.** 검색과 숫자 통계·유형을 유지하며 근사 여부를 별도로 표시한다.
 
-![저장된 중앙값·표준편차 검색](../images/exploration-review50-20261108/04-cached-statistics.png)
+
 
 3. **분포·범주 더보기 — 통과.** 보이는 컬럼부터 조회한다. 현재 범위에서만 범주를 집계하고 팝업은 목록만 스크롤한다.
 
 ![수치형 분포](../images/exploration-review50-20261108/06-numeric-light.png)
 
-![범주 더보기](../images/exploration-review50-20261108/10-category-popup.png)
+
 
 4. **조회 범위·오류·재시도 — 통과.** 적용 전후의 범위가 구별되며 빈 값·분포 미지원·실패를 서로 다르게 안내한다.
 
-[기본 무작위 표본](../images/exploration-review50-20261108/distribution_scope_browser/02-default-random.png) · [명시적 재시도](../images/exploration-review50-20261108/11-retry.png)
+기본 무작위 표본 · 명시적 재시도
 
 5. **자료형 보정 — 통과.** 자동 미리보기와 직접 변경·저장·계보·원본 보존을 확인했다.
 
-![변경 전/후의 동일한 자료형 이름](../images/exploration-review50-20261108/14-manual-type-preview.png)
+
 
 6. **반응형·키보드 — 통과.** 탭 이동·마지막 가상 컬럼·팝업 복귀·모바일 컬럼 목록 복귀를 확인했다. 포커스 표시를 육안과 DOM으로 검사했으며 전체 접근성 인증을 뜻하지 않는다.
 
-[다크 데스크톱](../images/exploration-review50-20261108/12-distribution-dark-1600.png) · [라이트 모바일 상세](../images/exploration-review50-20261108/12-detail-light-390.png) · [다크 모바일 상세](../images/exploration-review50-20261108/12-detail-dark-390.png)
+다크 데스크톱 · 라이트 모바일 상세 · 다크 모바일 상세
 
 ## 재현
 

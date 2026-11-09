@@ -48,9 +48,9 @@
 ![관계 다이어그램](../images/relationships-review50-20261108/01-diagram-light.png)
 ![복합 키 중복 안내](../images/relationships-review50-20261108/02-key-validation.png)
 ![충돌 후 재조회 확인](../images/relationships-review50-20261108/03-conflict-recovery.png)
-![300컬럼과 추천 페이지](../images/relationships-review50-20261108/04-wide-recommendations.png)
-![다크 매핑 편집](../images/relationships-review50-20261108/05-mapping-dark.png)
-![390px 매핑 편집](../images/relationships-review50-20261108/06-mobile-mapping.png)
+
+
+
 ![서로 다른 데이터셋의 대시보드 필터](../images/relationships-review50-20261108/07-linked-dashboard.png)
 
 접근성: 컬럼 목록은 키보드 포커스를 받을 수 있고 검색·관계 추가 폼으로 드래그를 대신할 수 있다. 키 삭제 이름을 번호로 구분한다. 전체 스크린리더·접근성 적합성 인증을 수행한 것은 아니다. 드래그 중 확대 비율에 따라 실제 포인터 대상 크기는 달라진다.

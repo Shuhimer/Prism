@@ -6,7 +6,7 @@
 
 차트 빌더에서 **추정치·구간 비교**를 검색합니다. 항목명, 추정치, 입력 하한, 입력 상한 컬럼을 지정하고 필요하면 기준선 0 또는 1을 선택합니다.
 
-![원본 행과 기준선을 유지한 추정치 구간 비교](../validation/evidence/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
+![원본 행과 기준선을 유지한 추정치 구간 비교](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
 
 각 원본 행은 별도 줄입니다. 같은 항목명이 반복돼도 평균으로 합치지 않으며, 유효 행을 최대 500개까지 모두 표시합니다. 줄이 많으면 차트 안에서 이동합니다. 500개를 넘으면 필터로 줄여야 하며 숨겨진 표본 추출은 하지 않습니다.
 
@@ -18,7 +18,7 @@
 
 **Welch ANOVA**에서 측정 컬럼과 집단 컬럼을 지정합니다. **집단 쌍 평균 대비**의 전체 쌍 옵션을 선택하면, 전체 검정과 별도로 각 집단 쌍의 차이·표준오차·자유도·신뢰구간·p값을 계산합니다.
 
-![점별 구간과 전체 대비 가족을 구분하는 설정 및 결과](../validation/evidence/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
+![점별 구간과 전체 대비 가족을 구분하는 설정 및 결과](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
 
 - 차이는 표에 표시된 **첫째 집단 − 둘째 집단**입니다.
 - 선택한 전체 컬럼 × 전체 집단 쌍이 하나의 Holm 보정 대상입니다. 계산 불가 쌍도 요청 수에서 빠지지 않습니다.
@@ -32,7 +32,7 @@
 
 분류 설정에서 예측 대상과 설명변수를 선택하면 실제 분석 가능한 클래스와 건수가 표시됩니다. **양성 클래스**에서 관심 사건을 선택하세요. 예를 들어 `event`와 `no_event` 중 `event`를 직접 지정할 수 있습니다.
 
-![분류의 실제 클래스와 확률 진단 기준 선택](../validation/evidence/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
+![분류의 실제 클래스와 확률 진단 기준 선택](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
 
 선택은 ROC·PR·Brier·신뢰도 진단의 확률 방향을 바꿉니다. 모델 학습, 평가 데이터, 분류 임계값을 바꾸지 않습니다. 자동을 유지하면 기존 클래스 순서를 사용하고 실제 기준을 결과에 기록합니다. 명시적 양성 클래스는 이진 분류에서만 지원합니다. 저장된 과거 진단을 반대 방향으로 바꿔 그릴 충분한 정보가 없으면 새 결과를 꾸며 내거나 자동으로 재학습하지 않습니다.
 
@@ -44,9 +44,9 @@
 
 **K-means·DBSCAN·Isolation Forest·LOF**는 수치 변수 1개로도 실행할 수 있습니다. **PCA 성분 수**도 1개를 선택할 수 있습니다. 이 경우 PC1 또는 원래 변수의 값은 가로축, 세로 0은 표시용 띠입니다. 두 번째 측정 변수를 만든 것이 아니며 학습에는 실제 선택한 변수만 사용합니다. 저장을 지원하는 모델은 같은 차원으로 모델·전체 행 결과를 보관하고 재조회합니다. PCA 지표의 **PC1 설명 분산 비율**은 해당 성분이 설명하는 전체 분산의 비율입니다. 예를 들어 0.5는 50%이며 원래 단위의 분산 값이 아닙니다.
 
-![PCA 비율 지표와 동일한 저장 실행](../validation/evidence/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)
+![PCA 비율 지표와 동일한 저장 실행](../images/guide/examples/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)
 
-![작은 대시보드 위젯의 구간·생존·1차원 결과](../validation/evidence/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
+![작은 대시보드 위젯의 구간·생존·1차원 결과](../images/guide/examples/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
 
 ## 기존 차트를 고를 때
 

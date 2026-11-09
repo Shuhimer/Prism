@@ -1,5 +1,0 @@
-C09-D02 — 실제 네 D01 이후 우선순위·의미 반론
-
-네 D01을 읽고 network+bootstrap mean CI를 유지합니다. Mining·compute의 QQ builder는 동적 dashboard 활용 가치가 있지만 분석 QQ가 이미 있고, inference의 ridgeline은 현재 grouped KDE/violin과 겹칩니다. Visual이 확인한 Sankey의 cycle 거절은 순환 관계 목적의 실제 공백입니다. 첫 network는 고정 circle layout·bounded full native edge aggregation으로 작게 유지하고 force-layout의 거리/배치를 인과·유사성 수치처럼 설명하지 않습니다. Node incident filter의 OR를 현 AND조건으로 흉내내는 안에는 반대합니다. Edge만 source+target 관계를 선택하고 node는 informational이라는 도움말·키보드 대안을 제공합니다. Top-edge 삭제나 군집화로 cycle을 몰래 바꾸지 않습니다. Weight를 지원하면 signed/zero/invalid 값과 count의 의미를 합의해야 합니다.
-
-CI 첫 범위는 visual·mining의 명시 percentile mean interval을 수용하며 BCa/basic를 이름만 추가하지 않습니다. Numeric1–30 독립 배치에서는 pointwise confidence이지30열 동시 coverage가 아니라는 표기를 보존하고 fake p/Holm를 추가하지 않습니다. Source cohort sampling과 bootstrap replacement resampling은 N·반복 수·실제 seed가 서로 다른 단계이므로 UI/receipt에서 구분해야 합니다. Confidence90/95/99와 유효custom이 상태와 payload에 동일하게 복원되어야 하며 alpha를 재사용하지 않습니다. Constant-data degenerate interval은 실패가 아니고, 작은 N·높은 confidence 대비 부족 tail resamples는 경고/해석을 제공하되 값을 임의로 바꾸지 않습니다. 비용 예산이 full 요청을 줄이면 안 되며 explicit sample/auto만 실제 선택 cohort를 분명히 표시합니다.

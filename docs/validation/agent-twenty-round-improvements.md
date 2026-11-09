@@ -35,19 +35,19 @@ UI 지문은 화면 변경 감지용입니다. 데이터 접근 권한과 저장
 
 아래 lifecycle 화면은 실제 앱에 통제된 상태 API 응답을 주입한 UI 검사입니다. 503을 한 번 주입해 GET 관찰 복구를 확인했고, 작업을 새로 제출하지 않았습니다. 이력의 예시 시각과 메시지도 검증용 데이터입니다.
 
-![복원 직후 진행 표시](../images/agent-rounds20-20261108/01-live-restoration.png)
+
 
 ### 일시 중단된 결과 보존
 
 완료 증거와 중단 상태를 함께 보여줍니다. 일반 ‘응답 실패’로 바꾸거나 원래 요청을 자동 재제출하지 않습니다. 진행 중단과 서버 작업 취소를 구분합니다.
 
-![중단 후 결과를 유지한 대화](../images/agent-rounds20-20261108/02-paused-evidence.png)
+
 
 ### 질문·실행 취소와 백그라운드 제출
 
 질문을 취소한 뒤 새 요청을 보내도 취소한 질문의 답변 API를 호출하지 않습니다. 실행 취소는 실제 task ID를 사용합니다. 백그라운드 제출 영수증은 **제출 당시** 작업 상태이며, 주기적으로 갱신하는 작업 모니터가 아닙니다.
 
-![취소 상태와 별도 제출 영수증](../images/agent-rounds20-20261108/03-submission-receipt.png)
+
 
 ### 실제 분석·대시보드 흐름
 
@@ -55,7 +55,7 @@ UI 지문은 화면 변경 감지용입니다. 데이터 접근 권한과 저장
 
 ![실제 분석과 보고서 저장](../images/agent-rounds20-20261108/04-report.png)
 
-[Lifecycle 결과](../images/agent-rounds20-20261108/lifecycle-result.json) · [보고서 결과](../images/agent-rounds20-20261108/report-result.json) · [앱 제어 결과](../images/agent-rounds20-20261108/controls-result.json)
+Lifecycle 결과 · 보고서 결과 · 앱 제어 결과
 
 ## 최종 결과와 검증 범위
 

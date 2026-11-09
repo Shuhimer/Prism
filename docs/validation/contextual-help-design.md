@@ -25,33 +25,33 @@
 
 증분 설정의 수정 전 / 후입니다. 필수 동의와 제한은 그대로 보이고 배경 지식만 요청할 때 엽니다. 캡처 시 스크롤 위치가 달라 화면 높이 감소를 수치로 비교하지 않았습니다.
 
-![수정 전: 증분 설정에 누적된 설명](../images/contextual-help/before-incremental.png)
+
 
 ![수정 후: 입력과 문맥 도움말 중심](../images/contextual-help/incremental-retention.png)
 
-![상대 날짜 도움말을 연 데스크톱 화면](../images/contextual-help/relative-help-desktop.png)
 
-![보관 도움말을 연 390px 터치 화면](../images/contextual-help/retention-help-mobile.png)
+
+
 
 AI 모델 개요·응답 설정도 같은 도움말 규칙을 사용합니다.
 
-![수정 전 AI 모델 설정](../images/contextual-help/before-ai-models.png)
 
-![수정 후 AI 응답 설정](../images/contextual-help/ai-response-light.png)
 
-![다크 테마 응답 설정](../images/contextual-help/ai-response-dark.png)
 
-![모바일 최대 컨텍스트 도움말](../images/contextual-help/context-window-help-mobile.png)
+
+
+
+
 
 표의 설명은 표 도구 모음으로 옮기고, 대시보드는 필터 상태를 중심으로 표시합니다.
 
-![데이터 탐색](../images/contextual-help/explorer.png)
 
-![9개 객체로 구성한 대시보드](../images/contextual-help/dashboard.png)
 
-![차트 배치 도움말](../images/contextual-help/placement-help-desktop.png)
 
-![결합 규칙 도움말](../images/contextual-help/join-help-desktop.png)
+
+
+
+
 
 ## 구현·재사용
 

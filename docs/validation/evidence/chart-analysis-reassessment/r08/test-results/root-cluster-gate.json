@@ -1,9 +1,0 @@
-{
-  "command": "PRISM_RUN_CLUSTER_TESTS=1 PRISM_REVIEW_STATIC_DIR=/tmp/reassessment-r07-graphic-ux-dist .venv/bin/python -m pytest backend/tests/cluster -q --tb=short",
-  "result": "92 passed, 14 skipped, 3 warnings in 159.04s (0:02:39)",
-  "exit_code": 0,
-  "backend_source_sha256": "18330d90beddcec0312bc1127ba2850623fc0c163c3afcf8342c34d6b1508ed1",
-  "source_unchanged_after_run": true,
-  "log_sha256": "c625cc86c2cd08927bc8a0f30ce463c134b046f87957a0370cf2143e241dcf18",
-  "scope": "Full frozen R08 source; no summation of overlapping earlier gates."
-}

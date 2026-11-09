@@ -1,5 +1,0 @@
-# C09-D01 — 목적과 계산 계약 후보
-
-현재 builder ChartKind에는 normal QQ가 없고 분석 catalog의 qq 결과로만 제공된다. Normal QQ builder를 우선 제안하고 ridgeline을 대안으로 둔다. QQ는 숫자 순서통계와 이론 정규 분위수의 tail departure를 한 그림에서 읽는다. 이미 있는 SciPy/NumPy를 쓰되 전체finite source의 순서통계와 bounded 표시점·적합 reference line·원래 관측값 selector 의미를 구별해야 한다. 표시 thinning을 표본 통계로 부르거나 극단을 버리지 말아야 한다. Ridgeline은 비교 목적이 좋지만 기존 grouped violin/KDE와 density bandwidth·정규화 의미를 먼저 구분해야 한다.
-
-분석은 bootstrap interval estimation을 제안한다. 현재 catalog의 t/분포검정은 있으나 bootstrap 재표집 CI와 실제 random seed/replicate receipt는 없다. Mean 또는 median의 percentile/basic interval을 시작점으로 하고, BCa는 degenerate sample·jackknife 비용·실제 지원 통계를 검토한 뒤 선택하자. 정규성 검정이나 p-value로 대체하지 않고 CI의 대상 추정량·신뢰수준·지원 관측수를 명시한다. 기존 confidence_level과 별도 resample count·seed, complete observation 단위 및 IID 가정을 사용한다. Bootstrap matrix B×N 전체를 Python에 보관하지 말고 bounded blocks로 계산해야 하며 B×N×featurecount의 공동 budget을 preflight에 먼저 공개한다. Source cohort sampling과 bootstrap resampling을 별개 Ns/seed 의미로 기록하고 full-source CI라고 과장하지 않는다. 새 dependency는 필요 없다.

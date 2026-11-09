@@ -13,7 +13,7 @@
 
 결측 패턴만으로 MCAR·MAR·MNAR를 판정하거나 자동 대체 방법을 결정하지 마세요.
 
-![공동 결측 패턴과 컬럼 선택](../validation/evidence/chart-analysis-followup/ui/initial-full/01-missingness-exact-null-patterns-and-policy.png)
+![공동 결측 패턴과 컬럼 선택](../images/guide/examples/chart-analysis-followup/ui/initial-full/01-missingness-exact-null-patterns-and-policy.png)
 
 ## 편자기상관 (PACF)
 
@@ -23,7 +23,7 @@
 
 고정된 비편향 보정 없는 자기공분산의 Yule–Walker/Durbin–Levinson 계산을 사용합니다. 표시되는 띠는 **백색잡음 가정의 근사 점별 기준**이며, 모든 시차의 동시 신뢰구간이나 AR 차수의 확정값이 아닙니다. 상수·특이·수치상 계산할 수 없는 시차는 상태를 확인하세요. 시차 좌표를 원본 시간이나 측정값의 필터로 바꾸지 않습니다.
 
-![PACF의 관측창·시차·기준 띠](../validation/evidence/chart-analysis-followup/ui/initial-full/04-pacf-fixed-estimator-and-pointwise-reference.png)
+![PACF의 관측창·시차·기준 띠](../images/guide/examples/chart-analysis-followup/ui/initial-full/04-pacf-fixed-estimator-and-pointwise-reference.png)
 
 ## 평균 검정의 신뢰구간
 
@@ -31,7 +31,7 @@
 
 여러 컬럼을 독립 실행한 구간은 컬럼별 **점별 구간**입니다. 여러 구간의 동시 포함을 보장하지 않습니다. 평균의 t 구간을 Wilcoxon의 순위 기반 추론이나 Bland–Altman의 일치한계와 혼동하지 마세요. 큰 수나 아주 작은 수는 원래 단위와 수치 상태를 확인합니다.
 
-![변경한 신뢰수준을 반영한 평균 구간](../validation/evidence/chart-analysis-followup/ui/initial-full/04-requested-confidence-mean-interval.png)
+![변경한 신뢰수준을 반영한 평균 구간](../images/guide/examples/chart-analysis-followup/ui/initial-full/04-requested-confidence-mean-interval.png)
 
 ## Hotelling의 변수별 기준 평균
 
@@ -39,7 +39,7 @@
 
 변수별 설정을 사용하지 않으면 기존 공통 기준 평균을 적용합니다. 관측 수가 변수 수보다 많은지, 공분산 행렬의 랭크·조건 상태, 실제 검정 벡터를 확인하세요. 특이 공분산을 의사역행렬로 몰래 대체하지 않으며, 일반 Hotelling F 검정에는 독립 관측·다변량 정규성 등의 가정이 필요합니다.
 
-![Hotelling 변수별 기준 평균 설정과 결과](../validation/evidence/chart-analysis-followup/ui/initial-full/06-hotelling-feature-keyed-reference-and-rank.png)
+![Hotelling 변수별 기준 평균 설정과 결과](../images/guide/examples/chart-analysis-followup/ui/initial-full/06-hotelling-feature-keyed-reference-and-rank.png)
 
 ## 분류 확률의 진단
 
@@ -55,7 +55,7 @@
 
 이 기능은 확률 보정 모델을 새로 학습하거나 평가 집단에서 임계값을 최적화하지 않습니다. 다중 클래스 결과를 임의로 이진화하거나 평균하지 않으며 지원 상태를 안내합니다. 신뢰도 그림이 예측 확률의 보정 성능을 보증하지는 않습니다.
 
-![기존 분류 모델의 확률 신뢰도 보기](../validation/evidence/chart-analysis-followup/ui/clean-classification/07-reliability-same-run-selection.png)
+![기존 분류 모델의 확률 신뢰도 보기](../images/guide/examples/chart-analysis-followup/ui/clean-classification/07-reliability-same-run-selection.png)
 
 ## 회귀 오차의 진단
 
@@ -69,7 +69,7 @@
 
 진단은 오차를 기술하는 도구입니다. 정규성·등분산성의 자동 검정이나 예측구간·인과효과를 뜻하지 않습니다. 파생 잔차나 확률 축은 원본 컬럼 필터를 생성하지 않습니다.
 
-![작은 위젯에서 여섯 진단 보기 비교](../validation/evidence/chart-analysis-followup/ui/final-compact/11-six-diagnostic-artifacts-physical-400px.png)
+![작은 위젯에서 여섯 진단 보기 비교](../images/guide/examples/chart-analysis-followup/ui/final-compact/11-six-diagnostic-artifacts-physical-400px.png)
 
 ## 대시보드와 AI 에이전트
 

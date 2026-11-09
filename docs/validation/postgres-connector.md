@@ -20,7 +20,7 @@
 
 ![날짜 파라미터와 SQL 미리보기](../images/postgres-connector/02-postgres-sql-preview.png)
 
-![갱신 후 12,001행 탐색](../images/postgres-connector/04-postgres-refreshed.png)
+
 
 생성된 서비스 컬럼은 BIGINT, TIMESTAMP, DATE, VARCHAR, DOUBLE, BOOLEAN, DECIMAL(4,2), VARCHAR였습니다. 원천 전체에서 타입별 조회와 결측값 처리를 확인했습니다. 이는 모든 PostgreSQL 확장 자료형·바이너리·배열 지원을 의미하지 않습니다.
 
@@ -37,4 +37,4 @@ npm run build --prefix frontend
 
 `tools/postgres_connector_acceptance.py`는 이미 준비한 **폐기 가능한 loopback `prism_qa` DB와 API**에서만 사용할 수 있는 하위 도구입니다. 운영 URL·운영 계정으로 실행하지 마세요. 테스트는 원천 행을 추가하고 임시 서비스에 연결·데이터셋을 등록합니다.
 
-[기계 판독 결과·이미지 해시](../images/postgres-connector/result.json)를 보관했습니다. 로컬 단일 API·PostgreSQL 검증이며 Kubernetes/Celery 실환경, 원격 TLS·VPN, 스케줄러의 시간 경과 실행, 다른 DB 제품, 대용량 운영 SLA 검증은 아닙니다. 실제 동작을 막는 제품 오류는 이번 경로에서 재현되지 않았습니다.
+기계 판독 결과·이미지 해시를 보관했습니다. 로컬 단일 API·PostgreSQL 검증이며 Kubernetes/Celery 실환경, 원격 TLS·VPN, 스케줄러의 시간 경과 실행, 다른 DB 제품, 대용량 운영 SLA 검증은 아닙니다. 실제 동작을 막는 제품 오류는 이번 경로에서 재현되지 않았습니다.

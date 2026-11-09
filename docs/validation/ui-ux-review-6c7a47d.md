@@ -2,7 +2,7 @@
 
 2026-11-06, 임시 로컬 서비스의 실제 화면을 먼저 촬영하고 수정했습니다. 기능을 줄이기보다 **현재 작업의 위치, 기본 설정과 선택 설정, 계산 의미, 실행 가능 상태**를 명확히 하는 데 집중했습니다. 기존 라이트·다크 테마 토큰을 유지했습니다.
 
-기본 화면·분석 8개 분야·설정 16개 항목을 데스크톱 1440px, 태블릿 780px, 모바일 390px에서 확인했습니다. 수정 전후 각각 **110개 화면 상태**를 촬영했고 별도로 문제 재현과 실제 저장·갱신·이전 흐름을 검사했습니다. 대표 이미지 18개와 [촬영 환경·파일 해시](../images/ux-review-6c7a47d/capture.json)를 보관했습니다. 대시보드는 합성 영업 데이터 2,400행과 **차트 8개·테이블 1개**를 배치했습니다. 빈 캔버스와 빈 분석 결과는 각각 초기 상태의 검토 자료입니다.
+기본 화면·분석 8개 분야·설정 16개 항목을 데스크톱 1440px, 태블릿 780px, 모바일 390px에서 확인했습니다. 수정 전후 각각 **110개 화면 상태**를 촬영했고 별도로 문제 재현과 실제 저장·갱신·이전 흐름을 검사했습니다. 대표 이미지 18개와 촬영 환경·파일 해시를 보관했습니다. 대시보드는 합성 영업 데이터 2,400행과 **차트 8개·테이블 1개**를 배치했습니다. 빈 캔버스와 빈 분석 결과는 각각 초기 상태의 검토 자료입니다.
 
 ## 확인한 문제와 수정
 
@@ -20,9 +20,9 @@
 
 ### 재현 근거
 
-[![이전: 분석 유형과 제목이 화면 밖에 남는 메뉴 전환](../images/ux-review-6c7a47d/before-navigation.png)](../images/ux-review-6c7a47d/before-navigation.png)
+![이전: 분석 유형과 제목이 화면 밖에 남는 메뉴 전환](../images/ux-review-6c7a47d/before-navigation.png)
 
-[![이전: 고유값 수가 SUM으로 표시됨](../images/ux-review-6c7a47d/before-distinct-label.png)](../images/ux-review-6c7a47d/before-distinct-label.png)
+![이전: 고유값 수가 SUM으로 표시됨](../images/ux-review-6c7a47d/before-distinct-label.png)
 
 ## 화면 순서와 점검 결과
 
@@ -41,7 +41,7 @@
 
 ### 1. 홈
 
-![홈의 워크스페이스와 대시보드 진입](../images/ux-review-6c7a47d/01-home-dark.png)
+
 
 ### 2. 데이터 관리
 
@@ -49,43 +49,43 @@
 
 ### 3. 데이터 탐색
 
-![스크롤과 컬럼 헤더 조작을 유지한 데이터 표](../images/ux-review-6c7a47d/03-data-explorer-dark.png)
+
 
 ### 4. 전처리
 
-![소스 노드와 기능 목록의 초기 화면](../images/ux-review-6c7a47d/04-preparation-dark.png)
+
 
 ### 5. 데이터 관계
 
-![데이터 관계 모델 초기 화면](../images/ux-review-6c7a47d/05-relationships.png)
+
 
 ### 6. 차트 빌더
 
-![차트 미리보기와 설정](../images/ux-review-6c7a47d/06-chart-builder.png)
+
 
 ![분자와 분모, 계산식과 선택 설정을 분리한 지표 편집](../images/ux-review-6c7a47d/11-metric-ratio.png)
 
 ### 7. 분석
 
-![제목·분석 선택이 보이는 위치로 전환하고 설정 이동 버튼 제공](../images/ux-review-6c7a47d/07-analysis.png)
+
 
 ### 8. 대시보드
 
-![라이트 테마의 9객체 대시보드](../images/ux-review-6c7a47d/08-dashboard-light.png)
 
-![다크 테마의 9객체 대시보드](../images/ux-review-6c7a47d/08-dashboard-dark.png)
+
+
 
 ### 9. 개인·관리 설정
 
-![설정 안의 AI 모델 등록 폼](../images/ux-review-6c7a47d/09-settings-models.png)
 
-![수신자와 확인 절차를 묶은 소유권 이전](../images/ux-review-6c7a47d/13-report-ownership-dark.png)
 
-![한 열로 재배치한 모바일 소유권 이전](../images/ux-review-6c7a47d/13-report-ownership-mobile.png)
+
+
+
 
 ### 10. Agent 패널
 
-![작업 화면 옆의 에이전트와 미연결 안내](../images/ux-review-6c7a47d/10-agent.png)
+
 
 ## 검증과 재현
 

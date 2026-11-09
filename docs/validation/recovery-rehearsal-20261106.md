@@ -13,7 +13,7 @@ B05의 이번 범위는 기존 writer 중지 방식의 복원 인수 기반이�
 
 ## 실행 증거
 
-[기계 판독 가능한 리허설 결과](benchmarks/recovery-rehearsal-20261106.json)는 실제 PostgreSQL 17과 SeaweedFS 3.85 S3를 사용한 disposable 환경에서 얻었다. 원본/복원용 database 2개와 bucket 2개를 생성하고 실제 `pg_dump`/`pg_restore`를 실행했다. 테스트가 만든 database/bucket은 종료 시 제거했다.
+기계 판독 가능한 리허설 결과는 실제 PostgreSQL 17과 SeaweedFS 3.85 S3를 사용한 disposable 환경에서 얻었다. 원본/복원용 database 2개와 bucket 2개를 생성하고 실제 `pg_dump`/`pg_restore`를 실행했다. 테스트가 만든 database/bucket은 종료 시 제거했다.
 
 fixture는 작은 객체 1개, source/output 데이터셋 catalog 행, 서명된 선형 회귀 artifact, 보드 ACL, 암호화된 AI/연결자 자격증명을 포함한다. 별도 S3/DB 전체 데이터 규모나 운영 백업 시간을 대표하지 않는다. 기록된 리허설 전체 시간은 **약 0.596초**이며 데이터 복사·DB restore·참조 갱신·검증 단계별 시간이 JSON에 있다. 이것을 서비스 RTO로 해석하지 않는다.
 

@@ -1,5 +1,0 @@
-# C09-D02 — 실제 네 후보 교환과 우선순위 수정
-
-다섯 실제 D01을 확인하고 네 상대 응답을 읽었다. QQ를 초기 우선으로 냈지만 visual/UX가 제시한 Sankey의 명시적 cycle 거절과 새 관계 목적에 설득되어 cyclic directed network를 우선 수용한다. Ridgeline은 grouped violin/KDE와 밀도 추정 정책이 겹친다. 첫 network는 deterministic circle, 전체 bounded nodes/edges, source/target edge AND 선택만 제공하자. Node incident OR를 현재 AND filters로 흉내내지 않는다. Source와 target의 UNION VARCHAR로 숫자1/문자'1'·bool/NULL identity를 합치면 안 되며 typed key와 bounded SQL aggregation을 사용한다. Cap은 화면/실제 payload gate로 정하고 숨은 top-edge 삭제로 cycle을 파괴하지 않는다.
-
-Bootstrap mean interval에는 모두 동의한다. Mining/visual의 좁은 mean·percentile 시작점을 수용하며 BCa를 이름만 노출하지 않는다. Basic은 구현이 작더라도 실제 독립 참조를 통과한 뒤 별도 method로 공개하자. Constant empirical cohort는 degenerate interval을 보존하고 약한 정보라는 경고를 둔다. Random seed는 source cohort 선택과 replacement resampling을 구별해야 한다. Chunking은 메모리만 줄이므로 B×N 실행량과 feature-family 합산 예산을 따로 검사한다. 1–30 independent batch를 채택한다면 parent family 예산을 child 복사에서 잃지 않아야 한다. IID/time/grouped 설계 제한과 pointwise coverage를 명시하고 CI-only 결과에 가짜 p/Holm를 붙이지 않는다. 최소N·tail replicate 지지·극단 mean/quantile 안정성을 D03에서 확정하자.

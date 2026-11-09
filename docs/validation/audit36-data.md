@@ -32,10 +32,10 @@ R1 자동화의 예전 한국어 선택자 및 일회 실패를 백그라운드 
 3. 삭제/복구 — 정상. 실제 하위 데이터셋·위젯 영향, 체크박스·취소·차단 안내·명시적 복구를 검사했다.
 4. 모바일/키보드 — 정상. 390px 가로 넘침 없음, 상세에서 목록 복귀 초점·Esc 및 수정 폼을 확인했다. 전체 스크린리더 인증은 아니다.
 
-![R1: 생성 후 조회 실패인데 저장 버튼이 남던 상태](../images/audit36-data/02-r1-created-error-before.png)
-![R2: 생성 결과 확인으로 복구](../images/audit36-data/02-r2-created-recovery.png)
-![R3: 결과 읽기 실패에서도 보관된 생성 ID로 복구](../images/audit36-data/02-r3-read-recovery.png)
-![R4: 모바일 상세](../images/audit36-data/02-r4-mobile.png)
+
+
+
+
 
 서버 계약 명령(매 라운드 동일 범위, 새 tmp fixture):
 
@@ -66,9 +66,9 @@ POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest \
 3. 카탈로그 장애 — 개선. 실제 오류와 로딩을 구분하고 명시적 재조회 성공 시 오류를 제거한다.
 4. 접근성·배포 한계 — 실제 검색/타입 선택·모바일 넘침/포커스를 확인했다. 서버의 비밀값·권한 계약을 검사했다. 공급자 JAR·외부 계정/네트워크의 실접속과 전체 스크린리더 인증은 별도다.
 
-![R1 카탈로그 실패](../images/audit36-data/03-r1-catalog-error.png)
-![R2 연결 미저장 변경 확인](../images/audit36-data/03-r2-unsaved-close.png)
-![R2 카탈로그 재조회 복원](../images/audit36-data/03-r2-catalog-recovered.png)
+
+
+
 
 ```bash
 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest \
@@ -116,7 +116,7 @@ node --test frontend/tests/data/sqlParameters.test.mjs
 
 
 ![60분 기본 갱신을 표시하는 등록 확인](../images/audit36-data/04-default-refresh-60min.png)
-![변경된 연결에서 확정 차단 및 새로고침 안내](../images/audit36-data/04-stale-connection-blocked.png)
+
 
 ### 05 인계 범위
 

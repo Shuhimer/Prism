@@ -1,7 +1,0 @@
-# C10-D03 — 마지막 중앙 실행 계약 제안
-
-QQ는 visual의 kindqq/noX/numericY/optional scalar group≤12(inclNULL), full native ranks/N→bounded max_points5000(cap20000) 표시를 수용한다. Hazen(rank−.5)/N과 fullQ1/Q3 reference line을 선언하고, holistic quantile array나 N×Q 반복 대신 spill-capable ordered rank 계획을 사용한다. Source row sampling/point_mode 의미를 섞지 않는다. Native numeric Y membership(+group membership)만 허용하고 theoretical X brush는 끈다. Signed-zero native tie aliases와 Float canonical tokens를 재사용한다. Huge/Decimal source rank와 bounded Y display precision을 구분하자.
-
-HDBSCAN은 methodhdbscan/density_hierarchy.py numeric service와 no-fit validate_cohort를 수용한다. 별도 h.hdbscan_min_cluster_size(default5,2..2000), hdbscan_min_samples(default0=auto,0..2000), hdbscan_selection_method(eom/leaf), hdbscan_allow_single_cluster(False), hdbscan_selection_epsilon(default0,0..10 standardized distance)를 제안한다. Fixed standard Euclidean, 실제 sklearn self-inclusion convention, h.seed는 source cohort만 제어하고 estimator random_state를 만들지 않는다. Effective min_samples/selectedN 관계는 D04 actual library probe로 확정한다.
-
-density_hierarchy_policy options/budget/validate와 method-only adaptive/preflight/early-scenario guard를 소유한다. 초기2k/20features/100MN²D/64MiB proxy는 후보이며 actual auto/brute cost를 측정한 뒤 고정한다. No fit preflight·all-noise 유효·noise≠cluster0를 보존한다. Cluster profiles는 실제 raw assigned observations의 안정적인 mean을 쓰고 inverse standardized centroid를 raw mean으로 대체하지 않는다. 최대50 cluster summaries/1000mean cells와 명시 omitted cluster/member counts를 제안하되 plot은 fitted cohort를 숨기지 않는다. Raw tree/leaf/portable prediction state는 내보내지 않는다.

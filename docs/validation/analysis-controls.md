@@ -42,6 +42,6 @@ node scripts/check-locales.mjs
 .venv/bin/python tools/check_docs.py
 ```
 
-로컬 Chromium/Playwright와 루프백 포트가 필요합니다. 결과 JSON·API 로그·이미지는 지정한 출력 디렉터리에 생성합니다. [범위 촬영 근거](../images/analysis-controls/scope-capture.json)·[설정 촬영 근거](../images/analysis-controls/parameters-capture.json)와 대조할 수 있습니다.
+로컬 Chromium/Playwright와 루프백 포트가 필요합니다. 결과 JSON·API 로그·이미지는 지정한 출력 디렉터리에 생성합니다. 범위 촬영 근거·설정 촬영 근거와 대조할 수 있습니다.
 
 이 검사는 운영 Kubernetes 부하·실제 외부 AI 모델의 도구 선택 품질·1억 행 전체 모델 학습 성능의 증거가 아닙니다. 표본 분석의 과학적 타당성, 데이터 대표성, 모델 수렴·실제 예측 성능은 별도로 확인해야 합니다.

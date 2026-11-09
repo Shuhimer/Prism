@@ -49,6 +49,6 @@ npm run build --prefix frontend
 
 ![서버에 보관된 작업 질문](../images/agent-questions/01-question.png)
 
-![답변과 실제 분석 후 저장된 대시보드](../images/agent-questions/02-answered.png)
+
 
 복원한 화면 문맥은 사용자가 명시한 입력 필드를 보존한다. 클라이언트 비교는 객체 키 순서와 선택적 ID의 `null`/미지정 차이를 무시하지만, 데이터셋·차트·필터·위젯 순서·보드 내용의 실제 변경은 계속 거부한다. 이 경계를 프런트엔드 회귀 테스트와 서버 문맥 저장 테스트로 확인했다.

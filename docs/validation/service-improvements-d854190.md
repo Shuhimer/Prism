@@ -45,7 +45,7 @@ PYTHONPATH=backend .venv/bin/python tools/review_application_browser.py --output
 
 실제 인프라는 `tools/cluster_infra.py up` 후 `PRISM_RUN_CLUSTER_TESTS=1`로 활성화합니다. `test_lifecycle.py`, `test_review_improvements.py`, `test_metric_catalog.py`의 **7건이 skip 없이 통과**했습니다. 필수 PostgreSQL 지표 gate는 따로 2건 통과했습니다. 전체 클러스터/컨테이너/k8s 인수를 이번 변경에서 전부 다시 실행했다는 의미는 아닙니다.
 
-[분포 측정 원본](benchmarks/distribution-spill-d854190.json): 각 입력 1,000,001행 조인, 250,001그룹 가상 피벗, 요청 수 1/3. 요청별 SQL 메모리 설정 256MB, 쿼리 스레드 2. 기록된 RSS는 준비 작업을 포함한 프로세스 누적 최고치입니다. 공유 캐시가 따뜻한 로컬 엔진 호출이고 HTTP·원격 객체 저장소·1억 행 측정이 아니며, 이전 버전 대비 속도 향상을 증명하지 않습니다.
+분포 측정 원본: 각 입력 1,000,001행 조인, 250,001그룹 가상 피벗, 요청 수 1/3. 요청별 SQL 메모리 설정 256MB, 쿼리 스레드 2. 기록된 RSS는 준비 작업을 포함한 프로세스 누적 최고치입니다. 공유 캐시가 따뜻한 로컬 엔진 호출이고 HTTP·원격 객체 저장소·1억 행 측정이 아니며, 이전 버전 대비 속도 향상을 증명하지 않습니다.
 
 ## 운영상 한계와 적용
 

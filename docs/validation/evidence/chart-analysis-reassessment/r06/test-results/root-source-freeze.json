@@ -1,7 +1,0 @@
-{
-  "at": "2026-11-09T04:08:48.799470+00:00",
-  "python_files": 255,
-  "sha256": "5e68a71ae0ab943992471d5e6153af777ba6e3592a6cc8b6223f0770c4d471b5",
-  "algorithm": "Sorted relative path, NUL, binary SHA-256 for each backend/app Python source.",
-  "scope": "All three R06 backend owners confirmed frozen before fresh full backend/cluster imports. UI-only R06 changes continue separately."
-}

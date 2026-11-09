@@ -39,6 +39,6 @@ PRISM_RUN_CLUSTER_TESTS=1 PYTHONPATH=backend POLARS_MAX_THREADS=2 \
 
 현재 데이터 보관 범위와 이전 버전의 자산 보관 정책은 별개입니다. 원본 전체 추출 예산·클라우드/DB별 운영 인수 범위도 바꾸지 않습니다. 자세한 조건은 [사용자 가이드](../product/data-connections.md)를 참고하세요.
 
-![상대 날짜식](../images/sql-retention/relative-parameter.png)
+
 
 ![증분 기준·보관 한도](../images/sql-retention/incremental-retention.png)

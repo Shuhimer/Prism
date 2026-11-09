@@ -21,7 +21,7 @@
 | 9. 운영·보존·복구 | 자동 조회와 변경 잠금 분리. 보존 입력 변경 시 삭제 미리보기 폐기. 자산 보존값·검색·탭 전환 시 이전 확인 취소, 휴지통 검색 범위 명시. 운영/용량 재조회 때 오래된 정상 수치 제거 | 계정·수행 이력·삭제 정책·보존 건수·복구 회귀 | 실제 로그 정책 저장·미리보기 무효화·자산 휴지통/복구, 별도 PG DB/S3 버킷 백업 복원 | 운영 상태·이력·보존·390px 용량 화면 |
 | 10. 설치·선택 기능·배포 문서 | Docker 런타임 시험에 로컬 이미지/여유 디스크 사전 검사. 이미지·VFS·테스트 조건을 설치/개발 문서에 명시 | 의존성 lock·pip·TypeScript/Vite·Helm 계약/문법 검사 | 최소 built API, 실제 PG/MQ/S3, H2 JDBC 2행, 선택 기능 Helm 스키마 검사 | 요구사항부터 전체 기능 활성화·이미지·k8s 가이드 연결 검토 |
 
-다른 기능별 화면: [Pivot 결과](../images/remaining-review-20261108/modeling-02-pivot-result.png), [삭제 영향 확인](../images/remaining-review-20261108/management-dataset-disconnect.png), [홈](../images/remaining-review-20261108/home-prism-home-light.png), [지표 비율 편집](../images/remaining-review-20261108/metrics-03-ratio-editor.png), [계정](../images/remaining-review-20261108/settings-01-accounts.png), [예약](../images/remaining-review-20261108/settings-03-schedule.png), [빌드 현황](../images/remaining-review-20261108/settings-04-build-status.png), [자산 복구](../images/remaining-review-20261108/settings-06-asset-recovery.png), [수행 이력](../images/remaining-review-20261108/settings-07-activity.png), [다크 설정](../images/remaining-review-20261108/settings-09-settings-dark.png).
+다른 기능별 화면: Pivot 결과, 삭제 영향 확인, 홈, 지표 비율 편집, 계정, 예약, 빌드 현황, 자산 복구, 수행 이력, 다크 설정.
 
 ## 실제 변경 경계
 
@@ -33,12 +33,12 @@
 ## 화면 근거
 
 ![실제 Join 결과](../images/remaining-review-20261108/modeling-01-join-result.png)
-![자료형·원천 구분과 다크 데이터 관리](../images/remaining-review-20261108/management-05-inventory-dark.png)
-![저장 모델과 실제 새 데이터 추론](../images/remaining-review-20261108/library-01-saved-model-inference.png)
+
+
 ![개인 프로필 저장](../images/remaining-review-20261108/settings-02-profile.png)
 ![로그 보존 정책](../images/remaining-review-20261108/settings-05-log-retention.png)
 ![모바일 운영 용량](../images/remaining-review-20261108/settings-09-settings-light.png)
-![9개 객체가 배치된 읽기 대시보드](../images/remaining-review-20261108/home-prism-home-report-dark.png)
+
 
 캡처는 합성 데이터·격리 카탈로그로 만들었다. SQL/연결 화면의 실데이터 접속 정보나 사용자 토큰은 포함하지 않는다. 관리자 계정 관리 캡처는 local 모드다. 다중 사용자 권한은 별도의 실제 cluster/JWT 검사로 확인했다. 전체 스크린리더 인증·모든 모바일 브라우저 검증은 아니다.
 

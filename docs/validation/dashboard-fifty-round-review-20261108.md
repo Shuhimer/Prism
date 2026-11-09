@@ -44,7 +44,7 @@
 - 두 탭의 충돌에서 서버본을 유지하고 미저장 초안을 별도 보드로 저장·재조회. 선택한 복구 보드만 삭제됨을 확인했다.
 - 임시 테스트 컨테이너·프로세스는 정리했다. 운영 배포는 수행하지 않았다.
 
-[캡처 목록·소스 해시·브라우저 결과](../images/dashboard-review50-20261108/capture.json)
+캡처 목록·소스 해시·브라우저 결과
 
 ## 화면별 흐름
 
@@ -53,7 +53,7 @@
 
 ![9개 객체의 보고 화면](../images/dashboard-review50-20261108/report-light-1600.png)
 
-[다크](../images/dashboard-review50-20261108/report-dark-1600.png) · [태블릿](../images/dashboard-review50-20261108/report-light-780.png) · [표 셀에서 차트로 연동](../images/dashboard-review50-20261108/table-linked.png)
+[다크](../images/dashboard-review50-20261108/report-dark-1600.png) · [태블릿](../images/dashboard-review50-20261108/report-light-780.png) · 표 셀에서 차트로 연동
 
 3. **저장·충돌·복구·삭제 — 통과.** 서버본을 덮어쓰지 않으며 초안의 이름·콘텐츠를 별도 보드로 보존한다.
 
@@ -61,11 +61,11 @@
 
 4. **PNG — 통과.** 미완료 차트가 포함된 이미지는 다운로드하지 않는다. 이미지 준비·크기 확인·출력 전용 좌표·스타일 정리를 검사했다.
 
-[실제로 내려받은 전체 PNG](../images/dashboard-review50-20261108/dashboard.png)
+실제로 내려받은 전체 PNG
 
 5. **반응형·키보드 — 통과.** 좁은 화면은 읽기 보기를 기본 제공하고, 원하면 캔버스로 바꿀 수 있다. 가로 넘침과 도구·표 배치도 검사했다.
 
-[라이트 모바일](../images/dashboard-review50-20261108/report-light-390.png) · [다크 모바일](../images/dashboard-review50-20261108/report-dark-390.png)
+라이트 모바일 · [다크 모바일](../images/dashboard-review50-20261108/report-dark-390.png)
 
 ## 재현
 

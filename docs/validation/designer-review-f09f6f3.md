@@ -6,16 +6,16 @@
 
 | 단계 | 화면·작업 | 판정과 근거 |
 | --- | --- | --- |
-| 1 | 홈·워크스페이스·메뉴 | 정상. 선택 공간과 보고용 진입 구분. [홈](../images/designer-review-f09f6f3/01-home.png) |
-| 2 | 데이터 관리·등록·자료형 | 정상. 원천 태그, 검색·정렬, 등록 패널과 자료형 편집 확인. [관리](../images/designer-review-f09f6f3/02-management.png) |
-| 3 | 데이터 탐색·분포·표 | 정상. 행/열 스크롤, 조건과 직접 정렬, 요약·지연 분포 회귀 확인. [탐색](../images/designer-review-f09f6f3/03-explorer.png) |
-| 4 | 전처리 그래프·17개 노드 설정·Join·피벗 | 개선 완료. 단순 설정 폭·닫기·필드 간격·체크박스 행 크기 정리. [그래프](../images/designer-review-f09f6f3/04-workflow.png), [작은 설정](../images/designer-review-f09f6f3/11-node-after.png), [Join](../images/designer-review-f09f6f3/12-join-after.png) |
-| 5 | 데이터 관계 모델 | 개선 완료. 긴 이름 때문에 오른쪽 목록이 가로로 넘치던 문제 수정. 삭제 버튼 접근 유지. [긴 이름 시험](../images/designer-review-f09f6f3/13-relationships.png) |
-| 6 | 차트 빌더·유형 선택·설정 | 기본 배치 정상. 검색·분류·썸네일 선택과 작은 화면의 설정 이동 유지. [빌더](../images/designer-review-f09f6f3/05-chart-builder.png) |
-| 7 | 분석 8개 분류·실제 결과·하단 설정 | 개선 완료. 실제 정규성·선형 회귀·Random Forest·ruptures를 실행. 긴 참고 문구는 펼쳐 확인. [정규성](../images/designer-review-f09f6f3/14-normality.png), [회귀](../images/designer-review-f09f6f3/15-regression.png), [변화점](../images/designer-review-f09f6f3/16-change-points.png) |
-| 8 | 대시보드 편집·보고·객체 추가 | 개선 완료. 필터 없는 안내 영역 축소. 합성 영업 데이터 2,400행·차트/표 9객체로 확인. [편집](../images/designer-review-f09f6f3/17-dashboard.png), [보고](../images/designer-review-f09f6f3/18-report.png) |
-| 9 | AI 패널과 작업 영역 | 개선 완료. 1,100px 이하에서 상하 분할, 넓은 화면은 우측 도킹. [태블릿](../images/designer-review-f09f6f3/07-agent-after.png), [데스크톱](../images/designer-review-f09f6f3/08-agent-desktop.png), [모바일](../images/designer-review-f09f6f3/09-agent-mobile.png) |
-| 10 | 개인·관리자 설정 16개·연결 입력 | 개선 완료. 로컬 운영 상태를 바로 표시. 프로필·AI·보고 예약·계정·언어·보존 정책의 화면과 스크롤 확인. [AI 설정](../images/designer-review-f09f6f3/19-model-settings.png), [운영 상태](../images/designer-review-f09f6f3/21-capacity-after.png) |
+| 1 | 홈·워크스페이스·메뉴 | 정상. 선택 공간과 보고용 진입 구분. 홈 |
+| 2 | 데이터 관리·등록·자료형 | 정상. 원천 태그, 검색·정렬, 등록 패널과 자료형 편집 확인. 관리 |
+| 3 | 데이터 탐색·분포·표 | 정상. 행/열 스크롤, 조건과 직접 정렬, 요약·지연 분포 회귀 확인. 탐색 |
+| 4 | 전처리 그래프·17개 노드 설정·Join·피벗 | 개선 완료. 단순 설정 폭·닫기·필드 간격·체크박스 행 크기 정리. 그래프, [작은 설정](../images/designer-review-f09f6f3/11-node-after.png), Join |
+| 5 | 데이터 관계 모델 | 개선 완료. 긴 이름 때문에 오른쪽 목록이 가로로 넘치던 문제 수정. 삭제 버튼 접근 유지. 긴 이름 시험 |
+| 6 | 차트 빌더·유형 선택·설정 | 기본 배치 정상. 검색·분류·썸네일 선택과 작은 화면의 설정 이동 유지. 빌더 |
+| 7 | 분석 8개 분류·실제 결과·하단 설정 | 개선 완료. 실제 정규성·선형 회귀·Random Forest·ruptures를 실행. 긴 참고 문구는 펼쳐 확인. 정규성, 회귀, [변화점](../images/designer-review-f09f6f3/16-change-points.png) |
+| 8 | 대시보드 편집·보고·객체 추가 | 개선 완료. 필터 없는 안내 영역 축소. 합성 영업 데이터 2,400행·차트/표 9객체로 확인. 편집, 보고 |
+| 9 | AI 패널과 작업 영역 | 개선 완료. 1,100px 이하에서 상하 분할, 넓은 화면은 우측 도킹. 태블릿, 데스크톱, 모바일 |
+| 10 | 개인·관리자 설정 16개·연결 입력 | 개선 완료. 로컬 운영 상태를 바로 표시. 프로필·AI·보고 예약·계정·언어·보존 정책의 화면과 스크롤 확인. AI 설정, 운영 상태 |
 | 11 | PostgreSQL 실연결 | 통과. 연결 등록부터 SQL 파라미터·전체 추출·원천 변경·갱신·실패 복구까지 [별도 실측](postgres-connector.md) |
 
 ## 수정한 문제
@@ -32,13 +32,13 @@
 
 ### AI 패널 전후
 
-![수정 전: 태블릿에서 본문이 지나치게 좁아짐](../images/designer-review-f09f6f3/06-agent-before.png)
 
-![수정 후: 같은 780px 폭에서 상하 분할](../images/designer-review-f09f6f3/07-agent-after.png)
+
+
 
 ### 전처리 설정 전후
 
-![수정 전: 단순 소스 설정도 1,000px](../images/designer-review-f09f6f3/10-node-before.png)
+
 
 ![수정 후: 작은 설정창과 상단 닫기](../images/designer-review-f09f6f3/11-node-after.png)
 
@@ -62,10 +62,10 @@
 
 주요 원본은 위 링크로, 전체 화면 조합은 아래 contact sheet로 보관합니다. contact sheet는 같은 실행에서 저장한 원본의 축소 모음입니다. 재촬영 전후의 데이터셋 수·현재 선택·스크롤 위치는 다를 수 있습니다. 분석 결과 캡처는 결과 영역을 스크롤해 촬영했습니다.
 
-overview: [1](../images/designer-review-f09f6f3/contact-overview-contact-01.png) · [2](../images/designer-review-f09f6f3/contact-overview-contact-02.png) · [3](../images/designer-review-f09f6f3/contact-overview-contact-03.png) · [4](../images/designer-review-f09f6f3/contact-overview-contact-04.png) · [5](../images/designer-review-f09f6f3/contact-overview-contact-05.png) · [6](../images/designer-review-f09f6f3/contact-overview-contact-06.png) · [7](../images/designer-review-f09f6f3/contact-overview-contact-07.png) · [8](../images/designer-review-f09f6f3/contact-overview-contact-08.png) · [9](../images/designer-review-f09f6f3/contact-overview-contact-09.png) · [10](../images/designer-review-f09f6f3/contact-overview-contact-10.png) · [11](../images/designer-review-f09f6f3/contact-overview-contact-11.png) · [12](../images/designer-review-f09f6f3/contact-overview-contact-12.png) · [13](../images/designer-review-f09f6f3/contact-overview-contact-13.png)
+overview: 1 · 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · 13
 
-detail: [1](../images/designer-review-f09f6f3/contact-detail-contact-01.png) · [2](../images/designer-review-f09f6f3/contact-detail-contact-02.png) · [3](../images/designer-review-f09f6f3/contact-detail-contact-03.png) · [4](../images/designer-review-f09f6f3/contact-detail-contact-04.png) · [5](../images/designer-review-f09f6f3/contact-detail-contact-05.png) · [6](../images/designer-review-f09f6f3/contact-detail-contact-06.png)
+detail: 1 · 2 · 3 · 4 · 5 · 6
 
-settings: [1](../images/designer-review-f09f6f3/contact-settings-contact-01.png) · [2](../images/designer-review-f09f6f3/contact-settings-contact-02.png) · [3](../images/designer-review-f09f6f3/contact-settings-contact-03.png) · [4](../images/designer-review-f09f6f3/contact-settings-contact-04.png) · [5](../images/designer-review-f09f6f3/contact-settings-contact-05.png) · [6](../images/designer-review-f09f6f3/contact-settings-contact-06.png) · [7](../images/designer-review-f09f6f3/contact-settings-contact-07.png) · [8](../images/designer-review-f09f6f3/contact-settings-contact-08.png)
+settings: 1 · 2 · 3 · 4 · 5 · 6 · 7 · 8
 
-[촬영 배치·검증 결과·이미지 해시](../images/designer-review-f09f6f3/manifest.json)를 함께 보관합니다.
+촬영 배치·검증 결과·이미지 해시를 함께 보관합니다.

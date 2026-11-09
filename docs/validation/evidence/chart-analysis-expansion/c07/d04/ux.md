@@ -1,5 +1,0 @@
-C07-D04 — 실제 네 D03 계약의 UX 공격 검토
-
-네 D03을 읽었고 shared native regular-series adapter를 수용합니다. Time scope의 auto/full/latest를 분리해 auto가 최신 연속창으로 바뀌는 기준과 실제 시작/끝/N을 실행 전부터 보여야 합니다. “최대 행”을 표시 점 수처럼 부르면 안 됩니다. ACF chart의 series_scope/series_window_rows와 분석 execution_mode/window의 field 위치는 달라도 의미와 receipt 문구를 공유해야 합니다. 선택창 밖 결측과 창 안 결측의 검증 범위도 명시해야 사용자가 최신창으로 복구할 수 있습니다. Calendar 월과 DST 일별 cadence를 동일 경과밀리초로 거절하는 반례, native 큰 정수 order의1step이 Float64에서 합쳐지는 반례를 필수 gate로 둡니다. auto-grid는 cadence 식별이며 주기 추정·보간이 아니라는 설명을 지지합니다.
-
-Seasonal은 single order selector와 one measurement를 강제하고 기존 여러 order_columns·group·tuning을 payload에서 제거해야 합니다. 기본 period12가 선택N에서2cycle을 못 채우면 period를 몰래 낮추지 말고 요구N 또는 유효한 최대 주기 범위를 제시합니다. Multiplicative의 season/residual은 무차원, additive는 원단위이므로 같은 Y축으로 섞지 않아야 합니다. 원관측과 trend는 원단위 비교가 가능하고 edge null은 연결하지 않습니다. 상수 양수 시계열의 additive/multiplicative baseline은 유효하지만 ACF 분산0은 unavailable이라는 차이를 공통변동성 helper로 지우면 안 됩니다. 작은400×300 widget에서 실제 내부 grid≥100과 단일 맥락 disclosure를 검증하며 lag0에도 원자료 선택조건이 없어야 합니다.

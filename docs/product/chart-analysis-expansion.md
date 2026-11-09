@@ -10,7 +10,7 @@
 
 [![라이트 테마의 채워진 보고 화면](../images/chart-analysis-showcase/report-light.png)](../images/chart-analysis-showcase/report-light.png)
 
-[다크 테마](../images/chart-analysis-showcase/report-dark.png) · [입력·빌드·캡처 검증 기록](../images/chart-analysis-showcase/browser-report.json)
+[다크 테마](../images/chart-analysis-showcase/report-dark.png)
 
 ## 누적분포 (ECDF)
 
@@ -21,7 +21,7 @@
 3. X축은 측정값, Y축은 집단 내 유효 행의 누적 비율입니다. 0.8이면 해당 값 이하에 유효 관측의 80%가 있다는 의미입니다.
 4. 점을 클릭하면 그 값까지의 누적 범위를, 드래그하면 측정값 구간을 대시보드 필터로 선택합니다.
 
-![누적분포 차트 설정과 미리보기](../validation/evidence/chart-analysis-expansion/c01/ui/02-after-ecdf-builder.png)
+![누적분포 차트 설정과 미리보기](../images/guide/examples/chart-analysis-expansion/c01/ui/02-after-ecdf-builder.png)
 
 집단은 결측 집단을 포함해 최대 12개입니다. 전체 집단의 표시 좌표가 5,000개 이하이면 Float64 좌표의 정확한 누적분포를 표시합니다. 초과하면 **전체 유효 행**을 공통 구간 5–60개로 집계한 근사를 표시하며, 축·툴팁에서 구별합니다. 원본 행의 무작위 표본을 사용하지 않습니다. Decimal·큰 정수는 Float64 변환으로 같은 좌표가 될 수 있으며 정밀도 경고를 확인하세요. 결측·무한대 측정값은 분모에서 제외합니다.
 
@@ -34,7 +34,7 @@
 3. 결과의 Pearson χ², 점근적 p값, 자유도, 보정하지 않은 Cramér’s V를 확인합니다.
 4. **표 결과**에서 관측빈도·기대빈도·Pearson 잔차를 바꿔 봅니다. 원하는 결과를 **대시보드로 보내기**로 저장합니다.
 
-![카이제곱 검정 설정과 결과](../validation/evidence/chart-analysis-expansion/c01/ui/04-after-chi-square.png)
+![카이제곱 검정 설정과 결과](../images/guide/examples/chart-analysis-expansion/c01/ui/04-after-chi-square.png)
 
 전체 행의 교차빈도를 서버에서 집계합니다. 한쪽 값이 결측이거나 숫자 코드가 무한대인 쌍은 제외하고 빈 문자열은 하나의 범주로 유지합니다. Yates 보정과 Fisher 검정으로 자동 전환하지 않습니다. 기대빈도 1 미만 또는 기대빈도 5 미만인 셀이 20%를 초과하면 희소성 경고를 표시합니다. 작은 p값은 인과관계나 독립 관측 가정의 충족을 뜻하지 않습니다.
 
@@ -46,7 +46,7 @@
 
 서버에서 전체 필터 적용 행을 집계하며 최대 200범주를 지원합니다. 유효한 쌍이 없는 범주는 생략하고 제외 정보를 남깁니다. 범주 클릭은 측정값이 결측인 행까지 포함한 해당 범주 전체를 선택합니다. 큰 수의 평균 계산을 안정화하며 Float64 범위를 넘는 차이를 임의의 수로 표시하지 않습니다.
 
-![전후 값 비교 차트와 대응쌍 데이터](../validation/evidence/chart-analysis-expansion/c02/ui/02-after-dumbbell.png)
+![전후 값 비교 차트와 대응쌍 데이터](../images/guide/examples/chart-analysis-expansion/c02/ui/02-after-dumbbell.png)
 
 ## McNemar 대응 이진 변화 검정
 
@@ -59,7 +59,7 @@
 
 전체 유효 쌍의 전이빈도를 집계하므로 표본 모드를 사용하지 않습니다. 결측·무한대 쌍은 제외합니다. 불일치 쌍이 없으면 p=1이며, 변화가 없거나 두 시점이 동등함을 입증한 결과는 아닙니다. 이 검정은 대상의 실제 매칭이나 대상 간 독립성을 확인해 주지 않습니다. 대시보드에는 실행 당시의 고정 결과를 저장합니다.
 
-![McNemar 검정 설정과 전이표](../validation/evidence/chart-analysis-expansion/c02/ui/04-after-mcnemar.png)
+![McNemar 검정 설정과 전이표](../images/guide/examples/chart-analysis-expansion/c02/ui/04-after-mcnemar.png)
 
 ## 모자이크 구성
 
@@ -67,7 +67,7 @@
 
 차트 빌더에서 **모자이크 구성**을 선택하고 서로 다른 **첫 번째 범주**, **두 번째 범주** 열을 지정합니다. 수치 Y나 집계 함수를 추가할 필요가 없습니다. 타일을 클릭하면 두 범주의 교집합이 대시보드 필터에 적용됩니다. 툴팁에서 빈도·전체 비율·각 범주 안의 비율을 확인하세요. 작거나 빈도가 0인 셀은 **모자이크 데이터**의 가상 표로 확인할 수 있습니다.
 
-![모자이크 구성과 교차빈도](../validation/evidence/chart-analysis-expansion/c03/ui/final/01-mosaic-builder.png)
+![모자이크 구성과 교차빈도](../images/guide/examples/chart-analysis-expansion/c03/ui/final/01-mosaic-builder.png)
 
 각 축은 1–20개 수준, 최대 400셀입니다. 두 범주가 모두 유효한 전체 행을 집계하며 한쪽 결측·무한대 숫자 코드는 제외합니다. 타일 색은 범주 구분이며 유의성이나 잔차를 뜻하지 않습니다.
 
@@ -84,7 +84,7 @@
 
 효과·구간을 더 작은 집단에서 계산하려면 **명시적 표본 분석**을 선택합니다. 최대 8,000개 유효 행을 균등하게 선택하며 모든 통계를 **같은 표본**에서 계산합니다. 전체 p값에 표본 구간을 섞지 않습니다. 드문 범주가 표본에서 사라지면 빈도는 보여 주고 추론 불가 상태를 표시합니다. `∞`는 무한한 추정·경계를, 미계산은 별도 사유를 뜻하며 서로 다릅니다. 저장·공유 대시보드도 이 상태를 보존합니다.
 
-![Fisher 검정의 신뢰수준과 효과 추정](../validation/evidence/chart-analysis-expansion/c03/ui/final/04-fisher-exact-95.png)
+![Fisher 검정의 신뢰수준과 효과 추정](../images/guide/examples/chart-analysis-expansion/c03/ui/final/04-fisher-exact-95.png)
 
 ## 캔들 (OHLC)
 
@@ -96,7 +96,7 @@
 
 날짜는 UTC 날짜를 유지하고, timestamp는 선택한 IANA 시간대로 축·툴팁을 표시합니다. 캔들 클릭은 해당 시각의 선택 조건을 다른 위젯에 전달합니다. 원본 정밀도에서 상승·하락·보합을 판단하며 Float64 표시에서 작은 차이가 합쳐질 수 있으면 안내합니다.
 
-![OHLC 설정·시간대·표시 범위](../validation/evidence/chart-analysis-expansion/c04/ui/final/01-candlestick-latest-valid-window.png)
+![OHLC 설정·시간대·표시 범위](../images/guide/examples/chart-analysis-expansion/c04/ui/final/01-candlestick-latest-valid-window.png)
 
 ## 가우시안 혼합 모형
 
@@ -113,7 +113,7 @@
 
 결과는 대시보드에 저장·공유할 수 있습니다. 이 방법은 종속변수가 있는 회귀가 아니므로 종속변수 예측 시뮬레이션·모델 저장·자동 튜닝을 제공하지 않습니다.
 
-![가우시안 혼합 모형의 설정과 계산 범위](../validation/evidence/chart-analysis-expansion/c04/ui/final/03-mixture-bounded-full-covariance.png)
+![가우시안 혼합 모형의 설정과 계산 범위](../images/guide/examples/chart-analysis-expansion/c04/ui/final/03-mixture-bounded-full-covariance.png)
 
 ## Bland–Altman 일치도
 
@@ -123,7 +123,7 @@
 
 기본 표시점은 대표 쌍 최대 5,000개입니다. 전체 점 모드는 최대 20,000개까지 지원하며 요약 통계의 전수 N과 표시점 수를 구별합니다. 점을 클릭하면 원래 두 측정값의 교집합을 필터로 전달합니다. 파생 평균·차이 좌표를 원본 컬럼 범위로 잘못 전달하지 않도록 파생축의 범위 브러시는 제공하지 않습니다.
 
-![Bland–Altman 전수 통계와 대표 표시점](../validation/evidence/chart-analysis-expansion/c05/ui/final/01-agreement-full-moments-sampled-points.png)
+![Bland–Altman 전수 통계와 대표 표시점](../images/guide/examples/chart-analysis-expansion/c05/ui/final/01-agreement-full-moments-sampled-points.png)
 
 ## 두 표본 KS 검정
 
@@ -138,7 +138,7 @@
 
 ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된 분석 집단**으로 계산합니다. 점 줄임·행 표본·구간 근사를 서로 구별합니다. exact 계산의 수치 정밀도 아래 p값과 asymptotic 근사의 경계값 0도 구분하며, 유효하지 않은 p값을 임의의 0으로 바꾸지 않습니다.
 
-![KS 컬럼별 통합 검정 결과](../validation/evidence/chart-analysis-expansion/c05/ui/final/04-ks-combined-holm-status-table.png)
+![KS 컬럼별 통합 검정 결과](../images/guide/examples/chart-analysis-expansion/c05/ui/final/04-ks-combined-holm-status-table.png)
 
 ## 순위 변화 (Bump)
 
@@ -148,7 +148,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 전체 필터 적용 범위를 집계하며 최대 20집단·500시점·10,000셀입니다. 한도를 넘으면 집단·기간 필터 또는 더 큰 시간 구간으로 좁히세요. 상위 일부 집단이나 마지막 기간만 묵시적으로 잘라 순위를 바꾸지 않습니다. 점 클릭은 **원래 기간과 집단**을 선택하며 파생 순위를 원본 측정값 필터로 전달하지 않습니다.
 
-![동률·결측을 보존하는 기간별 순위](../validation/evidence/chart-analysis-expansion/c06/ui/01-bump-competition-ties-and-gaps.png)
+![동률·결측을 보존하는 기간별 순위](../images/guide/examples/chart-analysis-expansion/c06/ui/01-bump-competition-ties-and-gaps.png)
 
 ## Welch 일원 분산분석
 
@@ -158,7 +158,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 유효 관측이 2개 미만이거나 관측 분산이 0인 집단도 기술 요약에는 남깁니다. 이 경우 검정은 미계산 사유를 표시하며 집단을 몰래 빼거나 임의의 작은 분산으로 바꾸지 않습니다. 집단 제외가 분석 목적에 맞는다면 명시적 데이터 필터로 정하세요. 표본·최근 행 모드 없이 전수 요약을 사용하며, 모델 저장·예측 시뮬레이션·하이퍼파라미터 탐색은 제공하지 않습니다.
 
-![Welch 검정의 컬럼별 상태와 통합 비교](../validation/evidence/chart-analysis-expansion/c06/ui/04-welch-mixed-family-descriptives.png)
+![Welch 검정의 컬럼별 상태와 통합 비교](../images/guide/examples/chart-analysis-expansion/c06/ui/04-welch-mixed-family-descriptives.png)
 
 ## 자기상관 (ACF)
 
@@ -170,7 +170,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 기준 띠는 백색잡음 가정 아래의 시차별 근사 참고 범위이며 여러 시차에 대한 동시 유의성 보증이나 예측 구간이 아닙니다. 시차 막대를 원본 행으로 잘못 역변환하는 클릭·드래그 필터는 제공하지 않습니다. 다른 위젯에서 기간을 좁혀 다시 계산할 때에도 규칙적인 간격 조건을 충족해야 합니다.
 
-![월별 규칙적 관측의 ACF 설정과 진단](../validation/evidence/chart-analysis-expansion/c07/ui/01-acf-calendar-native-lag-diagnostic.png)
+![월별 규칙적 관측의 ACF 설정과 진단](../images/guide/examples/chart-analysis-expansion/c07/ui/01-acf-calendar-native-lag-diagnostic.png)
 
 ## 고전적 계절분해
 
@@ -183,9 +183,9 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 자동·전체·마지막 연속창과 시간대·격자·최대100,000관측 설정은 처리 집단을 결정합니다. 표시 성분만 바꾸는 것은 분해 집단이나 성분 계산을 바꾸지 않습니다. 중심 이동평균을 계산할 수 없는 양끝의 추세·잔차는 결측으로 남기며 임의의0이나 보간값으로 채우지 않습니다. 대시보드에는 저장한 실행의 선택된 표·그림을 보냅니다.
 
-![계절분해의 주기·성분 설정과 실제 결과](../validation/evidence/chart-analysis-expansion/c07/ui/03-classical-additive-calendar-decomposition.png)
+![계절분해의 주기·성분 설정과 실제 결과](../images/guide/examples/chart-analysis-expansion/c07/ui/03-classical-additive-calendar-decomposition.png)
 
-[관측 수가 부족할 때 실행 전 안내](../validation/evidence/chart-analysis-expansion/c07/ui/preflight-continuation/05-seasonal-insufficient-cycles-preflight.png)를 확인할 수 있습니다.
+[관측 수가 부족할 때 실행 전 안내](../images/guide/examples/chart-analysis-expansion/c07/ui/preflight-continuation/05-seasonal-insufficient-cycles-preflight.png)를 확인할 수 있습니다.
 
 ## 작업 구간 (Gantt)
 
@@ -197,7 +197,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 구간 클릭은 원래 시작·종료·작업·자원의 정확한 조합을 선택하며 동일 조합이 중복되면 모두 선택합니다. 화면의 lane 순번은 원본 행 ID가 아닙니다. 시간 구간의 겹침을 원본 시작 시각 범위와 혼동하지 않도록 겹침 범위 브러시는 제공하지 않습니다.
 
-![전체 2,000구간과 제한된 작업 표시 영역](../validation/evidence/chart-analysis-expansion/c09/ui/viewport/07-gantt-x-viewport-spanning-interval-preserved.png)
+![전체 2,000구간과 제한된 작업 표시 영역](../images/guide/examples/chart-analysis-expansion/c09/ui/viewport/07-gantt-x-viewport-spanning-interval-preserved.png)
 
 ## 계층적 군집 분석
 
@@ -212,7 +212,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 시드는 표본을 선택할 때 실제 사용하며, 같은 원천·백엔드·행 순서와 시드에서 재현합니다. 군집 적합기 자체에 없는 난수 파라미터를 붙이지 않습니다. 저장된 결과는 대시보드로 보낼 수 있지만, 이 방법에는 새 관측 예측·종속변수 시뮬레이션·모델 보관·자동 파라미터 탐색을 제공하지 않습니다.
 
-![계층적 군집 설정과 표준화된 투영 결과](../validation/evidence/chart-analysis-expansion/c08/ui/03-agglomerative-joint-cohort-and-merge-profile.png)
+![계층적 군집 설정과 표준화된 투영 결과](../images/guide/examples/chart-analysis-expansion/c08/ui/03-agglomerative-joint-cohort-and-merge-profile.png)
 
 ## 방향 네트워크
 
@@ -222,7 +222,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 전체 필터 적용 데이터에서 최대100노드·1,000개 집계 연결을 표시합니다. 상위 연결만 임의로 남기지 않으며 한도 초과 시 원천 필터를 조정하세요. **연결선**을 클릭하면 원래 출발과 도착 조건의 교집합을 다른 위젯에 전달합니다. 노드는 정보만 표시하며, 모든 입·출발 관계를 임의의 단일 조건으로 바꾸는 노드 필터는 만들지 않습니다.
 
-![방향 네트워크의 자기 연결·양방향 관계](../validation/evidence/chart-analysis-expansion/c09/ui/charts/01-network-visible-loops-reciprocal-zero-edge.png)
+![방향 네트워크의 자기 연결·양방향 관계](../images/guide/examples/chart-analysis-expansion/c09/ui/charts/01-network-visible-loops-reciprocal-zero-edge.png)
 
 ## 부트스트랩 평균 신뢰구간
 
@@ -237,7 +237,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 상수 자료의 폭0인 경험적 구간은 모집단 불확실성이0임을 입증하지 않습니다. 작은 집단이나 꼬리를 지지하는 반복이 적을 때의 주의사항을 확인하세요. 결과는 표 중심이며 대시보드에 평균·구간 요약 또는 표를 저장할 수 있습니다.
 
-![평균과 신뢰구간의 실제 분석 화면](../validation/evidence/chart-analysis-expansion/c09/ui/reviewed-analysis/03-bootstrap-raw-mean-tail-and-interval.png)
+![평균과 신뢰구간의 실제 분석 화면](../images/guide/examples/chart-analysis-expansion/c09/ui/reviewed-analysis/03-bootstrap-raw-mean-tail-and-interval.png)
 
 ## 정규 Q–Q 차트
 
@@ -247,7 +247,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 점을 클릭하면 원래 측정값과 집단에 일치하는 모든 동률 행을 연결 위젯에 전달합니다. 이론 축의 영역 선택이나 기준선 클릭으로 원본 필터를 만들지 않습니다. 단일 관측은 기준선 없이 표시하고 상수 집단은 수평 진단으로 안내합니다. 큰 정수·Decimal의 원본 선택 정밀도와 그림의 Float64 표시 정밀도를 구별합니다.
 
-![전체 순위와 표시 제한을 구별하는 Q–Q 차트](../validation/evidence/chart-analysis-expansion/c10/ui/charts/01-qq-full-ranks-hazen-thinned-tails.png)
+![전체 순위와 표시 제한을 구별하는 Q–Q 차트](../images/guide/examples/chart-analysis-expansion/c10/ui/charts/01-qq-full-ranks-hazen-thinned-tails.png)
 
 ## HDBSCAN 밀도 군집
 
@@ -261,7 +261,7 @@ ECDF 그림은 표시점을 줄일 수 있지만 D와 p값은 전체 **선택된
 
 저장 결과의 요약·표·투영을 대시보드로 보낼 수 있습니다. 이 방법에는 새 관측 예측·종속변수 시뮬레이션·모델 보관·자동 파라미터 탐색을 제공하지 않습니다.
 
-![HDBSCAN 설정과 실제 군집·잡음 결과](../validation/evidence/chart-analysis-expansion/c10/ui/final-analysis/03-hdbscan-density-clusters-and-noise.png)
+![HDBSCAN 설정과 실제 군집·잡음 결과](../images/guide/examples/chart-analysis-expansion/c10/ui/final-analysis/03-hdbscan-density-clusters-and-noise.png)
 
 ## 처리와 검증
 

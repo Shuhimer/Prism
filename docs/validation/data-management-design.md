@@ -19,7 +19,7 @@
 - 전체 스크린리더 조합·색 대비 전수 측정·실 외부 DB·Kubernetes 배포는 이번 UI 검증의 범위가 아닙니다.
 
 ![목록](../images/guide/54-management-light.png)
-![등록](../images/guide/55-management-register.png)
+
 ![모바일 목록](../images/guide/56-management-mobile-list.png)
-![모바일 상세](../images/guide/57-management-mobile-detail.png)
+
 ![다크](../images/guide/58-management-dark.png)

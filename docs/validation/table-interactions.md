@@ -20,11 +20,11 @@
 
 ## 화면
 
-![숫자 셀 우클릭](../images/table-interactions/02-numeric-cell-actions.png)
+
 
 ![정렬 우선순위 편집](../images/table-interactions/04-five-sort-priorities.png)
 
-![모바일 정렬 설정](../images/table-interactions/05-sort-mobile.png)
+
 
 ## 검증과 재현
 
@@ -40,7 +40,7 @@ PRISM_CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python tools/ux_release_acceptan
 
 확대 검사에서 ‘대용량 비증분 분석은 항상 422’라는 과거 기대값이 현행 자동 샘플링과 충돌하는 것을 확인했습니다. 자동 샘플링 성공·표본 수·명시적 1,000행 옵션을 검증하도록 현행화했습니다. 초기 통합 백엔드 실행은 45개 성공과 이 구 기대값 실패 후 다음 검사 진행이 지연되어 중단했고, 수정한 기대값은 별도 실행에서 통과했습니다. 전체 백엔드 스위트 통과로 확대 해석하지 않습니다.
 
-화면 목록과 해시는 [촬영 명세](../images/table-interactions/manifest.json)에 기록합니다.
+화면 목록과 해시는 촬영 명세에 기록합니다.
 
 현재 기능 관련 백엔드는 표·대시보드 18개와 조회 엔진 26개, 서로 다른 44개를 통과했습니다. 프런트엔드 전체 39개 및 최종 표 모듈 4개 파일 재검사, 빌드, 12개 언어 3,350개 메시지와 문서 링크 검사를 통과했습니다. 통합 브라우저 시나리오 6개를 통과했으며, 최종 모바일 배치 수정 후 신규 표 시나리오를 다시 실행해 선택 입력의 너비·대화상자 내부 위치까지 확인했습니다.
 

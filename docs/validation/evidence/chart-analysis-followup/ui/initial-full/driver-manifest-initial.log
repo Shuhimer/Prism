@@ -1,6 +1,0 @@
-usage: chart_analysis_followup_review.py [-h] [--dist DIST]
-                                         [--manifest MANIFEST]
-                                         [--output OUTPUT]
-                                         [--part {full,charts,inference,classification,regression,compact}]
-                                         [--theme {light,dark}]
-chart_analysis_followup_review.py: error: Manifest does not match selected immutable build.

@@ -19,17 +19,17 @@
 
 ## 현재 화면
 
-![관리자 연결과 설정 분류](../images/guide/42-connections-light.png)
 
-![상단 안내를 줄여 그래프를 앞당긴 전처리 화면](../images/guide/46-preparation-overview.png)
 
-![차트 빌더](../images/guide/47-builder-overview.png)
 
-![분석 설정](../images/guide/48-analysis-overview.png)
 
-![다중 데이터셋 관계 모델](../images/guide/50-relationships-overview.png)
 
-![다크 테마·상단 메뉴·7개 객체의 대시보드](../images/guide/49-dashboard-overview-dark.png)
+
+
+
+
+
+
 
 [모바일 설정](../images/guide/45-connections-mobile.png) · [다크 테마 연결 설정](../images/guide/43-connections-dark.png)
 
@@ -65,7 +65,7 @@ SQLite·DuckDB는 업로드한 서비스 소유 스냅샷의 일반 테이블만
 - Chromium: 설정에서 SQLite 파일 등록 → 연결 테스트 → SQL `:dt` 미리보기 → 매개변수 변경 시 등록 차단 → 재테스트 → 4,800행 등록. 21개 유형 폼·DB별 URI placeholder·라이트/다크/모바일·설정 닫기·사용 해제/재활성화/삭제 확인을 통과했습니다. page error 없음. 현재 캡처 42–52와 SHA256 manifest를 갱신했습니다.
 - TypeScript/Vite build 및 dependency lock 일치 검사를 통과했습니다. 기존 큰 JS 번들 안내는 남아 있습니다.
 
-![SQL 테스트 및 등록](../images/guide/52-sql-preview.png)
+
 
 
 ## SQLite·DuckDB 교체 업로드

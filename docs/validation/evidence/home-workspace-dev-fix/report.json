@@ -1,9 +1,0 @@
-{
-  "url": "http://127.0.0.1:5173",
-  "page_errors": [],
-  "checks": [
-    "Actual home link opens an empty workspace",
-    "Deferred preprocessing, relationships and settings open"
-  ],
-  "passed": true
-}

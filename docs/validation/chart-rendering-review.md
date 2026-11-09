@@ -1,6 +1,6 @@
 # 차트·대시보드 렌더링 최적화 · 2026-11-09
 
-최대 30라운드 중 **21라운드를 수행하고 종료**했습니다. 1~18라운드에서 개선을 적용했으며, 19~21라운드의 서로 다른 재검토에서 추가 개선 사항이 나오지 않아 기존의 연속 3라운드 종료 조건을 적용했습니다. 30라운드를 모두 수행했다는 뜻은 아닙니다. 각 라운드는 한 범위를 검토·수정·검증하는 단위입니다. [원장](chart-rendering-review-rounds.json)에 범위와 근거를 기록했습니다.
+최대 30라운드 중 **21라운드를 수행하고 종료**했습니다. 1~18라운드에서 개선을 적용했으며, 19~21라운드의 서로 다른 재검토에서 추가 개선 사항이 나오지 않아 기존의 연속 3라운드 종료 조건을 적용했습니다. 30라운드를 모두 수행했다는 뜻은 아닙니다. 각 라운드는 한 범위를 검토·수정·검증하는 단위입니다. 원시 원장·캡처·결과 파일은 저장소 정리로 제거했으며 아래 재현 명령을 유지합니다.
 
 ## 실제 브라우저 비교
 
@@ -18,10 +18,6 @@
 
 hover burst 이후 두 번째 animation frame까지 관측한 시간은 약 230ms → 21ms였습니다. 소프트웨어 GPU인 **SwiftShader를 명시적으로 선택한 검증**이며 비교 실행에 다른 테스트 부하도 존재합니다. 하드웨어 GPU의 성능이나 모든 데이터에서 같은 배수의 가속을 보장하는 수치로 사용하지 않습니다. 이 변경의 결정적 검증은 불필요한 호출 수와 원래 20,000개 점의 유지입니다.
 
-[변경 전 원본 결과](evidence/chart-rendering-review/before/browser-report.json) · [변경 후 원본 결과](evidence/chart-rendering-review/after/browser-report.json)
-
-![실제 20개 차트 대시보드의 최초 표시](evidence/chart-rendering-review/after/01-dashboard-initial.png)
-
 ## 적용 내용
 
 - 대시보드에서는 화면과 200px 이내에 들어오는 차트부터 최초 렌더링합니다. 한 번 활성화한 차트는 유지하므로 스크롤할 때마다 다시 초기화하지 않습니다. 데이터 조회 자체는 기존 방식으로 실행합니다.
@@ -36,10 +32,10 @@ hover burst 이후 두 번째 animation frame까지 관측한 시간은 약 230m
 
 - 프런트엔드 전체 79개 테스트 파일 통과, TypeScript 검사 및 production build 통과. 아키텍처·설치 ZIP 계약 테스트 5개도 통과했습니다.
 - 실제 브라우저 변경 전후 각각 4개 검증: 테마/크기, pointer drag/취소, 전체 PNG, 원본 20,000개 점 WebGL hover.
-- 실제 제목 편집·저장 후 차트 옵션 재제출 0회 확인. [편집 결과](evidence/chart-rendering-review/editing/browser-report.json).
-- 실제 point selection과 KDE brush 연동 회귀 검사 통과. [선택 증거](evidence/chart-rendering-review/native-points/browser-report.json) · [브러시 증거](evidence/chart-rendering-review/kde-brush/browser-report.json).
+- 실제 제목 편집·저장 후 차트 옵션 재제출 0회 확인.
+- 실제 point selection과 KDE brush 연동 회귀 검사 통과.
 - 실제 보고 캡처를 활성화한 백엔드 테스트 17개 통과. 영어·일본어·아랍어 PNG와 메일 전달 경로 포함.
-- Vite 개발 서버에서 홈 → 작업 공간 열기 및 lazy 전처리·관계 모델·설정 진입 통과. 이전 `lazy` 초기화 순서 오류도 재확인했습니다. [개발 모드 결과](evidence/chart-rendering-review/dev/report.json).
+- Vite 개발 서버에서 홈 → 작업 공간 열기 및 lazy 전처리·관계 모델·설정 진입 통과. 이전 `lazy` 초기화 순서 오류도 재확인했습니다.
 - 전체 데이터셋 API·쿼리를 지연 실행하는 변경은 아닙니다. 이미 방문한 차트의 메모리는 스크롤만으로 해제하지 않습니다. 렌더링 결과를 줄이거나 WebGL 사용 불가 환경의 Canvas fallback을 제거하지 않습니다.
 
 ## 재현

@@ -1,7 +1,0 @@
-{
-  "at": "2026-11-09T05:28:07.374050+00:00",
-  "python_files": 258,
-  "sha256": "18330d90beddcec0312bc1127ba2850623fc0c163c3afcf8342c34d6b1508ed1",
-  "algorithm": "Sorted relative path, NUL, binary SHA-256 for each backend/app Python source.",
-  "scope": "Current saved-nearest-center backend frozen before fresh full-suite imports; frontend-only selected R08 work continues."
-}

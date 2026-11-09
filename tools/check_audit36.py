@@ -6,9 +6,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ledger',type=Path,required=True,help='Path to a locally retained audit36-progress.json; generated receipts are not committed.')
     parser.add_argument('--allow-incomplete',action='store_true')
     args=parser.parse_args()
-    ledger=json.loads((ROOT/'docs/validation/audit36-progress.json').read_text())
+    ledger=json.loads(args.ledger.read_text())
     assert ledger['rule']['max_rounds']==50 and ledger['rule']['clean_consecutive']==3
     domains=ledger['domains']
     assert sorted(d['id'] for d in domains)==list(range(1,37))

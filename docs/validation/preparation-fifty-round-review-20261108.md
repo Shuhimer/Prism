@@ -44,7 +44,7 @@
 - 설정 취소 시 표본·생성 결과 유지, 다른 노드 선택 시 표본 제거, 중간 표본 실패와 빌드 상태 구분, 다운로드·복원·삭제 후 입력 재연결 확인.
 - 최종 브라우저 pageerror 없음. 테스트용 API·제공자·Python 실행 컨테이너와 임시 PG/Rabbit/S3 스택은 정리했다. 운영 배포 없음.
 
-[캡처·소스 해시·실행 결과](../images/preparation-review50-20261108/capture.json) · [사용자 가이드](../product/data-preparation.md)
+캡처·소스 해시·실행 결과 · [사용자 가이드](../product/data-preparation.md)
 
 ## 화면별 결과
 
@@ -58,21 +58,21 @@
 
 3. **Python·GUI 연속 처리 — 통과.** 격리 컨테이너에서 앞 노드 결과를 처리하고 표본으로 새 컬럼을 확인한다.
 
-![Python 코드와 실행 제한](../images/preparation-review50-20261108/07-python-settings.png)
 
-[Python 결과 컬럼을 후속 GUI에서 사용](../images/preparation-review50-20261108/07b-python-column-in-gui.png)
+
+Python 결과 컬럼을 후속 GUI에서 사용
 
 4. **미리보기·생성·부분 실패·재시도 — 통과.** 실패한 표본은 생성 결과가 아니다. 실제 생성 작업의 성공/실패는 경로별로 유지한다.
 
 ![성공한 출력과 실패 경로](../images/preparation-review50-20261108/08-independent-results.png)
 
-[중간 노드의 표본 오류](../images/preparation-review50-20261108/04b-preview-error.png)
+중간 노드의 표본 오류
 
 5. **복원·삭제·현재 원본·반응형 — 통과.** 내려받은 정의와 결과의 전처리 이력에서 그래프를 다시 구성하고 선택 원본을 확인했다. 삭제 시 하위 노드는 제거 노드의 입력으로 다시 연결된다.
 
 ![전체 워크플로우](../images/preparation-review50-20261108/09-workflow-light-1600.png)
 
-[다크 화면](../images/preparation-review50-20261108/09-workflow-dark-1600.png) · [모바일 Join 설정](../images/preparation-review50-20261108/10-join-editor-390.png)
+[다크 화면](../images/preparation-review50-20261108/09-workflow-dark-1600.png) · 모바일 Join 설정
 
 ## 재현과 범위
 

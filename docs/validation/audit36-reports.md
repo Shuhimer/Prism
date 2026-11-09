@@ -26,6 +26,3 @@ POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest backend/t
 
 
 R4·R5·R6의 영역 전체 연속 무개선3회로 종료한다. 화면은 실제 Chromium으로 캡처하고 열어 본 것만 보관했다.
-
-![소유권 이전](../images/audit36-reports/03-ownership-transfer.png)
-![최종 다크 모바일](../images/audit36-reports/04-smtp-dark-mobile.png)

@@ -11,4 +11,3 @@ Validation: frontend build and 22 test files; dashboard backend tests including 
 Screenshot review covers light and dark desktop reports. It is not a full accessibility or mobile touch audit. Existing bundler size warning remains.
 
 ![Light report](../images/guide/33-dashboard-content-light.png)
-![Dark report](../images/guide/33-dashboard-content-dark.png)

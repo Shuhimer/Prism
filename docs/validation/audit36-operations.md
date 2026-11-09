@@ -14,7 +14,7 @@
 | 4 | 전체 계약 재검토. 다크모드, 실제 상태/이력·작업 상세의 terminal failed 오류와 자동 조회 중단, 새로고침 역전/관찰 오류/닫기/권한·비밀 비노출·문서 | 새 제품 개선 없음. 전체 UI 및 관련20건 재통과 | 2 |
 | 5 | 전체 계약/문서 최종 재검토, 실제 분석/context/취소 제한·이력 필터/오류/Retry·목록 순서·상세 실패·관찰 닫기,390px 상세/지표/이력 overflow | 새 제품 개선 없음. 전체 UI·각390px scrollWidth 경계 통과, R4 관련20건·JWT1건 동일 소스 권한/실패 근거와 최종 TypeScript/사설 build 재검토 | 3 |
 
-![수정 전 일시 장애 복구 수단 없음](../images/audit36-operations/01-job-error-before.png)
+
 
 ## 재현
 
@@ -31,7 +31,7 @@ PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster/test_
 
 로컬 UI fixture는 Operations를 표시하기 위해 /me의 mode만 cluster로 표시한다. 지표 GET 정상/503 응답도 제어하며 실제 클러스터 권한 검증과 구분한다. 초기 fixture가 로컬 모드에서 숨겨진 Operations를 기대한 실패는 제품 결함으로 세지 않았다. ActivitySettings 최종 소스 수정 중 기존 사설 빌드가 먼저 만들어져 실패 시 이전 행23개가 남은 검증도 새 사설 빌드로 재수행한다. 성공한 전체 실행만 종료 근거로 수용한다.
 
-![작업 상세 복구](../images/audit36-operations/03-job-recovered.png)
+
 ![운영 상태 UI fixture](../images/audit36-operations/04-operations-state.png)
 
 R3 첫 목록 fixture는 동일 JS 태스크에서 두 click을 실행해 첫 GET이 브라우저에서 시작되기 전에 취소되는 경우도2개 도착으로 가정했다. 첫 GET이 실제 도착한 뒤 두 번째를 보내도록 fixture를 고쳐 늦은 응답 경계를 결정적으로 검증했다. 제품 수정으로 세지 않았다.
@@ -39,9 +39,9 @@ R3 첫 목록 fixture는 동일 JS 태스크에서 두 click을 실행해 첫 GE
 
 R3·R4·R5의 영역 전체 연속 무개선3회로 종료한다. 실제 JWT 권한1건 및 관련20건에 제외/skip은 없다. 실제 대규모 운영 부하·서드파티 관측 플랫폼 연동은 이 UI/권한 감사의 성능 보증 범위에 포함하지 않는다.
 
-![작업 목록의 최신 상태 유지](../images/audit36-operations/05-jobs-refresh-fixed.png)
-![모바일 작업 상세](../images/audit36-operations/06-job-mobile.png)
-![모바일 운영 상태 UI fixture](../images/audit36-operations/07-status-mobile.png)
-![모바일 실제 수행 이력](../images/audit36-operations/08-history-mobile.png)
+
+
+
+
 
 최종 전체 회귀의 테스트 구조 검사에서 operations 테스트가 다른 실행 테스트 모듈의 polling helper를 import한 경계를 수정했다. 기존 helper를 `backend/tests/support/cluster_jobs.py`로 이동하고 기존 improvement 테스트와 operations 테스트가 함께 사용한다. 제품 동작이나 위 라운드 판정은 변경하지 않는다. 두 모듈 collection·문법·diff 검사를 수행하며 실제 클러스터 재실행은 상위 최종 통합 실행에서 확인한다.

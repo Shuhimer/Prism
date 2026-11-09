@@ -9,7 +9,3 @@
 - Existing frontend tests and build, dashboard/backend regression suites and user documentation are checked. Live PostgreSQL tests and opt-in report-capture cases require their respective environment switches; skipped cases are not counted as passed.
 
 The browser run found and fixed a progressive Canvas disposal race during rapid linked filtering. Chart disposal now flushes an empty frame before releasing the painter; queued resize callbacks also check disposal.
-
-![ERD editor](../images/guide/34-relationships-light.png)
-![Dark editor](../images/guide/34-relationships-dark.png)
-![Linked report](../images/guide/35-relationships-dashboard.png)

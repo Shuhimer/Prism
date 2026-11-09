@@ -14,6 +14,25 @@ def test_archive_rules_follow_current_public_guides():
     assert (ROOT/'.gitattributes').read_text()==archive.content(archive.tracked())
 
 
+def test_public_guide_assets_exclude_generated_metadata(tmp_path,monkeypatch):
+    monkeypatch.setattr(archive,'ROOT',tmp_path)
+    (tmp_path/'README.md').write_text('![Guide](docs/images/screen.png) [Receipt](docs/images/capture.json)')
+    paths={'README.md','docs/images/screen.png','docs/images/capture.json'}
+    assert archive.guide_assets(paths)=={'docs/images/screen.png'}
+
+
+def test_tracked_capture_files_are_used_guide_illustrations():
+    paths=archive.tracked();assets=archive.guide_assets(paths)
+    assert not any(path.startswith(('docs/validation/evidence/','docs/validation/benchmarks/','docs/validation/reviews/')) for path in paths)
+    assert not any(path.startswith('docs/validation/') and Path(path).suffix in {'.json','.txt','.log','.csv','.html','.png','.zip'} for path in paths)
+    assert {path for path in paths if path.startswith('docs/images/')}<=assets
+    for document in archive.public_markdown(paths):
+        for raw in archive.LINK.findall((ROOT/document).read_text()):
+            path=archive.local_target(document,raw)
+            if path and path.startswith('docs/images/'):
+                assert path in assets and (ROOT/path).is_file(), (document,path)
+
+
 def test_installation_archive_keeps_runtime_and_guide_assets():
     process=subprocess.Popen(['git','archive','--worktree-attributes','--format=tar',os.environ.get('PRISM_ARCHIVE_TREE','HEAD')],cwd=ROOT,stdout=subprocess.PIPE)
     try:

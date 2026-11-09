@@ -14,3 +14,18 @@ backend/.local/
 data/inbox/
 .cluster-local/
 .tools/
+
+# Generated browser captures and test receipts stay local (or in CI artifacts).
+# Existing tracked guide illustrations remain versioned; add new guide images
+# explicitly with git add -f, then regenerate source archive rules.
+/docs/images/
+/docs/validation/evidence/
+/docs/validation/benchmarks/
+/docs/validation/reviews/
+/docs/validation/*.json
+/docs/validation/*.txt
+/docs/validation/*.log
+/docs/validation/*.csv
+/docs/validation/*.html
+/docs/validation/*.png
+/docs/validation/*.zip

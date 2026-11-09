@@ -1,5 +1,11 @@
 # 검증 범위와 재현
 
+## 검증 산출물 보관 정책
+
+Git에는 테스트 코드·재현 명령·검토 설명을 유지합니다. 반복 촬영한 PNG, 브라우저/벤치마크 JSON, 로그, HTML 결과와 토론 원시 기록은 커밋하지 않습니다. 아래 문서는 작성 당시의 검토 설명이며, 원시 산출물은 2026-11-09 저장소 정리에서 제거했습니다. 필요한 검증은 해당 도구를 다시 실행해 로컬 `.tools/` 또는 `/tmp/`, CI artifact에 저장하세요. 과거 산출물이 필요하면 정리 전 커밋의 Git 이력에서 확인할 수 있습니다.
+
+사용자 문서에서 참조하는 이미지 211개는 유지했습니다. 이 중 검증 결과 폴더에 있던 32개를 `docs/images/guide/examples/`로 옮기고 문서 링크를 갱신했습니다. 촬영 메타데이터 JSON은 설치/사용 안내에 필요하지 않아 제외했습니다. [개발 산출물 정책](../development/README.md#검증-산출물과-가이드-이미지)을 참고하세요.
+
 자동 검사는 특정 커밋·환경의 증거입니다. 운영 배포의 부하·인증·외부 연결·복구 검증은 [운영 인수](../operations/production-readiness.md)에서 별도로 기록합니다.
 
 | 대상 | 실행·근거 |
@@ -39,12 +45,12 @@
 | 전체 서비스 개선 계획 | [10개 관점·10라운드 검토](service-improvement-debate-20261105.md) — 구현 계획과 인수 기준 |
 | 관리자 연결 설정·전반 UI/UX | [변경 및 실제 화면 검증](admin-connections-ux.md) |
 | 모듈 단위·두 엔진·브라우저·클러스터 | [개발 안내](../development/README.md), 해당 커밋의 GitHub Actions |
-| 100,000,001행 Parquet | [측정 범위와 재현](scale.md), [Polars](benchmarks/polars-100000001.json), [DuckDB](benchmarks/duckdb-100000001.json) |
+| 100,000,001행 Parquet | [측정 범위와 재현](scale.md), Polars, DuckDB |
 | 30,000행·300컬럼 HTTP 동시 조회 | [현재 기준선과 접수 포화](http-wide-baseline.md) — 4/16client, 실제 API, 운영 SLA 아님 |
-| 로컬 대표 부하 | [기존 측정](benchmarks/release-load.json) |
-| 개선 기능 합성 부하 | [기존 측정](improvement-benchmark.json), `tools/improvement_benchmark.py` |
-| 클러스터 실험 | [기존 측정](cluster-validation.json), `tools/cluster_infra.py` |
-| 차트 렌더링 | [기존 측정](benchmarks/chart-render.json), 아래 재현 명령 |
+| 로컬 대표 부하 | 기존 측정 |
+| 개선 기능 합성 부하 | 기존 측정, `tools/improvement_benchmark.py` |
+| 클러스터 실험 | 기존 측정, `tools/cluster_infra.py` |
+| 차트 렌더링 | 기존 측정, 아래 재현 명령 |
 
 JSON 파일은 과거 실측 원문입니다. 현재 결과로 덮어쓰지 않고 새 실행은 별도 보고서로 저장하세요. 소프트웨어 WebGL 측정은 물리 GPU 성능 향상의 증거가 아닙니다. 작은 표본의 p95나 합성 부하를 일반적인 사용자 SLA로 확대하지 않습니다.
 
@@ -73,7 +79,7 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 .venv/bin/python tools/refresh_documentation.py
 ```
 
-전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089·18090·18091이 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `guide/capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다. 전체 [촬영 목록](../images/capture.json)에는 촬영 시각, 기준 커밋, 실제 runtime 소스의 SHA-256, 이미지별 크기·해시를 기록합니다. 커밋 전 촬영도 소스 해시로 구분합니다.
+전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089·18090·18091이 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `guide/capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다. 전체 촬영 목록에는 촬영 시각, 기준 커밋, 실제 runtime 소스의 SHA-256, 이미지별 크기·해시를 기록합니다. 커밋 전 촬영도 소스 해시로 구분합니다.
 
 화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 작업 화면은 viewport 단위로 촬영하므로 긴 본문과 고정 사이드바를 한 장으로 늘리지 않습니다. 메뉴가 숨겨진 보고 화면은 전체 보고서로, 응답 표면은 해당 영역만 따로 촬영할 수 있습니다. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.
 

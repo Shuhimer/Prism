@@ -27,9 +27,9 @@
 
 **11 중간 종료 후 재개:** 7라운드 종료 뒤 22R3에서 공유 Retry 경로 결함을 찾아 다시 열었다. 34종 전체 UI 순회는1·3·4라운드,5–7은 전 유형 API 계약+실제 대표 UI의 새로운 실패/복구/권한/용량 사례를 포함한다. 이 UI 증거의 viewer는 메타데이터 응답 주입이며 실제 서버 JWT 권한은 최종 cluster 검사와 별도로 구분한다.
 
-![11 수정 전 숫자 입력](../images/audit36-visual/11-r2-invalid-before.png)
-![11 수정 후 차단](../images/audit36-visual/11-r5-invalid-blocked.png)
-![11 최종 다크 모바일](../images/audit36-visual/11-r7-mobile-dark.png)
+
+
+
 ## 22 · 재사용 지표
 
 | 라운드 | 전 범위 재검토·발견·조치 | 연속 무개선 |
@@ -99,10 +99,10 @@
 
 화면은 합성 데이터이며 실제 조회 API와 브라우저 렌더링을 사용했다.
 
-- [고정 지표 정의 오류](../images/audit36-visual/22-r3-definition-before.png) / [재시도 후 복구](../images/audit36-visual/22-r6-recovered.png)
-- [9위젯 보고 화면·다크](../images/audit36-visual/23-r6-report-dark.png) / [모바일 읽기 보기](../images/audit36-visual/23-r3-reading-mobile.png)
-- [막대 클릭 후 연동30행](../images/audit36-visual/24-r4-point-filtered.png) / [다른 원본3개 연동 보고](../images/audit36-visual/24-r4-linked-report.png)
-- [경합 이후 B 조건 유지](../images/audit36-visual/24-r4-race-final.png)
+- 고정 지표 정의 오류 / 재시도 후 복구
+- 9위젯 보고 화면·다크 / 모바일 읽기 보기
+- 막대 클릭 후 연동30행 / 다른 원본3개 연동 보고
+- 경합 이후 B 조건 유지
 
 보조 회귀에서는 레이어를 실제 **맨 뒤로 → 맨 앞으로** 바꾸고 서버에 저장된 상대 z 순서가 두 번 모두 바뀌는지 추가 확인했다(`/tmp/audit36-visual/23/final-layer`). 신규 결함이 없었으며 별도 라운드를 더하지 않았다.
 

@@ -33,7 +33,7 @@
 
 ## 실제 실행 예시
 
-다음은 2026-11-06의 합성 관측 **100,200행**으로 실행한 화면입니다. [촬영 조건](../images/analysis-controls/scope-capture.json)을 함께 제공합니다.
+다음은 2026-11-06의 합성 관측 **100,200행**으로 실행한 화면입니다.
 
 ![전체 100,200행에서 ECDF 표본 5,000행 분석](../images/analysis-controls/scope-01-ecdf-sample.png)
 

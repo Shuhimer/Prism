@@ -2,7 +2,7 @@
 
 최대 30라운드, 연속 3라운드에서 개선 사항이 없으면 종료하는 조건으로 **23라운드를 수행했습니다. 21~23라운드가 연속 clean이므로 조기 종료했습니다.** 30라운드 전체를 수행했다고 계산하지 않습니다. 18·19라운드의 clean은 20라운드 추가 발견으로 초기화했습니다.
 
-한 라운드는 정해진 범위를 검토하고 발견 사항을 수정·검증하는 단위이며 수정 개수 제한은 없습니다. 독립적인 테스트만 병행했습니다. clean은 검토 범위에서 추가로 재현할 문제를 찾지 못했다는 뜻입니다. [기계 판독 원장](performance-review-rounds.json)에 각 범위·발견·변경·증거를 기록했습니다.
+한 라운드는 정해진 범위를 검토하고 발견 사항을 수정·검증하는 단위이며 수정 개수 제한은 없습니다. 독립적인 테스트만 병행했습니다. clean은 검토 범위에서 추가로 재현할 문제를 찾지 못했다는 뜻입니다. 기계 판독 원장에 각 범위·발견·변경·증거를 기록했습니다.
 
 ## 관측된 효과
 
@@ -18,9 +18,9 @@
 
 홈 JS 본문은 약 79% 줄었습니다. 작업 공간에 들어가면 필요한 차트 런타임은 별도로 로딩합니다. 자료형 판정의 로컬 관측 시간은 약 219ms → 1ms였으며, 시간은 장비 부하에 따라 달라집니다. 전체 서비스 응답 속도가 같은 비율로 개선된다는 의미는 아닙니다.
 
-50만 행의 문자형 집계는 범주 수 20개 및 10만 개 모두 이전과 결과가 일치했습니다. [반복 측정](evidence/performance-review/distributions.json)에 실행별 시간이 있습니다. 빈 검색·범위 밖 페이지에서는 총수 확인 fallback을 유지합니다. PostgreSQL 목록은 미리보기·통계 전체를 가져오던 경로를 필요한 필드 투영으로 변경했고, 1MB profile을 넣은 실제 DB 테스트에서 반환 row 크기가 1KB 미만인 것을 검사했습니다.
+50만 행의 문자형 집계는 범주 수 20개 및 10만 개 모두 이전과 결과가 일치했습니다. 반복 측정에 실행별 시간이 있습니다. 빈 검색·범위 밖 페이지에서는 총수 확인 fallback을 유지합니다. PostgreSQL 목록은 미리보기·통계 전체를 가져오던 경로를 필요한 필드 투영으로 변경했고, 1MB profile을 넣은 실제 DB 테스트에서 반환 row 크기가 1KB 미만인 것을 검사했습니다.
 
-[브라우저 이전](evidence/performance-review/before/browser-report.json) · [브라우저 이후](evidence/performance-review/after/browser-report.json) · [표 계산 비교](evidence/performance-review/hotpaths.json)
+브라우저 이전 · 브라우저 이후 · 표 계산 비교
 
 ## 라운드별 결과
 
@@ -65,11 +65,11 @@
 - 백엔드 데이터·분석·계정·캐시 영향 범위 **139 passed**, 분포 **42 passed**, 실제 PG 목록·온라인 소스 **5 passed**, 실제 클러스터 계정/캐시/블롭 **23 passed**. 중복 실행한 부분 테스트를 합산하지 않습니다.
 - 연결·예약 보고·AI 워크플로·스트림 등 **106 passed / 3 skipped**. 이 3개는 browser opt-in이었으며 뒤이어 Chromium 보고 캡처를 실행해 **3 passed**를 확인했습니다.
 - 최종 브라우저: 서비스 경로 **3**, 분석 상태·응답성 **4**, native scatter/bubble 클릭·brush **1**, KDE brush **1** 계약 검사 통과. 각 보고서의 번들 지문이 최종 빌드와 일치하며 페이지 오류는 0건입니다.
-- [테스트·빌드 실행 기록](evidence/performance-review/tests/)과 [분석 상태 검증](evidence/performance-review/responsiveness/browser-report.json)에 세부 결과가 있습니다.
+- [테스트·빌드 실행 기록](evidence/performance-review/tests/)과 분석 상태 검증에 세부 결과가 있습니다.
 
-![10개 차트를 채운 대시보드의 연동 선택 검증](evidence/performance-review/after/dashboard-linked.png)
 
-![300컬럼 분포 목록 검색과 상세 보기](evidence/performance-review/after/distribution.png)
+
+
 
 ## 재현
 

@@ -43,7 +43,7 @@
 | 35 | 삭제·보존·복구 | 4 | R2–R4 | 종료 | [회차·검증·캡처](audit36-core.md) |
 | 36 | 설치·배포·확장 | 4 | R2–R4 | 검토 종료·이미지 인수 제약 | [회차·검증·캡처](audit36-core.md) |
 
-[기계 판독 장부](audit36-progress.json) · 검증 명령: `.venv/bin/python tools/check_audit36.py`. 영역36개·회차상한50·마지막연속3회·종료 보고서·명시적 인수 제약을 검사한다. 실제 회차별 소스/조건/캡처는 각 상세 보고서와 `evidence/`에 보관한다.
+기계 판독 장부 · 검증 명령: `.venv/bin/python tools/check_audit36.py --ledger /path/to/audit36-progress.json`. 영역36개·회차상한50·마지막연속3회·종료 보고서·명시적 인수 제약을 검사한다. 상세 보고서는 유지하며 원시 원장·캡처는 Git에 보관하지 않는다. 로컬 보관 원장이 있을 때 위 검증 명령을 사용한다.
 
 ## 주요 개선
 
@@ -69,7 +69,7 @@
 
 통합 검사에서 발견한 테스트 구조도 수정했다. 공유/작업 helper를 실행 테스트 밖 `tests/support/`로 분리했고, 이름 변경은 실제 Enter/blur 확정 계약으로 브라우저 검사를 수정했다. 누적된 테스트 카탈로그 때문에 GC가 의도된 시간 예산에서 안전하게 defer한 경우를 무조건 실패로 보던 검사는, 해당 시나리오만 독립 DB에 격리했다. 삭제 보호·실제5초 예산·트랜잭션 검사는 완화하지 않았다. 격리/경계5건 후 전체102건을 다시 통과했다.
 
-원본 전체 로그는 실행 환경의 `/tmp/audit36-{backend-complete,frontend-complete,cluster-isolated-final,production-build}.log`에 있으며 자격증명을 포함할 수 있는 런타임 env/원시 로그는 Git에 올리지 않는다. [안전한 요약 JSON](evidence/audit36-integration.json)에 최종 수치와 재현 범위를 보관한다.
+원본 전체 로그는 실행 환경의 `/tmp/audit36-{backend-complete,frontend-complete,cluster-isolated-final,production-build}.log`에 있으며 자격증명을 포함할 수 있는 런타임 env/원시 로그는 Git에 올리지 않는다. 안전한 요약 JSON에 최종 수치와 재현 범위를 보관한다.
 
 ## 설치 인수 제약
 
@@ -79,6 +79,6 @@
 
 [현재 사용자 가이드](../product/user-guide.md) · [SQL 갱신](../product/sql-refresh.md) · [통계 입력](../product/statistics-input-guide.md) · [정기 보고](../product/report-schedules.md) · [운영 화면](../product/operations.md) · [대시보드](../product/dashboards.md)
 
-[실제로 내보낸9객체 대시보드 PNG](../images/audit36-report-export/06-dashboard.png) · [원본명·XLSX 사전 한도](../images/audit36-report-export/06-excel-column-limit.png) · [오류 차단 안내](../images/audit36-report-export/06-print-error-warning.png)
+[실제로 내보낸9객체 대시보드 PNG](../images/audit36-report-export/06-dashboard.png) · 원본명·XLSX 사전 한도 · 오류 차단 안내
 
 이전 범위별 검토는 [과거18묶음 결과](remaining-features-review-20261108.md)에 남겨 두며 이번36영역 완료 근거와 혼동하지 않는다.

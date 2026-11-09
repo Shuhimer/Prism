@@ -22,8 +22,8 @@ R1·R2의 중간 자동화 오류(접근성 이름에 도움말이 포함된 숫
 
 27은 R3·R4·R5 무개선 이후 28 통합 검토에서 R6 결함을 찾아 종료를 취소하고 카운터를 초기화했다. 실제 외부 서버의 vision 정답률은 검증하지 않는다. R7·R8·R9 연속 무개선으로 재종료했다. 마지막 경계 보완용 실제 JWT 테스트 `cluster/test_ai_registry_audit36.py`는 root 통합 클러스터 실행에서 확인한다.
 
-![27 R3 모바일 정책과 모델](../images/audit36-ai/27-r3-03-model-settings-mobile.png)
-![27 R5 다크 모바일](../images/audit36-ai/27-r5-03-model-settings-mobile.png)
+
+
 
 ## 28. AI 대화·컨텍스트 — 4라운드 종료
 
@@ -48,8 +48,8 @@ R3의 기존 UI 도구가 6초 토스트의 만료 전에 모든 큰 차트가 �
 
 도구 구현은 기존 서비스의 권한·revision·감사 경로를 재사용한다. SQL preview의 원시 행과 매개변수는 모델에 보내지 않는다. 등록된 온라인 원천은 생성만으로 빌드 완료를 뜻하지 않으며 sources.refresh의 job 성공 확인이 필요하다. 실제 두 원천 보고서 예시는 관계/조인을 임의 추정하지 않고 원천별 차트를 사용한다. 고정 응답 provider가 실제 도구 결과의 ID·통계 평균을 확인한 후 다음 호출을 생성한다. 자연어 추론 품질 보증은 아니다.
 
-![27 최종 다크 모바일](../images/audit36-ai/27-r9-03-model-settings-mobile.png)
-![28 3만행 질문 기반 보고서](../images/audit36-ai/28-r3-07-saved-report.png)
+
+
 ![29 두 원천 전처리·분석 후 저장된 대시보드](../images/audit36-ai/29-r3-03-pipeline-persisted.png)
 
 범위별 최종 연속 무개선:27 R7–R9,28 R2–R4,29 R2–R4. 실제 JWT 다중 API 보안 테스트는 상위 통합 실행에 합류하며 그 실행 결과는 상위 보고서에 기록한다.

@@ -14,9 +14,9 @@
 
 ## 전후 화면
 
-[전처리 수정 전](../images/icon-audit/prepare-before.png)
+전처리 수정 전
 
-![전처리 수정 후](../images/guide/06-graph.png)
+
 
 ![데이터 탐색](../images/guide/02-data.png)
 
@@ -28,7 +28,7 @@
 
 ![프로필 설정](../images/guide/10-profile.png)
 
-![AI 패널](../images/guide/11-agent.png)
+
 
 ## 검증과 남은 범위
 

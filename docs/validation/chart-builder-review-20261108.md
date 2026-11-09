@@ -36,15 +36,15 @@
 
 ## 최신 캡처
 
-합성 데이터만 사용했다. [소스 해시·촬영 목록](../images/chart-builder-review/capture.json)을 함께 보관한다.
+합성 데이터만 사용했다. 소스 해시·촬영 목록을 함께 보관한다.
 
 ![라이트 차트 빌더](../images/chart-builder-review/builder-light-1600.png)
 
-[다크](../images/chart-builder-review/builder-dark-1600.png) · [태블릿](../images/chart-builder-review/builder-light-780.png) · [모바일](../images/chart-builder-review/builder-light-390.png) · [다크 모바일](../images/chart-builder-review/builder-dark-390.png)
+[다크](../images/chart-builder-review/builder-dark-1600.png) · 태블릿 · [모바일](../images/chart-builder-review/builder-light-390.png) · 다크 모바일
 
-![6개 차트가 배치된 보고 화면](../images/chart-builder-review/gallery-1.png)
 
-[다크 보고 화면](../images/chart-builder-review/gallery-dark.png) · [시간축 편집 팝업](../images/chart-builder-review/time-editor.png)
+
+다크 보고 화면 · 시간축 편집 팝업
 
 
 ## 재현

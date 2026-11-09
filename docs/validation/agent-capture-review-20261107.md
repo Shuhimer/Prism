@@ -29,41 +29,41 @@
 
 3만 행 데이터의 실제 분석 대상은 유효한 **X·Y 두 컬럼**입니다. 300컬럼 전부에 모든 분석 모델을 실행했다는 의미는 아닙니다. 작업 로그의 비공개 reasoning fixture가 채팅에 노출되지 않는 것도 확인했습니다. 공개 계획과 도구 실행 관측을 표시하며 내부 추론 원문을 표시하지 않습니다.
 
-[기계 판독 결과](../images/agent-verification/result.json): 단일 작업의 최종 상태 `completed`, 제공자 요청 10회, 사용·자유 답변 요청을 포함한 실행 관련 POST 4회, API HTTP 오류 0건·브라우저 JS 오류 0건, 모바일 알림 겹침 검사 2회 통과.
+기계 판독 결과: 단일 작업의 최종 상태 `completed`, 제공자 요청 10회, 사용·자유 답변 요청을 포함한 실행 관련 POST 4회, API HTTP 오류 0건·브라우저 JS 오류 0건, 모바일 알림 겹침 검사 2회 통과.
 
 ## 캡처로 확인한 흐름
 
 1. **추가 질문 — 정상.** 현재 선택한 데이터셋을 유지하고 독자를 묻습니다. 추천 답변과 직접 입력을 함께 제공합니다.
 
-![보고 독자 질문](../images/agent-verification/01-question.png)
+
 
 2. **질문 복원 — 정상.** 새로고침 후 서버에 저장한 대기 질문을 최근 작업에서 다시 엽니다.
 
-![새로고침 후 질문 복원](../images/agent-verification/03-recovered-question.png)
+
 
 3. **분석·화면 적용 — 정상.** 자유 입력을 받아 실제 분석을 완료하고 차트 6종·분석 표·설명을 배치합니다. ‘현재 작업 화면에 적용했습니다’와 저장 객체를 함께 확인합니다.
 
-![실제 분석 후 대시보드 적용](../images/agent-verification/02-report.png)
 
-![다크 테마의 완료 대화](../images/agent-verification/05-chat-dark.png)
+
+
 
 4. **저장 결과 재접속 — 정상.** 패널을 닫고 저장한 보고서로 다시 접속해 서버 저장과 화면 복원을 확인합니다. 아래는 가로폭 맞춤 상태이며 아래쪽 객체는 세로 스크롤로 조회합니다.
 
-![저장된 보고서 재접속](../images/agent-verification/07-saved-report.png)
+
 
 5. **모바일 — 문제 발견 후 수정.** 수정 전에는 하단 적용 알림이 채팅 입력창을 가렸습니다. 1,100px 이하 도킹 화면에서 알림을 상단 작업 영역의 아래쪽으로 옮겼습니다. 알림과 입력창의 경계가 겹치지 않는지 브라우저 좌표로 검사합니다.
 
-![수정 전: 입력창을 가리는 알림](../images/agent-verification/before-mobile-notice.png)
 
-![수정 후: 입력을 가리지 않는 390px 알림](../images/agent-verification/06-chat-390.png)
 
-![780px 상하 분할](../images/agent-verification/06-chat-780.png)
+
+
+
 
 6. **오류 후 재시도 — 정상.** 이 화면은 대화 UI 계약만 검사하기 위해 HTTP 오류·완료 응답을 브라우저에서 주입했습니다. 서버 도구 실행 검증과 구분합니다.
 
-![대화 내부의 오류와 보존한 입력](../images/agent-verification/01-error.png)
 
-![같은 질문으로 재시도한 정상 응답](../images/agent-verification/01-error-recovered.png)
+
+
 
 ## 수정 내용
 

@@ -2,7 +2,7 @@
 
 **분석 → 시계열·변화 탐지 → 다중 변화점 탐지 (ruptures)**에서 시간 구간의 평균·분포가 바뀌는 위치를 찾습니다. 개별 행이 비정상인지 판단하는 Isolation Forest·LOF와 목적이 다릅니다. 관측이 끝난 데이터를 분할하는 오프라인 분석이며, 실시간 경보나 변화의 유의성 검정은 아닙니다.
 
-화면은 2026-11-06의 합성 데이터 실행입니다. [촬영 조건·소스 해시](../images/change-points/capture.json)와 [재현·검증 범위](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/change-points.md)를 함께 제공합니다.
+화면은 2026-11-06의 합성 데이터 실행입니다. [재현·검증 범위](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/change-points.md)를 함께 제공합니다.
 
 ## 설정하고 실행하기
 

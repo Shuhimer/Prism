@@ -27,9 +27,3 @@ PYTHONPATH=backend POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 ```
 
 현재 체크아웃의 Python 환경, Java, H2 JAR, Chromium이 필요합니다. 임시 포트·카탈로그·DB를 사용하고 서버를 종료합니다. 출력에는 화면·결과 JSON·로컬 API 로그가 남습니다. 실제 외부 DB별 문법·권한 인수를 대신하는 범위는 아닙니다.
-
-![SQL 테스트와 허용 테이블](../images/sql-registration/query-preview.png)
-
-![최종 등록 확인](../images/sql-registration/registration-light.png)
-
-![모바일 다크 테마 등록 확인](../images/sql-registration/registration-mobile.png)

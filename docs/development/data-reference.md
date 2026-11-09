@@ -225,7 +225,7 @@ UUID 생성은 `crypto.randomUUID()`를 우선 사용하고, 해당 API가 없�
 
 WebGL은 점을 그리고 ECharts는 축·tooltip·hit-testing을 유지합니다. 선택 강조·범위 브러시 중에는 Canvas로 전환하고 해제 후 다시 선택한 경로를 사용합니다. 지원되지 않거나 컨텍스트를 잃으면 Canvas로 복원합니다. hover 때 전체 GPU buffer를 재생성하지 않고 두 점의 크기만 갱신합니다. PNG/SVG는 원본 옵션을 별도 Canvas/SVG renderer로 그려 모든 표시 대상 점과 현재 테마 배경을 보존합니다. 서버는 여전히 최대5,000점의 결정적 표본을 반환하며 원본 전체를 브라우저로 보내지 않습니다.
 
-[동일 조건 초기 렌더 측정](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/benchmarks/chart-render.json)은 실제 Chromium **SwiftShader**에서 각각 새chart/context를5회 생성했습니다(900×500,DPR1,animation off; process/shader cache는 남을 수 있음).
+동일 조건 초기 렌더 측정은 실제 Chromium **SwiftShader**에서 각각 새chart/context를5회 생성했습니다(900×500,DPR1,animation off; process/shader cache는 남을 수 있음).
 
 | 점 수 | Canvas median / p95 | WebGL median / p95 |
 | --- | --- | --- |

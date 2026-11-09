@@ -24,27 +24,27 @@
 
 수정 전에는 편집 모드만 100% 수동 배율로 시작하여 세 번째 열이 잘렸다. 편집도 폭 맞춤으로 시작하고, 작업 폭이 바뀌면 다시 맞춘다. 직접 확대·팬·위젯 이동·크기 수정 또는 특정 위젯으로 이동한 뒤에는 수동 배치를 유지한다. 자동 재맞춤이 현재 위젯 선택을 해제하지 않도록 처리했다.
 
-[수정 전](../images/design-audit/05-dashboard-width-before.png)
+수정 전
 
-![폭에 맞춘 9개 위젯 대시보드](../images/design-audit/05-dashboard-width-after.png)
+
 
 ### 2. 좁은 전처리 작업 영역
 
 780px 창에서 좌측 라이브러리를 제외한 작업 영역은 훨씬 좁았지만 기존 미디어 쿼리는 창 폭만 판단했다. 컨테이너 쿼리로 실제 그래프 폭이 700px 이하일 때 노드 목록을 위로 이동했다. 초기 자동 확대는 최대 100%로 제한한다.
 
-[수정 전](../images/design-audit/06-preparation-tablet-before.png) · [수정 후](../images/design-audit/06-preparation-tablet-after.png)
+수정 전 · 수정 후
 
 ### 3. 모바일 제목·동작의 불필요한 두 줄 배치
 
 내보내기 영역의 `width:100%` 때문에 아이콘 하나만 있어도 빈 줄이 만들어졌다. 제목과 동작을 한 행에 배치하고, 데이터셋 선택기가 이미 보이는 상단 메뉴 모바일 화면에서는 중복 맥락 줄을 숨긴다. 긴 제목은 줄바꿈할 수 있으며 기능은 유지한다.
 
-[수정 전](../images/design-audit/07-mobile-builder-before.png) · [수정 후](../images/design-audit/07-mobile-builder-after.png)
+수정 전 · 수정 후
 
 ### 4. 목록 탭의 글자 깨짐과 도움말 중복
 
 태블릿의 좁은 사이드바에서 ‘대시보드 목록’이 글자 단위로 끊겼다. 단어 단위 줄바꿈과 개수 표시의 분리를 적용했다. 전처리 화면에는 같은 제목의 도움말이 두 번 있어 상단 중복을 제거하고 그래프 아래 안내를 유지했다.
 
-![AI 패널과 함께 폭이 조정되는 대시보드](../images/design-audit/08-agent-docked-after.png)
+
 
 ## 검증 및 한계
 
@@ -74,23 +74,23 @@ Product Design audit 기준을 적용하여 현재 앱의 새 캡처를 먼저 �
 
 ### 1. 데이터 탐색
 
-[수정 전](../images/design-audit/01-explore-before.png) · [수정 후](../images/design-audit/01-explore-after.png)
+수정 전 · 수정 후
 
 ### 2. GUI 전처리
 
-[수정 전](../images/design-audit/02-prepare-before.png) · [수정 후](../images/design-audit/02-prepare-after.png)
+수정 전 · 수정 후
 
 ### 3. 분석 설정
 
-[수정 전](../images/design-audit/03-analysis-before.png)
+수정 전
 
-![분석 설정 수정 후](../images/design-audit/03-analysis-after.png)
+
 
 ### 4. AI 모델 설정
 
-[수정 전](../images/design-audit/04-model-settings-before.png)
+수정 전
 
-![AI 모델 설정 수정 후](../images/design-audit/04-model-settings-after.png)
+
 
 ## 배색 검토
 
@@ -133,6 +133,6 @@ UX 검사는 1440/780/390px, 라이트·다크, 6개 화면과 설정 탭을 포
 
 검증: TypeScript·Vite 빌드, 차트 5개 테스트 파일, 표 3개 테스트 파일 통과. `tools/keyboard_accessibility_browser.py --url <disposable-local-url>`로 Chromium에서 표의 단일 Tab 지점·방향키·원격 끝/처음 이동 및 전처리 그래프 키보드 선택·이동을 확인했다. 이번 검사는 스크린리더나 전체 접근성 인증을 대신하지 않는다.
 
-![390px 월별 차트의 날짜 축](../images/design-audit/09-monthly-axis-mobile-after.png)
+
 
 390px에서 날짜 축의 여러 시점을 확인했다. 이 캡처는 별도 합성 월별 데이터의 단일 위젯으로, 기존 9개 위젯 화면의 전체 재검사는 아니다.

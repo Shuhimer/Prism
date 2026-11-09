@@ -1,9 +1,0 @@
-# Mean-test legacy API compatibility regression
-
-Root's full backend run (2817passed,108skipped,1failed) exposed test_workspace::test_welch_and_missing_rows: the legacy second metric was formerly p-value but had become standard error. This was a product API ordering regression; the original workspace assertion remains unchanged.
-
-mean_result.attach now preserves leading t,p-value for Welch/paired t, with paired mean effect third. One-sample preserves the semantic first five values mean,CI lower,CI upper,t,p. Explicit current labels/status/text and the complete named mean_inference receipt remain authoritative, and all three primary tests/intervals still use the same stable kernel. Standard error/df append after the legacy positions. The widget explicitly selects effect/CI/p by label, so its endpoint-first presentation remains unchanged.
-
-Adjacent Welch table compatibility is retained too: effect rows expose difference and degrees_of_freedom aliases alongside estimate/df. The standalone compatibility formatter does likewise. The original improvement-contract positional p-value check was restored, supplemented by named-label, confidence-level, direction, interval-reference and alias-equality checks; assertions were not loosened to hide the regression.
-
-Final affected test command covered contracts/test_workspace.py,contracts/test_improvement_contracts.py,analytics/test_followup_central_contract.py,analytics/test_followup_inference_review.py andanalytics/test_advanced_analysis.py:138passed in19.72s. This includes the original failure, both frame/SQL entrypoints,90/99% independent API CI references, minimum/degenerate cases and stable raw effects. Log:/tmp/followup-mean-metric-compat-final.log. Source is refrozen; no cluster ports, frontend, evaluation membership or permission/fencing code changed for this compatibility fix.

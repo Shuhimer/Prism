@@ -1,9 +1,0 @@
-{
-  "command": ".venv/bin/python -m pytest backend/tests -q --tb=short",
-  "result": "3068 passed, 110 skipped, 92 warnings in 514.76s (0:08:34)",
-  "exit_code": 0,
-  "log_sha256": "7edeaa8707f9481c811c6db179adb72d630f5c4cb9ee52484dc2409c4e14ab08",
-  "backend_source_sha256": "5e68a71ae0ab943992471d5e6153af777ba6e3592a6cc8b6223f0770c4d471b5",
-  "source_unchanged_after_full_run": true,
-  "scope": "Full frozen R06 source, not a sum of overlapping earlier gates."
-}

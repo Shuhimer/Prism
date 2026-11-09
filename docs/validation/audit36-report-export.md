@@ -17,12 +17,12 @@
 
 인쇄 recorder의 초기 설치문 `page.evaluate('window.print=()=>…')`는 반환된 함수를 Playwright가 자동 호출해 준비 실패를 만들었다. 실제 앱 호출과 구분해 outer function 설치로 수정하고, 고정된 구버전 빌드에서 직접 인쇄의 실제 조기 호출을 다시 확인했다. 원래 failure는 회차로 더하지 않았다. 신규 fixture는 모든 대기 chart 요청을 보류해 첫 요청 취소로 인한 오판도 막는다. 이 준비 오류를 제품 결함/추가 회차로 집계하지 않는다.
 
-![개선 전: 실제 버튼을 누르면 로딩 중 인쇄](../images/audit36-report-export/01-before-print-loading.png)
-![개선 전: XLSX422인데 준비 완료 안내](../images/audit36-report-export/01-before-excel-ready.png)
-![개선 후: 위젯 오류 차단·warning 안내](../images/audit36-report-export/02-print-error-warning.png)
-![16385열 합성 메타데이터에서 사전 비활성·원본명 표시](../images/audit36-report-export/03-excel-column-limit.png)
-![배치 변경 취소 후 스타일 복원](../images/audit36-report-export/04-png-cancel-warning.png)
-[실제로 내려받은 9객체 PNG](../images/audit36-report-export/04-dashboard.png)
+
+
+
+
+
+실제로 내려받은 9객체 PNG
 
 실제 외부 수신자의 파일 열기·운영메일 전송, 유료/사내 모델 및1억행 export 부하는 이 검토로 인수하지 않는다. 표는 현재 가상 조회 영역을 캡처하며 전체 데이터는 파일로 내보낸다. native 인쇄는 브라우저 프린터/PDF 설정에 따라 페이지 구성이 달라질 수 있다.
 

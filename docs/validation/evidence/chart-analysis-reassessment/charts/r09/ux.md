@@ -1,3 +1,0 @@
-# Charts R09 — PASS
-
-Actual focused review of R08-changed source: numeric dimension rendering and raw brush inversion use the same factor; time/category/preprojected guards remain. Matrix legends preserve subunit bounds, and group brushes union original server predicates rather than display strings, retaining NULL/literal identity and conservative rejection. Accepted ae5c representative counts1/1/3 and NULL2/literal3 remain attributed evidence, not new executions. No confirmed unresolved normal-workflow defect or justified kind addition/removal emerged. Prior catalog decisions stand; unproved edge ideas remain backlog. No source edit, new test, screenshot, build or future-round file. Root owns collective streak accounting.

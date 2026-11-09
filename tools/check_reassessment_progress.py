@@ -1,14 +1,16 @@
 """Verify actual five-perspective review receipts and independent stop counters."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
 
 
-ROOT = Path(__file__).resolve().parents[1]
-EVIDENCE = ROOT / 'docs/validation/evidence/chart-analysis-reassessment'
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--evidence',type=Path,required=True,help='Directory containing locally retained progress.json and review receipts.')
+    EVIDENCE=parser.parse_args().evidence.resolve()
     progress = json.loads((EVIDENCE / 'progress.json').read_text())
     procedure = progress['procedure']
     perspectives = procedure['perspectives']

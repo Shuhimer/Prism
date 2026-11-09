@@ -35,11 +35,11 @@
 
 1. **전체 메타 탐색:** 화면에서 하나만 선택한 상태로 두 데이터셋의 통계를 도구의 서로 다른 페이지에서 조회합니다. 모델 선택은 입력창 위에 있고 상단 설정은 없습니다.
 
-![전체 워크스페이스 메타데이터](../images/agent-app-control/01-workspace-metadata.png)
+
 
 2. **실제 설정 저장:** 자연어 요청으로 개인 테마를 바꾸고 저장한 프로필과 실제 DOM의 다크 테마가 일치하는지 확인합니다. 이후 최근 작업을 복원해 UI를 다시 갱신하고 프로필 revision이 증가하지 않는지 검사합니다.
 
-![저장된 다크 테마와 반영 상태](../images/agent-app-control/02-saved-theme.png)
+
 
 3. **화면 이동:** `open_app` 결과를 받아 기존 프로필 설정을 엽니다.
 
@@ -47,17 +47,17 @@
 
 4. **작은 화면:** 390/780px에서 모델 선택·입력창·닫기 버튼이 보이고 문서 가로 넘침이 없습니다.
 
-![390px 입력창 위 모델 선택](../images/agent-app-control/04-composer-390.png)
+
 
 5. **빈 전처리 연결:** 아직 변환 노드가 없는 전처리 대화에서도 동일한 앱 제어 도구를 사용해 프로필 설정을 엽니다.
 
-![전처리 대화에서 전역 설정 열기](../images/agent-app-control/05-preparation-app-navigation.png)
+
 
 6. **보고서 회귀:** 새 입력창 구조에서도 실제 통계와 8개 객체를 저장·재접속합니다.
 
-![새 모델 선택 UI와 생성한 보고서](../images/agent-app-control/report.png)
 
-[브라우저 요약 결과](../images/agent-app-control/result.json)
+
+브라우저 요약 결과
 
 ## 재현
 

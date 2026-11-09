@@ -1,7 +1,0 @@
-C09-D01 — independent statistical proposal
-
-Propose **ridgeline distribution chart + bootstrap mean confidence interval**. Current chart/catalog sources contain no ridgeline or bootstrap method; the existing analysis qq already handles normal quantile comparison, while recent cycles added hypothesis tests, mixtures and hierarchical clustering. Estimating uncertainty around a named mean supplies a different research purpose.
-
-Ridgeline uses one numeric measure and bounded categorical groups with a common measurement domain and explicit density normalization/bandwidth. Retain group valid/source N; unequal group sizes must not masquerade as counts. A common histogram-smoothed implementation is a defensible alternative to unrestricted per-group KDE. No selection on synthetic density coordinates: measurement-range/group predicates must remain native.
-
-Bootstrap resamples independent observational rows with replacement from one declared complete-row cohort. Report the observed mean, confidence level, interval method, resamples and seed, with no invented null-test p-value. Repeated subjects/time dependence invalidate ordinary row-bootstrap coverage; do not imply otherwise. Compare percentile/basic/BCa support against actual cost and degeneration cases before exposing controls. Bound N×resamples, distinguish original cohort sampling from bootstrap resampling, retain constant-data outcomes/statuses, and keep any per-column family semantics explicit rather than presenting simultaneous coverage.

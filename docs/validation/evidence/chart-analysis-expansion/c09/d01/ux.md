@@ -1,5 +1,0 @@
-C09-D01 — BI UI/UX·접근성·인지부하
-
-현재 ChartKind/catalog에는 Sankey·sunburst가 있지만 순환·상호 관계를 읽는 network chart가 없습니다. 이번 차트는 cyclic directed network를 제안합니다. Source node / Target node / optional edge weight의 목적 역할을 노출하고 두 category를 기존 numeric Y처럼 취급하지 않습니다. 첫 layout은 정렬된 node의 deterministic circle로 고정해 불안정한 force physics 옵션을 피합니다. Node/edge cap과 source/valid/excluded counts를 보존하며 source·target 전체 집계 뒤 검사하고 top-k로 관계를 몰래 지우지 않습니다. Edge 클릭은 원래 source AND target 관계를 선택할 수 있지만 node의 incident source OR target은 현재 CrossFilter AND 배열과 다릅니다. 이 의미를 지원하지 않으면 node는 정보 표시만 하고 잘못된 source-only/AND 필터를 생성하지 않습니다. QQ builder는 분석 QQ가 이미 있고 ridgeline은 KDE/violin과 목적이 겹쳐 이번 신규 관계 목적보다 후순위입니다.
-
-분석은 bootstrap mean confidence interval을 지지합니다. 기존 모수적 평균 CI와 구별하고 confidence level·resample count·seed와 actual full/sample cohort를 명시해야 합니다. Numeric1–30 독립 배치라도 열마다 원본/유효/선택 N·반복 수·구간 방법과 계산 예산을 보존합니다. Confidence level을 regularization alpha로 재사용하지 않고90/95/99preset+유효custom 복원도 유지합니다. Percentile/basic/BCa 중 실제 구현·검증한 방법만 노출하고, 모집단/독립관측 가정·표본 bootstrap과 원본전체 추론의 차이를 설명합니다. p값이나 군집 confidence처럼 부르지 않고 bounded 작업량·상수 baseline·극단단위·실패/재시도 UI를 검증합니다.

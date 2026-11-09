@@ -48,25 +48,25 @@ preview·전처리·SQL 통합 **103 pass / 6 skip**. 6건은 `PRISM_RUN_PYTHON_
 | 9 | Polars·큰 정수부 Decimal. 동일 전체 기능을 재실행하고 표 좌표가 겹치는 분포에서도 정확한 경계 요청과 표시 개수=선택 개수 확인. 취소/캐시/빈 결과·드로어 경계와 문서 재검토. 33개 계약·실제 UI 통과 | 개선 없음 / 2 |
 | 10 | Polars·인접 UInt64를 역순으로 등록. `9007199254740993`과 `9007199254740992`가 원문 유지되고 셀 같은 값은 정확히 1행. 로컬 SQL의 정렬·조건과 Decimal도 재확인. 전체 표/헤더/대시보드, 양 테마·좁은 화면, 33개 계약 통과 | 개선 없음 / 3 |
 
-**총 10회차, 최종 8·9·10회차가 연속 전체 범위 무개선 3회이므로 조기 종료했다.** 50회를 수행했다고 보고하지 않는다. 마지막 제품 소스 변경 후 프런트 테이블·문서별 modal scroll 회귀 **28건**, 타입 검사와 별도 production 빌드도 통과했다. 최종 세 회차마다 독립 API와 Chromium을 새로 실행했다. 증거는 [결과 JSON](evidence/audit36-tables-results.json)에 보관한다.
+**총 10회차, 최종 8·9·10회차가 연속 전체 범위 무개선 3회이므로 조기 종료했다.** 50회를 수행했다고 보고하지 않는다. 마지막 제품 소스 변경 후 프런트 테이블·문서별 modal scroll 회귀 **28건**, 타입 검사와 별도 production 빌드도 통과했다. 최종 세 회차마다 독립 API와 Chromium을 새로 실행했다. 증거는 결과 JSON에 보관한다.
 
 화면은 개별 육안 검수했다. 숫자 셀은 좁은 폭에서 말줄임하되 원문 조건과 툴팁을 보존하고, 헤더 근사 칩은 `≈`를 표시한다. 범주 팝업은 작은 페이지와 내부 스크롤을 사용하며, 좁은 화면의 표는 수평 스크롤로 마지막 컬럼에 접근한다.
 
-![드로어 위 필터·정렬 팝업](../images/audit36-tables/08-nested-filter-dialog.png)
-![드로어 위 범주 분포 팝업](../images/audit36-tables/08-nested-category-dialog.png)
-![큰 정수부 Decimal의 정확 분포 선택](../images/audit36-tables/09-exact-decimal-bin.png)
-![UInt64 셀 같은 값의 정확한 1행](../images/audit36-tables/10-exact-uint64-cell.png)
-![SQL 미리보기의 큰 정수 정렬과 같은 값 조건](../images/audit36-tables/10-exact-local-integer.png)
-![다크 헤더 분포](../images/audit36-tables/10-dark-headers.png)
-![좁은 화면 헤더 분포](../images/audit36-tables/10-mobile-headers.png)
+
+
+
+
+
+
+
 
 ## 검증 범위의 한계
 
 로컬의 독립 서비스와 workspace 접근 경계는 실제 검증했으나, 인증된 다중 pod 역할별 권한·장애 복구나 1억 행 운영 부하를 검증했다고 주장하지 않는다. 1억 행을 넘는 논리 viewport 계산은 기존 단위 계약에 포함되고 실제 브라우저는 120행/32컬럼·2,400행/75범주 및 정확값 전용 자료로 검증했다. Python 격리 컨테이너 6건의 선택적 미실행은 위와 같다.
 
-![셀 같은 값 필터의 수정 전 0행](../images/audit36-tables/01-before-cell-filter.png)
-![정확 분포의 수정 전 0행](../images/audit36-tables/02-before-bin-filter.png)
-![실제 SQL preview의 정확 값과 로컬 범위 조건](../images/audit36-tables/06-exact-local-preview.png)
+
+
+
 
 ## 검토 후 채택하지 않은 후보
 

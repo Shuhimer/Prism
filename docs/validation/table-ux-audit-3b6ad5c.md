@@ -20,85 +20,85 @@
 
 값 일치·제외와 텍스트 포함·미포함을 구분합니다. 미포함 적용 후 실제 조회 행 수를 확인했습니다. Shift+F10으로 메뉴를 열고 Esc로 닫으면 원래 셀로 포커스가 돌아갑니다.
 
-![문자 셀 우클릭](../images/table-audit-3b6ad5c/01-text-cell-actions.png)
+
 
 ### 2. 숫자 셀 우클릭 — 정상
 
 문자 포함 메뉴 대신 해당 값보다 큰 값·작은 값 비교를 제공합니다. 100 초과를 적용하면 120행에서 119행이 남습니다.
 
-![숫자 셀 우클릭](../images/table-audit-3b6ad5c/02-numeric-cell-actions.png)
+
 
 ### 3. 숫자 헤더 필터 — 정상
 
 숫자 입력과 수치 비교 조건을 제공합니다. 200 이상은 20행을 반환합니다. 조건의 빈 옵션을 선택해도 지원하지 않는 문자 연산자가 적용되지 않습니다.
 
-![숫자 헤더 필터](../images/table-audit-3b6ad5c/03-numeric-header-filter.png)
+
 
 ### 4. 날짜 필터 — 정상
 
 날짜 입력과 시간 의미의 비교 용어를 사용합니다. 2026-01-02까지는 2행입니다.
 
-![날짜 필터](../images/table-audit-3b6ad5c/04-date-header-filter.png)
+
 
 ### 5. 일시 필터 — 정상
 
 날짜·시각 입력을 제공합니다. 2026-01-01 14:30까지는 3행입니다. 원천 일시 값과 비교하며 시간대 없는 값에 임의 시간대를 붙이지 않습니다.
 
-![일시 필터](../images/table-audit-3b6ad5c/05-datetime-header-filter.png)
+
 
 ### 6. 참·거짓 필터 — 정상
 
 참·거짓 선택 입력과 일치·불일치를 제공합니다. 거짓 선택은 60행을 반환합니다.
 
-![참·거짓 필터](../images/table-audit-3b6ad5c/06-boolean-header-filter.png)
+
 
 ### 7. 다섯 단계 정렬 설정 — 정상
 
 최대 다섯 개 제한과 안내를 표시합니다. 우선순위 변경 후 기존 방향을 유지하며, 컬럼을 제거하면 다시 추가할 수 있습니다. 입력·위·아래·삭제 버튼의 접근 가능한 이름을 유지했습니다.
 
-![정렬 우선순위](../images/table-audit-3b6ad5c/07-five-sort-priorities.png)
+
 
 ### 8. 정렬된 표와 헤더 — 정상
 
 헤더에 우선순위와 방향을 표시합니다. 실제 서버 반환 행을 같은 조건의 기대 순서와 비교했습니다. 별도 검사에서는 헤더 클릭만으로 오름차순·내림차순·해제가 적용되고 대화상자는 열리지 않는 것을 확인했습니다.
 
-![정렬된 표](../images/table-audit-3b6ad5c/08-sorted-result.png)
+
 
 ### 9. 모바일 정렬 편집 — 정상
 
 컬럼명과 방향·이동 버튼을 두 줄로 정리했습니다. 입력 너비 100px 이상, 대화상자 경계 안 배치를 확인합니다. 창 내부를 스크롤하며 설정할 수 있고 바깥 페이지는 잠깁니다.
 
-![모바일 정렬 편집](../images/table-audit-3b6ad5c/09-sort-mobile.png)
+
 
 ### 10. 다크 테마 정렬 편집 — 정상
 
 기존 테마 토큰을 사용하며 입력·경계·아이콘 상태를 확인했습니다. 스크린샷만으로 전체 접근성 기준 준수를 인증하지 않습니다.
 
-![다크 정렬 편집](../images/table-audit-3b6ad5c/10-dark-sort-editor.png)
+
 
 ### 11. 헤더 요약 — 정상
 
 기본 꺼짐입니다. **필터 및 정렬** 옆 **헤더 요약**을 누르면 컬럼 헤더 아래에 숫자 히스토그램과 범주별 빈도 분포를 표시합니다. 요약에 처리 행 수와 전체·표본 기준을 표시하고 마우스를 올리면 구간·개수를 확인합니다.
 
-![헤더 요약](../images/table-audit-3b6ad5c/11-header-summary.png)
+
 
 ### 12. 필터를 반영한 요약 — 정상
 
 20행으로 필터링하면 요약도 20행 기준으로 갱신합니다. 필터·원천 버전이 바뀌면 이전 요약을 숨기고 다시 조회합니다. 정렬만 바뀔 때 분포를 다시 계산하지 않습니다.
 
-![필터 반영 요약](../images/table-audit-3b6ad5c/12-filtered-header-summary.png)
+
 
 ### 13. 모바일 헤더 요약·가로 탐색 — 정상
 
 요약을 켠 표에서도 가로·세로 스크롤을 유지합니다. 32컬럼의 마지막 컬럼·필터 결과 마지막 행에 접근했습니다. 보이는 영역과 소량의 여유 컬럼만 조회하며, 첫 화면에서 32개 전부를 요청하지 않았습니다.
 
-![모바일 요약](../images/table-audit-3b6ad5c/13-mobile-header-summary.png)
+
 
 ### 14. 다크 테마 헤더 요약 — 정상
 
 밝은 accent 막대와 기존 다크 표 배경을 사용합니다. 버튼과 요약이 겹치지 않고 표의 데이터 셀이 모두 로딩 완료된 화면입니다.
 
-![다크 요약](../images/table-audit-3b6ad5c/14-dark-header-summary.png)
+
 
 ## 데이터·재사용·검증 범위
 
@@ -110,4 +110,4 @@
 - 프런트엔드 41개 테스트 파일, 백엔드 분포·표·대시보드 관련 53개 테스트, 빌드와 언어 카탈로그 검사를 통과했습니다. 통합 브라우저 검사 여섯 개와 최종 기능별 촬영 검사를 실행했습니다.
 - 공유 권한 검사는 단위 계약 범위입니다. 운영 클러스터의 실제 게스트 계정 시나리오, 실제 모바일 Safari, 1억 행 부하·원격 연결·SMTP는 이번 검증 범위가 아닙니다.
 
-재현: `npm run build --prefix frontend`, `npm test --prefix frontend`, `PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/data/test_distributions.py backend/tests/dashboard/test_table_view.py backend/tests/dashboard/test_dashboard_table.py`, `PRISM_CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python tools/ux_release_acceptance.py`. 후자는 임시 API·저장소를 사용합니다. 촬영 목록·해시는 [명세](../images/table-audit-3b6ad5c/manifest.json)에 기록했습니다.
+재현: `npm run build --prefix frontend`, `npm test --prefix frontend`, `PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/data/test_distributions.py backend/tests/dashboard/test_table_view.py backend/tests/dashboard/test_dashboard_table.py`, `PRISM_CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python tools/ux_release_acceptance.py`. 후자는 임시 API·저장소를 사용합니다. 촬영 목록·해시는 명세에 기록했습니다.

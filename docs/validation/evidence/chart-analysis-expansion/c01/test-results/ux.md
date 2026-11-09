@@ -1,9 +1,0 @@
-# C01 frontend verification
-
-Frozen implementation: ECDF chart with measured-Y/group/resolution controls, goal search, exact/binned semantic labels, typed group labels, raw measurement brush and supplied prefix-click predicates; chi-square with explicit categorical roles, complete-input gating, auto/exact scope and rectangular observed-count heatmap. Existing chart/analysis features remain available. Dashboard adds no repeated data/footer controls; the builder's collapsed distribution data uses the shared virtual table with sorting/filtering and numeric formatting plus raw-value tooltips.
-
-Validation: TypeScript build passed; private Vite build `/tmp/expansion-c01-ux-dist` passed; baseline `frontend/dist` was not overwritten. All 16 chart/UI test files passed, including numeric role defaults, categorical role ordering/recovery, empty-X ECDF brush, typed NULL/empty-string group preservation, synthetic anchors, prefix metadata, compact/export approximation/precision labels, and count versus correlation color scales.
-
-Real disposable API + Chromium acceptance passed with zero page errors: keyboard purpose search/selection; numeric-only measure options; actual 12-group-cap error and recovery; 6,200 complete rows represented by two shared 60-bin cumulative series; lazy virtual distribution table; send-to-dashboard persistence; title-hidden quiet dashboard without footer; categorical missing-role recovery and execution; four result tables; text-only sparse categorical execution with visible warning.
-
-Screenshots and structured report are in `../ui/`. Screenshots were visually reviewed; the count heatmap uses a sequential positive palette, observed-count scale and integer labels. Sparse warnings are visible before collapsed notes. Temporary server logs remain outside the repository. Repro script: `/tmp/expansion-c01-browser-reproduced.py`.

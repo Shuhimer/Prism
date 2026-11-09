@@ -1,5 +1,0 @@
-# C08-D02 — 실제 네 후보와 규모 계약 검토
-
-다섯 실제 D01을 확인하고 네 상대 응답을 읽었다. 모두의 Gantt+agglomerative 목적 구분에 동의한다. QQ/network보다 새 작업기간·계층 구조를 우선한다. 다만 Gantt는 interval의 숫자 Y 계약을 재사용하면 typed start/end가 잘못 거절될 수 있으므로 별도 입력역할 검증을 둬야 한다. Task scalar label/start/end와 optional resource, bounded full intervals를 제안한다. 숨은 latest/random 표시를 거부하며 native 음수기간·zero milestone·동일이름 반복을 보존한다. 초기 overlap brush는 끄고 native task/start/end 점 조건만 허용하자. 기존 Float64 시간 selector에서 구별할 수 없는 ns interval은 검증·precision 정책을 정해야 한다.
-
-Visual의 약2000 fit rows는 출발점이며 N²×features 공동 비용으로 더 줄일 수 있어야 한다. 기존 sklearn/SciPy로 linkage별 실제 peak/time을 측정하고 UI fit cap과 adapter/preflight를 같은 helper로 연결하자. Ward는 Euclidean 고정, 그 외 지원 metric만 노출하며 cosine의 zero-norm selected rows를 설명 없이 삭제해서는 안 된다. 기존 KMeans 전역 k≥2와 distance_metric 기본을 바꾸지 말고 새 linkage/metric controls를 분리하자. Scientifically valid N2/K2를 generic min5로 거절하지 않고 duplicate/tied merges는 유일한 topology나 분리된 모집단으로 주장하지 않는다. Auto/sample은 같은 complete cohort 전체를 fit/projection/profile에 사용하고 exact는 budget 초과를 사전 설명한다. AI에 leaf/raw assignment를 보내지 않는 mining 계약을 수용한다.

@@ -1,9 +1,0 @@
-# C02-D04 — adversarial contract review
-
-Accept opaque positive-state tokens and discoverable levels before selection. Discovery must scan **complete valid pairs**, not separate column vocabularies: a third label occurring only beside a missing counterpart must not invalidate the paired analysis. Include valid_rows and excluded pairs even when positive_category is unset. Reject malformed, unknown or wrong-type tokens before computing a test; never let client labels substitute for server-discovered typed identity.
-
-Token challenge: JSON scalar numeric parsing can round unsafe integers. Canonical numeric payloads must be strings, preserve finite Decimal value identity and normalize equivalent numeric spellings consistently. Test unsafe integers, negative zero and text `"1"` versus numeric 1; reject NaN/Infinity token payloads. Shared responses should retain human labels and orientation; avoid leaking private source identifiers through receipts.
-
-Dumbbell stability: normalized mean must handle both same-sign extremes and cancellation. Require finite endpoints; a mathematically overflowing difference becomes null with explicit status, never zero. Sorting by Δ must handle unavailable differences deterministically. Zero-pair categories count toward the 200-category source cap but are excluded from displayed pairs with explicit metadata; otherwise silent disappearance obscures missingness. Verify category NULL and literal `"(missing)"` remain distinct predicates.
-
-Blocking UI/API gap: analysis preflight must expose state choices without marking a test valid prematurely; selection changes invalidate stale positive tokens. AI must discover levels, choose only with explicit user semantics, and rerun validation. Saved snapshots preserve the actual chosen state, never rederive it from later source order or dashboard filters.

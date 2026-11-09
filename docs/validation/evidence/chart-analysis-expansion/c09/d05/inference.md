@@ -1,7 +1,0 @@
-C09-D05 — final scientific vote and ownership
-
-Verified all five actual D04 files and read the four peer responses. YES to cyclic network + bootstrap_mean_ci. Network roles freeze x/source, group/target and optional y/weight, deterministic bounded full circle graph, native edge-AND selection and informational nodes. Preserve zero weights, self-loops and reciprocal paths visibly; a finite SVG or JSON flag alone does not prove a visible loop. Per-edge weight summaries must not erase tiny edges through global scaling.
-
-Bootstrap freezes bootstrap_mean.py numeric child run, h.bootstrap_method percentile|basic, h.bootstrap_resamples9999 [199,100000], existing confidence_level and h.seed replacement RNG. Cohort seed42 remains separate. Minimum N2, constant degenerate interval warnings, explicit observation-unit design rejection/warnings, linear quantiles and no clipping are accepted. The100M joint draw/16MiB two-array block/10k cohort limits use actual parentF through request-isolated ContextVar scopes, including failed children. Table-first pointwise intervals carry raw statuses/text, tail support and method/seeds; no p/Holm or simultaneous claim.
-
-After an explicit trigger, I own bootstrap_mean.py and scientific tests: independent quantile/reflection reference, seed reproducibility, nested percentile intervals, constants/tiny N, affine/extreme arithmetic and actual public entrypoints. Compute owns pure family budget/policy and central hooks; mining/UX retain their integration ownership. No implementation before the trigger.
