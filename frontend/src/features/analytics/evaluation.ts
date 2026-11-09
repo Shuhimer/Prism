@@ -1,3 +1,4 @@
+import {additionalIds} from './additionalMethods';
 /** Evaluation evidence is recorded by the server, never inferred from metric names. */
 export type EvaluationEvidence = {
   schema_version?: number;
@@ -11,7 +12,7 @@ export type EvaluationEvidence = {
   requested_test_fraction?: number | null;
   actual_test_fraction?: number | null;
 };
-export const randomHoldoutMethods = new Set([
+export const randomHoldoutMethods = new Set([...additionalIds('regression','classification'),
   'regression', 'regression_compare', 'ridge', 'lasso', 'elasticnet', 'huber',
   'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression',
   'svr', 'pls_regression', 'logistic_classification', 'random_forest_classification',

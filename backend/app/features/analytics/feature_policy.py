@@ -6,6 +6,12 @@ MULTI={'correlation','hotelling','association_rules'}
 
 
 def feature_policy(method):
+    from .additional.catalog import get_spec
+    spec=get_spec(method)
+    if spec:
+        return {'mode':'independent' if spec['family'] in {'independent','grouped'} else 'ordered' if spec['family']=='forecast' else 'joint',
+                'minimum':spec['minimum_features'],'maximum':spec['maximum_features'],'description':spec['description']}
+
     if method in {'kmeans','pca','dbscan','isolation_forest','lof'}:
         return {'mode':'joint','minimum':1,'maximum':30,'description':'One or more numeric features form a joint model. A single plotted coordinate uses a display-only zero strip, not an invented second feature. PCA component count cannot exceed selected features.'}
     if method=='hdbscan':return {'mode':'joint','minimum':1,'maximum':20,'description':'1–20 numeric features in a fixed standardized Euclidean density model; bounded complete rows, explicit min-samples convention and visible noise. Membership strength is not calibrated confidence.'}

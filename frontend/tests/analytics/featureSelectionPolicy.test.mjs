@@ -1,6 +1,7 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/featureSelectionPolicy.ts',import.meta.url),'utf8');
-const {analysisFeatureLimit,compatibleAnalysisFeatures,analysisRoleColumns,orderColumnCompatible,categoryColumnCompatible,numericRoleOptions,compatibleAnalysisGroup}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+const injected=injectAdditionalModule(source);
+const {analysisFeatureLimit,compatibleAnalysisFeatures,analysisRoleColumns,orderColumnCompatible,categoryColumnCompatible,numericRoleOptions,compatibleAnalysisGroup}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(injected,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
 test('cold catalog honors single, paired, joint and all-column caps',()=>{
  for(const [method,expected] of Object.entries({paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,descriptive:350,normality:30}))assert.equal(analysisFeatureLimit(method,{},350),expected,method);
  assert.equal(analysisFeatureLimit('normality',{normality:{maximum:12}},350),12);
@@ -49,4 +50,30 @@ test('KS defaults avoid exact multi-level groups without treating approximate co
  assert.equal(compatibleAnalysisGroup('welch_anova','eight',columns),'eight');
  assert.equal(compatibleAnalysisGroup('ks_2samp','eight',[columns[0]]),'');
  assert.equal(compatibleAnalysisGroup('ks_2samp','eight',[{...columns[0],unique_approximate:true}]),'eight');
+});
+
+test('additional algorithms use generated feature limits and reserve their active roles',()=>{
+ const specs=generatedAnalysisCatalog.additional_methods;
+ for(const [method,spec] of Object.entries(specs))assert.equal(analysisFeatureLimit(method,{},350),spec.maximum_features,method);
+ assert.deepEqual([...analysisRoleColumns({method:'decision_tree_classification',target:'group',features:['measure']})],['group']);
+ assert.deepEqual([...analysisRoleColumns({method:'polynomial_regression',target:'response',features:['measure']})],['response']);
+ assert.deepEqual([...analysisRoleColumns({method:'bartlett',group:'group',features:['measure']})],['group']);
+ assert.deepEqual([...analysisRoleColumns({method:'mixed_effects',target:'response',group:'group',features:['measure']})].sort(),['group','response']);
+ assert.deepEqual([...analysisRoleColumns({method:'arima',order_column:'when',features:['measure']})],['when']);
+ assert.deepEqual([...analysisRoleColumns({method:'linear_programming',target:'response',group:'group',features:['measure']})].sort(),['group','response']);
+ assert.deepEqual([...analysisRoleColumns({method:'mutual_information',target:'',group:'',order_column:'',features:['measure']})],[]);
+});
+
+test('all additional control schemas expose valid defaults and usable input constraints',()=>{
+ const specs=generatedAnalysisCatalog.additional_methods;
+ assert.equal(Object.keys(specs).length,45);
+ for(const [method,spec] of Object.entries(specs))for(const [name,control] of Object.entries(spec.controls)){
+  assert.ok(['integer','number','choice','boolean'].includes(control.type),`${method}.${name} type`);
+  if(control.type==='choice')assert.ok(control.choices?.includes(control.default),`${method}.${name} default choice`);
+  else if(control.type==='boolean')assert.equal(typeof control.default,'boolean',`${method}.${name} boolean default`);
+  else {assert.equal(typeof control.default,'number',`${method}.${name} numeric default`);assert.ok(control.default>=control.minimum&&control.default<=control.maximum,`${method}.${name} default bounds`);}
+ }
+ assert.ok(specs.arima.controls.horizon);
+ assert.ok(specs.linear_programming.controls.direction);
+ assert.ok(specs.fast_ica.controls.tolerance);
 });

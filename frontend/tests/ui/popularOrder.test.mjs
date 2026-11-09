@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import {readFile as readCatalogFile} from 'node:fs/promises';
 const source = await readFile(new URL('../../src/features/workbench/popularOrder.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { prioritize, popularCharts, popularAnalyses } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 const catalog = await readFile(new URL('../../src/catalog.ts', import.meta.url), 'utf8');
 const chartIds = [...catalog.matchAll(/kind:\s*'([^']+)'/g)].map(match => match[1]);
-const methodIds = [...catalog.matchAll(/method:\s*'([^']+)'/g)].map(match => match[1]);
+const analysisCatalog=JSON.parse(await readCatalogFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8'));
+const methodIds=analysisCatalog.categories.flatMap(category=>category.methods);
 
 test('common choices lead without losing specialized or future items', () => {
+  assert.equal(methodIds.length,97);
+  assert.equal(Object.keys(analysisCatalog.additional_methods).length,45);
   for (const [ids, preferred] of [[chartIds, popularCharts], [methodIds, popularAnalyses]]) {
     assert.equal(new Set(preferred).size, preferred.length);
     assert.ok(preferred.every(id => ids.includes(id)));

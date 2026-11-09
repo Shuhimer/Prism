@@ -16,5 +16,7 @@ SAMPLED_AGGREGATE_METHODS=frozenset({'fisher_exact'})
 
 
 def get_handler(method):
+    from .additional.catalog import METHODS
+    if method in METHODS:return import_module('.additional.handler',__package__)
     module=_MODULES.get(method)
     return import_module(module,__package__) if module is not None else None

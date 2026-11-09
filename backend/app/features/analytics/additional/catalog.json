@@ -1,0 +1,2085 @@
+{
+  "decision_tree_classification": {
+    "label": "Decision tree classification",
+    "label_ko": "의사결정나무 분류",
+    "description": "Decision tree classification",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 1,
+        "maximum": 30
+      },
+      "min_samples_leaf": {
+        "label": "Minimum leaf observations",
+        "type": "integer",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "criterion": {
+        "label": "Split criterion",
+        "type": "choice",
+        "default": "gini",
+        "choices": [
+          "gini",
+          "entropy"
+        ]
+      }
+    },
+    "after": "logistic_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "svm_classification": {
+    "label": "Support vector classification",
+    "label_ko": "서포트 벡터 분류 (SVM)",
+    "description": "Support vector classification",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 2000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "C": {
+        "label": "Regularization C",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.0001,
+        "maximum": 10000
+      },
+      "kernel": {
+        "label": "Kernel",
+        "type": "choice",
+        "default": "rbf",
+        "choices": [
+          "rbf",
+          "linear",
+          "poly"
+        ]
+      },
+      "gamma": {
+        "label": "Kernel gamma",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 1e-06,
+        "maximum": 100
+      },
+      "degree": {
+        "label": "Polynomial degree",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 3,
+        "when": {
+          "kernel": [
+            "poly"
+          ]
+        }
+      }
+    },
+    "after": "random_forest_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "knn_classification": {
+    "label": "K-nearest neighbors classification",
+    "label_ko": "K-최근접 이웃 분류",
+    "description": "K-nearest neighbors classification",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "neighbors": {
+        "label": "Nearest neighbors",
+        "type": "integer",
+        "default": 5,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "weights": {
+        "label": "Neighbor weights",
+        "type": "choice",
+        "default": "uniform",
+        "choices": [
+          "uniform",
+          "distance"
+        ]
+      },
+      "metric": {
+        "label": "Distance metric",
+        "type": "choice",
+        "default": "euclidean",
+        "choices": [
+          "euclidean",
+          "manhattan"
+        ]
+      }
+    },
+    "after": "svm_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "gaussian_naive_bayes": {
+    "label": "Gaussian naive Bayes",
+    "label_ko": "가우시안 나이브 베이즈",
+    "description": "Gaussian class-conditional features with conditional-independence assumptions.",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "var_smoothing": {
+        "label": "Variance smoothing",
+        "type": "number",
+        "default": 1e-09,
+        "minimum": 1e-12,
+        "maximum": 1
+      }
+    },
+    "after": "knn_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "polynomial_regression": {
+    "label": "Polynomial regression",
+    "label_ko": "다항 회귀",
+    "description": "Polynomial regression",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 8,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "degree": {
+        "label": "Polynomial degree",
+        "type": "integer",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 3
+      },
+      "interaction_only": {
+        "label": "Interactions only",
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "after": "regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "decision_tree_regression": {
+    "label": "Decision tree regression",
+    "label_ko": "의사결정나무 회귀",
+    "description": "Decision tree regression",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 1,
+        "maximum": 30
+      },
+      "min_samples_leaf": {
+        "label": "Minimum leaf observations",
+        "type": "integer",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "after": "elasticnet",
+    "persist_model": false,
+    "tuning": false
+  },
+  "knn_regression": {
+    "label": "K-nearest neighbors regression",
+    "label_ko": "K-최근접 이웃 회귀",
+    "description": "K-nearest neighbors regression",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "neighbors": {
+        "label": "Nearest neighbors",
+        "type": "integer",
+        "default": 5,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "weights": {
+        "label": "Neighbor weights",
+        "type": "choice",
+        "default": "uniform",
+        "choices": [
+          "uniform",
+          "distance"
+        ]
+      },
+      "metric": {
+        "label": "Distance metric",
+        "type": "choice",
+        "default": "euclidean",
+        "choices": [
+          "euclidean",
+          "manhattan"
+        ]
+      }
+    },
+    "after": "gradient_boosting_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "bayesian_ridge": {
+    "label": "Bayesian ridge regression",
+    "label_ko": "베이지안 Ridge 회귀",
+    "description": "Evidence-optimized Gaussian linear Bayesian ridge; model-conditional predictive uncertainty, not causal inference.",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "alpha_1": {
+        "label": "Noise precision prior shape",
+        "type": "number",
+        "default": 1e-06,
+        "minimum": 1e-09,
+        "maximum": 100
+      },
+      "lambda_1": {
+        "label": "Weight precision prior shape",
+        "type": "number",
+        "default": 1e-06,
+        "minimum": 1e-09,
+        "maximum": 100
+      },
+      "max_iter": {
+        "label": "Maximum iterations",
+        "type": "integer",
+        "default": 300,
+        "minimum": 20,
+        "maximum": 1000
+      }
+    },
+    "after": "ridge",
+    "persist_model": false,
+    "tuning": false
+  },
+  "minibatch_kmeans": {
+    "label": "Mini-batch K-means",
+    "label_ko": "미니배치 K-means",
+    "description": "Mini-batch K-means",
+    "category": "clustering",
+    "family": "clustering",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 50000,
+    "minimum_rows": 10,
+    "controls": {
+      "clusters": {
+        "label": "Cluster count",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 20
+      },
+      "batch_size": {
+        "label": "Batch rows",
+        "type": "integer",
+        "default": 1024,
+        "minimum": 32,
+        "maximum": 10000
+      },
+      "max_iter": {
+        "label": "Maximum iterations",
+        "type": "integer",
+        "default": 300,
+        "minimum": 20,
+        "maximum": 1000
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "kmeans",
+    "persist_model": false,
+    "tuning": false
+  },
+  "birch": {
+    "label": "BIRCH clustering",
+    "label_ko": "BIRCH 군집",
+    "description": "BIRCH clustering with a bounded complete-row cohort; the final global clustering stage has a quadratic distance budget.",
+    "category": "clustering",
+    "family": "clustering",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 2000,
+    "minimum_rows": 10,
+    "controls": {
+      "clusters": {
+        "label": "Cluster count",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 20
+      },
+      "threshold": {
+        "label": "CF radius threshold",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.01,
+        "maximum": 10
+      },
+      "branching_factor": {
+        "label": "Branching factor",
+        "type": "integer",
+        "default": 50,
+        "minimum": 10,
+        "maximum": 200
+      }
+    },
+    "after": "hdbscan",
+    "persist_model": false,
+    "tuning": false
+  },
+  "spectral_clustering": {
+    "label": "Spectral clustering",
+    "label_ko": "스펙트럴 군집",
+    "description": "Nearest-neighbor graph spectral clustering; quadratic memory/work bounded to 2,000 observations.",
+    "category": "clustering",
+    "family": "clustering",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 2000,
+    "minimum_rows": 20,
+    "controls": {
+      "clusters": {
+        "label": "Cluster count",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 20
+      },
+      "neighbors": {
+        "label": "Graph neighbors",
+        "type": "integer",
+        "default": 10,
+        "minimum": 2,
+        "maximum": 100
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "birch",
+    "persist_model": false,
+    "tuning": false
+  },
+  "kernel_pca": {
+    "label": "Kernel PCA",
+    "label_ko": "커널 PCA",
+    "description": "Kernel PCA",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 2000,
+    "minimum_rows": 10,
+    "controls": {
+      "components": {
+        "label": "Components (0 = automatic)",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "kernel": {
+        "label": "Kernel",
+        "type": "choice",
+        "default": "rbf",
+        "choices": [
+          "rbf",
+          "poly",
+          "cosine"
+        ]
+      },
+      "gamma": {
+        "label": "Kernel gamma",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 1e-06,
+        "maximum": 100
+      }
+    },
+    "after": "pca",
+    "persist_model": false,
+    "tuning": false
+  },
+  "fast_ica": {
+    "label": "Independent component analysis (FastICA)",
+    "label_ko": "독립성분 분석 (FastICA)",
+    "description": "Independent component analysis (FastICA)",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 20,
+    "controls": {
+      "components": {
+        "label": "Components (0 = automatic)",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "max_iter": {
+        "label": "Maximum iterations",
+        "type": "integer",
+        "default": 300,
+        "minimum": 20,
+        "maximum": 1000
+      },
+      "tolerance": {
+        "label": "Convergence tolerance",
+        "type": "number",
+        "default": 0.0001,
+        "minimum": 1e-06,
+        "maximum": 0.1
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "kernel_pca",
+    "persist_model": false,
+    "tuning": false
+  },
+  "nmf": {
+    "label": "Nonnegative matrix factorization",
+    "label_ko": "비음수 행렬 분해 (NMF)",
+    "description": "Requires nonnegative numeric inputs; no silent shifts of negative measurements.",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 10,
+    "controls": {
+      "components": {
+        "label": "Components (0 = automatic)",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "max_iter": {
+        "label": "Maximum iterations",
+        "type": "integer",
+        "default": 300,
+        "minimum": 20,
+        "maximum": 1000
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "fast_ica",
+    "persist_model": false,
+    "tuning": false,
+    "nonnegative": true
+  },
+  "truncated_svd": {
+    "label": "Truncated SVD",
+    "label_ko": "절단 특이값 분해 (SVD)",
+    "description": "Uncentered SVD with maximum-absolute scaling, distinct from centered PCA.",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 2,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 10,
+    "controls": {
+      "components": {
+        "label": "Components (0 = automatic)",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "iterations": {
+        "label": "Power iterations",
+        "type": "integer",
+        "default": 5,
+        "minimum": 2,
+        "maximum": 20
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "nmf",
+    "persist_model": false,
+    "tuning": false
+  },
+  "tsne": {
+    "label": "t-SNE embedding",
+    "label_ko": "t-SNE 임베딩",
+    "description": "Two-dimensional exploratory embedding; local neighborhoods, not global distances or predictive classification.",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 1,
+    "maximum_features": 20,
+    "max_rows": 2000,
+    "minimum_rows": 10,
+    "controls": {
+      "perplexity": {
+        "label": "Perplexity",
+        "type": "number",
+        "default": 30,
+        "minimum": 2,
+        "maximum": 100
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 200,
+        "minimum": 10,
+        "maximum": 1000
+      },
+      "max_iter": {
+        "label": "Maximum iterations",
+        "type": "integer",
+        "default": 500,
+        "minimum": 250,
+        "maximum": 2000
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "truncated_svd",
+    "persist_model": false,
+    "tuning": false
+  },
+  "one_class_svm": {
+    "label": "One-class SVM",
+    "label_ko": "단일 클래스 SVM",
+    "description": "One-class SVM",
+    "category": "anomalies",
+    "family": "anomaly",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 2000,
+    "minimum_rows": 10,
+    "controls": {
+      "nu": {
+        "label": "Upper-bound training error / support fraction",
+        "type": "number",
+        "default": 0.05,
+        "minimum": 0.001,
+        "maximum": 0.5
+      },
+      "gamma": {
+        "label": "RBF gamma",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 1e-06,
+        "maximum": 100
+      }
+    },
+    "after": "lof",
+    "persist_model": false,
+    "tuning": false
+  },
+  "robust_zscore": {
+    "label": "Robust Z-score anomaly detection",
+    "label_ko": "강건 Z 점수 이상탐지",
+    "description": "Per-feature median/MAD flags combined by maximum absolute score; not a multivariate density probability.",
+    "category": "anomalies",
+    "family": "anomaly",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 5,
+    "controls": {
+      "threshold": {
+        "label": "Absolute robust Z threshold",
+        "type": "number",
+        "default": 3.5,
+        "minimum": 1,
+        "maximum": 10
+      }
+    },
+    "after": "isolation_forest",
+    "persist_model": false,
+    "tuning": false
+  },
+  "iqr_outliers": {
+    "label": "IQR fence anomaly detection",
+    "label_ko": "IQR 울타리 이상탐지",
+    "description": "IQR fence anomaly detection",
+    "category": "anomalies",
+    "family": "anomaly",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 5,
+    "controls": {
+      "multiplier": {
+        "label": "IQR multiplier",
+        "type": "number",
+        "default": 1.5,
+        "minimum": 0.5,
+        "maximum": 5
+      }
+    },
+    "after": "robust_zscore",
+    "persist_model": false,
+    "tuning": false
+  },
+  "hbos": {
+    "label": "Histogram-based outlier score (HBOS)",
+    "label_ko": "히스토그램 기반 이상 점수 (HBOS)",
+    "description": "Sum of marginal histogram negative log densities; independence approximation, threshold is empirical.",
+    "category": "anomalies",
+    "family": "anomaly",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 10,
+    "controls": {
+      "bins": {
+        "label": "Histogram bins",
+        "type": "integer",
+        "default": 20,
+        "minimum": 5,
+        "maximum": 100
+      },
+      "contamination": {
+        "label": "Flagged training fraction",
+        "type": "number",
+        "default": 0.05,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "one_class_svm",
+    "persist_model": false,
+    "tuning": false
+  },
+  "dagostino_normality": {
+    "label": "D’Agostino–Pearson normality test",
+    "label_ko": "D’Agostino–Pearson 정규성 검정",
+    "description": "D’Agostino–Pearson normality test",
+    "category": "testing",
+    "family": "independent",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 8,
+    "controls": {},
+    "after": "normality",
+    "persist_model": false,
+    "tuning": false
+  },
+  "anderson_normality": {
+    "label": "Anderson–Darling normality diagnostic",
+    "label_ko": "Anderson–Darling 정규성 진단",
+    "description": "Normal-reference Anderson–Darling statistic with tabulated critical levels; no invented exact p-value.",
+    "category": "testing",
+    "family": "independent",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 8,
+    "controls": {},
+    "after": "dagostino_normality",
+    "persist_model": false,
+    "tuning": false
+  },
+  "bartlett": {
+    "label": "Bartlett equal-variance test",
+    "label_ko": "Bartlett 등분산 검정",
+    "description": "Normal-population equal-variance test; sensitive to nonnormality.",
+    "category": "testing",
+    "family": "grouped",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 4,
+    "controls": {},
+    "after": "levene",
+    "persist_model": false,
+    "tuning": false
+  },
+  "bayesian_mean": {
+    "label": "Bayesian normal mean interval",
+    "label_ko": "베이지안 정규 평균 구간",
+    "description": "Normal–inverse-gamma conjugate model; posterior Student-t mean credible interval, not a frequentist confidence interval.",
+    "category": "testing",
+    "family": "independent",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 2,
+    "controls": {
+      "prior_mean": {
+        "label": "Prior mean",
+        "type": "number",
+        "default": 0,
+        "minimum": -1000000000000.0,
+        "maximum": 1000000000000.0
+      },
+      "prior_weight": {
+        "label": "Prior mean weight",
+        "type": "number",
+        "default": 0.01,
+        "minimum": 1e-06,
+        "maximum": 10000
+      },
+      "prior_shape": {
+        "label": "Inverse-gamma prior shape",
+        "type": "number",
+        "default": 2,
+        "minimum": 1.001,
+        "maximum": 10000
+      },
+      "prior_scale": {
+        "label": "Inverse-gamma prior scale",
+        "type": "number",
+        "default": 1,
+        "minimum": 1e-06,
+        "maximum": 1000000000000.0
+      },
+      "interval_level": {
+        "label": "Posterior credible level",
+        "type": "number",
+        "default": 0.95,
+        "minimum": 0.5,
+        "maximum": 0.999
+      }
+    },
+    "after": "bootstrap_mean_ci",
+    "persist_model": false,
+    "tuning": false
+  },
+  "fpgrowth": {
+    "label": "FP-Growth association rules",
+    "label_ko": "FP-Growth 연관규칙",
+    "description": "Frequent-pattern growth on complete 0/1 indicator transactions; bounded tree and itemset enumeration.",
+    "category": "patterns",
+    "family": "association",
+    "minimum_features": 2,
+    "maximum_features": 30,
+    "max_rows": 50000,
+    "minimum_rows": 5,
+    "controls": {
+      "min_support": {
+        "label": "Minimum support",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 1
+      },
+      "min_confidence": {
+        "label": "Minimum confidence",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.01,
+        "maximum": 1
+      },
+      "max_itemset": {
+        "label": "Maximum itemset size",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 5
+      }
+    },
+    "after": "association_rules",
+    "persist_model": false,
+    "tuning": false
+  },
+  "arima": {
+    "label": "ARIMA forecast",
+    "label_ko": "ARIMA 예측",
+    "description": "ARIMA forecast",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 10000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 2000,
+        "minimum": 40,
+        "maximum": 10000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "p": {
+        "label": "AR order p",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 5
+      },
+      "d": {
+        "label": "Difference order d",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "q": {
+        "label": "MA order q",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 5
+      },
+      "interval_level": {
+        "label": "Forecast interval level",
+        "type": "number",
+        "default": 0.95,
+        "minimum": 0.5,
+        "maximum": 0.999
+      }
+    },
+    "after": "autoregression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "sarima": {
+    "label": "Seasonal ARIMA forecast",
+    "label_ko": "계절 ARIMA (SARIMA) 예측",
+    "description": "Seasonal ARIMA forecast",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 2000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 1000,
+        "minimum": 40,
+        "maximum": 2000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "p": {
+        "label": "AR order p",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 3
+      },
+      "d": {
+        "label": "Difference order d",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "q": {
+        "label": "MA order q",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 3
+      },
+      "P": {
+        "label": "Seasonal AR order P",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "D": {
+        "label": "Seasonal difference D",
+        "type": "integer",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 1
+      },
+      "Q": {
+        "label": "Seasonal MA order Q",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "period": {
+        "label": "Seasonal period",
+        "type": "integer",
+        "default": 12,
+        "minimum": 2,
+        "maximum": 60
+      },
+      "interval_level": {
+        "label": "Forecast interval level",
+        "type": "number",
+        "default": 0.95,
+        "minimum": 0.5,
+        "maximum": 0.999
+      }
+    },
+    "after": "arima",
+    "persist_model": false,
+    "tuning": false
+  },
+  "holt_winters": {
+    "label": "Holt–Winters exponential smoothing",
+    "label_ko": "Holt–Winters 지수평활",
+    "description": "Holt–Winters exponential smoothing",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 10000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 2000,
+        "minimum": 40,
+        "maximum": 10000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "trend": {
+        "label": "Trend component",
+        "type": "choice",
+        "default": "add",
+        "choices": [
+          "none",
+          "add",
+          "mul"
+        ]
+      },
+      "seasonal": {
+        "label": "Seasonal component",
+        "type": "choice",
+        "default": "add",
+        "choices": [
+          "none",
+          "add",
+          "mul"
+        ]
+      },
+      "period": {
+        "label": "Seasonal period",
+        "type": "integer",
+        "default": 12,
+        "minimum": 2,
+        "maximum": 365,
+        "when": {
+          "seasonal": [
+            "add",
+            "mul"
+          ]
+        }
+      },
+      "damped_trend": {
+        "label": "Damped trend",
+        "type": "boolean",
+        "default": true,
+        "when": {
+          "trend": [
+            "add",
+            "mul"
+          ]
+        }
+      }
+    },
+    "after": "sarima",
+    "persist_model": false,
+    "tuning": false
+  },
+  "mixed_effects": {
+    "label": "Random-intercept linear mixed model",
+    "label_ko": "랜덤 절편 선형 혼합모형",
+    "description": "Numeric fixed-effect predictors and one grouping key; random intercept only, no random slope or causal claim.",
+    "category": "prediction",
+    "family": "mixed",
+    "minimum_features": 1,
+    "maximum_features": 10,
+    "max_rows": 5000,
+    "minimum_rows": 30,
+    "controls": {
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 200,
+        "minimum": 20,
+        "maximum": 500
+      }
+    },
+    "after": "pls_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "linear_programming": {
+    "label": "Linear programming",
+    "label_ko": "선형계획법 (LP)",
+    "description": "Rows are constraints, selected numeric columns are decision coefficients, target is RHS and optional group gives <=, = or >=. Never samples or drops constraints.",
+    "category": "optimization",
+    "family": "optimization",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 5000,
+    "minimum_rows": 1,
+    "controls": {
+      "direction": {
+        "label": "Objective direction",
+        "type": "choice",
+        "default": "minimize",
+        "choices": [
+          "minimize",
+          "maximize"
+        ]
+      },
+      "lower_bound": {
+        "label": "Variable lower bound",
+        "type": "number",
+        "default": 0,
+        "minimum": -1000000000000.0,
+        "maximum": 1000000000000.0
+      },
+      "use_upper_bound": {
+        "label": "Use a common upper bound",
+        "type": "boolean",
+        "default": false
+      },
+      "upper_bound": {
+        "label": "Variable upper bound",
+        "type": "number",
+        "default": 1000000.0,
+        "minimum": -1000000000000.0,
+        "maximum": 1000000000000.0
+      },
+      "time_limit": {
+        "label": "Solver time limit (seconds)",
+        "type": "number",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 60
+      }
+    },
+    "after": null,
+    "persist_model": false,
+    "tuning": false
+  },
+  "mixed_integer_programming": {
+    "label": "Mixed-integer linear programming",
+    "label_ko": "혼합 정수 선형계획법 (MILP)",
+    "description": "Rows are constraints, selected numeric columns are decision coefficients, target is RHS and optional group gives <=, = or >=. Never samples or drops constraints.",
+    "category": "optimization",
+    "family": "optimization",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 5000,
+    "minimum_rows": 1,
+    "controls": {
+      "direction": {
+        "label": "Objective direction",
+        "type": "choice",
+        "default": "minimize",
+        "choices": [
+          "minimize",
+          "maximize"
+        ]
+      },
+      "lower_bound": {
+        "label": "Variable lower bound",
+        "type": "number",
+        "default": 0,
+        "minimum": -1000000000000.0,
+        "maximum": 1000000000000.0
+      },
+      "use_upper_bound": {
+        "label": "Use a common upper bound",
+        "type": "boolean",
+        "default": false
+      },
+      "upper_bound": {
+        "label": "Variable upper bound",
+        "type": "number",
+        "default": 1000000.0,
+        "minimum": -1000000000000.0,
+        "maximum": 1000000000000.0
+      },
+      "time_limit": {
+        "label": "Solver time limit (seconds)",
+        "type": "number",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 60
+      }
+    },
+    "after": null,
+    "persist_model": false,
+    "tuning": false
+  },
+  "mutual_information": {
+    "label": "Mutual information feature scores",
+    "label_ko": "상호정보량 피처 점수",
+    "description": "Continuous numeric predictors and numeric target; nearest-neighbor mutual information, not causal feature importance.",
+    "category": "dimension_reduction",
+    "family": "feature_selection",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 20,
+    "controls": {
+      "neighbors": {
+        "label": "Nearest neighbors",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 20
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "pca",
+    "persist_model": false,
+    "tuning": false
+  },
+  "xgboost_classification": {
+    "label": "XGBoost classification",
+    "label_ko": "XGBoost 분류",
+    "description": "CPU-only XGBoost with numeric predictors and an independent-observation holdout.",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "gradient_boosting_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "lightgbm_classification": {
+    "label": "LightGBM classification",
+    "label_ko": "LightGBM 분류",
+    "description": "CPU-only LightGBM with numeric predictors and an independent-observation holdout.",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "xgboost_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "catboost_classification": {
+    "label": "CatBoost classification",
+    "label_ko": "CatBoost 분류",
+    "description": "CPU-only CatBoost with numeric predictors and an independent-observation holdout.",
+    "category": "classification",
+    "family": "classification",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "lightgbm_classification",
+    "persist_model": false,
+    "tuning": false
+  },
+  "xgboost_regression": {
+    "label": "XGBoost regression",
+    "label_ko": "XGBoost 회귀",
+    "description": "CPU-only XGBoost with numeric predictors and an independent-observation holdout.",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "gradient_boosting_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "lightgbm_regression": {
+    "label": "LightGBM regression",
+    "label_ko": "LightGBM 회귀",
+    "description": "CPU-only LightGBM with numeric predictors and an independent-observation holdout.",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "xgboost_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "catboost_regression": {
+    "label": "CatBoost regression",
+    "label_ko": "CatBoost 회귀",
+    "description": "CPU-only CatBoost with numeric predictors and an independent-observation holdout.",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 20000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "iterations": {
+        "label": "Boosting iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 10,
+        "maximum": 500
+      },
+      "max_depth": {
+        "label": "Maximum tree depth",
+        "type": "integer",
+        "default": 6,
+        "minimum": 2,
+        "maximum": 10
+      },
+      "learning_rate": {
+        "label": "Learning rate",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 0.5
+      }
+    },
+    "after": "lightgbm_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "umap": {
+    "label": "UMAP embedding",
+    "label_ko": "UMAP 임베딩",
+    "description": "Nonparametric UMAP neighborhood manifold embedding; not a deep-learning or predictive classification model.",
+    "category": "dimension_reduction",
+    "family": "embedding",
+    "minimum_features": 1,
+    "maximum_features": 20,
+    "max_rows": 2000,
+    "minimum_rows": 10,
+    "controls": {
+      "neighbors": {
+        "label": "Neighborhood size",
+        "type": "integer",
+        "default": 15,
+        "minimum": 2,
+        "maximum": 100
+      },
+      "min_dist": {
+        "label": "Minimum embedding distance",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0,
+        "maximum": 1
+      },
+      "metric": {
+        "label": "Distance metric",
+        "type": "choice",
+        "default": "euclidean",
+        "choices": [
+          "euclidean",
+          "cosine"
+        ]
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "after": "truncated_svd",
+    "persist_model": false,
+    "tuning": false
+  },
+  "distribution_fit": {
+    "label": "Parametric distribution fitting",
+    "label_ko": "Parametric distribution fitting",
+    "description": "Parametric distribution fitting",
+    "category": "descriptive",
+    "family": "independent",
+    "minimum_features": 1,
+    "maximum_features": 30,
+    "max_rows": 10000,
+    "minimum_rows": 10,
+    "controls": {
+      "distribution": {
+        "label": "Distribution",
+        "type": "choice",
+        "default": "normal",
+        "choices": [
+          "normal",
+          "gamma",
+          "weibull"
+        ]
+      },
+      "bins": {
+        "label": "Histogram bins",
+        "type": "integer",
+        "default": 20,
+        "minimum": 5,
+        "maximum": 80
+      }
+    },
+    "after": "ecdf",
+    "persist_model": false,
+    "tuning": false
+  },
+  "gam": {
+    "label": "Gaussian additive spline regression",
+    "label_ko": "Gaussian additive spline regression",
+    "description": "Gaussian additive regression with separate B-spline terms and ridge regularization; training-only knots, no interactions, no coefficient significance or causal claim.",
+    "category": "prediction",
+    "family": "regression",
+    "minimum_features": 1,
+    "maximum_features": 10,
+    "max_rows": 10000,
+    "minimum_rows": 30,
+    "controls": {
+      "test_size": {
+        "label": "Holdout fraction",
+        "type": "number",
+        "default": 0.25,
+        "minimum": 0.1,
+        "maximum": 0.5
+      },
+      "seed": {
+        "label": "Random seed",
+        "type": "integer",
+        "default": 42,
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "knots": {
+        "label": "Spline knots per predictor",
+        "type": "integer",
+        "default": 5,
+        "minimum": 3,
+        "maximum": 12
+      },
+      "degree": {
+        "label": "Spline degree",
+        "type": "integer",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 3
+      },
+      "alpha": {
+        "label": "Spline ridge penalty",
+        "type": "number",
+        "default": 1,
+        "minimum": 1e-06,
+        "maximum": 100000
+      }
+    },
+    "after": "polynomial_regression",
+    "persist_model": false,
+    "tuning": false
+  },
+  "eclat": {
+    "label": "Eclat association rules",
+    "label_ko": "Eclat 연관규칙",
+    "description": "Vertical transaction-ID set intersections for frequent itemsets and association rules.",
+    "category": "patterns",
+    "family": "association",
+    "minimum_features": 2,
+    "maximum_features": 30,
+    "max_rows": 50000,
+    "minimum_rows": 5,
+    "controls": {
+      "min_support": {
+        "label": "Minimum support",
+        "type": "number",
+        "default": 0.1,
+        "minimum": 0.001,
+        "maximum": 1
+      },
+      "min_confidence": {
+        "label": "Minimum confidence",
+        "type": "number",
+        "default": 0.5,
+        "minimum": 0.01,
+        "maximum": 1
+      },
+      "max_itemset": {
+        "label": "Maximum itemset size",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 5
+      }
+    },
+    "after": "fpgrowth",
+    "persist_model": false,
+    "tuning": false
+  },
+  "ets": {
+    "label": "ETS state-space forecast",
+    "label_ko": "ETS state-space forecast",
+    "description": "ETS state-space forecast",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 2000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 1000,
+        "minimum": 40,
+        "maximum": 2000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "error": {
+        "label": "Error model",
+        "type": "choice",
+        "default": "add",
+        "choices": [
+          "add",
+          "mul"
+        ]
+      },
+      "trend": {
+        "label": "Trend",
+        "type": "choice",
+        "default": "add",
+        "choices": [
+          "none",
+          "add",
+          "mul"
+        ]
+      },
+      "seasonal": {
+        "label": "Seasonality",
+        "type": "choice",
+        "default": "none",
+        "choices": [
+          "none",
+          "add",
+          "mul"
+        ]
+      },
+      "period": {
+        "label": "Observations per cycle",
+        "type": "integer",
+        "default": 12,
+        "minimum": 2,
+        "maximum": 100
+      },
+      "damped_trend": {
+        "label": "Damped trend",
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "after": "holt_winters",
+    "persist_model": false,
+    "tuning": false
+  },
+  "garch": {
+    "label": "GARCH conditional volatility",
+    "label_ko": "GARCH conditional volatility",
+    "description": "GARCH conditional volatility",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 2000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 1000,
+        "minimum": 40,
+        "maximum": 2000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "p": {
+        "label": "ARCH innovation lags",
+        "type": "integer",
+        "default": 1,
+        "minimum": 1,
+        "maximum": 5
+      },
+      "q": {
+        "label": "GARCH volatility lags",
+        "type": "integer",
+        "default": 1,
+        "minimum": 1,
+        "maximum": 5
+      },
+      "distribution": {
+        "label": "Innovation distribution",
+        "type": "choice",
+        "default": "normal",
+        "choices": [
+          "normal",
+          "t"
+        ]
+      }
+    },
+    "after": "ets",
+    "persist_model": false,
+    "tuning": false
+  },
+  "prophet": {
+    "label": "Prophet additive forecast",
+    "label_ko": "Prophet additive forecast",
+    "description": "Prophet additive forecast",
+    "category": "temporal",
+    "family": "forecast",
+    "minimum_features": 1,
+    "maximum_features": 1,
+    "max_rows": 2000,
+    "minimum_rows": 40,
+    "controls": {
+      "window_rows": {
+        "label": "Latest fitting window rows",
+        "type": "integer",
+        "default": 1000,
+        "minimum": 40,
+        "maximum": 2000
+      },
+      "horizon": {
+        "label": "Forecast observations",
+        "type": "integer",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "holdout_fraction": {
+        "label": "Chronological holdout fraction",
+        "type": "number",
+        "default": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.4
+      },
+      "max_iter": {
+        "label": "Optimizer iterations",
+        "type": "integer",
+        "default": 100,
+        "minimum": 20,
+        "maximum": 300
+      },
+      "changepoints": {
+        "label": "Trend changepoints",
+        "type": "integer",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 30
+      },
+      "changepoint_prior_scale": {
+        "label": "Trend flexibility",
+        "type": "number",
+        "default": 0.05,
+        "minimum": 0.001,
+        "maximum": 1
+      },
+      "seasonality_prior_scale": {
+        "label": "Seasonality flexibility",
+        "type": "number",
+        "default": 10,
+        "minimum": 0.01,
+        "maximum": 20
+      },
+      "weekly": {
+        "label": "Weekly seasonality",
+        "type": "boolean",
+        "default": true
+      },
+      "yearly": {
+        "label": "Yearly seasonality",
+        "type": "boolean",
+        "default": false
+      },
+      "daily": {
+        "label": "Daily seasonality",
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "after": "garch",
+    "persist_model": false,
+    "tuning": false
+  }
+}

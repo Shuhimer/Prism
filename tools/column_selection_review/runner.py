@@ -4,11 +4,12 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from chart_analysis_review.runtime import ROOT,Review
 from .fixtures import seed
-from .cases import checks,taxonomy_checks
+from .cases import checks,taxonomy_checks,additional_checks
 
 
 def main():
     parser=argparse.ArgumentParser(description='Real column selection and diagnostic/dashboard acceptance, without API mocks.')
+    parser.add_argument('--additional-only',action='store_true',help='Run expansion navigation and vertical-flow checks on the real API.')
     parser.add_argument('--dist',type=Path,default=ROOT/'frontend/dist')
     parser.add_argument('--url',help='Optional disposable local API/UI URL; otherwise starts an isolated API.')
     parser.add_argument('--output',type=Path,default=Path('/tmp/prism-column-selection-review'))
@@ -23,8 +24,12 @@ def main():
                 page=browser.new_page(viewport=review.report['viewport'])
                 page.on('pageerror',lambda error:review.report['page_errors'].append(str(error)))
                 try:
-                    checks(review,page,url,client,identifier,columns)
+                    if args.additional_only:
+                        page.goto(url+'/?view=work')
+                        expect(page.locator('.hierarchical-navigation')).to_be_visible()
+                    else:checks(review,page,url,client,identifier,columns)
                     taxonomy_checks(review,page,client)
+                    additional_checks(review,page,client)
                 except BaseException:
                     review.capture(page,'failure.png');raise
                 finally:browser.close()

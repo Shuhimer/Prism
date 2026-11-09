@@ -9,10 +9,15 @@ from app import storage, sql_analysis, engine as e
 from app.analysis import AnalysisConfig, run
 from app.features.analytics import adaptive
 from app.features.analytics.catalog import CATEGORIES
+from app.features.analytics.additional.catalog import FORECASTS, METHODS as ADDITIONAL_METHODS
 from app.features.analytics.feature_policy import INDEPENDENT
 from app.features.analytics.preflight import check
 
 METHODS = [m for c in CATEGORIES for m in c["methods"] if m != "ruptures"]
+OPTIMIZATION_METHODS = {
+    method for method, spec in ADDITIONAL_METHODS.items()
+    if spec['family'] == 'optimization'
+}
 
 
 def frame(n):
@@ -31,6 +36,7 @@ def frame(n):
             "class": np.where(i < 5, "rare", "main"),
             "duration": i + 1,
             "event": i % 2,
+            "timestamp": pd.date_range("2000-01-01", periods=n, freq="h"),
             "time": i // 4,
             "sequence": i % 4,
             "a": i % 2,
@@ -69,6 +75,13 @@ def config(method):
         spec["target"] = "duration"
     if method == "seasonal_decompose":
         spec.update(features=["w"],target="",group="",order_columns=[],order_column="row_id")
+    if method in FORECASTS:
+        spec.update(features=["w"],target="",group="",order_columns=[],order_column="timestamp")
+    if method in OPTIMIZATION_METHODS:
+        spec.update(
+            group="",order_column="",order_columns=[],objective={"x":1.0,"z":1.0},
+            integer_features=["x"] if method=='mixed_integer_programming' else [],
+        )
     return AnalysisConfig(**spec)
 
 
@@ -88,7 +101,7 @@ def population(tmp_path_factory):
 
 @pytest.mark.parametrize("method", METHODS)
 def test_every_method_has_a_bounded_complete_row_plan(population, method):
-    source, _ = population
+    source, data = population
     request = config(method)
     if method == "seasonal_decompose":
         from app.features.analytics.regular_series import load_sql
@@ -100,6 +113,34 @@ def test_every_method_has_a_bounded_complete_row_plan(population, method):
         assert selected.receipt['source_rows']==100001 and selected.receipt['older_rows']==1
         assert selected.receipt['scope_applied']=='latest' and not selected.receipt['sampled']
         assert np.isfinite(selected.values).all()
+        return
+    if method in FORECASTS:
+        from app.features.analytics.additional.sampling import load_sql,parameters
+        spec = ADDITIONAL_METHODS[method]
+        with e.session() as connection:
+            selected, selection, series = load_sql(
+                connection,e.source(source["id"]),request,source
+            )
+        expected = min(parameters(request)['window_rows'],spec['max_rows'])
+        assert selection is None  # A contiguous series has no random-row receipt.
+        assert len(selected) == len(series.values) == expected
+        assert series.receipt['scope_applied'] == 'latest'
+        assert series.receipt['source_rows'] == 100001
+        assert series.receipt['older_rows'] == 100001 - expected
+        assert not series.receipt['sampled']
+        assert selected['timestamp'].iloc[0] == data['timestamp'].iloc[-expected]
+        assert selected['timestamp'].iloc[-1] == data['timestamp'].iloc[-1]
+        return
+    if method in OPTIMIZATION_METHODS:
+        from app.features.analytics.additional.sampling import load_sql
+        with e.session() as connection:
+            with pytest.raises(HTTPException,match='retains every constraint') as error:
+                load_sql(connection,e.source(source["id"]),request,source)
+        assert error.value.status_code == 422
+        with e.session() as connection:
+            with pytest.raises(HTTPException,match='dedicated contiguous-series/all-constraint loader') as error:
+                adaptive.prepare_sql(connection,e.source(source["id"]),request,source)
+        assert error.value.status_code == 422
         return
     with e.session() as connection:
         query, selection = adaptive.prepare_sql(

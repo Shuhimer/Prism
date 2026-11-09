@@ -12,6 +12,9 @@ CLASSIFIERS = {
     "gradient_boosting_classification",
 }
 GROUPED = {"ks_2samp", "ttest", "anova", "mannwhitney", "kruskal", "levene"}
+from .additional.catalog import CLASSIFIERS as EXTRA_CLASSIFIERS
+CLASSIFIERS |= EXTRA_CLASSIFIERS
+GROUPED |= {'bartlett'}
 SURVIVAL = {"kaplan_meier", "cox_ph"}
 REGRESSIONS = {
     "regression",
@@ -78,6 +81,10 @@ class Selection:
 
 
 def columns_for(request):
+    from .additional.catalog import METHODS
+    if request.method in METHODS:
+        from .additional.contracts import roles
+        return roles(request)
     names = (
         [request.target] if request.method == "kaplan_meier" else list(request.features)
     )
@@ -107,6 +114,11 @@ def full(request):
 
 
 def guard(request, total):
+    from .additional.catalog import get_spec
+    spec=get_spec(request.method)
+    if spec and spec['family'] in {'forecast','optimization'}:
+        raise HTTPException(422,'This method uses its dedicated contiguous-series/all-constraint loader; random row adaptation is not supported.')
+
     if request.method=='welch_anova':
         from .welch_anova_policy import validate_settings
         validate_settings(request,request.features)
@@ -234,6 +246,12 @@ def prepare_sql(connection, source, request, profile, reader=None):
         f"SELECT count(*) AS n,{expression} FROM ({complete}) AS complete_rows",
     )[0]
     eligible = stats["n"]
+    from .additional.catalog import METHODS as EXTRA_METHODS
+    if request.method in EXTRA_METHODS:
+        if request.execution_mode=='exact' and eligible>cap:
+            raise HTTPException(422,f'Exact fitting supports at most {cap:,} complete observations; choose auto/sample.')
+        if request.execution_mode!='sample' and eligible<=cap:
+            return complete,Selection('valid_only',total,eligible,eligible,cap)
     if request.method=='ks_2samp':
         from .ks_two_sample_scope import groups_sql,public_groups
         ks_groups=groups_sql(connection,source,request,columns)
@@ -310,7 +328,7 @@ def prepare_sql(connection, source, request, profile, reader=None):
         return " UNION ALL ".join(parts), Selection(
             "stratified", total, eligible, sum(sizes), cap
         )
-    sample_seed=request.hyperparameters.seed if request.method in {'agglomerative_clustering','hdbscan'} else 42
+    sample_seed=request.hyperparameters.seed if request.method in {'agglomerative_clustering','hdbscan'} or request.method in EXTRA_METHODS else 42
     return (
         f"SELECT * FROM ({complete}) AS complete_rows USING SAMPLE reservoir({limit} ROWS) REPEATABLE({sample_seed})",
         Selection(

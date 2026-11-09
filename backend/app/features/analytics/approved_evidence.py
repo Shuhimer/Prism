@@ -12,6 +12,11 @@ ARTIFACT_TABLES={
     'association_rules':{'Association rules (top 1,000 by lift)':{'antecedent','consequent','support','confidence','lift'}},
     'autoregression':{'Recursive forecast':{'step','order','prediction'}},
 }
+from .additional.catalog import METHODS as ADDITIONAL,CLASSIFIERS as ADDITIONAL_CLASSIFIERS
+from .additional.evidence import TABLES as ADDITIONAL_TABLES
+CLASSIFIERS |= ADDITIONAL_CLASSIFIERS
+REGRESSORS |= frozenset(method for method,spec in ADDITIONAL.items() if spec['family']=='regression')
+ARTIFACT_TABLES.update(ADDITIONAL_TABLES)
 SURVIVAL_FIELDS=frozenset({'source_rows','used_rows','excluded_rows','events','censored','full_time_points','displayed_curve_points',
     'omitted_curve_points','risk_table_rows','omitted_risk_time_points','censor_time_points','displayed_censor_time_points',
     'omitted_censor_time_points','displayed_censored_rows','omitted_censored_rows','display_thinned','time_coordinate_scale',

@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
+import {injectAdditionalModule} from '../analytics/catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/categoricalInputs.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const js=ts.transpileModule(injectAdditionalModule(source),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const {analysisPayload,changeCategoricalRole,hasRequiredAnalysisFeatures,fullExecutionMode,agglomerativeSettings,sampledExecutionMode}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 test('categorical roles preserve ordered incomplete positions and duplicate recovery',()=>{
  assert.deepEqual(changeCategoricalRole([],1,'outcome'),['','outcome']);
@@ -21,6 +22,16 @@ test('paired binary roles require explicit opaque positive state without alterin
  assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','after']}),false);
  assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','after'],positive_category:token}),true);
  assert.equal(hasRequiredAnalysisFeatures({method:'mcnemar',features:['before','before'],positive_category:token}),false);
+});
+
+test('additional classifier payloads retain their selected class and generated algorithm parameters',()=>{
+ const positive='["number","9007199254740993"]';
+ const config={method:'decision_tree_classification',target:'class',group:'',features:['x'],classification_positive_class:positive,persist_model:true,tuning:{enabled:true},algorithm_parameters:{criterion:'entropy',max_depth:9}};
+ const payload=analysisPayload(config);
+ assert.equal(payload.classification_positive_class,positive);
+ assert.deepEqual(payload.algorithm_parameters,config.algorithm_parameters);
+ assert.equal(payload.persist_model,false);
+ assert.deepEqual(payload.tuning,{enabled:false});
 });
 
 test('categorical payload excludes invalid hidden numeric model controls',()=>{

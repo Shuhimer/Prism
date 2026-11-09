@@ -29,6 +29,7 @@ Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `netwo
 | 기능 | 필요한 구성 | 표준 앱 이미지 포함 여부 |
 | --- | --- | --- |
 | 파일·통계·ML·GUI 전처리 | Polars, Arrow, DuckDB, pandas, scipy, scikit-learn 등 | 포함 |
+| 추가 분석 알고리즘 | statsmodels, `arch`, Prophet/CmdStanPy, XGBoost CPU, LightGBM, CatBoost, UMAP | runtime 잠금 의존성으로 설치; GPU 경로는 사용하지 않음 |
 | SQL/클라우드/SSH 커넥터 | 잠금 파일의 DB·클라우드 드라이버 | 포함; 접속 대상·권한은 별도 |
 | SQL Server | unixODBC + FreeTDS ODBC (`tdsodbc`) | 포함; Microsoft 드라이버를 요구하는 URI는 별도 이미지 필요 |
 | Oracle | python-oracledb thin 모드 | 포함; thick 모드 Instant Client는 포함하지 않음 |
@@ -37,7 +38,7 @@ Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `netwo
 | 자유 Python | 별도 pandas/Polars 실행 이미지 | **별도 빌드 필요** |
 | AI 에이전트 | OpenAI 호환 모델 endpoint | 서버를 포함하지 않음; 외부 endpoint 사용 시 앱 GPU 불필요 |
 
-소스에서 실행할 때는 Linux 패키지 관리자에서 해당 시스템 라이브러리를 설치해야 한다. 정확한 이미지 패키지는 저장소 루트 [Dockerfile](../../Dockerfile)을 기준으로 한다. 실행 이미지는 앱 코드·웹 빌드·locale을 포함하고 Git 저장소, 테스트, 운영 도구를 포함하지 않는다. 운영 도구는 관리용 소스 checkout에서 실행한다.
+소스에서 실행할 때는 Linux 패키지 관리자에서 해당 시스템 라이브러리를 설치해야 한다. 정확한 이미지 패키지는 저장소 루트 [Dockerfile](../../Dockerfile)을 기준으로 한다. 추가 분석 라이브러리는 잠금 파일의 `statsmodels`, `arch==8.0.0`, `prophet==1.2.2`, `cmdstanpy==1.3.2`, `holidays==0.108`, `importlib-resources==7.1.0`, `stanio==0.5.1` 등을 포함합니다. NumPy는 `arch` 호환성에 맞춰 `2.3.5`로 고정됩니다. 이미지에는 Prophet 의존성의 `libgomp1`도 포함됩니다. CatBoost·UMAP의 numba/JIT 계열과 CmdStan 계열 의존성은 이미지·설치 용량과 초기 컴파일/적합 시간을 늘릴 수 있습니다. 분석은 CPU에서 실행하고 별도 GPU나 라이브 외부 예측 서비스를 요구하지 않습니다. 소스 ZIP은 Python 바이너리 라이브러리를 포함하지 않으므로 설치 절차에서 의존성을 내려받아야 합니다. 실행 이미지는 앱 코드·웹 빌드·locale을 포함하고 Git 저장소, 테스트, 운영 도구를 포함하지 않습니다. 운영 도구는 관리용 소스 checkout에서 실행한다.
 
 ## 리소스 요구량
 

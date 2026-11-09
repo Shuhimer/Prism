@@ -16,6 +16,16 @@ CATEGORIES=[
 ]
 
 
+from pathlib import Path
+import json
+ADDITIONAL_METHODS=json.loads((Path(__file__).parent/'additional/catalog.json').read_text())
+CATEGORIES.insert(-1,{'id':'optimization','label':'Optimization & decision analysis','methods':[]})
+for method,spec in ADDITIONAL_METHODS.items():
+    group=next(group for group in CATEGORIES if group['id']==spec['category'])
+    methods=group['methods'];after=spec.get('after')
+    methods.insert(methods.index(after)+1 if after in methods else len(methods),method)
+
+
 def methodology_catalog():
     primary={group['id']:group['methods'] for group in CATEGORIES}
     definitions=[
@@ -30,7 +40,7 @@ def methodology_catalog():
         ('patterns','Association & pattern analysis',primary['patterns']),
         ('causal','Causal inference & experiments',[]),
         ('features','Dimension reduction & features',primary['dimension_reduction']),
-        ('optimization','Optimization & decision analysis',[]),
+        ('optimization','Optimization & decision analysis',primary['optimization']),
         ('unstructured','Deep learning & unstructured data',[]),
         ('agentic','Generative AI & intelligent analysis',[]),
     ]

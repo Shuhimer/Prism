@@ -1,3 +1,5 @@
+import {AdditionalModelOptions} from './AdditionalModelOptions';
+import {additionalIds,additionalMethods} from './additionalMethods';
 import {numericRoleOptions} from './featureSelectionPolicy';
 import {agglomerativeSettings,sampledExecutionMode} from './categoricalInputs';
 import {NumericParameter} from './NumericParameter';
@@ -8,7 +10,7 @@ import { t } from '../../i18n';
 import { SelectField } from '../../components';
 import type { AnalysisConfig, Dataset } from '../../types';
 
-export const classifiers = ['logistic_classification','random_forest_classification','gradient_boosting_classification'];
+export const classifiers = [...additionalIds('classification'),'logistic_classification','random_forest_classification','gradient_boosting_classification'];
 const regressors=['ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'];
 const forests=['random_forest_classification','random_forest_regression','isolation_forest'];
 const boosting=['gradient_boosting_classification','gradient_boosting_regression'];
@@ -20,6 +22,7 @@ export type Hyperparameters = {hdbscan_min_cluster_size?:number;hdbscan_min_samp
 };
 export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void}) {
   const method=config.method,h=config.hyperparameters||{};
+  if(additionalMethods[method])return <AdditionalModelOptions config={config} dataset={dataset} change={change} parametersOnly/>;
   if(method==='ruptures')return <ChangePointOptions config={config} dataset={dataset} change={change}/>;
   const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
   const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><NumericParameter key={key} label={label} value={h[key] as number??initial} min={min} max={max} step={Number.isInteger(initial)&&Number.isInteger(min)&&Number.isInteger(step)?step:'any'} onChange={value=>set(key,value)}/>;

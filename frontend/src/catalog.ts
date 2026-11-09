@@ -43,7 +43,9 @@ export const chartCatalog = [
   { kind: 'radar', get label(){return t("레이더");}, en: 'Radar', icon: Radar }, { kind: 'funnel', get label(){return t("퍼널");}, en: 'Funnel', icon: Funnel },
   { kind: 'treemap', get label(){return t("트리맵");}, en: 'Treemap', icon: LayoutGrid }, { kind: 'waterfall', get label(){return t("폭포");}, en: 'Waterfall', icon: ChartWaterfall },
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
+import {additionalMethods} from './features/analytics/additionalMethods';
 export const methods = [
+  ...Object.entries(additionalMethods).map(([method,spec])=>({method:method as AnalysisMethod,get label(){return t(spec!.label);},get desc(){return t(spec!.description);},icon:Sigma,mining:['classification','clustering','embedding','anomaly','association','feature_selection'].includes(spec!.family)})),
   {method:'hdbscan',get label(){return t('HDBSCAN density clustering');},get desc(){return t('Explore variable-density clusters and explicit noise');},icon:ScanSearch,mining:true},
   {method:'bootstrap_mean_ci',get label(){return t('Bootstrap mean confidence interval');},get desc(){return t('Pointwise mean uncertainty from independent-row resampling');},icon:Sigma,mining:false},
   {method:'agglomerative_clustering',get label(){return t('Agglomerative clustering');},get desc(){return t('Explore nested similarity using distance and linkage on a disclosed cohort');},icon:GitBranch,mining:true},

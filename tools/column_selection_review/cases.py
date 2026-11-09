@@ -15,7 +15,8 @@ def method(page,identifier):
 
 def features(page,names):
     selector=page.locator('.feature-selector:visible')
-    selector.get_by_role('button',name='Clear all',exact=True).click()
+    clear=selector.get_by_role('button',name='Clear all',exact=True)
+    if clear.is_enabled():clear.click()
     search=selector.get_by_role('searchbox')
     for name in names:
         search.fill(name)
@@ -175,6 +176,45 @@ def taxonomy_checks(review,page,client):
         ids=choices.evaluate_all('(nodes)=>nodes.map(node=>node.dataset.methodId)')
         assert ids==group['methods'],(group['id'],ids,group['methods'])
         actual[group['id']]=ids
-    assert len(actual)==11 and sum(map(len,actual.values()))==52
+    assert len(actual)==len(catalog['categories']) and len({method for ids in actual.values() for method in ids})==sum(map(len,actual.values()))
+    assert 'optimization' in actual and sum(map(len,actual.values()))==97
     review.report['primary_categories']=actual
-    record(review,'All 11 primary menus display the same 52 methods and within-category order as the server and agent catalog')
+    record(review,'All 12 primary menus display the same 97 methods and within-category order as the server and agent catalog')
+
+
+def additional_checks(review,page,client):
+    from browser_inputs import select_value
+    navigation_item(page,'Classification models').click()
+    method(page,'gaussian_naive_bayes')
+    select_value(page.get_by_label('Class target',exact=True),'category')
+    features(page,['normal','best_last'])
+    page.get_by_label('Variance smoothing',exact=True).fill('0.00000001')
+    result=execute(page,client)
+    assert result['method']=='gaussian_naive_bayes' and result['simulation'] and result['evaluation']['test_rows']>0
+    expect(page.get_by_role('heading',name='Prediction simulation',exact=True)).to_be_visible()
+    review.capture(page,'additional-classification.png')
+    page.get_by_role('button',name='Send to dashboard',exact=True).click()
+    record(review,'New Gaussian Naive Bayes configures, validates, executes with holdout and simulation, and sends its saved result to a dashboard')
+    navigation_item(page,'Statistical tests').click()
+    method(page,'dagostino_normality');features(page,['normal','best_last'])
+    result=execute(page,client)
+    assert len(result['column_results'])==2 and result['tables'][0]['title']=='Per-column results'
+    comparison=page.get_by_role('grid',name='Column comparison',exact=True)
+    expect(comparison).to_have_count(1)
+    comparison.get_by_role('gridcell',name='best_last',exact=True).click()
+    expect(page.get_by_role('combobox',name='Result column',exact=True)).to_have_attribute('data-value','1')
+    expect(page.locator('.column-analysis-selected .chart-canvas canvas').first).to_be_visible()
+    review.capture(page,'additional-normality.png')
+    record(review,'New multi-column normality tests render a single comparison table with per-column diagnostic results')
+    navigation_item(page,'Optimization & decision analysis').click()
+    method(page,'mixed_integer_programming')
+    select_value(page.get_by_label('Constraint right-hand side',exact=True),'best_last')
+    expect(page.locator('.additional-model-options').first).to_be_visible()
+    expect(page.locator('.additional-model-options').last).to_be_visible()
+    expect(page.get_by_role('button',name='Run analysis',exact=True)).to_be_disabled()
+    expect(page.locator('.analysis-preflight')).to_contain_text('objective',ignore_case=True,timeout=30000)
+    review.capture(page,'additional-optimization.png')
+    page.get_by_label('normal · Objective coefficient',exact=True).fill('1')
+    page.get_by_role('checkbox',name='Integer variable',exact=True).check()
+    expect(page.get_by_role('button',name='Run analysis',exact=True)).to_be_enabled(timeout=30000)
+    record(review,'MILP exposes decision coefficients and integer controls and rejects an incomplete objective before execution')

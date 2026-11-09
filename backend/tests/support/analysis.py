@@ -16,6 +16,46 @@ def expansion_settings(method):
     if method=='ks_2samp':return {'features':['x','z'],'group':'class'}
     if method=='gaussian_mixture':
         return {'features':['x','z'],'hyperparameters':{'mixture_components':2,'covariance_type':'diag','gmm_n_init':1}}
+    from app.features.analytics.additional.catalog import METHODS
+    spec=METHODS.get(method)
+    if spec is None:return {}
+    family=spec['family'];settings={}
+    if family in {'regression','classification','feature_selection'}:
+        settings.update(features=['x','z'],target='class' if family=='classification' else 'y')
+    elif family=='mixed':
+        settings.update(features=['x','z'],target='mixed_y',group='mixed_group4')
+    elif family=='grouped':
+        settings.update(features=['x'],group='group')
+    elif family=='independent':
+        settings.update(features=['x'])
+    elif family=='forecast':
+        settings.update(features=['w'],target='',group='',order_columns=[],order_column='timestamp' if method=='prophet' else 'order')
+    elif family=='optimization':
+        settings.update(features=['a','b'],target='rhs',group='relation',objective={'a':1.0,'b':1.0},
+                        integer_features=['a'] if method=='mixed_integer_programming' else [],
+                        algorithm_parameters={'direction':'maximize'})
+    elif family=='association':
+        settings.update(features=['a','b'])
+    elif family=='embedding':
+        settings.update(features=['pos_x','pos_z'] if method=='nmf' else ['x','z'])
+    elif family in {'clustering','anomaly'}:
+        settings.update(features=['x','z'])
+
+    controls={}
+    if family in {'regression','classification'} and method in {
+        'xgboost_classification','lightgbm_classification','catboost_classification',
+        'xgboost_regression','lightgbm_regression','catboost_regression',
+    }:
+        controls['iterations']=10
+    if family=='forecast':
+        controls.update(horizon=2,holdout_fraction=.2,window_rows=100,max_iter=100)
+        if method=='garch':controls['max_iter']=300
+        if method=='prophet':controls.update(changepoints=4,weekly=False,yearly=False,daily=False)
+    if method=='tsne':controls.update(perplexity=5,max_iter=250)
+    if method=='umap':controls['neighbors']=5
+    if method=='spectral_clustering':controls['neighbors']=5
+    if controls:settings['algorithm_parameters']=controls
+    return settings
     return {}
 
 

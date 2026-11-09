@@ -1,5 +1,6 @@
 """Cross-layer selection caps and normality plots must match actual fitted cohorts."""
 from pathlib import Path
+import json
 import re
 from typing import get_args
 import numpy as np
@@ -12,11 +13,15 @@ from app.features.analytics.feature_policy import feature_policy
 
 
 def test_all_method_frontend_fallback_caps_match_backend_catalog():
-    source=(Path(__file__).resolve().parents[3]/'frontend/src/features/analytics/featureSelectionPolicy.ts').read_text()
+    root=Path(__file__).resolve().parents[3]
+    source=(root/'frontend/src/features/analytics/featureSelectionPolicy.ts').read_text()
     caps={key:int(value) for key,value in re.findall(r'(\w+):(\d+)',source.split('const limits:')[1].split(';')[0])}
+    generated=json.loads((root/'frontend/src/features/analytics/analysisCatalog.generated.json').read_text())
+    additional={method:spec['maximum_features'] for method,spec in generated['additional_methods'].items()}
     for method in get_args(AnalysisConfig.model_fields['method'].annotation):
         policy=feature_policy(method)
-        assert (None if method=='descriptive' else caps.get(method,30))==policy['maximum'],method
+        frontend_limit=None if method=='descriptive' else additional.get(method,caps.get(method,30))
+        assert frontend_limit==policy['maximum'],method
 
 
 @pytest.mark.parametrize('execution_mode',['exact','sample'])

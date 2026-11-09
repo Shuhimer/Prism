@@ -85,6 +85,12 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         'physical_version_id': storage.resolve_identifier(identifier),
         'dataset_pins': dict(storage._pins.get() or {}),
     }
+    from .features.analytics.additional.catalog import get_spec
+    additional=get_spec(request.method)
+    if additional:
+        result['provenance']['seed']=request.algorithm_parameters.get('seed',additional['controls'].get('seed',{}).get('default'))
+        packages=['arch'] if request.method=='garch' else ['prophet'] if request.method=='prophet' else ['statsmodels'] if additional['family'] in {'forecast','mixed'} else ['xgboost-cpu'] if request.method.startswith('xgboost_') else ['lightgbm'] if request.method.startswith('lightgbm_') else ['catboost'] if request.method.startswith('catboost_') else ['umap-learn'] if request.method=='umap' else []
+        result['provenance']['versions'].update({name:importlib.metadata.version(name) for name in packages})
     if request.method=='ruptures':result['provenance']['versions']['ruptures']=importlib.metadata.version('ruptures')
     if 'evaluation' in result:
         result['evaluation']['physical_version_id'] = result['provenance']['physical_version_id']

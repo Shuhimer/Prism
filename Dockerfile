@@ -19,7 +19,7 @@ COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
 RUN --mount=type=secret,id=build_ca,required=false \
     set -eu; \
     apt-get update; \
-    apt-get install -y --no-install-recommends tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk; \
+    apt-get install -y --no-install-recommends libgomp1 tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk; \
     rm -rf /var/lib/apt/lists/*; \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
     pip install --no-cache-dir -r requirements-runtime.lock; \

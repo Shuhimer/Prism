@@ -17,3 +17,8 @@ export function DecompositionReceipt({result,context}:{result:AnalysisResult;con
   {typeof receipt.cycle_count==='number'&&receipt.cycle_count<3&&<strong>{t('Fewer than three cycles; seasonal evidence is limited.')}</strong>}
  </div>;
 }
+
+export function ForecastReceipt({result}:{result:AnalysisResult}){
+ if(!result.series_cohort)return null;
+ return <details className="analysis-compact-receipt" data-forecast-receipt><summary>{t('Forecast window')} · n={number(result.series_cohort.selected_rows)}</summary><SeriesFacts cohort={result.series_cohort}/></details>;
+}

@@ -1,3 +1,4 @@
+import {additionalMethods,additionalFamily} from './additionalMethods';
 import type {AnalysisMethod,AnalysisConfig} from '../../types';
 import type {FeaturePolicy} from './MethodGuidance';
 
@@ -5,10 +6,14 @@ import type {FeaturePolicy} from './MethodGuidance';
 const limits:Partial<Record<AnalysisMethod,number>>={paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,chi_square:2,mcnemar:2,fisher_exact:2};
 export function analysisFeatureLimit(method:AnalysisMethod,policies:Record<string,FeaturePolicy>,columnCount:number){
  const policy=policies[method];
- return policy?policy.maximum??columnCount:method==='descriptive'?columnCount:limits[method]??30;
+ return policy?policy.maximum??columnCount:method==='descriptive'?columnCount:additionalMethods[method]?.maximum_features??limits[method]??30;
 }
 export function analysisRoleColumns(config:AnalysisConfig){
  const roles=new Set<string>();
+ const family=additionalFamily(config.method);
+ if(['classification','regression','mixed','feature_selection','optimization'].includes(family||''))roles.add(config.target);
+ if(['grouped','mixed','optimization'].includes(family||''))roles.add(config.group);
+ if(family==='forecast')roles.add(config.order_column||'');
  if(['regression','regression_compare','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression','logistic_classification','random_forest_classification','gradient_boosting_classification','kaplan_meier','cox_ph'].includes(config.method))roles.add(config.target);
  if(['ttest','anova','mannwhitney','kruskal','levene','welch_anova','ks_2samp'].includes(config.method))roles.add(config.group);
  if(config.method==='seasonal_decompose')roles.add(config.order_column||'');

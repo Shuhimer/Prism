@@ -5,6 +5,7 @@ from app import storage,sql_analysis
 from app.analysis import AnalysisConfig
 from ..support.analysis import apply_expansion_settings
 from app.features.analytics.catalog import CATEGORIES
+from app.features.analytics.additional.catalog import METHODS as ADDITIONAL_METHODS
 from app.features.analytics.preflight import check,CLASSIFIERS,REGRESSIONS,CHANGES,GROUPED
 METHODS=[m for category in CATEGORIES for m in category['methods']]
 
@@ -15,9 +16,18 @@ def dataset(tmp_path,monkeypatch,request):
     rng=np.random.default_rng(42);n=180;x=rng.normal(size=n);z=rng.normal(size=n)
     monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',request.param[0])
     if request.param[1]:x[[0,9]]=np.nan;z[[0,19]]=np.nan
-    return storage.save('analysis-contract',pd.DataFrame({'x':x,'z':z,'w':rng.normal(size=n),'y':2*x+z+rng.normal(size=n),
-        'group':np.where(np.arange(n)%2,'A','B'),'class':np.where(np.nan_to_num(x)>0,'positive','negative'),'order':np.arange(n),
-        'duration':rng.exponential(10,size=n)+.1,'event':np.arange(n)%2,'a':(x>0).astype(int),'b':(x>0).astype(int)}))
+    row=np.arange(n)
+    mixed_group4=np.tile(np.array(['g1','g2','g3','g4']),n//4)
+    group_offset=pd.Series(mixed_group4).map({'g1':-3.,'g2':-1.,'g3':1.,'g4':3.}).to_numpy()
+    frame=pd.DataFrame({'x':x,'z':z,'w':rng.normal(size=n),'y':2*x+z+rng.normal(size=n),
+        'group':np.where(row%2,'A','B'),'class':np.where(np.nan_to_num(x)>0,'positive','negative'),'order':row,
+        'timestamp':pd.date_range('2020-01-01',periods=n,freq='D'),
+        'duration':rng.exponential(10,size=n)+.1,'event':row%2,
+        'a':(row%2==0).astype(int),'b':(row%3==0).astype(int),'rhs':np.full(n,10.),
+        'relation':np.full(n,'<='),'mixed_group4':mixed_group4,
+        'mixed_y':group_offset+2*np.nan_to_num(x)+rng.normal(0,.5,size=n),
+        'pos_x':np.abs(np.nan_to_num(x))+.1,'pos_z':np.abs(np.nan_to_num(z))+.1})
+    return storage.save('analysis-contract',frame)
 
 
 def config(method):
@@ -30,6 +40,8 @@ def config(method):
     if method=='friedman':values['features']=['x','z','w']
     if method=='association_rules':values['features']=['a','b']
     if method in {'kaplan_meier','cox_ph'}:values.update(target='duration',event_column='event')
+    additional=ADDITIONAL_METHODS.get(method)
+    if additional and additional['family']=='grouped':values['group']='group'
     return AnalysisConfig(**apply_expansion_settings(values,method))
 
 @pytest.mark.parametrize('method',METHODS)

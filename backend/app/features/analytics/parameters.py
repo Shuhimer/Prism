@@ -128,6 +128,16 @@ def catalog():
     for method in ['logistic_classification','random_forest_classification','gradient_boosting_classification']:
         controls[method]['settings'].append('classification_positive_class')
     controls["ruptures"]["settings"] = ["change_points"]
+    from .additional.catalog import METHODS,TARGETED,GROUPED,FORECASTS,CLASSIFIERS,SUPERVISED
+    for method,spec in METHODS.items():
+        settings=['algorithm_parameters']
+        if method in TARGETED:settings.append('target')
+        if method in GROUPED:settings.append('group')
+        if method in FORECASTS:settings.append('order_column')
+        if method in CLASSIFIERS:settings.append('classification_positive_class')
+        if method in SUPERVISED:settings.append('observation_unit')
+        if spec['family']=='optimization':settings+=['objective','integer_features','group']
+        controls[method]={'hyperparameters':['series_grid','series_time_zone'] if method in FORECASTS else [],'settings':settings,'algorithm_parameters':spec['controls']}
     return {
         "methods": controls,
         "schema": Hyperparameters.model_json_schema()["properties"],

@@ -24,7 +24,7 @@ def test_catalog_http_route_precedes_run_lookup():
 
 def test_methodology_facets_overlap_without_duplicating_navigation():
     value=catalog();facets={facet['id']:facet for facet in value['methodology']['facets']}
-    assert len(value['categories'])==11 and len(facets)==14
+    assert len(value['categories'])==12 and len(facets)==14
     assert category_for('normality')==category_for('bootstrap_mean_ci')=='testing'
     assert category_for('pca')=='dimension_reduction'
     assert category_for('association_rules')=='patterns'
@@ -45,11 +45,13 @@ def test_generated_client_taxonomy_and_order_are_current():
 
 def test_inference_menu_starts_with_normality_diagnostics():
     group=next(group for group in catalog()['categories'] if group['id']=='testing')
-    assert group['methods'][:3]==['normality','ttest','paired_t']
+    assert group['methods'][:3]==['normality','dagostino_normality','anderson_normality']
+    assert group['methods'][3:5]==['ttest','paired_t']
 
 
 def test_foundational_models_precede_specialists_and_comparison_utilities():
     categories={group['id']:group['methods'] for group in catalog()['categories']}
-    assert categories['prediction'][:3]==['regression','ridge','lasso']
+    assert categories['prediction'][0]=='regression'
+    assert categories['prediction'].index('ridge')<categories['prediction'].index('lasso')
     assert categories['prediction'][-1]=='regression_compare'
-    assert categories['clustering'][:2]==['kmeans','agglomerative_clustering']
+    assert categories['clustering'][:3]==['kmeans','minibatch_kmeans','agglomerative_clustering']

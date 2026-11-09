@@ -18,7 +18,14 @@ from app.features.analytics.simulation import encode, predict, simulate, Scenari
 @pytest.fixture
 def data():
     rng=np.random.default_rng(72);x=rng.normal(size=180);z=rng.normal(size=180)
-    return pd.DataFrame({'x':x,'z':z,'y':2*x-z+.1*rng.normal(size=180),'w':rng.normal(size=180),'class':np.where(x>0,'yes','no'),'order':np.arange(180),'duration':np.arange(1,181),'event':np.arange(180)%3!=0,'a':(x>0).astype(int),'b':(x>0).astype(int)})
+    row=np.arange(180);mixed_group4=np.tile(np.array(['g1','g2','g3','g4']),45)
+    group_offset=pd.Series(mixed_group4).map({'g1':-3.,'g2':-1.,'g3':1.,'g4':3.}).to_numpy()
+    return pd.DataFrame({'x':x,'z':z,'y':2*x-z+.1*rng.normal(size=180),'w':rng.normal(size=180),
+        'class':np.where(x>0,'yes','no'),'order':row,'timestamp':pd.date_range('2020-01-01',periods=180,freq='D'),
+        'duration':np.arange(1,181),'event':row%3!=0,'a':(x>0).astype(int),'b':(x>0).astype(int),
+        'group':np.where(row%2,'A','B'),'rhs':np.full(180,10.),'relation':np.full(180,'<='),
+        'mixed_group4':mixed_group4,'mixed_y':group_offset+2*x+rng.normal(0,.5,180),
+        'pos_x':np.abs(x)+.1,'pos_z':np.abs(z)+.1})
 
 
 @pytest.mark.parametrize('estimator,classification',[(LogisticRegression(),True),(RandomForestClassifier(n_estimators=10,max_depth=3,random_state=1),True),(HistGradientBoostingClassifier(max_iter=20),True),(HistGradientBoostingRegressor(max_iter=20),False),(Ridge(),False),(SVR(),False),(PLSRegression(n_components=2,scale=False),False)])

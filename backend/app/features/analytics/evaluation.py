@@ -11,6 +11,8 @@ RANDOM_SPLIT_METHODS = frozenset({
     'svr', 'pls_regression', 'logistic_classification', 'random_forest_classification',
     'gradient_boosting_classification',
 })
+from .additional.catalog import SUPERVISED
+RANDOM_SPLIT_METHODS=RANDOM_SPLIT_METHODS | SUPERVISED
 UNKNOWN_WARNING = ('Observation independence is unspecified. Random holdout metrics have '
                    'unverified assumptions; time-dependent or repeated-group observations '
                    'need a suitable split before these metrics are used for decisions.')

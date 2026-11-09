@@ -90,9 +90,16 @@ def test_streamed_signed_mean_preserves_cancellation():
 
 def test_catalog_policies_and_no_derived_selections():
     value=catalog()
-    assert len(value['feature_policies'])==52
+    assert len(value['feature_policies'])==97
     assert all(method in value['input_roles'] for method in ['onesample_t','paired_t','ttest','hotelling','regression','ridge','logistic_classification'])
-    assert len(json.dumps(value,ensure_ascii=False).encode())<64000
+    assert len(json.dumps(value,ensure_ascii=False).encode())<200000
+    from app.features.analytics.agent_catalog import discover
+    default_discovery=discover()
+    assert default_discovery['method_count']==97
+    assert len(json.dumps(default_discovery,ensure_ascii=False).encode())<64000
+    detailed_discovery=discover(['hdbscan','bootstrap_mean_ci','seasonal_decompose','agglomerative_clustering','sarima','random_forest_classification','gradient_boosting_classification','gaussian_mixture'])
+    assert len(detailed_discovery['details'])==8
+    assert len(json.dumps(detailed_discovery,ensure_ascii=False).encode())<64000
     kinds=chart_catalog()['charts'];assert len(kinds)==47
     missing=next(item for item in kinds if item['kind']=='missingness')
     assert missing['required_extra']==['dimensions'] and missing['dimension_limit']==20

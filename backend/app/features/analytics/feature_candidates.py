@@ -15,6 +15,10 @@ def limits(method):
 
 
 def required_roles(request):
+    from .additional.catalog import get_spec
+    if get_spec(request.method):
+        from .additional.contracts import roles as selected_roles
+        return [name for name in selected_roles(request) if name not in request.features]
     roles=[]
     if request.method in SUPERVISED|{'kaplan_meier'}:roles.append(request.target)
     if request.method in GROUPED:roles.append(request.group)
@@ -42,6 +46,9 @@ def rank(columns, stats, rows, request):
     if method=='fisher_exact':min_rows=2
     if method=='mcnemar':min_rows=1
     if method=='kmeans':min_rows=max(min_rows,request.k+1)
+    from .additional.catalog import get_spec
+    spec=get_spec(method)
+    if spec:min_rows=spec['minimum_rows']
     candidates=[]
     for column in columns:
         name=column['name']; metric=stats.get(name,{})
@@ -63,6 +70,11 @@ def rank(columns, stats, rows, request):
             if constant and method not in {'descriptive','ecdf','qq','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan','onesample_t','paired_t','ttest'}:excluded.append('no_variation')
             if method=='association_rules' and (metric.get('non_binary',0)>0 or constant):excluded.append('binary_required')
             if method=='association_rules' and metric.get('mean',0) is not None and metric.get('mean',0)<request.hyperparameters.min_support:excluded.append('insufficient_support')
+            if spec and spec.get('nonnegative') and low is not None and low<0:excluded.append('nonnegative_required')
+            if method in {'fpgrowth','eclat'} and (metric.get('non_binary',0)>0 or low not in (0,1) or high not in (0,1)):excluded.append('binary_required')
+            if spec and spec['family']=='optimization':excluded=[reason for reason in excluded if reason!='no_variation']
+            if method=='distribution_fit' and request.algorithm_parameters.get('distribution','normal')!='normal' and (low is None or low<=0):excluded.append('positive_values_required')
+            if method=='bayesian_mean':excluded=[reason for reason in excluded if reason!='no_variation']
             if constant:reasons.append('constant')
         coverage=joint/rows if rows else 0
         spread=0.0

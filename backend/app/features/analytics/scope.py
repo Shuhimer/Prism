@@ -7,6 +7,17 @@ NORMALITY_WARNING='Shapiro–Wilk p-values above 5,000 valid observations may be
 
 def policy(request):
     method=request.method
+    from .additional.catalog import get_spec
+    spec=get_spec(method)
+    if spec:
+        from .additional.contracts import parameters
+        p=parameters(request);ordered=spec['family']=='forecast';exact=spec['family']=='optimization'
+        cap=p.get('window_rows',spec['max_rows']) if ordered else spec['max_rows']
+        if method.startswith(('xgboost_','lightgbm_','catboost_')):
+            cap=min(cap,max(spec['minimum_rows'],50_000_000//max(1,len(request.features)*p['iterations']*p['max_depth'])))
+        return {'source_limit':None,'valid_limit':cap,'sample_limit':None if ordered or exact else cap,
+                'sampling':not(ordered or exact),'streamed':False,'tuning_limit':None,'ordered_window':ordered}
+
     if method=='hdbscan':
         from .density_hierarchy_policy import budget
         details=budget(request)
@@ -43,6 +54,9 @@ def policy(request):
 
 def automatic_strategy(request):
     limits=policy(request)
+    from .additional.catalog import FORECASTS,CLASSIFIERS
+    if request.method in FORECASTS:return 'latest'
+    if request.method in CLASSIFIERS or request.method=='bartlett':return 'stratified'
     if request.method=='seasonal_decompose':return 'latest'
     if request.method=='ruptures':return 'change_point_window'
     if limits['streamed'] and not request.tuning.enabled:return 'full'

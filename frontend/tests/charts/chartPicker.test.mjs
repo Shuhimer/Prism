@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
+import {additionalModuleInjection,generatedAnalysisCatalog} from '../analytics/catalogTestSupport.mjs';
 const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 // Translate every string deliberately: service keys must never enter this path.
 const localeURL=url(`let locale='ko';export const setLocale=value=>locale=value;export const t=value=>locale+':'+value;export function live(value){return new Proxy(value,{get(target,key,receiver){const item=Reflect.get(target,key,receiver);return typeof item==='string'?t(item):item&&typeof item==='object'?live(item):item;}});}`);
 const catalog=await readFile(new URL('../../src/catalog.ts',import.meta.url),'utf8');
-const catalogURL=url(compile(catalog.replace(/import \{[^}]+\} from 'lucide-react';/,'').replace(/icon:\s*\w+/g,'icon:null').replace("'./i18n'",JSON.stringify(localeURL))));
+const catalogURL=url(compile(additionalModuleInjection(catalog).replace(/import \{[^}]+\} from 'lucide-react';/,'').replace(/icon:\s*\w+/g,'icon:null').replace("'./i18n'",JSON.stringify(localeURL))));
 const purposesURL=url(compile(await readFile(new URL('../../src/features/charts/chartPurposes.ts',import.meta.url),'utf8')));
 const orderURL=url(compile(await readFile(new URL('../../src/features/workbench/popularOrder.ts',import.meta.url),'utf8')));
 const analysisCatalog=JSON.parse(await readFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8'));
@@ -28,9 +29,12 @@ test('all 47 chart IDs stay stable while display names and groups change locale'
 
 test('goal aliases remain searchable in a translated UI without mixing keyword prose into accessible descriptions',()=>{setLocale('ko');for(const item of picker.chartPickerItems){assert.ok(item.description.startsWith('ko:'));assert.ok(item.keywords.length>item.label.length);}const correlation=picker.chartPickerItems.find(item=>item.id==='heatmap');assert.match(correlation.keywords,/Pearson|correlations/);const target=picker.chartPickerItems.find(item=>item.id==='bullet');assert.match(target.keywords,/supplied target/);const diagnostic=picker.analysisPickerItems(true).find(item=>item.id==='logistic_classification');assert.match(diagnostic.keywords,/probability reliability/);assert.doesNotMatch(diagnostic.description,/Brier/);});
 
-test('generated analysis taxonomy drives all 52 category and fallback orders',()=>{
+test('generated analysis taxonomy drives all 97 category and fallback orders',()=>{
  const generated=analysisCatalog.categories.flatMap(category=>category.methods);
- assert.equal(generated.length,52);assert.equal(new Set(generated).size,52);
+ assert.equal(analysisCatalog.categories.length,12);
+ assert.equal(generated.length,97);assert.equal(new Set(generated).size,97);
+ assert.equal(Object.keys(analysisCatalog.additional_methods).length,45);
+ assert.deepEqual(Object.keys(analysisCatalog.additional_methods).sort(),Object.keys(methods.reduce((out,item)=>{if(analysisCatalog.additional_methods[item.method])out[item.method]=true;return out;},{})).sort());
  for(const category of analysisCatalog.categories){
   const items=picker.analysisPickerItems(false,category.methods,category.label);
   assert.deepEqual(items.map(item=>item.id),category.methods);

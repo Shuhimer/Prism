@@ -1,3 +1,4 @@
+import {additionalFamily,additionalMethods} from './additionalMethods';
 import type {AnalysisConfig} from '../../types';
 /** Stable row/column roles; an unfinished role keeps its position in the request. */
 export function changeCategoricalRole(features:string[],index:number,value:string):string[]{
@@ -15,6 +16,7 @@ export function orderedExecutionMode(value:unknown):'auto'|'exact'|'latest'{retu
 export function fullExecutionMode(value:unknown):'auto'|'exact'{return value==='exact'?'exact':'auto';}
 /** Categorical requests do not inherit hidden numeric model inputs from another method. */
 export function analysisPayload(config:AnalysisConfig):Partial<AnalysisConfig>&Pick<AnalysisConfig,'method'|'features'>{
+ if(additionalMethods[config.method])return {...config,persist_model:false,tuning:{enabled:false},classification_positive_class:additionalFamily(config.method)==='classification'?config.classification_positive_class??null:null};
  if(['ecdf','qq'].includes(config.method)){const mode=sampledExecutionMode(config.execution_mode);return {method:config.method,features:config.features,execution_mode:mode,...(mode==='sample'?{sample_size:config.sample_size??100000}:{})};}
  if(['onesample_t','ttest','paired_t','hotelling'].includes(config.method))return {method:config.method,features:config.features,...(config.method==='ttest'?{group:config.group}:{}),...(config.method==='onesample_t'||config.method==='hotelling'&&config.null_mean_by_feature==null?{null_mean:config.null_mean??0}:{}),...(config.method==='hotelling'?{null_mean_by_feature:config.null_mean_by_feature??null}:{confidence_level:config.confidence_level??.95}),execution_mode:sampledExecutionMode(config.execution_mode),sample_size:config.sample_size??50000};
  if(config.method==='hdbscan'){const h=config.hyperparameters||{},mode=sampledExecutionMode(config.execution_mode);return {method:config.method,features:config.features,execution_mode:mode,...(mode!=='exact'?{sample_size:config.sample_size??2000}:{}),hyperparameters:{hdbscan_min_cluster_size:h.hdbscan_min_cluster_size??5,hdbscan_min_samples:h.hdbscan_min_samples??0,hdbscan_selection_method:h.hdbscan_selection_method||'eom',hdbscan_allow_single_cluster:h.hdbscan_allow_single_cluster??false,hdbscan_selection_epsilon:h.hdbscan_selection_epsilon??0,...(mode!=='exact'?{seed:h.seed??42}:{})}};}

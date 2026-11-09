@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
+import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/evaluation.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
+const js=ts.transpileModule(injectAdditionalModule(source),{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
 const {evaluationView}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 test('training and holdout use recorded evidence, never metric names',()=>{
  const training=evaluationView({method:'regression',evaluation:{evaluation_kind:'training',split:'resubstitution',train_rows:12,test_rows:12,seed:0,actual_test_fraction:.5,assumption_status:'unverified_assumptions'}});
@@ -43,4 +44,19 @@ test('joint-input labels distinguish geometry from unknown, never confidence',as
  assert.equal(shown.rows[0].value,3);
  const unrelated=supportTable({...raw,title:'Correlation coefficients'},key=>'translated:'+key);
  assert.equal(unrelated.rows[0].support_status,'outside');
+});
+
+test('additional classifier and regression results expose server-recorded evaluation evidence',()=>{
+ const supervised=Object.entries(generatedAnalysisCatalog.additional_methods).filter(([,spec])=>['classification','regression'].includes(spec.family));
+ assert.equal(supervised.length,15);
+ assert.ok(supervised.some(([method])=>method==='gam'));
+ for(const [method,spec] of supervised){
+  const view=evaluationView({method,evaluation:{evaluation_kind:'holdout',split:'random_holdout',train_rows:75,test_rows:25,seed:3,actual_test_fraction:.25}});
+  assert.equal(view.label,'Holdout evaluation',method);
+  assert.ok(view.facts.some(f=>f.label==='Evaluation rows'&&f.value===25),method);
+ }
+ for(const method of ['arima','sarima','holt_winters','ets','garch','prophet','linear_programming','mutual_information']){
+  const view=evaluationView({method});
+  assert.equal(view,null,method);
+ }
 });
