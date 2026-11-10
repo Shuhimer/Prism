@@ -21,7 +21,7 @@ def profile(identifier):
 
 def _chart(identifier,config):
     from .features.visualization.contracts import validate, extended
-    profile=storage.get(identifier)
+    profile=storage.chart_profile(identifier)
     columns={c['name']:c['dtype'] for c in profile['columns']}
     validate(config,columns)
     if extended(config,columns):
@@ -70,6 +70,7 @@ def _query(identifier,spec):
 
 @storage.pinned_entry
 @measured
+@storage.chart_entry
 def chart(identifier,config):
     from .features.relationships.execution import scope
     from .features.metrics.service import bound

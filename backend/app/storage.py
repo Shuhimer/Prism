@@ -59,6 +59,50 @@ def capture_pins(value):
 
 
 _catalog = contextvars.ContextVar('catalog', default=None)
+_chart_profiles = contextvars.ContextVar('chart_profiles', default=None)
+
+
+def chart_entry(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        from .cluster.context import enabled
+        if enabled():
+            return function(*args, **kwargs)
+        from .infrastructure.persistence.sqlite import reuse_connections
+        from threading import get_ident
+        state = {'thread': get_ident(), 'profiles': {}, 'active': True}
+        token = _chart_profiles.set(state)
+        try:
+            with reuse_connections():
+                return function(*args, **kwargs)
+        finally:
+            state['active'] = False
+            state['profiles'].clear()
+            _chart_profiles.reset(token)
+    return wrapped
+
+
+def chart_profile(identifier):
+    """Request-only profile snapshot; revalidate visibility/dependencies on reuse."""
+    from threading import get_ident
+    from copy import deepcopy
+    from .cluster.context import identity
+    state = _chart_profiles.get()
+    if state is None or not state['active'] or state['thread'] != get_ident():
+        return get(identifier)
+    def cache_key():
+        return (str(catalog_path().resolve()), identity(), identifier, (_pins.get() or {}).get(identifier))
+    key = cache_key()
+    cache = state['profiles']
+    if key not in cache:
+        value = get(identifier)
+        key = cache_key()
+        cache[key] = value
+    else:
+        from . import assets
+        assets.visible('dataset', identifier)
+        authorize_payload({'identifier': identifier})
+    return deepcopy(cache[key])
 
 
 def catalog_path(): return Path(_catalog.get() or DB_PATH)

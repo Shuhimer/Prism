@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from ... import engine as e, storage
 
 def context(identifier, config):
-    profile=storage.get(identifier)
+    profile=storage.chart_profile(identifier)
     columns={col['name']:col['dtype'] for col in profile['columns']}
     clauses=[e.where(config.cross_filters,columns)]
     if config.filter_column and config.filter_value:

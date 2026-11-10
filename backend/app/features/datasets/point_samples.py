@@ -37,7 +37,7 @@ def location(identifier,config,implementation):
     if config.kind not in {'scatter','bubble'} or config.point_mode!='sample' or config.related_filters:return None
     # Authorization includes prepared-file dependencies, managed-source access,
     # workspace membership and asset visibility, on both misses and hits.
-    profile=storage.get(identifier)
+    profile=storage.chart_profile(identifier)
     definition=storage.definition(identifier)
     if definition.get('kind')!='file' or definition.get('external_files'):return None
     from ...cluster.context import identity

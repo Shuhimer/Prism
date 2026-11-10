@@ -3,6 +3,38 @@ from contextlib import contextmanager
 import hashlib
 import sqlite3
 from functools import lru_cache
+from contextvars import ContextVar
+from threading import get_ident
+from pathlib import Path
+
+_pool = ContextVar('sqlite_chart_connections', default=None)
+
+
+@contextmanager
+def reuse_connections():
+    """Reuse idle handles only within one synchronous chart, never across threads."""
+    current = _pool.get()
+    if current is not None and not current['closed'] and current['thread'] == get_ident():
+        yield
+        return
+    state = {'thread': get_ident(), 'idle': {}, 'closed': False}
+    token = _pool.set(state)
+    try:
+        yield
+    finally:
+        _pool.reset(token)
+        state['closed'] = True
+        for handle in state['idle'].values():
+            handle.close()
+
+
+def _file_key(path):
+    path = Path(path).resolve()
+    try:
+        stat = path.stat()
+        return str(path), stat.st_dev, stat.st_ino
+    except FileNotFoundError:
+        return str(path), None, None
 
 
 @lru_cache(maxsize=64)
@@ -12,13 +44,28 @@ def _fingerprint(script):
 
 @contextmanager
 def connection(path):
-    """Commit/rollback the caller's transaction and always close the handle."""
-    handle = sqlite3.connect(path, timeout=30)
+    """Each lease commits/rolls back; chart-scoped idle handles close at exit."""
+    state = _pool.get()
+    state = state if state is not None and not state['closed'] and state['thread'] == get_ident() else None
+    key = _file_key(path) if state is not None else None
+    handle = state['idle'].pop(key, None) if state is not None else None
+    if handle is None:
+        handle = sqlite3.connect(path, timeout=30)
+    healthy = False
     try:
         with handle:
             yield handle
+        healthy = True
     finally:
-        handle.close()
+        if healthy and state is not None and not state['closed'] and len(state['idle']) < 8 and _file_key(path) == key:
+            handle.row_factory = None
+            handle.text_factory = str
+            previous = state['idle'].get(key)
+            if previous is not None:
+                previous.close()
+            state['idle'][key] = handle
+        else:
+            handle.close()
 
 
 def ensure_schema(handle, name, script, upgrade=None):

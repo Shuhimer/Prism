@@ -9,7 +9,7 @@ pl=p.pl
 
 
 def context(identifier,config):
-    profile=storage.get(identifier);columns={col['name']:col['dtype'] for col in profile['columns']}
+    profile=storage.chart_profile(identifier);columns={col['name']:col['dtype'] for col in profile['columns']}
     frame=p.apply_filters(p.source(identifier),config.cross_filters,columns)
     if config.filter_column and config.filter_value:
         if config.filter_column not in columns: raise HTTPException(422,'필터 열을 확인해 주세요.')
