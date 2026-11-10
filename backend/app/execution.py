@@ -57,7 +57,7 @@ def _query(identifier,spec):
             row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
             from .features.tables import operations as table_operations
             frame=table_operations.polars_filter(p.source(identifier),spec,columns)
-            total_rows=storage.get(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
+            total_rows=storage.metadata_profile(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
             if spec.sort or kind!='file':
                 names,descending=table_operations.ordering(spec,columns)
                 frame=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
@@ -92,6 +92,7 @@ def chart(identifier,config):
 
 @storage.pinned_entry
 @measured
+@storage.metadata_entry
 def query(identifier,spec):
     from .result_basis import capture
     from .features.relationships.execution import scope

@@ -161,7 +161,7 @@ def _source(identifier,seen=None):
         left,right=source(definition['left_id'],seen),source(definition['right_id'],seen)
         left_keys=[key['left'] for key in definition['keys']];right_keys=[key['right'] for key in definition['keys']]
         left_schema,right_schema=left.collect_schema(),right.collect_schema()
-        left_info=storage.get(definition['left_id']);right_info=storage.get(definition['right_id'])
+        left_info=storage.metadata_profile(definition['left_id']);right_info=storage.metadata_profile(definition['right_id'])
         left_null={col['name'] for col in left_info['columns'] if col['missing']==left_info['rows']}
         right_null={col['name'] for col in right_info['columns'] if col['missing']==right_info['rows']}
         for a,b in zip(left_keys,right_keys):
@@ -239,14 +239,14 @@ def unsafe_reason(identifier,seen=None):
     if identifier in seen: return '복잡한 관계 정의'
     seen.add(identifier);definition=storage.definition(identifier)
     if definition['kind']=='join':
-        right=storage.get(definition['right_id']);left=storage.get(definition['left_id'])
+        right=storage.metadata_profile(definition['right_id']);left=storage.metadata_profile(definition['left_id'])
         if min(left['rows'],right['rows'])>1_000_000 or (definition['how']=='left' and right['rows']>1_000_000): return '큰 join build-side의 디스크 spill'
         return unsafe_reason(definition['left_id'],seen) or unsafe_reason(definition['right_id'],seen)
     if definition['kind']=='pivot':
-        parent=storage.get(definition['source_id']);cardinality=1
+        parent=storage.metadata_profile(definition['source_id']);cardinality=1
         for column in parent['columns']:
             if column['name'] in definition['rows']: cardinality*=max(1,column['unique'])
         if cardinality>200000: return '큰 pivot group-state의 디스크 spill'
-        if definition['aggregation']=='median' and storage.get(definition['source_id'])['rows']>100000: return '정확한 대용량 중앙값의 spill 가능한 실행'
+        if definition['aggregation']=='median' and parent['rows']>100000: return '정확한 대용량 중앙값의 spill 가능한 실행'
         return unsafe_reason(definition['source_id'],seen)
     return None

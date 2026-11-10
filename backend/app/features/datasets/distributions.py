@@ -151,6 +151,7 @@ def unavailable():
 
 
 @storage.pinned_entry
+@storage.metadata_entry
 def distribution(identifier: str, spec: DistributionRequest, *, worker: bool = False):
     from ..relationships.execution import scope
     with scope(identifier,spec.related_filters,spec.relationship_revision):
@@ -188,11 +189,11 @@ def _distribution(identifier: str, spec: DistributionRequest, *, worker: bool = 
     frame=polars_filter(frame,TableQuery(filters=spec.filters,table_filters=spec.table_filters),{name:str(dtype) for name,dtype in schema.items()})
     numeric = schema[spec.column].is_numeric()
     frame = frame.select(pl.col(spec.column).alias("value"))
-    total = p.collect(frame.select(pl.len().alias("rows"))).item()
+    total = None if spec.mode == "all" else p.collect(frame.select(pl.len().alias("rows"))).item()
     mode = (
         ("random" if total > 100_000 else "all") if spec.mode == "auto" else spec.mode
     )
-    count = min(spec.row_limit, total)
+    count = min(spec.row_limit, total) if total is not None else 0
     if mode == "first":
         selected = frame.head(count)
     elif mode == "last":
@@ -215,6 +216,8 @@ def _distribution(identifier: str, spec: DistributionRequest, *, worker: bool = 
     if mode != "all" and count < total:
         selected = p.collect(selected).lazy()
     summary = aggregate(selected, numeric=numeric, spec=spec)
+    if total is None:
+        total = summary["analyzed_rows"]
     result = {
         "dataset_id": identifier,
         "version_id": resolved,

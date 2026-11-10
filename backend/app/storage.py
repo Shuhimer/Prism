@@ -159,6 +159,11 @@ def definition(identifier):
     with connect() as connection:
         row = connection.execute('SELECT definition, content FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404, '데이터셋이 없습니다.')
+    return _local_definition(identifier, row)
+
+
+def _local_definition(identifier, row):
+    """Decode an authorized local row, including legacy blob migration."""
     if row[0]:
         result=json.loads(row[0])
         if 'external_files' in result:
@@ -316,9 +321,10 @@ def get(identifier):
         profile=ensure_decimal_preview(identifier,row['profile'] or {})
         return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(profile),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
     with connect() as connection:
-        row=connection.execute('SELECT name,created_at,profile_json FROM datasets WHERE id=?',(identifier,)).fetchone()
+        row=connection.execute('SELECT name,created_at,profile_json,definition,content FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
-    item=definition(identifier)
+    assets.visible('dataset',identifier)
+    item=_local_definition(identifier,row[3:])
     if item['kind'] in {'join','pivot'} or item.get('preparation'): authorize_payload({'identifier':identifier})
     if row[2]:
         from .infrastructure.persistence.metadata_cache import profile_copy

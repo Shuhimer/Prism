@@ -137,6 +137,7 @@ export function Modeler({ datasets, selectedId, onCreated, refreshDatasets, shar
     if(submitting.current||busy||problem)return;submitting.current=true;
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
     setBusy(true); setError(''); setResult(null);
+    let datasetRefreshAttempted = false;
     try {
       let endpoint = ''; let body: unknown;
       if (tab === 'join') {
@@ -168,10 +169,11 @@ export function Modeler({ datasets, selectedId, onCreated, refreshDatasets, shar
       if (controller.signal.aborted || !job.result?.dataset_id) return;
       const dataset = await api<Dataset>(`/datasets/${job.result.dataset_id}`, { signal: controller.signal });
       if(controller.signal.aborted)return;setResult(dataset);
+      datasetRefreshAttempted = true;
       const refreshed=await Promise.allSettled([refreshJobs(),refreshDatasets()]);
       if(!controller.signal.aborted&&refreshed.some(value=>value.status==='rejected'))setError(t('Dataset created. Refresh the dataset list to see it.'));
     } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : t("모델 생성 실패")); }
-    finally { if(pending.current===controller)submitting.current=false;if (!controller.signal.aborted) { setBusy(false); void refreshDatasets().catch(() => {}); void loadRegistrations(); } }
+    finally { if(pending.current===controller)submitting.current=false;if (!controller.signal.aborted) { setBusy(false); if (!datasetRefreshAttempted) void refreshDatasets().catch(() => {}); void loadRegistrations(); } }
   }
   return <div className="modeler"><section className="panel"><div className="section-heading"><div><Layers3 size={18} /><h2>{t(purpose === 'sources' ? "Add data sources" : "Transformation method")}</h2><span className="badge neutral">{t(purpose === 'sources' ? "Import · Connect" : "Prepare · Join · Pivot")}</span></div><div className="segmented">{([['prepare', t("전처리")], ['join', t("결합 (Join)")], ['pivot', t("가상 피벗")], ['connect', t("데이터 연결")], ['import', t("Advanced file import")]] as const).filter(([value]) => purpose === 'sources' ? ['import', 'connect'].includes(value) : ['prepare', 'join', 'pivot'].includes(value)).map(([value, label]) => <button key={value} disabled={busy} className={tab === value ? 'active' : ''} onClick={() => { setTab(value); setConnection(''); setTable(''); setError(''); setResult(null); }}>{label}</button>)}</div></div>
     {tab === 'prepare' ? <DataPreparation onSource={onSource} datasets={datasets} selectedId={selectedId} onCreated={onCreated} refreshDatasets={refreshDatasets} /> : <div className="modeler-body"><div className="modeler-settings"><label className="field"><span>{t("결과 데이터셋 이름")}</span><input value={name} onChange={event => setName(event.target.value)} maxLength={120} disabled={busy} /></label>

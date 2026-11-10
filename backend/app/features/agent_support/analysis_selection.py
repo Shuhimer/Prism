@@ -8,7 +8,7 @@ from .recovery import InputFailure
 def resolve_features(args):
     if getattr(args, 'feature_selection', 'explicit') == 'explicit':
         return args
-    profile = storage.get(args.dataset_id)
+    profile = storage.metadata_profile(args.dataset_id)
     if args.config.method != 'descriptive' or args.config.features:
         raise InputFailure('analysis_selection_invalid', ['all_columns is supported only for descriptive statistics with an empty features list. Other methods require explicit measured features and semantic roles.'])
     config = args.config.model_copy(update={'features': [column['name'] for column in profile['columns']]})

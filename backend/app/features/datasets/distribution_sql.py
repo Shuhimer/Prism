@@ -22,9 +22,9 @@ def summarize(identifier,spec):
     materialized=storage.definition(identifier)['kind']=='file'
     with engine.session() as conn:
         conn.execute('SET preserve_insertion_order=true')
-        total=conn.execute(f'SELECT count(*) FROM ({source})').fetchone()[0]
+        total=None if spec.mode=='all' else conn.execute(f'SELECT count(*) FROM ({source})').fetchone()[0]
         mode=('random' if total>100000 else 'all') if spec.mode=='auto' else spec.mode
-        n=min(total,spec.row_limit);selected=source
+        n=min(total,spec.row_limit) if total is not None else 0;selected=source
         if mode!='all' and n<total:
             # Joins/pivots do not preserve input order. Use the same canonical
             # whole-row order for every column so sampled indices stay aligned.
@@ -40,6 +40,7 @@ def summarize(identifier,spec):
         valid='value IS NOT NULL AND isfinite(TRY_CAST(value AS DOUBLE))' if numeric else 'value IS NOT NULL'
         stats=conn.execute(f'SELECT count(*),count(*) FILTER(WHERE value IS NULL),count(*) FILTER(WHERE {valid})'+(f',min(value) FILTER(WHERE {valid}),max(value) FILTER(WHERE {valid})' if numeric else '')+f' FROM ({selected})').fetchone()
         count,missing,usable=stats[:3]
+        if total is None:total=count
         result={'total_rows':total,'observation_basis':mode,'requested_rows':None if mode=='all' else spec.row_limit,
                 'coverage':'full' if count==total else 'partial','kind':'numeric' if numeric else 'categorical',
                 'analyzed_rows':count,'denominator':count,'missing_count':missing,'invalid_count':count-missing-usable,

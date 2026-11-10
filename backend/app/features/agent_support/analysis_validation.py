@@ -14,10 +14,11 @@ def _check(*args, **kwargs):
 
 
 @storage.pinned_entry
+@storage.metadata_entry
 def assess(args):
     from .analysis_selection import resolve_features
     args = resolve_features(args)
-    profile = storage.get(args.dataset_id)
+    profile = storage.metadata_profile(args.dataset_id)
     available = {column['name']: column['dtype'] for column in profile['columns']}
     if len(set(args.config.features)) != len(args.config.features) or any(name not in available for name in args.config.features):
         raise HTTPException(422, '선택한 열이 데이터셋에 없습니다.')
@@ -28,7 +29,7 @@ def assess(args):
         result = _check(args.dataset_id, args.config, source_override=filtered,
                        profile_override={**profile, 'rows': count})
     else:
-        result = _check(args.dataset_id, args.config)
+        result = _check(args.dataset_id, args.config, profile_override=profile)
     if args.config.method == 'bootstrap_mean_ci':
         from ..analytics.bootstrap_receipts import interval_preflight
         result = interval_preflight(result)
