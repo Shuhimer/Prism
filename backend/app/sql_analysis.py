@@ -25,6 +25,7 @@ def result_base(profile, request):
 
 @storage.pinned_entry
 @measured
+@storage.metadata_entry
 def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None = None):
     import hashlib
     import json
@@ -101,7 +102,7 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         result['population_rows'] = result['source_rows']
         result['provenance']['scope'] = {
             'filters': result['filters'],
-            'dataset_rows': storage.get(identifier)['rows'],
+            'dataset_rows': storage.metadata_profile(identifier)['rows'],
             'population_rows': result['source_rows'],
         }
         result['notes'].insert(0, f'활성 필터 범위 {result["source_rows"]:,}행에 대한 분석입니다.')
@@ -129,7 +130,7 @@ def _run(identifier, request: AnalysisConfig, filters=None, source_override=None
 def _execute(identifier, request: AnalysisConfig, filters=None, source_override=None, profile_override=None):
     if request.tuning.enabled and request.method not in {'logistic_classification','random_forest_classification','gradient_boosting_classification','autoregression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
         raise HTTPException(422, 'This method does not support automatic parameter search.')
-    profile=profile_override or storage.get(identifier)
+    profile=profile_override or storage.metadata_profile(identifier)
     numeric=[col['name'] for col in profile['columns'] if col['numeric']]
     from .features.analytics.aggregate_handlers import get_handler
     from .features.analytics.ordered_handlers import get_handler as ordered_handler

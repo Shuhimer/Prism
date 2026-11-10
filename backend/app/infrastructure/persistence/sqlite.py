@@ -12,7 +12,7 @@ _pool = ContextVar('sqlite_chart_connections', default=None)
 
 @contextmanager
 def reuse_connections():
-    """Reuse idle handles only within one synchronous chart, never across threads."""
+    """Reuse idle handles only within one synchronous operation, never across threads."""
     current = _pool.get()
     if current is not None and not current['closed'] and current['thread'] == get_ident():
         yield
@@ -44,7 +44,7 @@ def _fingerprint(script):
 
 @contextmanager
 def connection(path):
-    """Each lease commits/rolls back; chart-scoped idle handles close at exit."""
+    """Each lease commits/rolls back; operation-scoped idle handles close at exit."""
     state = _pool.get()
     state = state if state is not None and not state['closed'] and state['thread'] == get_ident() else None
     key = _file_key(path) if state is not None else None

@@ -59,35 +59,39 @@ def capture_pins(value):
 
 
 _catalog = contextvars.ContextVar('catalog', default=None)
-_chart_profiles = contextvars.ContextVar('chart_profiles', default=None)
+_metadata_profiles = contextvars.ContextVar('metadata_profiles', default=None)
 
 
-def chart_entry(function):
+def metadata_entry(function):
+    """Share local catalog reads inside one synchronous operation."""
     @wraps(function)
     def wrapped(*args, **kwargs):
         from .cluster.context import enabled
         if enabled():
             return function(*args, **kwargs)
-        from .infrastructure.persistence.sqlite import reuse_connections
+        current = _metadata_profiles.get()
         from threading import get_ident
+        if current is not None and current['active'] and current['thread'] == get_ident():
+            return function(*args, **kwargs)
+        from .infrastructure.persistence.sqlite import reuse_connections
         state = {'thread': get_ident(), 'profiles': {}, 'active': True}
-        token = _chart_profiles.set(state)
+        token = _metadata_profiles.set(state)
         try:
             with reuse_connections():
                 return function(*args, **kwargs)
         finally:
             state['active'] = False
             state['profiles'].clear()
-            _chart_profiles.reset(token)
+            _metadata_profiles.reset(token)
     return wrapped
 
 
-def chart_profile(identifier):
+def metadata_profile(identifier):
     """Request-only profile snapshot; revalidate visibility/dependencies on reuse."""
     from threading import get_ident
     from copy import deepcopy
     from .cluster.context import identity
-    state = _chart_profiles.get()
+    state = _metadata_profiles.get()
     if state is None or not state['active'] or state['thread'] != get_ident():
         return get(identifier)
     def cache_key():
@@ -103,6 +107,11 @@ def chart_profile(identifier):
         assets.visible('dataset', identifier)
         authorize_payload({'identifier': identifier})
     return deepcopy(cache[key])
+
+
+# Compatibility for existing chart integrations.
+chart_entry = metadata_entry
+chart_profile = metadata_profile
 
 
 def catalog_path(): return Path(_catalog.get() or DB_PATH)

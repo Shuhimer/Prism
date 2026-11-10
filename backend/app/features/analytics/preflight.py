@@ -27,10 +27,11 @@ GROUPED={'welch_anova','ks_2samp','ttest','anova','mannwhitney','kruskal','leven
 MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
 @storage.pinned_entry
+@storage.metadata_entry
 def check(identifier,request,source_override=None,profile_override=None,*,_frame_ols=False):
     from .evaluation import validation_policy
     validation = validation_policy(request)
-    profile=profile_override or storage.get(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
+    profile=profile_override or storage.metadata_profile(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
     features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
     class_details={};processed_details={};ols_details={}
     if method=='gaussian_mixture':scope=policy(request.model_copy(update={'features':features}))

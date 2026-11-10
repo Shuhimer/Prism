@@ -118,6 +118,7 @@ def rank(columns, stats, rows, request):
 
 
 @storage.pinned_entry
+@storage.metadata_entry
 def recommend(identifier, request):
     from ..datasets.statistics import ensure, candidate_stats
     profile=ensure(identifier); columns=profile['columns']; by_name={c['name']:c for c in columns}
