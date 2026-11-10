@@ -1,0 +1,18 @@
+/* Batch previews retain a stable viewport footprint while deferring data and renderers. */
+.batch-chart-section{min-width:0;scroll-margin-top:80px}
+.batch-chart-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+.batch-chart-toolbar h2{font-size:16px;margin:0}
+.batch-chart-grid{display:grid;grid-template-columns:var(--batch-grid-columns,repeat(auto-fit,minmax(min(100%,360px),1fr)));gap:16px;align-items:start}
+.batch-chart-card{min-width:0;overflow:hidden}
+.batch-chart-card .preview-heading{padding:14px 16px;min-height:56px;gap:8px}
+.batch-chart-card h3{margin:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.batch-chart-card .chart-canvas,.batch-chart-placeholder{height:300px;min-height:300px}
+.batch-chart-placeholder{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px;color:var(--text-muted);font-size:12px;text-align:center;overflow-wrap:anywhere}
+.batch-chart-card>.small-note{min-height:300px;padding:20px}
+.batch-mode-control{display:flex;border:1px solid var(--border);border-radius:6px;padding:3px;gap:4px;margin-bottom:14px}
+.batch-mode-control button{flex:1;padding:7px 8px;border:0;border-radius:4px;background:transparent;color:var(--text-muted);font:inherit;cursor:pointer}
+.batch-mode-control button.active{background:var(--surface-muted);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+@media(max-width:700px){.batch-chart-grid{grid-template-columns:minmax(0,1fr)}.batch-chart-toolbar{gap:8px}}
+
+.batch-chart-layout-controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.batch-chart-layout-controls .field{margin:0;min-width:100px}

@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+
+const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const load=async path=>import('data:text/javascript;base64,'+Buffer.from(compile(await readFile(new URL(path,import.meta.url),'utf8'))).toString('base64'));
+const batch=await load('../../src/features/charts/batchCharts.ts');
+const {recommendedSelection}=await load('../../src/features/analytics/recommendationSelection.ts');
+
+test('batch chart columns respect chart compatibility and emitted configs are unique, bounded, and independent',()=>{
+ const dataset={columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
+ assert.deepEqual([...batch.batchChartKinds],['scatter','bubble','density2d','line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line']);
+ for(const kind of ['scatter','bubble','density2d'])assert.deepEqual(batch.batchColumns(dataset,kind),['revenue','date']);
+ assert.deepEqual(batch.batchColumns(dataset,'bar'),['region','revenue','date']);
+ assert.deepEqual(batch.batchColumns({columns:[{name:'when',numeric:false,dtype:'TIMESTAMP'},{name:'text',numeric:false,dtype:'VARCHAR'}]},'scatter'),['when']);
+ assert.deepEqual(batch.batchColumns(null,'scatter'),[]);
+ const base={kind:'line',title:'Revenue',x:'date',y:'revenue'};
+ const configs=batch.batchConfigs(base,['revenue','date','revenue','missing'],['revenue','date']);
+ assert.deepEqual(configs.map(config=>config.x),['revenue','date']);
+ assert.notEqual(configs[0],base);assert.notEqual(configs[0],configs[1]);
+ assert.equal(configs[0].title,'Revenue · revenue');assert.deepEqual(configs.map(config=>config.x_type),['auto','auto']);
+ const filtered=batch.batchConfigs({...base,filters:[{column:'region',operator:'eq',value:'west'}],y_type:'log'},['date'],['date'])[0];
+ assert.deepEqual(filtered.filters,[{column:'region',operator:'eq',value:'west'}]);
+ assert.equal(filtered.y_type,'log');
+ assert.equal(batch.batchConfigs({...base,title:'T'.repeat(130)},['date'],['date'])[0].title.length,120);
+ const names=Array.from({length:batch.MAX_BATCH_CHARTS+5},(_,i)=>`x${i}`);
+ const bounded=batch.batchConfigs(base,names,names);
+ assert.equal(bounded.length,batch.MAX_BATCH_CHARTS);assert.equal(bounded.at(-1).x,'x99');
+});
+
+test('recommendation selection honors backend order, minimum and maximum bounds, add/replace modes, and invalid results',()=>{
+ assert.deepEqual(recommendedSelection(['c','a','b'],['z'],1,2,false),['c','a']);
+ assert.deepEqual(recommendedSelection(['c','a'],['z'],1,3,true),['z','c','a']);
+ assert.deepEqual(recommendedSelection(['c','a'],['z'],1,2,true),['z','c']);
+ assert.equal(recommendedSelection(['c','a','b'],[],2,4,false,1),null);
+ assert.equal(recommendedSelection(['c','a','b'],[],1,2,false,99),null);
+ assert.deepEqual(recommendedSelection(['c','a','b'],['z','c','z'],1,5,true),['z','c','a','b']);
+ assert.equal(recommendedSelection([],['z'],1,3,false),null);
+ assert.equal(recommendedSelection(['c'],[],2,4,false),null);
+ assert.equal(recommendedSelection(['c','a'],['z'],1,0,true),null);
+ assert.equal(recommendedSelection(['c','a'],['z'],1,-1,true),null);
+});
+
+test('unsafe recommendation counts do not create oversized or malformed selections',()=>{
+ assert.equal(recommendedSelection(['c','a'],[],1,2,false,Number.NaN),null);
+ assert.equal(recommendedSelection(['c','a'],[],1,2,false,Number.POSITIVE_INFINITY),null);
+ assert.equal(recommendedSelection(['c','a'],[],1,2,false,Number.NEGATIVE_INFINITY),null);
+});

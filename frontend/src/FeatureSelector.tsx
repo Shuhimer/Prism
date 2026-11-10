@@ -1,3 +1,4 @@
+import './features/inputs/featureSelector.css';
 import { t, tr, tx } from './i18n';
 import { type ReactNode, useRef, useState } from 'react';
 import { CheckCheck, ChevronLeft, ChevronRight, Filter, Search, X } from 'lucide-react';
