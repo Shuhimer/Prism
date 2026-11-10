@@ -2,6 +2,12 @@
 from contextlib import contextmanager
 import hashlib
 import sqlite3
+from functools import lru_cache
+
+
+@lru_cache(maxsize=64)
+def _fingerprint(script):
+    return hashlib.sha256(script.encode()).hexdigest()
 
 
 @contextmanager
@@ -15,7 +21,7 @@ def connection(path):
         handle.close()
 
 
-def ensure_schema(handle, name, script):
+def ensure_schema(handle, name, script, upgrade=None):
     """Apply idempotent DDL only when its fingerprint changes.
 
     Call before starting a feature transaction. The marker lives in the database,
@@ -25,12 +31,14 @@ def ensure_schema(handle, name, script):
     if handle.in_transaction:
         raise RuntimeError('Schema initialization must precede the feature transaction')
     handle.execute('CREATE TABLE IF NOT EXISTS prism_local_schemas (name TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)')
-    fingerprint = hashlib.sha256(script.encode()).hexdigest()
+    fingerprint = _fingerprint(script)
     row = handle.execute('SELECT fingerprint FROM prism_local_schemas WHERE name=?', (name,)).fetchone()
     if row and row[0] == fingerprint:
         return
     try:
         handle.executescript('BEGIN IMMEDIATE;\n' + script)
+        if upgrade is not None:
+            upgrade(handle)
         handle.execute('INSERT INTO prism_local_schemas VALUES (?,?) ON CONFLICT(name) DO UPDATE SET fingerprint=excluded.fingerprint', (name, fingerprint))
         handle.commit()
     except BaseException:

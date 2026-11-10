@@ -21,7 +21,8 @@ def profile(identifier):
 
 def _chart(identifier,config):
     from .features.visualization.contracts import validate, extended
-    columns={c['name']:c['dtype'] for c in storage.get(identifier)['columns']}
+    profile=storage.get(identifier)
+    columns={c['name']:c['dtype'] for c in profile['columns']}
     validate(config,columns)
     if extended(config,columns):
         from .features.visualization.service import prepare
@@ -30,7 +31,6 @@ def _chart(identifier,config):
     if backend()=='polars':
         from . import polars_charts,polars_engine as p
         reason=spill_reason() or p.unsafe_reason(identifier)
-        profile=storage.get(identifier)
         if config.kind=='box' and profile['rows']>100000: reason='대용량 상자그림의 bounded 근사 분위수'
         if config.aggregation=='median' and profile['rows']>100000: reason='정확 중앙값의 spill 실행'
         grouping=[config.x]+([config.group] if config.kind=='stacked' else [])

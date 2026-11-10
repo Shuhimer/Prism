@@ -71,6 +71,18 @@ def use_catalog(path):
     finally: _catalog.reset(token)
 
 
+_DATASET_SCHEMA = """CREATE TABLE IF NOT EXISTS datasets (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, rows INTEGER, columns INTEGER, content BLOB NOT NULL, definition TEXT, profile_json TEXT);
+CREATE TABLE IF NOT EXISTS job_dataset_pins (job_id TEXT PRIMARY KEY,pins TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, result TEXT, error TEXT);"""
+
+
+def _upgrade_dataset_columns(connection):
+    existing = {row[1] for row in connection.execute('PRAGMA table_info(datasets)')}
+    for column in ['definition', 'profile_json']:
+        if column not in existing:
+            connection.execute(f'ALTER TABLE datasets ADD COLUMN {column} TEXT')
+
+
 @contextmanager
 def connect():
     from .cluster.context import enabled
@@ -78,15 +90,8 @@ def connect():
     path = catalog_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite_connection(path) as connection:
-        connection.execute('CREATE TABLE IF NOT EXISTS datasets (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, rows INTEGER, columns INTEGER, content BLOB NOT NULL, definition TEXT, profile_json TEXT)')
-        existing = {row[1] for row in connection.execute('PRAGMA table_info(datasets)')}
-        for column in ['definition','profile_json']:
-            if column not in existing:
-                try: connection.execute(f'ALTER TABLE datasets ADD COLUMN {column} TEXT')
-                except sqlite3.OperationalError as exc:
-                    if 'duplicate column' not in str(exc): raise
-        connection.execute('CREATE TABLE IF NOT EXISTS job_dataset_pins (job_id TEXT PRIMARY KEY,pins TEXT NOT NULL)')
-        connection.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, result TEXT, error TEXT)')
+        from .infrastructure.persistence.sqlite import ensure_schema
+        ensure_schema(connection, 'datasets-v1', _DATASET_SCHEMA, _upgrade_dataset_columns)
         yield connection
 
 
@@ -262,7 +267,9 @@ def get(identifier):
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
     item=definition(identifier)
     if item['kind'] in {'join','pivot'} or item.get('preparation'): authorize_payload({'identifier':identifier})
-    if row[2]: profile=json.loads(row[2])
+    if row[2]:
+        from .infrastructure.persistence.metadata_cache import profile_copy
+        profile=profile_copy(row[2])
     else:
         from . import execution
         from .features.datasets.statistics import local_lock

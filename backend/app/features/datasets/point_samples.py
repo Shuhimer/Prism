@@ -14,7 +14,7 @@ from threading import RLock
 
 from ... import storage
 
-VERSION=2
+VERSION=3
 _locks=[RLock() for _ in range(33)]
 
 
@@ -47,11 +47,11 @@ def location(identifier,config,implementation):
     validate(config,columns)
     # The extended implementation has its own entry: do not store it twice.
     if implementation!='extended' and extended(config,columns):return None
-    settings=config.model_dump(exclude={'title','color'})
+    settings=config.model_dump_json(exclude={'title','color'})
     key={'version':VERSION,'workspace':identity().workspace,'catalog':str(storage.catalog_path().resolve()),
-         'physical':storage.resolve_identifier(identifier),'definition':definition,'settings':settings,
+         'physical':storage.resolve_identifier(identifier),'definition':definition,
          'cap':budget(config),'implementation':implementation}
-    digest=hashlib.sha256(json.dumps(key,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    digest=hashlib.sha256(json.dumps(key,sort_keys=True,ensure_ascii=False).encode()+b'\0'+settings.encode()).hexdigest()
     return storage.catalog_path().parent/'point-samples',digest
 
 
