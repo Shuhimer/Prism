@@ -6,9 +6,10 @@
 .batch-chart-card{min-width:0;overflow:hidden}
 .batch-chart-card .preview-heading{padding:14px 16px;min-height:56px;gap:8px}
 .batch-chart-card h3{margin:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.batch-chart-card .chart-canvas,.batch-chart-placeholder{height:300px;min-height:300px}
-.batch-chart-placeholder{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px;color:var(--text-muted);font-size:12px;text-align:center;overflow-wrap:anywhere}
-.batch-chart-card>.small-note{min-height:300px;padding:20px}
+.batch-chart-viewport{width:100%;aspect-ratio:3/2;min-width:0;overflow:hidden}
+.batch-chart-viewport .chart-canvas,.batch-chart-placeholder{width:100%;height:100%;min-height:0}
+.batch-chart-placeholder{display:flex;flex-direction:column;justify-content:safe center;overflow:auto;align-items:center;gap:12px;padding:20px;color:var(--text-muted);font-size:12px;text-align:center;overflow-wrap:anywhere}
+.batch-chart-viewport>.small-note{height:100%;margin:0;padding:20px;overflow:auto}
 .batch-mode-control{display:flex;border:1px solid var(--border);border-radius:6px;padding:3px;gap:4px;margin-bottom:14px}
 .batch-mode-control button{flex:1;padding:7px 8px;border:0;border-radius:4px;background:transparent;color:var(--text-muted);font:inherit;cursor:pointer}
 .batch-mode-control button.active{background:var(--surface-muted);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}

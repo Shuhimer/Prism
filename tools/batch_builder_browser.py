@@ -40,9 +40,6 @@ def run_browser(url, provider, output, rows):
         expect(selector.locator('.feature-toolbar')).to_contain_text('20 / 100');expect(page.locator('.batch-chart-card')).to_have_count(20)
         per_row=page.get_by_label('행당 차트 수',exact=True);grid=page.locator('.batch-chart-grid')
         columns=lambda:int(page.evaluate("getComputedStyle(document.querySelector('.batch-chart-grid')).gridTemplateColumns.trim().split(/\\s+/).length"))
-        select_value(per_row,'3');assert columns()==3,'Three-column choice did not produce three CSS tracks'
-        select_value(per_row,'1');assert columns()==1,'One-column choice did not produce one CSS track'
-        select_value(per_row,'3');assert columns()==3
         page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(1200)
         batch_requests=lambda:requests[requests_before_batch:]
         initial=len({request.get('x') for request in batch_requests() if request.get('x')})
@@ -52,6 +49,22 @@ def run_browser(url, provider, output, rows):
             card.scroll_into_view_if_needed();expect(card.locator('.chart-canvas')).to_be_visible(timeout=30000)
         final_unique=len({request.get('x') for request in batch_requests() if request.get('x')})
         assert final_unique==20,(initial,final_unique)
+        requests_before_layout=len(requests);aspect_measurements={}
+        for count in ('1','2','3','4'):
+            select_value(per_row,count);page.wait_for_timeout(180)
+            assert columns()==int(count),f'{count}-column choice did not produce {count} CSS tracks'
+            card=page.locator('.batch-chart-card').first;card.scroll_into_view_if_needed()
+            expect(card.locator('.batch-chart-viewport')).to_be_visible()
+            expect(card.locator('.chart-canvas canvas').first).to_be_visible(timeout=15000)
+            viewport=card.locator('.batch-chart-viewport').bounding_box()
+            canvas=card.locator('.chart-canvas canvas').first.bounding_box()
+            viewport_ratio=viewport['width']/viewport['height'];canvas_ratio=canvas['width']/canvas['height']
+            assert abs(viewport_ratio-1.5)<0.025,(count,viewport)
+            assert abs(canvas_ratio-1.5)<0.06,(count,canvas)
+            assert abs(viewport_ratio-canvas_ratio)<0.06,(count,viewport_ratio,canvas_ratio)
+            aspect_measurements[count]={'viewport':[round(viewport['width'],1),round(viewport['height'],1)],'canvas':[round(canvas['width'],1),round(canvas['height'],1)],'viewport_ratio':round(viewport_ratio,3),'canvas_ratio':round(canvas_ratio,3)}
+        assert len(requests)==requests_before_layout,'Layout changes recomputed loaded charts'
+        select_value(per_row,'3');assert columns()==3
         request_total=len(requests);page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(400)
         for card in cards:card.scroll_into_view_if_needed();page.wait_for_timeout(50)
         assert len(requests)==request_total,'Scrolling back refetched completed charts'
@@ -60,6 +73,7 @@ def run_browser(url, provider, output, rows):
         assert len(requests)==before,'Title or color caused a chart query'
         page.locator('.advanced-settings summary').click();page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)
         page.screenshot(path=str(output/'batch-grid-3.png'))
+        page.screenshot(path=str(output/'batch-aspect-3.png'))
         select_value(per_row,'auto');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)
         page.screenshot(path=str(output/'batch-light.png'))
         page.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))");page.wait_for_timeout(250);page.screenshot(path=str(output/'batch-dark.png'))
@@ -90,11 +104,13 @@ def run_browser(url, provider, output, rows):
         expect(page.get_by_label('행당 차트 수',exact=True)).to_have_value('3');expect(page.locator('.batch-chart-card')).to_have_count(20);assert columns()==3,'Layout preference did not persist across reload'
         page.set_viewport_size({'width':390,'height':844});page.evaluate('window.scrollTo(0,0)');select_value(page.get_by_label('행당 차트 수',exact=True),'4');page.wait_for_timeout(250)
         assert columns()==1,'Mobile layout must stay one column even when four is selected'
+        mobile_viewport=page.locator('.batch-chart-card').first.locator('.batch-chart-viewport').bounding_box()
+        assert abs(mobile_viewport['width']/mobile_viewport['height']-1.5)<0.025,mobile_viewport
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         page.screenshot(path=str(output/'batch-mobile.png'))
         assert not errors,errors
-        (output/'batch-result.json').write_text(json.dumps({'status':'passed','selected':20,'time_column_included':True,'grid_columns':[1,3],'layout_persisted':True,'mobile_forces_single_column':True,'initial_unique_visible_x':initial,'final_unique_x':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))
-        browser.close();print(f'PASS: lazy {initial}/20 →{final_unique}/20 unique Xs, scrollback reuses data, save20, capacity guarded')
+        (output/'batch-result.json').write_text(json.dumps({'status':'passed','selected':20,'time_column_included':True,'grid_columns':[1,2,3,4],'aspect_measurements':aspect_measurements,'mobile_forces_single_column':True,'initial_unique_visible_x':initial,'final_unique_x':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))
+        browser.close();print(f'PASS: 3:2 preview and canvas at columns 1–4; aspect changes made no chart requests; lazy {initial}/20 →{final_unique}/20, save/capacity checks pass')
 
 if __name__=='__main__':
     harness.run_browser=run_browser
