@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from app import relational, sql_analysis, storage
-from app.analysis import AnalysisConfig
+from app.analysis import AnalysisConfig, run as run_frame
 from app.query_models import CrossFilter, JoinSpec, PivotSpec
 
 
@@ -41,6 +41,41 @@ def test_descriptive_scope_missing_values_and_provenance(monkeypatch):
     definition = storage.definition(source['id'])
     assert value['provenance']['definition_sha256'] == hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest()
     assert value['provenance']['scope'] == {'filters': [selection().model_dump()], 'dataset_rows': 4, 'population_rows': 3}
+
+
+def test_descriptive_rows_follow_source_schema_order_for_sql_and_frame_paths():
+    frame = pd.DataFrame({
+        'z_measure': [1., 2., 3.],
+        'category': ['B', 'A', 'B'],
+        'event_time': pd.date_range('2026-01-01', periods=3),
+        'a_measure': [4., 5., 6.],
+    })
+    source = storage.save('descriptive order', frame)
+    # This mirrors a prior manual selection followed by Select All: selected
+    # order differs from source order, but the final result should use schema order.
+    request = AnalysisConfig(method='descriptive', features=['a_measure', 'event_time', 'z_measure', 'category'])
+    expected = list(frame.columns)
+    for result in (sql_analysis.run(source['id'], request), run_frame(frame, request)):
+        assert result['parameters']['features'] == expected
+        assert [row['column'] for row in result['tables'][0]['rows']] == expected
+    # A non-exhaustive manual selection follows source-relative order as well.
+    subset = AnalysisConfig(method='descriptive', features=['a_measure', 'category'])
+    result = sql_analysis.run(source['id'], subset)
+    assert result['parameters']['features'] == ['category', 'a_measure']
+    assert [row['column'] for row in result['tables'][0]['rows']] == ['category', 'a_measure']
+    # The canonicalization is descriptive-only; independent numeric analyses
+    # retain their explicit request order.
+    independent = AnalysisConfig(method='normality', features=['a_measure', 'z_measure'])
+    for result in (sql_analysis.run(source['id'], independent), run_frame(frame, independent)):
+        assert [entry['column'] for entry in result['column_results']] == ['a_measure', 'z_measure']
+
+
+def test_descriptive_unknown_feature_is_preserved_for_normal_validation():
+    source = storage.save('descriptive missing', pd.DataFrame({'z': [1, 2], 'a': ['x', 'y']}))
+    request = AnalysisConfig(method='descriptive', features=['missing', 'a', 'z'])
+    with pytest.raises(HTTPException) as error:
+        sql_analysis.run(source['id'], request)
+    assert error.value.status_code == 422
 
 
 def test_regression_filters_before_training_and_counts_missing():

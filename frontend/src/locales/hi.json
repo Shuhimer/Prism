@@ -4369,5 +4369,8 @@
   "Charts: {0}": "Charts: {0}",
   "Edit chart": "Edit chart",
   "A builder collection requires 1 to 100 charts.": "A builder collection requires 1 to 100 charts.",
-  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection."
+  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection.",
+  "Y columns": "Y कॉलम",
+  "Select Y columns": "Y कॉलम चुनें",
+  "This Y column is already selected. Edit its chart instead.": "यह Y कॉलम पहले से चुना गया है। इसका चार्ट संपादित करें।"
 }

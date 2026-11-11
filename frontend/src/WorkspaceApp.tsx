@@ -249,7 +249,13 @@ export function WorkspaceApp() {
     if (proposal.type === 'update_chart' && !proposal.board_id) {
       if((builderCharts.length>1||builderSelection?.charts)&&proposal.charts[0].metric)throw new Error(t('Open mixed-dataset or metric collections in a dashboard.'));
       if(builderSelection?.charts&&builderCharts.length){const charts=builderCharts.map((chart,index)=>index===(builderSelection.active_index||0)?{...proposal.charts[0]}:chart);setBuilderSelection({...builderSelection,charts});setConfig(charts[0]);}
-      else {if(builderSelection&&builderCharts.length&&proposal.charts[0].x!==config.x)setBuilderSelection({...builderSelection,names:builderCharts.map((chart,index)=>index===0?proposal.charts[0].x:chart.x)});setConfig({...proposal.charts[0]});}setNotice(t("빌더 차트를 수정했습니다."));return;
+      else {
+        if(builderSelection&&builderCharts.length&&proposal.charts[0].y!==config.y){
+          if(builderCharts.slice(1).some(chart=>chart.y===proposal.charts[0].y))throw new Error(t('This Y column is already selected. Edit its chart instead.'));
+          setBuilderSelection({...builderSelection,names:builderCharts.map((chart,index)=>index===0?proposal.charts[0].y:chart.y)});
+        }
+        setConfig({...proposal.charts[0]});
+      }setNotice(t("빌더 차트를 수정했습니다."));return;
     }
     if (proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
       if(proposal.type === 'set_filters') {setAgentFilter({datasetId:proposal.dataset_id,filters:proposal.filters || [],nonce:Date.now(),widgetId:proposal.widget_id,boardId:board.id});go('dashboard');setNotice(t("연동 필터를 적용했습니다."));return;}

@@ -4369,5 +4369,8 @@
   "Charts: {0}": "Charts: {0}",
   "Edit chart": "Edit chart",
   "A builder collection requires 1 to 100 charts.": "A builder collection requires 1 to 100 charts.",
-  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection."
+  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection.",
+  "Y columns": "Colunas Y",
+  "Select Y columns": "Selecionar colunas Y",
+  "This Y column is already selected. Edit its chart instead.": "Esta coluna Y já está selecionada. Edite o gráfico correspondente."
 }

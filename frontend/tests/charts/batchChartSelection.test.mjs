@@ -8,11 +8,15 @@ const load=async path=>import('data:text/javascript;base64,'+Buffer.from(compile
 const batch=await load('../../src/features/charts/batchCharts.ts');
 const {recommendedSelection}=await load('../../src/features/analytics/recommendationSelection.ts');
 
-test('builder selection builds multi-X and arbitrary chart collections, scoped to one dataset',()=>{
+test('builder selection builds shared-X multi-Y templates and arbitrary chart collections, scoped to one dataset',()=>{
  const dataset={id:'d1',columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
- const base={kind:'line',title:'Sales',x:'date',y:'revenue'};
- const multiX=batch.builderSelectionCharts({scope:'d1:line',names:['date','revenue']},dataset,base);
- assert.deepEqual(multiX.map(chart=>chart.x),['date','revenue']);
+ const base={kind:'line',title:'Sales',x:'date',y:'revenue',aggregation:'count',x_type:'time',time_unit:'month',time_zone:'America/Los_Angeles',measures:['revenue']};
+ const multiY=batch.builderSelectionCharts({scope:'d1:line',names:['revenue','date']},dataset,base);
+ assert.deepEqual(multiY.map(chart=>chart.x),['date','date']);
+ assert.deepEqual(multiY.map(chart=>chart.y),['revenue','date']);
+ assert.deepEqual(multiY.map(chart=>chart.x_type),['time','time']);
+ assert.deepEqual(multiY.map(chart=>chart.time_unit),['month','month']);
+ assert.deepEqual(multiY.map(chart=>chart.time_zone),['America/Los_Angeles','America/Los_Angeles']);
  const custom=[{...base,title:'By region',x:'region'},{...base,title:'Over time',x:'date',kind:'bar'}];
  const selection=batch.builderProposalSelection(custom,'d1');
  assert.equal(selection.scope,'d1');assert.equal(selection.active_index,0);
@@ -38,25 +42,30 @@ test('preview keys survive clones and presentation edits while disambiguating du
  assert.notEqual(keys[0],keys[2]);
 });
 
-test('batch chart columns respect chart compatibility and emitted configs are unique, bounded, and independent',()=>{
+test('batch Y columns respect kind and aggregation compatibility and emitted configs preserve shared X',()=>{
  const dataset={columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
  assert.deepEqual([...batch.batchChartKinds],['scatter','bubble','density2d','line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line']);
- for(const kind of ['scatter','bubble','density2d'])assert.deepEqual(batch.batchColumns(dataset,kind),['revenue','date']);
- assert.deepEqual(batch.batchColumns(dataset,'bar'),['region','revenue','date']);
- assert.deepEqual(batch.batchColumns({columns:[{name:'when',numeric:false,dtype:'TIMESTAMP'},{name:'text',numeric:false,dtype:'VARCHAR'}]},'scatter'),['when']);
- assert.deepEqual(batch.batchColumns(null,'scatter'),[]);
- const base={kind:'line',title:'Revenue',x:'date',y:'revenue'};
+ for(const kind of ['scatter','bubble','density2d'])assert.deepEqual(batch.batchColumns(dataset,{kind,aggregation:'sum'}),['revenue','date']);
+ assert.deepEqual(batch.batchColumns(dataset,{kind:'bar',aggregation:'sum'}),['revenue']);
+ assert.deepEqual(batch.batchColumns(dataset,{kind:'bar',aggregation:'count'}),['region','revenue','date']);
+ assert.deepEqual(batch.batchColumns({columns:[{name:'when',numeric:false,dtype:'TIMESTAMP'},{name:'text',numeric:false,dtype:'VARCHAR'}]},{kind:'scatter',aggregation:'sum'}),['when']);
+ assert.deepEqual(batch.batchColumns(null,{kind:'scatter',aggregation:'sum'}),[]);
+ const base={kind:'line',title:'Revenue',x:'date',y:'revenue',x_type:'time',time_unit:'quarter',time_zone:'UTC',measures:['other']};
  const configs=batch.batchConfigs(base,['revenue','date','revenue','missing'],['revenue','date']);
- assert.deepEqual(configs.map(config=>config.x),['revenue','date']);
+ assert.deepEqual(configs.map(config=>config.x),['date','date']);
+ assert.deepEqual(configs.map(config=>config.y),['revenue','date']);
+ assert.deepEqual(configs.map(config=>config.measures),[[],[]]);
  assert.notEqual(configs[0],base);assert.notEqual(configs[0],configs[1]);
- assert.equal(configs[0].title,'Revenue · revenue');assert.deepEqual(configs.map(config=>config.x_type),['auto','auto']);
+ assert.equal(configs[0].title,'Revenue · revenue');assert.deepEqual(configs.map(config=>config.x_type),['time','time']);
+ assert.deepEqual(configs.map(config=>config.time_unit),['quarter','quarter']);
+ assert.deepEqual(configs.map(config=>config.time_zone),['UTC','UTC']);
  const filtered=batch.batchConfigs({...base,filters:[{column:'region',operator:'eq',value:'west'}],y_type:'log'},['date'],['date'])[0];
  assert.deepEqual(filtered.filters,[{column:'region',operator:'eq',value:'west'}]);
  assert.equal(filtered.y_type,'log');
  assert.equal(batch.batchConfigs({...base,title:'T'.repeat(130)},['date'],['date'])[0].title.length,120);
- const names=Array.from({length:batch.MAX_BATCH_CHARTS+5},(_,i)=>`x${i}`);
+ const names=Array.from({length:batch.MAX_BATCH_CHARTS+5},(_,i)=>`y${i}`);
  const bounded=batch.batchConfigs(base,names,names);
- assert.equal(bounded.length,batch.MAX_BATCH_CHARTS);assert.equal(bounded.at(-1).x,'x99');
+ assert.equal(bounded.length,batch.MAX_BATCH_CHARTS);assert.equal(bounded.at(-1).y,'y99');
 });
 
 test('recommendation selection honors backend order, minimum and maximum bounds, add/replace modes, and invalid results',()=>{

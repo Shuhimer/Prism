@@ -4369,5 +4369,8 @@
   "Charts: {0}": "차트: {0}개",
   "Edit chart": "차트 편집",
   "A builder collection requires 1 to 100 charts.": "빌더에는 차트 1~100개를 구성할 수 있습니다.",
-  "Chart source IDs must match the chart collection.": "차트 목록과 원천 데이터셋의 개수가 일치해야 합니다."
+  "Chart source IDs must match the chart collection.": "차트 목록과 원천 데이터셋의 개수가 일치해야 합니다.",
+  "Y columns": "Y 컬럼",
+  "Select Y columns": "Y 컬럼을 선택하세요",
+  "This Y column is already selected. Edit its chart instead.": "이미 선택한 Y 컬럼입니다. 해당 차트에서 편집해 주세요."
 }

@@ -20,6 +20,8 @@ from browser_navigation import navigation_item
 CREATE = 'qa:create mixed charts'
 EDIT = 'qa:edit active chart'
 STALE = 'qa:stale active chart'
+TEMPLATE = 'qa:update shared Y template'
+TEMPLATE_X = 'qa:update shared X template'
 
 
 def command_and_context(messages):
@@ -62,6 +64,25 @@ class Provider(harness.Provider):
                 'title': 'Mixed chart collection',
                 'reason': 'Create the requested collection using the inspected chart catalog.',
                 'charts': charts,
+            })
+        if command in {TEMPLATE,TEMPLATE_X}:
+            batch = context.get('builder_batch')
+            assert batch and batch.get('mode') == 'template', batch
+            charts = batch['charts']
+            assert len(charts) == 2 and charts[0]['x'] == charts[1]['x'], batch
+            if command == TEMPLATE:
+                assert [chart['y'] for chart in charts] == ['value', 'measure_2'], batch
+            else:
+                assert [chart['x'] for chart in charts] == ['record_id', 'record_id'], batch
+                assert [chart['y'] for chart in charts] == ['other', 'measure_2'], batch
+            changed = dict(charts[batch['active_index']])
+            if command == TEMPLATE: changed['y'] = 'other'
+            else: changed['x'] = 'group'
+            return tool('apply_visualization', {
+                'type': 'update_chart', 'dataset_id': context['dataset_id'],
+                'title': changed['title'],
+                'reason': 'Update a shared template field and preserve every selected Y.',
+                'charts': [changed],
             })
         if command in {EDIT, STALE}:
             batch = context.get('builder_batch')
@@ -158,12 +179,42 @@ def run_browser(url, provider, output, rows):
                 composer.press('Enter')
                 expect(agent.locator('.agent-thinking')).not_to_be_visible(timeout=60000)
 
+            # Exercise a real shared-X/multi-Y template before replacing it with
+            # the arbitrary mixed collection below.
+            search = page.get_by_label('차트 유형 검색', exact=True)
+            search.fill('line')
+            page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
+            select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수', exact=True), 'record_id')
+            page.get_by_role('button', name='다중 차트', exact=True).click()
+            y_selector = page.locator('.config-panel .feature-selector')
+            y_selector.get_by_role('button', name='전체 선택', exact=True).click()
+            y_selector.get_by_role('button', name='전체 해제', exact=True).click()
+            for name in ('value', 'measure_2'):
+                y_selector.get_by_role('checkbox', name=name, exact=True).check()
+            send(TEMPLATE)
+            expect(page.locator('.batch-chart-card')).to_have_count(2, timeout=30000)
+            template_context = next(item['request']['context'] for item in model_contexts
+                                    if item['request']['message'] == TEMPLATE)
+            assert template_context['builder_batch']['mode'] == 'template'
+            assert [chart['x'] for chart in template_context['builder_batch']['charts']] == ['record_id', 'record_id']
+            assert [chart['y'] for chart in template_context['builder_batch']['charts']] == ['value', 'measure_2']
+            expect(page.locator('.batch-chart-card h3').nth(0)).to_contain_text('other')
+            expect(page.locator('.batch-chart-card h3').nth(1)).to_contain_text('measure_2')
+            send(TEMPLATE_X)
+            x_context = next(item['request']['context'] for item in model_contexts
+                             if item['request']['message'] == TEMPLATE_X)
+            assert x_context['builder_batch']['mode'] == 'template'
+            assert [chart['x'] for chart in x_context['builder_batch']['charts']] == ['record_id', 'record_id']
+            assert [chart['y'] for chart in x_context['builder_batch']['charts']] == ['other', 'measure_2']
+            expect(page.locator('.batch-chart-card h3').nth(0)).to_contain_text('group')
+            expect(page.locator('.batch-chart-card h3').nth(1)).to_contain_text('measure_2')
+
             send(CREATE)
             expect(page.locator('.batch-chart-card')).to_have_count(3, timeout=30000)
             expect(page.locator('.batch-chart-card h3').nth(0)).to_contain_text('Category totals')
             expect(page.locator('.batch-chart-card h3').nth(1)).to_contain_text('Value versus other')
             expect(page.locator('.batch-chart-card h3').nth(2)).to_contain_text('Value trend')
-            expect(page.get_by_text('현재 작업 화면에 적용했습니다.', exact=True)).to_be_visible()
+            expect(page.locator('.agent-action-status').last).to_contain_text('현재 작업 화면에 적용했습니다.')
 
             # Open the second card with its pencil. The agent must receive the full
             # batch and active index, then patch that member only.

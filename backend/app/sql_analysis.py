@@ -146,6 +146,9 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 profile={**profile,'rows':count}
             return clean(handler.run_sql(connection,source,request,profile))
     features=list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    if request.method=='descriptive':
+        from .features.analytics.descriptive_order import source_ordered_features
+        features=source_ordered_features(features,(column['name'] for column in profile['columns']))
     request=request.model_copy(update={'features':features})
     from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns

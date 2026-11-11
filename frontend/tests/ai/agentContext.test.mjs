@@ -71,8 +71,8 @@ test('builder baseline rejects changed active index or another chart even when p
  assert.throws(()=>assertProposalCurrent(proposal,{...current,builderBatch:{...builderBatch,active_index:1}}));
  assert.throws(()=>assertProposalCurrent(proposal,{...current,builderBatch:{...builderBatch,charts:[config,{...config,title:'Edited elsewhere'}]}}));
 });
-test('builder mode distinguishes shared multi-X edits from independent collection edits',()=>{
- const charts=[config,{...config,title:'Other',x:'revenue'}];
+test('builder mode distinguishes shared-X multi-Y edits from independent collection edits',()=>{
+ const charts=[{...config,x:'date',y:'revenue'},{...config,title:'Other',x:'date',y:'cost'}];
  const template=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:0,builderCollection:false});
  const collection=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:0,builderCollection:true});
  assert.equal(template.builder_batch.mode,'template');assert.equal(collection.builder_batch.mode,'collection');

@@ -5,6 +5,7 @@ import polars as pl
 from playwright.sync_api import sync_playwright, expect
 import agent_questions_browser as harness
 from browser_inputs import select_value
+from browser_navigation import navigation_item
 
 ROOT=harness.ROOT
 
@@ -19,35 +20,57 @@ def run_browser(url, provider, output, rows):
         profile=page.request.get(url+'/api/me').json();profile['preferences'].update(language='ko',theme='light',navigation_position='top',auto_recommend=False)
         assert page.request.patch(url+'/api/me',data={key:profile[key] for key in ['display_name','preferences','revision']}).ok
         n=max(200,rows)
-        frame=pl.DataFrame({'time':[datetime(2026,1,1)+timedelta(hours=i) for i in range(n)],'value':[float(i%23) for i in range(n)],'other':[float(i%17) for i in range(n)],**{f'feature_{i:02}':[float((i*j)%31) for j in range(n)] for i in range(17)}})
+        frame=pl.DataFrame({'time':[datetime(2026,1,1)+timedelta(hours=i) for i in range(n)],'event_time':[datetime(2026,1,1)+timedelta(hours=i,minutes=5) for i in range(n)],'category':['group-'+str(i%5) for i in range(n)],**{f'feature_{i:02}':[float(((i+1)*j+j*j)%31) for j in range(n)] for i in range(20)}})
         buffer=io.BytesIO();frame.write_parquet(buffer)
         response=page.request.post(url+'/api/datasets',multipart={'file':{'name':'Batch browser fixture.parquet','mimeType':'application/octet-stream','buffer':buffer.getvalue()}});assert response.ok,response.text()
         dataset=response.json()
         boards=page.request.get(url+'/api/dashboards').json()
         board=boards[0] if boards else {'id':'batch-capacity-fixture','name':'Multi-chart fixture','revision':None}
-        base_widgets=[{'id':f'batch-capacity-{i}','datasetId':dataset['id'],'config':{'kind':'bar','title':f'Existing {i}','x':'time','y':'value','group':'','size':'','aggregation':'sum','bins':20,'color':'#6c5ce7','filter_column':'','filter_op':'contains','filter_value':''},'wide':False,'placed':False} for i in range(79)]
+        base_widgets=[{'id':f'batch-capacity-{i}','datasetId':dataset['id'],'config':{'kind':'bar','title':f'Existing {i}','x':'time','y':'feature_00','group':'','size':'','aggregation':'sum','bins':20,'color':'#6c5ce7','filter_column':'','filter_op':'contains','filter_value':''},'wide':False,'placed':False} for i in range(79)]
         response=page.request.put(url+f"/api/dashboards/{board['id']}",data={'name':board['name'],'widgets':base_widgets,'revision':board.get('revision')});assert response.ok,response.text()
         page.goto(url+'/?view=work')
         page.locator('.navigation-top').get_by_role('button',name='시각화',exact=True).click()
         page.locator('#workspace-navigation-popup').get_by_role('button',name='차트 빌더',exact=True).click()
-        search=page.get_by_label('차트 유형 검색',exact=True);search.fill('scatter');page.locator('.chart-gallery-grid button[data-chart-kind="scatter"]').click()
-        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'feature_00')
+        navigation_item(page,'기술통계·분포').click()
+        selector=page.locator('.config-panel .feature-selector')
+        search=selector.locator('.feature-search input');search.fill('feature_19')
+        selector.get_by_role('checkbox',name='feature_19',exact=True).check();search.fill('')
+        selector.get_by_role('button',name='전체 선택',exact=True).click()
+        execute=page.get_by_role('button',name='분석 실행',exact=True);expect(execute).to_be_enabled(timeout=30000);execute.click()
+        expect(page.locator('.analysis-results .badge')).to_have_text('완료',timeout=30000)
+        expected_columns=[column['name'] for column in dataset['columns']]
+        grid=page.get_by_role('grid',name='데이터 표',exact=True)
+        def row_cell(index):
+            return grid.get_by_role('row').nth(index+1).get_by_role('gridcell').first
+        expect(grid).to_be_visible(timeout=30000)
+        for index,name in enumerate(expected_columns[:5]):expect(row_cell(index)).to_have_text(name)
+        grid.screenshot(path=str(output/'descriptive-source-order.png'))
+        grid.get_by_role('button',name='column 기준 정렬',exact=True).click()
+        expect(row_cell(0)).to_have_text('category')
+        page.get_by_role('button',name='필터 및 정렬',exact=True).click()
+        page.get_by_role('dialog').get_by_role('button',name='필터·정렬 초기화',exact=True).click()
+        for index,name in enumerate(expected_columns[:5]):expect(row_cell(index)).to_have_text(name)
+        page.keyboard.press('Escape')
+        navigation_item(page,'차트 빌더').click()
+        search=page.get_by_label('차트 유형 검색',exact=True);search.fill('line');page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
+        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time')
+        select_value(page.get_by_label('시간 집계',exact=True),'day')
         select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
         expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
         requests_before_batch=len(requests)
         page.get_by_role('button',name='다중 차트',exact=True).click()
-        selector=page.locator('.config-panel .feature-selector');selector.get_by_role('button',name='전체 선택',exact=True).click()
+        selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True));selector.get_by_role('button',name='전체 선택',exact=True).click()
         expect(selector.locator('.feature-toolbar')).to_contain_text('20 / 100');expect(page.locator('.batch-chart-card')).to_have_count(20)
         per_row=page.get_by_label('행당 차트 수',exact=True);grid=page.locator('.batch-chart-grid')
         columns=lambda:int(page.evaluate("getComputedStyle(document.querySelector('.batch-chart-grid')).gridTemplateColumns.trim().split(/\\s+/).length"))
         page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(1200)
         batch_requests=lambda:requests[requests_before_batch:]
-        initial=len({request.get('x') for request in batch_requests() if request.get('x')})
+        initial=len({request.get('y') for request in batch_requests() if request.get('y')})
         assert initial<20, f'Offscreen charts fetched early: {initial}/20'
         cards=page.locator('.batch-chart-card').all()
         for card in cards:
             card.scroll_into_view_if_needed();expect(card.locator('.chart-canvas')).to_be_visible(timeout=30000)
-        final_unique=len({request.get('x') for request in batch_requests() if request.get('x')})
+        final_unique=len({request.get('y') for request in batch_requests() if request.get('y')})
         assert final_unique==20,(initial,final_unique)
         requests_before_layout=len(requests);aspect_measurements={}
         for count in ('1','2','3','4'):
@@ -76,6 +99,9 @@ def run_browser(url, provider, output, rows):
         page.screenshot(path=str(output/'batch-aspect-3.png'))
         select_value(per_row,'auto');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)
         page.screenshot(path=str(output/'batch-light.png'))
+        page.get_by_label('Y 컬럼 검색',exact=True).scroll_into_view_if_needed()
+        page.screenshot(path=str(output/'batch-y-mapping.png'))
+        selector.screenshot(path=str(output/'batch-y-selection.png'))
         page.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))");page.wait_for_timeout(250);page.screenshot(path=str(output/'batch-dark.png'))
         select_value(per_row,'3')
         send=page.get_by_role('button',name='차트 20개 보내기',exact=True);expect(send).to_be_enabled(timeout=30000);send.click();expect(page.locator('.toast')).to_contain_text('20',timeout=15000)
@@ -85,8 +111,9 @@ def run_browser(url, provider, output, rows):
             if saved and len(saved['widgets'])==99:break
             page.wait_for_timeout(200)
         assert saved and len(saved['widgets'])==99,'Batch charts were not durably saved'
-        added=saved['widgets'][79:];assert len({item['config']['x'] for item in added})==20
-        assert all(item['config']['y']=='feature_01' and item['placed'] is False for item in added)
+        added=saved['widgets'][79:];assert len({item['config']['y'] for item in added})==20
+        assert all(item['config']['x']=='time' for item in added)
+        assert all(item['config']['y'].startswith('feature_') and item['placed'] is False for item in added)
         expect(send).to_be_disabled(timeout=5000)
         assert page.locator('.config-panel').get_by_role('status').filter(has_text='100').count()>=1
         plus=page.locator('.batch-chart-card button[aria-label^="대시보드로 보내기"]').first;expect(plus).to_be_enabled()
@@ -98,9 +125,9 @@ def run_browser(url, provider, output, rows):
         assert full and len(full['widgets'])==100,'Single-card add did not use the last dashboard slot'
         expect(plus).to_be_disabled(timeout=5000)
         page.reload();expect(page.get_by_label('차트 유형 검색',exact=True)).to_be_visible(timeout=30000)
-        page.get_by_label('차트 유형 검색',exact=True).fill('scatter');page.locator('.chart-gallery-grid button[data-chart-kind="scatter"]').click()
-        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'feature_00');select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
-        page.get_by_role('button',name='다중 차트',exact=True).click();selector=page.locator('.config-panel .feature-selector');selector.get_by_role('button',name='전체 선택',exact=True).click()
+        page.get_by_label('차트 유형 검색',exact=True).fill('line');page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
+        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time');select_value(page.get_by_label('시간 집계',exact=True),'day');select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
+        page.get_by_role('button',name='다중 차트',exact=True).click();selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True));selector.get_by_role('button',name='전체 선택',exact=True).click()
         expect(page.get_by_label('행당 차트 수',exact=True)).to_have_value('3');expect(page.locator('.batch-chart-card')).to_have_count(20);assert columns()==3,'Layout preference did not persist across reload'
         page.set_viewport_size({'width':390,'height':844});page.evaluate('window.scrollTo(0,0)');select_value(page.get_by_label('행당 차트 수',exact=True),'4');page.wait_for_timeout(250)
         assert columns()==1,'Mobile layout must stay one column even when four is selected'
@@ -112,9 +139,30 @@ def run_browser(url, provider, output, rows):
         # settled visible card, not its transient loading placeholder.
         expect(mobile_card.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
         page.screenshot(path=str(output/'batch-mobile.png'))
+        # Point charts allow a temporal Y alongside numeric measures. Keep the
+        # common time X, deselect that same time field as Y, and retain the
+        # distinct event_time Y with all 20 numeric Ys.
+        page.reload();expect(page.get_by_label('차트 유형 검색',exact=True)).to_be_visible(timeout=30000)
+        page.get_by_label('차트 유형 검색',exact=True).fill('scatter');page.locator('.chart-gallery-grid button[data-chart-kind="scatter"]').click()
+        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time');select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
+        page.get_by_role('button',name='다중 차트',exact=True).click();point_selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True))
+        point_selector.get_by_role('button',name='전체 선택',exact=True).click()
+        point_selector.get_by_role('checkbox',name='time',exact=True).uncheck()
+        expect(page.locator('.batch-chart-card')).to_have_count(21)
+        scatter_start=len(requests)
+        for card in page.locator('.batch-chart-card').all():
+            card.scroll_into_view_if_needed();expect(card.locator('.chart-canvas')).to_be_visible(timeout=30000)
+        page.evaluate('window.scrollTo(0,0)')
+        page.get_by_label('Y 컬럼 검색',exact=True).scroll_into_view_if_needed()
+        page.screenshot(path=str(output/'batch-scatter-y-mapping.png'))
+        point_selector.screenshot(path=str(output/'batch-scatter-y-selection.png'))
+        scatter_requests=requests[scatter_start:]
+        assert len({request.get('y') for request in scatter_requests if request.get('y')})==21
+        assert all(request.get('x')=='time' for request in scatter_requests)
+        assert {request.get('y') for request in scatter_requests}=={'event_time',*(f'feature_{i:02}' for i in range(20))}
         assert not errors,errors
-        (output/'batch-result.json').write_text(json.dumps({'status':'passed','selected':20,'time_column_included':True,'grid_columns':[1,2,3,4],'aspect_measurements':aspect_measurements,'mobile_forces_single_column':True,'initial_unique_visible_x':initial,'final_unique_x':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))
-        browser.close();print(f'PASS: 3:2 preview and canvas at columns 1–4; aspect changes made no chart requests; lazy {initial}/20 →{final_unique}/20, save/capacity checks pass')
+        (output/'batch-result.json').write_text(json.dumps({'status':'passed','descriptive_source_order_after_select_all':expected_columns,'manual_table_sort_reset_preserves_source_order':True,'selected_y':20,'shared_x':'time','scatter_temporal_y':'event_time','scatter_numeric_y_count':20,'scatter_shared_x':'time','grid_columns':[1,2,3,4],'aspect_measurements':aspect_measurements,'mobile_forces_single_column':True,'initial_unique_visible_y':initial,'final_unique_y':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))
+        browser.close();print(f'PASS: shared time X + 20 numeric Y; point charts retain temporal Y; 3:2 preview, lazy load, save and capacity checks pass')
 
 if __name__=='__main__':
     harness.run_browser=run_browser

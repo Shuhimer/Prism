@@ -113,6 +113,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         return clean(handler.run_frame(frame,request))
     numeric = frame.select_dtypes(include='number').columns.tolist()
     features = list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    if request.method == 'descriptive':
+        from .features.analytics.descriptive_order import source_ordered_features
+        features = source_ordered_features(features, frame.columns)
     from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:

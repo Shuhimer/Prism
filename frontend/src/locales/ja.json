@@ -4369,5 +4369,8 @@
   "Charts: {0}": "Charts: {0}",
   "Edit chart": "Edit chart",
   "A builder collection requires 1 to 100 charts.": "A builder collection requires 1 to 100 charts.",
-  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection."
+  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection.",
+  "Y columns": "Y列",
+  "Select Y columns": "Y列を選択",
+  "This Y column is already selected. Edit its chart instead.": "このY列は選択済みです。該当するチャートを編集してください。"
 }

@@ -114,3 +114,7 @@
 Agent의 `chart_catalog` 도구와 `GET /api/chart-catalog`는 47종의 시간축·다중 측정값·추가 입력 계약을 제공합니다. `ChartConfig`의 `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth`, `max_points`를 제안에 사용할 수 있습니다. 서버 실행과 AI 제안은 같은 입력 검증을 사용합니다.
 
 실제 화면 재생성: `python tools/charts_acceptance.py --output docs/images/charts` (프런트엔드 빌드, 백엔드 개발 의존성, Playwright와 Chromium 필요). 격리 임시 데이터·API를 사용하며 운영 데이터에 쓰지 않습니다. 테스트는 `backend/tests/dashboard/test_chart_catalog.py`, `frontend/tests/charts/extendedCharts.test.mjs`에 있습니다.
+
+## 공통 X와 여러 Y로 차트 만들기
+
+차트 빌더의 **다중 차트**에서 X를 하나 정하고 Y 컬럼을 여러 개 선택하면 측정값별 별도 차트를 생성합니다. 시간 X의 축 해석·집계 단위·시간대와 필터를 공유합니다. 단위가 다른 측정값을 각각 비교할 때 적합합니다. 같은 단위의 여러 선을 한 그래프에 겹치려면 단일 차트의 **다중 측정값**을 사용합니다. [다중 차트 사용법](user-guide.md#여러-y-컬럼으로-차트-한-번에-만들기)을 참고하세요.
