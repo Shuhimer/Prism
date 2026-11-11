@@ -104,9 +104,13 @@ def run_browser(url, provider, output, rows):
         expect(page.get_by_label('행당 차트 수',exact=True)).to_have_value('3');expect(page.locator('.batch-chart-card')).to_have_count(20);assert columns()==3,'Layout preference did not persist across reload'
         page.set_viewport_size({'width':390,'height':844});page.evaluate('window.scrollTo(0,0)');select_value(page.get_by_label('행당 차트 수',exact=True),'4');page.wait_for_timeout(250)
         assert columns()==1,'Mobile layout must stay one column even when four is selected'
-        mobile_viewport=page.locator('.batch-chart-card').first.locator('.batch-chart-viewport').bounding_box()
+        mobile_card=page.locator('.batch-chart-card').first
+        mobile_viewport=mobile_card.locator('.batch-chart-viewport').bounding_box()
         assert abs(mobile_viewport['width']/mobile_viewport['height']-1.5)<0.025,mobile_viewport
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        # The viewport change retriggers lazy chart rendering. Capture the
+        # settled visible card, not its transient loading placeholder.
+        expect(mobile_card.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
         page.screenshot(path=str(output/'batch-mobile.png'))
         assert not errors,errors
         (output/'batch-result.json').write_text(json.dumps({'status':'passed','selected':20,'time_column_included':True,'grid_columns':[1,2,3,4],'aspect_measurements':aspect_measurements,'mobile_forces_single_column':True,'initial_unique_visible_x':initial,'final_unique_x':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))

@@ -10,7 +10,17 @@ def navigation_item(page,name):
     report={'대시보드 빌더','Dashboard builder','Dashboard'}
     index=0 if name in data else 1 if name in visual else 3 if name in report else 2
     nav=page.locator('.hierarchical-navigation')
-    if not nav.is_visible():page.locator('.mobile-toggle').click()
+    # The workspace shell and profile can hydrate after page.goto returns. Wait
+    # for the chosen navigation mode before deciding whether its mobile drawer
+    # needs opening; an eager is_visible() check races the initial render.
+    expect(nav).to_be_attached(timeout=15000)
+    if not nav.is_visible():
+        mobile_toggle=page.locator('.mobile-toggle')
+        library_handle=page.locator('.library-edge-handle')
+        if mobile_toggle.is_visible():
+            mobile_toggle.click()
+        elif library_handle.is_visible():
+            library_handle.click()
     expect(nav).to_be_visible()
     trigger=nav.locator(':scope > button').nth(index)
     if trigger.get_attribute('aria-expanded')!='true':trigger.click()

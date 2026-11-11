@@ -89,10 +89,18 @@ def main():
                         panel.screenshot(path=str(args.output/'05-compact-sliders.png'))
                         for width in [780,390,1600]:
                             page.set_viewport_size({'width':width,'height':1100})
-                            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                            # Chart/table sizes update after ResizeObserver and
+                            # chart-render frames. Check the settled viewport,
+                            # then verify that the document itself cannot pan.
+                            page.evaluate('''async()=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))}''')
+                            page.wait_for_function('document.documentElement.scrollWidth<=innerWidth+1',timeout=3000)
+                            page.evaluate('scrollTo(10000,0)')
+                            page.wait_for_timeout(100)
+                            assert page.evaluate('scrollX===0')
+                            page.evaluate('scrollTo(0,0)')
                         panel.get_by_label(L('Vary two predictors together'),exact=True).check()
-                        panel.get_by_label('X lower',exact=True).fill('-1');panel.get_by_label('X upper',exact=True).fill('1')
-                        panel.get_by_label('Y lower',exact=True).fill('-2');panel.get_by_label('Y upper',exact=True).fill('2')
+                        panel.get_by_label('X · '+L('Lower bound'),exact=True).fill('-1');panel.get_by_label('X · '+L('Upper bound'),exact=True).fill('1')
+                        panel.get_by_label('Y · '+L('Lower bound'),exact=True).fill('-2');panel.get_by_label('Y · '+L('Upper bound'),exact=True).fill('2')
                         panel.get_by_role('button',name=L('Compare predictions'),exact=True).click()
                         expect(panel.locator('.response-surface')).to_be_visible()
                         assert panel.locator('.response-surface rect[stroke="var(--text)"]').count()>0

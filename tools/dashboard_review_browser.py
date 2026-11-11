@@ -25,7 +25,8 @@ def run(url,provider,out,rows):
   def settle():
    expect(p.locator('#dashboard-export .chart-canvas')).to_have_count(8,timeout=30000)
    expect(p.locator('#dashboard-export .loading')).to_have_count(0,timeout=30000)
-   expect(p.locator('#dashboard-export [aria-busy=true]')).to_have_count(0,timeout=30000)
+   expect(p.locator('#dashboard-export [aria-busy="true"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
+   expect(p.locator('#dashboard-export .chart-canvas[data-chart-ready="false"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
    expect(p.locator('#dashboard-export [role=alert]')).to_have_count(0)
   def wait_saved(predicate):
    for _ in range(100):
@@ -79,7 +80,43 @@ def run(url,provider,out,rows):
   shelf.get_by_role('button',name='배치',exact=True).click();wait_saved(lambda board:any(widget['id']==image_id and widget.get('placed') is True for widget in board['widgets']))
   # Remove the test object and retain the populated report fixture.
   shelf.get_by_role('button',name='image 삭제',exact=True).click();wait_saved(lambda board:len(board['widgets'])==9)
+  # Create, edit, place and reload a real Markdown widget so text rendering
+  # and persisted authoring are reviewed alongside the chart/table fixture.
+  p.locator('.dashboard-toolbar-actions').get_by_role('button',name='객체 추가',exact=True).click()
+  p.get_by_role('menuitem',name='Markdown',exact=True).click()
+  markdown_dialog=p.get_by_role('dialog',name='캔버스 위젯 편집',exact=True)
+  markdown_body='# Round two notes\n\n- Review **verified**\n- Filters retained'
+  markdown_dialog.locator('textarea').fill(markdown_body)
+  markdown_dialog.get_by_role('button',name='저장',exact=True).click()
+  wait_saved(lambda board:any(widget.get('kind')=='markdown' and widget.get('content')==markdown_body and widget.get('placed') is False for widget in board['widgets']))
+  markdown_widget=next(widget for widget in stored()['widgets'] if widget.get('kind')=='markdown')
+  markdown_shelf=p.locator('.shelf-card').first
+  markdown_shelf.get_by_role('button',name='배치',exact=True).click()
+  wait_saved(lambda board:any(widget['id']==markdown_widget['id'] and widget.get('placed') is True for widget in board['widgets']))
+  markdown_canvas=p.locator('.canvas-item').filter(has=p.get_by_role('heading',name='Round two notes',exact=True))
+  expect(markdown_canvas).to_be_visible()
+  markdown_canvas.locator('.canvas-content-widget').get_by_role('button',name='위젯 편집',exact=True).click()
+  markdown_dialog.locator('textarea').fill('# Round two notes\n\n- **Edited and saved**')
+  markdown_dialog.get_by_role('button',name='저장',exact=True).click()
+  wait_saved(lambda board:any(widget['id']==markdown_widget['id'] and widget.get('content')=='# Round two notes\n\n- **Edited and saved**' for widget in board['widgets']))
+  p.reload();markdown_canvas=p.locator('.canvas-item').filter(has=p.get_by_role('heading',name='Round two notes',exact=True));expect(markdown_canvas).to_be_visible()
+  p.set_viewport_size({'width':780,'height':900});p.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))")
+  markdown_canvas.scroll_into_view_if_needed();p.wait_for_timeout(200)
+  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  p.screenshot(path=str(out/'r02-dark-medium-markdown.png'))
+  markdown_canvas.locator('.canvas-content-widget').get_by_role('button',name='위젯 삭제',exact=True).click()
+  wait_saved(lambda board:len(board['widgets'])==9)
+  p.set_viewport_size({'width':1600,'height':1100});p.evaluate("document.documentElement.dataset.theme='light';window.dispatchEvent(new Event('prism-theme-change'))")
   p.get_by_role('button',name='가로폭 맞춤',exact=True).click();p.evaluate('window.scrollTo(0,0)')
+  table=p.locator('.dashboard-table-widget[data-widget-id="w8"]')
+  table.get_by_role('button',name='표 편집',exact=True).click()
+  table_dialog=p.get_by_role('dialog',name='테이블 위젯 편집',exact=True)
+  table_dialog.get_by_label('표 제목',exact=True).fill('실적 상세 · Round 4')
+  table_dialog.get_by_role('button',name='저장',exact=True).click()
+  wait_saved(lambda board:any(widget['id']=='w8' and widget['config']['title']=='실적 상세 · Round 4' for widget in board['widgets']))
+  p.reload();table=p.locator('.dashboard-table-widget[data-widget-id="w8"]')
+  expect(table).to_have_attribute('aria-label','실적 상세 · Round 4')
+  p.screenshot(path=str(out/'r04-table-edited-reloaded.png'))
   # Styling edits preserve source selection and issue zero new chart calculations.
   card=p.locator('.dashboard-widget[data-widget-id="w1"]');card.get_by_role('button',name='항목 선택',exact=True).click()
   card.get_by_role('combobox').select_option(index=1);expect(p.locator('.filter-chip')).to_have_count(1);settle()

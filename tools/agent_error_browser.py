@@ -9,6 +9,7 @@ with sync_playwright() as pw:
  me=page.request.get(args.url+'/api/me').json();me['preferences'].update(language='ko',auto_recommend=False)
  page.request.patch(args.url+'/api/me',data={k:me[k] for k in ['display_name','preferences','revision']})
  page.route('**/api/agent/status',lambda route:route.fulfill(json={'enabled':True,'model':'test'}))
+ page.route('**/api/ai-models',lambda route:route.fulfill(json={'models':[{'id':'test','name':'QA test model','model':'test','scope':'personal','text_only':True}]}))
  page.route('**/api/agent/prompts',lambda route:route.fulfill(json={'prompts':[]}))
  calls=[]
  def respond(route):

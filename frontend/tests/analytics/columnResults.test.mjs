@@ -26,11 +26,12 @@ test('does not mix semantically different child tables into metrics',()=>{
  assert.equal(result.column_results[0].result.tables[0].rows[0].group,'small');
 });
 
-test('comparison presentation shares metric-first order and never renders a missing metric as loading',()=>{
+test('comparison presentation keeps status beside the column and leaves stored results untouched',()=>{
  const raw={title:'Per-column results',columns:['column','status','used_rows','p-value','p-value (Holm)','error'],rows:[{column:'bad',status:'failed',used_rows:null,error:'Invalid column'},{column:'a',status:'succeeded',used_rows:10,'p-value':.01,'p-value (Holm)':.02}]};
+ const original=structuredClone(raw);
  const view=comparisonPresentation(raw,key=>'translated:'+key);
- assert.deepEqual(view.columns.slice(0,3),['column','p-value','p-value (Holm)']);
+ assert.deepEqual(view.columns.slice(0,3),['column','status','p-value']);
  for(const row of view.rows) for(const column of view.columns) assert.ok(Object.hasOwn(row,column));
  assert.equal(view.rows[0]['p-value'],null);assert.equal(view.rows[0].status,'translated:Failed');
- assert.equal(raw.rows[0]['p-value'],undefined);
+ assert.deepEqual(raw,original);
 });
