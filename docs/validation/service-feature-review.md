@@ -78,6 +78,6 @@ OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 POLARS_MAX_THREADS=2 PYTHONPATH=. \
 | `tools/batch_agent_integration_browser.py`, `tools/agent_lifecycle_browser.py`, `tools/agent_error_browser.py` | 도구 호출·현재 화면 반영·오래된 적용 차단·취소·오류 복구 |
 | `tools/service_operations_review_browser.py`, `tools/service_home_navigation_review_browser.py`, `tools/service_operations_compact_review_browser.py` | 설정·예약·HTTP 모델 등록·보존 대상 미리보기, 워크스페이스·메뉴·목록 지속성 |
 
-원시 브라우저 결과와 전체 테스트 로그: `/tmp/prism-service-review/`. 이 경로는 이번 실행의 작업 산출물이며 설치 파일에 포함하지 않는다. 재현에는 위 도구와 사용자 가이드의 실행 환경이 필요하다.
+이번 점검에서 생성한 원시 캡처·갤러리·로그·임시 데이터셋·실행 스크립트와 테스트 캐시는 검토 후 삭제했다. `/tmp/prism-service-review/`와 그 안의 `index.html`, `rounds.json`은 현재 제공되는 산출물이 아니다. 라운드별 결과와 검증 수치는 이 문서에 보존하며, 재검증에는 위의 재사용 가능한 도구와 사용자 가이드의 실행 환경을 사용한다.
 
-전체 라운드별 캡처 갤러리: `/tmp/prism-service-review/index.html`. 단순 루프백 정적 서버로 갤러리를 열어 이미지 로딩을 확인했다. 라운드 메타데이터는 같은 폴더의 `rounds.json`에 남겼다. 진단용 실패 캡처와 테마 전환 중간 프레임은 최종 갤러리에서 제외했다. 사용자 가이드용 개선 화면 2개만 Git에 추가했다.
+사용자 가이드용 개선 화면 2개와 재사용하는 테스트 코드는 유지한다. 임시 테스트 산출물은 Git과 설치 ZIP에 추가하지 않는다.
