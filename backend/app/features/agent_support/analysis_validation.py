@@ -39,3 +39,11 @@ def assess(args):
     result['scope_note'] = ('Input preflight within supplied typed source filters; use these same filters at execution.'
                             if args.filters else 'Whole-source input preflight; no source filters supplied.')
     return result
+
+
+def require_chart_analysis_scope(context, args):
+    """CrossFilter cannot encode legacy contains/strict-bound chart predicates exactly."""
+    chart = context.chart
+    if (args.dataset_id == context.dataset_id and chart is not None
+            and chart.filter_column and chart.filter_value):
+        raise HTTPException(422, 'Prepare the chart scalar filter as an explicit filtered dataset before analysing this scope.')

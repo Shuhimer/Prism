@@ -8,6 +8,36 @@ const load=async path=>import('data:text/javascript;base64,'+Buffer.from(compile
 const batch=await load('../../src/features/charts/batchCharts.ts');
 const {recommendedSelection}=await load('../../src/features/analytics/recommendationSelection.ts');
 
+test('builder selection builds multi-X and arbitrary chart collections, scoped to one dataset',()=>{
+ const dataset={id:'d1',columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
+ const base={kind:'line',title:'Sales',x:'date',y:'revenue'};
+ const multiX=batch.builderSelectionCharts({scope:'d1:line',names:['date','revenue']},dataset,base);
+ assert.deepEqual(multiX.map(chart=>chart.x),['date','revenue']);
+ const custom=[{...base,title:'By region',x:'region'},{...base,title:'Over time',x:'date',kind:'bar'}];
+ const selection=batch.builderProposalSelection(custom,'d1');
+ assert.equal(selection.scope,'d1');assert.equal(selection.active_index,0);
+ assert.deepEqual(batch.builderSelectionCharts(selection,dataset,base),custom);
+ assert.notEqual(batch.builderSelectionCharts(selection,dataset,base)[0],custom[0]);
+ assert.deepEqual(batch.builderSelectionCharts(selection,{...dataset,id:'d2'},base),[]);
+ assert.throws(()=>batch.builderProposalSelection(custom,'d1',['d1','d2']),/mixed-dataset/);
+ assert.throws(()=>batch.builderProposalSelection(Array(101).fill(base),'d1'),/1 to 100/);
+});
+
+test('preview keys survive clones and presentation edits while disambiguating duplicate identities',()=>{
+ const charts=[
+  {kind:'bar',x:'region',y:'revenue',title:'A',color:'#111'},
+  {kind:'line',x:'region',y:'revenue',title:'B',color:'#222'},
+  {kind:'bar',x:'region',y:'revenue',title:'C',color:'#333'},
+  {kind:'bar',x:'region',y:'count',title:'D',color:'#444'}
+ ];
+ const keys=batch.batchPreviewKeys(charts);
+ assert.equal(new Set(keys).size,charts.length);
+ assert.deepEqual(batch.batchPreviewKeys(charts.map(chart=>({...chart,title:`Edited ${chart.title}`,color:'#abc'}))),keys);
+ assert.deepEqual(batch.batchPreviewKeys(charts.map(chart=>JSON.parse(JSON.stringify(chart)))),keys);
+ assert.notEqual(keys[0],keys[1]);
+ assert.notEqual(keys[0],keys[2]);
+});
+
 test('batch chart columns respect chart compatibility and emitted configs are unique, bounded, and independent',()=>{
  const dataset={columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
  assert.deepEqual([...batch.batchChartKinds],['scatter','bubble','density2d','line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line']);

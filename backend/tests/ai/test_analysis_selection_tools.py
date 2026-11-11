@@ -5,7 +5,57 @@ import pandas as pd
 import pytest
 
 from app import agent, storage
-from ..support.agent import configured, request, tool
+from ..support.agent import dataset, configured, request, tool
+from fastapi import HTTPException
+
+
+@pytest.mark.parametrize('page', ['builder', 'dashboard'])
+def test_scalar_chart_filter_blocks_analysis_scope_for_selected_dataset(dataset, page):
+    from app.features.agent_support.analysis_validation import require_chart_analysis_scope
+    chart={'kind':'bar','x':'group','y':'x','filter_column':'group','filter_op':'eq','filter_value':'0'}
+    context=agent.ScreenContext(page=page,dataset_id=dataset,chart=chart,
+                                widget_id='selected-widget' if page=='dashboard' else None,
+                                scope='chart' if page=='dashboard' else 'main')
+    args=agent.AnalysisExecutionTool(dataset_id=dataset,config={'method':'descriptive','features':['x']})
+    with pytest.raises(HTTPException) as error:
+        require_chart_analysis_scope(context,args)
+    assert error.value.status_code==422
+
+
+def test_chart_analysis_scope_allows_other_dataset_and_cross_filters(dataset):
+    from app.features.agent_support.analysis_validation import require_chart_analysis_scope
+    scalar={'kind':'bar','x':'group','y':'x','filter_column':'group','filter_op':'gt','filter_value':'0'}
+    selected=agent.ScreenContext(page='dashboard',dataset_id=dataset,widget_id='chart',scope='chart',chart=scalar)
+    args=agent.AnalysisExecutionTool(dataset_id='other',config={'method':'descriptive','features':['x']})
+    require_chart_analysis_scope(selected,args)
+    cross=[{'column':'group','operator':'in','values':['a']}]
+    cross_only=agent.ScreenContext(page='builder',dataset_id=dataset,chart={'kind':'bar','x':'group','y':'x','cross_filters':cross})
+    same_source=agent.AnalysisExecutionTool(dataset_id=dataset,config={'method':'descriptive','features':['x']},filters=cross)
+    require_chart_analysis_scope(cross_only,same_source)
+
+
+@pytest.mark.parametrize(('page','tool_name'),[
+    ('builder','run_analysis'),('builder','validate_analysis'),
+    ('dashboard','run_analysis'),('dashboard','validate_analysis'),
+])
+def test_scalar_filter_tool_failure_never_submits_analysis_job(dataset,configured,monkeypatch,page,tool_name):
+    submitted=[]
+    monkeypatch.setattr(agent.jobs,'submit',lambda *args,**kwargs: submitted.append(args) or {'id':'unexpected','kind':'analysis','status':'queued'})
+    calls=[]
+    def provider(messages,*args):
+        calls.append(messages)
+        if len(calls)==1:
+            return {'tool_calls':[tool(tool_name,{'dataset_id':dataset,'config':{'method':'descriptive','features':['x']}})]}
+        receipts=[json.loads(message['content']) for message in messages if message['role']=='tool']
+        assert receipts and receipts[-1].get('status')==422
+        return {'content':'Prepare the selected chart predicate on a filtered source before analysis.'}
+    monkeypatch.setattr(agent,'provider',provider)
+    body=request(dataset)
+    body['context']={'page':page,'dataset_id':dataset,'scope':'chart' if page=='dashboard' else 'main',
+                     'widget_id':'selected-widget' if page=='dashboard' else None,
+                     'chart':{'kind':'bar','x':'group','y':'x','filter_column':'group','filter_op':'eq','filter_value':'0'}}
+    reply=agent.chat(body)
+    assert len(calls)==2 and submitted==[] and reply['analysis_jobs']==[]
 
 
 def test_descriptive_recommendations_page_all_columns(tmp_path, monkeypatch, configured):

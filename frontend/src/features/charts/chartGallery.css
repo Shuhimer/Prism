@@ -9,7 +9,7 @@
 .chart-input-issues{font-size:12px;line-height:1.6;color:var(--text);border-left:3px solid var(--warning);padding-left:10px;margin-top:10px}
 .chart-input-issues ul{padding-left:16px;margin:0 0 6px}
 
-@media(min-width:1201px) and (min-height:800px){.builder-layout>.builder-main:not(:has(#builder-data-preview)){position:sticky;top:16px}}
+@media(min-width:1201px) and (min-height:800px){.builder-layout>.builder-main:not(:has([id="builder-data-preview"])):not(:has(.batch-chart-section)){position:sticky;top:16px}}
 
 .chart-gallery-search input:focus{border:0;outline:0;box-shadow:none}
 .distribution-data{font-size:11px;margin:6px 12px;color:var(--text-muted)}.distribution-data summary{cursor:pointer}

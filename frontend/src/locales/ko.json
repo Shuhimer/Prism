@@ -4361,5 +4361,13 @@
   "Forecast window": "Forecast window",
   "Unable to load this screen. Reload and try again.": "Unable to load this screen. Reload and try again.",
   "Reload": "Reload",
-  "Charts per row": "행당 차트 수"
+  "Charts per row": "행당 차트 수",
+  "Chart to edit": "편집할 차트",
+  "Open selected chart only": "선택한 차트만 열기",
+  "Open mixed-dataset or metric collections in a dashboard.": "여러 데이터셋 또는 지표가 포함된 차트 모음은 대시보드에서 여세요.",
+  "Open reports with analysis or text widgets in a dashboard.": "분석 결과나 텍스트가 포함된 보고서는 대시보드에서 여세요.",
+  "Charts: {0}": "차트: {0}개",
+  "Edit chart": "차트 편집",
+  "A builder collection requires 1 to 100 charts.": "빌더에는 차트 1~100개를 구성할 수 있습니다.",
+  "Chart source IDs must match the chart collection.": "차트 목록과 원천 데이터셋의 개수가 일치해야 합니다."
 }

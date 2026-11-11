@@ -48,3 +48,6 @@
  .agent-host-slot[data-expanded=true]{position:fixed;inset:var(--agent-viewport-top,0px) 0 auto;width:100%;height:var(--agent-viewport-height,100dvh);flex:none;z-index:140}
  .agent-host-slot[data-expanded=true] .agent-host{height:100%}
 }
+
+/* A single-column workbench must scroll as a document, without a sticky preview overlay. */
+@media(max-width:1600px){.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout>.builder-main{position:static;top:auto}}

@@ -1,9 +1,10 @@
 import type {AgentProgressEvent} from './AgentProgress';
 import { t,tr,locale,timezone } from '../../i18n';
 import type { AnalysisResult, Board, ChartConfig, CrossFilter, Dataset, AnalysisConfig, Widget } from '../../types';
-export type ScreenContext = { analysis_category?:string;navigation_path?:string[]; preparation?:{recipe:Record<string,unknown>;selected_node:string}; page: string; dataset_version?:string; dataset_id?: string; board_id?: string; text: string; board?: {id:string;name:string;ui_fingerprint?:string;revision?:number;widgets:{id:string;kind:string;datasetId:string;placed?:boolean;config:ChartConfig;layout?:WidgetLayout}[]}; filters?:CrossFilter[]; analysis_config?:AnalysisConfig; widget_id?:string; chart?:ChartConfig; scope?:'main'|'chart'; analysis_job_ids?:string[] };
+export type BuilderBatchContext={charts:ChartConfig[];active_index:number;mode?:'template'|'collection'};
+export type ScreenContext = { builder_batch?:BuilderBatchContext; analysis_category?:string;navigation_path?:string[]; preparation?:{recipe:Record<string,unknown>;selected_node:string}; page: string; dataset_version?:string; dataset_id?: string; board_id?: string; text: string; board?: {id:string;name:string;ui_fingerprint?:string;revision?:number;widgets:{id:string;kind:string;datasetId:string;placed?:boolean;config:ChartConfig;layout?:WidgetLayout}[]}; filters?:CrossFilter[]; analysis_config?:AnalysisConfig; widget_id?:string; chart?:ChartConfig; scope?:'main'|'chart'; analysis_job_ids?:string[] };
 type WidgetLayout = {x:number;y:number;w:number;h:number;z:number};
-export type AgentProposal = { application_id?:string; chart_dataset_ids?:string[];report_notes?:string[];analysis_widgets?:{dataset_id?:string|null;job_id:string;title:string;view:'summary'|'plot'|'table';table_index:number;column_index?:number|null;config:ChartConfig}[]; execution?:'apply'; applied?:boolean; application_error?:string; app_action?:{dialog?:string;page:string;settings:string;dataset_id?:string|null;board_id?:string|null;analysis_category?:string}; type: 'app_action' | 'preparation' | 'sql_tuning' | 'chart' | 'dashboard' | 'update_chart' | 'update_dashboard' | 'set_filters'; recipe?:Record<string,unknown>;sql?:string;validation?:string;notes?:string[];preparationBaseline?:string;board_id?:string; widget_id?:string; revision?:number|null; filters?:CrossFilter[]; widget_updates?:{widget_id:string;config?:ChartConfig;layout?:WidgetLayout;placed?:boolean}[]; baseline?:string; chartBaseline?:string; title: string; reason: string; dataset_id: string; charts: ChartConfig[] };
+export type AgentProposal = { application_id?:string; chart_dataset_ids?:string[];report_notes?:string[];analysis_widgets?:{dataset_id?:string|null;job_id:string;title:string;view:'summary'|'plot'|'table';table_index:number;column_index?:number|null;config:ChartConfig}[]; execution?:'apply'; applied?:boolean; application_error?:string; app_action?:{dialog?:string;page:string;settings:string;dataset_id?:string|null;board_id?:string|null;analysis_category?:string}; type: 'app_action' | 'preparation' | 'sql_tuning' | 'chart' | 'dashboard' | 'update_chart' | 'update_dashboard' | 'set_filters'; recipe?:Record<string,unknown>;sql?:string;validation?:string;notes?:string[];preparationBaseline?:string;board_id?:string; widget_id?:string; revision?:number|null; filters?:CrossFilter[]; widget_updates?:{widget_id:string;config?:ChartConfig;layout?:WidgetLayout;placed?:boolean}[]; baseline?:string; chartBaseline?:string;builderBaseline?:string; title: string; reason: string; dataset_id: string; charts: ChartConfig[] };
 export type AgentReply = { observation_lost?:boolean;service_jobs?:{id:string;kind?:string;status:string}[]; task_state?:'paused'|'cancelled';task_error?:string; ui_refresh_error?:boolean;application_ack_error?:boolean; service_changes?:string[]; task_references?:Record<string,unknown>; run_id?:string; task_summary?:string;question?:{id:string;question:string;options:string[];reason:string;answered?:string;dismissed?:boolean}; progress?:AgentProgressEvent[]; continuation?:{job_ids:string[];round:number}; application_reason?:'no_action_tool'|'tool_validation_failed'|'output_limit'|null; message: string; proposals: AgentProposal[]; tools: { name: string; summary: string }[]; model: string; model_id?:string;provider_model?:string|null;model_rationale?:string; analysis_jobs?: {id:string;kind:string;status:string;dataset_id:string;method:string}[] };
 type ContextDescription = {
   dataset: {id:string;name?:string;rows?:number;columns?:{name:string;dtype:string}[];metadata_pending?:boolean}|null;
@@ -34,10 +35,10 @@ export function boundedContextText(description:ContextDescription) {
     dataset:value.dataset?{id:value.dataset.id,name:value.dataset.name?.slice(0,200),rows:value.dataset.rows,metadata_pending:value.dataset.metadata_pending}:null,
     board:value.board?{id:value.board.id,title:value.board.title.slice(0,120),readonly:value.board.readonly}:undefined,
     omitted_columns:originalColumns,omitted_widgets:originalWidgets,metadata_tools:value.metadata_tools,
-    details_in:['chart','filters','board','analysis_config'],description_reduced:true});
+    details_in:['chart','builder_batch','filters','board','analysis_config'],description_reduced:true});
 }
 /** Explicit allowlist: never serialize Dataset.preview, arbitrary UI/DOM, credentials or result tables. */
-export function screenContext(input: { analysisCategory?:string;navigationPath?:string[];page: string; dataset: Dataset | null; config: ChartConfig; board: Board; filters: { datasetId: string; conditions: CrossFilter[] }[]; analysis: AnalysisResult | null; analysisConfig?:AnalysisConfig; widgetId?:string }): ScreenContext {
+export function screenContext(input: { builderCharts?:ChartConfig[];builderActiveIndex?:number;builderCollection?:boolean;analysisCategory?:string;navigationPath?:string[];page: string; dataset: Dataset | null; config: ChartConfig; board: Board; filters: { datasetId: string; conditions: CrossFilter[] }[]; analysis: AnalysisResult | null; analysisConfig?:AnalysisConfig; widgetId?:string }): ScreenContext {
   const {page,config,board,analysis}=input;
   const widget=page==='dashboard'?board.widgets.find(w=>w.id===input.widgetId):undefined;
   const scopedId=widget?widget.datasetId:input.dataset?.id;
@@ -46,13 +47,14 @@ export function screenContext(input: { analysisCategory?:string;navigationPath?:
   const filters=page==='builder'?(config.cross_filters||[]):page==='dashboard'?input.filters.filter(f=>f.datasetId===scopedId).flatMap(f=>f.conditions):[];
   const scope=widget?'chart':'main';
   const analysisPage=['statistics','mining'].includes(page);
+  const builderBatch=page==='builder'&&input.builderCharts?.length?{charts:JSON.parse(JSON.stringify(input.builderCharts.slice(0,100))) as ChartConfig[],active_index:input.builderActiveIndex||0,mode:(input.builderCollection?'collection':'template') as 'collection'|'template'}:undefined;
   return {page,dataset_version:dataset?.managed_source?.current_version_id||dataset?.id,analysis_category:input.analysisCategory,navigation_path:input.navigationPath,scope,
     ...(scopedId?{dataset_id:scopedId}:{}),...(page==='dashboard'?{board_id:board.id,board:boardSnapshot(board)}:{}),
-    filters,analysis_config:analysisPage?input.analysisConfig:undefined,...(widget?{widget_id:widget.id}:{}),chart,
+    builder_batch:builderBatch,filters,analysis_config:analysisPage?input.analysisConfig:undefined,...(widget?{widget_id:widget.id}:{}),chart,
     text:boundedContextText({ui_language:locale(),ui_timezone:timezone(),page,scope,widget_id:widget?.id,
       analysis_category:input.analysisCategory,navigation_path:input.navigationPath,
       dataset:dataset?{id:dataset.id,name:dataset.name,rows:dataset.rows,columns:dataset.columns.map(c=>({name:c.name,dtype:c.dtype}))}:scopedId?{id:scopedId,metadata_pending:true}:null,
-      chart,board:page==='dashboard'?{id:board.id,title:board.name,readonly:board.role==='viewer',widgets:board.widgets.map(w=>({id:w.id,kind:w.kind||'chart',title:w.config?.title,dataset_id:w.datasetId,placed:w.placed!==false,layout:w.layout,chart:!w.kind||w.kind==='chart'?w.config:undefined,columns:w.agentColumns||w.tableColumns}))}:undefined,
+      chart,builder_batch:builderBatch?{count:builderBatch.charts.length,active_index:builderBatch.active_index,mode:builderBatch.mode,charts:builderBatch.charts.map(chart=>({kind:chart.kind,title:chart.title,x:chart.x,y:chart.y})).slice(0,8),details_in:'builder_batch'}:undefined,board:page==='dashboard'?{id:board.id,title:board.name,readonly:board.role==='viewer',widgets:board.widgets.map(w=>({id:w.id,kind:w.kind||'chart',title:w.config?.title,dataset_id:w.datasetId,placed:w.placed!==false,layout:w.layout,chart:!w.kind||w.kind==='chart'?w.config:undefined,columns:w.agentColumns||w.tableColumns}))}:undefined,
       filters:page==='dashboard'?input.filters:filters,
       analysis:analysisPage&&analysis?{method:analysis.method,parameters:analysis.parameters,source_rows:analysis.source_rows,used_rows:analysis.used_rows}:undefined})};
 }
@@ -82,10 +84,14 @@ function matchesChartBaseline(baseline:string|undefined,config:ChartConfig){
   if(!baseline)return false;
   try{return canonicalJson(JSON.parse(baseline))===canonicalJson(config);}catch{return false;}
 }
-export function assertProposalCurrent(proposal:AgentProposal, current:{board:Board;page:string;datasetId:string;config:ChartConfig}) {
+function matchesBuilderBaseline(baseline:string|undefined,batch:BuilderBatchContext|undefined){
+ if(!baseline)return !batch;
+ try{return canonicalJson(JSON.parse(baseline))===canonicalJson(batch);}catch{return false;}
+}
+export function assertProposalCurrent(proposal:AgentProposal, current:{board:Board;page:string;datasetId:string;config:ChartConfig;builderBatch?:BuilderBatchContext}) {
   if(current.board.role === 'viewer' && current.page==='dashboard') throw new Error(t("조회 권한에서는 제안을 적용할 수 없습니다."));
   if(proposal.type === 'update_chart' && !proposal.board_id) {
-    if(current.page !== 'builder' || current.datasetId !== proposal.dataset_id || !matchesChartBaseline(proposal.chartBaseline,current.config)) throw new Error(t("빌더 설정이 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
+    if(current.page !== 'builder' || current.datasetId !== proposal.dataset_id || !matchesChartBaseline(proposal.chartBaseline,current.config)||!matchesBuilderBaseline(proposal.builderBaseline,current.builderBatch)) throw new Error(t("빌더 설정이 변경되었습니다. 최신 화면으로 다시 요청해 주세요."));
   } else if(proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
     // Autosave may advance only the revision while a model is responding.
     // Compare UI content here; useBoards still saves with the latest server CAS revision.
@@ -99,7 +105,7 @@ export function patchBoardWidgets(board:Board, updates:NonNullable<AgentProposal
 export const boardFingerprint = (board: {id:string;name:string;widgets:unknown[];ui_fingerprint?:string}) => canonicalJson({id:board.id,name:board.name,widgets:board.widgets,ui_fingerprint:board.ui_fingerprint})!;
 
 export function sameActionContext(sent:ScreenContext,current:ScreenContext){
-  return sent.page===current.page && (sent.dataset_version??null)===(current.dataset_version??null) && (sent.analysis_category??null)===(current.analysis_category??null) && canonicalJson(sent.analysis_config??null)===canonicalJson(current.analysis_config??null) && canonicalJson(sent.preparation??null)===canonicalJson(current.preparation??null) && (sent.dataset_id??null)===(current.dataset_id??null) && (sent.widget_id??null)===(current.widget_id??null) && (sent.board_id??null)===(current.board_id??null) && canonicalJson(sent.chart??null)===canonicalJson(current.chart??null) && canonicalJson(sent.filters??[])===canonicalJson(current.filters??[]) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
+  return sent.page===current.page && (sent.dataset_version??null)===(current.dataset_version??null) && (sent.analysis_category??null)===(current.analysis_category??null) && canonicalJson(sent.analysis_config??null)===canonicalJson(current.analysis_config??null) && canonicalJson(sent.preparation??null)===canonicalJson(current.preparation??null) && (sent.dataset_id??null)===(current.dataset_id??null) && (sent.widget_id??null)===(current.widget_id??null) && (sent.board_id??null)===(current.board_id??null) && canonicalJson(sent.builder_batch??null)===canonicalJson(current.builder_batch??null) && canonicalJson(sent.chart??null)===canonicalJson(current.chart??null) && canonicalJson(sent.filters??[])===canonicalJson(current.filters??[]) && (sent.board?boardFingerprint(sent.board):'')===(current.board?boardFingerprint(current.board):'');
 }
 
 /** Small composer disclosure; the visible target and the wire context share one source. */
@@ -108,6 +114,7 @@ export function agentScopeSummary(context:ScreenContext) {
   try{const parsed:unknown=JSON.parse(context.text);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))description=parsed;}catch{/* Older stored tasks can have truncated descriptions. */}
   const source=description.dataset&&description.dataset.id===context.dataset_id&&typeof description.dataset.name==='string'?description.dataset.name:undefined;
   const parts=[context.widget_id?tr`Chart: ${context.chart?.title||context.widget_id}`:context.board?tr`Dashboard: ${context.board.name}`:context.navigation_path?.at(-1)||context.page];
+  if(context.builder_batch)parts.push(tr`Charts: ${context.builder_batch.charts.length}`);
   if(context.dataset_id)parts.push(tr`Dataset: ${source||context.dataset_id}`);
   const filters=context.board&&!context.widget_id&&Array.isArray(description.filters)?description.filters.reduce((sum:number,item:{conditions?:unknown[]})=>sum+(Array.isArray(item?.conditions)?item.conditions.length:0),0):context.filters?.length||0;
   parts.push(tr`Active filters: ${filters}`);
@@ -120,7 +127,7 @@ export function agentTaskMemory(turns:{context?:ScreenContext;reply?:AgentReply;
   (turn.context.dataset_id??null)===(context.dataset_id??null)&&(turn.context.board_id??null)===(context.board_id??null)&&
   (turn.context.widget_id??null)===(context.widget_id??null)&&canonicalJson(turn.context.filters||[])===canonicalJson(context.filters||[])&&
   (turn.context.analysis_category??null)===(context.analysis_category??null)&&canonicalJson(turn.context.analysis_config??null)===canonicalJson(context.analysis_config??null)&&
-  canonicalJson(turn.context.chart??null)===canonicalJson(context.chart??null)&&canonicalJson(turn.context.preparation??null)===canonicalJson(context.preparation??null));
+  canonicalJson(turn.context.builder_batch??null)===canonicalJson(context.builder_batch??null)&&canonicalJson(turn.context.chart??null)===canonicalJson(context.chart??null)&&canonicalJson(turn.context.preparation??null)===canonicalJson(context.preparation??null));
  const latest=[...matching].reverse().find(turn=>turn.reply);
  const sources=new Set([context.dataset_id,...(context.board?.widgets.map(widget=>widget.datasetId)||[])]);
  return {task_references:latest?.reply?.task_references,task_summary:latest?.reply?.task_summary,

@@ -5,12 +5,25 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/ai/agentContext.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {agentScopeSummary,mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+const {agentScopeSummary,agentTaskMemory,mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const config={kind:'bar',title:'Revenue',x:'region',y:'revenue'};
 const board={id:'board',name:'Report',revision:3,widgets:[{id:'chart',datasetId:'other',config,layout:{x:0,y:0,w:640,h:410,z:1}},{id:'secret-note',kind:'text',content:'secret document',config:{title:'Note'},datasetId:''}]};
 const dataset={id:'data',name:'Sales',rows:2,columns:[{name:'revenue',dtype:'DOUBLE'}],preview:[{revenue:'raw-secret-row'}],token:'secret-token'};
 const input={page:'dashboard',dataset,config,board,filters:[{datasetId:'other',conditions:[{column:'region',operator:'in',values:['West']}]}],analysis:null};
 test('screen context excludes rows, note text, credentials and analysis table values',()=>{const actual=screenContext({...input,analysis:{method:'descriptive',tables:[{rows:[{secret:'private-result'}]}]}});const text=JSON.stringify(actual);for(const secret of ['raw-secret-row','secret-token','secret document','private-result'])assert.ok(!text.includes(secret));assert.equal(actual.board.revision,3);assert.equal(actual.board.widgets[0].id,'chart');});
+test('builder context carries collection and active index without leaking dataset rows or credentials',()=>{
+ const charts=[{...config,title:'Primary'},{kind:'scatter',title:'Secondary',x:'revenue',y:'other'}];
+ const actual=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:1});
+ assert.deepEqual(actual.builder_batch,{charts,active_index:1,mode:'template'});
+ assert.equal(JSON.parse(actual.text).builder_batch.count,2);
+ assert.ok(!actual.text.includes('secret'));
+});
+test('builder context snapshots the collection instead of aliasing mutable chart objects',()=>{
+ const charts=[{...config,title:'Primary'},{...config,title:'Other'}];
+ const actual=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:0});
+ actual.builder_batch.charts[1].title='Mutated through context';
+ assert.equal(charts[1].title,'Other');
+});
 test('chart scope takes dataset and active filters from chart, not sidebar selection',()=>{const actual=screenContext({...input,widgetId:'chart'});assert.equal(actual.dataset_id,'other');assert.equal(actual.widget_id,'chart');assert.equal(actual.chart.title,'Revenue');assert.equal(actual.filters[0].column,'region');});
 test('chart source text agrees with scoped ID while another source is loaded',()=>{
  const actual=screenContext({...input,widgetId:'chart'}),text=JSON.parse(actual.text);
@@ -50,6 +63,36 @@ test('staged charts do not alter existing layout and board fingerprint detects e
 
 test('update guard rejects stale layout without a server revision change, wrong boards, and viewers',()=>{const current={board,page:'dashboard',datasetId:'data',config};const proposal={type:'update_dashboard',board_id:board.id,revision:board.revision,baseline:boardFingerprint(boardSnapshot(board))};assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...board,widgets:board.widgets.map((w,i)=>i? w:{...w,layout:{...w.layout,w:800}})}}));assert.throws(()=>assertProposalCurrent({...proposal,board_id:'wrong'},current));assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...board,role:'viewer'}}));});
 test('builder update guard checks the captured chart and selected dataset',()=>{const proposal={type:'update_chart',dataset_id:'data',chartBaseline:JSON.stringify(config)};const current={board,page:'builder',datasetId:'data',config};assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));assert.throws(()=>assertProposalCurrent(proposal,{...current,config:{...config,title:'edit while waiting'}}));assert.throws(()=>assertProposalCurrent(proposal,{...current,datasetId:'other'}));});
+test('builder baseline rejects changed active index or another chart even when primary chart is unchanged',()=>{
+ const charts=[config,{...config,title:'Second'}],builderBatch={charts,active_index:0};
+ const proposal={type:'update_chart',dataset_id:'data',chartBaseline:JSON.stringify(config),builderBaseline:JSON.stringify(builderBatch)};
+ const current={board,page:'builder',datasetId:'data',config,builderBatch};
+ assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));
+ assert.throws(()=>assertProposalCurrent(proposal,{...current,builderBatch:{...builderBatch,active_index:1}}));
+ assert.throws(()=>assertProposalCurrent(proposal,{...current,builderBatch:{...builderBatch,charts:[config,{...config,title:'Edited elsewhere'}]}}));
+});
+test('builder mode distinguishes shared multi-X edits from independent collection edits',()=>{
+ const charts=[config,{...config,title:'Other',x:'revenue'}];
+ const template=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:0,builderCollection:false});
+ const collection=screenContext({...input,page:'builder',dataset,builderCharts:charts,builderActiveIndex:0,builderCollection:true});
+ assert.equal(template.builder_batch.mode,'template');assert.equal(collection.builder_batch.mode,'collection');
+ assert.equal(sameActionContext(template,collection),false);
+ const proposal={type:'update_chart',dataset_id:'data',chartBaseline:JSON.stringify(config),builderBaseline:JSON.stringify(template.builder_batch)};
+ assert.doesNotThrow(()=>assertProposalCurrent(proposal,{board,page:'builder',datasetId:'data',config,builderBatch:template.builder_batch}));
+ assert.throws(()=>assertProposalCurrent(proposal,{board,page:'builder',datasetId:'data',config,builderBatch:collection.builder_batch}));
+});
+test('task memory does not carry references across builder collection or active chart changes',()=>{
+ const context=screenContext({...input,page:'builder',dataset,builderCharts:[config,{...config,title:'Second'}],builderActiveIndex:0});
+ const reply={task_references:{private:'old task'},task_summary:'old',analysis_jobs:[{id:'job',dataset_id:'data'}]};
+ const turn={context,reply};
+ assert.equal(agentTaskMemory([turn],context).task_summary,'old');
+ const changed=screenContext({...input,page:'builder',dataset,builderCharts:[config,{...config,title:'Second'}],builderActiveIndex:1});
+ assert.equal(agentTaskMemory([turn],changed).task_summary,undefined);
+ const changedOther=screenContext({...input,page:'builder',dataset,builderCharts:[config,{...config,title:'Changed second'}],builderActiveIndex:0});
+ assert.equal(agentTaskMemory([turn],changedOther).task_summary,undefined);
+ const changedMode=screenContext({...input,page:'builder',dataset,builderCharts:[config,{...config,title:'Second'}],builderActiveIndex:0,builderCollection:true});
+ assert.equal(agentTaskMemory([turn],changedMode).task_summary,undefined);
+});
 test('dashboard patch updates only named fields, preserves unrelated widgets and rejects deleted targets',()=>{const patched=patchBoardWidgets(board,[{widget_id:'chart',placed:false,layout:{x:50,y:60,w:700,h:410,z:2}}]);assert.equal(patched[0].placed,false);assert.equal(patched[0].datasetId,'other');assert.deepEqual(patched[0].config,config);assert.equal(patched[1],board.widgets[1]);assert.throws(()=>patchBoardWidgets(board,[{widget_id:'deleted',placed:false}]));});
 
 test('board snapshot detects staged placement changes and null patches preserve fields',()=>{const original=boardFingerprint(boardSnapshot(board));const staged={...board,widgets:board.widgets.map((w,i)=>i ? w : {...w,placed:false})};assert.notEqual(original,boardFingerprint(boardSnapshot(staged)));const patched=patchBoardWidgets(staged,[{widget_id:'chart',config:null,layout:null,placed:null}]);assert.equal(patched[0].placed,false);assert.deepEqual(patched[0].layout,staged.widgets[0].layout);});

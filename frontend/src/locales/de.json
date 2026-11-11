@@ -4361,5 +4361,13 @@
   "Forecast window": "Forecast window",
   "Unable to load this screen. Reload and try again.": "Unable to load this screen. Reload and try again.",
   "Reload": "Reload",
-  "Charts per row": "Charts per row"
+  "Charts per row": "Charts per row",
+  "Chart to edit": "Chart to edit",
+  "Open selected chart only": "Open selected chart only",
+  "Open mixed-dataset or metric collections in a dashboard.": "Open mixed-dataset or metric collections in a dashboard.",
+  "Open reports with analysis or text widgets in a dashboard.": "Open reports with analysis or text widgets in a dashboard.",
+  "Charts: {0}": "Charts: {0}",
+  "Edit chart": "Edit chart",
+  "A builder collection requires 1 to 100 charts.": "A builder collection requires 1 to 100 charts.",
+  "Chart source IDs must match the chart collection.": "Chart source IDs must match the chart collection."
 }

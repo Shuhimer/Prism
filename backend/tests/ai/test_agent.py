@@ -25,6 +25,56 @@ def test_metadata_exact_filtered_and_no_rows(dataset):
     assert empty['rows'] == 0 and empty['columns'][0]['median'] is None
 
 
+def test_builder_batch_context_is_bounded_and_active_index_is_valid(dataset):
+    chart={'kind':'bar','x':'group','y':'x'}
+    context=agent.BuilderBatchContext(charts=[chart]*100,active_index=99)
+    assert len(context.charts)==100 and context.active_index==99
+    with pytest.raises(Exception):agent.BuilderBatchContext(charts=[chart]*101)
+    with pytest.raises(Exception):agent.BuilderBatchContext(charts=[chart],active_index=1)
+
+
+def test_builder_multi_chart_proposal_is_validated_as_a_collection(dataset,monkeypatch):
+    chart={'kind':'bar','x':'group','y':'x'}
+    calls=[]
+    original=agent.validate_columns
+    def counted(identifier,columns):
+        calls.append(identifier)
+        return original(identifier,columns)
+    monkeypatch.setattr(agent,'validate_columns',counted)
+    context=agent.ScreenContext(page='builder',dataset_id=dataset,chart=chart,builder_batch={'charts':[chart,{'kind':'line','x':'group','y':'x'}],'active_index':1})
+    result=agent.validate_proposal({'type':'chart','title':'Collection','reason':'Requested','dataset_id':dataset,'charts':[chart,{'kind':'line','x':'group','y':'x'}]},context)
+    assert len(result['charts'])==2
+    assert calls==[dataset]
+
+
+def test_builder_collection_limits_and_update_chart_remains_single(dataset):
+    chart={'kind':'bar','x':'group','y':'x'}
+    context=agent.ScreenContext(page='builder',dataset_id=dataset,chart=chart,builder_batch={'charts':[chart],'active_index':0})
+    with pytest.raises(ValueError):
+        agent.validate_proposal({'type':'chart','title':'Too many','reason':'Requested','dataset_id':dataset,'charts':[chart]*101},context)
+    with pytest.raises(ValueError,match='one chart'):
+        agent.validate_proposal({'type':'update_chart','title':'Update','reason':'Requested','dataset_id':dataset,'charts':[chart,chart]},context)
+
+
+@pytest.mark.parametrize('charts,analysis_widgets',[
+    ([{'kind':'bar','x':'group','y':'x'}],[{'job_id':'unverified','title':'Analysis'}]),
+    ([{'kind':'bar','x':'group','y':'x','metric':{'id':'metric-a','version':1}},
+      {'kind':'bar','x':'group','y':'x','metric':{'id':'metric-b','version':1}}],[]),
+])
+def test_builder_chart_proposals_with_dashboard_only_artifacts_are_rejected(dataset,charts,analysis_widgets):
+    context=agent.ScreenContext(page='builder',dataset_id=dataset,chart={'kind':'bar','x':'group','y':'x'})
+    with pytest.raises(ValueError,match='dashboard'):
+        agent.validate_proposal({'type':'chart','title':'Not a builder collection','reason':'Requested','dataset_id':dataset,'charts':charts,'analysis_widgets':analysis_widgets},context)
+
+
+def test_dashboard_additions_respect_existing_widget_count(dataset):
+    chart={'kind':'bar','x':'group','y':'x'}
+    board={'id':'board','name':'Board','revision':1,'widgets':[{'id':f'w{i}','datasetId':dataset,'config':chart} for i in range(100)]}
+    context=agent.ScreenContext(page='dashboard',dataset_id=dataset,board_id='board',board=board)
+    with pytest.raises(ValueError,match='up to 100 widgets'):
+        agent.validate_proposal({'type':'chart','title':'One too many','reason':'Requested','dataset_id':dataset,'charts':[chart]},context)
+
+
 def test_metadata_wide_pagination_and_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'workspace.sqlite3')
     identifier = storage.save('wide', pd.DataFrame({f'c{i}': [i] for i in range(305)}))['id']

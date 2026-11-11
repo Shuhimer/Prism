@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowDownToLine,Plus} from 'lucide-react';
+import {ArrowDownToLine,Plus,Pencil} from 'lucide-react';
 import {api,post} from '../../api';
 import {t} from '../../i18n';
 import {ChartView,exportImage,type ChartInstance} from './ChartView';
@@ -9,7 +9,7 @@ import {useLocale} from '../../i18n';
 import type {ChartConfig,ChartResult,Dataset} from '../../types';
 
 /** Fetch and mount only visible cards. Keep completed data when scrolling back. */
-export function BatchChartPreview({dataset,version,config,onSave,canSave}:{dataset:Dataset;version:string;config:ChartConfig;onSave:(config:ChartConfig[])=>void;canSave:boolean}){
+export function BatchChartPreview({dataset,version,config,showTitle=false,onSave,onEdit,canSave}:{dataset:Dataset;version:string;config:ChartConfig;onSave:(config:ChartConfig[])=>void;canSave:boolean;showTitle?:boolean;onEdit?:()=>void}){
  const node=useRef<HTMLElement|null>(null),chart=useRef<ChartInstance|null>(null);
  const [visible,setVisible]=useState(false),[computed,setComputed]=useState<{key:string;value:ChartResult}|null>(null);
  const [error,setError]=useState(''),[retry,setRetry]=useState(0),[loading,setLoading]=useState(false);
@@ -36,7 +36,7 @@ export function BatchChartPreview({dataset,version,config,onSave,canSave}:{datas
  useEffect(()=>{if(!visible&&computed&&(computed.key!==key||computed.value.data.length>10000))setComputed(null);},[visible,computed,key]);
  const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,config,language]);
  return <article ref={node} className="panel batch-chart-card" aria-label={config.title}>
-  <div className="preview-heading"><h3 title={config.title}>{config.x} × {config.y}</h3><div className="preview-actions">
+  <div className="preview-heading"><h3 title={config.title}>{showTitle?config.title||config.kind:`${config.x} × ${config.y}`}</h3><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${config.title||config.x}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
    <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${config.x}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>
    <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${config.x}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
   </div></div>
