@@ -25,27 +25,32 @@ import { supportTable } from './features/analytics/inputSupport';
 import { EvaluationDetails } from './features/analytics/EvaluationDetails';
 import { ResponseSurface } from './features/analytics/ResponseSurface';
 import { useLocale, translateMessage, t, tx } from './i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { api, number } from './api';
+import type {SharedRead} from './lib/async/sharedRead';
 import { ChartView } from './features/charts/ChartView';
 import { chartOption } from './features/charts/localizedChartOptions';
+import {chartRenderKey} from './features/charts/builderContract';
 import { Loading, Table } from './components';
 import type { AnalysisRun, Widget } from './types';
 
-export function AnalysisWidget({ widget }: { widget: Widget }) {
+export const AnalysisWidget=memo(function AnalysisWidget({ widget, reads }: { widget: Widget;reads?:SharedRead<AnalysisRun> }) {
   const [run, setRun] = useState<AnalysisRun | null>(null);
   const [error, setError] = useState('');
   const projectionIdentity=analysisProjectionIdentity(widget);
   useEffect(() => {
     const controller = new AbortController(); setRun(null); setError('');
-    api<AnalysisRun>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/analysis` : `/analysis-runs/${widget.runId}`, { signal: controller.signal }).then(setRun).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    const load=(signal:AbortSignal)=>api<AnalysisRun>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/analysis` : `/analysis-runs/${widget.runId}`, { signal });
+    const request=reads?reads.read(widget.sharedBoardId?projectionIdentity:`run:${widget.runId}`,load,controller.signal):load(controller.signal);
+    request.then(value=>{if(!controller.signal.aborted)setRun(value);}).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [widget.sharedBoardId,widget.id,widget.runId,projectionIdentity]);
+  }, [widget.sharedBoardId,widget.id,widget.runId,projectionIdentity,reads]);
   const baseResult = widget.sharedBoardId || widget.columnIndex==null ? run?.result : run?.result.column_results?.[widget.columnIndex]?.result;
-  const chosen=selectDiagnostic(baseResult,widget.diagnosticKey);
+  const chosen=useMemo(()=>selectDiagnostic(baseResult,widget.diagnosticKey),[baseResult,widget.diagnosticKey]);
   const result=chosen.result;
   const language=useLocale();
-  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot,false,true) : null, [result, widget.config,language]);
+  const renderKey=useMemo(()=>chartRenderKey(widget.config),[widget.config]);
+  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot,false,true) : null, [result,renderKey,language]);
   if (error||chosen.error) return <p role="alert" className="inline-error">{error||t(chosen.error||'')}</p>;
   if (!result) return <Loading text={t("저장된 분석 결과를 불러옵니다…")} />;
   const selectedTable = result.tables[widget.sharedBoardId ? 0 : widget.tableIndex || 0];
@@ -69,4 +74,4 @@ export function AnalysisWidget({ widget }: { widget: Widget }) {
     </>}
     {!compactContext&&<><ResultBasisView basis={result.basis||run?.result.basis}/><EvaluationDetails result={result}/>{result.notes.length>0&&<details className="analysis-notes"><summary>{t("분석 참고")}</summary>{result.notes.map(note=><p key={note} className="small-note">{translateMessage(note)}</p>)}</details>}</>}
   </div>;
-}
+});

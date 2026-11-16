@@ -97,6 +97,30 @@ test('completed jobs preserve server queue and execution diagnostics',async()=>{
  assert.ok(rows.some(r=>r.phase==='server_submission_to_attempt'&&r.milliseconds===56));
 });
 
+test('a short job is observed after 250 ms without an extra immediate status request',async context=>{
+ const {waitJob}=await load();const calls=[];
+ globalThis.fetch=async url=>{calls.push(url);return json({id:'fast',status:'succeeded',result:{value:{ok:true}}});};
+ context.mock.timers.enable({apis:['setTimeout']});
+ const pending=waitJob({id:'fast',status:'queued'});
+ context.mock.timers.tick(249);assert.equal(calls.length,0);
+ context.mock.timers.tick(1);
+ assert.equal((await pending).status,'succeeded');
+ assert.deepEqual(calls,['/api/jobs/fast']);
+});
+
+test('job polling backs off for unchanged status and resets promptly when work starts',async context=>{
+ const {waitJob}=await load();const calls=[],statuses=['queued','running','running','succeeded'];
+ globalThis.fetch=async url=>{calls.push(url);return json({id:'progress',status:statuses.shift()});};
+ context.mock.timers.enable({apis:['setTimeout']});
+ const pending=waitJob({id:'progress',status:'queued'});
+ const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
+ for(const [index,interval] of [250,400,250,400].entries()){
+   context.mock.timers.tick(interval-1);await flush();assert.equal(calls.length,index);
+   context.mock.timers.tick(1);await flush();assert.equal(calls.length,index+1);
+ }
+ assert.equal((await pending).status,'succeeded');
+});
+
 
 test('API scope follows this tab and explicit home selections, never a shared cookie', async () => {
   const { api } = await load();

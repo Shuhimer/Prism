@@ -4420,5 +4420,12 @@
   "관계 모델": "Relationship model",
   "A relationship model supports up to 100 datasets.": "A relationship model supports up to 100 datasets.",
   "Discover dataset connections and build analysis datasets across saved relationships.": "Discover dataset connections and build analysis datasets across saved relationships.",
-  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis."
+  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.",
+  "Cancelling analysis…": "विश्लेषण रद्द किया जा रहा है…",
+  "Queued for analysis…": "विश्लेषण कतार में है…",
+  "Starting analysis…": "विश्लेषण शुरू किया जा रहा है…",
+  "Loading the saved result. No new analysis is started.": "सहेजा गया परिणाम लोड हो रहा है। कोई नया विश्लेषण शुरू नहीं किया जा रहा है।",
+  "Waiting for an available worker.": "उपलब्ध वर्कर की प्रतीक्षा है।",
+  "Large datasets or complex models can take longer.": "बड़े डेटासेट या जटिल मॉडल में अधिक समय लग सकता है।",
+  "Elapsed {0}": "बीता समय {0}"
 }

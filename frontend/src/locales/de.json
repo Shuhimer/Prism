@@ -4420,5 +4420,12 @@
   "관계 모델": "Relationship model",
   "A relationship model supports up to 100 datasets.": "A relationship model supports up to 100 datasets.",
   "Discover dataset connections and build analysis datasets across saved relationships.": "Discover dataset connections and build analysis datasets across saved relationships.",
-  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis."
+  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.",
+  "Cancelling analysis…": "Analyse wird abgebrochen…",
+  "Queued for analysis…": "Analyse wartet…",
+  "Starting analysis…": "Analyse wird gestartet…",
+  "Loading the saved result. No new analysis is started.": "Das gespeicherte Ergebnis wird geladen. Es wird keine neue Analyse gestartet.",
+  "Waiting for an available worker.": "Warten auf einen verfügbaren Worker.",
+  "Large datasets or complex models can take longer.": "Große Datensätze oder komplexe Modelle können mehr Zeit benötigen.",
+  "Elapsed {0}": "Vergangene Zeit {0}"
 }

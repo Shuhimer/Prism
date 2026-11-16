@@ -20,7 +20,7 @@ def plan(target, filters, revision):
         if route is None: raise HTTPException(422,'No relationship path allows this filter direction.')
         if len(route)>12: raise HTTPException(422,'Relationship paths support at most 12 links.')
         for identifier in {target,selection.dataset_id,*[step[1] for step in route]}:
-            if identifier not in profiles: profiles[identifier]=storage.get(identifier)
+            if identifier not in profiles: profiles[identifier]=storage.metadata_profile(identifier)
         # Revalidate every schema at execution, including refreshed online sources.
         for left,right,keys in route:
             from .schemas import Relationship,Key

@@ -126,12 +126,15 @@ export function csvText(rows: Record<string, unknown>[], columns: string[]) {
 
 export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signal?: AbortSignal): Promise<Job> {
   let job = initial;
-  let interval = 700;
+  // Short computations should not spend another 700 ms waiting for their first
+  // status check. Long jobs still back off to the same bounded polling rate.
+  const initialInterval = 250;
+  let interval = initialInterval;
   while (!['succeeded', 'failed', 'cancelled'].includes(job.status)) {
     signal?.throwIfAborted(); onStatus?.(job);
     await delay(interval, signal);
     const next = await api<Job>(job.poll_url || `/jobs/${job.id}`, { signal });
-    interval = next.status === job.status ? Math.min(3000, interval * 1.4) : 700;
+    interval = next.status === job.status ? Math.min(3000, interval * 1.6) : initialInterval;
     job = next;
   }
   signal?.throwIfAborted(); onStatus?.(job);

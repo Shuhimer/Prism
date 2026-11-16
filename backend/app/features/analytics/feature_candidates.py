@@ -28,6 +28,19 @@ def required_roles(request):
     return roles
 
 
+def _roles_complete(roles, columns, stats, rows):
+    """Reuse marginal counts only when every role accepts every source row.
+
+    Numeric roles use finite counts: a non-null infinity must still force a
+    joint query. Missing/legacy metadata is never evidence of completeness.
+    """
+    return all(
+        stats.get(name, {}).get('count') == rows if columns[name]['numeric']
+        else columns[name].get('missing') == 0
+        for name in roles
+    )
+
+
 def rank(columns, stats, rows, request):
     method=request.method; minimum, maximum=limits(method)
     if maximum is None:maximum=len(columns)
@@ -125,9 +138,10 @@ def recommend(identifier, request):
     stats=candidate_stats(profile)
     roles=required_roles(request)
     valid_roles=[name for name in roles if name in by_name]
-    # Marginal statistics are persisted. Only role-specific joint completeness
-    # needs a data query; its bounded aggregate is reused by preflight's TTL cache.
-    if valid_roles:
+    # Complete target/group/order roles cannot alter a candidate's finite count.
+    # Otherwise exact intersections remain necessary; marginal counts alone do
+    # not establish joint completeness when either column has missing values.
+    if valid_roles and not _roles_complete(valid_roles, by_name, stats, profile['rows']):
         role_condition=' AND '.join(f'{e.finite(name) if by_name[name]["numeric"] else e.ident(name)} IS NOT NULL' for name in valid_roles)
         numeric=[c for c in columns if c['numeric']]
         source=e.source(identifier)

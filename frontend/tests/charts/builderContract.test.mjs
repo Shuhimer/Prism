@@ -4,8 +4,13 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {chartXAxis,changeChartInput,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {chartXAxis,changeChartInput,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey,chartRenderKey}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const config={kind:'bar',title:'Revenue',color:'#123456',x:'group',y:'value',aggregation:'sum',cross_filters:[{column:'region',operator:'in',values:['East']}]};
+test('canvas identity excludes the heading but includes every present and future display setting',()=>{
+ assert.equal(chartRenderKey(config),chartRenderKey({...config,title:'Edited'}));
+ assert.equal(chartRenderKey(config),chartRenderKey(Object.fromEntries(Object.entries(config).reverse())));
+ for(const patch of [{color:'#abcdef'},{x:'other'},{secondary_y:'profit'},{forest_reference:1},{time_zone:'Asia/Seoul'},{future_display_option:true}])assert.notEqual(chartRenderKey(config),chartRenderKey({...config,...patch}));
+});
 test('presentation edits do not recompute data, computational changes do',()=>{
  assert.equal(chartQueryKey(config),chartQueryKey({...config,title:'Edited',color:'#abcdef'}));
  assert.equal(chartComputation(config).title,undefined);assert.equal(chartComputation(config).color,undefined);
@@ -17,6 +22,15 @@ test('computed results are tied to the dataset version and mapping, not visual l
  const original=chartResultKey('dataset','version-1',config);
  assert.equal(original,chartResultKey('dataset','version-1',{...config,title:'New'}));
  for(const [id,version,settings] of [['other','version-1',config],['dataset','version-2',config],['dataset','version-1',{...config,y:'other'}]])assert.notEqual(original,chartResultKey(id,version,settings));
+});
+
+test('specialized chart queries preserve the relationship revision in request and cache identity',()=>{
+ for(const kind of ['forest','pacf','missingness','qq','network']){
+  const original={...config,kind,related_filters:[{dataset_id:'source',filters:[]}],relationship_revision:7};
+  assert.equal(chartComputation(original).relationship_revision,7,kind);
+  assert.notEqual(chartQueryKey(original),chartQueryKey({...original,relationship_revision:8}),kind);
+  assert.deepEqual(chartComputation(original).related_filters,original.related_filters,kind);
+ }
 });
 const dataset={columns:[['group','VARCHAR',false],['region','VARCHAR',false],['time','TIMESTAMP',false],['value','DOUBLE',true],['other','DOUBLE',true],['low','DOUBLE',true],['high','DOUBLE',true],['target','DOUBLE',true]].map(([name,dtype,numeric])=>({name,dtype,numeric}))};
 test('chart defaults use meaningful named roles and retain compatible time and population settings',()=>{

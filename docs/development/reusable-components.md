@@ -96,9 +96,14 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - `tableColumnKinds()`는 명시된 타입이 있으면 셀을 읽지 않고, 미지정 타입은 첫 유효 값까지만 읽습니다. 무필터·무정렬 `applyTableView()`는 원본 배열을 반환하므로 호출자는 결과를 불변으로 취급해야 합니다. 정렬은 복사본에 적용합니다.
 - 숫자 formatter는 locale·표기 방식별로 최대 32개를 보존합니다. 데이터 행·계정·토큰을 전역 캐시에 보존하지 않습니다.
 - `AgentMarkdown`은 HTML·이미지를 제한하는 동일 렌더링 정책을 유지하며 변경 없는 답변의 파싱을 재사용합니다. `CanvasBoard`는 기하 wrapper와 memo 위젯 본문을 나눕니다. `ChartView`는 옵션 제출과 선택 표시를 분리하고 강조를 batch 처리합니다.
+- `canvasLayout.ts`의 `fitCanvasViewport()`는 콘텐츠 경계와 실제 stage의 `clientWidth`·`clientHeight`를 받아 배율·이동 값을 반환하는 순수 함수입니다. 전체 맞춤은 두 치수를, 가로폭 맞춤은 너비만 사용합니다. 편집·보고 화면의 도구 모음 높이가 다르므로 창 높이에서 고정값을 빼서 대체하지 마세요.
 
 - `lib/async/frameTask.ts`는 최신 입력만 다음 프레임에서 처리합니다. pointerup에는 `flush()`, 취소·unmount에는 `cancel()`을 사용하세요. RAF 함수를 주입해 DOM 없이 검증할 수 있습니다.
-- `useChartActivation()`은 대시보드 차트의 최초 paint만 지연합니다. `prism-render-chart` 이벤트로 내보내기 전에 활성화하고 `data-chart-ready`가 실제 ECharts `finished`를 반영할 때까지 기다립니다. `exportReadiness.ts`와 서버 `report_capture.py`의 계약을 함께 유지하세요.
+- `useChartActivation()`은 최초 화면 진입 시점을 제어합니다. 캔버스·읽기형 보고서의 시각화 위젯은 화면에 가까워질 때 본문을 마운트하여 조회부터 지연하며, `ChartView`는 최초 paint에도 사용합니다. 한 번 활성화한 대시보드 위젯은 상태와 모니터링을 유지합니다. `prism-render-chart` 이벤트로 내보내기 전에 모든 계층을 활성화하고 `data-chart-ready`가 실제 ECharts `finished`를 반영할 때까지 기다립니다. `exportReadiness.ts`와 서버 `report_capture.py`의 계약을 함께 유지하세요.
+- `lib/async/sharedRead.ts`는 호출자가 소유한 범위 안에서 **동시에 진행 중인** 읽기만 합칩니다. 완료 응답은 보존하지 않으며 개별 구독 취소는 다른 구독을 취소하지 않습니다. 마지막 구독이 취소되면 원래 요청도 중단합니다. 현재 저장된 분석 결과를 같은 보드의 여러 위젯이 조회할 때 사용하며 보드·공유 여부·권한이 달라지면 인스턴스를 새로 만듭니다. 외부 공유 위젯의 결과 투영은 위젯별 키로 구분합니다.
+- `chartRenderKey()`는 외부 제목을 제외한 전체 차트 설정의 안정된 식별자입니다. 제목만 편집하면 옵션을 다시 만들지 않지만 색상·축·향후 추가 설정은 재반영합니다. 조회 식별자인 `chartComputation()`과 역할이 다릅니다.
+- `tooltipPointerPolicy.ts`는 비대화형 툴팁이 다음 데이터 클릭을 가로채지 않도록 public tooltip 옵션과 `hideTip` action만 사용합니다. pointerdown capture 단계에서 처리하며 차트 데이터 복제·전체 옵션 재제출은 하지 않습니다. `enterable: true`인 툴팁은 유지하고, 이벤트 해제 함수를 컴포넌트 정리 시 호출하세요.
+- `AnalysisProgress`는 실제 작업 상태와 경과 시간을 보여줍니다. 초 단위 타이머는 이 컴포넌트 안에서만 갱신하고, 동일 상태의 폴링으로 전체 분석 설정을 다시 렌더링하지 않습니다. 경과 시간을 완료율이나 잔여 시간 추정으로 표현하지 않습니다.
 - `selectionHighlights.ts`는 시리즈별 raw `dataIndex[]`를 반환합니다. 임의 downsampling이나 시리즈 재정렬을 추가하면 선택 계약도 함께 검증하세요. `relationshipVersionKeys()`는 연결된 중간 데이터셋 버전도 포함해 transitive filter의 오래된 캐시 사용을 방지합니다.
 
 [차트·대시보드 렌더링 점검과 재현](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-rendering-review.md)도 참고하세요.

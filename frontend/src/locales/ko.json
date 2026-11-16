@@ -4420,5 +4420,12 @@
   "관계 모델": "관계 모델",
   "A relationship model supports up to 100 datasets.": "관계 모델은 최대 100개 데이터셋을 지원합니다.",
   "Discover dataset connections and build analysis datasets across saved relationships.": "데이터셋의 연결을 찾고, 저장된 관계를 따라 분석 데이터를 만듭니다.",
-  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "연결 대상의 키에 중복이 있습니다. 분석 전에 연결할 데이터를 집계하세요."
+  "Connected keys are not unique in stored metadata. Aggregate the connected dataset before analysis.": "연결 대상의 키에 중복이 있습니다. 분석 전에 연결할 데이터를 집계하세요.",
+  "Cancelling analysis…": "분석 취소 중…",
+  "Queued for analysis…": "분석 대기 중…",
+  "Starting analysis…": "분석 요청 중…",
+  "Loading the saved result. No new analysis is started.": "새 분석 없이 저장된 결과를 불러옵니다.",
+  "Waiting for an available worker.": "분석 작업을 처리할 워커를 기다리고 있습니다.",
+  "Large datasets or complex models can take longer.": "큰 데이터나 복잡한 모델은 시간이 더 걸릴 수 있습니다.",
+  "Elapsed {0}": "경과 {0}"
 }

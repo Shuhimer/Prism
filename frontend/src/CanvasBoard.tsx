@@ -1,10 +1,11 @@
 import {frameTask} from './lib/async/frameTask';
+import {useChartActivation} from './features/charts/useChartActivation';
 import {canAddWidget} from './features/dashboards/widgetPolicy';
 import {useContextMenu,type ContextAction} from './features/context-menu/ContextMenu';
 import { t } from './i18n';
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
 import { Archive, ArrowDown, ArrowUp, Grip, Maximize, Minus, Plus } from 'lucide-react';
-import { boundedRect,changeLayer,canvasBounds, fitCanvas, fitCanvasWidth, snapRect, widgetRect } from './canvasLayout';
+import { boundedRect,changeLayer,canvasBounds, fitCanvas, fitCanvasViewport, snapRect, widgetRect } from './canvasLayout';
 import {uuid, widgetTitleVisible} from './types';
 import type { Board, CanvasRect, Widget } from './types';
 
@@ -21,7 +22,13 @@ function GeometryEditor({ value, onApply, onClose, showTitle, onTitle }: { showT
 
 // Geometry gestures update wrappers; unchanged charts/tables keep their React tree.
 const WidgetContent=memo(function WidgetContent({widget,renderWidget}:{widget:Widget;renderWidget:(widget:Widget)=>ReactNode}) {
-  return <div className="canvas-item-content">{widget.showTitle === true && ["text","markdown","image","background"].includes(widget.kind || "") && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{renderWidget(widget)}</div>;
+  const node=useRef<HTMLDivElement>(null);
+  const content=["text","markdown","image","background"].includes(widget.kind || "");
+  // Defer the data request as well as chart paint. Once opened, preserve the
+  // widget's filters and live state when panning away. Export wakes this wrapper
+  // through the same event as a deferred chart, including scheduled reports.
+  const active=useChartActivation(node,!content);
+  return <div ref={node} className="canvas-item-content" data-chart-deferred={active?undefined:'true'} aria-busy={!active}>{widget.showTitle === true && content && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{active?renderWidget(widget):<div className="loading" role="status">{t('Loading…')}</div>}</div>;
 });
 
 export function CanvasBoard({ board, update, editable, renderWidget, onPlace, onUnplace, focusRequest, onEdit, widgetActions, presenting = false }: { widgetActions?:(widget:Widget)=>ContextAction[];onEdit?:(widget:Widget)=>void; presenting?: boolean; board: Board; update: (board: Board) => void; editable: boolean; renderWidget: (widget: Widget) => ReactNode; onPlace: (id: string, x?: number, y?: number) => void; onUnplace: (id: string) => void; focusRequest?: { id: string; nonce: number } | null }) {
@@ -51,13 +58,13 @@ export function CanvasBoard({ board, update, editable, renderWidget, onPlace, on
   const widgetIndexes=useMemo(()=>new Map(board.widgets.map((widget,index)=>[widget.id,index])),[board.widgets]);
   function fit(mode:'width'|'all'='all') {
     if (!stage.current) return;
-    const view = mode==='width'?fitCanvasWidth(bounds,stage.current.clientWidth):fitCanvas(bounds, stage.current.clientWidth, Math.max(350,window.innerHeight-235));
+    const view = fitCanvasViewport(bounds,stage.current,mode);
     setFitMode(mode);
     setZoom(view.zoom); setPan(view.pan); setSelected(null);
   }
   useEffect(() => {
     if (!stage.current || fitMode==='manual') return;
-    const adjust=()=>{if(!stage.current)return;const view=fitMode==='width'?fitCanvasWidth(bounds,stage.current.clientWidth):fitCanvas(bounds,stage.current.clientWidth,Math.max(350,window.innerHeight-235));setZoom(view.zoom);setPan(view.pan);};adjust();
+    const adjust=()=>{if(!stage.current)return;const view=fitCanvasViewport(bounds,stage.current,fitMode);setZoom(view.zoom);setPan(view.pan);};adjust();
     const observer = new ResizeObserver(adjust);
     observer.observe(stage.current);
     return () => observer.disconnect();

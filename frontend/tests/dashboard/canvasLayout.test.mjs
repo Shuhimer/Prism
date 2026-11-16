@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -76,6 +76,25 @@ test('report width fit fills the viewport and preserves negative coordinates',()
  const tall=fitCanvasWidth({x:-100,y:-40,w:1500,h:8000},1200);
  assert.deepEqual(short,tall);assert.equal(tall.zoom,.8);assert.equal(tall.pan.x,80);assert.equal(tall.pan.y,32);
  assert.equal(fitCanvasWidth({x:0,y:0,w:400,h:300},1200).zoom,3);
+});
+
+test('fit all contains all four report rows within the measured editor viewport',()=>{
+ const widgets=Array.from({length:12},(_,index)=>({layout:{x:index%3*380,y:Math.floor(index/3)*300,w:360,h:280,z:index}}));
+ const bounds=canvasBounds(widgets);
+ const viewport={clientWidth:1132,clientHeight:735};
+ const estimated=fitCanvas(bounds,viewport.clientWidth,1050-235);
+ assert.ok((900+280)*estimated.zoom+estimated.pan.y>viewport.clientHeight,'window height estimate reproduces the clipped bottom row');
+ for(const measured of [viewport,{clientWidth:900,clientHeight:470}]){
+  const view=fitCanvasViewport(bounds,measured,'all');
+  for(const widget of widgets){
+   const {x,y,w,h}=widget.layout;
+   assert.ok(x*view.zoom+view.pan.x>=0);
+   assert.ok(y*view.zoom+view.pan.y>=0);
+   assert.ok((x+w)*view.zoom+view.pan.x<=measured.clientWidth);
+   assert.ok((y+h)*view.zoom+view.pan.y<=measured.clientHeight);
+  }
+ }
+ assert.deepEqual(fitCanvasViewport(bounds,viewport,'width'),fitCanvasViewport(bounds,{...viewport,clientHeight:470},'width'));
 });
 
 test('reading order is a non-mutating projection with decorations and shelf excluded', async()=>{

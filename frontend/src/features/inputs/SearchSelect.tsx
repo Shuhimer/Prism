@@ -12,10 +12,12 @@ export function SearchSelect({label,value,onChange,options,empty,disabled}:{labe
   const selected=options.find(option=>option.value===value);
   const {matches,choices}=useMemo(()=>selectOptions(options,query,empty,open),[options,query,empty,open]);
   const index=Math.min(active,choices.length-1);
+  // A native disabled fieldset also disables this input, even without a disabled prop.
+  const unavailable=()=>disabled||!!input.current?.matches(':disabled');
   function close(){setOpen(false);setQuery('');}
-  function show(){if(!disabled){setOpen(true);setQuery('');setActive(Math.max(0,options.filter(option=>option.value!=='').findIndex(option=>option.value===value)+1));}}
-  function choose(option:Option){onChange(option.value);close();}
-  useEffect(()=>{if(disabled)close();},[disabled]);
+  function show(){if(!unavailable()){setOpen(true);setQuery('');setActive(Math.max(0,options.filter(option=>option.value!=='').findIndex(option=>option.value===value)+1));}}
+  function choose(option:Option){if(unavailable())return;onChange(option.value);close();}
+  useEffect(()=>{if(open&&unavailable())close();});
   useLayoutEffect(()=>{
     const node=popup.current,anchor=input.current;if(!open||!node||!anchor)return;
     const position=()=>{

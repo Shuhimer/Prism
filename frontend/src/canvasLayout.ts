@@ -58,6 +58,11 @@ export function fitCanvasWidth(bounds: {x:number;y:number;w:number;h:number}, wi
   return {zoom,pan:{x:-bounds.x*zoom,y:-bounds.y*zoom}};
 }
 
+/** Fit the measured stage; editor and presentation toolbars use different heights. */
+export function fitCanvasViewport(bounds:{x:number;y:number;w:number;h:number}, viewport:{clientWidth:number;clientHeight:number}, mode:'width'|'all') {
+  return mode==='width'?fitCanvasWidth(bounds,viewport.clientWidth):fitCanvas(bounds,viewport.clientWidth,viewport.clientHeight);
+}
+
 /** Visual reading order; leaves the saved layout and its layer order intact. */
 export function readingOrder(widgets:Widget[]):Widget[]{
   return widgets.map((widget,index)=>({widget,index,rect:widgetRect(widget,index)}))

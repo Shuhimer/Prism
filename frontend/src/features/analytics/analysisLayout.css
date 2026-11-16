@@ -69,6 +69,17 @@
 .analysis-order-settings{border:0;margin:0;padding:0;min-width:0}
 
 .analysis-settings-fields{border:0;margin:0;min-width:0}
+.analysis-role-settings{border:0;margin:0;padding:0;min-width:0}
+.analysis-results{scroll-margin-top:84px}
+.analysis-results:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.analysis-progress{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:240px;padding:28px 20px;text-align:center;overflow-wrap:anywhere}
+.analysis-progress-heading{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text)}
+.analysis-progress-heading>svg{flex-shrink:0;color:var(--accent)}
+.analysis-progress-heading>strong{font-size:14px;font-weight:600}
+.analysis-progress>.small-note{margin:0;max-width:42ch}
+.analysis-progress-elapsed{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.analysis-progress>.error-banner{max-width:100%;margin:0;text-align:start}
+@media(prefers-reduced-motion:reduce){.analysis-progress .spin{animation:none}}
 
 .fisher-inference{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;line-height:1.5;margin:10px 0;color:var(--text-muted)}.fisher-inference strong{color:var(--text);font-weight:600}
 

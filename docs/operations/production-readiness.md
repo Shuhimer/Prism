@@ -42,7 +42,7 @@ helm template prism deploy/helm/prism -f /secure-config/production-values.yaml >
 | 인증/격리 | 실제 IdP owner/editor/viewer·외부 수신자·미초대 계정으로 권한/회수 시험 | 운영자가 기록 |
 | 연결/암호화 | live preflight, broker CA 인증 실패 거절, S3 IAM 최소권한·KMS 정책 | 운영자가 기록 |
 | 업로드 | 실제 브라우저 CORS/대용량·중단·만료, ingress body/idle 제한 | 운영자가 기록 |
-| HA/부하 | 합의한 동시 사용자·위젯·ML workload의 p95/실패율 및 노드/zone/broker/DB 장애 복구 | 운영자가 기록 |
+| HA/부하 | 합의한 동시 사용자·위젯·ML workload의 p95/실패율 및 노드/zone/broker/DB 장애 복구. [응답 시간 목표](response-time.md)에 따라 UI 반응·조회·분석 완료를 분리 | 운영자가 기록 |
 | 데이터 복구 | 키 escrow 포함 운영 복원 drill, 데이터·artifact·ACL 확인, 승인된 RPO/RTO | 운영자가 기록 |
 | 관측 | 실제 collector/alert route 수신, queue/lease/disk 경보와 담당자 대응 | 운영자가 기록 |
 | 보존 | GC dry-run 검토, 유지기간·outbox·S3 과거version/multipart·scratch 정책 | 운영자가 기록 |

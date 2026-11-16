@@ -4,7 +4,7 @@ import {api,post} from '../../api';
 import {t} from '../../i18n';
 import {ChartView,exportImage,type ChartInstance} from './ChartView';
 import {chartOption} from './localizedChartOptions';
-import {chartComputation,chartInputIssues,chartQueryKey,chartResultKey} from './builderContract';
+import {chartComputation,chartInputIssues,chartQueryKey,chartResultKey,chartRenderKey} from './builderContract';
 import {useLocale} from '../../i18n';
 import type {ChartConfig,ChartResult,Dataset} from '../../types';
 
@@ -16,7 +16,8 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
  const language=useLocale();
  const key=chartResultKey(dataset.id,version,config),queryKey=chartQueryKey(config);
  const computation=useMemo(()=>chartComputation(config),[queryKey]);
- const issues=chartInputIssues(config,dataset),issueKey=issues.join('\n');
+ const renderKey=useMemo(()=>chartRenderKey(config),[config]);
+ const issues=useMemo(()=>chartInputIssues(config,dataset),[queryKey,dataset]),issueKey=issues.join('\n');
  const result=computed?.key===key?computed.value:null;
  useEffect(()=>{
   if(typeof IntersectionObserver==='undefined'){setVisible(true);return;}
@@ -34,7 +35,7 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
   return()=>{controller.abort();clearTimeout(timer);};
  },[visible,key,issueKey,retry,result,computation]);
  useEffect(()=>{if(!visible&&computed&&(computed.key!==key||computed.value.data.length>10000))setComputed(null);},[visible,computed,key]);
- const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,config,language]);
+ const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,renderKey,language]);
  return <article ref={node} className="panel batch-chart-card" aria-label={config.title}>
   <div className="preview-heading"><h3 title={config.title}>{showTitle?config.title||config.kind:`${config.x} × ${config.y}`}</h3><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${config.title||`${config.x} × ${config.y}`}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
    <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${config.x} × ${config.y}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>

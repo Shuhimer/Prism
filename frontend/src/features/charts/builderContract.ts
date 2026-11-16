@@ -1,17 +1,25 @@
 import type {ChartConfig,Dataset,ChartKind} from '../../types';
 
+const chartFilterQuery=(config:ChartConfig)=>Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters','relationship_revision'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]]));
+
 /** Presentation edits reuse computed data; resource is relevant only to task intervals. */
 export function chartComputation(config:ChartConfig) {
- if(config.kind==='forest')return {kind:config.kind,x:config.x,y:config.y,lower:config.lower||'',upper:config.upper||'',forest_reference:config.forest_reference??null,...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
- if(config.kind==='pacf')return {kind:config.kind,x:config.x,y:config.y,pacf_lags:config.pacf_lags??40,series_scope:config.series_scope||'auto',series_window_rows:config.series_window_rows??100000,series_grid:config.series_grid||'auto',time_zone:config.time_zone||'UTC',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
- if(config.kind==='missingness')return {...(config.metric?{metric:config.metric}:{}),kind:config.kind,dimensions:config.dimensions||[],missingness_view:config.missingness_view||'patterns',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]]))};
- if(config.kind==='qq')return {kind:config.kind,x:'',y:config.y,group:config.group||'',max_points:config.max_points??5000,...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
- if(config.kind==='network')return {kind:config.kind,x:config.x,group:config.group||'',y:config.y||'',aggregation:config.y?'sum':'count',...Object.fromEntries(['cross_filters','filter_column','filter_op','filter_value','related_filters'].filter(key=>key in config).map(key=>[key,(config as unknown as Record<string,unknown>)[key]])),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='forest')return {kind:config.kind,x:config.x,y:config.y,lower:config.lower||'',upper:config.upper||'',forest_reference:config.forest_reference??null,...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='pacf')return {kind:config.kind,x:config.x,y:config.y,pacf_lags:config.pacf_lags??40,series_scope:config.series_scope||'auto',series_window_rows:config.series_window_rows??100000,series_grid:config.series_grid||'auto',time_zone:config.time_zone||'UTC',...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='missingness')return {...(config.metric?{metric:config.metric}:{}),kind:config.kind,dimensions:config.dimensions||[],missingness_view:config.missingness_view||'patterns',...chartFilterQuery(config)};
+ if(config.kind==='qq')return {kind:config.kind,x:'',y:config.y,group:config.group||'',max_points:config.max_points??5000,...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
+ if(config.kind==='network')return {kind:config.kind,x:config.x,group:config.group||'',y:config.y||'',aggregation:config.y?'sum':'count',...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
  const {title:_title,color:_color,resource,forest_reference:_reference,...query}=config;
  return {...query,...(config.kind==='gantt'?{resource:resource||''}:{})};
 }
 export function chartQueryKey(config:ChartConfig){
  return JSON.stringify(chartComputation(config),(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
+/** The external heading is independent of the canvas; keep all other settings
+ * in the identity so newly added display options cannot leave a stale plot. */
+export function chartRenderKey(config:ChartConfig){
+ const {title:_title,...settings}=config;
+ return JSON.stringify(settings,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 }
 export function chartResultKey(datasetId:string,version:string,config:ChartConfig){
  return JSON.stringify([datasetId,version,chartQueryKey(config)]);

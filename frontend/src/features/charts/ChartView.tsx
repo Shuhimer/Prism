@@ -1,18 +1,19 @@
 import {useChartActivation} from './useChartActivation';
+import {hasEnterableTooltip,listenForTooltipDismissal,pointerTooltipOption} from './tooltipPointerPolicy';
 import {selectionHighlights} from './selectionHighlights';
 import {frameTask} from '../../lib/async/frameTask';
 import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
 import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart } from 'echarts/charts';
 import { GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
-import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuScatter';
+import { GpuScatter, gpuScatterEligible, GPU_SCATTER_THRESHOLD, originalChartOption, type ChartRendererMode } from './GpuScatter';
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
@@ -41,15 +42,21 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   const interacting = useRef(false);
   const interactionActive = Boolean(selection || rangeSelection);
   interacting.current = interactionActive;
+  // Selection is an action, not a data update. Only a GPU-capable scatter needs
+  // an option resubmission to switch to Canvas for brush/point interactions.
+  const interactionChangesRenderer=useMemo(()=>rendererMode!=='canvas'&&gpuScatterEligible(option,false,rendererMode==='webgl'?1:GPU_SCATTER_THRESHOLD),[option,rendererMode]);
+  const rendererInteraction=interactionChangesRenderer&&interactionActive;
   const hadSelection = useRef(false);
   const appliedTheme = useRef('');
   const callbacks = useRef({ onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange });
   callbacks.current = { onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange };
+  const dismissTooltip=useRef(true);dismissTooltip.current=!hasEnterableTooltip(option);
   useEffect(() => {
     if (!container.current||!awake) return;
     const node=container.current;node.dataset.chartReady='false';
     const chart = echarts.init(node, undefined, { renderer: 'canvas' });
     instance.current = chart;
+    const stopTooltipDismissal=listenForTooltipDismissal(node,chart,()=>dismissTooltip.current);
     gpu.current = new GpuScatter(chart, container.current, setActiveRenderer);
     const finished=()=>{node.dataset.chartReady='true';};chart.on('finished',finished);
     callbacks.current.onReady?.(chart);
@@ -93,14 +100,14 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
       const theme=readChartTheme(),key=JSON.stringify(theme);
       if(appliedTheme.current===key)return;
       appliedTheme.current=key;
-      const themed=themedChartOption(originalChartOption(chart),theme);
+      const themed=pointerTooltipOption(themedChartOption(originalChartOption(chart),theme));
       node.dataset.chartReady='false';chart.setOption(gpu.current?.apply(themed,interacting.current,modeRef.current)||themed);
     });
     const updateTheme=()=>themeTask.request();
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('prism-theme-change', updateTheme);
-    return () => { resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede queued progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
+    return () => { stopTooltipDismissal();resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
   }, [awake]);
   useEffect(() => {
     const chart = instance.current;
@@ -108,7 +115,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const source = previousOption.current === option ? originalChartOption(chart) : option;
     previousOption.current = option;
     const theme=readChartTheme();appliedTheme.current=JSON.stringify(theme);
-    const themed = themedChartOption(source, theme);
+    const themed = pointerTooltipOption(themedChartOption(source, theme));
     const started=performance.now();
     if(container.current)container.current.dataset.chartReady='false';
     chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed, { notMerge: true });
@@ -116,7 +123,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
     // Next-frame latency includes scheduling; it is not GPU completion time.
     return () => cancelAnimationFrame(painted);
-  }, [awake, language, option, interactionActive, rendererMode]);
+  }, [awake, language, option, rendererInteraction, rendererMode]);
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;

@@ -1,5 +1,7 @@
 """Read-only validation of selected observations before a training job is submitted."""
 from collections import OrderedDict
+from contextlib import contextmanager
+from functools import cache
 from threading import RLock
 import time
 from ... import storage, engine as e
@@ -8,18 +10,56 @@ from .scope import policy, NORMALITY_WARNING
 # Immutable source paths/version IDs are part of SQL; short TTL also bounds externally changed files.
 _cache=OrderedDict()
 _cache_lock=RLock()
-def scan(connection,query):
-    from ...cluster.context import identity
-    principal=identity();key=(principal.workspace,principal.subject,query)
+_inflight={}
+_MAX_INFLIGHT=256
+
+
+@contextmanager
+def _scan_flight(key):
+    """Lease only the exact query's lock; overflow proceeds without coalescing."""
+    with _cache_lock:
+        flight=_inflight.get(key)
+        if flight is None and len(_inflight)<_MAX_INFLIGHT:
+            flight={'lock':RLock(),'users':0}
+            _inflight[key]=flight
+        if flight is not None:flight['users']+=1
+    if flight is None:
+        yield
+        return
+    try:
+        with flight['lock']:
+            yield
+    finally:
+        with _cache_lock:
+            flight['users']-=1
+            if not flight['users'] and _inflight.get(key) is flight:
+                del _inflight[key]
+
+
+def _cached_scan(key):
     with _cache_lock:
         entry=_cache.get(key)
         if entry and time.monotonic()-entry[0]<30:
-            _cache.move_to_end(key);return entry[1]
-    result=e.rows(connection,query)
-    with _cache_lock:
-        _cache[key]=(time.monotonic(),result);_cache.move_to_end(key)
-        while len(_cache)>256:_cache.popitem(last=False)
-    return result
+            _cache.move_to_end(key)
+            return entry[1]
+    return None
+
+
+def scan(connection,query):
+    from ...cluster.context import identity
+    principal=identity();key=(principal.workspace,principal.subject,query)
+    cached=_cached_scan(key)
+    if cached is not None:return cached
+    # Unrelated queries/principals never share a flight lock. Active flights
+    # are bounded and disappear after their final caller, including on error.
+    with _scan_flight(key):
+        cached=_cached_scan(key)
+        if cached is not None:return cached
+        result=e.rows(connection,query)
+        with _cache_lock:
+            _cache[key]=(time.monotonic(),result);_cache.move_to_end(key)
+            while len(_cache)>256:_cache.popitem(last=False)
+        return result
 from ...advanced_analysis import REGRESSIONS, CHANGES
 
 CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
@@ -31,7 +71,12 @@ MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 def check(identifier,request,source_override=None,profile_override=None,*,_frame_ols=False):
     from .evaluation import validation_policy
     validation = validation_policy(request)
-    profile=profile_override or storage.metadata_profile(identifier);dataset_source=source_override or e.source(identifier);columns={c['name']:c for c in profile['columns']}
+    profile=profile_override or storage.metadata_profile(identifier);columns={c['name']:c for c in profile['columns']}
+    @cache
+    def dataset_source():
+        # Schema-only or invalid settings do not need the physical query tree.
+        # Keep construction local to this pinned, authorized operation.
+        return source_override or e.source(identifier)
     features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
     class_details={};processed_details={};ols_details={}
     if method=='gaussian_mixture':scope=policy(request.model_copy(update={'features':features}))
@@ -39,19 +84,19 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
     if method=='hdbscan':
         from .density_hierarchy_preflight import check as check_density_hierarchy
         with e.session() as connection:
-            checked=check_density_hierarchy(connection,dataset_source,request,profile)
+            checked=check_density_hierarchy(connection,dataset_source(),request,profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     if method=='agglomerative_clustering':
         from .agglomerative_preflight import check as check_agglomerative
         with e.session() as connection:
-            checked=check_agglomerative(connection,dataset_source,request,profile)
+            checked=check_agglomerative(connection,dataset_source(),request,profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     from .aggregate_handlers import get_handler
     from .ordered_handlers import get_handler as ordered_handler
     handler=get_handler(method) or ordered_handler(method)
     if handler is not None:
         with e.session() as connection:
-            checked=handler.preflight(connection,dataset_source,request,profile)
+            checked=handler.preflight(connection,dataset_source(),request,profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     if method=='kaplan_meier':features=[request.target]
     if method in INDEPENDENT and len(features)>1:
@@ -76,18 +121,18 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
     if method in {'ecdf','qq'}:
         from .descriptive_distribution import preflight as distribution_preflight
         with e.session() as connection:
-            checked=distribution_preflight(connection,dataset_source,request,profile)
+            checked=distribution_preflight(connection,dataset_source(),request,profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     if method=='bootstrap_mean_ci':
         from .bootstrap_preflight import check as check_bootstrap
         with e.session() as connection:
-            checked=check_bootstrap(connection,dataset_source,request,profile)
+            checked=check_bootstrap(connection,dataset_source(),request,profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
     from .numeric_summary_handlers import get_handler as numeric_summary_handler
     summary=numeric_summary_handler(method)
     if summary is not None:
         with e.session() as connection:
-            checked=summary.preflight(connection,dataset_source,request.model_copy(update={'features':features}),profile)
+            checked=summary.preflight(connection,dataset_source(),request.model_copy(update={'features':features}),profile)
         return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
 
     def require(ok,message):
@@ -147,7 +192,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         from fastapi import HTTPException
         try:
             with e.session() as connection:
-                selected,selection=prepare_sql(connection,dataset_source,request.model_copy(update={'features':features}),profile,scan)
+                selected,selection=prepare_sql(connection,dataset_source(),request.model_copy(update={'features':features}),profile,scan)
             checked=check(identifier,effective,selected,{**profile,'rows':selection.selected},_frame_ols=method=='regression' and selection.strategy!='full')
             checked['scope']=scope
             checked['automatic_selection']=selection.receipt()
@@ -166,7 +211,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
     if errors:return {'valid':False,'errors':errors,'warnings':warnings,'valid_rows':None,'scope':scope}
     names=list(dict.fromkeys(features+[c for c in extras if c]))
     conditions=[f'{e.finite(c)} IS NOT NULL' if columns[c]['numeric'] else f'{e.ident(c)} IS NOT NULL' for c in names]
-    source=f'({dataset_source}) AS input';where=(' OR ' if method in {'descriptive','correlation'} else ' AND ').join(conditions)
+    source=f'({dataset_source()}) AS input';where=(' OR ' if method in {'descriptive','correlation'} else ' AND ').join(conditions)
     selected_rows=profile['rows']
     with e.session() as connection:
         if source_override is not None:connection.execute('SET threads=1')
@@ -174,7 +219,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
             from .change_points import ordered_source
             from fastapi import HTTPException
             try:
-                window=ordered_source(connection,dataset_source,request,columns,scan)
+                window=ordered_source(connection,dataset_source(),request,columns,scan)
             except HTTPException as exc:
                 return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
             source=f'({window}) AS input'
@@ -334,7 +379,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
     if method=='ks_2samp' and not errors:
         from .ks_two_sample_scope import groups_sql,public_groups
         from .adaptive import Selection
-        with e.session() as connection:groups=public_groups(groups_sql(connection,dataset_source,request.model_copy(update={'features':features}),columns))
+        with e.session() as connection:groups=public_groups(groups_sql(connection,dataset_source(),request.model_copy(update={'features':features}),columns))
         if request.hyperparameters.ks_p_method=='asymp' and min(group['selected_rows'] for group in groups)<=1:
             warnings.append('Asymptotic KS p-values can be nonfinite or zero for very small groups. Nonfinite values use an announced exact fallback; finite zeros remain labeled approximate.')
         mixture_details={'requested_p_method':request.hyperparameters.ks_p_method,'calculation_note':'Actual mode and any library or nonfinite-value fallback are reported after execution.','group_counts':groups,'coordinate_type':'float64','source_measurement_dtype':columns[features[0]]['dtype'],'projection_warning':'Statistics use finite Float64 measurements; finer source distinctions may merge.','automatic_selection':Selection('valid_only',profile['rows'],n,n,scope['valid_limit'],groups,columns[features[0]]['dtype']).receipt()}
