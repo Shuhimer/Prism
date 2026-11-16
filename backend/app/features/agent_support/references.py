@@ -17,7 +17,7 @@ MAX_REFERENCE_BYTES = 256000
 KINDS = {'dataset', 'job', 'board', 'widget', 'metric'}
 STATUSES = {'pending', 'queued', 'running', 'succeeded', 'failed', 'cancelled', 'target'}
 FIELDS = {'kind', 'id', 'version_id', 'dataset_id', 'board_id', 'revision', 'status'}
-JOB_TOOLS = {'run_analysis', 'run_preparation', 'get_analysis_result', 'get_task_result'}
+JOB_TOOLS = {'run_analysis', 'run_preparation', 'run_connected_analysis', 'get_analysis_result', 'get_task_result'}
 DATASET_TOOLS = {'dataset_metadata', 'dataset_overview', 'recommend_analysis_features', 'validate_analysis'}
 PROPOSAL_TOOLS = {'apply_visualization', 'propose_visualization', 'set_filters'}
 
@@ -120,6 +120,12 @@ results retain their identity/status; rejected requests must never become assets
         if isinstance(value,dict):
             dataset(value)
             if value.get('status') in STATUSES:add('job',value.get('id'),status=value['status'],dataset_id=value.get('dataset_id'))
+    elif tool_name in {'discover_workspace_relationships', 'plan_connected_analysis'}:
+        for entry in result.get('datasets', []):
+            if isinstance(entry, dict): dataset(entry)
+    elif tool_name == 'inspect_relationship':
+        for side in ('source', 'target'):
+            dataset(result.get(side))
     elif tool_name == 'workspace_metadata':
         for entry in result.get('datasets', []):
             if isinstance(entry, dict):dataset(entry)

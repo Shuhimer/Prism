@@ -1,9 +1,7 @@
 """Metadata-only recommendations; saved relations never rewrite source datasets."""
 import json
-from heapq import nlargest
 import re
 from collections import defaultdict
-from uuid import uuid4
 from fastapi import HTTPException
 from ... import accounts, storage, engine
 from ...cluster.context import identity
@@ -99,37 +97,9 @@ def routes(graph):
     ids={v for e in graph.relationships for v in [e.source,e.target]}
     return [{'source':a,'target':b} for a in sorted(ids) for b in sorted(ids) if a!=b and path(graph,a,b) is not None]
 
+@storage.metadata_entry
+@storage.pinned_entry
 def recommend(ids):
     if len(set(ids))!=len(ids): raise HTTPException(422,'Choose distinct datasets.')
-    profiles={v:storage.get(v) for v in ids}; existing=read()
-    parent={}
-    def root(value):
-        while value in parent:value=parent[value]
-        return value
-    for edge in existing.relationships:
-        a,b=root(edge.source),root(edge.target)
-        if a!=b:parent[a]=b
-    index=defaultdict(list)
-    for identifier,profile in profiles.items():
-        if profile['rows']==0:continue
-        for col in profile['columns']:
-            normalized=re.sub(r'[^\w]','',col['name'].casefold())
-            if normalized and family(col['dtype']) in {'number','time','text','boolean'}:
-                index[(normalized,col['dtype'].upper())].append((identifier,col))
-    def candidates():
-        for (name,_),values in index.items():
-            for i,(left_id,left_col) in enumerate(values):
-                for right_id,right_col in values[i+1:]:
-                    a,ca,b,cb=left_id,left_col,right_id,right_col
-                    if a==b or root(a)==root(b):continue
-                    unique_a=ca.get('unique')==profiles[a]['rows'] and not ca.get('missing') and not ca.get('unique_approximate')
-                    unique_b=cb.get('unique')==profiles[b]['rows'] and not cb.get('missing') and not cb.get('unique_approximate')
-                    key_like=name.endswith(('id','key','code','번호','코드'))
-                    if not (unique_a or unique_b or key_like):continue
-                    if unique_b and not unique_a:a,b,ca,cb=b,a,cb,ca;unique_a,unique_b=unique_b,unique_a
-                    yield {'source':a,'target':b,'keys':[{'source':ca['name'],'target':cb['name']}],
-                        'direction':'forward','cardinality':'one_to_one' if unique_a and unique_b else 'one_to_many' if unique_a else 'many_to_many',
-                        'score':90 if unique_a else 65,'reasons':['Matching column names and types','Unique source key (metadata)' if unique_a else 'Key-like name; uniqueness not verified'],
-                        'warning':'Value overlap and business meaning are not verified. Confirm before applying.'}
-    # Score every matching column, retaining only the best 100 in bounded memory.
-    return [{'id':uuid4().hex,**candidate} for candidate in nlargest(100,candidates(),key=lambda candidate:candidate['score'])]
+    from .recommendations import infer
+    return infer({v:storage.metadata_profile(v) for v in ids},read())[0]

@@ -15,6 +15,7 @@
 | 분석별 자동 표본·최근 구간 처리 | [입력 범위와 결과 해석](product/analysis-scope.md) |
 | 모델 설정 변경·실험 | [하이퍼파라미터 화면 가이드](product/model-parameters.md) |
 | 시계열 구간 변화와 알고리즘 선택 | [다중 변화점 탐지 (ruptures)](product/change-points.md) |
+| 워크스페이스 관계 추천·다단계 분석 | [연결 분석](product/connected-analysis.md) |
 | 다중 소스·GUI·Python 준비 | [전처리 워크플로우](product/data-preparation.md) |
 | 연결 지원과 최신성 | [커넥터 보장 범위](product/connector-guarantees.md), [SQL 스냅샷 갱신](product/sql-refresh.md) |
 | 결과 근거·조건 비교·저장 AI | [결과 계약](product/result-contracts.md) |

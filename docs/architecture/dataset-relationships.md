@@ -6,7 +6,7 @@ The workspace has one versioned relationship graph, independent of physical Join
 
 `prism_relationship_models` stores workspace, revision, JSON graph, updater and timestamp through the existing local/cluster account connection. SQLite initializes idempotently; PostgreSQL applies `dataset-relationships-v1`. PUT requires an exact revision and validates dataset visibility, scalar key types, unique key mappings and graph topology. Key types must match exactly; no lossy implicit casting. Active relationships form an undirected forest with paths up to 12 links. Cardinality labels are descriptive; they do not enforce uniqueness.
 
-Recommendations use stored column names, types and unique/missing metadata, never raw rows or provider calls. They are advisory and must pass the same save validation. `dataset_relationships` and `recommend_relationships` are read-only agent tools.
+Recommendations use stored column names, qualified aliases, types and unique/missing/range metadata, never raw rows or provider calls. Explicit key inspection separately returns bounded aggregate evidence. [Workspace relationship intelligence](workspace-intelligence.md) connects all-workspace discovery and saved paths to version-pinned analysis preparation. They are advisory and must pass the same save validation. `dataset_relationships` and `recommend_relationships` are read-only agent tools.
 
 ## Query contract
 

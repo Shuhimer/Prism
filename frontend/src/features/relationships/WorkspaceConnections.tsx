@@ -1,0 +1,20 @@
+import {useEffect,useRef,useState} from 'react';
+import {Network,RefreshCw,Unplug} from 'lucide-react';
+import {api,number,post} from '../../api';
+import {t,tx} from '../../i18n';
+import type {DatasetInfo} from '../../types';
+import type {Relationship} from './model';
+import type {WorkspaceDiscovery} from './intelligence';
+import {RelationshipSuggestions} from './RelationshipSuggestions';
+import {HelpTip} from '../inputs/HelpTip';
+export function WorkspaceConnections({datasets,revision,active,visible,disabled,onReview}:{datasets:DatasetInfo[];revision:number;active:boolean;visible:boolean;disabled:boolean;onReview:(candidate:Relationship)=>void}){
+ const [value,setValue]=useState<WorkspaceDiscovery|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[refresh,setRefresh]=useState(0),[offset,setOffset]=useState(0);
+ const lastRefresh=useRef(0);
+ const versions=JSON.stringify(datasets.map(d=>[d.id,d.created_at,d.rows,d.managed_source?.current_version_id]));
+ useEffect(()=>{setOffset(0);},[versions]);
+ useEffect(()=>{if(!active)return;const controller=new AbortController();setBusy(true);setError('');const force=lastRefresh.current!==refresh;lastRefresh.current=refresh;void api<WorkspaceDiscovery>('/relationships/discovery',{...post({offset,limit:20,recommendation_limit:100,refresh:force}),signal:controller.signal}).then(result=>{if(!controller.signal.aborted)setValue(result);}).catch(reason=>{if(!controller.signal.aborted)setError(String(reason));}).finally(()=>{if(!controller.signal.aborted)setBusy(false);});return()=>controller.abort();},[active,versions,revision,offset,refresh]);
+ return <><div className="workspace-connection-summary" aria-live="polite"><Network size={17}/><strong>{t('Workspace connections')}</strong>{value&&<><span>{tx('{0} datasets',[number(value.total)])}</span><span>{tx('{0} connected',[number(value.connected_datasets)])}</span><span><Unplug size={13}/>{tx('{0} unlinked',[number(value.isolated_datasets)])}</span><span>{tx('{0} suggestions',[number(value.recommendations.length)])}</span></>}<button type="button" className="icon-button" title={t('Refresh connections')} aria-label={t('Refresh connections')} disabled={busy} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button><HelpTip label={t('Workspace connections')}>{t('All workspace datasets are considered, including those outside the canvas. Registration and refresh changes trigger metadata discovery. Recommendations require review.')}</HelpTip></div>
+ {error&&<p role="alert" className="relationship-error">{error}</p>}
+ {visible&&<section className="workspace-connections panel">{busy&&<p role="status">{t('Working…')}</p>}{value&&<><div className="workspace-connection-grid"><div><RelationshipSuggestions items={value.recommendations} datasets={datasets} disabled={disabled||busy} onOpen={onReview}/>{!value.recommendations.length&&<p>{t('No matching key candidates. Add a relationship manually.')}</p>}{value.recommendations_truncated&&<p className="small-note">{t('Showing the 100 highest-scoring candidates across the workspace.')}</p>}</div><div><h3>{t('Connection coverage')}</h3><ul className="connection-dataset-list">{value.datasets.map(d=><li key={d.dataset_id}><strong title={d.name}>{d.name}</strong><span>{d.connections?tx('{0} links',[d.connections]):t('Unlinked')}</span><small>{tx('{0} rows · {1} columns',[number(d.rows),number(d.column_count)])}</small></li>)}</ul><div className="button-row"><button type="button" className="text-button" disabled={busy||offset===0} onClick={()=>setOffset(Math.max(0,offset-20))}>{t('이전')}</button><span>{Math.min(offset+1,value.total)}–{offset+value.datasets.length} / {value.total}</span><button type="button" className="text-button" disabled={busy||value.next_offset===null} onClick={()=>setOffset(value.next_offset!)}>{t('다음')}</button></div></div></div>{(value.issues.length>0||value.unavailable_count>0)&&<p role="alert" className="small-note">{t('Some saved links or datasets are unavailable. Review their schema and access before analysis.')}</p>}</>}</section>}
+ </>;
+}

@@ -70,6 +70,10 @@ def receipt(name, result):
     if name == 'app_operation':
         return ('App job submitted.' if isinstance(result.get('result'),dict) and result['result'].get('status') in {'queued','running'} else 'App change saved.') if result.get('changed') else 'App state checked.'
     if name == 'open_app':return 'Navigation ready.'
+    if name == 'discover_workspace_relationships':return 'Workspace connection candidates checked; no relationships applied.'
+    if name == 'inspect_relationship':return 'Key matching checked within the reported data scope.'
+    if name == 'plan_connected_analysis':return 'Connection plan validated; no dataset created yet.'
+    if name == 'run_connected_analysis':return 'Connected analysis preparation submitted; output is not yet verified.'
     if name == 'workspace_metadata':return 'Workspace metadata checked.'
     if name == 'dataset_metadata':
         return f"Metadata checked: {len(result.get('columns', []))} columns; {result.get('rows', 0)} filtered rows."

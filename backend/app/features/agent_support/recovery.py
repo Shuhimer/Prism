@@ -10,6 +10,10 @@ class InputFailure(HTTPException):
 
 
 HINTS = {
+    'discover_workspace_relationships': 'Paginate next_offset to discover all visible datasets. Inferred key links require review; never treat them as saved relationships.',
+    'inspect_relationship': 'Use authorized datasets and exact scalar key columns with matching types. Sample evidence cannot establish population uniqueness.',
+    'plan_connected_analysis': 'Read saved dataset_relationships and use its current revision. Choose a detail-grain base with many-to-one or one-to-one paths. A fanout path requires changing the base or aggregating the many-side first; never change cardinality labels just to bypass this rule.',
+    'run_connected_analysis': 'Use the exact execution.arguments returned by plan_connected_analysis, including versions. Re-plan after source/revision conflicts. Inspect the submitted preparation job before using its output dataset.',
     'app_operation':'Read app_capabilities with the exact operation to get its input schema. Read current settings/revision before changing them; never overwrite a revision conflict or invent credentials. open_app opens credential forms.',
     'open_app':'Use exact pages/settings/dialog values from app_capabilities. Administrative sections require current administrator permission; dataset and board IDs must be authorized.',
     'workspace_metadata':'Follow next_offset until exhausted. Use dataset_metadata to search and page full columns of relevant sources; cached summaries are not raw rows.',
