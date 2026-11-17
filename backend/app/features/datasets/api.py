@@ -13,6 +13,7 @@ from ...api.jobs import enqueue
 from . import service
 from ..tables.wire import dataset_response,table_response
 from .distributions import DistributionRequest, distribution, distribution_job
+from ..analytics.availability import AvailabilityRequest, availability
 
 router = APIRouter(tags=['datasets'])
 
@@ -81,6 +82,11 @@ def analysis_candidates(identifier: str, config: AnalysisConfig, idempotency_key
     if enabled():
         return enqueue('analysis_candidates', {'identifier':identifier,'spec':config.model_dump()}, idempotency_key)
     return JSONResponse(jobs.submit('analysis_candidates', recommend, identifier, config), status_code=202)
+
+
+@router.post('/api/datasets/{identifier}/analysis/availability')
+def analysis_availability(identifier: str, request: AvailabilityRequest):
+    return availability(identifier, request.config)
 
 
 @router.post('/api/datasets/{identifier}/analysis/validate')

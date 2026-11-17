@@ -1,8 +1,9 @@
 import './features/inputs/featureSelector.css';
 import { t, tr, tx } from './i18n';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { CheckCheck, ChevronLeft, ChevronRight, Filter, Search, X } from 'lucide-react';
 import { addFeatures, removeFeatures } from './features/inputs/featureSelection';
+import {HelpTip} from './features/inputs/HelpTip';
 
 const PAGE_SIZE = 8;
 export function FeatureSelector({ label, options, value, onChange, limit, disabled = false, recommendationControl, unavailable = {} }: {
@@ -10,6 +11,7 @@ export function FeatureSelector({ label, options, value, onChange, limit, disabl
   recommendationControl?: ReactNode; unavailable?: Record<string,string>;
 }) {
   const search = useRef<HTMLInputElement>(null);
+  const id=useId();
   const [query, setQuery] = useState('');
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -39,7 +41,7 @@ export function FeatureSelector({ label, options, value, onChange, limit, disabl
     {recommendationControl}
 
     <div className="feature-list" role="group" aria-label={label} tabIndex={disabled?-1:0} onKeyDown={event=>{if(disabled||event.ctrlKey||event.metaKey||event.altKey||event.key===' ')return;if(event.key==='Process'||event.nativeEvent.isComposing){search.current?.focus();return;}if(event.key.length===1){event.preventDefault();setQuery(previous=>previous+event.key);setPage(0);search.current?.focus();}}}>
-      {visible.map(name => <label key={name}><input type="checkbox" checked={selected.has(name)} disabled={disabled || (!selected.has(name) && (!!unavailableReason(name) || value.length>=limit))} onChange={event => update(event.target.checked ? addFeatures(value,[name],limit) : value.filter(item => item !== name))} /><span title={name}>{name}{unavailableReason(name)&&<small>{unavailableReason(name)}</small>}</span></label>)}
+      {visible.map((name,index) => {const reason=unavailableReason(name),blocked=!!reason&&!selected.has(name),reasonId=`${id}-reason-${index}`;return <div key={name} className="feature-option" data-unavailable={reason?'true':undefined}><label title={reason||name}><input type="checkbox" checked={selected.has(name)} disabled={disabled || (!selected.has(name) && (blocked || value.length>=limit))} aria-describedby={reason?reasonId:undefined} onChange={event => {if(event.target.checked&&reason)return;update(event.target.checked ? addFeatures(value,[name],limit) : value.filter(item => item !== name));}} /><span title={reason||name}>{name}</span></label>{reason&&<span className="feature-option-reason" id={reasonId}>{reason}</span>}{reason&&<HelpTip label={name}>{reason}</HelpTip>}</div>;})}
     </div>
     {!filtered.length && <p className="small-note">{t("조건에 맞는 컬럼이 없습니다.")}</p>}
     <div className="feature-pagination"><span>{tx('{0} columns · {1} / {2}',[filtered.length,currentPage+1,pages])}</span>{pages>1&&<div><button type="button" className="icon-button" aria-label={t('Previous columns')} disabled={disabled||currentPage===0} onClick={()=>setPage(currentPage-1)}><ChevronLeft size={16}/></button><button type="button" className="icon-button" aria-label={t('Next columns')} disabled={disabled||currentPage===pages-1} onClick={()=>setPage(currentPage+1)}><ChevronRight size={16}/></button></div>}</div>

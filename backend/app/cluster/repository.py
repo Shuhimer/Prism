@@ -204,10 +204,10 @@ def recover_expired():
         return len(rows)+len(waiting)
 
 
-def dataset_row(identifier):
+def dataset_row(identifier, *, dataset_reader=None):
     from .. import storage,assets
     assets.visible('dataset',identifier)
-    identifier=storage.resolve_identifier(identifier)
+    identifier=storage.resolve_identifier(identifier, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     current=attempt()
     with db.connection() as conn:
         row=conn.execute('SELECT * FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()

@@ -1,4 +1,4 @@
-export type SearchOption={value:string;label:string};
+export type SearchOption={value:string;label:string;disabledReason?:string};
 /** Closed pickers do no search work; normalize the query once per change. */
 export function selectOptions(options:readonly SearchOption[],query:string,empty:string,open:boolean) {
   if(!open)return {matches:[] as SearchOption[],choices:[] as SearchOption[]};

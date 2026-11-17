@@ -65,6 +65,11 @@ def rank(columns, stats, rows, request):
     dynamic=additional_limits(request)
     if dynamic:
         min_rows=dynamic['minimum_rows'];minimum=max(minimum,dynamic['minimum_features'])
+    from .sample_requirements import minimum_source_rows
+    # A marginal valid count below the executable total-cohort floor can never
+    # become sufficient by assigning roles. Preserve stronger setting-specific
+    # screens and recommendation heuristics (including Welch's summary ranking).
+    min_rows=max(min_rows,minimum_source_rows(method))
     candidates=[]
     for column in columns:
         name=column['name']; metric=stats.get(name,{})

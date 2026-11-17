@@ -31,3 +31,7 @@
 .feature-evidence { list-style:none; padding:0; margin:8px 0; }
 .feature-evidence li { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--divider); font-size:11px; overflow-wrap:anywhere; }
 .feature-evidence span,.feature-evidence small { color:var(--text-muted); }
+.feature-option{display:flex;align-items:center;gap:4px;min-width:0;border-radius:5px}
+.feature-option>label{flex:1;min-width:0}
+.feature-option[data-unavailable=true]{color:var(--text-muted);background:var(--surface-muted)}
+.feature-option-reason{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

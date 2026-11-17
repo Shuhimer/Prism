@@ -104,6 +104,10 @@ React UI를 가져가려면 `SelectField`, 번역 어댑터, Lucide 아이콘, �
 - `chartRenderKey()`는 외부 제목을 제외한 전체 차트 설정의 안정된 식별자입니다. 제목만 편집하면 옵션을 다시 만들지 않지만 색상·축·향후 추가 설정은 재반영합니다. 조회 식별자인 `chartComputation()`과 역할이 다릅니다.
 - `tooltipPointerPolicy.ts`는 비대화형 툴팁이 다음 데이터 클릭을 가로채지 않도록 public tooltip 옵션과 `hideTip` action만 사용합니다. pointerdown capture 단계에서 처리하며 차트 데이터 복제·전체 옵션 재제출은 하지 않습니다. `enterable: true`인 툴팁은 유지하고, 이벤트 해제 함수를 컴포넌트 정리 시 호출하세요.
 - `AnalysisProgress`는 실제 작업 상태와 경과 시간을 보여줍니다. 초 단위 타이머는 이 컴포넌트 안에서만 갱신하고, 동일 상태의 폴링으로 전체 분석 설정을 다시 렌더링하지 않습니다. 경과 시간을 완료율이나 잔여 시간 추정으로 표현하지 않습니다.
+- 분석 길잡이의 판단 내용은 백엔드 `analytics/guidance/catalog.json` 한 곳에서 관리합니다. `guide()`는 명시적 답변 경로만 해석하며, `scripts/update_analysis_catalog.py`가 같은 그래프를 프런트엔드에 생성합니다. `guidance/guideGraph.ts`는 이동·이전 답변 수정·하위 답변 제거를 담당하는 순수 함수이고 `AnalysisGuide`는 표시와 콜백만 담당합니다. 데이터 수집 설계나 p값을 자동 추론하는 로직을 여기에 추가하지 마세요.
+- `ResultReadingGuide`는 방법별 결과를 읽는 순서와 가정을 설명합니다. 계산된 숫자에서 통계적 결론을 생성하지 않으며, 평균 구간·베이지안 구간·정규성·집단 전체 검정은 각각 구분합니다. 실제 결과·사용 행 수·평가 근거는 기존 결과 컴포넌트가 표시합니다.
+- `analytics/sample_requirements.py`는 실행 계약에서 도출한 필요 표본 하한을 공유합니다. `analytics/availability.py`는 저장된 컬럼 통계로 97개 방법의 가능 여부와 선택한 방법의 역할별 컬럼 상태만 반환합니다. `datasets/persisted_profile.py`는 권한·데이터 버전·상위 데이터 권한을 유지하면서 프로파일 생성이나 미리보기 보정을 수행하지 않습니다. 불완전한 통계는 `unknown`이며 실행 불가로 취급하지 않습니다.
+- `useAnalysisAvailability`는 설정 변경을 지연·취소하고 데이터 버전/통계가 바뀌면 이전 응답을 무효화합니다. `analysisColumnOptions`는 사용할 수 없는 항목도 목록에 남기고 이유를 제공합니다. `ExplainedButton`, `SelectField`의 `disabledReason`, `FeatureSelector`의 `unavailable`은 실행 차단과 키보드로 접근 가능한 사유 안내를 공유합니다. 이 판정은 추천 점수나 실제 입력 사전 검증을 대체하지 않습니다.
 - `selectionHighlights.ts`는 시리즈별 raw `dataIndex[]`를 반환합니다. 임의 downsampling이나 시리즈 재정렬을 추가하면 선택 계약도 함께 검증하세요. `relationshipVersionKeys()`는 연결된 중간 데이터셋 버전도 포함해 transitive filter의 오래된 캐시 사용을 방지합니다.
 
 [차트·대시보드 렌더링 점검과 재현](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-rendering-review.md)도 참고하세요.

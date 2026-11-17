@@ -106,6 +106,31 @@ test('analysis context carries category and navigation without stale config on o
  assert.equal(screenContext({...input,page:'builder',analysisConfig}).analysis_config,undefined);
 });
 
+test('analysis guide sends only bounded copied identifiers and hides stale analysis state',()=>{
+ const answers={goal:'compare',compare_outcome:'numeric'};
+ const actual=screenContext({...input,page:'statistics',analysisCategory:'guide',analysisGuidance:{node_id:'compare_design',answers,raw_rows:['private row']},analysisConfig:{method:'ridge',features:['revenue']},analysis:{method:'ridge',parameters:{secret:'old result'}}});
+ assert.deepEqual(actual.analysis_guidance,{node_id:'compare_design',answers});
+ assert.deepEqual(JSON.parse(actual.text).analysis_guidance,actual.analysis_guidance);
+ assert.equal(actual.analysis_config,undefined);assert.equal(JSON.parse(actual.text).analysis,undefined);
+ assert.ok(!JSON.stringify(actual).includes('private row'));assert.ok(!actual.text.includes('old result'));
+ answers.goal='modeling';assert.equal(actual.analysis_guidance.answers.goal,'compare');
+ assert.equal(screenContext({...input,page:'builder',analysisGuidance:actual.analysis_guidance}).analysis_guidance,undefined);
+ assert.equal(screenContext({...input,page:'statistics',analysisCategory:'testing',analysisGuidance:actual.analysis_guidance}).analysis_guidance,undefined);
+ for(const value of [{node_id:'x'.repeat(81),answers:{}},{node_id:'goal',answers:{goal:'x'.repeat(81)}},{node_id:'goal',answers:Object.fromEntries(Array.from({length:13},(_,i)=>['node'+i,'option']))}]) {
+  assert.equal(screenContext({...input,page:'statistics',analysisCategory:'guide',analysisGuidance:value}).analysis_guidance,undefined);
+ }
+});
+
+test('guide decisions invalidate automatic application and unrelated task memory',()=>{
+ const context=screenContext({...input,page:'statistics',analysisCategory:'guide',analysisGuidance:{node_id:'compare_design',answers:{goal:'compare',compare_outcome:'numeric'}}});
+ const turn={context,reply:{task_summary:'Earlier inference',analysis_jobs:[{id:'old-analysis',dataset_id:'data'}]}};
+ const reordered={...context,analysis_guidance:{node_id:'compare_design',answers:{compare_outcome:'numeric',goal:'compare'}}};
+ assert.equal(sameActionContext(context,reordered),true);assert.equal(agentTaskMemory([turn],reordered).task_summary,'Earlier inference');
+ for(const changed of [{...context,analysis_guidance:{...context.analysis_guidance,node_id:'different_question'}},{...context,analysis_guidance:{...context.analysis_guidance,answers:{goal:'modeling'}}}]) {
+  assert.equal(sameActionContext(context,changed),false);assert.equal(agentTaskMemory([turn],changed).task_summary,undefined);assert.deepEqual(agentTaskMemory([turn],changed).analysis_job_ids,[]);
+ }
+});
+
 test('dashboard filters are not silently applied to analysis or preparation screens',()=>{
  const context=screenContext({...input,page:'statistics',filters:[{datasetId:'data',conditions:[{column:'region',operator:'in',values:['West']}]}]});
  assert.deepEqual(context.filters,[]);

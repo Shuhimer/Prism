@@ -34,9 +34,9 @@ def pinned_entry(function):
     return wrapped
 
 
-def resolve_identifier(identifier):
+def resolve_identifier(identifier, *, dataset_reader=None):
     from . import managed_sources
-    resolved, info = managed_sources.resolve(identifier)
+    resolved, info = managed_sources.resolve(identifier, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     pins = _pins.get()
     if info and pins is not None:
         resolved = pins.setdefault(identifier, resolved)

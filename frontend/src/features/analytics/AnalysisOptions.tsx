@@ -1,6 +1,8 @@
 import {AdditionalModelOptions} from './AdditionalModelOptions';
 import {additionalIds,additionalMethods} from './additionalMethods';
-import {numericRoleOptions} from './featureSelectionPolicy';
+import {analysisColumnOptions} from './analysisAvailability';
+import {AnalysisAvailabilityContext} from './useAnalysisAvailability';
+import {useContext} from 'react';
 import {agglomerativeSettings,sampledExecutionMode} from './categoricalInputs';
 import {NumericParameter} from './NumericParameter';
 import {CommonModelOptions} from './CommonModelOptions';
@@ -21,6 +23,8 @@ export type Hyperparameters = {hdbscan_min_cluster_size?:number;hdbscan_min_samp
   lags?:number; horizon?:number; min_support?:number; min_confidence?:number; max_itemset?:number; survival_time?:number;
 };
 export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void}) {
+  const availability=useContext(AnalysisAvailabilityContext);
+  const options=(role:string,kind:'any'|'numeric'|'category'|'order'='any',excluded:ReadonlySet<string>=new Set())=>analysisColumnOptions(dataset?.columns||[],availability?.roles[role],kind,t,excluded);
   const method=config.method,h=config.hyperparameters||{};
   if(additionalMethods[method])return <AdditionalModelOptions config={config} dataset={dataset} change={change} parametersOnly/>;
   if(method==='ruptures')return <ChangePointOptions config={config} dataset={dataset} change={change}/>;
@@ -37,7 +41,7 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
       <p className="small-note">{t('Features use fixed standard scaling. Ward requires Euclidean distance; cosine rejects centered zero vectors. Sampling seed controls only the fitted cohort. Linkage distances and cluster IDs are not confidence or natural classes.')}</p>
     </div>;
   }
-  if(method==='seasonal_decompose')return <div className="config-section"><SelectField searchable label={t('Order column')} value={config.order_column||''} options={(dataset?.columns||[]).filter(column=>column.numeric||/^(DATE$|TIMESTAMP)/i.test(column.dtype)).map(column=>({value:column.name,label:column.name}))} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>
+  if(method==='seasonal_decompose')return <div className="config-section"><SelectField searchable label={t('Order column')} value={config.order_column||''} options={options('order_column','order')} empty={t('Select a column')} onChange={order_column=>change({...config,order_column})}/>
     {numeric('seasonal_period','Observations per cycle',12,2,10000)}
     <SelectField label={t('Decomposition model')} value={h.seasonal_model||'additive'} options={[{value:'additive',label:t('Additive')},{value:'multiplicative',label:t('Multiplicative')}]} onChange={value=>set('seasonal_model',value)}/>
     <SelectField label={t('Displayed component')} value={h.seasonal_component_view||'observed_trend'} options={[{value:'observed_trend',label:t('Observed and trend')},{value:'seasonal',label:t('Seasonal component')},{value:'residual',label:t('Residual component')}]} onChange={value=>set('seasonal_component_view',value)}/>
@@ -55,10 +59,10 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
   const splitParameters=tunable||['regression','regression_compare'].includes(method);
   const hasParameters=splitParameters||forests.includes(method)||['cox_ph','lof','kmeans','pca','dbscan','association_rules'].includes(method);
   if(!hasParameters&&!['kaplan_meier'].includes(method))return null;
-  const targets=(dataset?.columns||[]).map(c=>({value:c.name,label:c.name}));
+  const targets=options('target');
   return <div className="config-section">
     {classifiers.includes(method)&&<SelectField searchable label={t('Class target')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
-    {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={numericRoleOptions(dataset?.columns||[],config.event_column)} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={numericRoleOptions(dataset?.columns||[],config.target)} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
+    {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={options('target','numeric',new Set([config.event_column||'']))} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={options('event_column','numeric',new Set([config.target]))} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
     {method==='autoregression'&&<OrderColumns config={config} dataset={dataset} change={change}/>}
     {hasParameters&&<details open key={method}><summary>{t('Model parameters and evaluation')}</summary>
       <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>

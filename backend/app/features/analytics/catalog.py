@@ -1,5 +1,7 @@
 """One discoverable analysis taxonomy for navigation and assistant tools."""
 from .methodology import CATEGORIES,methodology_catalog
+from .guidance import specification as guidance_specification
+from .sample_requirements import sample_requirements
 
 
 def category_for(method):
@@ -17,6 +19,10 @@ def catalog():
             'limits':['Automatic mode selects a complete-row sample, within-group/class sample, or latest chronological window according to method; inspect automatic_selection and do not claim whole-population inference from a subset.', 'Analysis results are saved snapshots, not automatically refitted by dashboard filters.', 'Group columns may use numeric codes or text labels and must differ from measured features; group-count and per-group observation requirements still apply.',
                       'Prediction simulation is available only when a saved run contains a supported predictor.']}
 
+    result['guidance']=guidance_specification()
+    from .methodology import ADDITIONAL_METHODS
+    result['sample_requirements']=sample_requirements(CATEGORIES,ADDITIONAL_METHODS)
+    result['navigation']['guide_category']='guide'
     from ...advanced_analysis import REGRESSIONS
     regressors=sorted(REGRESSIONS|{'regression'})
     classifiers=['logistic_classification','random_forest_classification','gradient_boosting_classification']

@@ -31,7 +31,7 @@ class OpenApp(Strict):
     settings:Literal['','profile','preferences','models','my-assets','reports','connections','builds','environment','accounts','language','smtp','operations','activity','audit','assets','retention']=''
     dataset_id:str|None=Field(default=None,max_length=200)
     board_id:str|None=Field(default=None,max_length=200)
-    analysis_category:Literal['','descriptive','testing','relationships','prediction','temporal','clustering','anomalies','survival','classification','patterns','dimension_reduction','optimization','history']=''
+    analysis_category:Literal['','guide','descriptive','testing','relationships','prediction','temporal','clustering','anomalies','survival','classification','patterns','dimension_reduction','optimization','history']=''
 
 @dataclass(frozen=True)
 class Operation:

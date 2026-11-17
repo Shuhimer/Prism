@@ -7,3 +7,6 @@
 .search-select-popup [role=option].highlighted{background:var(--accent-subtle);outline:1px solid var(--border)}
 .search-select-popup p,.search-select-status{padding:8px 10px;margin:0;font-size:12px;color:var(--text-muted)}
 .search-select-status{border-top:1px solid var(--divider)}
+.search-select-popup [role=option][aria-disabled=true]{cursor:not-allowed;color:var(--text-muted);background:var(--surface-muted)}
+.search-select-popup [role=option]>small{display:block;line-height:1.5;font-size:11px;margin-top:3px;color:var(--text-muted)}
+.search-select-popup .search-option-reason.inactive{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}

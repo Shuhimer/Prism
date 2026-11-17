@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+
+const graphSource=await readFile(new URL('../../src/features/analytics/guidance/guideGraph.ts',import.meta.url),'utf8');
+const graphModule=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(graphSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+const spec=JSON.parse(await readFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8')).guidance;
+const {walkGuide,answerGuide,rewindGuide}=graphModule;
+
+test('every reachable guidance question path ends at a valid result with existing method IDs',async()=>{
+ const catalog=JSON.parse(await readFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8'));
+ const methods=new Set([...catalog.categories.flatMap(group=>group.methods),...Object.keys(catalog.additional_methods)]);
+ const visited=new Set();
+ function visit(nodeId,path=[],answers={}){
+  const node=spec.nodes[nodeId];
+  assert.ok(node,`missing node ${nodeId}`);
+  assert.ok(!path.includes(nodeId),`cycle: ${[...path,nodeId].join(' -> ')}`);
+  visited.add(nodeId);
+  if(node.kind==='result'){
+   const actual=walkGuide(spec,answers);
+   assert.equal(actual.node_id,nodeId,`reader path ended at ${actual.node_id}, expected ${nodeId}`);
+   for(const item of node.recommendations)assert.ok(methods.has(item.method),`unknown method ${item.method} at ${nodeId}`);
+   return;
+  }
+  assert.ok(node.options.length,`question ${nodeId} has no options`);
+  for(const option of node.options)visit(option.next,[...path,nodeId],{...answers,[nodeId]:option.value});
+ }
+ visit(spec.start);
+ assert.deepEqual([...visited].sort(),Object.keys(spec.nodes).sort());
+});
+
+test('independent, paired and unsure study-design choices lead to distinct safe branches',()=>{
+ const base={goal:'compare',compare_outcome:'numeric'};
+ const independent=walkGuide(spec,{...base,numeric_design:'independent',numeric_groups:'two'});
+ assert.equal(independent.node_id,'numeric_two');
+ assert.ok(independent.node.recommendations.some(item=>item.method==='ttest'));
+ const paired=walkGuide(spec,{...base,numeric_design:'paired'});
+ assert.equal(paired.node_id,'paired_conditions');
+ assert.equal(paired.node.kind,'question');
+ const unsure=walkGuide(spec,{...base,numeric_design:'unknown'});
+ assert.equal(unsure.node_id,'clarify_design');
+ assert.equal(unsure.node.status,'clarify');
+ assert.ok(unsure.node.recommendations.every(item=>item.method==='descriptive'));
+});
+
+test('revising an early answer drops descendant answers and follows the new path',()=>{
+ const answers={goal:'compare',compare_outcome:'numeric',numeric_design:'independent',numeric_groups:'two'};
+ const revised=answerGuide(spec,answers,'numeric_design','paired');
+ assert.deepEqual(revised,{goal:'compare',compare_outcome:'numeric',numeric_design:'paired'});
+ assert.equal(walkGuide(spec,revised).node_id,'paired_conditions');
+});
+
+test('rewinding an answered trail preserves the original and rejects off-path nodes',()=>{
+ const answers={goal:'compare',compare_outcome:'numeric',numeric_design:'independent',numeric_groups:'two'};
+ const original={...answers};
+ assert.deepEqual(rewindGuide(spec,answers,'goal'),{});
+ assert.deepEqual(rewindGuide(spec,answers,'numeric_design'),{goal:'compare',compare_outcome:'numeric'});
+ assert.deepEqual(answers,original);
+ assert.throws(()=>rewindGuide(spec,answers,'association_kind'),/not on the active/);
+});
+
+test('invalid options, answers outside the active path and cycles reject',()=>{
+ assert.throws(()=>walkGuide(spec,{goal:'not-an-option'}),/Unknown analysis guide answer/);
+ assert.throws(()=>walkGuide(spec,{goal:'describe',compare_outcome:'numeric'}),/must follow the active path/);
+ assert.throws(()=>answerGuide(spec,{goal:'describe'},'compare_outcome','numeric'),/not on the active/);
+ const cyclic={version:1,start:'q',nodes:{q:{kind:'question',title:'Q',options:[{value:'loop',label:'Loop',next:'q'}]}}};
+ assert.throws(()=>walkGuide(cyclic,{q:'loop'}),/Invalid analysis guide graph/);
+});

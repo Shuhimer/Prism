@@ -1,0 +1,1199 @@
+{
+  "version": 1,
+  "start": "goal",
+  "nodes": {
+    "goal": {
+      "kind": "question",
+      "title": "What would you like to learn?",
+      "help": "Start with the question. You can still browse every analysis method.",
+      "options": [
+        {
+          "value": "describe",
+          "label": "Understand my data",
+          "next": "describe"
+        },
+        {
+          "value": "compare",
+          "label": "Compare groups or a reference",
+          "next": "compare_outcome"
+        },
+        {
+          "value": "association",
+          "label": "Explore relationships",
+          "next": "association_kind"
+        },
+        {
+          "value": "modeling",
+          "label": "Explain or predict an outcome",
+          "next": "modeling_design"
+        },
+        {
+          "value": "time",
+          "label": "Understand change over time",
+          "next": "time_goal"
+        },
+        {
+          "value": "structure",
+          "label": "Find groups, patterns or unusual data",
+          "next": "structure_goal"
+        }
+      ]
+    },
+    "describe": {
+      "kind": "result",
+      "title": "Start with summaries and plots",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Summarize counts, missing values, typical values and spread across selected columns."
+        },
+        {
+          "method": "ecdf",
+          "reason": "See the proportion of observations at or below each measured value."
+        },
+        {
+          "method": "qq",
+          "reason": "Compare numerical distribution shape with normal theoretical quantiles."
+        }
+      ],
+      "checks": [
+        "Check units, data types and missing values before interpreting the summaries.",
+        "Summaries describe the selected data; they do not establish population effects."
+      ],
+      "next_steps": [
+        "Inspect column distributions in Data explorer.",
+        "Define a question before moving to a test or a predictive model."
+      ]
+    },
+    "compare_outcome": {
+      "kind": "question",
+      "title": "What kind of value are you comparing?",
+      "help": "Choose the measured outcome, not the column containing group names.",
+      "options": [
+        {
+          "value": "numeric",
+          "label": "A numerical measurement",
+          "next": "numeric_design"
+        },
+        {
+          "value": "ordinal",
+          "label": "An ordered rating or rank",
+          "next": "ordinal_design"
+        },
+        {
+          "value": "categorical",
+          "label": "A category or yes/no outcome",
+          "next": "categorical_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_outcome"
+        }
+      ]
+    },
+    "numeric_design": {
+      "kind": "question",
+      "title": "How are the measurements related?",
+      "help": "The way observations were collected matters more than their column names.",
+      "options": [
+        {
+          "value": "independent",
+          "label": "Different independent people or units",
+          "next": "numeric_groups"
+        },
+        {
+          "value": "paired",
+          "label": "The same or explicitly matched units",
+          "next": "paired_conditions"
+        },
+        {
+          "value": "complex",
+          "label": "Repeated time points, clusters or several factors",
+          "next": "clarify_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "numeric_groups": {
+      "kind": "question",
+      "title": "How many independent groups are involved?",
+      "help": "A reference is a value chosen before seeing the test result.",
+      "options": [
+        {
+          "value": "reference",
+          "label": "One group and a reference value",
+          "next": "numeric_reference"
+        },
+        {
+          "value": "two",
+          "label": "Two groups",
+          "next": "numeric_two"
+        },
+        {
+          "value": "many",
+          "label": "Three or more groups",
+          "next": "numeric_many"
+        }
+      ]
+    },
+    "numeric_reference": {
+      "kind": "result",
+      "title": "Compare a mean with a reference",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "onesample_t",
+          "reason": "Estimate a numerical mean minus a specified reference, with a t-test and interval."
+        },
+        {
+          "method": "bootstrap_mean_ci",
+          "reason": "Estimate a mean interval by resampling independent rows; this does not produce a reference-value p-value."
+        }
+      ],
+      "checks": [
+        "Choose the reference from the question, not from the observed result.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "Inspect plots, outliers and the assumptions of the selected method. A normality p-value does not choose the test for you."
+      ],
+      "next_steps": [
+        "Read the estimated difference, its interval when available, and the rows used before interpreting a p-value.",
+        "For several measured columns, inspect multiplicity and the analysis coverage notes."
+      ]
+    },
+    "numeric_two": {
+      "kind": "result",
+      "title": "Compare two independent groups",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "ttest",
+          "reason": "Compare two means using the service's Welch t-test, which allows unequal variances."
+        },
+        {
+          "method": "mannwhitney",
+          "reason": "Compare rank distributions when that matches the question; this is not automatically a test of medians."
+        }
+      ],
+      "checks": [
+        "Select measured numeric columns and a separate group column with exactly two groups.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "Inspect plots, outliers and the assumptions of the selected method. A normality p-value does not choose the test for you."
+      ],
+      "next_steps": [
+        "Read the estimated difference, its interval when available, and the rows used before interpreting a p-value.",
+        "For Mann–Whitney, a median-shift interpretation needs additional distribution-shape assumptions."
+      ]
+    },
+    "numeric_many": {
+      "kind": "result",
+      "title": "Compare several independent groups",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "welch_anova",
+          "reason": "Compare group means while allowing unequal variances."
+        },
+        {
+          "method": "anova",
+          "reason": "Compare group means using the classical equal-variance one-way model when its assumptions are justified."
+        },
+        {
+          "method": "kruskal",
+          "reason": "Compare rank distributions across independent groups rather than assuming a mean comparison."
+        }
+      ],
+      "checks": [
+        "Select measured numeric columns and one separate group column.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "An overall test does not identify which group pairs differ."
+      ],
+      "next_steps": [
+        "Read the estimated difference, its interval when available, and the rows used before interpreting a p-value.",
+        "Use planned contrasts or suitable post-hoc comparisons with multiplicity control."
+      ]
+    },
+    "paired_conditions": {
+      "kind": "question",
+      "title": "How many matched conditions are there?",
+      "help": "Measurements must refer to the same unit in every condition.",
+      "options": [
+        {
+          "value": "two",
+          "label": "Two conditions, such as before and after",
+          "next": "paired_two"
+        },
+        {
+          "value": "many",
+          "label": "Three or more conditions",
+          "next": "paired_many"
+        }
+      ]
+    },
+    "paired_two": {
+      "kind": "result",
+      "title": "Compare two matched measurements",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "paired_t",
+          "reason": "Estimate the mean within-pair difference from two matched numeric columns."
+        },
+        {
+          "method": "wilcoxon",
+          "reason": "Use signed ranks for paired differences when its symmetry and measurement assumptions fit."
+        }
+      ],
+      "checks": [
+        "Each row must identify the same person or unit across the selected condition columns. Equal row counts do not establish pairing.",
+        "For a paired t-test, inspect the differences rather than testing each raw condition separately.",
+        "Inspect plots, outliers and the assumptions of the selected method. A normality p-value does not choose the test for you."
+      ],
+      "next_steps": [
+        "Read the estimated difference, its interval when available, and the rows used before interpreting a p-value.",
+        "Verify before/after column order and the reported direction of the difference."
+      ]
+    },
+    "paired_many": {
+      "kind": "result",
+      "title": "Compare repeated matched conditions",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "friedman",
+          "reason": "Compare within-unit ranks across three or more matched condition columns."
+        }
+      ],
+      "checks": [
+        "Each row must identify the same person or unit across the selected condition columns. Equal row counts do not establish pairing.",
+        "Use wide data: one row per unit and one numeric condition column per repeated measurement.",
+        "This is not a replacement for every repeated-measures or multi-factor design."
+      ],
+      "next_steps": [
+        "Inspect complete matched rows and per-condition distributions.",
+        "An overall result needs justified follow-up comparisons to identify specific differences."
+      ]
+    },
+    "ordinal_design": {
+      "kind": "question",
+      "title": "Are the ordered ratings independent or matched?",
+      "help": "Ordered labels must have a meaningful numerical order before using rank methods.",
+      "options": [
+        {
+          "value": "independent",
+          "label": "Different independent people or units",
+          "next": "ordinal_groups"
+        },
+        {
+          "value": "paired",
+          "label": "The same or explicitly matched units",
+          "next": "ordinal_conditions"
+        },
+        {
+          "value": "complex",
+          "label": "Clustered or more complex observations",
+          "next": "clarify_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "ordinal_groups": {
+      "kind": "question",
+      "title": "How many independent groups have ratings?",
+      "help": "Choose groups from the study question.",
+      "options": [
+        {
+          "value": "two",
+          "label": "Two groups",
+          "next": "ordinal_two"
+        },
+        {
+          "value": "many",
+          "label": "Three or more groups",
+          "next": "ordinal_many"
+        }
+      ]
+    },
+    "ordinal_two": {
+      "kind": "result",
+      "title": "Compare independent ordered outcomes",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "mannwhitney",
+          "reason": "Compare rank distributions between two independent groups."
+        }
+      ],
+      "checks": [
+        "Confirm that numerical codes preserve the intended rating order.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "Do not call this a median test unless additional distribution-shape assumptions are justified."
+      ],
+      "next_steps": [
+        "Inspect group distributions as well as the test result.",
+        "A large p-value does not establish equality."
+      ]
+    },
+    "ordinal_many": {
+      "kind": "result",
+      "title": "Compare ordered outcomes across groups",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "kruskal",
+          "reason": "Compare rank distributions across three or more independent groups."
+        }
+      ],
+      "checks": [
+        "Confirm that numerical codes preserve the intended rating order.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "An overall test does not identify which group pairs differ."
+      ],
+      "next_steps": [
+        "Inspect the group distributions.",
+        "Plan suitable follow-up comparisons and multiplicity control."
+      ]
+    },
+    "ordinal_conditions": {
+      "kind": "question",
+      "title": "How many matched rating conditions are there?",
+      "help": "Matched values must belong to the same unit.",
+      "options": [
+        {
+          "value": "two",
+          "label": "Two conditions",
+          "next": "ordinal_paired"
+        },
+        {
+          "value": "many",
+          "label": "Three or more conditions",
+          "next": "paired_many"
+        }
+      ]
+    },
+    "ordinal_paired": {
+      "kind": "result",
+      "title": "Compare matched ordered outcomes",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "wilcoxon",
+          "reason": "Use signed ranks for matched differences only when differences and symmetry are meaningful."
+        }
+      ],
+      "checks": [
+        "Each row must identify the same person or unit across the selected condition columns. Equal row counts do not establish pairing.",
+        "A numerical coding does not by itself make rating differences meaningful.",
+        "Wilcoxon signed-rank has assumptions; it is not an assumption-free paired test."
+      ],
+      "next_steps": [
+        "Check the scale and difference distribution before proceeding.",
+        "If only order is meaningful, seek a method suited to that scale rather than forcing this test."
+      ]
+    },
+    "categorical_design": {
+      "kind": "question",
+      "title": "Are the category observations independent or paired?",
+      "help": "For example, different people versus the same people before and after.",
+      "options": [
+        {
+          "value": "independent",
+          "label": "Different independent people or units",
+          "next": "categorical_size"
+        },
+        {
+          "value": "paired",
+          "label": "The same units at two occasions",
+          "next": "categorical_pair"
+        },
+        {
+          "value": "complex",
+          "label": "Several repeated occasions or clusters",
+          "next": "clarify_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "categorical_size": {
+      "kind": "question",
+      "title": "How many categories are in the two columns?",
+      "help": "Use the group and outcome columns, not already summarized counts.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "Two categories in each column (2 × 2)",
+          "next": "categorical_binary"
+        },
+        {
+          "value": "larger",
+          "label": "More categories in either column",
+          "next": "categorical_larger"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to inspect the categories first",
+          "next": "clarify_categories"
+        }
+      ]
+    },
+    "categorical_binary": {
+      "kind": "result",
+      "title": "Compare two independent categorical variables",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "chi_square",
+          "reason": "Test association using observed and expected counts when expected counts support the approximation."
+        },
+        {
+          "method": "fisher_exact",
+          "reason": "Use a two-sided exact test for a 2 × 2 table, including cases where the chi-square approximation is unsuitable."
+        }
+      ],
+      "checks": [
+        "Select two categorical columns with one independent observation per row.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "Inspect expected cell counts; do not select a method from total sample size alone."
+      ],
+      "next_steps": [
+        "Read the contingency table, effect estimate when available and uncertainty alongside the p-value.",
+        "Association between the two columns is not proof of causation."
+      ]
+    },
+    "categorical_larger": {
+      "kind": "result",
+      "title": "Check association in a larger category table",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "chi_square",
+          "reason": "Test association between two categorical columns when expected counts support the approximation."
+        }
+      ],
+      "checks": [
+        "Use one independent observation per row and inspect expected cell counts.",
+        "Sparse cells can make the chi-square approximation unreliable; the current Fisher method supports only 2 × 2 tables."
+      ],
+      "next_steps": [
+        "Inspect observed and expected counts before interpreting the p-value.",
+        "Do not merge categories solely to obtain a desired test result."
+      ]
+    },
+    "categorical_pair": {
+      "kind": "question",
+      "title": "Do both occasions use the same two states?",
+      "help": "For example, yes/no before and yes/no after for each person.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "Yes, two matched columns with the same two states",
+          "next": "paired_binary"
+        },
+        {
+          "value": "other",
+          "label": "More states, or different state definitions",
+          "next": "clarify_paired_categories"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_paired_categories"
+        }
+      ]
+    },
+    "paired_binary": {
+      "kind": "result",
+      "title": "Compare paired binary outcomes",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "mcnemar",
+          "reason": "Test changes between the same two states across two matched occasions."
+        }
+      ],
+      "checks": [
+        "Each row must identify the same person or unit across the selected condition columns. Equal row counts do not establish pairing.",
+        "Select two binary columns with shared state definitions and explicitly choose the positive state.",
+        "An independent chi-square test would ignore the matching."
+      ],
+      "next_steps": [
+        "Read the discordant pairs and reported change direction.",
+        "Confirm which rows have both matched observations."
+      ]
+    },
+    "association_kind": {
+      "kind": "question",
+      "title": "Which types of variables are related?",
+      "help": "Explore a relationship before claiming an effect or making predictions.",
+      "options": [
+        {
+          "value": "numeric",
+          "label": "Numerical measurements",
+          "next": "association_numeric"
+        },
+        {
+          "value": "ordinal",
+          "label": "Ordered ratings or ranks",
+          "next": "association_ordinal"
+        },
+        {
+          "value": "categorical",
+          "label": "Two categorical variables",
+          "next": "categorical_design"
+        },
+        {
+          "value": "mixed",
+          "label": "A measurement and a group",
+          "next": "numeric_design"
+        }
+      ]
+    },
+    "association_numeric": {
+      "kind": "result",
+      "title": "Explore numerical associations",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "correlation",
+          "reason": "Summarize linear association with Pearson correlation or choose a supported rank correlation setting."
+        },
+        {
+          "method": "kendall",
+          "reason": "Assess ordinal concordance when an ordered association is the question."
+        }
+      ],
+      "checks": [
+        "Inspect scatter plots for nonlinearity, outliers and groups.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design."
+      ],
+      "next_steps": [
+        "Read association strength and direction, not only p-values.",
+        "For many pairs, account for multiple comparisons and avoid selecting only large correlations."
+      ]
+    },
+    "association_ordinal": {
+      "kind": "result",
+      "title": "Explore ordered associations",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "kendall",
+          "reason": "Assess concordance between ordered variables, with ties handled by the method."
+        }
+      ],
+      "checks": [
+        "Ensure rating codes reflect the intended order.",
+        "Do not treat repeated observations, time points or clustered subjects as independent rows.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design."
+      ],
+      "next_steps": [
+        "Inspect pairwise plots or cross-tabulations.",
+        "Report the size and direction of the association as well as uncertainty when available."
+      ]
+    },
+    "modeling_design": {
+      "kind": "question",
+      "title": "How are the observations collected?",
+      "help": "A random split is not valid for every design.",
+      "options": [
+        {
+          "value": "independent",
+          "label": "Independent people or units",
+          "next": "modeling_purpose"
+        },
+        {
+          "value": "time",
+          "label": "Repeated observations over time",
+          "next": "modeling_time"
+        },
+        {
+          "value": "grouped",
+          "label": "Repeated subjects or clustered groups",
+          "next": "modeling_grouped"
+        },
+        {
+          "value": "unknown",
+          "label": "I am not sure",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "modeling_purpose": {
+      "kind": "question",
+      "title": "What will the model be used for?",
+      "help": "Understanding associations and predicting new observations need different checks.",
+      "options": [
+        {
+          "value": "understand",
+          "label": "Understand associations with an outcome",
+          "next": "explanation_outcome"
+        },
+        {
+          "value": "predict",
+          "label": "Predict outcomes for new observations",
+          "next": "prediction_outcome"
+        }
+      ]
+    },
+    "explanation_outcome": {
+      "kind": "question",
+      "title": "What kind of outcome do you want to understand?",
+      "help": "Choose the outcome from your question; it cannot be inferred from the column with the most variation.",
+      "options": [
+        {
+          "value": "numeric",
+          "label": "A numerical measurement",
+          "next": "explain_numeric"
+        },
+        {
+          "value": "categorical",
+          "label": "A category or yes/no outcome",
+          "next": "explain_category"
+        },
+        {
+          "value": "special",
+          "label": "A count, censored time or another outcome",
+          "next": "special_outcome"
+        }
+      ]
+    },
+    "explain_numeric": {
+      "kind": "result",
+      "title": "Model a numerical outcome",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "regression",
+          "reason": "Estimate linear associations between numeric predictors and a separate numeric outcome."
+        }
+      ],
+      "checks": [
+        "Check linearity, residual patterns, outliers and correlated predictors.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design.",
+        "The outcome column must not also be a predictor."
+      ],
+      "next_steps": [
+        "Read coefficients in context and intervals when available.",
+        "Inspect residual diagnostics before interpreting the fitted associations."
+      ]
+    },
+    "explain_category": {
+      "kind": "result",
+      "title": "Model a categorical outcome",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "logistic_classification",
+          "reason": "Fit a baseline classifier for a categorical outcome using numeric predictors."
+        }
+      ],
+      "checks": [
+        "This service's classification workflow evaluates prediction; it does not establish causal effects or automatically supply inferential odds-ratio intervals.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design.",
+        "Exclude outcome leakage from the predictor columns."
+      ],
+      "next_steps": [
+        "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
+        "If the question requires inferential effects, confirm that the reported outputs answer it before drawing conclusions."
+      ]
+    },
+    "prediction_outcome": {
+      "kind": "question",
+      "title": "What will you predict?",
+      "help": "The target must be different from the input predictors.",
+      "options": [
+        {
+          "value": "numeric",
+          "label": "A numerical measurement",
+          "next": "predict_numeric"
+        },
+        {
+          "value": "categorical",
+          "label": "A category or yes/no outcome",
+          "next": "predict_category"
+        },
+        {
+          "value": "special",
+          "label": "A count, censored time or another outcome",
+          "next": "special_outcome"
+        }
+      ]
+    },
+    "predict_numeric": {
+      "kind": "result",
+      "title": "Predict a numerical outcome",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "regression",
+          "reason": "Start with an interpretable linear baseline."
+        },
+        {
+          "method": "ridge",
+          "reason": "Regularize a linear model when correlated predictors or overfitting are concerns."
+        },
+        {
+          "method": "random_forest_regression",
+          "reason": "Compare a nonlinear tree ensemble with the baseline using the same evaluation design."
+        }
+      ],
+      "checks": [
+        "Check that predictors would be available when making a real prediction.",
+        "Do not choose the final model from its training score alone."
+      ],
+      "next_steps": [
+        "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
+        "Compare errors against a simple baseline and inspect where predictions fail."
+      ]
+    },
+    "predict_category": {
+      "kind": "result",
+      "title": "Predict a category",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "logistic_classification",
+          "reason": "Start with a standard linear classification baseline."
+        },
+        {
+          "method": "decision_tree_classification",
+          "reason": "Inspect simple nonlinear decision rules, while controlling tree complexity."
+        },
+        {
+          "method": "random_forest_classification",
+          "reason": "Compare an ensemble when nonlinear relationships matter."
+        }
+      ],
+      "checks": [
+        "Check class balance and whether every selected class has enough valid observations.",
+        "Do not use the outcome or future information as predictors."
+      ],
+      "next_steps": [
+        "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
+        "Read per-class errors and confusion patterns rather than accuracy alone."
+      ]
+    },
+    "modeling_time": {
+      "kind": "result",
+      "title": "Use a time-aware model or evaluation",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the time and outcome columns before choosing the modeling design."
+        }
+      ],
+      "checks": [
+        "Randomly splitting dependent time points can leak future information.",
+        "Confirm the time order, forecasting horizon and evaluation strategy before fitting."
+      ],
+      "next_steps": [
+        "Use the time-analysis path for supported forecasting workflows.",
+        "For other models, configure and validate a suitable time-aware evaluation explicitly."
+      ]
+    },
+    "modeling_grouped": {
+      "kind": "result",
+      "title": "Clarify the grouping structure",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect group sizes and repeated observations before selecting a model."
+        }
+      ],
+      "checks": [
+        "Independent-row methods can understate uncertainty or leak subjects across train and test sets.",
+        "Define the subject/group identifier and the intended comparison."
+      ],
+      "next_steps": [
+        "Use a method that represents the grouping, such as an appropriately specified mixed-effects model.",
+        "Check the method's supported inputs and validation strategy before execution."
+      ]
+    },
+    "special_outcome": {
+      "kind": "question",
+      "title": "Which special outcome is involved?",
+      "help": "The output scale can require a different model family.",
+      "options": [
+        {
+          "value": "survival",
+          "label": "Time until an event, with censoring",
+          "next": "survival"
+        },
+        {
+          "value": "count",
+          "label": "Event counts or rates",
+          "next": "clarify_count"
+        },
+        {
+          "value": "other",
+          "label": "Another outcome or not sure",
+          "next": "clarify_outcome"
+        }
+      ]
+    },
+    "survival": {
+      "kind": "result",
+      "title": "Analyze time to an event",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "kaplan_meier",
+          "reason": "Describe event-free survival while accounting for recorded censoring."
+        },
+        {
+          "method": "cox_ph",
+          "reason": "Model associations with a time-to-event outcome when proportional-hazards assumptions are appropriate."
+        }
+      ],
+      "checks": [
+        "Provide duration and event/censoring information with a clear event definition.",
+        "Censoring and proportional-hazards assumptions require substantive review."
+      ],
+      "next_steps": [
+        "Inspect survival patterns and the at-risk information available in the result.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design."
+      ]
+    },
+    "time_goal": {
+      "kind": "question",
+      "title": "What would you like to see over time?",
+      "help": "Use meaningful time/order columns; row position alone is not a time definition.",
+      "options": [
+        {
+          "value": "pattern",
+          "label": "Trend and seasonal patterns",
+          "next": "time_pattern"
+        },
+        {
+          "value": "forecast",
+          "label": "Forecast later observations",
+          "next": "time_forecast"
+        },
+        {
+          "value": "change",
+          "label": "Possible changes in the process",
+          "next": "time_change"
+        }
+      ]
+    },
+    "time_pattern": {
+      "kind": "result",
+      "title": "Describe temporal structure",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "seasonal_decompose",
+          "reason": "Separate a retrospective series into trend, seasonal and residual components."
+        }
+      ],
+      "checks": [
+        "Check ordering, cadence, missing time points and the seasonal period.",
+        "Classical decomposition needs multiple complete seasonal cycles; it is not a forecast."
+      ],
+      "next_steps": [
+        "Inspect the components and residual pattern.",
+        "Use the processing-scope receipt to see which chronological window was analyzed."
+      ]
+    },
+    "time_forecast": {
+      "kind": "result",
+      "title": "Forecast a chronological series",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "autoregression",
+          "reason": "Use lagged values as a baseline for a supported ordered series."
+        },
+        {
+          "method": "arima",
+          "reason": "Model serial dependence and differencing when its assumptions suit the series."
+        },
+        {
+          "method": "holt_winters",
+          "reason": "Model trend and seasonality with exponential smoothing."
+        }
+      ],
+      "checks": [
+        "Confirm a meaningful time/order column, regularity requirements and forecast horizon.",
+        "Do not replace a chronological series with a random row sample."
+      ],
+      "next_steps": [
+        "Evaluate against later observations and a simple forecasting baseline.",
+        "Inspect residual dependence and uncertainty when available."
+      ]
+    },
+    "time_change": {
+      "kind": "result",
+      "title": "Explore changes over time",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "ruptures",
+          "reason": "Find retrospective change segments under a chosen cost and penalty."
+        },
+        {
+          "method": "pettitt",
+          "reason": "Explore a single location-change candidate using a rank-based method."
+        },
+        {
+          "method": "cusum",
+          "reason": "Inspect centered cumulative deviations for a retrospective change candidate."
+        }
+      ],
+      "checks": [
+        "Trend, seasonality and autocorrelation can create apparent changes.",
+        "These methods do not by themselves provide an online alarm or prove a causal intervention effect."
+      ],
+      "next_steps": [
+        "Check the change in its time context and inspect the selected window.",
+        "Treat candidates as evidence to investigate, not automatically confirmed anomalies."
+      ]
+    },
+    "structure_goal": {
+      "kind": "question",
+      "title": "What kind of structure are you looking for?",
+      "help": "These analyses explore patterns without a known target outcome.",
+      "options": [
+        {
+          "value": "clusters",
+          "label": "Groups of similar observations",
+          "next": "structure_clusters"
+        },
+        {
+          "value": "dimensions",
+          "label": "Fewer variables or components",
+          "next": "structure_dimensions"
+        },
+        {
+          "value": "unusual",
+          "label": "Unusual observations",
+          "next": "structure_unusual"
+        },
+        {
+          "value": "cooccurrence",
+          "label": "Items that occur together",
+          "next": "structure_cooccurrence"
+        }
+      ]
+    },
+    "structure_clusters": {
+      "kind": "result",
+      "title": "Explore groups of similar observations",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "kmeans",
+          "reason": "Start with distance-based groups around representative centers."
+        },
+        {
+          "method": "agglomerative_clustering",
+          "reason": "Inspect nested groups under an explicit distance and linkage."
+        },
+        {
+          "method": "dbscan",
+          "reason": "Explore density-based groups and noise when a neighborhood scale is meaningful."
+        }
+      ],
+      "checks": [
+        "Choose meaningful numeric features and inspect their scaling.",
+        "Cluster labels are arbitrary; a discovered group is not a verified real-world class."
+      ],
+      "next_steps": [
+        "Check stability and whether the groups answer the original question.",
+        "Compare group profiles using the same selected cohort."
+      ]
+    },
+    "structure_dimensions": {
+      "kind": "result",
+      "title": "Explore a smaller representation",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "pca",
+          "reason": "Summarize variation through linear components of numeric features."
+        }
+      ],
+      "checks": [
+        "Scaling changes which variables dominate the components.",
+        "Large explained variance does not establish causal importance or predictive usefulness."
+      ],
+      "next_steps": [
+        "Inspect explained variance and feature contributions.",
+        "Validate the representation separately if it will be used in prediction."
+      ]
+    },
+    "structure_unusual": {
+      "kind": "result",
+      "title": "Explore unusual observations",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "iqr_outliers",
+          "reason": "Flag values outside a univariate interquartile-range rule."
+        },
+        {
+          "method": "robust_zscore",
+          "reason": "Compare numerical deviations with a robust center and spread."
+        },
+        {
+          "method": "isolation_forest",
+          "reason": "Explore unusual combinations across numeric variables."
+        }
+      ],
+      "checks": [
+        "An unusual value can be valid; do not delete flagged observations automatically.",
+        "Review the units, population groups and expected anomaly rate."
+      ],
+      "next_steps": [
+        "Inspect flagged observations in their context.",
+        "Use the time-change path for changes in an ordered process."
+      ]
+    },
+    "structure_cooccurrence": {
+      "kind": "result",
+      "title": "Explore items that occur together",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "association_rules",
+          "reason": "Find supported item co-occurrence rules in the supported transaction representation."
+        }
+      ],
+      "checks": [
+        "Check the transaction encoding and support/confidence thresholds.",
+        "Co-occurrence is not causation; rare rules and repeated searches can mislead."
+      ],
+      "next_steps": [
+        "Read support and confidence with the base frequencies.",
+        "Validate useful rules on another period or cohort."
+      ]
+    },
+    "clarify_design": {
+      "kind": "result",
+      "title": "Clarify how observations belong together",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Explore the data without assuming an inferential study design."
+        }
+      ],
+      "checks": [
+        "Confirm whether rows represent independent units, matched units, repeated time points or clusters.",
+        "Neither equal group sizes nor column names establish independence or pairing."
+      ],
+      "next_steps": [
+        "Check the collection protocol or subject identifier.",
+        "Return to the guide when the design is known; use specialist advice for complex designs."
+      ]
+    },
+    "clarify_outcome": {
+      "kind": "result",
+      "title": "Clarify the outcome and its scale",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect types, categories, missing values and units before choosing a test."
+        }
+      ],
+      "checks": [
+        "A numeric storage type may represent labels, ordered ratings, counts or measurements."
+      ],
+      "next_steps": [
+        "Use Data explorer to inspect the column distributions.",
+        "Describe what one value means, then return to the guide."
+      ]
+    },
+    "clarify_categories": {
+      "kind": "result",
+      "title": "Inspect category levels first",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the group and outcome levels before choosing a category-table test."
+        }
+      ],
+      "checks": [
+        "Expected cell counts and the observation design affect which test is suitable."
+      ],
+      "next_steps": [
+        "Inspect the distinct levels in Data explorer.",
+        "Return to the guide after confirming the table dimensions."
+      ]
+    },
+    "clarify_paired_categories": {
+      "kind": "result",
+      "title": "Confirm the paired category design",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the shared states and matched records first."
+        }
+      ],
+      "checks": [
+        "The available McNemar path requires exactly two matched columns with the same two states.",
+        "More categories or occasions require another suitable method, not an independent test as a substitute."
+      ],
+      "next_steps": [
+        "Confirm the state definitions and matching.",
+        "Use specialist guidance for the unsupported paired design."
+      ]
+    },
+    "clarify_count": {
+      "kind": "result",
+      "title": "Choose a model suited to counts or rates",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the count outcome, exposure and zero frequency first."
+        }
+      ],
+      "checks": [
+        "Counts and rates may require Poisson, negative-binomial or another specialized model not supplied by this guided path.",
+        "A numerical column alone does not justify an ordinary linear outcome model."
+      ],
+      "next_steps": [
+        "Define exposure and the target quantity.",
+        "Use a supported specialist workflow; do not silently substitute a continuous-outcome model."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "title": "UCLA: Choosing the correct statistical test",
+      "url": "https://stats.oarc.ucla.edu/other/mult-pkg/whatstat/"
+    },
+    {
+      "title": "NIST: What assumptions are typically made?",
+      "url": "https://www.itl.nist.gov/div898/handbook/prc/section1/prc12.htm"
+    },
+    {
+      "title": "ASA: Statement on statistical significance and p-values",
+      "url": "https://www.amstat.org/asa/files/pdfs/P-ValueStatement.pdf"
+    },
+    {
+      "title": "To Explain or to Predict?",
+      "url": "https://doi.org/10.1214/10-STS330"
+    }
+  ]
+}

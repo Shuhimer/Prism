@@ -3,17 +3,20 @@ import {t} from '../../i18n';
 import type {AnalysisConfig,Dataset} from '../../types';
 import {additionalMethods} from './additionalMethods';
 import {NumericParameter} from './NumericParameter';
-import {categoryColumnCompatible} from './featureSelectionPolicy';
+import {analysisColumnOptions} from './analysisAvailability';
+import {AnalysisAvailabilityContext} from './useAnalysisAvailability';
+import {useContext} from 'react';
 import {HelpTip} from '../inputs/HelpTip';
 
 /** The same trusted descriptor drives API validation, Agent tools and model controls. */
 export function AdditionalModelOptions({config,dataset,change,rolesOnly=false,parametersOnly=false}:{config:AnalysisConfig;dataset:Dataset|null;change:(value:AnalysisConfig)=>void;rolesOnly?:boolean;parametersOnly?:boolean}){
+ const availability=useContext(AnalysisAvailabilityContext);
  const spec=additionalMethods[config.method]!;
  const values=Object.fromEntries(Object.entries(spec.controls).map(([name,control])=>[name,config.algorithm_parameters?.[name]??control.default]));
  const set=(name:string,value:number|string|boolean)=>change({...config,algorithm_parameters:{...config.algorithm_parameters,[name]:value}});
  const columns=dataset?.columns||[];
  const role=(key:'target'|'group'|'order_column',value:string)=>change({...config,[key]:value,features:config.features.filter(name=>name!==value),...(key==='target'?{classification_positive_class:null}:{}),...(key==='order_column'?{order_columns:[]}:{} )});
- const selector=(key:'target'|'group'|'order_column',label:string,kind:'numeric'|'category'|'order',optional=false)=><SelectField searchable label={t(label)} value={config[key]||''} empty={t(optional?'None':'Select a column')} options={columns.filter(column=>(kind==='numeric'?column.numeric:kind==='category'?categoryColumnCompatible(column):column.numeric||/^(DATE$|TIMESTAMP)/i.test(column.dtype))).map(column=>({value:column.name,label:column.name}))} onChange={value=>role(key,value)}/>;
+ const selector=(key:'target'|'group'|'order_column',label:string,kind:'numeric'|'category'|'order',optional=false)=><SelectField searchable label={t(label)} value={config[key]||''} empty={t(optional?'None':'Select a column')} options={analysisColumnOptions(columns,availability?.roles[key],kind,t)} onChange={value=>role(key,value)}/>;
  if(rolesOnly&&!['classification','regression','mixed','feature_selection','optimization','grouped','forecast'].includes(spec.family))return null;
  return <div className="config-section additional-model-options" data-algorithm={config.method}>
   {!parametersOnly&&<>

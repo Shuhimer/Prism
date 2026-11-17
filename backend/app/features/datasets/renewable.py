@@ -18,10 +18,11 @@ def parents(state):
     return sorted(result)
 
 
-def authorize(state,manage=False):
+def authorize(state,manage=False,*,dataset_reader=None):
     member=accounts.ensure_member()
     if manage and identity().subject!=state['owner'] and member['role']!='admin':raise HTTPException(403,'Only the owner or administrator can manage this preparation source.')
-    for identifier in parents(state):storage.get(identifier)
+    reader=dataset_reader or storage.get
+    for identifier in parents(state):reader(identifier)
     return {'kind':'preparation','resource_id':identity().workspace+':preparation:'+state['id']}
 
 

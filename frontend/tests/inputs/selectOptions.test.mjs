@@ -16,3 +16,10 @@ test('empty selection, whitespace and case-insensitive search retain picker sema
  assert.deepEqual(selectOptions(options,' REVENUE ','Select',true).choices.map(x=>x.value),['x']);
  assert.deepEqual(selectOptions(options,'not-found','Select',true).choices,[]);
 });
+test('search preserves disabled reasons for matching options without dropping them',()=>{
+ const options=[{value:'small',label:'Small cohort',disabledReason:'Requires at least 5 rows.'},{value:'ready',label:'Ready cohort'}];
+ const result=selectOptions(options,'small','Select',true);
+ assert.deepEqual(result.matches,[options[0]]);
+ assert.deepEqual(result.choices,[options[0]]);
+ assert.equal(result.choices[0].disabledReason,'Requires at least 5 rows.');
+});

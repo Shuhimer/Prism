@@ -14,7 +14,7 @@ export function HierarchicalNavigation({position,page,category,categories,onPage
   const groups=[
     {label:t('데이터'),icon:Database,items:navigationGroups[0].pages.map(id=>item(id,pageNames[id]))},
     {label:t('Visualization'),icon:BarChart3,items:[item('builder',pageNames.builder)]},
-    {label:t('분석'),icon:FlaskConical,items:[...categories.map(c=>({id:c.id,label:t(c.label),run:()=>onAnalysis(c.id),active:(page==='statistics'||page==='mining')&&category===c.id})),{id:'history',label:t('Analysis history & comparison'),run:()=>onAnalysis('history'),active:page==='statistics'&&category==='history'},...(error?[{id:'retry',label:t('Retry analysis menu'),run:retry,active:false}]:[])]},
+    {label:t('분석'),icon:FlaskConical,items:[{id:'guide',label:t('Analysis guide'),run:()=>onAnalysis('guide'),active:page==='statistics'&&category==='guide'},...categories.map(c=>({id:c.id,label:t(c.label),run:()=>onAnalysis(c.id),active:(page==='statistics'||page==='mining')&&category===c.id})),{id:'history',label:t('Analysis history & comparison'),run:()=>onAnalysis('history'),active:page==='statistics'&&category==='history'},...(error?[{id:'retry',label:t('Retry analysis menu'),run:retry,active:false}]:[])]},
     {label:t('보고'),icon:LayoutDashboard,items:[item('dashboard',pageNames.dashboard)]},
   ];
   const interaction=useRef<'hover'|'explicit'>('hover');

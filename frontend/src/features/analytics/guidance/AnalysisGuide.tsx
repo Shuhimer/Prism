@@ -1,0 +1,40 @@
+import {useEffect,useMemo,useRef} from 'react';
+import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronRight,Clock3,Compass,Info,Network,RotateCcw,Scale,Shapes,TrendingUp} from 'lucide-react';
+import {t,tx} from '../../../i18n';
+import {methods} from '../../../catalog';
+import type {AnalysisMethod,Dataset} from '../../../types';
+import generated from '../analysisCatalog.generated.json';
+import {answerGuide,rewindGuide,walkGuide,type GuideAnswers,type GuideContext,type GuideSpec} from './guideGraph';
+import {ExplainedButton} from '../../inputs/ExplainedButton';
+import {methodSampleReason} from './methodAvailability';
+import {useAnalysisAvailability} from '../useAnalysisAvailability';
+import {unavailableReason} from '../analysisAvailability';
+import './analysisGuide.css';
+
+const spec=(generated as unknown as {guidance:GuideSpec}).guidance;
+const goalIcons:Record<string,typeof Compass>={describe:BarChart3,compare:Scale,association:Network,modeling:TrendingUp,time:Clock3,structure:Shapes};
+export function AnalysisGuide({dataset,answers,onChange,onContext,onChoose,onExplore,onManage,catalogReady,availableMethods}:{dataset:Dataset|null;answers:GuideAnswers;onChange:(answers:GuideAnswers)=>void;onContext:(context:GuideContext)=>void;onChoose:(method:AnalysisMethod)=>void;onExplore:()=>void;onManage:()=>void;catalogReady:boolean;availableMethods:readonly string[]}){
+  const current=useMemo(()=>walkGuide(spec,answers),[answers]);
+  const availability=useAnalysisAvailability(dataset,null);
+  const heading=useRef<HTMLHeadingElement>(null),previousNode=useRef(current.node_id);
+  useEffect(()=>{onContext({node_id:current.node_id,answers:current.answers});},[current,onContext]);
+  useEffect(()=>{if(previousNode.current!==current.node_id){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'nearest'});previousNode.current=current.node_id;}},[current.node_id]);
+  const root=current.node_id===spec.start,result=current.node.kind==='result'?current.node:null;
+  return <section className="analysis-guide" aria-label={t('Analysis guide')}>
+    <div className="guide-toolbar">
+      <div className="guide-stages" aria-label={t('Analysis workflow')}><span className={!current.path.length?'active':''} aria-current={!current.path.length?'step':undefined}><Compass size={15} aria-hidden="true"/>{t('Question')}</span><ChevronRight size={13} aria-hidden="true"/><span className={current.path.length&&!result?'active':''} aria-current={current.path.length&&!result?'step':undefined}>{t('Study design')}</span><ChevronRight size={13} aria-hidden="true"/><span className={result?'active':''} aria-current={result?'step':undefined}>{t('Method and checks')}</span></div>
+      {!!current.path.length&&<button type="button" className="text-button" onClick={()=>onChange({})}><RotateCcw size={14}/>{t('Start over')}</button>}
+    </div>
+    {!!current.path.length&&<nav className="guide-answer-trail" aria-label={t('Your answers')}>{current.path.map(step=><button type="button" key={step.node_id} onClick={()=>onChange(rewindGuide(spec,answers,step.node_id))} aria-label={tx('Change answer: {0}',[t(step.label)]).join('')}><Check size={13} aria-hidden="true"/>{t(step.label)}</button>)}</nav>}
+    <div className="panel guide-question-panel">
+      <div className="guide-question-heading"><div><h2 ref={heading} tabIndex={-1}>{t(current.node.title)}</h2>{current.node.kind==='question'&&current.node.help&&<p>{t(current.node.help)}</p>}</div>{!root&&<button type="button" className="icon-button" aria-label={t('Previous question')} title={t('Previous question')} onClick={()=>onChange(rewindGuide(spec,answers,current.path[current.path.length-1].node_id))}><ArrowLeft size={18}/></button>}</div>
+      {current.node.kind==='question'?<div className={`guide-options ${root?'guide-goals':''}`}>{current.node.options.map(option=>{const Icon=root?(goalIcons[option.value]||Compass):null;return <button type="button" className="guide-option" key={option.value} data-guide-option={option.value} onClick={()=>onChange(answerGuide(spec,answers,current.node_id,option.value))}>{Icon&&<span className="guide-goal-icon"><Icon size={23} aria-hidden="true"/></span>}<span>{t(option.label)}</span><ArrowRight size={16} aria-hidden="true"/></button>;})}</div>:<>
+        {result?.status==='clarify'&&<p className="guide-clarification" role="status"><Info size={16} aria-hidden="true"/>{t('Check the study design before choosing an inferential test. You can still explore the data.')}</p>}
+        <div className="guide-candidates">{result?.recommendations.map(candidate=>{const method=methods.find(item=>item.method===candidate.method);if(!method)return null;return <article className="guide-candidate" key={candidate.method}><div className="guide-method-title"><method.icon size={20} aria-hidden="true"/><h3>{method.label}</h3></div><p>{t(candidate.reason)}</p><ExplainedButton type="button" className="button" data-guide-method={candidate.method} reason={!dataset?t('Select a dataset to configure a method.'):!catalogReady?t('Loading analysis menu…'):!availableMethods.includes(candidate.method)?t('Not available on this server'):methodSampleReason(candidate.method,dataset.rows)||unavailableReason(availability?.methods[candidate.method],t)} onClick={()=>onChoose(method.method)}>{t('Set up this method')}<ArrowRight size={15} aria-hidden="true"/></ExplainedButton></article>;})}</div>
+        {!dataset?<div className="guide-dataset-needed"><p>{t('Select a dataset to configure a method.')}</p><button type="button" className="button primary" onClick={onManage}>{t('Open data management')}</button></div>:!catalogReady&&<p role="status" className="small-note">{t('Loading analysis menu…')}</p>}
+        <div className="guide-result-notes">{!!result?.checks.length&&<section><h3><Check size={15} aria-hidden="true"/>{t('Before you run')}</h3><ul>{result.checks.map(note=><li key={note}>{t(note)}</li>)}</ul></section>}{!!result?.next_steps.length&&<section><h3><BookOpen size={15} aria-hidden="true"/>{t('After the result')}</h3><ul>{result.next_steps.map(note=><li key={note}>{t(note)}</li>)}</ul></section>}</div>
+      </>}
+    </div>
+    <div className="guide-bottom"><button type="button" className="text-button" onClick={dataset?onExplore:onManage}><BarChart3 size={15}/>{t(dataset?'Inspect data and distributions':'Add or select data')}</button><details className="guide-sources"><summary>{t('How methods are suggested')}</summary><p>{t('Suggestions follow your question and study design. Column types and a normality test cannot determine the right method on their own.')}</p><ul>{spec.sources.map(source=><li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{t(source.title)}</a></li>)}</ul></details></div>
+  </section>;
+}

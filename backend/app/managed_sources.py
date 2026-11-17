@@ -97,10 +97,10 @@ def audit(conn, state, event, job=None):
     execute(conn, 'INSERT INTO prism_source_audit VALUES (?,?,?,?,?,?,?)', (uuid4().hex, identity().workspace, state['id'], identity().subject, event, job, now()))
 
 
-def authorize(state, manage=False):
+def authorize(state, manage=False, *, dataset_reader=None):
     if state.get('source_kind')=='preparation':
         from .features.datasets.renewable import authorize as authorize_preparation
-        return authorize_preparation(state,manage)
+        return authorize_preparation(state,manage, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     from . import connectors
     entry = connectors.config().get(state['connection'])
     if not entry: raise HTTPException(403, '연결 권한이 변경되었습니다.')
@@ -422,7 +422,7 @@ def finalize(conn, payload, job_id, result=None, error=None):
     return True
 
 
-def resolve(identifier):
+def resolve(identifier, *, dataset_reader=None):
     from . import assets
     assets.visible('managed_source',identifier)
     """Resolve/authorize logical IDs and authorize historical physical versions."""
@@ -433,14 +433,14 @@ def resolve(identifier):
         if not state and execute(conn,'SELECT id FROM prism_managed_sources WHERE id=?',(identifier,)).fetchone():
             raise HTTPException(404,'데이터셋이 없습니다.')
         if state:
-            authorize(state)
+            authorize(state, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
             if not state['current_version_id']: raise HTTPException(409,'아직 성공한 SQL 스냅샷이 없습니다.')
             return state['current_version_id'],summary(state)
         row=execute(conn,'SELECT workspace,source_id FROM prism_managed_versions WHERE version_id=?',(identifier,)).fetchone()
         if row:
             if row['workspace']!=identity().workspace: raise HTTPException(404,'데이터셋이 없습니다.')
             assets.visible('managed_source',row['source_id'])
-            authorize(read(conn,row['source_id'],lock=False))
+            authorize(read(conn,row['source_id'],lock=False), **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     return identifier,None
 
 

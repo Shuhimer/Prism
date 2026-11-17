@@ -10,6 +10,7 @@ class InputFailure(HTTPException):
 
 
 HINTS = {
+    'analysis_guidance': 'Start with answers:{} to read the purpose question. Use returned node IDs and option values, preserving only the active path; remove later answers when an earlier choice changes. Ask the user about unknown study design instead of inferring it from column types.',
     'discover_workspace_relationships': 'Paginate next_offset to discover all visible datasets. Inferred key links require review; never treat them as saved relationships.',
     'inspect_relationship': 'Use authorized datasets and exact scalar key columns with matching types. Sample evidence cannot establish population uniqueness.',
     'plan_connected_analysis': 'Read saved dataset_relationships and use its current revision. Choose a detail-grain base with many-to-one or one-to-one paths. A fanout path requires changing the base or aggregating the many-side first; never change cardinality labels just to bypass this rule.',

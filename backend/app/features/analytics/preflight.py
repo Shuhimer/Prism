@@ -61,6 +61,7 @@ def scan(connection,query):
             while len(_cache)>256:_cache.popitem(last=False)
         return result
 from ...advanced_analysis import REGRESSIONS, CHANGES
+from .sample_requirements import complete_row_minimum
 
 CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_boosting_classification'}
 GROUPED={'welch_anova','ks_2samp','ttest','anova','mannwhitney','kruskal','levene'}
@@ -229,15 +230,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         aggregates=['count(*) AS n']+[f'CASE WHEN min({variation(c)})<>max({variation(c)}) THEN 2 WHEN count({variation(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
         stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
         n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
-        minimum=30 if method in CLASSIFIERS else 10 if method=='friedman' else max(5,len(features)+2) if method in REGRESSIONS|MINING|{'regression','regression_compare','cox_ph','kaplan_meier'} else 3
-        if method in REGRESSIONS:minimum=20
-        if method in CHANGES:minimum=10
-        if method=='hotelling':minimum=len(features)+1
-        if method in {'onesample_t','paired_t'}:minimum=2
-        if method=='ks_2samp':minimum=2
-        if method=='gaussian_mixture':minimum=max(2,request.hyperparameters.mixture_components)
-        if method=='regression_compare':minimum=max(12,len(features)+4)
-        if method in {'descriptive','association_rules'}:minimum=1
+        minimum=complete_row_minimum(method,len(features),mixture_components=request.hyperparameters.mixture_components)
         if method == 'correlation':
             import itertools, math
             pairs=list(itertools.combinations(features,2))

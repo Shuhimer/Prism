@@ -308,6 +308,10 @@
 "/docs/images/simulation-support/response-grid.png" -export-ignore
 "/docs/images/sql-retention" -export-ignore
 "/docs/images/sql-retention/incremental-retention.png" -export-ignore
+"/docs/images/statistics-guidance" -export-ignore
+"/docs/images/statistics-guidance/01-guide.png" -export-ignore
+"/docs/images/statistics-guidance/02-compare.png" -export-ignore
+"/docs/images/statistics-guidance/03-unavailable-method.png" -export-ignore
 "/docs/images/table-interactions" -export-ignore
 "/docs/images/table-interactions/04-five-sort-priorities.png" -export-ignore
 "/docs/images/ux-detail-followup" -export-ignore

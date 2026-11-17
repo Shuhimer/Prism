@@ -11,7 +11,8 @@
 | 대시보드 배치·연동·초안 복구·PNG | [대시보드 가이드](product/dashboards.md) |
 | 확장 차트·분석 사용 방법 | [새 기능 가이드](product/chart-analysis-expansion.md) |
 | 차트 종류·입력·시간 집계 | [차트 가이드](product/charts.md) |
-| 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md) |
+| 목적에서 분석 선택·실행·결과 확인 | [목적별 분석 가이드](product/analysis-guide.md) |
+| 통계·분류·예측과 대시보드 연결 | [분석·시뮬레이션 화면 가이드](product/analytics.md), [통계·예측 입력 가이드](product/statistics-input-guide.md) |
 | 분석별 자동 표본·최근 구간 처리 | [입력 범위와 결과 해석](product/analysis-scope.md) |
 | 모델 설정 변경·실험 | [하이퍼파라미터 화면 가이드](product/model-parameters.md) |
 | 시계열 구간 변화와 알고리즘 선택 | [다중 변화점 탐지 (ruptures)](product/change-points.md) |
