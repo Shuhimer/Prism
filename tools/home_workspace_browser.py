@@ -2,6 +2,8 @@
 import argparse
 import json
 from pathlib import Path
+from urllib.parse import parse_qs
+from uuid import uuid4
 import httpx
 from playwright.sync_api import sync_playwright,expect
 from browser_navigation import navigation_item
@@ -26,17 +28,28 @@ def main():
             page.goto(args.url)
             page.get_by_role('link',name='Open workspace',exact=True).click()
             expect(page.locator('.app-shell')).to_be_visible()
+            workspace_id=parse_qs(page.url.split('?',1)[1]).get('workspace',['local'])[0]
             expect(page.get_by_text('Unable to load this screen. Reload and try again.',exact=True)).to_have_count(0)
             report['checks'].append('Actual home link opens an empty workspace')
             page.screenshot(path=str(args.output/'workspace.png'),full_page=True)
             navigation_item(page,'Data preprocessing').click()
             expect(page.locator('.react-flow')).to_be_visible()
+            library=page.get_by_role('region',name='The model.',exact=True)
+            expect(library.get_by_text('There is no model yet.',exact=True)).to_be_visible()
+            expect(library.get_by_role('combobox',name='The dataset.',exact=True)).to_have_count(0)
             navigation_item(page,'Data relationship model').click()
-            expect(page.locator('.react-flow')).to_be_visible()
+            expect(page.locator('.relationship-get-started')).to_be_visible()
+            expect(page.get_by_role('heading',name='Connect datasets through shared columns',exact=True)).to_be_visible()
             page.get_by_role('button',name='Open settings',exact=True).click()
             expect(page.locator('.settings-dialog .settings-navigation')).to_be_visible()
             page.locator('.settings-dialog > header .icon-button').click()
-            report['checks'].append('Deferred preprocessing, relationships and settings open')
+            board_id='home-workspace-empty-state-qa-'+uuid4().hex[:8]
+            response=page.request.put(f'{args.url}/api/dashboards/{board_id}?__workspace={workspace_id}',data={'name':'Empty canvas QA','widgets':[]})
+            assert response.ok,response.text()
+            page.goto(f'{args.url}/?workspace={workspace_id}&view=work&board={board_id}')
+            expect(page.locator('.dashboard-empty-state')).to_be_visible()
+            expect(page.locator('.dashboard-empty-state').get_by_role('button',name='Create chart',exact=True)).to_be_enabled()
+            report['checks'].append('Deferred preprocessing, no-model library, relationship onboarding, dashboard empty state and settings open')
             assert not report['page_errors'],report['page_errors']
             report['passed']=True
         except BaseException:

@@ -20,8 +20,8 @@ function Thumbnail({ widget }: { widget: Widget }) {
   return <div className="shelf-thumb chart"><i /><i /><i /><i /></div>;
 }
 
-export function ObjectShelf({ destination, widgets, editable, onPlace, onUnplace, onFocus, onEdit, onRemove }: {
-  destination?:string; widgets: Widget[]; editable: boolean; onPlace: (id: string) => void; onUnplace: (id: string) => void; onFocus: (id: string) => void;
+export function ObjectShelf({ showUnplacedRequest, destination, widgets, editable, onPlace, onUnplace, onFocus, onEdit, onRemove }: {
+  showUnplacedRequest?:number; destination?:string; widgets: Widget[]; editable: boolean; onPlace: (id: string) => void; onUnplace: (id: string) => void; onFocus: (id: string) => void;
   onEdit: (widget: Widget) => void; onRemove: (id: string) => void;
 }) {
   const contextMenu=useContextMenu();
@@ -31,6 +31,7 @@ export function ObjectShelf({ destination, widgets, editable, onPlace, onUnplace
   const [kind, setKind] = useState('all');
   const [sort, setSort] = useState<'recent' | 'name' | 'type'>('recent');
   const [search, setSearch] = useState('');
+  useEffect(()=>{if(showUnplacedRequest){setStatus('unplaced');setKind('all');setSearch('');}},[showUnplacedRequest]);
   const placed = widgets.filter(item => item.placed !== false).length;
   const language=useLocale();
   const listed = useMemo(() => widgets.map((widget, index) => ({ widget, index })).filter(({ widget }) =>

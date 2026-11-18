@@ -1,0 +1,3 @@
+.dashboard-empty-state{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px;padding:16px 18px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.dashboard-empty-state strong{font-size:14px;color:var(--text)}.dashboard-empty-state p{margin:5px 0 0;font-size:12px;line-height:1.5;color:var(--text-muted)}.dashboard-empty-state>.button{flex-shrink:0}
+@media(max-width:600px){.dashboard-empty-state{align-items:flex-start;flex-direction:column;gap:12px}}

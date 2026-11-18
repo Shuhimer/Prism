@@ -19,14 +19,15 @@ export function ModelLibrary({ datasets, selectedId, open }: { datasets: Dataset
   const [schemaError,setSchemaError]=useState('');
   const sourceInfo=datasets.find(dataset=>dataset.id===source);
   const sourceVersion=JSON.stringify([sourceInfo?.created_at,sourceInfo?.rows,sourceInfo?.column_count,sourceInfo?.managed_source?.current_version_id]);
+  const hasModels = models.length > 0;
   useEffect(()=>{
-    setSchema(null);setSchemaError('');if(!source)return;
+    setSchema(null);setSchemaError('');if(!source || !hasModels)return;
     const controller=new AbortController();
     api<Pick<Dataset,'id'|'columns'|'rows'>>(`/datasets/${encodeURIComponent(source)}/schema`,{signal:controller.signal})
       .then(value=>{if(!controller.signal.aborted)setSchema(value);})
       .catch(reason=>{if(!controller.signal.aborted)setSchemaError(reason instanceof Error?reason.message:String(reason));});
     return()=>controller.abort();
-  },[source,sourceVersion,version]);
+  },[source,sourceVersion,version,hasModels]);
   const pending=useRef<AbortController|null>(null);
   useEffect(()=>()=>pending.current?.abort(),[]);
   useEffect(() => { if (!datasets.some(d=>d.id===source)) setSource(datasets.find(d=>d.id===selectedId)?.id||datasets[0]?.id||''); }, [datasets, source, selectedId]);
@@ -51,12 +52,14 @@ export function ModelLibrary({ datasets, selectedId, open }: { datasets: Dataset
   const show=(model:SavedModel)=>run('open:'+model.id,signal=>api<Dataset>(`/datasets/${model.output_dataset_id}`,{signal}));
   return <section className="panel" style={{ padding: 20, gridColumn: '1 / -1' }} aria-label={t("저장된 모델")}>
     <div className="section-heading"><h2>{t("저장된 모델 · 새 데이터 추론")}</h2><IconAction label={t("모델 새로고침")} icon="refresh" disabled={loading||!!busy} onClick={() => setVersion(v => v + 1)}/></div>
+    {hasModels&&<>
     <p className="small-note">{t("통계·마이닝에서 모델 보관을 켜고 실행하세요. 결과 전체 행을 차트·Join·대시보드로 연결할 수 있습니다. 새 데이터에는 학습 변수와 같은 이름의 수치형 컬럼이 필요합니다.")}</p>
     <SelectField searchable label={t("추론할 데이터셋")} value={source} disabled={!!busy} options={datasets.map(d=>({value:d.id,label:d.name}))} onChange={setSource}/>
 
     {source&&(!schema||schema.id!==source)&&!schemaError&&<p role="status" className="small-note">{t('Checking predictor columns…')}</p>}
     {schema?.id===source&&schema.rows===0&&<p role="status" className="small-note">{t('데이터 행이 없습니다.')}</p>}
     {schemaError&&<p role="alert">{schemaError}<button type="button" className="text-button" onClick={()=>setVersion(value=>value+1)}>{t('다시 조회')}</button></p>}
+    </>}
     {error && <p role="alert">{error}</p>}
     {loading&&<p role="status">{t("불러오는 중")}</p>}
     {!loading&&!error&&!models.length && <p className="small-note">{t("아직 저장된 모델이 없습니다.")}</p>}
@@ -66,6 +69,6 @@ export function ModelLibrary({ datasets, selectedId, open }: { datasets: Dataset
       <div className="button-row"><button className="button" disabled={!!busy} onClick={() => show(model)}>{t("학습 데이터 전체 결과 열기")}</button><button className="button primary" disabled={!source || !!busy || !model.inference_supported||!compatible(model)} onClick={() => predict(model)}>{busy === model.id ? t("추론 중…") : t("새 데이터로 추론")}</button>{!model.inference_supported && <span className="small-note">{t("DBSCAN은 새 데이터 추론을 정의하지 않습니다.")}</span>}</div>
       {model.inference_supported&&issues&&(['missing','nonnumeric'] as const).map(kind=>issues[kind].length>0&&<div className="small-note" key={kind} style={{overflowWrap:'anywhere'}}>{t(kind==='missing'?'Missing predictors':'Nonnumeric predictors')}: {issues[kind].slice(0,6).join(', ')}{issues[kind].length>6&&<details><summary>+{issues[kind].length-6}</summary>{issues[kind].slice(6).join(', ')}</details>}</div>)}
     </div>;})}
-    <div className="button-row" style={{ marginTop: 12 }}><IconAction label={t("모델 이전")} icon="previous" disabled={offset === 0||loading||!!busy} onClick={() => setOffset(v => Math.max(0, v - 20))}/><IconAction label={t("모델 다음")} icon="next" disabled={models.length < 20||loading||!!busy} onClick={() => setOffset(v => v + 20)}/></div>
+    {(offset>0||models.length===20)&&<div className="button-row" style={{ marginTop: 12 }}><IconAction label={t("모델 이전")} icon="previous" disabled={offset === 0||loading||!!busy} onClick={() => setOffset(v => Math.max(0, v - 20))}/><IconAction label={t("모델 다음")} icon="next" disabled={models.length < 20||loading||!!busy} onClick={() => setOffset(v => v + 20)}/></div>}
   </section>;
 }

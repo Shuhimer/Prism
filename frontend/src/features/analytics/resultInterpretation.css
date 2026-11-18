@@ -1,0 +1,19 @@
+.result-interpretation {
+  margin: 12px clamp(12px, 2vw, 22px);
+  padding: 10px 14px;
+  border-inline-start: 3px solid var(--accent);
+  color: var(--text);
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+.result-interpretation h3, .result-interpretation summary {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.result-interpretation h3 {display: flex; align-items: center; gap: 8px;}
+.result-interpretation h3 svg {color: var(--accent); flex-shrink: 0;}
+.result-interpretation p {margin: 5px 0 0; font-size: 13px; line-height: 1.55; max-width: 90ch;}
+.result-interpretation.is-compact {margin: 4px 0 8px; padding: 5px 8px;}
+.result-interpretation summary {cursor: pointer;}
+.column-analysis-selected .result-interpretation {margin-inline: 0;}

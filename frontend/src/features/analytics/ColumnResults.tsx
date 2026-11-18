@@ -1,3 +1,4 @@
+import {ResultInterpretation} from './ResultInterpretation';
 import {InferenceEvidence,inferenceTable,inferenceCellText} from './InferenceEvidence';
 import {BootstrapReceipt,bootstrapTablePresentation,bootstrapCellText} from './bootstrapPresentation';
 import {WelchReceipt} from './WelchReceipt';
@@ -39,9 +40,9 @@ export function ColumnResults({result,onSave,canSave}:Props){
    <div className="section-heading"><h3>{t('Column comparison')}</h3><button type="button" className="icon-button" aria-label={t('Export column comparison CSV')} title={t('Export column comparison CSV')} onClick={()=>download(csvText(comparison.rows,comparison.columns),`${result.method}-columns.csv`,'text/csv')}><ArrowDownToLine size={17}/></button></div>
    <Table columns={displayed.columns} rows={displayed.rows} onRowActivate={row=>{const next=entries.findIndex(item=>item.column===row.column);if(next>=0){setSelected(next);setDetailsOpen(true);}}} selectedCells={{column:'column',values:entry?[entry.column]:[]}} cellText={['onesample_t','ttest','paired_t'].includes(result.method)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders label={t('Column comparison')}/>
    {hasPlots?<div className="column-analysis-selected"><div className="column-result-toolbar">{selector}{option&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}</div>
-     {child&&<KsReceipt result={child}/>}
+     {child&&<><ResultInterpretation result={child}/><KsReceipt result={child}/></>}
      {option&&<ChartView option={option}/>}
      {child?<details><summary>{t('Selected column details')}</summary>{details}</details>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
-   </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{selector}{child&&<><WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
+   </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{selector}{child&&<><ResultInterpretation result={child}/><WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
  </div>;
 }

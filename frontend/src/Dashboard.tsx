@@ -10,6 +10,7 @@ import {useReportView,ReportViewControls,ReportReadingView} from './features/das
 import {ReportDataStatus} from './features/dashboards/ReportDataStatus';
 import { relationshipVersionKeys, relationshipRoutes, type RelationshipGraph, type RelatedFilter } from './features/relationships/model';
 import { WidgetHeading } from './features/dashboards/WidgetHeading';
+import {DashboardEmptyState} from './features/dashboards/DashboardEmptyState';
 import {DashboardToolbar} from './features/dashboards/DashboardToolbar';
 import type {ReactNode} from 'react';
 import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
@@ -147,6 +148,8 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   const canEdit = board.role !== 'viewer';
   const editable = canEdit && !presenting;
   const [shelfOpen, setShelfOpen] = useState(()=>board.widgets.some(widget=>widget.placed===false));
+  const shelfRef = useRef<HTMLDivElement>(null);
+  const [showUnplacedRequest,setShowUnplacedRequest]=useState(0);
   const reportTrigger = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const wasPresenting = useRef(false);
@@ -166,7 +169,7 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   const [addingTable, setAddingTable] = useState(false);
   const [addingAgent, setAddingAgent] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
-  useEffect(() => { setShelfOpen(board.widgets.some(widget=>widget.placed===false));setEditing(null); setAddingTable(false); setAddingAgent(false); }, [board.id]);
+  useEffect(() => { setShelfOpen(board.widgets.some(widget=>widget.placed===false));setShowUnplacedRequest(0);setEditing(null); setAddingTable(false); setAddingAgent(false); }, [board.id]);
   const stagedCount=board.widgets.filter(widget=>widget.placed===false).length;
   const previousStaged=useRef(stagedCount);
   useEffect(()=>{if(stagedCount>previousStaged.current||destination)setShelfOpen(true);previousStaged.current=stagedCount;},[stagedCount,destination]);
@@ -225,11 +228,11 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
     {!presenting && <DashboardToolbar addDisabled={!canAddWidget(board.widgets)} board={board} editable={editable} shared={shared} placed={placed.length} unplaced={unplaced.length} linking={linking} shelfOpen={shelfOpen} rename={name=>update({...board,name})} toggleLink={()=>{clear();setLinking(!linking);}} toggleShelf={()=>setShelfOpen(!shelfOpen)} present={()=>onPresentingChange(true)} reportRef={reportTrigger} exportControl={exportControl}
       addActions={[{label:t("차트 만들기"),run:add},{label:t("테이블"),disabled:!datasets.length,run:()=>setAddingTable(true)},{label:t("✦ AI 인사이트"),disabled:!datasets.length,run:()=>setAddingAgent(true)},...(['text','markdown','image','background'] as const).map(kind=>({label:kind==='text'?t('텍스트'):kind==='markdown'?'Markdown':kind==='image'?t('이미지'):t('배경 이미지'),run:()=>addContent(kind)}))]}
       moreActions={[{label:t("새 대시보드"),run:create},{label:t("Schedule this dashboard"),disabled:!editable||!onSchedule,run:()=>onSchedule?.()},...(onDelete?[{label:t('Delete dashboard'),danger:true,separator:true,disabled:!!board.shared||!!(board.role&&board.role!=='owner'),run:onDelete}]:[])]}/>}
-    {!presenting && shelfOpen && <div id="dashboard-object-shelf"><ObjectShelf destination={destination} widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} /></div>}
+    {!presenting && shelfOpen && <div id="dashboard-object-shelf" ref={shelfRef} tabIndex={-1} role="region" aria-label={t("위젯 목록")}><ObjectShelf showUnplacedRequest={showUnplacedRequest} destination={destination} widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} /></div>}
+    <DashboardEmptyState placed={placed.length} unplaced={unplaced.length} editable={editable} presenting={presenting} onCreateChart={add} onShowObjects={()=>{setShelfOpen(true);setShowUnplacedRequest(value=>value+1);requestAnimationFrame(()=>{shelfRef.current?.focus({preventScroll:true});shelfRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'});});}}/>
     {presenting&&<ReportViewControls reading={reportView.reading} choose={reportView.choose} exportControl={exportControl}/>}
     <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}><div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>{presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}
       {linking && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label={t("대시보드 연동 필터")}><div className="link-description"><Link2 size={16} /><span>{active.length ? t("적용된 필터") : t("항목 선택")}</span><HelpTip label={t('Interactive filters')}>{t('Click again to clear · Filters combine with AND · Use range selection.')}</HelpTip>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />{t("전체 초기화")}</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : null}</section>}
-      {placed.length === 0 && <p className="canvas-empty-hint">{presenting ? t("배치된 위젯가 없습니다. 대시보드로 돌아가 위젯를 배치해 주세요.") : t("미배치 위젯를 캔버스로 끌거나 배치 버튼을 눌러 시작하세요.")}</p>}
       {reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard widgetActions={widget=>[
         ...(active.some(item=>item.widgetId===widget.id)?[{label:t('Clear chart selection'),run:()=>select(widget,null,false)}]:[]),
         ...(!widget.kind||widget.kind==='chart'?[{label:t('PNG 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'svg')},{label:t('이 차트에 질문'),disabled:!!widget.sharedBoardId,run:()=>onAgent?.(widget)}]:[]),
