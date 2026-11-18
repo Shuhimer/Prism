@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/featureSelectionPolicy.ts',import.meta.url),'utf8');
 const injected=injectAdditionalModule(source);
-const {analysisFeatureLimit,compatibleAnalysisFeatures,analysisRoleColumns,orderColumnCompatible,categoryColumnCompatible,numericRoleOptions,compatibleAnalysisGroup}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(injected,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+const {descriptiveInitialFeatures,analysisFeatureLimit,compatibleAnalysisFeatures,analysisRoleColumns,orderColumnCompatible,categoryColumnCompatible,numericRoleOptions,compatibleAnalysisGroup}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(injected,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
 test('cold catalog honors single, paired, joint and all-column caps',()=>{
  for(const [method,expected] of Object.entries({paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,descriptive:350,normality:30}))assert.equal(analysisFeatureLimit(method,{},350),expected,method);
  assert.equal(analysisFeatureLimit('normality',{normality:{maximum:12}},350),12);
@@ -85,4 +85,19 @@ test('fundamental categorical roles preserve scalar labels with a single cap; si
   assert.deepEqual(compatibleAnalysisFeatures(method,['nested','when','label','x'],columns,{}),['label']);
  }
  assert.deepEqual(compatibleAnalysisFeatures('sign_test',['label','x','y'],columns,{}),['x','y']);
+});
+
+test('descriptive defaults include every source type in source order, without the model cap',()=>{
+ const columns=[{name:'label',numeric:false,dtype:'VARCHAR'},{name:'value',numeric:true,dtype:'DOUBLE'},{name:'date',numeric:false,dtype:'DATE'},...Array.from({length:100},(_,index)=>({name:`extra${index}`,numeric:false,dtype:'VARCHAR'}))];
+ assert.deepEqual(descriptiveInitialFeatures(columns,{}),columns.map(column=>column.name));
+ assert.deepEqual(descriptiveInitialFeatures(columns,{descriptive:{maximum:null}}),columns.map(column=>column.name));
+ assert.deepEqual(descriptiveInitialFeatures(columns,{descriptive:{maximum:2}}),['label','value']);
+ assert.deepEqual(descriptiveInitialFeatures(columns.filter(column=>!column.numeric),{}),columns.filter(column=>!column.numeric).map(column=>column.name));
+ assert.deepEqual(descriptiveInitialFeatures([],{}),[]);
+});
+test('descriptive revisits preserve manual selections including clear-all, while discarding missing columns',()=>{
+ const columns=[{name:'label',numeric:false},{name:'value',numeric:true}];
+ assert.deepEqual(descriptiveInitialFeatures(columns,{},['value','label']),['value','label']);
+ assert.deepEqual(descriptiveInitialFeatures(columns,{},[]),[]);
+ assert.deepEqual(descriptiveInitialFeatures(columns,{},['removed','label']),['label']);
 });

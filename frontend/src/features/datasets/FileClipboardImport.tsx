@@ -1,6 +1,6 @@
 import {useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ClipboardPaste, FileUp} from 'lucide-react';
+import {ClipboardPaste, FileUp, Upload, Database} from 'lucide-react';
 import {t, tx} from '../../i18n';
 import {useDialogFocus} from '../../useDialogFocus';
 import {clipboardFile, clipboardIssue, parseClipboard} from './clipboardData';
@@ -10,14 +10,14 @@ type ImportProps = {
   onFile: (file: File) => Promise<true | string>;
 };
 
-export function FileClipboardImport({busy, onFile}: ImportProps) {
+export function FileClipboardImport({busy, onFile, firstDataset, onUpload, onConnect}: ImportProps & {firstDataset?: boolean; onUpload?: () => void; onConnect?: () => void}) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const [paste, setPaste] = useState(false);
   const depth = useRef(0);
 
   return <section
-    className="management-import"
+    className={`management-import${firstDataset ? ' management-import-first' : ''}`}
     data-dragging={dragging}
     aria-label={t('File and clipboard import')}
     onDragEnter={event => {
@@ -50,14 +50,19 @@ export function FileClipboardImport({busy, onFile}: ImportProps) {
       if (result !== true) setError(result);
     }}
   >
+    {firstDataset && <h2>{t('첫 번째 데이터를 불러오세요')}</h2>}
     <FileUp size={22} className="drop-file-icon" aria-hidden="true"/>
     <div className="drop-file-hint">
       <strong>{t('Drop a data file here')}</strong>
       <small>{t('CSV, JSON, JSONL, Parquet and Excel · one file up to 5 GiB')}</small>
     </div>
+    <div className="management-import-actions">
+    {firstDataset && <button type="button" className="button primary" disabled={busy} onClick={onUpload}><Upload size={16} aria-hidden="true"/>{t('Upload data')}</button>}
     <button type="button" className="button" disabled={busy} onClick={() => setPaste(true)}>
       <ClipboardPaste size={16} aria-hidden="true"/>{t('Paste data')}
     </button>
+    {firstDataset && <button type="button" className="button" disabled={busy} aria-haspopup="dialog" onClick={onConnect}><Database size={16} aria-hidden="true"/>{t('Import / Connect')}</button>}
+    </div>
     {error && <p role="alert">{error}</p>}
     {paste && <PasteDialog busy={busy} close={() => setPaste(false)} onFile={onFile}/>}
   </section>;

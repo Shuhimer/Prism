@@ -5582,5 +5582,12 @@
   "first allowed table metadata": "first allowed table metadata",
   "first allowed table metadata (SDK timeout policy)": "first allowed table metadata (SDK timeout policy)",
   "Athena workgroup metadata": "Athena workgroup metadata",
-  "JDBC read-only login / validation": "JDBC read-only login / validation"
+  "JDBC read-only login / validation": "JDBC read-only login / validation",
+  "Summarize this dataset": "汇总此数据集",
+  "Create a chart": "创建图表",
+  "Return to analysis": "返回分析",
+  "Paste data or choose a connection": "粘贴数据或选择连接",
+  "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "描述性统计按数据类型汇总每个选定列。请确认选择后运行分析。",
+  "Upload a file, paste a table, or import from a connection.": "上传文件、粘贴表格或从连接导入数据。",
+  "Choose the question you want to answer to find a suitable analysis.": "选择您想解答的问题，找到合适的分析方法。"
 }

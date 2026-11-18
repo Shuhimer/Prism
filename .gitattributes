@@ -36,12 +36,14 @@
 "/docs/images/analysis-review50-20261108/03-simulation.png" -export-ignore
 "/docs/images/analysis-review50-20261108/04-dashboard.png" -export-ignore
 "/docs/images/analytics" -export-ignore
-"/docs/images/analytics/classification.png" -export-ignore
 "/docs/images/analytics/scenario-dashboard.png" -export-ignore
 "/docs/images/analytics/simulation.png" -export-ignore
 "/docs/images/analytics/surface-3d.png" -export-ignore
 "/docs/images/analytics/surface-dashboard.png" -export-ignore
 "/docs/images/analytics/surface-heatmap.png" -export-ignore
+"/docs/images/analytics/workbench-normality.png" -export-ignore
+"/docs/images/analytics/workbench-regression.png" -export-ignore
+"/docs/images/analytics/workbench-setup.png" -export-ignore
 "/docs/images/audit36-ai" -export-ignore
 "/docs/images/audit36-ai/29-r3-03-pipeline-persisted.png" -export-ignore
 "/docs/images/audit36-data" -export-ignore
@@ -133,7 +135,6 @@
 "/docs/images/exploration-review50-20261108/09-category-first.png" -export-ignore
 "/docs/images/guide" -export-ignore
 "/docs/images/guide/01-workspace.png" -export-ignore
-"/docs/images/guide/02-data.png" -export-ignore
 "/docs/images/guide/03-filter.png" -export-ignore
 "/docs/images/guide/04-chart.png" -export-ignore
 "/docs/images/guide/05-analysis.png" -export-ignore
@@ -180,7 +181,6 @@
 "/docs/images/guide/64-analysis-column-selection-light.png" -export-ignore
 "/docs/images/guide/65-analysis-column-selection-dark.png" -export-ignore
 "/docs/images/guide/66-analysis-candidate-evidence.png" -export-ignore
-"/docs/images/guide/67-analysis-per-column.png" -export-ignore
 "/docs/images/guide/68-builder-multi-chart.png" -export-ignore
 "/docs/images/guide/69-analysis-auto-selection.png" -export-ignore
 "/docs/images/guide/70-agent-chart-collection.png" -export-ignore
@@ -267,6 +267,10 @@
 "/docs/images/header-brush-7684db9/06-category-distribution-popup.png" -export-ignore
 "/docs/images/header-summary-large" -export-ignore
 "/docs/images/header-summary-large/01-million-rows-300-columns.png" -export-ignore
+"/docs/images/import-20261118" -export-ignore
+"/docs/images/import-20261118/api-resources.png" -export-ignore
+"/docs/images/import-20261118/management.png" -export-ignore
+"/docs/images/import-20261118/paste-preview.png" -export-ignore
 "/docs/images/improvements-20261106" -export-ignore
 "/docs/images/improvements-20261106/01-quality-and-schema.png" -export-ignore
 "/docs/images/improvements-20261106/02-service-edit-menu.png" -export-ignore
@@ -276,6 +280,9 @@
 "/docs/images/metrics-20261106" -export-ignore
 "/docs/images/metrics-20261106/01-metric-versions.png" -export-ignore
 "/docs/images/metrics-20261106/03-metric-deletion-warning.png" -export-ignore
+"/docs/images/novice-journey-20261118" -export-ignore
+"/docs/images/novice-journey-20261118/first-intake.png" -export-ignore
+"/docs/images/novice-journey-20261118/mixed-descriptive-result.png" -export-ignore
 "/docs/images/postgres-connector" -export-ignore
 "/docs/images/postgres-connector/01-postgres-connection.png" -export-ignore
 "/docs/images/postgres-connector/02-postgres-sql-preview.png" -export-ignore
@@ -298,6 +305,12 @@
 "/docs/images/remaining-review-20261108/settings-09-settings-light.png" -export-ignore
 "/docs/images/review-d854190" -export-ignore
 "/docs/images/review-d854190/proposal-acknowledgments.png" -export-ignore
+"/docs/images/service-review-20261118" -export-ignore
+"/docs/images/service-review-20261118/chart-reading.png" -export-ignore
+"/docs/images/service-review-20261118/dashboard-start.png" -export-ignore
+"/docs/images/service-review-20261118/mobile-key-mapping.png" -export-ignore
+"/docs/images/service-review-20261118/numeric-result.png" -export-ignore
+"/docs/images/service-review-20261118/relationships-start.png" -export-ignore
 "/docs/images/simulation-design" -export-ignore
 "/docs/images/simulation-design/03-many-predictors.png" -export-ignore
 "/docs/images/simulation-design/05-variable-add.png" -export-ignore
@@ -312,6 +325,9 @@
 "/docs/images/statistics-guidance/01-guide.png" -export-ignore
 "/docs/images/statistics-guidance/02-compare.png" -export-ignore
 "/docs/images/statistics-guidance/03-unavailable-method.png" -export-ignore
+"/docs/images/statistics-guidance/04-method-order.png" -export-ignore
+"/docs/images/statistics-guidance/05-sign-multiple.png" -export-ignore
+"/docs/images/statistics-guidance/07-chart-column-recommendations.png" -export-ignore
 "/docs/images/table-interactions" -export-ignore
 "/docs/images/table-interactions/04-five-sort-priorities.png" -export-ignore
 "/docs/images/ux-detail-followup" -export-ignore

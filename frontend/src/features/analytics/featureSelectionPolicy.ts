@@ -44,3 +44,9 @@ export function compatibleAnalysisGroup(method:AnalysisMethod,current:string,col
  if(columns.some(column=>column.name===current&&valid(column)))return current;
  return columns.find(column=>!column.numeric&&valid(column))?.name||'';
 }
+
+/** Descriptive supports every source type, including text and dates. An empty saved
+ * selection is intentional; only a fresh visit defaults to all source columns. */
+export function descriptiveInitialFeatures(columns:readonly {name:string;numeric:boolean;dtype?:string}[],policies:Record<string,FeaturePolicy>,saved:readonly string[]|null=null){
+ return compatibleAnalysisFeatures('descriptive',saved??columns.map(column=>column.name),columns,policies);
+}

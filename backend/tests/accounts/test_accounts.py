@@ -15,10 +15,12 @@ def test_profile_persistence_revision_and_strict_fields(catalog):
     with TestClient(app) as client:
         original=client.get('/api/me').json()
         assert original['subject']=='local' and original['can_manage_accounts']
+        assert original['preferences']['default_page']=='management'
         body={'display_name':'분석가','preferences':{'theme':'dark','timezone':'UTC','default_page':'modeler','auto_recommend':True},'revision':original['revision']}
         updated=client.patch('/api/me',json=body)
         assert updated.status_code==200 and updated.json()['revision']==2
-        assert client.get('/api/me').json()['preferences']['theme']=='dark'
+        saved=client.get('/api/me').json()['preferences']
+        assert saved['theme']=='dark' and saved['default_page']=='modeler'
         assert client.patch('/api/me',json=body).status_code==409
         assert client.patch('/api/me',json={**body,'role':'admin'}).status_code==422
         assert client.patch('/api/me',json={**body,'preferences':{'timezone':'invalid/not-a-zone'}}).status_code==422

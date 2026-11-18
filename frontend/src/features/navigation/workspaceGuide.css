@@ -1,0 +1,14 @@
+.workspace-guide { max-height: 90dvh; overflow-y: auto; }
+.workspace-guide h2 { padding-inline-end: 36px; }
+.workspace-guide-actions { display: grid; gap: 6px; margin-block: 18px; }
+.workspace-guide-actions button {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  width: 100%; padding: 10px 12px; text-align: start; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+.workspace-guide-actions button:not(:disabled):hover { background: var(--surface-muted); }
+.workspace-guide-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.workspace-guide-actions button:not(:disabled) > svg:first-child { color: var(--accent); }
+.workspace-guide-actions small { display: block; margin-block-start: 2px; color: var(--text-muted); line-height: 1.45; }
+.workspace-guide details { margin-block-start: 8px; font-size: 12px; }
+.workspace-guide summary { cursor: pointer; }

@@ -251,7 +251,7 @@
   "{0} · 최근 변경": "{0} · Last modified",
   "{0} · 허용 테이블 {1}개": "{0} · Approved Table {1} items",
   "{0} 검색": "Search {0}",
-  "{0} 결과를 {1}의 미배치 위젯에 보냈습니다.": "{0} results have been sent to the uninstalled widget of {1}.",
+  "{0} 결과를 {1}의 미배치 위젯에 보냈습니다.": "Sent {0} results to the unplaced widgets in {1}.",
   "{0} 계정 변경": "{0} Account Change",
   "{0} 다시 연결을 눌러 주세요. 현재 초안은 유지됩니다.": "{0} Retry the connection. Your draft is preserved.",
   "{0} 데이터 갱신": "{0} Data Update",
@@ -299,7 +299,7 @@
   "{0}행 기준 · {1}": "{0} rows Standard · {1}",
   "{0}행 사용 / {1}행 · 저장된 분석 실행": "{0} rows used / {1} rows · stored analysis run",
   "“{0}” 모델 설정을 삭제할까요?": "Do you want to delete the “{0}” model settings?",
-  "“{0}” 차트를 {1}의 미배치 위젯에 보냈습니다.": "I sent the “{0}” chart to {1}’s uninstalled widget.",
+  "“{0}” 차트를 {1}의 미배치 위젯에 보냈습니다.": "Sent the “{0}” chart to the unplaced widgets in {1}.",
   "← {0} 돌아가기": "← {0} Return",
   "✦ AI 인사이트": "This is the welcoming.",
   "가로 막대": "Horizontal",
@@ -5582,5 +5582,12 @@
   "first allowed table metadata": "first allowed table metadata",
   "first allowed table metadata (SDK timeout policy)": "first allowed table metadata (SDK timeout policy)",
   "Athena workgroup metadata": "Athena workgroup metadata",
-  "JDBC read-only login / validation": "JDBC read-only login / validation"
+  "JDBC read-only login / validation": "JDBC read-only login / validation",
+  "Summarize this dataset": "Summarize this dataset",
+  "Create a chart": "Create a chart",
+  "Return to analysis": "Return to analysis",
+  "Paste data or choose a connection": "Paste data or choose a connection",
+  "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.",
+  "Upload a file, paste a table, or import from a connection.": "Upload a file, paste a table, or import from a connection.",
+  "Choose the question you want to answer to find a suitable analysis.": "Choose the question you want to answer to find a suitable analysis."
 }

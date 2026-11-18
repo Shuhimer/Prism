@@ -46,3 +46,8 @@
 .explorer-bin-help{display:flex;align-items:center;gap:4px}.explorer-bin-help .small-note{margin:4px 0}
 .distribution-more{display:inline-flex;align-items:center;gap:5px;margin-top:4px}
 @media(max-width:600px){.data-exploration>.section-heading{align-items:flex-start;flex-direction:column;gap:10px}.exploration-tabs{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.exploration-tabs>button{padding:8px 3px;font-size:11px;gap:3px}.exploration-tabs>button svg{display:none}.exploration-metadata-controls{padding:10px 14px}.exploration-metadata-controls .distribution-column-search{width:100%}}
+
+.data-exploration .exploration-next-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 22px 14px}
+.data-exploration .exploration-next-actions .button{gap:6px;white-space:normal;text-align:center}
+.data-exploration .exploration-next-actions .button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){.data-exploration .exploration-next-actions{padding:0 14px 12px}.data-exploration .exploration-next-actions .button{flex:1 1 150px}}

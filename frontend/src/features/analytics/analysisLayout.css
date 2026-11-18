@@ -144,3 +144,6 @@
 /* Tables are primary outputs, before provenance and explanatory notes. */
 .analysis-results>.analysis-result-table { margin-top:20px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0; }
 .analysis-results>.analysis-result-table>.section-heading { flex-wrap:wrap; }
+
+/* Wrap metric cards before a short interval bound or p-value splits across lines. */
+.analysis-results .analysis-metrics > div { flex-basis: 10rem; min-width: min(10rem, 100%); }

@@ -1,5 +1,5 @@
 import {useId,useMemo,useRef,useState} from 'react';
-import {Database,ChartNoAxesColumn,Columns3,Calculator,Search} from 'lucide-react';
+import {Database,ChartNoAxesColumn,Columns3,Calculator,Search,ArrowLeft} from 'lucide-react';
 import {Table} from '../../components';
 import {DatasetSemantics} from '../../DatasetContext';
 import {t,tx} from '../../i18n';
@@ -11,7 +11,10 @@ import {explorationMetadata} from './explorationMetadata';
 import './datasetExplorer.css';
 const tabs=[['preview','데이터',Database],['distribution','Distribution',ChartNoAxesColumn],['schema','컬럼 정보',Columns3],['summary','기술 통계',Calculator]] as const;
 type Tab=typeof tabs[number][0];
-export function DataExploration({dataset,onManage}:{dataset:Dataset;onManage:()=>void}){
+export type DataExplorationProps = {
+  dataset: Dataset; onManage: () => void; onSummarize: () => void; onChart: () => void; onReturnToAnalysis?: () => void;
+};
+export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnToAnalysis}:DataExplorationProps){
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
   const id=useId(),list=useRef<HTMLDivElement>(null);
   const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query):{columns:[],rows:[]},[dataset,tab,query]);
@@ -22,6 +25,10 @@ export function DataExploration({dataset,onManage}:{dataset:Dataset;onManage:()=
         const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;
         if(next===null)return;event.preventDefault();setTab(tabs[next][0]);list.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
       }}>{tabs.map(([value,label,Icon])=><button key={value} id={`${id}-${value}`} type="button" role="tab" aria-selected={tab===value} aria-controls={`${id}-panel`} tabIndex={tab===value?0:-1} className={tab===value?'active':''} onClick={()=>setTab(value)}><Icon size={14} aria-hidden="true"/>{t(label)}</button>)}</div>
+    </div>
+    <div className="exploration-next-actions">
+      <button type="button" className="button primary" onClick={onReturnToAnalysis || onSummarize}>{onReturnToAnalysis ? <ArrowLeft size={15} aria-hidden="true"/> : <Calculator size={15} aria-hidden="true"/>}{t(onReturnToAnalysis ? 'Return to analysis' : 'Summarize this dataset')}</button>
+      <button type="button" className="button" onClick={onChart}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Create a chart')}</button>
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
       {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset}/>:<>

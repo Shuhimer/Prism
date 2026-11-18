@@ -30,3 +30,16 @@
 .clipboard-import-dialog textarea{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:10px}
 .clipboard-import-dialog textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .clipboard-import-dialog input[type=checkbox]{margin-inline-end:8px}
+
+.data-management .management-next-actions{gap:8px}
+.data-management .management-next-actions .button{white-space:normal;text-align:center}
+.data-management .management-next-actions .button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.data-management .management-import-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.data-management .management-import-first{justify-content:center;text-align:center;padding:40px 24px;gap:16px;border-color:var(--accent)}
+.data-management .management-import-first h2{flex-basis:100%;margin:0 0 8px;font-size:22px}
+.data-management .management-import-first .drop-file-icon{width:32px;height:32px}
+.data-management .management-import-first .drop-file-hint{flex:0 1 auto;text-align:start}
+.data-management .management-import-first .management-import-actions{flex-basis:100%;justify-content:center;margin-top:8px}
+.data-management .management-import-actions .button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){.data-management .management-import-first{padding:28px 16px}.data-management .management-import-first h2{font-size:20px}.data-management .management-import-first .drop-file-hint{flex-basis:100%;text-align:center}.data-management .management-import-first .management-import-actions .button{flex:1 1 150px}}

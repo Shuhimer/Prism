@@ -5582,5 +5582,12 @@
   "first allowed table metadata": "first allowed table metadata",
   "first allowed table metadata (SDK timeout policy)": "first allowed table metadata (SDK timeout policy)",
   "Athena workgroup metadata": "Athena workgroup metadata",
-  "JDBC read-only login / validation": "JDBC read-only login / validation"
+  "JDBC read-only login / validation": "JDBC read-only login / validation",
+  "Summarize this dataset": "Résumer ce jeu de données",
+  "Create a chart": "Créer un graphique",
+  "Return to analysis": "Revenir à l’analyse",
+  "Paste data or choose a connection": "Coller des données ou choisir une connexion",
+  "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Les statistiques descriptives résument chaque colonne sélectionnée selon son type de données. Vérifiez la sélection, puis lancez l’analyse.",
+  "Upload a file, paste a table, or import from a connection.": "Importez un fichier, collez un tableau ou importez des données depuis une connexion.",
+  "Choose the question you want to answer to find a suitable analysis.": "Choisissez la question à laquelle vous souhaitez répondre pour trouver une analyse adaptée."
 }

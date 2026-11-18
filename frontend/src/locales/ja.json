@@ -5582,5 +5582,12 @@
   "first allowed table metadata": "first allowed table metadata",
   "first allowed table metadata (SDK timeout policy)": "first allowed table metadata (SDK timeout policy)",
   "Athena workgroup metadata": "Athena workgroup metadata",
-  "JDBC read-only login / validation": "JDBC read-only login / validation"
+  "JDBC read-only login / validation": "JDBC read-only login / validation",
+  "Summarize this dataset": "このデータセットを要約",
+  "Create a chart": "グラフを作成",
+  "Return to analysis": "分析に戻る",
+  "Paste data or choose a connection": "データを貼り付けるか接続を選択",
+  "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "記述統計では、選択した各列をデータ型に応じて要約します。選択内容を確認してから分析を実行してください。",
+  "Upload a file, paste a table, or import from a connection.": "ファイルのアップロード、表の貼り付け、接続からのインポートができます。",
+  "Choose the question you want to answer to find a suitable analysis.": "答えたい問いを選んで、適切な分析を見つけましょう。"
 }
