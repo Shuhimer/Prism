@@ -1,5 +1,5 @@
 """Data-management layout, drawer keyboard behavior and SQL registration on a seeded QA server."""
-import argparse,json
+import argparse,json,uuid
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from browser_navigation import navigation_item
@@ -14,6 +14,33 @@ with sync_playwright() as pw:
  expect(page.locator('.management-detail>h3')).to_be_visible();assert page.locator('.management-asset').first.bounding_box()['y']<500
  expect(page.locator('.management-technical')).not_to_have_attribute('open','')
  page.screenshot(path=str(out/'01-inventory-light.png'))
+ # Exercise the actual drop handler, then clipboard focus, validation recovery and real registration.
+ qa_id=uuid.uuid4().hex[:8]
+ drop_filename=f'drop-ui-regression-{qa_id}.csv'
+ paste_name=f'붙여넣기 UI 회귀 {qa_id}'
+ page.locator('.management-import').evaluate("""zone=>{
+  const data=new DataTransfer();data.items.add(new File(['month,revenue\\nJan,12\\nFeb,18\\n'],DROP_FILENAME,{type:'text/csv'}));
+  zone.dispatchEvent(new DragEvent('dragenter',{bubbles:true,dataTransfer:data}));
+  zone.dispatchEvent(new DragEvent('dragover',{bubbles:true,dataTransfer:data}));
+  zone.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:data}));
+ }""".replace('DROP_FILENAME',json.dumps(drop_filename)))
+ drop_asset=page.locator('.management-asset').filter(has_text=drop_filename)
+ expect(drop_asset).to_be_visible(timeout=30000);expect(drop_asset).to_contain_text('2 행 · 2 컬럼')
+ paste_opener=page.get_by_role('button',name='데이터 붙여넣기',exact=True);paste_opener.click()
+ paste_dialog=page.get_by_role('dialog',name='데이터 붙여넣기',exact=True);expect(paste_dialog).to_be_visible()
+ textarea=paste_dialog.locator('textarea');expect(textarea).to_be_focused()
+ page.context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
+ page.evaluate("()=>navigator.clipboard.writeText('month\\tregion\\nJan\\tNorth\\nFeb\\tSouth\\textra')")
+ page.keyboard.press('Control+V');expect(paste_dialog.get_by_role('alert')).to_contain_text('모든 행의 셀 수가 같아야 합니다.')
+ page.evaluate("()=>navigator.clipboard.writeText('month\\tregion\\nJan\\tNorth\\nFeb\\tSouth')")
+ textarea.fill('');page.keyboard.press('Control+V')
+ paste_dialog.get_by_label('데이터셋 이름',exact=True).fill(paste_name)
+ expect(paste_dialog.get_by_text('미리보기 · 2 행 · 2 컬럼',exact=True)).to_be_visible()
+ paste_dialog.get_by_role('button',name='데이터셋 가져오기',exact=True).click()
+ paste_asset=page.locator('.management-asset').filter(has_text=paste_name+'.csv')
+ expect(paste_asset).to_be_visible(timeout=30000);expect(paste_asset).to_contain_text('2 행 · 2 컬럼')
+ pasted=next(row for row in page.request.get(base+'/api/datasets').json() if row['name']==paste_name+'.csv')
+ assert pasted['rows']==2 and pasted['column_count']==2,pasted
  opener=page.get_by_role('button',name='가져오기 / 연결',exact=True);opener.click();dialog=page.get_by_role('dialog',name='가져오기 / 연결',exact=True);expect(dialog).to_be_visible();expect(dialog.get_by_role('combobox',name='등록된 연결',exact=True)).to_be_visible()
  page.keyboard.press('Escape');expect(dialog).to_have_count(0);expect(opener).to_be_focused()
  opener.click();dialog.get_by_label('결과 데이터셋 이름',exact=True).fill('디자인 검증 SQL 데이터셋');page.keyboard.press('Escape');expect(dialog.get_by_role('button',name='계속 입력',exact=True)).to_be_visible();dialog.get_by_role('button',name='계속 입력',exact=True).click()

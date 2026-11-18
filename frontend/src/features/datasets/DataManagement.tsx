@@ -1,3 +1,4 @@
+import {FileClipboardImport} from './FileClipboardImport';
 import {RenewablePreparation} from './RenewablePreparation';
 import {DatasetQualitySummary} from './DatasetQualitySummary';
 import {SourceSchemaChange} from './SourceSchemaChange';
@@ -14,12 +15,12 @@ import { isManagedOriginal, managementPageSize, matchingDatasets, sortManagement
 import './dataManagement.css';
 export type DataManagementProps = {
   datasets: DatasetInfo[]; dataset: Dataset | null; selectedId: string;
-  onSelect: (id: string) => void; onUpload: () => void;
+  onSelect: (id: string) => void; onUpload: () => void; onFile: (file: File) => Promise<true | string>;
   onDelete: (info: DatasetInfo) => void; onCreated: (info: Dataset) => Promise<void>;
   onExplore: (id: string) => void; onPrepare: (id: string) => void;
   shared: boolean; canDelete: boolean; busy: boolean; refreshDatasets: () => Promise<void>; onConnections?: () => void;
 };
-export function DataManagement({ datasets, dataset, selectedId, onSelect, onUpload, onDelete, onCreated, onExplore, onPrepare, shared, canDelete, busy, refreshDatasets, onConnections }: DataManagementProps) {
+export function DataManagement({ datasets, dataset, selectedId, onSelect, onUpload, onFile, onDelete, onCreated, onExplore, onPrepare, shared, canDelete, busy, refreshDatasets, onConnections }: DataManagementProps) {
   const correctionOpener = useRef<HTMLButtonElement>(null), detailHeading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = (success = false) => requestAnimationFrame(() => (success ? detailHeading.current : correctionOpener.current || detailHeading.current)?.focus());
   const [query, setQuery] = useState(''), [classification, setClassification] = useState('all');
@@ -36,8 +37,9 @@ export function DataManagement({ datasets, dataset, selectedId, onSelect, onUplo
   const label = (item: DatasetInfo) => t(item.classification === 'source' ? 'Source' : item.classification === 'derived' ? 'Derived' : 'Unknown origin');
   return <div className="data-management">
     <div className="management-toolbar"><span>{number(datasets.length)} {t('datasets')}</span><div className="button-row"><button className="button primary" disabled={busy} onClick={onUpload}><Upload size={16}/>{t('Upload data')}</button><button className="button" disabled={busy} aria-haspopup="dialog" onClick={()=>setSourcesOpen(true)}><Database size={16}/>{t('Import / Connect')}</button></div></div>
+    <FileClipboardImport busy={busy} onFile={onFile}/>
     {created&&<p role="status">{t('Created dataset')}: <strong>{created.name}</strong> · {t('Created from')}: {created.parent}</p>}
-    {sourcesOpen&&<SourceDrawer close={()=>setSourcesOpen(false)} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={onSelect} onUpload={onUpload} onDelete={onDelete} onCreated={async value=>{await onCreated(value);setMobileDetail(true);}} onExplore={onExplore} onPrepare={onPrepare} shared={shared} canDelete={canDelete} busy={busy} refreshDatasets={refreshDatasets} onConnections={onConnections}/>}
+    {sourcesOpen&&<SourceDrawer close={()=>setSourcesOpen(false)} datasets={datasets} selectedId={selectedId} onCreated={async value=>{await onCreated(value);setMobileDetail(true);}} shared={shared} refreshDatasets={refreshDatasets} onConnections={onConnections}/>}
     <div className="management-grid" data-detail-open={mobileDetail}><section className="panel management-catalog" aria-label={t('Dataset inventory')}>
       <div className="management-filters"><label className="field"><span>{t('Search datasets')}</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
       <label className="field"><span>{t('Dataset origin')}</span><select value={classification} onChange={event => { setClassification(event.target.value); setPage(0); }}><option value="all">{t('All datasets')}</option><option value="source">{t('Source')}</option><option value="derived">{t('Derived')}</option><option value="unknown">{t('Unknown origin')}</option></select></label><label className="field"><span>{t('Sort datasets')}</span><select value={sort} onChange={event => { setSort(event.target.value as 'name' | 'newest'); setPage(0); }}><option value="newest">{t('Newest first')}</option><option value="name">{t('Name')}</option></select></label></div>

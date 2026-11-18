@@ -34,3 +34,17 @@ test('driver port and credential length are checked before save',()=>{
  draft.values.port='22';assert.equal(connectionPayload(draft,fields).settings.port,22);
  draft.values.password='x'.repeat(16385);assert.throws(()=>connectionPayload(draft,fields),/length/);
 });
+const restType={kind:'rest',fields:[{key:'tables',type:'lines',required:true},{key:'resources',type:'json',required:true},{key:'base_url',type:'text',required:true},{key:'token',type:'secret'},{key:'max_pages',type:'number'}]};
+test('REST resource rows derive allowlist and paths while preserving existing settings',()=>{
+ const draft=draftFor({alias:'api',kind:'rest',settings:{tables:['orders'],resources:{orders:'/orders'},base_url:'https://example.com',max_pages:3},credential_fields:['token'],revision:2,timeout_seconds:45,enabled:true});
+ assert.deepEqual(draft.restResources,[{name:'orders',path:'/orders'}]);draft.restResources.push({name:'customers',path:'/customers'});
+ const payload=connectionPayload(draft,restType);assert.deepEqual(payload.settings,{tables:['orders','customers'],resources:{orders:'/orders',customers:'/customers'},base_url:'https://example.com',max_pages:3});assert.deepEqual(payload.secrets,{});assert.equal(payload.revision,2);
+});
+test('REST rows reject duplicate names and incomplete or unsafe paths',()=>{
+ const draft={...draftFor(undefined,'rest'),alias:'api',values:{base_url:'https://example.com'}};assert.throws(()=>connectionPayload(draft,restType),/name and path/);
+ draft.restResources=[{name:'orders',path:'/orders'},{name:'orders',path:'/other'}];assert.throws(()=>connectionPayload(draft,restType),/unique/);
+ for(const path of ['https://other.com/x','//other.com/x','/../private','/orders?token=x','/orders#x']){draft.restResources=[{name:'orders',path}];assert.throws(()=>connectionPayload(draft,restType),/relative resource/);}
+});
+test('REST configurations with extra mappings round-trip unchanged',()=>{
+ const row={alias:'api',kind:'rest',settings:{tables:['orders'],resources:{orders:'/orders',extra:'/extra'},base_url:'https://example.com'},credential_fields:[],revision:1,timeout_seconds:60,enabled:true};const draft=draftFor(row);assert.equal(draft.restResources,undefined);assert.deepEqual(connectionPayload(draft,restType).settings,row.settings);
+});
