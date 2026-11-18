@@ -18,7 +18,7 @@
 
 
 
-![데이터 탐색](../images/guide/02-data.png)
+![검증 당시 데이터 탐색 화면](https://github.com/Shuhimer/data-viz-service/blob/f1657ad914063d6506e78e19c3b5b3341c13dbb6/docs/images/guide/02-data.png?raw=true)
 
 ![차트 빌더](../images/guide/04-chart.png)
 
