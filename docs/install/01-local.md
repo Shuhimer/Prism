@@ -2,7 +2,41 @@
 
 [설치 목차](README.md) · 다음: [다중 사용자 설치](02-cluster.md)
 
-## 소스 개발 환경
+## 스크립트로 설치·실행
+
+| 모드 | 설치할 때 | 실행할 때 | 기본 저장 위치 |
+| --- | --- | --- | --- |
+| `local` | Python 가상환경과 잠금 의존성을 설치하고 웹을 빌드 | 한 프로세스에서 웹과 API를 함께 제공 | 저장소의 `backend/.local/` |
+| `docker` | Dockerfile에서 `prism:local` 이미지를 빌드 | 컨테이너를 포그라운드에서 실행 | `prism-local` 볼륨의 `/scratch/data` |
+
+소스 실행은 Bash, GNU Make, Python 3.12, Node.js 22와 npm을 준비한다. Docker 모드는 Bash와 Docker를 준비한다. 저장소를 받은 뒤 원하는 모드로 한 번 설치하고, 서버를 시작할 때마다 실행 명령을 사용한다.
+
+```bash
+./scripts/install.sh --mode local
+./scripts/run-local.sh
+```
+
+Docker를 선택했다면 두 명령 모두에 `--mode docker`를 지정한다. 웹은 `http://127.0.0.1:8000`, API 상태는 `http://127.0.0.1:8000/api/health`에서 확인한다. 터미널에서 Ctrl+C로 종료한 뒤 같은 설정으로 실행하면 저장한 데이터를 다시 열 수 있다.
+
+포트와 저장소를 고정하려면 [로컬 환경변수 예제](examples/local-install.env.example)를 복사해 편집한다. 아래는 설정 파일에서 설치 모드를 읽는 예다.
+
+```bash
+cp docs/install/examples/local-install.env.example .env.local
+./scripts/install.sh --env-file .env.local --dry-run
+./scripts/install.sh --env-file .env.local
+./scripts/run-local.sh --env-file .env.local
+```
+
+| 변수 | 용도 |
+| --- | --- |
+| `PRISM_LOCAL_PORT` | 두 모드의 웹·API 포트. 기본값은 8000이며 호스트의 루프백 주소에 연결한다. |
+| `DATA_VIZ_DATA_DIR` | 소스 실행의 SQLite·데이터 파일 경로. 기존 데이터를 열려면 같은 경로를 지정한다. |
+| `PYTHON` | 소스 설치 시 가상환경을 만들 Python 3.12 실행 파일. |
+| `PRISM_IMAGE` / `PRISM_LOCAL_VOLUME` | Docker에서 사용할 이미지 태그와 영속 볼륨 이름. 기본값은 각각 `prism:local`, `prism-local`이다. |
+
+클러스터용 DB 접속 정보는 팀 서비스 설치에서 지정한다. 분석할 원천 DB는 앱의 **설정 → 데이터 연결**에서 등록한다. [클러스터 설치](02-cluster.md#변수로-클러스터-설치) · [데이터 연결](04-connectors.md)
+
+## 소스 변경을 바로 반영하는 개발 환경
 
 최소 설치는 **인증 없는 개인용 local 모드**다. SQLite와 로컬 파일만 사용하므로 PostgreSQL·RabbitMQ·S3·IdP가 필요 없다. 여러 워크스페이스를 만들어도 사용자 인증이 추가되지는 않는다. 다른 사용자에게 공개하는 서비스는 [cluster 설치](02-cluster.md)를 따른다.
 

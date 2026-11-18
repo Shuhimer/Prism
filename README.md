@@ -29,23 +29,16 @@
 
 아래 명령은 로그인 없이 한 사람이 사용하는 로컬 설치입니다. **두 명 이상이 각자 로그인해 데이터를 분석하거나 대시보드를 공유하려면** 다중 사용자 설치 경로를 선택하세요. [설치 방식별 요구사항](docs/install/00-requirements.md#다중-사용자-설치-여부) · [Kubernetes 서비스 설치](docs/install/02-cluster.md)
 
-Python 3.12와 Node.js 22가 설치된 환경에서 실행합니다.
+Python 3.12, Node.js 22와 npm, GNU Make, Bash가 있는 환경에서 저장소를 내려받아 실행합니다.
 
 ```bash
 git clone https://github.com/Shuhimer/data-viz-service.git
 cd data-viz-service
-make setup
-make api
+./scripts/install.sh --mode local
+./scripts/run-local.sh
 ```
 
-다른 터미널에서:
-
-```bash
-cd data-viz-service
-make web
-```
-
-웹은 http://localhost:5173, API 문서는 http://127.0.0.1:8000/docs 에서 엽니다. 저장소 접근 권한이 필요합니다. Docker·Windows·Make 없는 환경의 실행 방법은 [최소 설치](docs/install/01-local.md)에 있습니다.
+브라우저에서 `http://127.0.0.1:8000`을 엽니다. 종료는 터미널에서 Ctrl+C를 누릅니다. Docker를 사용하려면 두 명령에 모두 `--mode docker`를 지정하세요. 설치·실행 설정을 파일로 지정하는 방법과 소스 변경을 바로 반영하는 개발 절차도 제공합니다. [설치 모드와 환경변수](docs/install/README.md#설치-스크립트-사용법) · [로컬 실행 가이드](docs/install/01-local.md)
 
 ## 운영 구성과 적용 범위
 

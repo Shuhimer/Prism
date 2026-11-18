@@ -27,6 +27,34 @@
 
 각 기능의 키는 API와 worker에 동일하게 공급하고 재배포/복구 후에도 유지한다. 암호화 키는 일반 문자열이나 model signing key와 같은 형식이 아니라 **Fernet 키**여야 한다. 모든 기능을 켜더라도 사용하지 않는 외부 DB 제품이나 자체 AI GPU 서버를 함께 설치할 필요는 없다.
 
+## 변수로 클러스터 설치
+
+1. 사용할 앱 이미지를 빌드해 레지스트리에 올린다. PostgreSQL 데이터베이스, RabbitMQ vhost, 비공개 S3 버킷, 조직 인증·HTTPS 진입점을 준비한다. 아래 스크립트는 이 기반 서비스에 연결해 Prism 앱을 배포한다. [이미지 빌드](07-images.md) · [기반 서비스 준비](03-platform.md)
+2. [클러스터 환경변수 예제](examples/cluster-install.env.example)를 저장소 밖의 전용 파일에 복사한다. 아래 명령의 경로는 운영자가 쓸 수 있는 실제 디렉터리로 바꾼다.
+
+```bash
+install -m 600 docs/install/examples/cluster-install.env.example /secure/prism/cluster.env
+```
+
+3. 파일을 편집한다. `PRISM_KUBE_CONTEXT`, `PRISM_NAMESPACE`, `PRISM_RELEASE`로 대상과 릴리스를 정하고 이미지·공개 주소·JWT·S3·공간별 관리자 ID를 실제 값으로 교체한다. `PRISM_HELM_VALUES`에는 기본 values 파일, `PRISM_HELM_OVERLAY`에는 추가로 적용할 values 파일을 지정한다. 추가 파일은 선택 사항이다. 차트 기본값 → 기본 파일 → 추가 파일 → 개별 환경변수 순서로 적용되며 뒤의 값이 우선한다. 예제 기본 파일은 HPA와 보존 정리 작업을 끈다. [전체 기능용 두 파일 설정](08-full-service.md#3-values-작성과-설치)
+4. 런타임 Secret의 공급 방법을 정한다.
+
+| `PRISM_SECRET_MODE` | 필요한 준비 | 재실행 |
+| --- | --- | --- |
+| `existing` (기본) | 대상 namespace에 운영자가 관리하는 Secret을 준비한다. 스크립트에는 Secret 이름만 지정한다. `PRISM_RUNTIME_SECRET`을 생략하면 values의 `runtime.existingSecret`을 사용한다. | 같은 Secret을 참조해 앱을 설치·업그레이드한다. |
+| `create` | 비공개 파일 또는 프로세스 환경에 `PRISM_DATABASE_URL`, `PRISM_BROKER_URL`, `PRISM_MODEL_SIGNING_KEY`를 지정한다. 선택 연동의 암호화 키도 함께 추가할 수 있다. 설치 계정에는 Secret과 필요한 경우 namespace 생성 권한이 필요하다. | Secret이 이미 있으면 전달한 키가 일치할 때 재사용한다. 값이 다르면 중단하므로 자격증명 교체는 운영 절차로 진행한다. |
+
+예제에서 `PRISM_DATABASE_URL`은 **Prism 메타데이터용 PostgreSQL** 주소다. 분석 대상 DB의 URI는 설치 후 **설정 → 데이터 연결**에서 등록한다. S3는 workload identity를 사용하거나 앱 전용 `PRISM_S3_ACCESS_KEY_ID`·`PRISM_S3_SECRET_ACCESS_KEY`를 지정한다. 임시 S3 자격증명에는 `PRISM_S3_SESSION_TOKEN`도 지정한다. Secret의 키 이름과 TLS 요구사항은 [런타임 Secret](#런타임-secret)에서 확인한다.
+
+5. 먼저 설정을 렌더링해 확인한다. 이 단계는 Helm과 Python 3로 차트를 오프라인 검사한다. 두 번째 명령은 선택한 Kubernetes context에 실제로 설치·업그레이드한다.
+
+```bash
+./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run
+./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env
+```
+
+설치 후 앱의 readiness를 확인하고 두 계정으로 로그인해 DB·스토리지 접근과 사용자 권한을 점검한다. 업그레이드할 때도 같은 namespace·릴리스 이름과 운영용 values·환경 파일을 지정해 기존 선택 기능과 리소스 설정을 적용한다. 추가 values가 두 개 이상 필요하거나 GitOps로 관리하는 환경에서는 아래 수동 Helm 절차를 사용할 수 있다. [두 계정으로 설치 확인](#두-계정으로-설치-확인)
+
 ## 이미지 준비
 
 [7. 이미지 빌드·배포](07-images.md)에서 앱 이미지를 빌드하고 레지스트리에 push한다. 해당 장에 BuildKit, 잠금 의존성, CA/프록시, CPU 아키텍처, 별도 Python executor 이미지와 업데이트 절차가 있다. 운영에서는 재현 가능한 commit 태그 또는 digest를 사용하며 예시 이미지 태그가 레지스트리에 있다고 가정하지 않는다.

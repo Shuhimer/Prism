@@ -6,6 +6,7 @@
 
 | 항목 | 소스 개발 / 로컬 | 단일 Docker 실행 | Kubernetes 운영 |
 | --- | --- | --- | --- |
+| 설치 스크립트 실행 호스트 | Bash, GNU Make, 아래 Python·Node·npm | Bash, Docker CLI와 실행 중인 Docker 엔진 | Bash, Python 3, Helm 3, kubectl, 대상 클러스터 접속 권한 |
 | 운영체제 | Linux 권장, Windows는 WSL2 | Linux 컨테이너 실행 가능한 Docker | Linux 노드, 대상 아키텍처와 이미지 일치 |
 | Python | 3.12 기준 검증, 프로젝트 선언은 3.12 이상 | 호스트에 불필요 | 노드에 불필요, 이미지에 포함 |
 | Node.js / npm | Node.js 22 기준, `npm ci` | 빌드 단계에 포함 | 런타임에 불필요 |

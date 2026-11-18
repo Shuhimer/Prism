@@ -28,21 +28,37 @@
 
 ## 3. values 작성과 설치
 
+접근을 제한한 설정 디렉터리에 [기본 values](examples/cluster-values.yaml)와 [전체 기능용 추가 values](examples/full-values.yaml)를 각각 복사한다. 아래 예의 `/secure/prism`은 운영자가 준비한 디렉터리로 바꾼다.
+
 ```bash
-cp docs/install/examples/cluster-values.yaml /tmp/prism-values.yaml
-cp docs/install/examples/full-values.yaml /tmp/prism-full-values.yaml
+install -m 600 docs/install/examples/cluster-values.yaml /secure/prism/cluster-values.yaml
+install -m 600 docs/install/examples/full-values.yaml /secure/prism/full-values.yaml
 ```
 
-두 파일의 예시 도메인·이미지·태그·workspace·관리자·S3·RWX PVC·AI host를 실제 값으로 편집한다. `/tmp`의 파일은 예시 작업 파일이므로 확정한 비밀 없는 values를 배포 설정 저장소에 보관한다. `full-values.yaml`은 전체 기능에 필요한 Python overlay이며, AI·SMTP·커넥터의 자격증명을 대신하지 않는다.
+기본 파일에서 도메인·앱 이미지·워크스페이스·S3 설정을 확인한다. 추가 파일에서 `pythonPreparation.image`를 배포한 실행기 이미지로, `pythonPreparation.existingClaim`을 준비한 RWX PVC 이름으로, `runtime.aiAllowedHosts`를 실제 허용할 호스트로 변경한다. DB·큐·서명 키는 런타임 Secret에 공급한다.
+
+**설치 스크립트**를 사용할 때는 앞서 준비한 `cluster.env`에 아래 두 경로를 지정한다. 두 파일에서 같은 항목을 지정하면 추가 파일 값이 적용되고, 개별 환경변수를 지정한 항목은 그 값이 최종 적용된다.
+
+```dotenv
+PRISM_HELM_VALUES=/secure/prism/cluster-values.yaml
+PRISM_HELM_OVERLAY=/secure/prism/full-values.yaml
+```
+
+```bash
+./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run
+./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env
+```
+
+DB·인증·Secret 입력과 실행 전 점검 방법은 [스크립트로 배포하기](02-cluster.md#변수로-클러스터-설치)를 따른다. Helm을 직접 관리하면 아래 명령으로 같은 순서의 두 파일을 적용한다.
 
 ```bash
 helm lint deploy/helm/prism \
-  -f /tmp/prism-values.yaml -f /tmp/prism-full-values.yaml
+  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml
 helm template analytics deploy/helm/prism -n prism \
-  -f /tmp/prism-values.yaml -f /tmp/prism-full-values.yaml \
+  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml \
   > /tmp/prism-rendered.yaml
 helm upgrade --install analytics deploy/helm/prism -n prism \
-  -f /tmp/prism-values.yaml -f /tmp/prism-full-values.yaml \
+  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml \
   --wait --timeout 10m
 kubectl -n prism get pods,jobs,pvc
 ```

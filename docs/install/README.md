@@ -28,6 +28,22 @@
 
 설치 순서는 **용량/도메인 결정 → 기반 서비스 → Secret/인증 → 앱 → 선택 기능 → 인수 검사**다. 이미 관리형 서비스가 있으면 해당 기반 서비스 설치를 건너뛰고 연결 정보만 준비한다.
 
+## 설치 스크립트 사용법
+
+저장소 루트의 Bash 터미널에서 실행한다. Windows는 WSL2에서 실행할 수 있다. ZIP을 풀었을 때 실행 권한이 없다면 `bash scripts/install.sh`와 `bash scripts/run-local.sh`로 같은 옵션을 전달한다. 로컬에서는 설치 후 실행 명령으로 서버를 시작한다. 클러스터 설치는 Helm으로 앱 릴리스를 배포한다.
+
+| 목적 | 설치 | 실행·확인 |
+| --- | --- | --- |
+| 개인 PC의 Python 환경 | `./scripts/install.sh --mode local` | `./scripts/run-local.sh` |
+| 단일 Docker 이미지 | `./scripts/install.sh --mode docker` | `./scripts/run-local.sh --mode docker` |
+| 팀 서비스 배포 | `./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env` | 인증 프록시를 거쳐 서비스 주소로 접속 |
+
+옵션은 `--help`에서 확인한다. `--dry-run`으로 로컬 설치·실행 계획을 미리 보거나, 클러스터 설정을 오프라인으로 렌더링할 수 있다. 클러스터 설정 파일에는 이미지·인증·스토리지의 실제 값을 입력한 뒤 검증한다.
+
+**설정 우선순위**는 명령 옵션 → 셸에서 export한 환경변수 → `--env-file`로 지정한 파일 → 기본값이다. 모드를 생략하면 `local`을 사용한다. 설정 파일은 `KEY=VALUE`를 한 줄에 하나씩 작성한다. 빈 줄과 `#`로 시작하는 주석 줄은 건너뛴다. 값 전체를 감싼 한 쌍의 작은따옴표나 큰따옴표는 제거한다. 값 안의 `$`, `#`, `=`, 역슬래시는 문자 그대로 전달되므로 경로는 절대 경로로 쓰고 설명은 별도 줄에 둔다. 자격증명이 담긴 사본은 저장소 밖에 소유자만 읽을 수 있도록 보관한다.
+
+저장소에서는 `.env`와 `*.env` 사본을 Git과 Docker 빌드에서 제외한다. 배포용 비밀번호와 키는 외부 Secret 저장소나 접근이 제한된 파일에서 공급한다. [로컬 설정 예제](examples/local-install.env.example) · [클러스터 설정 예제](examples/cluster-install.env.example) · [클러스터 설치 순서](02-cluster.md#변수로-클러스터-설치)
+
 ## 구성요소 지도
 
 ```mermaid

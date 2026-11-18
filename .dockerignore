@@ -11,6 +11,8 @@ data
 scratch
 
 .env*
+**/.env*
+**/*.env
 
 # Verification and documentation are not runtime inputs.
 docs

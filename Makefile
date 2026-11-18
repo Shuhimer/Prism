@@ -1,4 +1,4 @@
-.PHONY: help setup api web test build check frontend-test
+.PHONY: help setup setup-deps api web test build check frontend-test
 
 PYTHON ?= python3
 VENV_PYTHON := .venv/bin/python
@@ -11,6 +11,9 @@ help:
 
 setup:
 	$(PYTHON) -m venv .venv
+	$(MAKE) setup-deps
+
+setup-deps:
 	$(VENV_PYTHON) -m pip install -r backend/requirements-dev.lock
 	$(VENV_PYTHON) -m pip install --no-deps -e ./backend
 	cd frontend && npm ci
