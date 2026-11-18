@@ -83,7 +83,12 @@ def metadata_entry(function):
             state['active'] = False
             state['profiles'].clear()
             _metadata_profiles.reset(token)
-    return wrapped
+    @wraps(function)
+    def with_capabilities(*args, **kwargs):
+        from .managed_sources import capability_scope
+        with capability_scope():
+            return wrapped(*args, **kwargs)
+    return with_capabilities
 
 
 def metadata_profile(identifier):
@@ -370,6 +375,12 @@ def load(identifier, max_rows=100_000):
 
 
 def list_datasets():
+    from .managed_sources import capability_scope
+    with capability_scope():
+        return _list_visible_datasets()
+
+
+def _list_visible_datasets():
     from . import managed_sources
     values=_list_datasets()
     with managed_sources.connection(readonly=True) as conn:

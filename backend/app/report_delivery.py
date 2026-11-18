@@ -280,7 +280,8 @@ def data_builds():
     from . import managed_sources
     with managed_sources.connection(readonly=True) as conn:
         rows=execute(conn,'SELECT state FROM prism_managed_sources WHERE workspace=?',(identity().workspace,)).fetchall()
-    return [managed_sources.summary(json.loads(row['state']) if isinstance(row['state'],str) else row['state']) for row in rows]
+    with managed_sources.capability_scope():
+        return [managed_sources.summary(json.loads(row['state']) if isinstance(row['state'],str) else row['state']) for row in rows]
 
 
 def reconcile():

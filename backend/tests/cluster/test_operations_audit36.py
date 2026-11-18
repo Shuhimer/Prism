@@ -10,7 +10,7 @@ def test_job_context_operations_activity_isolate_workspaces_and_roles(cluster):
         assert owner.get('/api/me').status_code==200 and member.get('/api/me').status_code==200
         with db.connection() as conn:
             conn.execute("UPDATE prism_accounts SET role='admin' WHERE workspace=%s AND subject='user'",(workspace,))
-            conn.execute("UPDATE prism_accounts SET role='viewer' WHERE workspace=%s AND subject='restricted'",(workspace,))
+        assert member.get('/api/me').json()['role']=='member'
         uploaded=owner.post('/api/datasets',files={'file':('operations.csv','x\n'+''.join(f'{i}\n' for i in range(20)),'text/csv')});assert uploaded.status_code==202,uploaded.text
         task=wait(second,uploaded.json());dataset=task['result']['dataset_id']
         submitted=owner.post(f'/api/datasets/{dataset}/analysis?background=true',json={'method':'descriptive','features':['x']});assert submitted.status_code==202,submitted.text
@@ -22,6 +22,12 @@ def test_job_context_operations_activity_isolate_workspaces_and_roles(cluster):
         assert identifier not in outsider.get('/api/jobs').text
         status=second.get('/api/operations');assert status.status_code==200 and status.json()['jobs'].get('succeeded',0)>=2
         outside=outsider.get('/api/operations');assert outside.status_code==200 and outside.json()['jobs']=={}
+        member_status=member.get('/api/operations');assert member_status.status_code==200
+        assert member_status.json()['jobs']==status.json()['jobs']
+        for value in (status.json(),outside.json(),member_status.json()):
+            assert not {'disk_free_bytes','disk_used_ratio','source_scheduler_stale'} & value.keys()
+        assert member.get('/api/operations/capacity').status_code==403
+        assert second.get('/api/operations/capacity').status_code==200
         assert member.get('/api/admin/activity').status_code==403
         history=second.get('/api/admin/activity');assert history.status_code==200
         assert dataset not in history.text and identifier not in history.text

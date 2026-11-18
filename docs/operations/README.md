@@ -6,7 +6,7 @@
 
 화면 조작·조회·분석 완료는 [응답 시간 목표와 측정](response-time.md)에 따라 따로 측정합니다. 일상적인 탐색은 3초 안에 유용한 결과를 보여주는 것을 목표로 하고, 장기 분석은 대기·실행 상태와 완료 시간을 구분합니다.
 
-인증된 `GET /api/operations`는 현재 서명된 workspace의 작업 상태 수, 가장 오래 기다리는 작업·outbox 시간, 만료 lease, 최근 한 시간 실패 건수와 임계 알림을 반환한다. 다른 workspace의 수치·ID와 서버 디스크는 반환하지 않는다. 프런트에서 관리자용 전체 정보를 일반 사용자에게 노출하지 않는다.
+클러스터의 활성 워크스페이스 구성원이 호출하는 `GET /api/operations`는 현재 서명된 workspace의 작업 상태 수, 가장 오래 기다리는 작업·outbox 시간, 만료 lease, 최근 한 시간 실패 건수와 임계 알림을 반환한다. 다른 workspace의 수치·ID와 서버 디스크는 반환하지 않는다. 상세 실행 용량과 관리자 운영 정보는 워크스페이스 관리자에게만 제공한다.
 
 운영자만 실행하는 CLI는 전체 서비스 수치와 로컬 디스크 사용률을 제공한다.
 
@@ -140,7 +140,7 @@ cluster의 `GET /api/operations`와 운영자 metrics CLI에 영속 AI 작업의
 - local: 일반 작업 2스레드·대기 포함 8슬롯을 유지하고 미리보기 1스레드·4슬롯을 분리한다. `PRISM_LOCAL_BATCH_UNITS=16`, `PRISM_LOCAL_PREVIEW_UNITS=4`는 대기와 실행 중 예약 합계이며 `PRISM_LOCAL_OWNER_MAX_JOBS=6`은 사용자·lane별 접수 상한이다. local은 API 1프로세스용이다. 차트·표의 기존 동기 조회 경로 전체를 비동기로 바꾸지는 않는다.
 - cluster: 기존 interactive/batch 큐와 워크스페이스 순환 배분을 유지한다. `PRISM_WORKSPACE_INTERACTIVE_UNITS=8`, `PRISM_WORKSPACE_BATCH_UNITS=8`이 활성 lease 및 dispatch 예약의 작업 크레딧을 제한한다. `PRISM_ACTOR_RUNNING_PER_LANE=2`, `PRISM_ACTOR_MAX_JOBS=10`으로 한 사용자의 실행·접수 독점을 제한한다. 기존 `PRISM_WORKSPACE_RUNNING_*`·전체/공간 작업 수 제한도 동시에 적용된다. 워크스페이스 한도이며 전체 Pod 메모리 예산으로 해석하지 않는다.
 - 실제 접수 전 포화는 429 또는 명시된 `queue_capacity` 503으로 제한 재시도한다. 단일 작업 크레딧이 설정된 한도를 넘으면 422로 설정 수정을 안내한다. 이미 생성된 작업의 실행 시작 실패는 재접수 가능 오류로 표시하지 않는다. Agent의 멱등 재조회는 기존 결과를 먼저 반환한다.
-- 설정 → 운영 상태 → **Execution capacity**에서 적용 범위·사용 중 크레딧·한도를 조회한다. local은 프로세스 전체 예약, cluster는 현재 공간의 실행 중 lease와 전달 예약 집계다. 관리자는 배포 설정으로 한도를 조정하고 동일 workload의 대기·실패율·RSS를 다시 확인한다.
+- 설정 → 운영 상태 → **Execution capacity**에서 적용 범위·사용 중 크레딧·한도를 조회한다. local은 프로세스 전체 예약, cluster는 현재 공간의 실행 중 lease와 전달 예약 집계다. 배포 운영자는 배포 설정으로 한도를 조정하고 동일 workload의 대기·실패율·RSS를 다시 확인한다.
 
 사용자별 상한은 한 사용자가 사용할 수 있는 양을 제한하는 기능이다. 선점형 CPU 공정 스케줄링이나 모든 작업의 대기시간 보장은 제공하지 않는다. 미리보기에도 원천 조회가 포함될 수 있으므로 별도 lane이라고 항상 가벼운 작업은 아니다.
 

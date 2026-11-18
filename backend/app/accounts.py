@@ -234,7 +234,7 @@ def configuration():
             'python_enabled':python_preparation.configuration()['enabled'],
             'ai_credentials_ready':bool(os.environ.get('PRISM_AI_ENCRYPTION_KEY')),
             'authentication':'external' if enabled() else 'local',
-            'connection_management':'deployment','jdbc_management':'deployment'}
+            'connection_management':'workspace_admin','jdbc_management':'deployment'}
 
 
 def language_policy(conn=None):

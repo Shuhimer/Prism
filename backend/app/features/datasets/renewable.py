@@ -18,8 +18,8 @@ def parents(state):
     return sorted(result)
 
 
-def authorize(state,manage=False,*,dataset_reader=None):
-    member=accounts.ensure_member()
+def authorize(state,manage=False,*,dataset_reader=None,conn=None):
+    member=managed.refresh_member(conn)
     if manage and identity().subject!=state['owner'] and member['role']!='admin':raise HTTPException(403,'Only the owner or administrator can manage this preparation source.')
     reader=dataset_reader or storage.get
     for identifier in parents(state):reader(identifier)
@@ -54,7 +54,7 @@ def create(spec):
     with managed.connection() as conn:
         managed.execute(conn,'INSERT INTO prism_managed_sources VALUES (?,?,?)',(identity().workspace,state['id'],managed.pack(state)))
         managed.audit(conn,state,'renewable_preparation_created')
-    return managed.summary(state)
+    return managed.summary(state, authorized=True)
 
 
 def run(state,payload):

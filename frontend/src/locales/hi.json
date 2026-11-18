@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "डेटा पेस्ट करें या कनेक्शन चुनें",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "वर्णनात्मक सांख्यिकी हर चुने गए कॉलम का सारांश उसके डेटा प्रकार के अनुसार बनाती है। चयन की जाँच करके विश्लेषण चलाएँ।",
   "Upload a file, paste a table, or import from a connection.": "फ़ाइल अपलोड करें, तालिका पेस्ट करें या कनेक्शन से डेटा आयात करें।",
-  "Choose the question you want to answer to find a suitable analysis.": "उपयुक्त विश्लेषण खोजने के लिए वह सवाल चुनें जिसका जवाब आप चाहते हैं।"
+  "Choose the question you want to answer to find a suitable analysis.": "उपयुक्त विश्लेषण खोजने के लिए वह सवाल चुनें जिसका जवाब आप चाहते हैं।",
+  "Only source owners and administrators can refresh this source or change its schedule.": "केवल डेटा स्रोत के मालिक और अधिकृत व्यवस्थापक इसका डेटा रीफ़्रेश कर सकते हैं या इसकी समय-सारणी बदल सकते हैं।",
+  "Source permissions are unavailable. Refresh the view to try again.": "अनुमतियों की पुष्टि नहीं हो सकी। पेज फिर से लोड करें।",
+  "You can register and edit shared models in this workspace.": "आप इस कार्यस्थान में साझा मॉडल पंजीकृत और संपादित कर सकते हैं।",
+  "Workspace administrators and AI delegates can register and edit shared models.": "कार्यस्थान व्यवस्थापक और अधिकृत AI मॉडल प्रबंधक साझा मॉडल पंजीकृत और संपादित कर सकते हैं।",
+  "You manage shared models as a delegated model manager.": "आपको साझा AI मॉडल प्रबंधित करने की अनुमति दी गई है।",
+  "You can edit AI policy as a workspace administrator.": "कार्यस्थान व्यवस्थापक के रूप में आप AI नीति बदल सकते हैं।",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "केवल कार्यस्थान व्यवस्थापक AI नीति बदल सकते हैं। अधिकृत मॉडल प्रबंधक साझा मॉडल प्रबंधित कर सकते हैं।",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "कार्यस्थान व्यवस्थापक कनेक्शन के क्रेडेंशियल प्रबंधित करते हैं। परिनियोजन टीम JDBC ड्राइवर, एन्क्रिप्शन कुंजियाँ, Python इमेज और साइन-इन प्रबंधित करती है।"
 }

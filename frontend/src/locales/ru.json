@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "Вставить данные или выбрать подключение",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Описательная статистика обобщает каждый выбранный столбец с учётом типа данных. Проверьте выбор и запустите анализ.",
   "Upload a file, paste a table, or import from a connection.": "Загрузите файл, вставьте таблицу или импортируйте данные через подключение.",
-  "Choose the question you want to answer to find a suitable analysis.": "Выберите вопрос, на который хотите ответить, чтобы найти подходящий анализ."
+  "Choose the question you want to answer to find a suitable analysis.": "Выберите вопрос, на который хотите ответить, чтобы найти подходящий анализ.",
+  "Only source owners and administrators can refresh this source or change its schedule.": "Обновлять источник и менять его расписание могут только владельцы и уполномоченные администраторы.",
+  "Source permissions are unavailable. Refresh the view to try again.": "Не удалось проверить права. Обновите страницу.",
+  "You can register and edit shared models in this workspace.": "Вы можете регистрировать и изменять общие модели в этом рабочем пространстве.",
+  "Workspace administrators and AI delegates can register and edit shared models.": "Администраторы пространства и назначенные управляющие моделями ИИ могут регистрировать и изменять общие модели.",
+  "You manage shared models as a delegated model manager.": "Вам делегировано управление общими моделями ИИ.",
+  "You can edit AI policy as a workspace administrator.": "Как администратор рабочего пространства, вы можете изменять политику ИИ.",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "Изменять политику ИИ могут только администраторы пространства. Назначенные управляющие могут управлять общими моделями.",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "Администраторы пространства управляют учётными данными подключений. Операторы развёртывания управляют драйверами JDBC, ключами шифрования, образами Python и аутентификацией."
 }

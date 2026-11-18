@@ -121,3 +121,50 @@ def test_scheduler_owner_can_follow_first_due_job(managed_database,tmp_path):
     with scope('owner','other'):
         with pytest.raises(HTTPException):repository.get(active)
         with pytest.raises(HTTPException):m.detail(source['id'])
+
+
+def test_promoted_admin_refreshes_owner_source_with_matching_capabilities(managed_database,tmp_path,monkeypatch):
+    from app import accounts
+    monkeypatch.setenv('PRISM_WORKSPACE_ADMINS','{}')
+    monkeypatch.setenv('PRISM_MANAGED_SOURCE_ADMINS','[]')
+    with storage.use_catalog(tmp_path/'permissions.sqlite'):
+        with scope('owner','team'):
+            source=m.create(m.Create(connection='source',table='main.facts',name='Owned source'))
+            identifier=source['id']
+            assert complete(identifier)['status']=='succeeded'
+            first=m.detail(identifier)['current_version_id']
+        for actor in ('member','promoted'):
+            with scope(actor,'team'):
+                accounts.ensure_member()
+                summary=next(item for item in m.listing() if item['id']==identifier)
+                detail=m.detail(identifier)
+                assert summary['can_refresh'] is detail['can_refresh'] is False
+                assert summary['can_edit_schedule'] is detail['can_edit_schedule'] is False
+                with pytest.raises(HTTPException) as denied:m.submit_refresh(identifier)
+                assert denied.value.status_code==403
+                with pytest.raises(HTTPException) as denied:m.schedule(identifier,m.Schedule(refresh_interval_seconds=300))
+                assert denied.value.status_code==403
+        # Promote the existing account in this fixture's isolated PostgreSQL schema.
+        with db.connection() as conn:
+            conn.execute("UPDATE prism_accounts SET role='admin',revision=revision+1 WHERE workspace=%s AND subject=%s",('team','promoted'))
+        with sqlite3.connect(managed_database) as conn:conn.execute('UPDATE facts SET value=99')
+        with scope('promoted','team'):
+            assert not accounts.bootstrap()
+            summary=next(item for item in m.listing() if item['id']==identifier)
+            detail=m.detail(identifier)
+            assert summary['can_refresh'] is detail['can_refresh'] is True
+            assert summary['can_edit_schedule'] is detail['can_edit_schedule'] is True
+            scheduled=m.schedule(identifier,m.Schedule(refresh_interval_seconds=300))
+            assert scheduled['refresh_interval_seconds']==300 and scheduled['next_due_at']>m.now()
+            assert complete(identifier)['status']=='succeeded'
+            refreshed=m.detail(identifier)
+            assert refreshed['current_version_id']!=first
+            assert refreshed['refresh_interval_seconds']==300
+            assert sorted(execution.query(identifier,TableQuery())['rows'],key=lambda row:row['id'])==[{'id':1,'value':99.0},{'id':2,'value':99.0}]
+            # Ordinary workspace promotion leaves the sensitive manage grant intact.
+            with pytest.raises(HTTPException) as denied:m.authorize(refreshed,True)
+            assert denied.value.status_code==403
+        with scope('member','team'):
+            assert not m.detail(identifier)['can_refresh']
+            with pytest.raises(HTTPException) as denied:m.submit_refresh(identifier)
+            assert denied.value.status_code==403

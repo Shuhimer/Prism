@@ -72,11 +72,11 @@ class ModelSettings(BaseModel):
 
 
 
-def is_admin():
+def is_admin(workspace_admin=None):
     if not enabled():
         return True
     from . import accounts
-    if accounts.is_admin():return True
+    if (accounts.is_admin() if workspace_admin is None else workspace_admin):return True
     try:
         subjects = json.loads(os.environ.get('PRISM_AI_ADMIN_SUBJECTS', '[]'))
         return isinstance(subjects, list) and identity().subject in subjects
@@ -125,7 +125,7 @@ def _row(identifier):
     return row
 
 
-def _public(row):
+def _public(row, can_manage_workspace=None):
     settings = json.loads(row['settings'])
     if settings.get('context_window') == 1000000:
         settings['context_window'] = 1048576
@@ -133,7 +133,7 @@ def _public(row):
     settings.pop('token_parameter', None)
     return dict({'context_window':1048576,**settings}, id=row['id'], scope=row['scope'],
                 has_api_key=bool(row['credential']), created_at=row['created_at'], updated_at=row['updated_at'],
-                can_edit=(row['scope'] == 'personal' or is_admin()))
+                can_edit=(row['scope'] == 'personal' or (is_admin() if can_manage_workspace is None else can_manage_workspace)))
 
 
 def _write(row):
@@ -409,7 +409,13 @@ def list_models():
         credential_storage_ready = True
     except HTTPException:
         credential_storage_ready = False
-    return {'credential_storage_ready': credential_storage_ready, 'models': [_public(row) for row in _rows()], 'is_admin': is_admin(), 'can_manage_workspace': is_admin()}
+    from . import accounts
+    workspace_admin = accounts.is_admin()
+    can_manage_models = is_admin(workspace_admin)
+    return {'credential_storage_ready': credential_storage_ready, 'models': [_public(row, can_manage_models) for row in _rows()],
+            'can_manage_workspace_models': can_manage_models, 'can_edit_workspace_policy': workspace_admin,
+            # Legacy flags describe shared model management, including AI delegates.
+            'is_admin': can_manage_models, 'can_manage_workspace': can_manage_models}
 
 
 def _save(settings, old=None):

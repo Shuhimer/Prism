@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "Incolla dati o scegli una connessione",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Le statistiche descrittive riepilogano ogni colonna selezionata in base al tipo di dati. Controlla la selezione, poi avvia l’analisi.",
   "Upload a file, paste a table, or import from a connection.": "Carica un file, incolla una tabella o importa dati da una connessione.",
-  "Choose the question you want to answer to find a suitable analysis.": "Scegli la domanda a cui vuoi rispondere per trovare un’analisi adatta."
+  "Choose the question you want to answer to find a suitable analysis.": "Scegli la domanda a cui vuoi rispondere per trovare un’analisi adatta.",
+  "Only source owners and administrators can refresh this source or change its schedule.": "Solo i proprietari e gli amministratori autorizzati possono aggiornare questa origine o modificarne la pianificazione.",
+  "Source permissions are unavailable. Refresh the view to try again.": "Impossibile verificare i permessi. Ricarica la pagina.",
+  "You can register and edit shared models in this workspace.": "Puoi registrare e modificare i modelli condivisi in questo spazio di lavoro.",
+  "Workspace administrators and AI delegates can register and edit shared models.": "Gli amministratori dello spazio e i gestori delegati dei modelli IA possono registrare e modificare i modelli condivisi.",
+  "You manage shared models as a delegated model manager.": "Ti è stata delegata la gestione dei modelli IA condivisi.",
+  "You can edit AI policy as a workspace administrator.": "Come amministratore dello spazio, puoi modificare la politica IA.",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "Solo gli amministratori dello spazio possono modificare la politica IA. I gestori delegati possono gestire i modelli condivisi.",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "Gli amministratori dello spazio gestiscono le credenziali di connessione. Il team di distribuzione gestisce driver JDBC, chiavi di cifratura, immagini Python e autenticazione."
 }

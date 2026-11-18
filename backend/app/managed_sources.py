@@ -97,10 +97,80 @@ def audit(conn, state, event, job=None):
     execute(conn, 'INSERT INTO prism_source_audit VALUES (?,?,?,?,?,?,?)', (uuid4().hex, identity().workspace, state['id'], identity().subject, event, job, now()))
 
 
-def authorize(state, manage=False, *, dataset_reader=None):
+# Cache roles only within one synchronous response-building operation. The
+# identity key prevents nested workspace/actor scopes from sharing decisions.
+_CAPABILITY_ROLES = contextvars.ContextVar('managed_source_capability_roles', default=None)
+
+
+@contextmanager
+def capability_scope():
+    from threading import get_ident
+    current = _CAPABILITY_ROLES.get()
+    if current is not None and current['active'] and current['thread'] == get_ident():
+        yield
+        return
+    current = {'active': True, 'thread': get_ident(), 'roles': {}}
+    token = _CAPABILITY_ROLES.set(current)
+    try: yield
+    finally:
+        current['active'] = False
+        current['roles'].clear()
+        _CAPABILITY_ROLES.reset(token)
+
+
+def refresh_member(conn=None):
+    from . import accounts
+    from threading import get_ident
+    current = _CAPABILITY_ROLES.get()
+    cache = current['roles'] if current is not None and current['active'] and current['thread'] == get_ident() else None
+    key = (storage.catalog_path(), identity())
+    if cache is not None and key in cache: return cache[key]
+    # Authorization also runs inside source write transactions: avoid acquiring
+    # another SQLite write lock to register a previously unseen account.
+    if conn is not None and enabled():
+        member = accounts.row(conn)
+    else:
+        with accounts.connection() as handle: member = accounts.row(handle)
+    if member is None:
+        member = {'role': 'member', 'status': 'active'}
+    if member['status'] != 'active':
+        raise HTTPException(403, '이 워크스페이스에서 이용이 중지된 계정입니다.')
+    if member['role'] != 'admin' and accounts.bootstrap():
+        member = {**dict(member), 'role': 'admin'}
+    if cache is not None: cache[key] = member
+    return member
+
+
+def is_sql_delegate():
+    try:
+        subjects = json.loads(os.environ.get('PRISM_MANAGED_SOURCE_ADMINS', '[]'))
+    except ValueError:
+        return False
+    return isinstance(subjects, list) and identity().subject in subjects
+
+
+def refresh_allowed(state, conn=None):
+    # Suspended accounts cannot refresh, including owners and delegates.
+    member = refresh_member(conn)
+    if identity().subject == state['owner'] or member['role'] == 'admin': return True
+    return state.get('source_kind') != 'preparation' and is_sql_delegate()
+
+
+def capabilities(state, *, authorized=False, conn=None):
+    try:
+        if not authorized: authorize(state)
+        allowed = refresh_allowed(state, conn)
+    except HTTPException:
+        allowed = False
+    return {'can_refresh': allowed, 'can_edit_schedule': allowed}
+
+
+def authorize(state, manage=False, *, dataset_reader=None, refresh=False, conn=None):
+    if refresh and not refresh_allowed(state, conn):
+        raise HTTPException(403, '소유자 또는 관리자가 필요한 작업입니다.')
     if state.get('source_kind')=='preparation':
         from .features.datasets.renewable import authorize as authorize_preparation
-        return authorize_preparation(state,manage, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
+        return authorize_preparation(state,manage,conn=conn, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     from . import connectors
     entry = connectors.config().get(state['connection'])
     if not entry: raise HTTPException(403, '연결 권한이 변경되었습니다.')
@@ -111,10 +181,8 @@ def authorize(state, manage=False, *, dataset_reader=None):
         authorize_query(QuerySpec.model_validate(state))
     elif state['table'] not in entry.get('tables', []): raise HTTPException(403, 'SQL 테이블 권한이 변경되었습니다.')
     if manage:
-        try: admins = json.loads(os.environ.get('PRISM_MANAGED_SOURCE_ADMINS', '[]'))
-        except ValueError: admins = []
         from . import accounts
-        if identity().subject != state['owner'] and identity().subject not in admins and not accounts.bootstrap():
+        if identity().subject != state['owner'] and not is_sql_delegate() and not accounts.bootstrap():
             raise HTTPException(403, '소유자 또는 관리자가 필요한 작업입니다.')
     return entry
 
@@ -157,8 +225,8 @@ class Schedule(BaseModel):
     refresh_interval_seconds: int | None = Field(default=None, ge=60, le=86400*30)
 
 
-def summary(state):
-    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at','schema_change','incremental','incremental_state','source_kind','preparation_source','last_input_versions')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state}
+def summary(state, *, authorized=False, conn=None):
+    return {**{key: state.get(key) for key in ('id','name','connection','table','timezone','owner','current_version_id','status','source_as_of','freshness','last_success_at','next_due_at','refresh_interval_seconds','last_error','created_at','schema_change','incremental','incremental_state','source_kind','preparation_source','last_input_versions')},'query_mode':bool(state.get('sql')),'file_refresh': state.get('source_kind') in {'sqlite','duckdb'} or 'last_file_revision' in state, **capabilities(state, authorized=authorized, conn=conn)}
 
 
 @router.post('')
@@ -187,7 +255,7 @@ def create(spec: Create):
                 raise HTTPException(409,'Connection changed. Reload the connection and test SQL again.',headers={'X-Prism-Error-Code':'connection_revision_changed'})
         execute(conn, 'INSERT INTO prism_managed_sources VALUES (?,?,?)', (identity().workspace,state['id'],pack(state)))
         audit(conn,state,'created')
-    return state
+    return {**state, **capabilities(state, authorized=True)}
 
 
 @router.post('/from-preparation')
@@ -202,6 +270,7 @@ def create_preparation(body:dict):
 
 
 @router.get('')
+@capability_scope()
 def listing():
     with connection(readonly=True) as conn:
         rows = execute(conn, 'SELECT state FROM prism_managed_sources WHERE workspace=?', (identity().workspace,)).fetchall()
@@ -213,7 +282,7 @@ def listing():
             assets.visible('managed_source',state['id'])
             authorize(state)
         except HTTPException: continue
-        result.append(summary(state))
+        result.append(summary(state, authorized=True))
     return result
 
 
@@ -221,7 +290,7 @@ def listing():
 def detail(identifier: str):
     with connection(readonly=True) as conn: state=read(conn,identifier,lock=False)
     authorize(state)
-    return state
+    return {**state, **capabilities(state, authorized=True)}
 
 
 @router.get('/{identifier}/schema-change')
@@ -242,15 +311,15 @@ def schema_change(identifier: str):
 @router.patch('/{identifier}')
 def schedule(identifier: str, spec: Schedule):
     with connection() as conn:
-        state=read(conn,identifier);authorize(state,True)
+        state=read(conn,identifier);authorize(state,refresh=True,conn=conn)
         state['refresh_interval_seconds']=spec.refresh_interval_seconds
         state['next_due_at']=(datetime.now(timezone.utc)+timedelta(seconds=spec.refresh_interval_seconds)).isoformat() if spec.refresh_interval_seconds else None
         write(conn,state);audit(conn,state,'schedule_changed')
-    return state
+    return {**state, **capabilities(state, authorized=True)}
 
 
 def reserve(conn, state, job_id):
-    entry=authorize(state,True)
+    entry=authorize(state,refresh=True,conn=conn)
     if state['active_job']: raise HTTPException(409,'이 데이터셋의 갱신 작업이 이미 진행 중입니다.')
     key=resource(entry)
     existing=execute(conn,'SELECT job_id FROM prism_source_admission WHERE resource=?',(key,)).fetchone()
@@ -281,7 +350,7 @@ def submit_refresh(identifier, due_only=False, full_reconcile=False):
     assets.visible('managed_source',identifier)
     with connection() as conn:
         if enabled(): conn.execute('SELECT pg_advisory_xact_lock(74213178)')
-        state=read(conn,identifier);authorize(state,True)
+        state=read(conn,identifier);authorize(state,refresh=True,conn=conn)
         if due_only and (not state['next_due_at'] or state['next_due_at']>now()): return None
         job_id=uuid4().hex
         payload=reserve(conn,state,job_id)
@@ -312,15 +381,15 @@ def run_refresh(payload):
     from . import connectors
     job=attempt();job_id=job.job_id if job else payload.get('job_id')
     with connection() as conn:
-        state=read(conn,payload['source_id']);authorize(state,True)
+        state=read(conn,payload['source_id']);authorize(state,refresh=True,conn=conn)
         if state['generation']!=payload['generation'] or state['current_version_id']!=payload['expected_version']:
             raise HTTPException(409,'오래된 갱신 작업은 게시할 수 없습니다.')
         if state['active_job']!=job_id: raise HTTPException(409,'갱신 작업 소유권이 변경되었습니다.')
-        entry=authorize(state,True)
+        entry=authorize(state,refresh=True,conn=conn)
         if entry['kind'] in {'sqlite','duckdb'}:
             state['last_file_revision']=entry.get('_revision',0)
         state['status']='running';state['history'][0]['status']='running';write(conn,state);audit(conn,state,'refresh_started',job_id)
-    entry=authorize(state,True)
+    entry=authorize(state,refresh=True)
     spec={key:state[key] for key in ('connection','table','name','timeout_seconds')}
     token=STRICT.set(True);source_token=REGISTER_SOURCE.set(state['id'])
     try:
@@ -392,7 +461,7 @@ def finalize(conn, payload, job_id, result=None, error=None):
         return True
     if error is None and result is not None:
         if state['current_version_id']!=payload['expected_version']: raise HTTPException(409,'기준 버전이 변경되었습니다.')
-        authorize(state,True)
+        authorize(state,refresh=True,conn=conn)
         from . import assets
         if state['current_version_id'] and not result.get('no_change'):assets.snapshot(conn,'managed_source',state['id'],{'name':state['name'],'version_id':state['current_version_id'],'last_success_at':state['last_success_at'],'incremental_state':state.get('incremental_state')})
         state['current_version_id']=result['version_id'];state['last_success_at']=now()
@@ -435,7 +504,7 @@ def resolve(identifier, *, dataset_reader=None):
         if state:
             authorize(state, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
             if not state['current_version_id']: raise HTTPException(409,'아직 성공한 SQL 스냅샷이 없습니다.')
-            return state['current_version_id'],summary(state)
+            return state['current_version_id'],summary(state, authorized=True, conn=conn)
         row=execute(conn,'SELECT workspace,source_id FROM prism_managed_versions WHERE version_id=?',(identifier,)).fetchone()
         if row:
             if row['workspace']!=identity().workspace: raise HTTPException(404,'데이터셋이 없습니다.')
@@ -578,7 +647,7 @@ def release_admission(identifier: str, body: Release):
         finalize(conn,{'source_id':state['id'],'generation':state['generation']},job_id,error=ERROR)
         state=read(conn,identifier);state['generation']+=1;write(conn,state)
         audit(conn,state,'source_idle_confirmed',job_id)
-    return summary(state)
+    return summary(state, authorized=True)
 
 
 def source_failure_uncertain(exc):

@@ -433,3 +433,50 @@ def test_same_api_root_trailing_slash_retains_token(monkeypatch):
     monkeypatch.setattr(ai,'probe',lambda config:seen.append(config.copy()) or {'vision_status':'unknown','vision_evidence':'fixture','vision_checked_at':'now'})
     changed=ai.update_model(model['id'],ai.ModelSettings(name='Slash',model='sample',base_url='https://models.example/v1/'))
     assert changed['has_api_key'] and seen[-1]['api_key']=='super-secret-provider-key'
+
+
+def test_workspace_model_delegate_is_not_policy_administrator(monkeypatch):
+    from app import accounts, ai_policy
+    original_is_admin = ai.is_admin
+    def delegated_admin(workspace_admin=None):
+        with monkeypatch.context() as patch:
+            patch.setattr(ai, 'enabled', lambda: True)
+            return original_is_admin(workspace_admin)
+    monkeypatch.setattr(ai, 'is_admin', delegated_admin)
+    monkeypatch.setenv('PRISM_AI_ADMIN_SUBJECTS', '["delegate"]')
+    with scope('delegate', 'workspace-a'):
+        accounts.ensure_member()
+        flags = ai.list_models()
+        assert flags['can_manage_workspace_models'] is True
+        assert flags['can_edit_workspace_policy'] is False
+        assert flags['is_admin'] is True and flags['can_manage_workspace'] is True
+        shared = make(scope='workspace')
+        assert shared['can_edit']
+        with pytest.raises(HTTPException) as denied:
+            ai_policy.put_policy(ai_policy.Policy())
+        assert denied.value.status_code == 403
+    with scope('member', 'workspace-a'):
+        accounts.ensure_member()
+        flags = ai.list_models()
+        assert not flags['can_manage_workspace_models'] and not flags['can_edit_workspace_policy']
+        assert not flags['models'][0]['can_edit']
+        with pytest.raises(HTTPException):
+            ai.update_model(shared['id'], ai.ModelSettings(name='x', model='x', base_url='https://models.example'))
+    with scope('local', 'workspace-b'):
+        accounts.ensure_member()
+        flags = ai.list_models()
+        assert flags['can_manage_workspace_models'] and flags['can_edit_workspace_policy']
+        assert not flags['models']
+
+
+def test_registry_resolves_workspace_role_once_for_shared_models(monkeypatch):
+    from app import accounts
+    make(scope='workspace')
+    make(scope='workspace')
+    role = Mock(return_value=True)
+    monkeypatch.setattr(accounts, 'is_admin', role)
+    result = ai.list_models()
+    assert len(result['models']) == 2
+    assert all(model['can_edit'] for model in result['models'])
+    assert result['can_edit_workspace_policy']
+    role.assert_called_once_with()

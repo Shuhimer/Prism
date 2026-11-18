@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "لصق البيانات أو اختيار اتصال",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "تلخّص الإحصاءات الوصفية كل عمود محدد بحسب نوع بياناته. راجع التحديد ثم شغّل التحليل.",
   "Upload a file, paste a table, or import from a connection.": "ارفع ملفًا أو الصق جدولًا أو استورد البيانات من اتصال.",
-  "Choose the question you want to answer to find a suitable analysis.": "اختر السؤال الذي تريد الإجابة عنه للعثور على التحليل المناسب."
+  "Choose the question you want to answer to find a suitable analysis.": "اختر السؤال الذي تريد الإجابة عنه للعثور على التحليل المناسب.",
+  "Only source owners and administrators can refresh this source or change its schedule.": "يمكن لمالك مصدر البيانات والمفوّضين بإدارته تحديثه أو تغيير جدوله.",
+  "Source permissions are unavailable. Refresh the view to try again.": "تعذّر التحقق من الصلاحيات. أعد تحميل الصفحة.",
+  "You can register and edit shared models in this workspace.": "يمكنك تسجيل النماذج المشتركة وتعديلها في مساحة العمل هذه.",
+  "Workspace administrators and AI delegates can register and edit shared models.": "يمكن لمسؤولي مساحة العمل والمفوّضين بإدارة نماذج الذكاء الاصطناعي تسجيل النماذج المشتركة وتعديلها.",
+  "You manage shared models as a delegated model manager.": "لديك تفويض لإدارة نماذج الذكاء الاصطناعي المشتركة.",
+  "You can edit AI policy as a workspace administrator.": "يمكنك تعديل سياسة الذكاء الاصطناعي بصفتك مسؤول مساحة العمل.",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "يقتصر تعديل سياسة الذكاء الاصطناعي على مسؤولي مساحة العمل. ويمكن للمفوّضين إدارة النماذج المشتركة.",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "يدير مسؤولو مساحة العمل بيانات اعتماد الاتصال. ويدير فريق النشر برامج تشغيل JDBC ومفاتيح التشفير وصور Python والمصادقة لتسجيل الدخول."
 }

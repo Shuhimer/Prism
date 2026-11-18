@@ -225,3 +225,18 @@ def test_sql_preview_receipt_exposes_revision_and_schema_without_observations(da
     assert result['sql_preview']['connection_revision']==7 and result['sql_preview']['preview_rows']==1
     assert result['sql_preview']['columns']==['private_name']
     assert 'PRIVATE_ROW' not in json.dumps(result) and 'PRIVATE_PARAMETER' not in json.dumps(result)
+
+
+def test_members_can_read_ai_policy_but_not_update_and_secrets_stay_in_ui(dataset, monkeypatch):
+    monkeypatch.setattr(accounts, 'is_admin', lambda: False)
+    names = {item['operation'] for item in capabilities(CapabilityRequest())['operations']}
+    assert {'ai.policy.read', 'ai.models.read', 'ai.models.create', 'ai.models.update', 'ai.models.discover'} <= names
+    assert 'ai.policy.update' not in names
+    result = execute(OperationRequest(operation='ai.policy.read'), apply_changes=False)
+    assert result['result']['can_manage'] is False
+    with pytest.raises(HTTPException) as denied:
+        execute(OperationRequest(operation='ai.policy.update'), apply_changes=True)
+    assert denied.value.status_code == 403
+    with pytest.raises(ValueError, match='credentials'):
+        execute(OperationRequest(operation='ai.models.discover', arguments={'scope':'workspace', 'base_url':'https://models.example', 'api_key':'secret'}), apply_changes=False)
+    assert open_app(OpenApp(settings='operations'))['app_action']['settings'] == 'operations'

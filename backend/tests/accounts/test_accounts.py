@@ -63,6 +63,8 @@ def test_admin_configuration_excludes_connection_secrets(catalog,monkeypatch):
         result=client.get('/api/admin/configuration')
         assert result.status_code==200
         assert result.json()['connections']==[{'name':'warehouse','kind':'postgresql','table_count':1}]
+        assert result.json()['connection_management']=='workspace_admin'
+        assert result.json()['jdbc_management']=='deployment'
         assert 'do-not-return' not in result.text and 'private-host' not in result.text
     with scope('member','a'):
         with pytest.raises(HTTPException) as exc:accounts.configuration()

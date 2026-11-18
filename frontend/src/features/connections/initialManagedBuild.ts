@@ -1,7 +1,8 @@
 /** Join the scheduler's first build instead of competing with it on registration. */
 import {ApiError,api,post,waitJob} from '../../api';
+import {t} from '../../i18n';
 import type {Job} from '../../types';
-type BuildState={active_job:string|null;current_version_id:string|null};
+type BuildState={can_refresh?:boolean;active_job:string|null;current_version_id:string|null};
 export async function buildInitialManagedDataset(sourceId:string,signal:AbortSignal):Promise<string>{
  const state=()=>api<BuildState>(`/managed-sources/${sourceId}`,{signal});
  async function existing(source:BuildState):Promise<string|null>{
@@ -12,7 +13,9 @@ export async function buildInitialManagedDataset(sourceId:string,signal:AbortSig
   }
   return source.current_version_id?sourceId:null;
  }
- const current=await existing(await state());if(current)return current;
+ const source=await state();
+ const current=await existing(source);if(current)return current;
+ if(source.can_refresh!==true)throw new Error(t('Only source owners and administrators can refresh this source or change its schedule.'));
  let initial:Job;
  try{initial=await api<Job>(`/managed-sources/${sourceId}/refresh`,{...post({}),signal});}
  catch(reason){

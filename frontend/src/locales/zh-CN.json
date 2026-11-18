@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "粘贴数据或选择连接",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "描述性统计按数据类型汇总每个选定列。请确认选择后运行分析。",
   "Upload a file, paste a table, or import from a connection.": "上传文件、粘贴表格或从连接导入数据。",
-  "Choose the question you want to answer to find a suitable analysis.": "选择您想解答的问题，找到合适的分析方法。"
+  "Choose the question you want to answer to find a suitable analysis.": "选择您想解答的问题，找到合适的分析方法。",
+  "Only source owners and administrators can refresh this source or change its schedule.": "只有数据源所有者和具有管理权限的用户才能刷新此数据源或更改计划。",
+  "Source permissions are unavailable. Refresh the view to try again.": "无法确认刷新权限。请刷新页面后重试。",
+  "You can register and edit shared models in this workspace.": "你可以在此工作区注册和编辑共享模型。",
+  "Workspace administrators and AI delegates can register and edit shared models.": "工作区管理员和获授权的 AI 模型管理员可以注册和编辑共享模型。",
+  "You manage shared models as a delegated model manager.": "你已获授权管理共享 AI 模型。",
+  "You can edit AI policy as a workspace administrator.": "作为工作区管理员，你可以编辑 AI 策略。",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "只有工作区管理员可以编辑 AI 策略。获授权的 AI 模型管理员可以管理共享模型。",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "工作区管理员管理连接凭据。部署运维人员管理 JDBC 驱动程序、加密密钥、Python 镜像和登录认证。"
 }

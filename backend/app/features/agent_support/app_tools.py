@@ -108,7 +108,7 @@ def registry():
         'ai.models.create':Operation(ai_models.ModelSettings,ai_models.create_model,write=True),
         'ai.models.update':Operation(with_spec('ModelUpdate',ai_models.ModelSettings),lambda a:ai_models.update_model(a.identifier,a.spec),write=True),
         'ai.models.probe':Operation(Identifier,lambda a:ai_models.reprobe_model(a.identifier),write=True),
-        'ai.policy.read':Operation(Empty,lambda a:ai_policy.get_policy(),admin=True),
+        'ai.policy.read':Operation(Empty,lambda a:ai_policy.get_policy()),
         'ai.policy.update':Operation(ai_policy.Policy,ai_policy.put_policy,admin=True,write=True),
         'connections.available':Operation(Empty,lambda a:connectors.catalog()),
         'connections.read':Operation(Empty,lambda a:listing(),admin=True),
@@ -188,7 +188,7 @@ def open_app(args):
     from ... import accounts,storage
     from ..dashboards.service import get_dashboards
     accounts.ensure_member()
-    if args.settings in {'connections','builds','environment','accounts','language','smtp','operations','activity','audit','assets','retention'}:accounts.require_admin()
+    if args.settings in {'connections','builds','environment','accounts','language','smtp','activity','audit','assets','retention'}:accounts.require_admin()
     if args.dialog:
         accounts.require_admin()
         if args.dialog=='delete_dataset' and not args.dataset_id:raise ValueError('Dataset required for deletion preview')

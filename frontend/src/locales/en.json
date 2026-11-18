@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "Paste data or choose a connection",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.",
   "Upload a file, paste a table, or import from a connection.": "Upload a file, paste a table, or import from a connection.",
-  "Choose the question you want to answer to find a suitable analysis.": "Choose the question you want to answer to find a suitable analysis."
+  "Choose the question you want to answer to find a suitable analysis.": "Choose the question you want to answer to find a suitable analysis.",
+  "Only source owners and administrators can refresh this source or change its schedule.": "Only source owners and administrators can refresh this source or change its schedule.",
+  "Source permissions are unavailable. Refresh the view to try again.": "Source permissions are unavailable. Refresh the view to try again.",
+  "You can register and edit shared models in this workspace.": "You can register and edit shared models in this workspace.",
+  "Workspace administrators and AI delegates can register and edit shared models.": "Workspace administrators and AI delegates can register and edit shared models.",
+  "You manage shared models as a delegated model manager.": "You manage shared models as a delegated model manager.",
+  "You can edit AI policy as a workspace administrator.": "You can edit AI policy as a workspace administrator.",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "Only workspace administrators can edit AI policy. AI delegates can manage shared models.",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in."
 }

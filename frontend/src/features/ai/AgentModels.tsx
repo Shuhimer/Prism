@@ -38,7 +38,7 @@ export type AgentModel = {
   vision_status: Vision; vision_evidence?: string; vision_checked_at?: string | null;
   has_api_key: boolean; can_edit: boolean;
 };
-type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean; credential_storage_ready?: boolean };
+type Registry = { models: AgentModel[]; is_admin?: boolean; can_manage_workspace?: boolean; can_manage_workspace_models?: boolean; can_edit_workspace_policy?: boolean; credential_storage_ready?: boolean };
 type Draft = { name: string; scope: Scope; base_url: string; model: string; api_key: string; reasoning_effort: ReasoningEffort | ''; context_window:string; timeout_seconds: string; tags: Tag[]; priority: string; text_only: boolean };
 const freshDraft = (): Draft => ({ name: '', scope: 'personal', base_url: '', model: '', api_key: '', reasoning_effort: '', context_window:'1048576', timeout_seconds: '60', tags: ['general'], priority: '0', text_only: false });
 const tagNames: Record<Tag, string> = { get general(){return t("일반 대화");}, get analysis(){return t("데이터 분석");}, get fast(){return t("빠른 응답");} };
@@ -85,7 +85,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   useSettingsDraft({dirty:JSON.stringify(draft)!==baseline.current,busy:!!busy,discard:()=>{invalidateDiscovery();setDraft(JSON.parse(baseline.current));setError('');setNotice('');}});
   const tokenStorageBlocked=registry?.credential_storage_ready===false && (!!draft.api_key || !!editing?.has_api_key);
   const endpointCredentialBlocked=!!editing?.has_api_key&&!draft.api_key&&draft.base_url.trim().replace(/\/+$/,'')!==editing.base_url.trim().replace(/\/+$/,'');
-  const canManageWorkspace = !!(registry?.can_manage_workspace ?? registry?.is_admin);
+  const canManageWorkspace = !!(registry?.can_manage_workspace_models ?? registry?.can_manage_workspace ?? registry?.is_admin);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -164,7 +164,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
           <div className="agent-models-card-head"><h3 id={formHeading}>{editing ? t("모델 설정 수정") : t("새 모델 등록")}</h3>{editing && <button className="text-button" type="button" disabled={!!busy} onClick={newModel}>{t("새 모델로 전환")}</button>}</div>
           <fieldset disabled={!!busy || !registry} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 13, minWidth: 0 }}>
             <div className="agent-models-form-row"><label className="field"><span>{t("이름")}</span><input ref={nameInput} required maxLength={120} value={draft.name} onChange={event => update('name', event.target.value)} placeholder={t("예: 팀 분석 모델")} /></label>
-            <label className="field"><span>{t("사용 범위")}</span><select value={draft.scope} onChange={event => update('scope', event.target.value as Scope)}><option value="personal">{t("개인")}</option>{canManageWorkspace && <option value="workspace">{t("워크스페이스")}</option>}</select><small>{canManageWorkspace ? t("워크스페이스 모델은 관리자만 등록·수정할 수 있습니다.") : t("워크스페이스 모델은 관리자가 등록·수정합니다.")}</small></label>
+            <label className="field"><span>{t("사용 범위")}</span><select value={draft.scope} onChange={event => update('scope', event.target.value as Scope)}><option value="personal">{t("개인")}</option>{canManageWorkspace && <option value="workspace">{t("워크스페이스")}</option>}</select><small>{canManageWorkspace ? registry?.can_edit_workspace_policy === false ? t("You manage shared models as a delegated model manager.") : t("You can register and edit shared models in this workspace.") : t("Workspace administrators and AI delegates can register and edit shared models.")}</small></label>
             </div><label className="field"><span>{t("OpenAI 호환 API 기본 주소")}</span><input type="url" required maxLength={2048} pattern="https?://.*" value={draft.base_url} onChange={event => update('base_url', event.target.value)} placeholder="https://api.example.com/v1" autoCapitalize="none" spellCheck={false} /><small>{t("HTTP 또는 HTTPS 주소를 입력하세요. 주소에 인증 키를 넣지 마세요.")}</small></label>
             <label className="field"><span>{editing ? t("새 API 키 (선택)") : t("API 키 (필요한 경우)")}</span><input type="password" maxLength={8192} value={draft.api_key} onChange={event => update('api_key', event.target.value)} autoComplete="new-password" spellCheck={false} /><small>{editing ? t("비워 두면 저장된 인증 키를 그대로 사용합니다.") : t("인증 키는 저장 후 다시 표시하지 않습니다.")}</small></label>
             {endpointCredentialBlocked&&<p role="alert" className="agent-models-message">{t(providerErrors.ai_token_reentry_required)}</p>}

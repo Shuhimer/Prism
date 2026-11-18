@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "データを貼り付けるか接続を選択",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "記述統計では、選択した各列をデータ型に応じて要約します。選択内容を確認してから分析を実行してください。",
   "Upload a file, paste a table, or import from a connection.": "ファイルのアップロード、表の貼り付け、接続からのインポートができます。",
-  "Choose the question you want to answer to find a suitable analysis.": "答えたい問いを選んで、適切な分析を見つけましょう。"
+  "Choose the question you want to answer to find a suitable analysis.": "答えたい問いを選んで、適切な分析を見つけましょう。",
+  "Only source owners and administrators can refresh this source or change its schedule.": "更新とスケジュール変更はデータソースの所有者または管理権限を持つユーザーが行えます。",
+  "Source permissions are unavailable. Refresh the view to try again.": "更新権限を確認できません。画面を再読み込みしてください。",
+  "You can register and edit shared models in this workspace.": "このワークスペースの共有モデルを登録・編集できます。",
+  "Workspace administrators and AI delegates can register and edit shared models.": "ワークスペース管理者と委任されたAIモデル管理者が共有モデルを登録・編集できます。",
+  "You manage shared models as a delegated model manager.": "共有AIモデルの管理権限が委任されています。",
+  "You can edit AI policy as a workspace administrator.": "ワークスペース管理者としてAIポリシーを変更できます。",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "AIポリシーを変更できるのはワークスペース管理者です。委任されたユーザーは共有モデルを管理できます。",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "接続の認証情報はワークスペース管理者が管理します。JDBCドライバー、暗号化キー、Pythonイメージ、ログイン認証はデプロイ担当者が管理します。"
 }

@@ -5589,5 +5589,13 @@
   "Paste data or choose a connection": "Daten einfügen oder Verbindung auswählen",
   "Descriptive statistics summarize each selected column by its data type. Review the selection, then run the analysis.": "Die deskriptive Statistik fasst jede ausgewählte Spalte nach ihrem Datentyp zusammen. Prüfen Sie die Auswahl und starten Sie dann die Analyse.",
   "Upload a file, paste a table, or import from a connection.": "Laden Sie eine Datei hoch, fügen Sie eine Tabelle ein oder importieren Sie Daten über eine Verbindung.",
-  "Choose the question you want to answer to find a suitable analysis.": "Wählen Sie die Frage, die Sie beantworten möchten, um eine passende Analyse zu finden."
+  "Choose the question you want to answer to find a suitable analysis.": "Wählen Sie die Frage, die Sie beantworten möchten, um eine passende Analyse zu finden.",
+  "Only source owners and administrators can refresh this source or change its schedule.": "Nur Eigentümer und berechtigte Verwalter können diese Datenquelle aktualisieren oder ihren Zeitplan ändern.",
+  "Source permissions are unavailable. Refresh the view to try again.": "Die Berechtigungen sind nicht verfügbar. Laden Sie die Ansicht neu.",
+  "You can register and edit shared models in this workspace.": "Sie können gemeinsame Modelle in diesem Arbeitsbereich registrieren und bearbeiten.",
+  "Workspace administrators and AI delegates can register and edit shared models.": "Arbeitsbereichsadministratoren und beauftragte KI-Modellverwalter können gemeinsame Modelle registrieren und bearbeiten.",
+  "You manage shared models as a delegated model manager.": "Ihnen wurde die Verwaltung gemeinsamer KI-Modelle übertragen.",
+  "You can edit AI policy as a workspace administrator.": "Als Arbeitsbereichsadministrator können Sie die KI-Richtlinie bearbeiten.",
+  "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "Nur Arbeitsbereichsadministratoren können die KI-Richtlinie bearbeiten. Beauftragte KI-Modellverwalter können gemeinsame Modelle verwalten.",
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "Arbeitsbereichsadministratoren verwalten die Zugangsdaten für Verbindungen. Das Betriebsteam verwaltet JDBC-Treiber, Verschlüsselungsschlüssel, Python-Images und die Anmeldung."
 }

@@ -37,6 +37,7 @@ export function AgentPolicy({onChanged}:{onChanged?:()=>void}) {
   if(!policy)return failed?<p className="agent-models-note" role="alert">{message} <button className="text-button" onClick={()=>setReload(value=>value+1)}>{t('새로고침')}</button></p>:null;
   return <details className="agent-models-evidence"><summary>{t('Workspace AI access policy')}</summary>
     <p className="agent-models-note">{t('Controls personal models and destinations for model discovery, checks and AI requests. Existing models are preserved. Private network access still requires the server host allowlist.')}</p>
+    <p className="agent-models-note">{t(policy.can_manage?'You can edit AI policy as a workspace administrator.':'Only workspace administrators can edit AI policy. AI delegates can manage shared models.')}</p>
     <fieldset disabled={!policy.can_manage||busy||loading} style={{border:0,padding:0,minWidth:0}}>
       <label className="agent-models-check"><input type="checkbox" checked={policy.allow_personal_models} onChange={event=>setPolicy({...policy,allow_personal_models:event.target.checked})}/>{t('Allow personal AI models')}</label>
       <label className="agent-models-check"><input type="checkbox" checked={policy.restrict_destinations} onChange={event=>setPolicy({...policy,restrict_destinations:event.target.checked})}/>{t('Only allow approved destinations')}</label>
