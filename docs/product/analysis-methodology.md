@@ -6,8 +6,6 @@
 
 ## 실행 가능한 주분야
 
-[![기초 검정부터 배치한 실제 분석 방법 선택 화면](../images/statistics-guidance/04-method-order.png)](../images/statistics-guidance/04-method-order.png)
-
 분야를 열면 방법 버튼이 바로 표시됩니다. 정규성·t 검정·ANOVA와 같은 기본 방법부터 선택하고, 이름이나 분석 목적을 입력해 검색할 수 있습니다. 표의 순서와 실제 버튼 순서는 같은 서버 카탈로그를 사용합니다.
 
 | 주분야 | 기본 표시 순서 |

@@ -38,9 +38,9 @@
 
 합성 데이터만 사용했다. 소스 해시·촬영 목록을 함께 보관한다.
 
-![라이트 차트 빌더](../images/chart-builder-review/builder-light-1600.png)
+[라이트 차트 빌더](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/chart-builder-review/builder-light-1600.png)
 
-[다크](../images/chart-builder-review/builder-dark-1600.png) · 태블릿 · [모바일](../images/chart-builder-review/builder-light-390.png) · 다크 모바일
+[다크](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/chart-builder-review/builder-dark-1600.png) · 태블릿 · [모바일](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/chart-builder-review/builder-light-390.png) · 다크 모바일
 
 
 

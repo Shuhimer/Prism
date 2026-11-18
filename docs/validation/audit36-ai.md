@@ -50,7 +50,7 @@ R3의 기존 UI 도구가 6초 토스트의 만료 전에 모든 큰 차트가 �
 
 
 
-![29 두 원천 전처리·분석 후 저장된 대시보드](../images/audit36-ai/29-r3-03-pipeline-persisted.png)
+[29 두 원천 전처리·분석 후 저장된 대시보드](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-ai/29-r3-03-pipeline-persisted.png)
 
 범위별 최종 연속 무개선:27 R7–R9,28 R2–R4,29 R2–R4. 실제 JWT 다중 API 보안 테스트는 상위 통합 실행에 합류하며 그 실행 결과는 상위 보고서에 기록한다.
 

@@ -38,10 +38,10 @@
 4. **결과 비교·내보내기 — 정상**: 정규성의 여러 컬럼은 비교표 1개, Q–Q는 선택한 그림 1개. 일부 실패 컬럼·Holm 보정·사용 행 수·CSV 확인.
 5. **시뮬레이션과 대시보드 — 정상**: 독립변수 추가·슬라이더·두 변수 격자·입력 조합 진단·저장된 그림/표의 대시보드 조회 확인. 모델 예측은 인과 효과가 아니다.
 
-![숫자 집단 코드 ANOVA](../images/analysis-review50-20261108/01-anova.png)
+[숫자 집단 코드 ANOVA](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/analysis-review50-20261108/01-anova.png)
 
-![다변수 시뮬레이션](../images/analysis-review50-20261108/03-simulation.png)
-![대시보드 표와 선택한 그림](../images/analysis-review50-20261108/04-dashboard.png)
+[다변수 시뮬레이션](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/analysis-review50-20261108/03-simulation.png)
+[대시보드 표와 선택한 그림](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/analysis-review50-20261108/04-dashboard.png)
 
 
 

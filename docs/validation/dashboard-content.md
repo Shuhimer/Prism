@@ -10,4 +10,4 @@ Validation: frontend build and 22 test files; dashboard backend tests including 
 
 Screenshot review covers light and dark desktop reports. It is not a full accessibility or mobile touch audit. Existing bundler size warning remains.
 
-![Light report](../images/guide/33-dashboard-content-light.png)
+[Light report](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/33-dashboard-content-light.png)

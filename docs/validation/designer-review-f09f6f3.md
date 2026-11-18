@@ -9,10 +9,10 @@
 | 1 | 홈·워크스페이스·메뉴 | 정상. 선택 공간과 보고용 진입 구분. 홈 |
 | 2 | 데이터 관리·등록·자료형 | 정상. 원천 태그, 검색·정렬, 등록 패널과 자료형 편집 확인. 관리 |
 | 3 | 데이터 탐색·분포·표 | 정상. 행/열 스크롤, 조건과 직접 정렬, 요약·지연 분포 회귀 확인. 탐색 |
-| 4 | 전처리 그래프·17개 노드 설정·Join·피벗 | 개선 완료. 단순 설정 폭·닫기·필드 간격·체크박스 행 크기 정리. 그래프, [작은 설정](../images/designer-review-f09f6f3/11-node-after.png), Join |
+| 4 | 전처리 그래프·17개 노드 설정·Join·피벗 | 개선 완료. 단순 설정 폭·닫기·필드 간격·체크박스 행 크기 정리. 그래프, [작은 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/designer-review-f09f6f3/11-node-after.png), Join |
 | 5 | 데이터 관계 모델 | 개선 완료. 긴 이름 때문에 오른쪽 목록이 가로로 넘치던 문제 수정. 삭제 버튼 접근 유지. 긴 이름 시험 |
 | 6 | 차트 빌더·유형 선택·설정 | 기본 배치 정상. 검색·분류·썸네일 선택과 작은 화면의 설정 이동 유지. 빌더 |
-| 7 | 분석 8개 분류·실제 결과·하단 설정 | 개선 완료. 실제 정규성·선형 회귀·Random Forest·ruptures를 실행. 긴 참고 문구는 펼쳐 확인. 정규성, 회귀, [변화점](../images/designer-review-f09f6f3/16-change-points.png) |
+| 7 | 분석 8개 분류·실제 결과·하단 설정 | 개선 완료. 실제 정규성·선형 회귀·Random Forest·ruptures를 실행. 긴 참고 문구는 펼쳐 확인. 정규성, 회귀, [변화점](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/designer-review-f09f6f3/16-change-points.png) |
 | 8 | 대시보드 편집·보고·객체 추가 | 개선 완료. 필터 없는 안내 영역 축소. 합성 영업 데이터 2,400행·차트/표 9객체로 확인. 편집, 보고 |
 | 9 | AI 패널과 작업 영역 | 개선 완료. 1,100px 이하에서 상하 분할, 넓은 화면은 우측 도킹. 태블릿, 데스크톱, 모바일 |
 | 10 | 개인·관리자 설정 16개·연결 입력 | 개선 완료. 로컬 운영 상태를 바로 표시. 프로필·AI·보고 예약·계정·언어·보존 정책의 화면과 스크롤 확인. AI 설정, 운영 상태 |
@@ -40,7 +40,7 @@
 
 
 
-![수정 후: 작은 설정창과 상단 닫기](../images/designer-review-f09f6f3/11-node-after.png)
+[수정 후: 작은 설정창과 상단 닫기](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/designer-review-f09f6f3/11-node-after.png)
 
 ## 검증과 확인 범위
 

@@ -115,7 +115,7 @@ node --test frontend/tests/data/sqlParameters.test.mjs
 건너뛴1건은 실제 외부 PostgreSQL 접속을 요구하는 선택형 테스트다. H2 JDBC와 업로드 SQLite는 실제 접속이며 다른 DB 공급자/외부망, PostgreSQL의 FOR SHARE 경합은 이번 소형 로컬 SQL 점검으로 인증하지 않는다. 관리형 스케줄러/클러스터 주기는 별도 영역에서 인수한다.
 
 
-![60분 기본 갱신을 표시하는 등록 확인](../images/audit36-data/04-default-refresh-60min.png)
+[60분 기본 갱신을 표시하는 등록 확인](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-data/04-default-refresh-60min.png)
 
 
 ### 05 인계 범위

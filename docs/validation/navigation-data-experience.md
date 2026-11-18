@@ -1,6 +1,6 @@
 # Navigation and data experience validation
 
-Validated 2026-11-04 against the local application and disposable synthetic datasets. Design decisions and all 100 specialist contributions: [review record](../research/navigation-debate.md). User-facing paths: [navigation](../product/navigation.md), [user guide](../product/user-guide.md), [minimal installation connections](../install/01-local.md#최소-설치에-dbs3-연결-추가).
+Validated 2026-11-04 against the local application and disposable synthetic datasets. Design decisions and all 100 specialist contributions: [review record](../research/navigation-debate.md). User-facing paths: [navigation](../product/navigation.md), [user guide](../product/user-guide.md), [minimal installation connections](../install/04-connectors.md).
 
 ## Checks completed
 

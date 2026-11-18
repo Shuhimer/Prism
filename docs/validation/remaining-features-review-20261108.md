@@ -32,12 +32,12 @@
 
 ## 화면 근거
 
-![실제 Join 결과](../images/remaining-review-20261108/modeling-01-join-result.png)
+[실제 Join 결과](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/remaining-review-20261108/modeling-01-join-result.png)
 
 
-![개인 프로필 저장](../images/remaining-review-20261108/settings-02-profile.png)
-![로그 보존 정책](../images/remaining-review-20261108/settings-05-log-retention.png)
-![모바일 운영 용량](../images/remaining-review-20261108/settings-09-settings-light.png)
+[개인 프로필 저장](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/remaining-review-20261108/settings-02-profile.png)
+[로그 보존 정책](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/remaining-review-20261108/settings-05-log-retention.png)
+[모바일 운영 용량](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/remaining-review-20261108/settings-09-settings-light.png)
 
 
 캡처는 합성 데이터·격리 카탈로그로 만들었다. SQL/연결 화면의 실데이터 접속 정보나 사용자 토큰은 포함하지 않는다. 관리자 계정 관리 캡처는 local 모드다. 다중 사용자 권한은 별도의 실제 cluster/JWT 검사로 확인했다. 전체 스크린리더 인증·모든 모바일 브라우저 검증은 아니다.

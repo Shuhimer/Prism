@@ -1,43 +1,44 @@
-# 8. 전체 기능을 사용할 수 있는 설치
+# 전체 기능을 사용하는 팀 서비스 설치
 
-[설치 목차](README.md) · [요구사항](00-requirements.md)
+[설치 목차](README.md) · [팀 서비스 설치](02-cluster.md)
 
-이 절차는 다중 사용자 Kubernetes 서비스에 데이터 연결, AI, 자유 Python, 예약 보고서를 추가한다. 모든 종류의 DB 서버를 설치할 필요는 없다. 사용할 원본과 모델/SMTP endpoint만 준비한다. 관리형 인프라가 있으면 자체 설치 단계를 건너뛴다.
+Kubernetes에서 데이터 연결, AI 모델, 자유 Python 전처리, 예약 메일까지 함께 사용할 때 따르는 절차입니다. 이미 기본 팀 서비스를 운영 중이면 기존 릴리스의 설정을 준비한 뒤 필요한 연동만 추가하세요.
 
 ## 1. 기반 서비스와 인증 준비
 
-[기반 서비스](03-platform.md)에 따라 PostgreSQL, RabbitMQ, private S3 버킷, HTTPS 진입점, OIDC IdP/인증 프록시를 준비한다. workspace claim과 최초 관리자 subject를 결정한다. 사용자 브라우저도 서명된 S3 다운로드 주소에 접근할 수 있어야 한다.
-
-자유 Python까지 사용하려면 NetworkPolicy를 집행하는 CNI와 UID/GID 10001이 쓸 수 있는 전용 RWX PVC를 준비한다. [Python 설정](05-options.md)의 PVC 예를 적용하되 StorageClass는 실제 설치된 CSI로 교체한다. 민감한 사용자 코드에는 검증한 sandbox RuntimeClass를 사용한다.
+| 항목 | 설치 전에 준비할 것 |
+| --- | --- |
+| 팀 서비스 | PostgreSQL, RabbitMQ, S3 호환 비공개 버킷, 조직 로그인, 외부 HTTPS 주소. 브라우저에서 서명된 객체 주소에 접근할 수 있어야 합니다. [기반 서비스](03-platform.md) |
+| 데이터 원본 | 사용할 DB·스토리지·API의 접속 권한과 필요한 드라이버. [데이터 연결](04-connectors.md) |
+| AI | 모델 API 주소와 사용할 호스트 허용 목록. [AI 모델 서버 연결](reference/ai-provider.md) |
+| Python | 별도 실행기 이미지, UID/GID 10001로 기록 가능한 전용 RWX PVC, NetworkPolicy 지원 CNI. [Python 실행기와 CNI 검증](reference/python-executor.md) |
+| 메일 | SMTP 계정과 발신 주소, 앱 이미지의 Chromium·글꼴. [예약 메일 설정](reference/smtp.md) |
 
 ## 2. 이미지와 비밀 값 준비
 
-[이미지 빌드](07-images.md)대로 앱과 Python executor를 빌드·push하고 필요한 pull Secret을 생성한다. [Kubernetes 설치](02-cluster.md)의 `prism-runtime` Secret을 앱 설치 전에 생성한다. pre-install 마이그레이션도 이 Secret을 사용한다.
+앱 이미지와 Python 실행기 이미지를 빌드해 레지스트리에 올립니다. 비공개 레지스트리면 이미지 pull Secret을 준비합니다. [이미지 빌드와 배포](07-images.md)
 
-| Secret 키 | 용도 |
+앱 설치 전에 런타임 Secret을 마련하세요. 마이그레이션도 이 Secret을 사용합니다. [런타임 Secret 구성](reference/helm-manual.md#런타임-secret)
+
+| Secret에 넣을 값 | 용도 |
 | --- | --- |
-| `PRISM_DATABASE_URL`, `PRISM_BROKER_URL` | PostgreSQL TLS 연결, RabbitMQ 연결 |
-| `PRISM_MODEL_SIGNING_KEY` | 저장한 학습 모델의 서명; 재시작 때 바꾸지 않는 충분히 긴 키 |
-| S3 자격증명 또는 검증한 workload identity | 원본·결과 객체 접근 |
-| `PRISM_CONNECTOR_ENCRYPTION_KEY` | UI에서 저장하는 데이터 연결 비밀 암호화 |
-| `PRISM_AI_ENCRYPTION_KEY` | 개인/공용 모델 API 토큰 암호화 |
-| `PRISM_SMTP_ENCRYPTION_KEY` | SMTP 비밀번호 암호화 |
-| `PRISM_AI_ADMIN_SUBJECTS` | 공용 AI 모델 관리자 subject의 JSON 배열 |
+| `PRISM_DATABASE_URL`, `PRISM_BROKER_URL`, `PRISM_MODEL_SIGNING_KEY` | 메타데이터 DB·큐 접속, 학습 모델 서명 |
+| S3 자격증명 또는 workload identity | 앱과 워커가 데이터와 결과 객체에 접근 |
+| `PRISM_CONNECTOR_ENCRYPTION_KEY`, `PRISM_AI_ENCRYPTION_KEY`, `PRISM_SMTP_ENCRYPTION_KEY` | 각 기능의 저장 자격증명을 암호화. Fernet 키를 생성해 백업하고 재설치 때 같은 키를 공급 |
+| `PRISM_AI_ADMIN_SUBJECTS` | 공용 AI 모델 관리자의 계정 ID를 JSON 배열로 지정 |
 
-암호화 키는 각각 Fernet 형식으로 생성하고 별도로 백업한다. 생성법은 [선택 기능](05-options.md)에 있다. 공통 workspace 관리자는 `runtime.workspaceAdmins`에 등록한다. 클라우드 ambient identity로 원본을 연결하려면 [커넥터 identity 정책](04-connectors.md)도 설정한다. UI에서 입력하는 데이터 원본 URI/토큰과 서버 자체의 DB·큐·S3 부트스트랩 설정을 구분한다.
+초기 워크스페이스 관리자는 Helm 설정의 `runtime.workspaceAdmins`에 지정합니다. 분석할 DB·API URI와 토큰은 설치 후 관리자 화면에서 등록합니다.
 
 ## 3. values 작성과 설치
 
-접근을 제한한 설정 디렉터리에 [기본 values](examples/cluster-values.yaml)와 [전체 기능용 추가 values](examples/full-values.yaml)를 각각 복사한다. 아래 예의 `/secure/prism`은 운영자가 준비한 디렉터리로 바꾼다.
+[팀 서비스 설치](02-cluster.md#변수로-클러스터-설치)에서 준비한 `cluster.env`와 같은 디렉터리에 두 설정 파일을 복사합니다. 예시 경로 `/secure/prism`은 접근을 제한한 운영 설정 디렉터리로 바꾸세요.
 
 ```bash
 install -m 600 docs/install/examples/cluster-values.yaml /secure/prism/cluster-values.yaml
 install -m 600 docs/install/examples/full-values.yaml /secure/prism/full-values.yaml
 ```
 
-기본 파일에서 도메인·앱 이미지·워크스페이스·S3 설정을 확인한다. 추가 파일에서 `pythonPreparation.image`를 배포한 실행기 이미지로, `pythonPreparation.existingClaim`을 준비한 RWX PVC 이름으로, `runtime.aiAllowedHosts`를 실제 허용할 호스트로 변경한다. DB·큐·서명 키는 런타임 Secret에 공급한다.
-
-**설치 스크립트**를 사용할 때는 앞서 준비한 `cluster.env`에 아래 두 경로를 지정한다. 두 파일에서 같은 항목을 지정하면 추가 파일 값이 적용되고, 개별 환경변수를 지정한 항목은 그 값이 최종 적용된다.
+기본 파일에서 앱 이미지·도메인·인증·S3 설정을 확인합니다. 추가 파일의 `pythonPreparation.image`, `pythonPreparation.existingClaim`, `runtime.aiAllowedHosts`를 각각 실행기 이미지, RWX PVC 이름, 사용할 AI 호스트로 바꾸세요. `cluster.env`에 다음 두 경로를 넣습니다. 같은 설정은 개별 환경변수, 추가 파일, 기본 파일 순으로 우선합니다.
 
 ```dotenv
 PRISM_HELM_VALUES=/secure/prism/cluster-values.yaml
@@ -45,49 +46,23 @@ PRISM_HELM_OVERLAY=/secure/prism/full-values.yaml
 ```
 
 ```bash
-./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run
-./scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env
-```
-
-DB·인증·Secret 입력과 실행 전 점검 방법은 [스크립트로 배포하기](02-cluster.md#변수로-클러스터-설치)를 따른다. Helm을 직접 관리하면 아래 명령으로 같은 순서의 두 파일을 적용한다.
-
-```bash
-helm lint deploy/helm/prism \
-  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml
-helm template analytics deploy/helm/prism -n prism \
-  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml \
-  > /tmp/prism-rendered.yaml
-helm upgrade --install analytics deploy/helm/prism -n prism \
-  -f /secure/prism/cluster-values.yaml -f /secure/prism/full-values.yaml \
-  --wait --timeout 10m
+bash scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run
+bash scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env
 kubectl -n prism get pods,jobs,pvc
 ```
 
-namespace/Secret/PVC는 사전에 준비한다. 인증 프록시·Ingress·TLS는 앱 chart와 별도로 구성한다. 공개 요청이 인증을 우회해 API에 직접 들어오지 않게 한다. 구성별 명령과 readiness 검사는 [Kubernetes 설치](02-cluster.md)를 따른다.
+첫 명령은 구성을 검사하고 두 번째 명령은 대상 클러스터에 적용합니다. Helm을 직접 사용하는 경우 명령에 두 values 파일을 기본 파일, 추가 파일 순으로 전달하세요. [수동 Helm 배포](reference/helm-manual.md#values-작성과-설치)
 
-## 4. 관리자 UI에서 연동 열기
+## 4. 연동별 동작 확인
 
-| 순서 | 설정/사용 작업 | 성공 기준 |
-| --- | --- | --- |
-| 계정·공간 | [두 계정으로 설치 확인](02-cluster.md#두-계정으로-설치-확인) | 관리자·구성원의 계정 ID가 구분되고, 같은 팀의 데이터는 함께 보며 각자의 소속 공간과 대시보드 권한이 적용됨 |
-| 데이터 연결 | 설정에서 연결 유형과 URI/선택 자격증명 등록 | 연결 시험 후 데이터 관리에서 연결 선택·SQL 시험·등록 가능 |
-| 로컬 DB 파일 | SQLite/DuckDB 연결에 DB 파일 업로드 | 테이블 조회, 파일 교체 후 갱신 가능 |
-| AI | 개인/공용 모델 URI·선택 토큰, 목록 조회 또는 모델 ID 직접 입력 | 등록 후 채팅 도구로 차트·분석·대시보드 적용 가능 |
-| Python | 전처리 DAG에 Python 노드 추가 | 새 Job이 실행되고 결과 데이터셋 생성됨 |
-| SMTP | 관리자 SMTP 설정 저장·연결 확인 | 승인된 시험 수신자에게 대시보드 PNG 첨부 도착 |
-| 예약 | SQL 데이터셋 갱신 및 보고서 예약 설정 | 실행 이력·빌드 상태·시간대와 갱신 결과 확인 |
-| 보존 | 자산 이력·로그 보존 설정 검토 | 삭제·복구 범위와 유지보수 실행 계획 확인 |
+| 누가 | 확인할 작업 |
+| --- | --- |
+| 팀 관리자·구성원 | 서로 다른 브라우저 프로필로 로그인해 계정, 공간, 대시보드 권한을 확인합니다. [두 계정으로 설치 확인](02-cluster.md#두-계정으로-설치-확인) |
+| 데이터 연결 관리자·사용자 | 관리자가 원본을 등록한 뒤 사용자가 연결 선택 → SQL 시험 → 데이터셋 등록을 완료합니다. 파일형 DB는 업로드와 파일 교체 후 갱신을 확인합니다. |
+| AI 모델 사용자 | 모델 목록에서 선택하거나 ID를 입력해 등록한 뒤 채팅으로 차트를 만들어 봅니다. 개인 모델과 공용 모델의 관리 권한도 확인합니다. |
+| Python 사용자 | 전처리 워크플로에서 Python 노드를 실행해 결과 데이터셋과 작업 상태를 확인합니다. 실행기 격리도 점검합니다. |
+| 메일 관리자·보고서 사용자 | 관리자 SMTP 테스트 후 사용자가 대시보드 발송을 예약합니다. 시험 수신함의 PNG, 발송 시각, 실행 이력을 확인합니다. |
 
-내부 HTTP AI도 지원한다. 해당 hostname/IP를 `runtime.aiAllowedHosts`에 허용하고 실제 네트워크 접근을 열어야 한다. 모델 목록 조회 성공 후 토큰 저장이 실패하면 암호화 키와 등록 권한을 확인한다. JDBC JAR 등록과 공급자별 연결 예는 [데이터 연결](04-connectors.md)을 따른다.
+마지막으로 실제 사용자 계정으로 파일 업로드 → 다중 소스 전처리 → 분석·차트 → 대시보드 필터·공유를 진행하세요. 온라인 데이터는 예약 갱신 뒤 차트가 새 값을 표시하는지 확인합니다. [운영 인수와 문제 해결](06-operations.md)
 
-## 5. 선택적 운영 확장
-
-기능 사용과 자동 확장은 별개다. Metrics Server 확인 후 API HPA, KEDA 설치 후 worker 자동 확장을 켠다. S3 직접 업로드는 브라우저 endpoint/CORS 검증 후 켠다. 유지보수 CronJob은 실제 삭제를 실행하므로 보존 정책·백업·dry-run 결과 확인 후 활성화한다. 예제는 이 항목들을 자동으로 켜지 않는다.
-
-Secret 값만 바꾸면 기존 Pod 환경은 갱신되지 않는다. API·두 worker·dispatcher를 재시작하고 상태를 확인한다. 키를 재생성해서 기존 비밀을 읽을 수 없게 만들지 않는다. 정확한 Deployment 이름과 업그레이드/롤백·백업 절차는 [운영 절차](06-operations.md)에 있다.
-
-## 6. 인수 검사
-
-파일 업로드 → 전체 컬럼 메타데이터 → GUI/다중 소스 전처리 → 차트/분석 → 대시보드 연결 필터 → 공유 → 예약 갱신/메일까지 실제 사용자 권한으로 수행한다. Python은 출력 크기 초과와 네트워크 차단도 확인한다. AI는 실제 공급자 모델의 도구 호출과 중단/오류 흐름까지 확인한다.
-
-설치 완료와 대용량 성능 보장은 구분한다. 기본 worker 메모리는 1억 행·300컬럼·동시 사용자 부하를 보장하지 않는다. [규모 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)의 측정 범위를 참고해 실제 데이터·조인·동시 작업으로 한도를 산정한다. 현재 가이드 예제는 정적/렌더링 검증 대상이며 사용자의 운영 Kubernetes에서 실제 설치를 완료했다는 의미는 아니다.
+S3 직접 업로드와 자동 확장은 필요한 경우에 켭니다. 보존 정리 작업을 활성화하기 전에 보존 정책·백업과 삭제 대상을 확인하세요. [선택 기능](05-options.md) · [보존과 복구](reference/upgrade-recovery.md) · [부하 산정](reference/cluster-capacity.md)

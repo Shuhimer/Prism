@@ -67,7 +67,7 @@ PYTHONPATH=backend python -m app.activity --workspace analytics-team --apply --l
 
 단위/API 테스트는 권한·비밀값 비노출·revision 충돌·보존 기간/배치/워크스페이스 격리·휴지통·참조 보호·최근 N건·SQL 이전 버전 복구·예약 소유권·시간대·중복 발송 방지를 검증한다. 실제 로컬 테스트 SMTP에서 PNG MIME 첨부와 단일 전송을 확인했으며 외부 수신자에게 메일을 발송하지 않았다. `PRISM_RUN_BROWSER_TESTS=1`에서 실제 Chromium으로 데이터 차트와 표를 렌더링한다. 실제 PostgreSQL/RabbitMQ/S3 및 두 API pod 테스트에서는 교차 pod 복구, 정책 적용, 동시 scheduler의 단일 발송 작업 생성을 검증한다.
 
-초기 기능 검증 기록은 기본 백엔드 412 passed/47 skipped, 실제 클러스터 49 passed/8 skipped, 프런트엔드 14 passed였다. 현재 서비스 회귀 검증 결과는 [아키텍처 검토](../architecture/service.md#이번-점검의-실행-검증)를 기준으로 확인한다. [보고서 예약 화면](../images/guide/09-schedule.png)에서 UI 예시를 확인할 수 있다.
+초기 기능 검증 기록은 기본 백엔드 412 passed/47 skipped, 실제 클러스터 49 passed/8 skipped, 프런트엔드 14 passed였다. 현재 서비스 회귀 검증 결과는 [아키텍처 검토](../architecture/service.md#이번-점검의-실행-검증)를 기준으로 확인한다. 사용자가 보는 예약과 발송 상태는 [보고서 예약 가이드](../product/report-schedules.md)에서 확인할 수 있다.
 
 
 데이터셋 삭제 미리보기는 `GET /api/assets/{dataset|managed_source}/{id}/deletion-preview`를 사용한다. 응답은 참조 대시보드, 보관 이력 수, `downstream`/`upstream`, 차단 여부와 검증 토큰을 포함한다. `DELETE` 요청에 `detach_references: true`와 `reference_token`을 명시해야 연결 해제를 수행한다. 자산 잠금과 동일 트랜잭션에서 참조 상태를 재검증하고 객체/이력을 수정한 뒤 휴지통에 넣는다. 실패하면 모두 롤백한다. 대시보드 revision을 증가시켜 오래된 클라이언트의 덮어쓰기를 막으며 `asset.detach_references` 감사 이벤트에 영향 범위를 기록한다. 해제한 대시보드 이력은 데이터셋 복구로 되돌아오지 않는다.

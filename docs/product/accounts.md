@@ -78,7 +78,4 @@ workspace는 JWT 워크스페이스 값, ID는 검증된 JWT `sub`와 일치해�
 
 운영 이력·보존·예약 메일은 [운영 가이드](../operations/retention-reporting.md)를 참고하세요.
 
-
-[![현재 개인 설정 창](../images/guide/10-profile.png)](../images/guide/10-profile.png)
-
 상단 설정 또는 좌측 프로필에서 열 수 있습니다. 현재 계정의 권한에 따라 개인·관리 메뉴가 달라집니다. 화면이 작으면 설정 창 내부를 스크롤하며, 변경 후 저장 상태를 확인합니다.

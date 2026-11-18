@@ -56,7 +56,7 @@
 
 3. **분포·범주 더보기 — 통과.** 보이는 컬럼부터 조회한다. 현재 범위에서만 범주를 집계하고 팝업은 목록만 스크롤한다.
 
-![수치형 분포](../images/exploration-review50-20261108/06-numeric-light.png)
+[수치형 분포](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/exploration-review50-20261108/06-numeric-light.png)
 
 
 

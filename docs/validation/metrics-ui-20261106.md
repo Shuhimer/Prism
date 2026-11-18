@@ -15,7 +15,7 @@ B01의 차트 빌더 연결을 구현했다. 설정 패널의 **재사용 지표
 
 ## 화면과 검증
 
-[버전 선택·영향 확인](../images/metrics-20261106/01-metric-versions.png) · 좁은 화면 · [원천 삭제 경고](../images/metrics-20261106/03-metric-deletion-warning.png)
+[버전 선택·영향 확인](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/metrics-20261106/01-metric-versions.png) · 좁은 화면 · [원천 삭제 경고](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/metrics-20261106/03-metric-deletion-warning.png)
 
 - `frontend/tests/charts/metricVersions.test.mjs`: 명시적 버전 적용·추가 필터 유지·개정 요청에서 메타데이터 제외·행 고유 키 자동 추정 금지·연결 해제 시 필터 보존. 차트 테스트 전체 57개 통과.
 - 대시보드 테스트 12개 통과. 보고서의 이전 데이터 가능성 표식은 저장 분석뿐 아니라 고정판 지표도 포함한다.

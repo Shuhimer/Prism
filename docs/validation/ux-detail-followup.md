@@ -18,7 +18,7 @@
 | 8 | 분석 이력 | 비어 있는 상태의 다음 작업 안내 확인. 저장된 실행의 모든 복원 조합은 미검증 | 이력 |
 | 9 | 대시보드 | 9개 객체, 가로폭 맞춤, AI 열기/닫기 리사이즈, 수동 줌 유지 확인. 작은 화면의 복잡한 보고서 가독성은 추가 과제 | 대시보드 |
 | 10 | AI 패널 | 미설정 시 직접 연결 동작 추가. 모델 설정을 공통 설정 안에서 열도록 통일. 실제 외부 모델 품질은 미검증 | 개선 후 |
-| 11 | 개인 설정 | 닫기·Escape·새로고침 시 미저장 프로필/화면 설정 보호 추가. 계속 편집/버리기 동작과 복원 검증 | [선택 창](../images/ux-detail-followup/settings-discard.png) |
+| 11 | 개인 설정 | 닫기·Escape·새로고침 시 미저장 프로필/화면 설정 보호 추가. 계속 편집/버리기 동작과 복원 검증 | [선택 창](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-detail-followup/settings-discard.png) |
 | 12 | 설정 전체 16개 탭 | 메뉴·본문·모바일 배치 확인. SMTP·실제 DB·IdP 연결 성공을 의미하지 않음 | 전체 상태는 측정 JSON 참고 |
 
 ## 확인된 문제와 반영한 수정
@@ -27,7 +27,7 @@
 
 프로필 표시 이름을 바꾸고 닫은 뒤 다시 열어 변경이 사라지는 것을 실제 재현했다. 닫기와 새로고침에 계속 편집/변경 버리기 선택을 추가했다. Escape는 편집을 유지하며, 저장 중에는 닫기를 차단한다. 선택 창이 떠 있는 동안 아래 설정은 inert 상태로 두고 포커스를 분리한다. 이 보호는 프로필·화면 설정에 적용되며 모든 개별 연결·모델 양식의 변경 감지를 보장하지 않는다.
 
-![미저장 설정 보호](../images/ux-detail-followup/settings-discard.png)
+[미저장 설정 보호](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-detail-followup/settings-discard.png)
 
 ### AI 미설정에서 다음 행동이 불명확함
 

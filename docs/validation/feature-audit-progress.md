@@ -79,6 +79,6 @@
 
 [현재 사용자 가이드](../product/user-guide.md) · [SQL 갱신](../product/sql-refresh.md) · [통계 입력](../product/statistics-input-guide.md) · [정기 보고](../product/report-schedules.md) · [운영 화면](../product/operations.md) · [대시보드](../product/dashboards.md)
 
-[실제로 내보낸9객체 대시보드 PNG](../images/audit36-report-export/06-dashboard.png) · 원본명·XLSX 사전 한도 · 오류 차단 안내
+[실제로 내보낸9객체 대시보드 PNG](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-report-export/06-dashboard.png) · 원본명·XLSX 사전 한도 · 오류 차단 안내
 
 이전 범위별 검토는 [과거18묶음 결과](remaining-features-review-20261108.md)에 남겨 두며 이번36영역 완료 근거와 혼동하지 않는다.

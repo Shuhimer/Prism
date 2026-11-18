@@ -31,7 +31,7 @@
 
 정상적인 메타 조회에 적용 실패처럼 보이는 안내가 붙지 않습니다. 설정 저장과 실제 화면 갱신은 각각 확인합니다.
 
-![전체 메타 조회 완료](../images/agent-rounds-20261108/02-metadata.png)
+[전체 메타 조회 완료](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-rounds-20261108/02-metadata.png)
 
 ### 저장 후 갱신 실패
 
@@ -43,7 +43,7 @@
 
 상단 확대 아이콘으로 대화를 크게 보고 복원할 수 있습니다. 캡처의 JSON 오류·출력 한도는 복구 흐름 검증을 위해 의도적으로 주입한 상태입니다.
 
-![모바일 확대와 유지된 초안](../images/agent-rounds-20261108/04-mobile-expanded.png)
+[모바일 확대와 유지된 초안](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-rounds-20261108/04-mobile-expanded.png)
 
 ### 실제 분석과 보고서 저장
 

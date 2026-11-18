@@ -14,7 +14,7 @@
 
 3. 다수 변수: 20개 변수 목록은 입력 패널 내부에서 스크롤하고 검색할 수 있다. 비교 모드는 목록 위에 유지하고 결과와 함께 볼 수 있다. 개별 초기화와 변경 표시, 숫자 오류 안내가 추가됐다. **브라우저 검증 통과**.
 
-![20개 변수](../images/simulation-design/03-many-predictors.png)
+[20개 변수](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/simulation-design/03-many-predictors.png)
 
 4. 두 변수·저장: 기존 2D 응답 격자, 입력 조합 진단 및 대시보드 저장 기능을 유지했다. **실제 API 및 브라우저 검증 통과**.
 
@@ -40,4 +40,4 @@
 
 실제 API/브라우저에서 종속변수 제외, 20개 변수 순차 추가, 변경 변수 제거 후 재추가 시 기준값 복원, 자동 갱신·지연 응답·2D 및 저장을 검증했다. 프런트엔드 테스트 35개, 빌드 및 다국어·문서 링크 검사 통과.
 
-![변수 추가 방식](../images/simulation-design/05-variable-add.png)
+[변수 추가 방식](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/simulation-design/05-variable-add.png)

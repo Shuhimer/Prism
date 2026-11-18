@@ -18,6 +18,6 @@
 - `tools/batch_agent_integration_browser.py`: 실제 앱과 로컬 SSE 제공자로 첫 Y만 교체·나머지 Y 보존, 공통 X 변경의 전체 반영, collection 개별 편집, 오래된 적용 차단, 대시보드 편집·필터 저장과 고정 분석 결과의 재학습 방지를 확인했다.
 - `npm run build`: 성공. 새 API 조회나 메타데이터 재생성 없이 기존 스키마 정보를 사용한다.
 
-[다중 차트 사용법](../product/user-guide.md#여러-y-컬럼으로-차트-한-번에-만들기) · [에이전트 편집](../product/agent-app-control.md#다중-차트와-대시보드-연결) · [기술통계](../product/statistics-input-guide.md#기술통계분포)
+[다중 차트 사용법](../product/guide/multiple-charts.md) · [에이전트 편집](../product/agent-app-control.md#다중-차트와-대시보드-연결) · [기술통계](../product/statistics-input-guide.md#기술통계분포)
 
 임시 캡처·로그·테스트 데이터는 검증과 가이드 화면 반영 후 삭제한다. 재사용하는 테스트와 가이드 이미지만 보존한다. 실제 외부 모델의 추론 품질은 로컬 호환 제공자 테스트의 검증 범위가 아니다.

@@ -12,7 +12,7 @@
 
 ## 화면
 
-[입력 서비스 메뉴](../images/improvements-20261106/02-service-edit-menu.png) · [보고서 데이터 상태](../images/improvements-20261106/03-report-data-status.png) · [스키마·품질 상세](../images/improvements-20261106/01-quality-and-schema.png) · 좁은 화면
+[입력 서비스 메뉴](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/improvements-20261106/02-service-edit-menu.png) · [보고서 데이터 상태](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/improvements-20261106/03-report-data-status.png) · [스키마·품질 상세](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/improvements-20261106/01-quality-and-schema.png) · 좁은 화면
 
 ## 검증
 

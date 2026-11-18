@@ -43,7 +43,7 @@
 
 ### 2. 데이터 관리
 
-![이름과 원천/생성 분류 뒤에 배치한 자동 갱신 설정](../images/ux-review-6c7a47d/02-data-management.png)
+[이름과 원천/생성 분류 뒤에 배치한 자동 갱신 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-review-6c7a47d/02-data-management.png)
 
 ### 3. 데이터 탐색
 
@@ -61,7 +61,7 @@
 
 
 
-![분자와 분모, 계산식과 선택 설정을 분리한 지표 편집](../images/ux-review-6c7a47d/11-metric-ratio.png)
+[분자와 분모, 계산식과 선택 설정을 분리한 지표 편집](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-review-6c7a47d/11-metric-ratio.png)
 
 ### 7. 분석
 

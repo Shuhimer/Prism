@@ -50,11 +50,11 @@
 
 1. **추가·설정·취소 — 통과.** 기능 노드의 드래그/클릭·설정 검증·취소를 확인했다. 키보드로도 설정 버튼·검색·팝업을 사용할 수 있다.
 
-![계산 컬럼 설정](../images/preparation-review50-20261108/03-calculation-settings.png)
+[계산 컬럼 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/preparation-review50-20261108/03-calculation-settings.png)
 
 2. **다중 소스·Join·Concat — 통과.** 키 쌍과 서로 다른 길이의 목록을 읽을 수 있다. 왼쪽/오른쪽 입력을 다시 연결하고 실제 결과 행 수·계보를 조회했다.
 
-![Join 입력과 키 순서](../images/preparation-review50-20261108/05-join-pairs.png)
+[Join 입력과 키 순서](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/preparation-review50-20261108/05-join-pairs.png)
 
 3. **Python·GUI 연속 처리 — 통과.** 격리 컨테이너에서 앞 노드 결과를 처리하고 표본으로 새 컬럼을 확인한다.
 
@@ -64,15 +64,15 @@ Python 결과 컬럼을 후속 GUI에서 사용
 
 4. **미리보기·생성·부분 실패·재시도 — 통과.** 실패한 표본은 생성 결과가 아니다. 실제 생성 작업의 성공/실패는 경로별로 유지한다.
 
-![성공한 출력과 실패 경로](../images/preparation-review50-20261108/08-independent-results.png)
+[성공한 출력과 실패 경로](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/preparation-review50-20261108/08-independent-results.png)
 
 중간 노드의 표본 오류
 
 5. **복원·삭제·현재 원본·반응형 — 통과.** 내려받은 정의와 결과의 전처리 이력에서 그래프를 다시 구성하고 선택 원본을 확인했다. 삭제 시 하위 노드는 제거 노드의 입력으로 다시 연결된다.
 
-![전체 워크플로우](../images/preparation-review50-20261108/09-workflow-light-1600.png)
+[전체 워크플로우](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/preparation-review50-20261108/09-workflow-light-1600.png)
 
-[다크 화면](../images/preparation-review50-20261108/09-workflow-dark-1600.png) · 모바일 Join 설정
+[다크 화면](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/preparation-review50-20261108/09-workflow-dark-1600.png) · 모바일 Join 설정
 
 ## 재현과 범위
 

@@ -15,7 +15,7 @@
 추가 계약 검사는 `test_feature_policy.py` 16건 통과: 1,005컬럼·혼합 자료형·일부 컬럼 실패·Holm 보정·공유 결과 투영을 포함한다. 실제 UI는 두 컬럼 비교 표를 제공하고 결과별 수를 표시한다. 정규성 5,000행 초과 p-value 정확도 경고·10,000행 유효값 한도는 여전히 필요하며 없애지 않는다.
 
 
-![12 R2 결측별 결과](../images/audit36-statistics/12-r02-02-results.png)
+[12 R2 결측별 결과](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-statistics/12-r02-02-results.png)
 
 
 ## 영역 13 — 통계 검정
@@ -44,7 +44,7 @@
 
 
 
-![14 R4 Pearson 유효수 표](../images/audit36-statistics/14-r04-02-results.png)
+[14 R4 Pearson 유효수 표](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-statistics/14-r04-02-results.png)
 
 
 ## 영역 15 — 회귀·분류
@@ -55,7 +55,7 @@
 | 2 | 전체14개·220행 결측(198 유효), 분류 target·로지스틱 다크 UI·의존 관측/target 중복 차단·2fold2후보 튜닝과 holdout 분리·실패/권한/문서 재검토. | 신규 개선 없음 / 2. 평가·파라미터·확장 모델127검사 통과. |
 | 3 | 전체14개·240행 새seed·390px 랜덤포레스트, 모델별 holdout/표본 제한과 하이퍼파라미터 계약·target 역할·단일 제출/실패 복구/권한/문서 재검토. | 신규 개선 없음 / 3. 종료. 시뮬레이션 저장/편집은 별도 영역20에서 검증하며 그 결함을 본 영역의 정상 판정으로 덮지 않는다. |
 
-![15 R2 분류](../images/audit36-statistics/15-r02-02-results.png)
+[15 R2 분류](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-statistics/15-r02-02-results.png)
 
 
 ## 영역 16 — 시계열·변화점
@@ -70,7 +70,7 @@
 
 
 
-![16 R3 시간대 입력의 시간축](../images/audit36-statistics/16-r03-03-timezone-forecast.png)
+[16 R3 시간대 입력의 시간축](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-statistics/16-r03-03-timezone-forecast.png)
 
 ## 재현과 범위
 

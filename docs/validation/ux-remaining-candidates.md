@@ -6,7 +6,7 @@
 
 기존 카드는 조회 범위만 표시하여 결측이 많은 컬럼을 구별하거나 자료형별로 훑기 어려웠습니다.
 
-![개선 후: 순번·유형·결측률·선택 체크](../images/ux-remaining-candidates/01-distribution-light.png)
+[개선 후: 순번·유형·결측률·선택 체크](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-remaining-candidates/01-distribution-light.png)
 
 - **정상:** 수치·문자/범주·날짜/시간·기타 필터를 검색과 함께 사용합니다. 원래 순서와 순번을 유지합니다. 선택 체크와 `aria-pressed`를 함께 제공합니다.
 - **정상:** 결측률은 실제 분포 조회 행 수가 분모입니다. 600행 중 300개 결측의 50%를 확인했습니다. 표본 조회 시 전체 데이터 결측률로 표기하지 않습니다.
@@ -31,7 +31,7 @@
 
 기존에는 설정에서 미리보기로 돌아갈 때 긴 본문 스크롤이 필요했습니다. 개선 전.
 
-![한 번 클릭해 같은 차트 미리보기로 복귀](../images/ux-remaining-candidates/07-mobile-preview.png)
+[한 번 클릭해 같은 차트 미리보기로 복귀](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-remaining-candidates/07-mobile-preview.png)
 
 - **정상:** 950px 이하에서는 이동 버튼을 유지하고 390px·780px에서 설정 제목과 미리보기가 앱 메뉴에 가려지지 않게 이동합니다. 1440px에서는 이동 영역을 숨깁니다.
 - **정상:** 실제 DOM 차트가 영역 이동으로 재생성되지 않는 것을 검사했습니다. 제목을 수정하면 기존 자동 차트 재계산은 그대로 동작하며, 이후 이동은 새 결과와 입력을 유지합니다.

@@ -1,20 +1,22 @@
-# 검증 범위와 재현
+# 개발 검증 기록과 재현
 
-최신 통계 입문 흐름 검토: [목적·설계 중심 분석 길잡이와 결과 읽기](statistics-guidance-review-20261117.md). 실제 화면과 통계 자료를 바탕으로 기존 전문 카탈로그 앞에 안내 경로를 추가했습니다.
+> 이 디렉터리는 날짜·기준 커밋이 있는 개발 검증 기록과 재현 절차를 보관합니다. 여기에 나온 테스트 수, 측정값, 캡처는 각 기록 시점의 근거이며 현재 빌드나 운영 상태를 나타내지 않습니다. 한국어 사용자 안내는 [Prism 사용자 가이드](../product/user-guide.md), 설치 절차는 [설치 가이드](../install/README.md)에서 확인하세요.
 
-최신 UX·응답 속도 검토: [조회·분석·렌더링·화면 동작 30라운드](latency-ux-review-20261116.md). 3초 목표의 UI 피드백·첫 결과·장기 분석 완료를 나누고, 정확한 통계·권한·내보내기 계약을 유지합니다.
+2026-11-17 통계 입문 흐름 검토: [목적·설계 중심 분석 길잡이와 결과 읽기](statistics-guidance-review-20261117.md). 실제 화면과 통계 자료를 바탕으로 기존 전문 카탈로그 앞에 안내 경로를 추가했습니다.
 
-최신 에이전트 분석 선택 검토: [방법·컬럼·입력 검증과 실행](agent-analysis-selection-review.md).
+2026-11-16 UX·응답 속도 검토: [조회·분석·렌더링·화면 동작 30라운드](latency-ux-review-20261116.md). 3초 목표의 UI 피드백·첫 결과·장기 분석 완료를 나누고, 정확한 통계·권한·내보내기 계약을 유지합니다.
 
-[97개 분석 방법 입력·결과·추천 검토](analysis-model-input-result-review.md): 모델별 최대 30라운드, 모두 연속 3회 무수정 종료. 최종 유효 라운드 291회.
+에이전트 분석 선택 검토 기록: [방법·컬럼·입력 검증과 실행](agent-analysis-selection-review.md).
 
-이전 [컬럼 선택·추천·정규성 진단과 방법론 분류 검토](column-selection-methodology-review.md): 최대 30라운드 중 27차 종료, 마지막 3회 추가 개선 없음.
+[분석 방법 97개 입력·결과·추천 검토 기록](analysis-model-input-result-review.md): 해당 보고서에 기록된 모델별 최대 30라운드, 연속 3회 무수정 종료, 유효 라운드 291회.
+
+2026-11-09 [컬럼 선택·추천·정규성 진단과 방법론 분류 검토](column-selection-methodology-review.md): 최대 30라운드 중 27차 종료, 마지막 3회 추가 개선 없음.
 
 ## 검증 산출물 보관 정책
 
 Git에는 테스트 코드·재현 명령·검토 설명을 유지합니다. 반복 촬영한 PNG, 브라우저/벤치마크 JSON, 로그, HTML 결과와 토론 원시 기록은 커밋하지 않습니다. 아래 문서는 작성 당시의 검토 설명이며, 원시 산출물은 2026-11-09 저장소 정리에서 제거했습니다. 필요한 검증은 해당 도구를 다시 실행해 로컬 `.tools/` 또는 `/tmp/`, CI artifact에 저장하세요. 과거 산출물이 필요하면 정리 전 커밋의 Git 이력에서 확인할 수 있습니다.
 
-사용자 문서에서 참조하는 이미지 211개는 유지했습니다. 이 중 검증 결과 폴더에 있던 32개를 `docs/images/guide/examples/`로 옮기고 문서 링크를 갱신했습니다. 촬영 메타데이터 JSON은 설치/사용 안내에 필요하지 않아 제외했습니다. [개발 산출물 정책](../development/README.md#검증-산출물과-가이드-이미지)을 참고하세요.
+2026-11-09 저장소 정리 당시 사용자 문서가 참조하던 이미지 211개를 유지했고, 그중 검증 결과 폴더의 32개를 `docs/images/guide/examples/`로 옮겨 링크를 갱신했습니다. 이 수치는 당시의 정리 기록입니다. 촬영 메타데이터 JSON은 설치/사용 안내에 필요하지 않아 제외했습니다. [개발 산출물 정책](../development/README.md#검증-산출물과-가이드-이미지)을 참고하세요.
 
 자동 검사는 특정 커밋·환경의 증거입니다. 운영 배포의 부하·인증·외부 연결·복구 검증은 [운영 인수](../operations/production-readiness.md)에서 별도로 기록합니다.
 
@@ -22,12 +24,12 @@ Git에는 테스트 코드·재현 명령·검토 설명을 유지합니다. 반
 | --- | --- |
 | 차트·분석 재선정 | [각 5개 관점·최대 30라운드, 구현·제거 의견·실제 검증](chart-analysis-reassessment.md) |
 | 차트·분석 확장 각10사이클 | [5개 관점×5라운드 토론·선정·구현·검증](chart-analysis-expansion.md) |
-| 현재36영역 재점검·189회 | [영역별 실제회차·마지막무개선3회·통합검증·설치인수제약](feature-audit-progress.md) |
+| 2026-11-08 기능 36영역 재점검·189회 기록 | [영역별 실제회차·마지막무개선3회·통합검증·설치인수제약](feature-audit-progress.md) |
 | 남은 10개 기능 순차 점검 | [모델링·데이터 관리·홈·모델·권한·설정·예약·공유·운영·설치](remaining-features-review-20261108.md) |
 | 최대 30라운드 후속 점검 — 5회 종료 | [복수 질문·관찰 실패·중단 제안 실행 차단·조기 종료 근거](agent-thirty-round-followup.md) |
 | 에이전트 20라운드 후속 개선 | [실행·복원·취소·원천 버전·SQL 재사용·최종 검증](agent-twenty-round-improvements.md) |
-| 에이전트 10라운드 개선 | [맥락·응답 적용·완료 안내·모바일·영수증 복구·최신 캡처](agent-ten-round-improvements.md) |
-| 에이전트 입력창·앱 제어 | [전체 메타 탐색·설정 저장·권한·메뉴 이동·현재 UI](agent-app-control.md) |
+| 에이전트 10라운드 개선 | [맥락·응답 적용·완료 안내·모바일·영수증 복구·당시 최종 캡처](agent-ten-round-improvements.md) |
+| 에이전트 입력창·앱 제어 | [전체 메타 탐색·설정 저장·권한·메뉴 이동·기록 당시 UI](agent-app-control.md) |
 | 에이전트 동작·UX 점검 (2026-11-08) | [화면별 새 캡처·검증 결과·우선 개선 8건](agent-ux-audit-2026-11.md) |
 | AI 에이전트 실행·캡처 재검증 | [3만 행·300컬럼, 질문 복구, 실제 분석·8객체 저장, 오류·모델·모바일](agent-capture-review-20261107.md) |
 | 설명 밀도와 문맥 도움말 | [SQL·차트·분석·설정 전후와 키보드·터치 검증](contextual-help-design.md) |
@@ -41,7 +43,7 @@ Git에는 테스트 코드·재현 명령·검토 설명을 유지합니다. 반
 | 표 기능별 UI·UX와 헤더 요약 | [14단계 캡처·헤더 직접 정렬·필터 반영 분포](table-ux-audit-3b6ad5c.md) |
 | 자료형별 표 조작·다중 정렬 | [셀 우클릭·헤더 필터·5순위 정렬·재사용 구조](table-interactions.md) |
 | 데이터가 있는 화면의 후속 UX | [작업 이동·지표 정보·표 조건 요약](ui-ux-loaded-aaf01c5.md) |
-| 최신 10개 관점·10라운드 서비스 검토 | [24개 후보·추진 14건·조건부/보류/철회](service-review-dc83ecc.md) — 기준 dc83ecc, 구현 계획 |
+| dc83ecc 이후 10개 관점·10라운드 서비스 검토 기록 | [24개 후보·추진 14건·조건부/보류/철회](service-review-dc83ecc.md) — 기준 dc83ecc, 구현 계획 |
 | 남은 UX 후보 후속 구현 | [유형 필터·결측률·설정 이동·분석 안내 검증](ux-remaining-candidates.md) |
 | UI 감사 후속 개선 | [지연 분포·편집창·모바일 보고 검증](exploration-reporting.md) |
 | 전체 UI 기능별 상세 촬영 | [42개 분석·34개 차트·설정·팝업의 검토와 수정](ui-detail-audit.md) |
@@ -49,24 +51,24 @@ Git에는 테스트 코드·재현 명령·검토 설명을 유지합니다. 반
 | ruptures 다중 변화점 | [알고리즘·입력·Agent·대시보드·테마 검증](change-points.md) |
 | 전체 UI 상세 재점검 | [화면별 판단·개선·검증](ux-detail-followup.md) |
 | 예측 시뮬레이션 사용성 | [화면 검토·개선·브라우저 검증](simulation-design-review.md) |
-| 최신 서비스 재점검 | [전체 테스트·다국어·브라우저 확인](service-recheck-20261106.md) |
+| 2026-11-06 서비스 재점검 기록 | [전체 테스트·다국어·브라우저 확인](service-recheck-20261106.md) |
 | 조건부 과제 우선 구현 | [B01–B05 제공 범위와 검증](conditional-improvements-20261106.md) |
 | 전체 서비스 개선 구현 | [A01–A16 구현·검증·남은 범위](service-improvements-20261106.md) |
 | 전체 서비스 개선 계획 | [10개 관점·10라운드 검토](service-improvement-debate-20261105.md) — 구현 계획과 인수 기준 |
 | 관리자 연결 설정·전반 UI/UX | [변경 및 실제 화면 검증](admin-connections-ux.md) |
 | 모듈 단위·두 엔진·브라우저·클러스터 | [개발 안내](../development/README.md), 해당 커밋의 GitHub Actions |
 | 100,000,001행 Parquet | [측정 범위와 재현](scale.md), Polars, DuckDB |
-| 30,000행·300컬럼 HTTP 동시 조회 | [현재 기준선과 접수 포화](http-wide-baseline.md) — 4/16client, 실제 API, 운영 SLA 아님 |
-| 로컬 대표 부하 | 기존 측정 |
-| 개선 기능 합성 부하 | 기존 측정, `tools/improvement_benchmark.py` |
-| 클러스터 실험 | 기존 측정, `tools/cluster_infra.py` |
-| 차트 렌더링 | 기존 측정, 아래 재현 명령 |
+| 30,000행·300컬럼 HTTP 동시 조회 | [해당 실행의 기준선과 접수 포화](http-wide-baseline.md) — 기록 당시 4/16 client, 실제 API, 운영 SLA 아님 |
+| 로컬 대표 부하 | 기록된 과거 측정 |
+| 개선 기능 합성 부하 | 기록된 과거 측정, `tools/improvement_benchmark.py` |
+| 클러스터 실험 | 기록된 과거 측정, `tools/cluster_infra.py` |
+| 차트 렌더링 | 기록된 과거 측정, 아래 재현 명령 |
 
-JSON 파일은 과거 실측 원문입니다. 현재 결과로 덮어쓰지 않고 새 실행은 별도 보고서로 저장하세요. 소프트웨어 WebGL 측정은 물리 GPU 성능 향상의 증거가 아닙니다. 작은 표본의 p95나 합성 부하를 일반적인 사용자 SLA로 확대하지 않습니다.
+보고서에 인용한 JSON 측정값은 해당 실행의 과거 실측 기록입니다. 새 실행은 별도 보고서로 저장해 기록 시점의 결과를 보존하세요. 소프트웨어 WebGL 측정은 물리 GPU 성능 향상의 증거가 아닙니다. 작은 표본의 p95나 합성 부하를 일반적인 사용자 SLA로 확대하지 않습니다.
 
 ## 차트 렌더링 재현
 
-개발 의존성, frontend `npm ci`, 전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. 저장소 루트에서 실행합니다.
+개발 의존성, frontend `npm ci`, 문서화된 전체 갱신 순서는 빌드 → 사용자 가이드 → 차트 화면 → 분석·시뮬레이션·메뉴 화면입니다. Python Playwright·Pillow와 Chromium이 필요합니다. 저장소 루트에서 실행합니다.
 
 ```bash
 .venv/bin/python -m playwright install chromium
@@ -81,7 +83,7 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 
 `python tools/check_docs.py`로 내부 파일 링크를 확인합니다. 신규 문서를 stage한 뒤 `git checkout-index --all --prefix=/tmp/prism-doc-check/`로 Git 추적 파일만 추출해 동일 검사를 수행하면 로컬 미추적 파일에 대한 의존도 확인할 수 있습니다. 이 작업은 의존성 신규 설치 검증과는 별개입니다.
 
-## 사용자 가이드 화면 재생성
+## 개발자를 위한 사용자 가이드 화면 재생성
 
 사용자 가이드의 `docs/images/guide/` 화면은 현재 앱 빌드와 임시 로컬 카탈로그에서 생성합니다. 운영 데이터·외부 모델·SMTP를 사용하지 않습니다.
 
@@ -89,7 +91,7 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 .venv/bin/python tools/refresh_documentation.py
 ```
 
-전체 갱신 명령은 빌드 → 사용자 가이드 → 34종 차트 → 분석·시뮬레이션·메뉴 화면 순서로 실행합니다. Python Playwright·Pillow와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089·18090·18091이 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `guide/capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다. 전체 촬영 목록에는 촬영 시각, 기준 커밋, 실제 runtime 소스의 SHA-256, 이미지별 크기·해시를 기록합니다. 커밋 전 촬영도 소스 해시로 구분합니다.
+문서화된 전체 갱신 순서는 빌드 → 사용자 가이드 → 차트 화면 → 분석·시뮬레이션·메뉴 화면입니다. Python Playwright·Pillow와 Chromium이 필요합니다. `PRISM_CHROMIUM_PATH`로 브라우저 경로를 지정할 수 있습니다. 로컬 포트 18089·18090·18091이 비어 있어야 합니다. 실행기는 예제 CSV와 화면을 갱신하고 종료 시 임시 카탈로그·API를 정리합니다. 이미지의 파란 번호는 캡처 직전에 추가하는 문서용 DOM 표식입니다. `guide/capture.json`에 기준 커밋·화면 크기·언어·데이터 범위·브라우저 오류를 기록합니다. 전체 촬영 목록에는 촬영 시각, 기준 커밋, 실제 runtime 소스의 SHA-256, 이미지별 크기·해시를 기록합니다. 커밋 전 촬영도 소스 해시로 구분합니다.
 
 화면 변경 시 가이드의 번호·버튼 이름·예제 결과도 함께 대조하세요. 작업 화면은 viewport 단위로 촬영하므로 긴 본문과 고정 사이드바를 한 장으로 늘리지 않습니다. 메뉴가 숨겨진 보고 화면은 전체 보고서로, 응답 표면은 해당 영역만 따로 촬영할 수 있습니다. 캡처는 로컬 관리자 화면이며 외부 공유 권한, 실제 DB 연결, AI 응답 또는 메일 발송의 검증 자료로 사용하지 않습니다.
 
@@ -97,7 +99,7 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 
 ## 분석과 대시보드 연결 재현
 
-`PYTHONPATH=backend pytest backend/tests/analytics -q`는 41개 방법의 실제 분석 API, 저장 실행 복원 및 가능한 표시 형식의 보드 저장·조회를 포함한다. 학습 데이터와 홀드아웃 분리, 안전한 JSON 예측기의 scikit-learn 동등성, 연관규칙·생존곡선의 수치 기준, 마이크로초 시계열도 검사한다.
+`PYTHONPATH=backend pytest backend/tests/analytics -q`는 실행 시점의 분석 카탈로그 전체 방법에 대해 실제 분석 API, 저장 실행 복원 및 가능한 표시 형식의 보드 저장·조회를 포함한다. 학습 데이터와 홀드아웃 분리, 안전한 JSON 예측기의 scikit-learn 동등성, 연관규칙·생존곡선의 수치 기준, 마이크로초 시계열도 검사한다.
 
 `npm --prefix frontend run build` 후 `python tools/analytics_acceptance.py`는 임시 API와 Chromium에서 분류 설정·CV 실행·확률 시뮬레이션·대시보드 저장 및 재접속을 검사한다. 합성 400행과 9개 위젯으로 `.tools/acceptance/analytics/`에 검증 화면을 저장한다. 문서 갱신은 `--output docs/images/analytics`를 명시한다. 이는 실제 외부 인증·공유 인프라·대규모 성능 검증을 대신하지 않는다.
 
@@ -122,7 +124,7 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 
 `improvement_acceptance`는 1440/780/390px에서 주요 화면을 검사하며, 긴 본문을 스크롤해도 좌측 메뉴 위치가 유지되고 우측 설정의 실행 버튼에 접근할 수 있는지 확인한다. AI 패널은 데스크톱·모바일 700px 높이에서 닫기·보내기 버튼을 확인한다. 전처리 출력 이름 변경과 자동 정렬 후 노드가 숨김 상태로 남지 않는지도 검사한다.
 
-2026-11-04 문서 갱신에서는 프런트엔드 104개 테스트·빌드, 위 브라우저 검사, 34종 차트, 분석·시뮬레이션 검사를 통과했다. 별도 임시 API에서 전처리 QA를 실행하여 두 소스·Join·Concat·분기·4개 출력(80/80/160/40행)과 노드 이동·모의 AI 설정 적용을 확인했다. 화면 30장은 같은 현재 빌드에서 재생성하고 이미지 해시를 검사했다.
+2026-11-04 문서 갱신 기록에서는 프런트엔드 104개 테스트·빌드, 위 브라우저 검사, 당시 34종 차트, 분석·시뮬레이션 검사를 통과했다. 별도 임시 API에서 전처리 QA를 실행하여 두 소스·Join·Concat·분기·4개 출력(80/80/160/40행)과 노드 이동·모의 AI 설정 적용을 확인했다. 화면 30장은 해당 실행에 사용한 동일 빌드에서 재생성하고 이미지 해시를 검사했다.
 
 ## 표 스크롤 회귀 확인
 
@@ -135,7 +137,7 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 
 ## 분석 입력과 모델 검색 회귀
 
-`backend/tests/analytics/test_all_methods_contract.py`는 카탈로그의 **41개 전체 방법**을 Polars/DuckDB 메타데이터 경로와 정상/결측 데이터의 조합에서 사전 검증 후 실제 실행합니다. 모든 방법에 잘못된 자료형 입력도 주어 실행 전 오류가 나오는지 확인합니다. 별도로 업로드 5개 형식, 늦게 나타나는 값, DOUBLE 플래그 불일치, 날짜·시간대, 전부 결측인 Join 키를 검증합니다.
+`backend/tests/analytics/test_all_methods_contract.py`는 실행 당시 카탈로그의 전체 방법을 Polars/DuckDB 메타데이터 경로와 정상/결측 데이터의 조합에서 사전 검증 후 실제 실행합니다. 모든 방법에 잘못된 자료형 입력도 주어 실행 전 오류가 나오는지 확인합니다. 별도로 업로드 5개 형식, 늦게 나타나는 값, DOUBLE 플래그 불일치, 날짜·시간대, 전부 결측인 Join 키를 검증합니다.
 
 `tools/analysis_inputs_browser.py`는 빈칸이 섞인 숫자 CSV 업로드 → 대응 검정의 변수 수 오류 표시 → 수정 후 실제 분석까지 실행합니다. HTTP URI 유효성, 모델 목록 선택·직접 입력·선택적 토큰도 검사하며 목록 응답은 합성 응답을 사용합니다. `backend/tests/ai/test_model_discovery.py`는 실제 로컬 HTTP 서버에서 토큰 유무와 리다이렉트 차단을 확인합니다. 상용 모델의 추론 품질 검증은 아닙니다.
 
@@ -193,6 +195,6 @@ CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 
 
 - [d854190 이후 20개 개선 구현·검증 범위](service-improvements-d854190.md)
 
-- [6c7a47d 이후 UI/UX 검토·개선 및 최신 화면](ui-ux-review-6c7a47d.md)
+- [6c7a47d 이후 UI/UX 검토·개선 및 당시 화면](ui-ux-review-6c7a47d.md)
 
 - [차트·분석 추가5라운드](chart-analysis-followup.md): 개수 할당 없이 선정·구현·통과한 실제 관점별 교환과 수치/API/공유/화면 검증.

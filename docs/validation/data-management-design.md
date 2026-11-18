@@ -18,8 +18,8 @@
 - 재현: `tools/data_management_design_browser.py --url http://127.0.0.1:18092 --output /tmp/management-ui` (SQLite 연결과 합성 데이터가 있는 테스트 서버).
 - 전체 스크린리더 조합·색 대비 전수 측정·실 외부 DB·Kubernetes 배포는 이번 UI 검증의 범위가 아닙니다.
 
-![목록](../images/guide/54-management-light.png)
+[목록](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/54-management-light.png)
 
-![모바일 목록](../images/guide/56-management-mobile-list.png)
+[모바일 목록](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/56-management-mobile-list.png)
 
-![다크](../images/guide/58-management-dark.png)
+[다크](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/58-management-dark.png)

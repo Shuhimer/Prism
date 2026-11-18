@@ -32,7 +32,7 @@ PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster/test_
 로컬 UI fixture는 Operations를 표시하기 위해 /me의 mode만 cluster로 표시한다. 지표 GET 정상/503 응답도 제어하며 실제 클러스터 권한 검증과 구분한다. 초기 fixture가 로컬 모드에서 숨겨진 Operations를 기대한 실패는 제품 결함으로 세지 않았다. ActivitySettings 최종 소스 수정 중 기존 사설 빌드가 먼저 만들어져 실패 시 이전 행23개가 남은 검증도 새 사설 빌드로 재수행한다. 성공한 전체 실행만 종료 근거로 수용한다.
 
 
-![운영 상태 UI fixture](../images/audit36-operations/04-operations-state.png)
+[운영 상태 UI fixture](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-operations/04-operations-state.png)
 
 R3 첫 목록 fixture는 동일 JS 태스크에서 두 click을 실행해 첫 GET이 브라우저에서 시작되기 전에 취소되는 경우도2개 도착으로 가정했다. 첫 GET이 실제 도착한 뒤 두 번째를 보내도록 fixture를 고쳐 늦은 응답 경계를 결정적으로 검증했다. 제품 수정으로 세지 않았다.
 

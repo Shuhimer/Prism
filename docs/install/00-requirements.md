@@ -1,6 +1,6 @@
-# 0. 설치 요구사항
+# 설치 요구사항
 
-[설치 목차](README.md) · 다음: [최소 실행](01-local.md) / [이미지 빌드](07-images.md)
+[설치 목차](README.md) · [개인용 설치](01-local.md) · [팀 서비스 설치](02-cluster.md)
 
 ## 실행 방식별 준비물
 
@@ -10,7 +10,7 @@
 | 운영체제 | Linux 권장, Windows는 WSL2 | Linux 컨테이너 실행 가능한 Docker | Linux 노드, 대상 아키텍처와 이미지 일치 |
 | Python | 3.12 기준 검증, 프로젝트 선언은 3.12 이상 | 호스트에 불필요 | 노드에 불필요, 이미지에 포함 |
 | Node.js / npm | Node.js 22 기준, `npm ci` | 빌드 단계에 포함 | 런타임에 불필요 |
-| Git | private 저장소 읽기 권한 | 소스에서 빌드할 때 필요 | 직접 빌드하거나 레지스트리 이미지 준비 |
+| 소스 또는 이미지 | 저장소를 clone하거나 GitHub ZIP 압축 해제 | Dockerfile이 있는 소스 또는 ZIP | 빌드 머신에서 이미지를 준비하거나 배포 레지스트리 사용 |
 | Docker / BuildKit | 자유 Python 코드 실행 시 필요 | 필수, Dockerfile frontend 1.7의 secret mount 지원 | CI/빌드 머신에 필요; 노드 런타임은 containerd 등 가능 |
 | Kubernetes / kubectl / Helm | 불필요 | 불필요 | 지원 중인 Kubernetes, 서버와 호환되는 kubectl, Helm 3; CI는 Helm 3.17.3 사용 |
 | 메타데이터 | SQLite 자동 생성 | 영속 볼륨에 SQLite | PostgreSQL과 스키마 생성/업그레이드 권한 |
@@ -64,7 +64,7 @@ Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `netwo
 | 데이터 저장 | 원천·파생·이전 버전·모델·보고서·백업 및 미완료 업로드를 합산 |
 | 임시 저장 | 업로드 변환, DuckDB spill, 내보내기, Python 입력 복사본과 결과 전달 공간 |
 
-[Helm 기본 자원 상세](06-operations.md)에는 rolling update, HPA/KEDA 확장, 동적 Python Job의 추가 자원을 별도로 설명한다. 전용 RWX PVC는 Python을 활성화할 때만 필요하다. 다중 출력 전처리는 출력별 작업을 생성하므로 공통 입력의 처리·임시 공간이 중복될 수 있다.
+[Helm 기본 자원 상세](reference/cluster-capacity.md)에는 rolling update, HPA/KEDA 확장, 동적 Python Job의 추가 자원을 별도로 설명한다. 전용 RWX PVC는 Python을 활성화할 때만 필요하다. 다중 출력 전처리는 출력별 작업을 생성하므로 공통 입력의 처리·임시 공간이 중복될 수 있다.
 
 현재 Parquet 조회는 S3 **범위 읽기**로 필요한 바이트를 읽는다. 객체 크기만큼 로컬 캐시를 반드시 확보하는 구조가 아니다. 다만 업로드 변환·일부 커넥터·내보내기·spill의 전체 파일 공간은 여전히 필요하다. 범위 캐시는 프로세스별 기본 64 MiB이며 디코딩/계산 메모리와 별도다. Pod 증설은 동시 작업 수를 늘리며 단일 작업을 여러 Pod로 분산하지 않는다.
 

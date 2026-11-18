@@ -1,4 +1,4 @@
-# 7. 이미지 빌드와 배포 레지스트리
+# 이미지 빌드와 배포 레지스트리
 
 [설치 목차](README.md) · [요구사항](00-requirements.md)
 
@@ -20,7 +20,7 @@ docker build -t prism:local .
 docker build -t prism-python-preparation:local deploy/python-preparation
 ```
 
-앱 실행과 `/api/health` 확인, UID 10001의 볼륨 권한은 [최소 설치](01-local.md)를 따른다. executor는 독립 웹 서버가 아니므로 포트를 열지 않는다. [Python 설정](05-options.md)의 실제 전처리 DAG로 확인한다.
+앱 실행과 `/api/health` 확인, UID 10001의 볼륨 권한은 [Docker 실행과 볼륨 권한](reference/local-manual.md#하나의-docker-컨테이너로-실행)을 따른다. executor는 독립 웹 서버가 아니므로 포트를 열지 않는다. [Python 설정](reference/python-executor.md)의 실제 전처리 DAG로 확인한다.
 
 ## 릴리스 이미지 빌드·push
 
@@ -87,12 +87,10 @@ Python 기능 활성화에는 이미지 외에 RWX PVC/CNI/RBAC가 필요하다.
 - 잠긴 의존성 설치와 웹 빌드 성공, 이미지 취약점/라이선스 정책 검사.
 - 이미지 사용자 10001, 쓰기 가능한 scratch, `/api/health`와 `/api/ready` 확인.
 - 실제 대상 아키텍처에서 업로드·차트·분석·보고서 캡처, 선택 기능의 작은 Python DAG 확인.
-- 레지스트리에서 대상 노드가 pull 가능한지 확인하고 [Kubernetes 설치](02-cluster.md) 및 [업그레이드](06-operations.md)를 수행.
+- 레지스트리에서 대상 노드가 pull 가능한지 확인하고 [Kubernetes 설치](02-cluster.md) 및 [업그레이드](reference/upgrade-recovery.md#업그레이드)를 수행.
 
 이미지 빌드 성공은 외부 인프라 연결과 다중 사용자 부하 검증을 대신하지 않는다.
 
-## 개발 검증 환경의 디스크와 합격 범위
+## 빌드 중 디스크 부족
 
-Docker가 `vfs` 드라이버를 쓰면 이미지 크기 외에 **컨테이너별 전체 레이어 복사 공간**이 필요합니다. `docker info --format '{{.Driver}}'`와 Docker 데이터 디렉터리가 있는 파일시스템의 여유를 확인하세요. 앱·DB 이미지를 한꺼번에 준비하면 작은 개발 디스크가 먼저 소진될 수 있습니다. 테스트용 사전 검사는 vfs 8GiB, 다른 드라이버 2GiB를 최소 여유로 사용하지만 실제 여러 컨테이너·빌드에는 더 많은 공간이 필요합니다. 사용자 데이터·볼륨을 지우는 정리 명령으로 공간을 확보하지 마세요.
-
-[2026-11-08 설치 재점검](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/audit36-core.md#36-설치이미지kubernetes확장)은 빌드한 웹/소스 API·실제 DB/MQ/S3·공유/복구·Helm 렌더링을 확인했습니다. 해당 환경에서 **새 앱 이미지 기동과 운영 Kubernetes 배포를 완료한 기록은 아닙니다**. 대상 설치에서는 이 문서의 실제 이미지 빌드·pull·비루트 기동 검사를 수행한 뒤 배포하세요.
+`docker info --format '{{.Driver}}'`로 드라이버를 확인하세요. `vfs`를 쓰면 컨테이너마다 전체 레이어를 복사하므로 이미지 크기보다 많은 디스크 공간이 필요합니다. Docker 데이터 디렉터리의 여유 공간을 확보한 뒤 다시 빌드하세요. [설치 자원 산정](reference/cluster-capacity.md#용량-계획)
