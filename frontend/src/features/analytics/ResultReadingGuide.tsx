@@ -1,4 +1,4 @@
-import {BookOpen} from 'lucide-react';
+import {BookOpen,ChevronDown} from 'lucide-react';
 import {t} from '../../i18n';
 import type {AnalysisMethod} from '../../types';
 import catalog from './analysisCatalog.generated.json';
@@ -98,10 +98,8 @@ export function ResultReadingGuide({method}:{method:AnalysisMethod}){
   const special=['binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(method)?method:method==='bootstrap_mean_ci'?'mean_interval':method==='bayesian_mean'?'bayesian_mean':['anova','welch_anova','kruskal','friedman'].includes(method)?'omnibus':['normality','dagostino_normality','anderson_normality'].includes(method)?'normality':undefined;
   const reading=readings[special||category||''];
   if(!reading)return null;
-  return <aside className="analysis-reading-guide" aria-label={t('Read this result')}>
-    <BookOpen size={17} aria-hidden="true"/>
-    <div><strong>{t('Read this result')}</strong><p>{t(reading.summary)}</p>
-      <details key={method}><summary>{t('What to check')}</summary><ol>{reading.checks.map(check=><li key={check}>{t(check)}</li>)}</ol></details>
-    </div>
-  </aside>;
+  return <details key={method} className="analysis-reading-guide">
+    <summary><BookOpen size={17} aria-hidden="true"/><span>{t('Read this result')}</span><ChevronDown size={14} aria-hidden="true"/></summary>
+    <div><p>{t(reading.summary)}</p><ol>{reading.checks.map(check=><li key={check}>{t(check)}</li>)}</ol></div>
+  </details>;
 }

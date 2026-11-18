@@ -23,6 +23,9 @@ def test_regression_preserves_small_unit_predictor():
     assert result['metrics'][0]['value'] == pytest.approx(1)
     assert result['metrics'][1]['value'] < 1e-10
     assert result['provenance']['seed'] == 42
+    assert result['plot']['x_label'] == 'Actual: y'
+    assert result['plot']['y_label'] == 'Prediction: y'
+    assert all(point['x'] == pytest.approx(point['y'], abs=1e-10) for point in result['plot']['data'])
 
 
 @pytest.mark.parametrize('engine', ['polars', 'duckdb'])

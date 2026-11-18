@@ -120,6 +120,10 @@ def main():
                         posts=[]
                         page.on('request',lambda request:posts.append(request.url) if '/analysis?background=true' in request.url else None)
                         page.locator('[data-guide-method="binomial_test"]').click()
+                        steps = page.locator('.analysis-steps')
+                        expect(steps).to_be_visible()
+                        expect(steps).not_to_have_attribute('open', '')
+                        steps.locator(':scope > summary').click()
                         workflow=page.locator('.analysis-workflow:visible')
                         expect(workflow).to_be_visible()
                         expect(page.get_by_role('button',name='Run analysis',exact=True)).to_be_disabled()

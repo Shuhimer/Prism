@@ -26,6 +26,8 @@ def test_frame_random_holdout_matches_original_membership_and_score():
     assert result['used_rows']==69 and result['dropped_rows']==1
     assert result['metrics'][1]['value']==pytest.approx(np.sqrt(np.mean((vy-prediction)**2)),rel=1e-12)
     assert sorted(p['x'] for p in result['plot']['data'])==sorted(vy)
+    assert result['plot']['x_label']=='Actual: y'
+    assert result['plot']['y_label']=='Prediction: y'
     assert all(d['receipt']['valid_rows']==len(vy) for d in result['diagnostics'].values())
 
 

@@ -24,6 +24,31 @@ def describe(identifier, filters=None):
     return sql_analysis.run(identifier, AnalysisConfig(method='descriptive', features=['x']), filters)
 
 
+def test_descriptive_small_distinct_counts_are_exact_and_exclude_nulls():
+    source='SELECT CASE WHEN i<400 THEN i::DOUBLE END AS x, CASE WHEN i<400 THEN (i%3)::VARCHAR END AS category FROM range(402) r(i)'
+    profile={'rows':402,'columns':[{'name':'x','dtype':'DOUBLE','numeric':True},{'name':'category','dtype':'VARCHAR','numeric':False}]}
+    result=sql_analysis._execute('unused',AnalysisConfig(method='descriptive',features=['x','category']),source_override=source,profile_override=profile)
+    rows={row['column']:row for row in result['tables'][0]['rows']}
+    assert rows['x']['unique']==400
+    assert rows['category']['unique']==3
+    assert all(row['count']==400 and row['missing']==2 for row in rows.values())
+    assert result['approximate_unique'] is False
+    assert any('Distinct counts are exact.' in note for note in result['notes'])
+
+
+def test_descriptive_large_distinct_estimates_are_bounded_by_valid_count():
+    source="SELECT CASE WHEN i<400 THEN i::DOUBLE WHEN i=400 THEN 'Infinity'::DOUBLE END AS x, NULL::DOUBLE AS empty FROM range(100001) r(i)"
+    profile={'rows':100001,'columns':[{'name':name,'dtype':'DOUBLE','numeric':True} for name in ['x','empty']]}
+    result=sql_analysis._execute('unused',AnalysisConfig(method='descriptive',features=['x','empty']),source_override=source,profile_override=profile)
+    rows={row['column']:row for row in result['tables'][0]['rows']}
+    assert rows['x']['count']==400
+    assert rows['x']['missing']==99601
+    assert 0<rows['x']['unique']<=400
+    assert rows['empty']['unique']==rows['empty']['count']==0
+    assert result['approximate_unique'] is True
+    assert any('Distinct counts are approximate.' in note for note in result['notes'])
+
+
 def test_descriptive_scope_missing_values_and_provenance(monkeypatch):
     source = storage.save('scope', pd.DataFrame({'x': [1., 3., None, 100.], 'group': ['A', 'A', 'A', 'B']}))
     monkeypatch.setattr(storage, 'load', lambda *_: pytest.fail('No full dataframe load'))

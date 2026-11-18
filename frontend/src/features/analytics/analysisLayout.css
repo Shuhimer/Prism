@@ -1,18 +1,5 @@
-/* Analysis settings follow the workbench scroll; no second scroll trap beside AI. */
+/* Analysis settings follow the workbench scroll, including beside the AI panel. */
 .analysis-layout > .config-panel { position:static; max-height:none; overflow:visible; scrollbar-gutter:auto; }
-.analysis-layout > .config-panel > .save-chart { position:static; max-height:none; overflow:visible; }
-/* Use available workbench width, not the viewport width occupied by the agent. */
-.app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout { grid-template-columns:minmax(0,1fr); }
-.app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel { grid-row:2; display:block; }
-@media(max-width:950px){.analysis-layout > .config-panel { grid-row:2; display:block; }}
-
-.analysis-layout > .workbench-method-row { grid-column:1/-1; }
-@media(min-width:1101px){
- .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
- .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .config-title,
- .app-shell:has(.agent-host-slot[data-mode=dock]) .analysis-layout > .config-panel > .save-chart { grid-column:1/-1; }
-}
-
 .column-analysis-results { display:grid; gap:16px; }
 .column-analysis-result>.small-note,.column-analysis-result>details { margin:16px 20px; }
 .column-analysis-result>details>summary { cursor:pointer; }
@@ -105,3 +92,55 @@
 .seasonal-receipt .compact-receipt-line>span{white-space:normal}
 
 .agglomerative-receipt .compact-receipt-line>span{white-space:normal}
+
+/* Inputs lead until there is an execution to read. DOM order follows that task. */
+.analysis-workbench { container-type:inline-size;min-width:0; }
+.analysis-layout.analysis-layout { grid-template-columns:minmax(0,1fr); }
+.analysis-layout>.analysis-steps,.analysis-layout>.workbench-method-row { grid-column:1/-1; }
+.analysis-steps>summary,.analysis-optional-settings>summary,.analysis-run-details>summary { cursor:pointer; font-size:12px; font-weight:600; padding:10px 0; }
+.analysis-steps { color:var(--text-muted); }
+.analysis-layout.analysis-layout>.config-panel { display:block;grid-row:auto;min-width:0; }
+.analysis-layout.is-configuring>.config-panel { width:100%; }
+.analysis-layout.is-configuring>.config-panel>div.config-section { border-bottom:1px solid var(--border); }
+.analysis-layout>.config-panel .analysis-role-settings { padding:0; }
+.analysis-optional-settings { padding:0 20px;border-top:1px solid var(--border); }
+.analysis-optional-settings>summary { display:flex;align-items:center;gap:8px;list-style:disclosure-closed; }
+.analysis-optional-settings>fieldset { padding:8px 0; }
+.analysis-changed-settings { margin:0;padding:8px 20px;font-size:11px;line-height:1.6;color:var(--text-muted);overflow-wrap:anywhere; }
+.analysis-layout>.config-panel>.save-chart { position:static;z-index:3;background:var(--surface);border-top:1px solid var(--border);padding:16px 20px;max-height:none;overflow:visible; }
+.analysis-preflight p { margin:6px 0;font-size:12px; }
+.analysis-run-details { margin:16px 20px; }
+.analysis-layout .analysis-settings-fields { min-width:0; }
+@container(min-width:1050px){
+ .analysis-layout.has-execution { grid-template-columns:minmax(0,1fr) minmax(300px,350px); }
+ .analysis-layout.has-execution>.config-panel { grid-column:2;grid-row:3; }
+ .analysis-layout.has-execution>.analysis-main { grid-column:1;grid-row:3; }
+}
+@media(max-width:700px){
+ .analysis-layout>.config-panel>.save-chart { padding:14px 18px; }
+ .analysis-optional-settings { padding:0 18px; }
+}
+
+@container(min-width:740px){
+ .analysis-layout.is-configuring>.config-panel { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .analysis-layout.is-configuring>.config-panel>.config-title,.analysis-layout.is-configuring>.config-panel>.save-chart,.analysis-layout.is-configuring>.config-panel>.analysis-optional-settings,.analysis-layout.is-configuring>.config-panel>.analysis-changed-settings { grid-column:1/-1; }
+ .analysis-layout.is-configuring>.config-panel>div.config-section { border-right:1px solid var(--border); }
+}
+
+.analysis-layout>.config-panel>.save-chart { border-bottom:1px solid var(--border); }
+.analysis-layout.is-configuring>.config-panel>div.config-section { padding:24px; }
+
+/* Keep the execution action compact while giving validation text room to read. */
+.analysis-layout>.config-panel>.save-chart { display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;text-align:start; }
+.analysis-layout>.config-panel>.save-chart>.analysis-preflight { flex:1 1 280px;min-width:0;font-size:12px;text-align:start; }
+.analysis-layout>.config-panel>.save-chart>.analysis-preflight p,
+.analysis-layout>.config-panel>.save-chart .analysis-scope-receipt { font-size:12px;text-align:start; }
+.analysis-layout>.config-panel>.save-chart>.button { flex:0 0 180px;width:180px;max-width:100%;margin:0 0 0 auto; }
+@media(max-width:700px){
+ .analysis-layout>.config-panel>.save-chart>.analysis-preflight { flex-basis:100%; }
+ .analysis-layout>.config-panel>.save-chart>.button { flex-basis:100%;width:100%;margin:0; }
+}
+
+/* Tables are primary outputs, before provenance and explanatory notes. */
+.analysis-results>.analysis-result-table { margin-top:20px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0; }
+.analysis-results>.analysis-result-table>.section-heading { flex-wrap:wrap; }

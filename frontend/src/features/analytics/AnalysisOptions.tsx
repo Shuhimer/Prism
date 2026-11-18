@@ -1,5 +1,6 @@
+import {analysisClassifiers,legacyRegressors,legacyForests,legacyBoosting,hasCommonModelParameters,hasOptionalAnalysisSettings} from './analysisOptionPolicy';
 import {AdditionalModelOptions} from './AdditionalModelOptions';
-import {additionalIds,additionalMethods} from './additionalMethods';
+import {additionalMethods} from './additionalMethods';
 import {analysisColumnOptions} from './analysisAvailability';
 import {AnalysisAvailabilityContext} from './useAnalysisAvailability';
 import {useContext} from 'react';
@@ -12,21 +13,24 @@ import { t } from '../../i18n';
 import { SelectField } from '../../components';
 import type { AnalysisConfig, Dataset } from '../../types';
 
-export const classifiers = [...additionalIds('classification'),'logistic_classification','random_forest_classification','gradient_boosting_classification'];
-const regressors=['ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'];
-const forests=['random_forest_classification','random_forest_regression','isolation_forest'];
-const boosting=['gradient_boosting_classification','gradient_boosting_regression'];
+export const classifiers=analysisClassifiers;
+const regressors=legacyRegressors,forests=legacyForests,boosting=legacyBoosting;
 export type Hyperparameters = {hdbscan_min_cluster_size?:number;hdbscan_min_samples?:number;hdbscan_selection_method?:'eom'|'leaf';hdbscan_allow_single_cluster?:boolean;hdbscan_selection_epsilon?:number;bootstrap_resamples?:number;bootstrap_method?:'percentile'|'basic';agglomerative_clusters?:number;agglomerative_linkage?:'ward'|'complete'|'average'|'single';agglomerative_metric?:'euclidean'|'manhattan'|'cosine';series_window_rows?:number;series_grid?:'auto'|'elapsed'|'calendar';series_time_zone?:string;seasonal_period?:number;seasonal_model?:'additive'|'multiplicative';seasonal_component_view?:'observed_trend'|'seasonal'|'residual'; ks_alternative?:'two-sided'|'less'|'greater';ks_p_method?:'auto'|'exact'|'asymp'; mixture_components?:number;covariance_type?:'diag'|'spherical'|'full'|'tied';gmm_n_init?:number;reg_covar?:number;mixture_tol?:number;
   test_size?:number; seed?:number; n_estimators?:number; max_depth?:number; min_samples_leaf?:number;
   learning_rate?:number; max_iter?:number; l1_ratio?:number; epsilon?:number; svr_epsilon?:number;
   gamma?:'scale'|'auto'|number; svr_kernel?:'rbf'|'linear'|'poly'|'sigmoid';svr_degree?:number;svr_coef0?:number;svr_max_iter?:number;min_samples_split?:number;forest_max_features?:'default'|'all'|'sqrt'|'log2';forest_bootstrap?:boolean;max_leaf_nodes?:number;l2_regularization?:number;pca_components?:number|null;kmeans_init?:'k-means++'|'random';kmeans_tol?:number;batch_size?:number;kmeans_batch_passes?:number;iforest_max_samples?:number;iforest_max_features?:number;iforest_bootstrap?:boolean;distance_metric?:'euclidean'|'manhattan'|'chebyshev';leaf_size?:number; components?:number|null; neighbors?:number; n_init?:number; class_weight?:'none'|'balanced';
   lags?:number; horizon?:number; min_support?:number; min_confidence?:number; max_itemset?:number; survival_time?:number;
 };
-export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void}) {
+export function AnalysisOptions({config,dataset,change,section='all'}:{config:AnalysisConfig;dataset:Dataset|null;change:(config:AnalysisConfig)=>void;section?:'all'|'inputs'|'parameters'}) {
   const availability=useContext(AnalysisAvailabilityContext);
   const options=(role:string,kind:'any'|'numeric'|'category'|'order'='any',excluded:ReadonlySet<string>=new Set())=>analysisColumnOptions(dataset?.columns||[],availability?.roles[role],kind,t,excluded);
   const method=config.method,h=config.hyperparameters||{};
+  if(section==='parameters'&&!hasOptionalAnalysisSettings(config))return null;
+  if(section==='inputs'&&additionalMethods[method])return null;
   if(additionalMethods[method])return <AdditionalModelOptions config={config} dataset={dataset} change={change} parametersOnly/>;
+  const substantive=['ruptures','bootstrap_mean_ci','seasonal_decompose','ks_2samp'];
+  if(section==='inputs'&&!substantive.includes(method)&&!['kaplan_meier','cox_ph','autoregression',...classifiers].includes(method))return null;
+  if(section==='parameters'&&substantive.includes(method))return null;
   if(method==='ruptures')return <ChangePointOptions config={config} dataset={dataset} change={change}/>;
   const set=(key:keyof Hyperparameters,value:number|string)=>change({...config,hyperparameters:{...h,[key]:value}});
   const numeric=(key:keyof Hyperparameters,label:string,initial:number,min:number,max:number,step=1)=><NumericParameter key={key} label={label} value={h[key] as number??initial} min={min} max={max} step={Number.isInteger(initial)&&Number.isInteger(min)&&Number.isInteger(step)?step:'any'} onChange={value=>set(key,value)}/>;
@@ -57,14 +61,14 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
   const batch=['kmeans','pca'].includes(method)&&(dataset?.rows||0)>100000&&!['sample','latest'].includes(config.execution_mode||'auto');
   const tunable=classifiers.includes(method)||regressors.includes(method)||method==='autoregression';
   const splitParameters=tunable||['regression','regression_compare'].includes(method);
-  const hasParameters=splitParameters||forests.includes(method)||['cox_ph','lof','kmeans','pca','dbscan','association_rules'].includes(method);
+  const hasParameters=hasCommonModelParameters(method);
   if(!hasParameters&&!['kaplan_meier'].includes(method))return null;
   const targets=options('target');
   return <div className="config-section">
-    {classifiers.includes(method)&&<SelectField searchable label={t('Class target')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
-    {['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={options('target','numeric',new Set([config.event_column||'']))} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={options('event_column','numeric',new Set([config.target]))} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
-    {method==='autoregression'&&<OrderColumns config={config} dataset={dataset} change={change}/>}
-    {hasParameters&&<details open key={method}><summary>{t('Model parameters and evaluation')}</summary>
+    {section!=='parameters'&&classifiers.includes(method)&&<SelectField searchable label={t('Category to predict')} value={config.target} options={targets} onChange={target=>change({...config,target,features:config.features.filter(f=>f!==target)})}/>}
+    {section!=='parameters'&&['kaplan_meier','cox_ph'].includes(method)&&<><SelectField searchable label={t('Duration column')} value={config.target} options={options('target','numeric',new Set([config.event_column||'']))} onChange={target=>change({...config,target,features:method==='cox_ph'?config.features.filter(f=>f!==target):[target]})}/><SelectField searchable label={t('Event column (1 event, 0 censored)')} value={config.event_column||''} options={options('event_column','numeric',new Set([config.target]))} empty={t('Select a column')} onChange={event_column=>change({...config,event_column,features:method==='cox_ph'?config.features.filter(f=>f!==event_column):config.features})}/></>}
+    {section!=='parameters'&&method==='autoregression'&&<><OrderColumns config={config} dataset={dataset} change={change}/>{numeric('lags','Lag count',12,1,60)}{numeric('horizon','Forecast steps',12,1,100)}<p className="small-note">{t('Select one measure and equally spaced time values. Evaluation is chronological, not shuffled. Scenarios vary recorded lag values.')}</p></>}
+    {section!=='inputs'&&hasParameters&&<details open key={method}><summary>{t('Model parameters and evaluation')}</summary>
       <p className="small-note">{t('Only parameters used by this method are shown. Validation limits protect shared workers.')}</p>
       {(forests.includes(method))&&numeric('n_estimators','Number of trees',100,10,200)}
       {(forests.includes(method)&&method!=='isolation_forest'||boosting.includes(method))&&<>{numeric('max_depth','Maximum tree depth',8,1,12)}{numeric('min_samples_leaf','Minimum rows per leaf',2,1,100)}</>}
@@ -78,7 +82,6 @@ export function AnalysisOptions({config,dataset,change}:{config:AnalysisConfig;d
       {method==='kmeans'&&!batch&&numeric('n_init','Initialization count',10,1,30)}
       {classifiers.includes(method)&&<SelectField label={t('Class weighting')} value={h.class_weight||'none'} options={['none','balanced'].map(value=>({value,label:t(value)}))} onChange={v=>set('class_weight',v)}/>}
       {['logistic_classification','autoregression','cox_ph','regression_compare'].includes(method)&&<NumericParameter label={method==='logistic_classification'?'Inverse regularization C':'L2 regularization alpha'} value={config.alpha??1} min={.000001} max={100000} step="any" onChange={alpha=>change({...config,alpha})}/>}
-      {method==='autoregression'&&<>{numeric('lags','Lag count',12,1,60)}{numeric('horizon','Forecast steps',12,1,100)}<p className="small-note">{t('Select one measure and equally spaced time values. Evaluation is chronological, not shuffled. Scenarios vary recorded lag values.')}</p></>}
       {method==='association_rules'&&<>{numeric('min_support','Minimum support',.1,.001,1,.01)}{numeric('min_confidence','Minimum confidence',.5,.001,1,.01)}{numeric('max_itemset','Maximum itemset size',2,2,3)}<p className="small-note">{t('One row per transaction; select 0/1 item columns. Missing transactions are excluded.')}</p></>}
       {method==='cox_ph'&&numeric('survival_time','Scenario survival horizon (duration units)',10,.001,1e9,.1)}
       <CommonModelOptions config={config} batch={batch} change={change}/>

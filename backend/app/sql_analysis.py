@@ -207,13 +207,15 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                     return clean(annotate_selection(run_frame(frame,effective),selection,request,frame))
         result=result_base(profile,request)
         if request.method=='descriptive':
-            quantile='approx_quantile' if profile['rows']>100000 else 'quantile_cont'
+            approximate=profile['rows']>100000
+            quantile='approx_quantile' if approximate else 'quantile_cont'
             rows=[];dtypes={c['name']:c['dtype'] for c in profile['columns']}
             for offset in range(0,len(features),48):
                 batch=features[offset:offset+48];terms=[]
                 for i,col in enumerate(batch):
                     v=e.finite(col) if col in numeric else f'CAST({e.ident(col)} AS VARCHAR)'
-                    expressions={'count':f'count({v})','unique':f'approx_count_distinct({v})','min':f'min({v})','max':f'max({v})'}
+                    distinct=f'least(approx_count_distinct({v}),count({v}))' if approximate else f'count(DISTINCT {v})'
+                    expressions={'count':f'count({v})','unique':distinct,'min':f'min({v})','max':f'max({v})'}
                     if col in numeric:expressions.update({'mean':f'avg({v})','std':f'stddev_samp({v})','25':f'{quantile}({v},0.25)','50':f'{quantile}({v},0.5)','75':f'{quantile}({v},0.75)','skewness':f'skewness({v})'})
                     for key,expr in expressions.items():terms.append(f'{expr} AS {key if not key.isdigit() else "q"+key}_{i}')
                 record=e.rows(connection,f'SELECT {",".join(terms)} FROM ({source})')[0]
@@ -223,8 +225,8 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                     row['missing']=profile['rows']-row['count'];rows.append(row)
             result['tables']=[{'title':'기술 통계','columns':list(rows[0]),'rows':rows}]
             result['notes']=['전체 데이터의 서버 집계 · 표준편차 ddof=1 · 결측/무한대 제외', '100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.' if quantile=='approx_quantile' else '정확한 사분위수']
-            result['notes'].append('Distinct counts are approximate. Non-numeric columns report counts, missingness, distinct counts and lexical/date ranges; numeric-only statistics are blank.')
-            result['approximate_unique']=True
+            result['notes'].append(('Distinct counts are approximate. ' if approximate else 'Distinct counts are exact. ')+'Non-numeric columns report counts, missingness, distinct counts and lexical/date ranges; numeric-only statistics are blank.')
+            result['approximate_unique']=approximate
             result['approximate_quantiles']=quantile=='approx_quantile'
             return clean(result)
         if request.method=='correlation' and request.correlation=='pearson':

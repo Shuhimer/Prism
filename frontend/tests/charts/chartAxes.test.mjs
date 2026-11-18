@@ -14,6 +14,47 @@ const scaleURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(awa
 extended=extended.replace("'./coordinateScale'",JSON.stringify(scaleURL));
 const js = ts.transpileModule(source.replace("'./forestOptions'",JSON.stringify(forestOptionsURL)).replace("'./missingnessOptions'",JSON.stringify(missingnessOptionsURL)).replace("'./diagnosticOptions'",JSON.stringify(diagnosticOptionsURL)).replace("'./networkOptions'",JSON.stringify(networkURL)).replace("'./coordinateScale'",JSON.stringify(scaleURL)).replace("'./extendedOptions'", `'data:text/javascript;base64,${Buffer.from(extended).toString('base64')}'`), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { chartOption,solidTextColor,candleTime } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const selectionJS=ts.transpileModule(await readFile(new URL('../../src/features/analytics/diagnosticSelection.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {selectDiagnostic}=await import(`data:text/javascript;base64,${Buffer.from(selectionJS).toString('base64')}`);
+test('saved regression axes and tooltip dimensions describe observed target and prediction',()=>{
+  for(const method of ['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression']){
+    const saved={method,parameters:{target:'monthly_spend_usd',features:['age_years','annual_income_usd']},plot:{kind:'scatter',data:[{x:100,y:110,group:'Prediction',size:1}]}};
+    const before=JSON.stringify(saved),selected=selectDiagnostic(saved).result;
+    assert.equal(JSON.stringify(saved),before);
+    const option=chartOption({kind:'scatter',x:'age_years',y:'annual_income_usd'},selected.plot);
+    assert.equal(option.xAxis.name,'Actual: monthly_spend_usd');
+    assert.equal(option.yAxis.name,'Prediction: monthly_spend_usd');
+    assert.equal(option.brush,undefined);
+    assert.deepEqual(option.series[0].data[0].value.slice(0,2),[100,110]);
+    const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:900,height:500});
+    try{
+      chart.setOption(option);
+      const tooltip=chart.getModel().getSeriesByIndex(0).formatTooltip(0,false);
+      assert.equal(tooltip.blocks.find(block=>block.name==='Actual: monthly_spend_usd').value,100);
+      assert.equal(tooltip.blocks.find(block=>block.name==='Prediction: monthly_spend_usd').value,110);
+      assert.match(chart.renderToSVGString(),/Actual: monthly_spend_usd/);
+      assert.match(chart.renderToSVGString(),/Prediction: monthly_spend_usd/);
+    }finally{chart.dispose();}
+  }
+});
+test('regression fallback preserves explicit diagnostic labels and raw feature coordinates',()=>{
+  const plot={kind:'scatter',x_label:'Fitted value',y_label:'Residual: actual − prediction',data:[{x:4,y:-1,group:'Residual',size:1}]};
+  const result={method:'regression',parameters:{target:'spend'},plot,diagnostics:{residual_vs_fitted:{status:'available',plot}}};
+  for(const key of [undefined,'residual_vs_fitted']){
+    const selected=selectDiagnostic(result,key).result;
+    const option=chartOption({kind:'scatter',x:'age',y:'income'},selected.plot);
+    assert.equal(option.xAxis.name,'Fitted value');
+    assert.equal(option.yAxis.name,'Residual: actual − prediction');
+  }
+  for(const method of ['kmeans','dbscan','pca','regression_compare']){
+    const raw={method,plot:{kind:'scatter',data:[{x:2,y:3,group:'A',size:1}]}};
+    assert.equal(selectDiagnostic(raw).result,raw);
+    const option=chartOption({kind:'scatter',x:'age',y:'income'},raw.plot);
+    assert.equal(option.xAxis.name,'age');
+    assert.equal(option.yAxis.name,'income');
+    assert.deepEqual(option.series[0].data[0].value.slice(0,2),[2,3]);
+  }
+});
 const start = Date.UTC(2025, 0, 1);
 const times = [start, start + 86400000, start + 9 * 86400000];
 for (const kind of ['scatter', 'bubble', 'line', 'area', 'bar', 'horizontal']) {

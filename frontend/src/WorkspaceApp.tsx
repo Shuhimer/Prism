@@ -85,7 +85,7 @@ export function WorkspaceApp() {
   const [modelsVersion,setModelsVersion] = useState(0);
   const [agentSessions,setAgentSessions] = useState<Record<string,AgentTurn[]>>({});
   const {categories,error:catalogError,retry:retryCatalog}=useAnalysisCatalog();
-  const [analysisCategory,setAnalysisCategory]=useState('guide');
+  const [analysisCategory,setAnalysisCategory]=useState('descriptive');
   const [analysisLaunch,setAnalysisLaunch]=useState<{datasetId:string;method:AnalysisMethod;nonce:string}>();
   const [requestedRun,setRequestedRun]=useState<{id:string;datasetId:string}>();
   const [analysisConfig,setAnalysisConfig] = useState<AnalysisConfig>();

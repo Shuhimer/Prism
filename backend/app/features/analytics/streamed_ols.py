@@ -136,7 +136,7 @@ def run(connection,source,profile,request,*,partition_column=None):
     points=e.rows(connection,f'SELECT {target} AS x,({prediction}) AS y,1 AS size,\'예측\' AS "group" FROM ({test}) LIMIT 5000')
     rows=[{'feature':'절편','coefficient':fit['intercept'],'coefficient_status':fit['intercept_status'],'coefficient_text':fit['intercept_text']}]+[{'feature':name,'coefficient':value,'coefficient_status':status,'coefficient_text':text} for name,value,status,text in zip(features,fit['coefficients'],fit['coefficient_statuses'],fit['coefficient_texts'])]
     result=result_base(profile,request)
-    result.update(used_rows=n,dropped_rows=profile['rows']-n,metrics=[{'label':'R²','value':r2},{'label':'RMSE','value':rmse[0],'status':rmse[1],'text':rmse[2]}],tables=[table('회귀 계수',rows)],plot={'kind':'scatter','data':points},
+    result.update(used_rows=n,dropped_rows=profile['rows']-n,metrics=[{'label':'R²','value':r2},{'label':'RMSE','value':rmse[0],'status':rmse[1],'text':rmse[2]}],tables=[table('회귀 계수',rows)],plot={'kind':'scatter','x_label':f'Actual: {request.target}','y_label':f'Prediction: {request.target}','data':points},
         applied_parameters={'estimator':'OLS sufficient statistics','parameters':{'fit_intercept':True}},
         ols={'training_rows':fit['rows'],'feature_count':len(features),'rank':fit['rank'],'rank_policy':fit['rank_policy'],'numeric_policy':fit['numeric_policy']},
         notes=[fit['numeric_policy'],'Full complete-row training/evaluation sufficient statistics precede the bounded display; raw coefficient representability is explicit.'])
