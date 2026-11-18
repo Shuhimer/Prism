@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from ... import accounts
 from . import repository as registry
-from .schemas import SQL
+from .schemas import SQL, SFTP_PORT, SFTP_ROOT
 from .drivers import connection_args
 
 
@@ -71,10 +71,10 @@ def probe(entry,timeout):
         import paramiko
         with paramiko.SSHClient() as client:
             client.load_system_host_keys();client.load_host_keys(entry['known_hosts_path']);client.set_missing_host_key_policy(paramiko.RejectPolicy())
-            client.connect(entry['host'],port=entry.get('port',22),username=entry['username'],password=get('password'),timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
+            client.connect(entry['host'],port=entry.get('port',SFTP_PORT),username=entry['username'],password=get('password'),timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
             with client.open_sftp() as sftp:
                 sftp.get_channel().settimeout(timeout)
-                sftp.stat(entry.get('root') or '/')
+                sftp.stat(entry.get('root') or SFTP_ROOT)
         return 'SFTP login / root metadata'
     if kind in {'https','rest'}:
         import requests

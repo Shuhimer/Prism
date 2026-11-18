@@ -319,6 +319,9 @@
 "/docs/images/simulation-support/dashboard-dark.png" -export-ignore
 "/docs/images/simulation-support/input-diagnostic.png" -export-ignore
 "/docs/images/simulation-support/response-grid.png" -export-ignore
+"/docs/images/source-design-20261118" -export-ignore
+"/docs/images/source-design-20261118/dashboard-object-shelf.png" -export-ignore
+"/docs/images/source-design-20261118/source-type-catalog.png" -export-ignore
 "/docs/images/sql-retention" -export-ignore
 "/docs/images/sql-retention/incremental-retention.png" -export-ignore
 "/docs/images/statistics-guidance" -export-ignore

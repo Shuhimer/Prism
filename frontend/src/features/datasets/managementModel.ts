@@ -19,3 +19,10 @@ export function unpublishedSources<T extends { id: string }>(sources: T[], datas
   const published = new Set(datasets.map(item => item.managed_source?.id).filter(Boolean));
   return sources.filter(item => !published.has(item.id));
 }
+
+/** Catalog metadata is authoritative; names and file extensions are never provenance. */
+export function datasetOriginKind(dataset: DatasetInfo): string {
+  if (dataset.managed_source?.source_kind === 'preparation') return 'preparation';
+  if (dataset.classification === 'derived') return dataset.lineage?.operation || 'derived';
+  return dataset.managed_source?.source_kind || (dataset.classification === 'source' ? 'source' : 'unknown');
+}

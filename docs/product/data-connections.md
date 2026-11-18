@@ -8,14 +8,37 @@
 
 ![연결 저장 후 접근 테스트를 통과한 관리자 화면](../images/postgres-connector/01-postgres-connection.png)
 
-1. **연결 추가**를 누르고 연결 이름과 유형을 선택합니다. 유형 선택 목록에서 바로 입력해 검색할 수 있습니다.
+1. **연결 추가**를 누르고 연결 이름과 유형을 선택합니다. 유형 선택 목록에서 바로 입력해 검색할 수 있습니다. 데이터베이스·저장소·레이크하우스/API 그룹과 유형 이름 옆 아이콘으로 원천을 찾습니다. 아이콘과 함께 표시되는 유형 이름을 확인하세요.
 2. 허용 테이블은 한 줄에 하나씩 `schema.table`로 입력합니다. 업로드한 SQLite의 테이블은 `main.orders`, BigQuery는 `project.dataset.table` 형식입니다. 객체 저장소는 버킷/컨테이너와 허용 경로를 지정합니다.
-3. DB 종류에 맞게 표시되는 URI placeholder를 참고하여 실제 접속 정보를 입력합니다. Oracle·SQL Server·Snowflake는 추가 옵션이 포함되고 SQLite·DuckDB는 URI 대신 DB 파일을 업로드합니다. 저장 후 내부 테이블 목록이 표시됩니다. placeholder는 자동 입력되지 않습니다. 별표(*)가 붙은 항목이 필수입니다. S3는 액세스 키·시크릿 키를 함께 입력하거나 실행 환경의 IAM 인증을 사용합니다. GCS·BigQuery·Athena 등은 배포 인증을 사용합니다.
+3. DB 종류에 맞게 표시되는 URI 예시를 참고하여 실제 접속 정보를 입력합니다. Oracle·SQL Server·Snowflake는 추가 옵션이 포함되고 SQLite·DuckDB는 URI 대신 DB 파일을 업로드합니다. 저장 후 내부 테이블 목록이 표시됩니다. URI 예시는 자동 입력되지 않습니다. 별표(*)가 붙은 항목이 필수입니다. S3는 액세스 키·시크릿 키를 함께 입력하거나 실행 환경의 IAM 인증을 사용합니다. GCS·BigQuery·Athena 등은 배포 인증을 사용합니다.
 4. **저장 → 연결 테스트**를 선택합니다. 테스트 범위를 결과에서 확인하고, 데이터 관리에서 실제 테이블/파일을 가져와 추출 권한까지 확인합니다.
 
-제한 시간의 기본값은 60초입니다. 관리자가 지정한 값은 사용자 연결 선택 시 기본값으로 채워지고 사용자가 다시 변경할 수 있습니다. 저장하지 않은 변경사항이 있으면 테스트를 실행할 수 없습니다.
+새 연결의 제한 시간 칸은 비어 있고 `60`이 표시되며, 비워 저장하면 60초를 적용합니다. 기존 연결에서는 저장된 제한 시간을 표시합니다. 데이터 가져오기에서는 선택한 연결의 제한 시간을 기본값으로 안내하며, 빈칸이면 그 값을 사용하고 직접 입력하면 해당 실행에 적용합니다. 저장하지 않은 변경사항이 있으면 테스트를 실행할 수 없습니다.
 
-저장 후 인증정보 칸이 비어 보이는 것은 정상입니다. 빈칸으로 저장하면 기존 인증정보를 유지하고, 새 값을 입력하면 교체합니다.
+저장한 연결을 다시 열면 일반 설정에는 기존 값이 표시되고, URI·비밀번호·토큰 등 인증정보 칸은 비어 보입니다. 빈 인증정보 칸으로 저장하면 기존 값을 유지하고 새 값을 입력하면 교체합니다. 새 연결의 필수 인증정보는 직접 입력해야 합니다. 빈칸 저장으로 기존 인증정보를 삭제할 수는 없습니다.
+
+![원천 유형을 데이터베이스·스토리지·레이크하우스/API 그룹에서 고르는 화면](../images/source-design-20261118/source-type-catalog.png)
+
+*2026-11-18 로컬 검증 화면입니다. 예시 이름과 직접 입력한 제한 시간 90초를 사용하며, 실제 DB 접속 성공 화면은 아닙니다. 펼친 목록은 현재 보이는 유형 일부입니다.*
+
+### URI 예시와 실제 기본값 구분
+
+회색으로 표시되는 주소·테이블·JSON은 입력 형식 예시입니다. `db.example.com`, `reader`, `password`, `analytics` 등을 실제 서버·계정·DB 이름으로 바꾸세요. URI 안의 포트도 예시에 포함된 값이며 별도 입력값으로 자동 채워지지 않습니다.
+
+| 원천 유형 | 필수 URI 입력 예시 |
+| --- | --- |
+| PostgreSQL | `postgresql://reader:password@db.example.com:5432/analytics` |
+| MySQL·MariaDB | `mysql+pymysql://reader:password@db.example.com:3306/analytics` |
+| Oracle | `oracle+oracledb://reader:password@db.example.com:1521/?service_name=ORCLPDB1` |
+| SQL Server | `mssql+pyodbc://reader:password@db.example.com:1433/analytics?driver=FreeTDS` |
+| ClickHouse | `clickhousedb://reader:password@db.example.com:8123/analytics` |
+| Trino | `trino://reader@db.example.com:8080/catalog/schema` |
+| Snowflake | `snowflake://reader:password@account/database/schema?warehouse=WH&role=ROLE` |
+| Custom JDBC | `jdbc:postgresql://db.example.com:5432/analytics` |
+
+Oracle 서비스 이름, SQL Server 드라이버, Snowflake 웨어하우스·역할도 환경에 맞춰 변경합니다. Custom JDBC는 등록된 JAR 파일명·드라이버 클래스·사용자 이름·비밀번호를 별도로 지정합니다. URI 예시만 입력해도 드라이버나 접속 대상이 설치·생성되지는 않습니다.
+
+실제로 빈칸일 때 적용되는 기본값은 **제한 시간 60초**, **SFTP 포트 22·허용 루트 경로 `/`**, **REST 최대 페이지 수 10,000**입니다. SFTP 포트·루트 경로와 REST 최대 페이지 수의 저장된 별도 값을 지우고 저장하면 해당 기본값으로 돌아갑니다. 다른 호스트·DB·계정·허용 테이블은 자동으로 정하지 않습니다. SQLite·DuckDB는 URI가 아니라 **데이터베이스 파일**을 업로드하며, 기존 연결을 수정할 때 새 파일을 선택하지 않으면 저장된 파일을 유지합니다.
 
 ### REST API 연결 설정
 

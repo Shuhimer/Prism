@@ -5,10 +5,18 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+SFTP_PORT = 22
+SFTP_ROOT = '/'
+REST_MAX_PAGES = 10_000
+
 SQL = {'postgres':'postgresql','mysql':'mysql+pymysql','mariadb':'mysql+pymysql','oracle':'oracle+oracledb','sqlserver':'mssql+pyodbc','sqlite':'sqlite','duckdb':'duckdb','clickhouse':'clickhousedb','trino':'trino','snowflake':'snowflake'}
 NAMES = {'postgres':'PostgreSQL','mysql':'MySQL','mariadb':'MariaDB','oracle':'Oracle','sqlserver':'SQL Server','sqlite':'SQLite','duckdb':'DuckDB','clickhouse':'ClickHouse','trino':'Trino','snowflake':'Snowflake','s3':'S3 / MinIO','gcs':'Google Cloud Storage','azure':'Azure Blob','https':'HTTPS files','sftp':'SFTP','jdbc':'Custom JDBC','iceberg':'Apache Iceberg','delta':'Delta Lake','bigquery':'BigQuery','athena':'Amazon Athena','rest':'REST JSON'}
-def field(key,label,type='text',required=False,placeholder=''):
-    return dict(key=key,label=label,type=type,required=required,placeholder=placeholder)
+def field(key,label,type='text',required=False,placeholder='',default_value=None):
+    result=dict(key=key,label=label,type=type,required=required,placeholder=placeholder)
+    if default_value is not None:
+        result['default_value']=default_value
+        result['placeholder']=str(default_value)
+    return result
 TABLES=field('tables','Allowed tables / resources','lines',True,'analytics.orders')
 URI_EXAMPLES = {
  'postgres':'postgresql://reader:password@db.example.com:5432/analytics',
@@ -29,13 +37,13 @@ FIELDS.update({
  'gcs':[field('bucket','Bucket',required=True),field('prefix','Allowed prefix')],
  'azure':[field('container','Container',required=True),field('prefix','Allowed prefix'),field('connection_string','Connection string','secret',True,'DefaultEndpointsProtocol=https;AccountName=account;AccountKey=key;EndpointSuffix=core.windows.net')],
  'https':[field('base_url','Base URL',required=True,placeholder='https://files.example.com'),field('prefix','Allowed prefix')],
- 'sftp':[field('host','Host',required=True,placeholder='sftp.example.com'),field('port','Port','number',placeholder='22'),field('username','Username',required=True),field('root','Allowed root'),field('prefix','Allowed prefix'),field('known_hosts_path','Known hosts file',required=True),field('password','Password','secret',True)],
+ 'sftp':[field('host','Host',required=True,placeholder='sftp.example.com'),field('port','Port','number',default_value=SFTP_PORT),field('username','Username',required=True),field('root','Allowed root',default_value=SFTP_ROOT),field('prefix','Allowed prefix'),field('known_hosts_path','Known hosts file',required=True),field('password','Password','secret',True)],
  'jdbc':[TABLES,RESOURCE,field('jar','Registered JAR filename',required=True),field('driver_class','Driver class',required=True),field('jdbc_url','JDBC URL','secret',True,'jdbc:postgresql://db.example.com:5432/analytics'),field('username','Username','secret',True),field('password','Password','secret',True)],
  'iceberg':[TABLES,field('catalog_properties','Catalog properties','json',True,'{"type":"rest","uri":"https://catalog.example.com"}'),field('credential','Catalog credential','secret')],
  'delta':[TABLES,field('tables_map','Table locations','json',True,'{"analytics.orders":"s3://bucket/orders"}')],
  'bigquery':[TABLES,field('billing_project','Billing project',required=True),field('location','Location'),field('maximum_bytes_billed','Maximum billed bytes','number')],
  'athena':[TABLES,field('region','Region',required=True),field('workgroup','Workgroup',required=True),field('output_location','Query result S3 location',required=True,placeholder='s3://query-results/prism/')],
- 'rest':[TABLES,field('base_url','Base URL',required=True,placeholder='https://api.example.com'),field('resources','Resource paths','json',True,'{"orders":"/orders"}'),field('max_pages','Maximum pages','number'),field('token','Bearer token','secret')],
+ 'rest':[TABLES,field('base_url','Base URL',required=True,placeholder='https://api.example.com'),field('resources','Resource paths','json',True,'{"orders":"/orders"}'),field('max_pages','Maximum pages','number',default_value=REST_MAX_PAGES),field('token','Bearer token','secret')],
 })
 # JDBC credentials and drivers are separate; drivers remain deployment-controlled.
 def catalog():

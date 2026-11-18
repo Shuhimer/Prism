@@ -11,6 +11,7 @@ import pyarrow.parquet as pq
 import psycopg
 from psycopg import sql
 from pydantic import BaseModel, Field
+from .features.connections.schemas import SFTP_PORT, SFTP_ROOT
 from fastapi import APIRouter, HTTPException, Header
 from fastapi.responses import JSONResponse
 from . import imports, jobs, storage
@@ -320,9 +321,9 @@ def import_object(spec:dict):
             if entry.get('known_hosts_path'): ssh.load_host_keys(entry['known_hosts_path'])
             ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
             try:
-                ssh.connect(entry['host'],port=int(entry.get('port',22)),username=entry['username'],password=credential(entry,'password'),timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
+                ssh.connect(entry['host'],port=int(entry.get('port',SFTP_PORT)),username=entry['username'],password=credential(entry,'password'),timeout=timeout,auth_timeout=timeout,banner_timeout=timeout,look_for_keys=False,allow_agent=False)
                 with ssh.open_sftp() as sftp:
-                    allowed=sftp.normalize(join('/',entry.get('root','').strip('/')))
+                    allowed=sftp.normalize(join('/',entry.get('root',SFTP_ROOT).strip('/')))
                     remote=sftp.normalize(join(allowed,full_key))
                     if not remote.startswith(allowed.rstrip('/')+'/'): raise HTTPException(403,'허용된 SFTP 경로 밖의 파일입니다.')
                     before=sftp.stat(remote);expected=before.st_size

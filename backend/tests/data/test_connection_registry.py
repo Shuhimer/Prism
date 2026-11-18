@@ -85,6 +85,37 @@ def test_database_uri_placeholders_are_type_specific(client):
     assert 'sqlite' not in URI_EXAMPLES and 'duckdb' not in URI_EXAMPLES
 
 
+
+def test_catalog_marks_real_optional_defaults(client):
+    forms={entry['kind']:entry for entry in client.get('/api/admin/connections').json()['types']}
+    defaults={(kind,field['key']):field['default_value'] for kind,entry in forms.items() for field in entry['fields'] if 'default_value' in field}
+    assert defaults=={('sftp','port'):22,('sftp','root'):'/',('rest','max_pages'):10000}
+    assert all(field['placeholder']==str(field['default_value']) for entry in forms.values() for field in entry['fields'] if 'default_value' in field)
+    assert all(not field['required'] for entry in forms.values() for field in entry['fields'] if 'default_value' in field)
+    assert ConnectionSpec(**spec()).timeout_seconds==60
+    result=client.post('/api/admin/connections',json=spec())
+    assert result.status_code==200,result.text
+    assert result.json()['timeout_seconds']==60
+    assert result.json()['settings']=={'tables':['public.orders']}
+
+
+
+@pytest.mark.parametrize(('kind','key','override','default','settings','secrets'),[
+    ('rest','max_pages',3,10000,{'tables':['orders'],'resources':{'orders':'/orders'},'base_url':'https://api.example.com'},{}),
+    ('sftp','port',2222,22,{'host':'sftp.example.com','username':'reader','known_hosts_path':'/etc/ssh/known_hosts'},{'password':'secret'}),
+    ('sftp','root','/reports','/',{'host':'sftp.example.com','username':'reader','known_hosts_path':'/etc/ssh/known_hosts'},{'password':'secret'}),
+])
+def test_clearing_optional_setting_restores_runtime_default(client,kind,key,override,default,settings,secrets):
+    value={'alias':'source','kind':kind,'settings':{**settings,key:override},'secrets':secrets}
+    response=client.post('/api/admin/connections',json=value)
+    assert response.status_code==200,response.text
+    assert registry.runtime_entries()['source'][key]==override
+    response=client.post('/api/admin/connections',json={**value,'settings':settings,'secrets':{},'revision':1})
+    assert response.status_code==200,response.text
+    assert key not in response.json()['settings']
+    assert registry.runtime_entries()['source'].get(key,default)==default
+
+
 def test_sqlite_probe_job_import_and_delete(client,tmp_path):
     path=tmp_path/'source.db'
     with sqlite3.connect(path) as conn:

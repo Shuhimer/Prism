@@ -3,6 +3,7 @@ import argparse, json, shutil, sqlite3
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from browser_navigation import navigation_item
+from browser_inputs import select_value
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--output',default='/tmp/connections-ui');args=parser.parse_args();out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 source=out/'demo-source.sqlite3'
 with sqlite3.connect(source) as connection:
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
  dialog=page.get_by_role('dialog',name='설정',exact=True)
  dialog.get_by_role('button',name='연결 추가',exact=True).click()
  dialog.get_by_role('textbox',name='연결 이름',exact=True).fill('qa_sales')
- select=dialog.get_by_role('combobox',name='연결 유형',exact=True);select.fill('SQLite');page.get_by_role('option',name='데이터베이스 · SQLite',exact=True).click()
+ select=dialog.get_by_role('combobox',name='연결 유형',exact=True);select_value(select,'sqlite')
  expect(dialog.get_by_role('button',name='저장',exact=True)).to_be_disabled()
  expect(dialog.get_by_label('연결 URI',exact=False)).to_have_count(0)
  dialog.get_by_label('데이터베이스 파일',exact=False).set_input_files(str(source))
@@ -45,7 +46,9 @@ with sync_playwright() as pw:
  dialog.get_by_role('button',name='설정 닫기',exact=True).click()
  page.get_by_role('button',name='가져오기 / 연결',exact=True).click()
  page.get_by_role('combobox',name='등록된 연결',exact=True).fill('qa_sales');page.get_by_role('option',name='qa_sales · SQLITE',exact=True).click()
- expect(page.get_by_label('연결·읽기 제한 시간 (초, 기본 60)',exact=True)).to_have_value('90')
+ sql_timeout=page.get_by_label('연결·읽기 제한 시간 (초, 기본 60)',exact=True)
+ expect(sql_timeout).to_have_value('')
+ expect(sql_timeout).to_have_attribute('placeholder','90')
  page.get_by_label('결과 데이터셋 이름',exact=True).fill('SQLite 매출 4800행')
  page.get_by_role('textbox',name='SQL',exact=True).fill('SELECT * FROM main.orders WHERE month >= :dt')
  page.get_by_role('combobox',name='값 기준',exact=True).select_option('literal')
@@ -77,7 +80,7 @@ with sync_playwright() as pw:
  # Check every connector form can render; no credentials are entered for external systems.
  for kind in page.request.get(args.url+'/api/admin/connections').json()['types']:
   dialog.get_by_role('button',name='연결 추가',exact=True).click()
-  field=dialog.get_by_role('combobox',name='연결 유형',exact=True);field.fill(kind['label']);page.get_by_role('option').filter(has_text=kind['label']).last.click()
+  field=dialog.get_by_role('combobox',name='연결 유형',exact=True);select_value(field,kind['kind'])
   assert dialog.locator('.connection-fields').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
   uri=next((f for f in kind['fields'] if f['key']=='dsn'),None)
   if uri:

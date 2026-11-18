@@ -1,6 +1,15 @@
-export type ConnectionField = { key: string; label: string; type: 'text' | 'secret' | 'number' | 'lines' | 'json' | 'file'; required: boolean; placeholder: string };
+export type ConnectionField = { key: string; label: string; type: 'text' | 'secret' | 'number' | 'lines' | 'json' | 'file'; required: boolean; placeholder: string; default_value?: number | string };
 export type ConnectionType = { kind: string; label: string; group: string; fields: ConnectionField[]; authentication: string };
 export type Connection = { alias: string; kind: string; settings: Record<string, unknown>; credential_fields: string[]; enabled: boolean; timeout_seconds: number; revision: number; origin: 'managed' };
+export const DEFAULT_CONNECTION_TIMEOUT = 60;
+export function connectionTimeout(value: string): number {
+  const timeout = value.trim() ? Number(value) : DEFAULT_CONNECTION_TIMEOUT;
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600) throw new Error('Timeout must be between 1 and 3600 seconds.');
+  return timeout;
+}
+export function connectionPlaceholder(field: ConnectionField): string {
+  return field.default_value === undefined ? field.placeholder : String(field.default_value);
+}
 export type RestResource = {name:string;path:string};
 export type Draft = { restResources?:RestResource[]; alias: string; kind: string; values: Record<string, string>; stored: string[]; enabled: boolean; timeout: string; revision: number };
 // Legacy settings may contain extra resource mappings. Keep their raw editor
@@ -19,13 +28,17 @@ function editableResources(row: Connection | undefined, kind: string): RestResou
 
 export function draftFor(row?: Connection, kind = 'postgres'): Draft {
   const restResources = editableResources(row, row?.kind ?? kind);
-  return { restResources, alias: row?.alias || '', kind: row?.kind || kind, values: Object.fromEntries(Object.entries(row?.settings || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join('\n') : typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)])), stored: row?.credential_fields || [], enabled: row?.enabled ?? true, timeout: String(row?.timeout_seconds || 60), revision: row?.revision || 0 };
+  return { restResources, alias: row?.alias || '', kind: row?.kind || kind, values: Object.fromEntries(Object.entries(row?.settings || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join('\n') : typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)])), stored: row?.credential_fields || [], enabled: row?.enabled ?? true, timeout: row ? String(row.timeout_seconds ?? DEFAULT_CONNECTION_TIMEOUT) : '', revision: row?.revision || 0 };
+}
+/** Switching source type resets source fields while retaining connection-level choices. */
+export function draftWithKind(draft:Draft,kind:string):Draft {
+  if(!kind||kind===draft.kind||draft.revision)return draft;
+  return {...draftFor(undefined,kind),alias:draft.alias,enabled:draft.enabled,timeout:draft.timeout};
 }
 export function connectionPayload(draft: Draft, type?: ConnectionType) {
   if (!type) throw new Error('Choose a connection type.');
   if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(draft.alias)) throw new Error('Use a name starting with a letter, followed by letters, numbers, _ or - (up to 64 characters).');
-  const timeout = Number(draft.timeout);
-  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600) throw new Error('Timeout must be between 1 and 3600 seconds.');
+  const timeout = connectionTimeout(draft.timeout);
   let values=draft.values;
   if(draft.kind==='rest'&&draft.restResources){
     const rows=draft.restResources.map(row=>({name:row.name.trim(),path:row.path.trim()}));

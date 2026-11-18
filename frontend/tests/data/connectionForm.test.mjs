@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/connections/connectionForm.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { draftFor, connectionPayload } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { draftFor, draftWithKind, connectionPayload, connectionPlaceholder, connectionTimeout } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const type={kind:'postgres',fields:[{key:'dsn',type:'secret',required:true},{key:'tables',type:'lines',required:true},{key:'config',type:'json'}]};
 test('missing credentials and invalid timeout rejected before save',()=>{
  const draft={...draftFor(),alias:'sales',values:{tables:'public.orders'}};
@@ -47,4 +47,53 @@ test('REST rows reject duplicate names and incomplete or unsafe paths',()=>{
 });
 test('REST configurations with extra mappings round-trip unchanged',()=>{
  const row={alias:'api',kind:'rest',settings:{tables:['orders'],resources:{orders:'/orders',extra:'/extra'},base_url:'https://example.com'},credential_fields:[],revision:1,timeout_seconds:60,enabled:true};const draft=draftFor(row);assert.equal(draft.restResources,undefined);assert.deepEqual(connectionPayload(draft,restType).settings,row.settings);
+});
+
+test('new timeout is a placeholder default and blank saves the effective timeout',()=>{
+ const draft={...draftFor(),alias:'sales',stored:['dsn'],values:{tables:'public.orders'}};
+ assert.equal(draft.timeout,'');
+ for(const timeout of ['', '   '])assert.equal(connectionPayload({...draft,timeout},type).timeout_seconds,60);
+ assert.equal(connectionTimeout('90'),90);
+ assert.equal(connectionPayload({...draft,timeout:'90'},type).timeout_seconds,90);
+});
+test('optional numeric defaults stay blank and omitted until explicitly overridden',()=>{
+ for(const [kind,key,default_value] of [['sftp','port',22],['rest','max_pages',10000]]){
+  const field={key,type:'number',required:false,placeholder:'',default_value};
+  const numericType={kind,fields:[field]};
+  const draft={...draftFor(undefined,kind),alias:'source',restResources:undefined};
+  assert.equal(draft.values[key],undefined);
+  assert.equal(connectionPlaceholder(field),String(default_value));
+  assert.deepEqual(connectionPayload(draft,numericType).settings,{});
+  draft.values[key]='123';assert.equal(connectionPayload(draft,numericType).settings[key],123);
+  draft.values[key]='  ';assert.deepEqual(connectionPayload(draft,numericType).settings,{});
+ }
+});
+test('editing retains custom numeric settings and timeout until changed',()=>{
+ const draft=draftFor({alias:'files',kind:'sftp',settings:{port:2222},credential_fields:['password'],revision:3,timeout_seconds:125,enabled:false});
+ const numericType={kind:'sftp',fields:[{key:'port',type:'number',default_value:22}]};
+ assert.equal(draft.timeout,'125');assert.equal(draft.values.port,'2222');
+ const payload=connectionPayload(draft,numericType);
+ assert.equal(payload.settings.port,2222);assert.equal(payload.timeout_seconds,125);assert.equal(payload.enabled,false);
+ assert.equal(payload.revision,3);
+ draft.values.port='';draft.timeout='';
+ assert.deepEqual(connectionPayload(draft,numericType).settings,{});
+ assert.equal(connectionPayload(draft,numericType).timeout_seconds,60);
+});
+test('URI examples remain placeholders and never satisfy required credentials',()=>{
+ const field={key:'dsn',type:'secret',required:true,placeholder:'postgresql://reader:password@db.example.com:5432/analytics'};
+ assert.equal(connectionPlaceholder(field),field.placeholder);
+ const draft={...draftFor(),alias:'sales',values:{tables:'public.orders'}};
+ assert.equal(draft.values.dsn,undefined);
+ assert.throws(()=>connectionPayload(draft,{kind:'postgres',fields:[field]}),/required/);
+});
+
+test('source type selection preserves same-kind edits and connection-level choices',()=>{
+ const draft={...draftFor(),alias:'sales',enabled:false,timeout:'95',values:{dsn:'postgresql://reader:secret@host/db',tables:'public.orders'}};
+ assert.equal(draftWithKind(draft,'postgres'),draft);
+ assert.equal(draftWithKind(draft,''),draft);
+ const switched=draftWithKind(draft,'rest');
+ assert.equal(switched.alias,'sales');assert.equal(switched.enabled,false);assert.equal(switched.timeout,'95');
+ assert.equal(switched.kind,'rest');assert.deepEqual(switched.values,{});
+ assert.deepEqual(switched.restResources,[{name:'',path:''}]);
+ const saved={...draft,revision:3};assert.equal(draftWithKind(saved,'mysql'),saved);
 });

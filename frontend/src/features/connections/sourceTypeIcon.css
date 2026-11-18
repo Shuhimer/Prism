@@ -1,0 +1,5 @@
+.source-type-icon{display:inline-block;flex-shrink:0;vertical-align:middle;color:currentColor}
+.connection-source-name{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.connection-source-name strong{overflow-wrap:anywhere;min-width:0}
+.source-type-mark{background-color:currentColor;mask-repeat:no-repeat;mask-position:center;mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain}
+@media(forced-colors:active){.source-type-mark{background-color:CanvasText;forced-color-adjust:none}}

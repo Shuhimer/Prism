@@ -10,6 +10,7 @@ import pyarrow.parquet as pq
 from fastapi import HTTPException
 
 from . import imports
+from .features.connections.schemas import REST_MAX_PAGES
 from .features.connections.repository import credential
 
 KINDS = {'iceberg', 'delta', 'bigquery', 'athena', 'rest'}
@@ -153,7 +154,7 @@ def _batches(spec, entry, deadline):
         cursor = None
         seen = set()
         with requests.Session() as session:
-            for _ in range(int(entry.get('max_pages', 10000))):
+            for _ in range(int(entry.get('max_pages', REST_MAX_PAGES))):
                 if time.monotonic() > deadline: raise HTTPException(504, 'REST 조회 시간이 초과되었습니다.')
                 params = {'cursor':cursor} if cursor else None
                 with session.get(base.rstrip('/') + path, params=params, headers=headers, timeout=min(timeout, max(1, deadline-time.monotonic())), allow_redirects=False, stream=True) as response:

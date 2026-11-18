@@ -1,6 +1,7 @@
 import type {SourceSchemaChange} from './features/datasets/quality';
 import { t } from './i18n';
 export type ManagedSourceSummary = {
+  source_kind?: string | null;
   incremental?:{mode:'append_only';key:string;watermark:string;overlap:number;full_refresh_every:number;append_only_confirmed:true;retention?:{max_rows:number|null;max_age_days:number|null;time_column:string|null}|null}|null;
   incremental_state?:{cursor:{watermark:string;key:string};refreshes_since_full:number;last_full_reconcile_at:string}|null;
   schema_change?:SourceSchemaChange|null;
