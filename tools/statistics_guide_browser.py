@@ -96,7 +96,7 @@ def run(review, language='en'):
                 # The dataset list is populated from the same real API upload.
                 expect(page.locator('.dataset-list button').filter(has_text='guided-study.csv')).to_be_visible()
                 open_guide(page, url, language)
-                expect(page.locator('[data-guide-option]')).to_have_count(6)
+                expect(page.locator('[data-guide-option]')).to_have_count(7)
                 review.capture(page, '01-guide-root-desktop.png')
 
                 # Numeric independent two-group route and focus transfer.

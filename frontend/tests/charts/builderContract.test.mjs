@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {chartXAxis,changeChartInput,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey,chartRenderKey}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {chartXAxis,changeChartInput,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey,chartRenderKey,chartAvailability,chartColumnAllowed}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const config={kind:'bar',title:'Revenue',color:'#123456',x:'group',y:'value',aggregation:'sum',cross_filters:[{column:'region',operator:'in',values:['East']}]};
 test('canvas identity excludes the heading but includes every present and future display setting',()=>{
  assert.equal(chartRenderKey(config),chartRenderKey({...config,title:'Edited'}));
@@ -33,6 +33,50 @@ test('specialized chart queries preserve the relationship revision in request an
  }
 });
 const dataset={columns:[['group','VARCHAR',false],['region','VARCHAR',false],['time','TIMESTAMP',false],['value','DOUBLE',true],['other','DOUBLE',true],['low','DOUBLE',true],['high','DOUBLE',true],['target','DOUBLE',true]].map(([name,dtype,numeric])=>({name,dtype,numeric}))};
+const allKinds=(await readFile(new URL('../../src/types.ts',import.meta.url),'utf8')).match(/export const chartKinds = \[([^\]]+)/)[1].match(/'[^']+'/g).map(value=>value.slice(1,-1));
+test('all 47 structural availability contracts use cached schema and coverage without raw rows',()=>{
+ assert.equal(allKinds.length,47);
+ for(const kind of allKinds){
+  const source={...dataset,rows:100,columns:dataset.columns.map(c=>({...c,missing:0})),get preview(){throw Error('must not scan raw rows');}};
+  assert.deepEqual(chartAvailability(kind,source),[],kind);
+  assert.ok(chartAvailability(kind,{columns:source.columns,rows:0}).length||kind==='missingness',kind);
+  const missing={rows:100,columns:source.columns.map(c=>({...c,missing:100}))};
+  assert.ok(chartAvailability(kind,missing).length||kind==='missingness',kind);
+ }
+});
+test('structural eligibility separates categorical/time/numeric data from unknown semantic roles',()=>{
+ const text={rows:10,columns:[{name:'a',dtype:'VARCHAR',numeric:false,missing:0},{name:'b',dtype:'VARCHAR',numeric:false,missing:0}]};
+ const time={rows:10,columns:[{name:'a',dtype:'TIMESTAMP',numeric:false,missing:0},{name:'b',dtype:'DATE',numeric:false,missing:0}]};
+ for(const kind of ['bar','pie','mosaic','network','missingness','sunburst'])assert.deepEqual(chartAvailability(kind,text),[],kind);
+ for(const kind of ['scatter','histogram','acf','candlestick','calendar','heatmap','forest'])assert.ok(chartAvailability(kind,text).length,kind);
+ for(const kind of ['scatter','bubble','density2d','parallel','scatter_matrix','calendar'])assert.deepEqual(chartAvailability(kind,time),[],kind);
+ assert.ok(chartAvailability('gantt',time).length);
+ const nums={rows:1,columns:[{name:'one',dtype:'DOUBLE',numeric:true,missing:0,unique:1}]};
+ for(const kind of ['interval','bullet','forest','qq','histogram'])assert.deepEqual(chartAvailability(kind,nums),[],kind);
+ assert.equal(chartDefaults(config,'bullet',nums).target,'');
+ for(const kind of ['acf','pacf','bland_altman','dumbbell','heatmap'])assert.ok(chartAvailability(kind,nums).length,kind);
+});
+test('ordered-series defaults and dropdown roles require separate order and measurement columns',()=>{
+ const source={columns:[{name:'value',numeric:true,dtype:'DOUBLE'},{name:'order',numeric:true,dtype:'INTEGER'}]};
+ for(const kind of ['acf','pacf']){
+  const mapped=chartDefaults({...config,x:'value',y:'value'},kind,source);
+  assert.equal(mapped.x,'order');assert.deepEqual(chartInputIssues(mapped,source),[]);
+  assert.ok(chartInputIssues({...mapped,x:'value'},source).some(issue=>issue.includes('distinct')));
+  assert.equal(chartColumnAllowed(mapped,'x',source.columns[0]),false);
+  assert.equal(chartColumnAllowed(mapped,'y',source.columns[1]),false);
+  assert.ok(chartInputIssues({...mapped,group:'value'},source).length);
+  assert.ok(chartInputIssues({...mapped,time_unit:'day'},source).length);
+ }
+});
+test('typed dropdown roles exclude incompatible coordinates',()=>{
+ const nested={name:'nested',numeric:false,dtype:'STRUCT(a INTEGER)'},date={name:'date',numeric:false,dtype:'DATE'},text={name:'category',numeric:false,dtype:'VARCHAR'},num={name:'value',numeric:true,dtype:'DOUBLE'};
+ for(const kind of ['calendar','candlestick','gantt']){assert.equal(chartColumnAllowed({...config,kind},'x',date),true);assert.equal(chartColumnAllowed({...config,kind},'x',text),false);}
+ for(const kind of ['network','mosaic','forest'])assert.equal(chartColumnAllowed({...config,kind},'x',nested),false);
+ assert.equal(chartColumnAllowed({...config,kind:'scatter'},'y',date),true);
+ assert.equal(chartColumnAllowed({...config,kind:'qq',aggregation:'count'},'y',text),false);
+ assert.equal(chartColumnAllowed({...config,kind:'bar',aggregation:'count'},'y',text),true);
+ assert.equal(chartColumnAllowed(config,'target',num),true);
+});
 test('chart defaults use meaningful named roles and retain compatible time and population settings',()=>{
  const interval=chartDefaults(config,'interval',dataset);assert.equal(interval.lower,'low');assert.equal(interval.upper,'high');
  assert.equal(chartDefaults(config,'bullet',dataset).target,'target');
@@ -50,9 +94,9 @@ test('text-only count charts remain valid and missing optional group stays optio
  assert.equal(chartDefaults(config,'box',numeric).x,'');
  assert.equal(chartDefaults(config,'bullet',{columns:[{name:'value',numeric:true,dtype:'DOUBLE'}]}).target,'');
 });
-test('all 42 chart defaults satisfy metadata contracts on a compatible dataset',()=>{
+test('all 47 chart defaults satisfy metadata contracts on a compatible dataset',()=>{
  const columns=[...dataset.columns,{name:'longitude',dtype:'DOUBLE',numeric:true},{name:'latitude',dtype:'DOUBLE',numeric:true}];
- for(const kind of ['line','area','bar','horizontal','stacked','scatter','bubble','histogram','box','pie','donut','heatmap','radar','funnel','treemap','waterfall','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt']){
+ for(const kind of ['line','area','bar','horizontal','stacked','scatter','bubble','histogram','box','pie','donut','heatmap','radar','funnel','treemap','waterfall','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','pacf','forest','missingness','network','qq']){
   const mapped=chartDefaults({...config,bins:15,filter_column:'',filter_value:''},kind,{columns});
   assert.deepEqual(chartInputIssues(mapped,{columns}),[],kind);
  }
@@ -180,3 +224,5 @@ test('categorical node roles exclude array values and accept enum values',()=>{
  assert.ok(chartInputIssues({...config,kind:'network',x:'array',group:'label',y:'',aggregation:'count'},{columns}).length);
  assert.deepEqual(chartInputIssues({...config,kind:'network',x:'enum',group:'label',y:'',aggregation:'count'},{columns}),[]);
 });
+
+test('inactive point size cannot block categorical count charts',()=>{assert.deepEqual(chartInputIssues({...config,aggregation:'count',y:'group',size:'group'},dataset),[]);assert.ok(chartInputIssues({...config,kind:'bubble',x:'value',size:'group'},dataset).some(x=>x.includes('size')));});

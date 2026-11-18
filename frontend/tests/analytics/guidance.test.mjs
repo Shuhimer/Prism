@@ -67,3 +67,25 @@ test('invalid options, answers outside the active path and cycles reject',()=>{
  const cyclic={version:1,start:'q',nodes:{q:{kind:'question',title:'Q',options:[{value:'loop',label:'Loop',next:'q'}]}}};
  assert.throws(()=>walkGuide(cyclic,{q:'loop'}),/Invalid analysis guide graph/);
 });
+
+test('reference and normality purposes are explicit optional branches preserving existing routes',()=>{
+ assert.equal(spec.version,2);
+ assert.equal(walkGuide(spec,{goal:'describe'}).node_id,'describe');
+ for(const [purpose,expected] of Object.entries({proportion:['binomial_test'],categorical:['chi_square_gof'],median:['sign_test'],normality:['qq','normality']})){
+  const position=walkGuide(spec,{goal:'diagnostics',reference_question:purpose});
+  assert.equal(position.node.kind,'result');
+  assert.deepEqual(position.node.recommendations.map(item=>item.method),expected);
+  assert.ok(position.path.length<=12);
+ }
+ assert.match(walkGuide(spec,{goal:'diagnostics',reference_question:'normality'}).node.next_steps.join(' '),/optional, not a required gate/);
+});
+
+test('workflow reflects executable inputs without marking assumptions or inspection complete',async()=>{
+ const source=await readFile(new URL('../../src/features/analytics/guidance/workflowState.ts',import.meta.url),'utf8');
+ const {workflowStage}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+ assert.equal(workflowStage({busy:false,hasResult:false,checking:true,valid:true}),'configure');
+ assert.equal(workflowStage({busy:false,hasResult:false,checking:false,valid:false}),'configure');
+ assert.equal(workflowStage({busy:false,hasResult:false,checking:false,valid:true}),'run');
+ assert.equal(workflowStage({busy:true,hasResult:false,checking:false,valid:true}),'run');
+ assert.equal(workflowStage({busy:false,hasResult:true,checking:true,valid:false}),'read');
+});

@@ -47,3 +47,24 @@ def require_chart_analysis_scope(context, args):
     if (args.dataset_id == context.dataset_id and chart is not None
             and chart.filter_column and chart.filter_value):
         raise HTTPException(422, 'Prepare the chart scalar filter as an explicit filtered dataset before analysing this scope.')
+
+
+def require_screen_analysis_scope(context, args, effective_filters):
+    """Validation and execution must describe the same currently filtered cohort."""
+    require_chart_analysis_scope(context, args)
+    if (args.dataset_id == context.dataset_id and effective_filters
+            and [item.model_dump() for item in args.filters] != [item.model_dump() for item in effective_filters]):
+        raise HTTPException(422, 'Current filters must be preserved')
+
+
+def require_dataset_version(context):
+    """Pin the displayed managed version before any overview or model invocation.
+
+    A fresh chat cannot silently switch to a newer published snapshot. Existing
+    job continuations retain their authorized execution pins. Older clients that
+    do not send a version continue using the current version-pinning contract.
+    """
+    if context.dataset_id and context.dataset_version:
+        actual = storage.resolve_identifier(context.dataset_id)
+        if actual != context.dataset_version:
+            raise HTTPException(409, 'The displayed dataset version has changed. Refresh the dataset before asking the agent to analyse it.')

@@ -13,3 +13,6 @@
 
 .chart-gallery-search input:focus{border:0;outline:0;box-shadow:none}
 .distribution-data{font-size:11px;margin:6px 12px;color:var(--text-muted)}.distribution-data summary{cursor:pointer}
+
+.chart-gallery-grid button[aria-disabled=true]{opacity:.45;cursor:not-allowed}.chart-gallery-grid button[aria-disabled=true]:hover{border-color:var(--divider);background:var(--surface)}
+.chart-column-recommendations{font-size:12px;line-height:1.5;margin:10px 0}.chart-column-recommendations summary{cursor:pointer}.chart-column-recommendations dl{margin:6px 0}.chart-column-recommendations dl>div{display:flex;gap:8px}.chart-column-recommendations dt{min-width:72px;color:var(--text-muted)}.chart-column-recommendations dd{margin:0;overflow-wrap:anywhere}

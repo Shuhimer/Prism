@@ -115,7 +115,7 @@ test('analysis guide sends only bounded copied identifiers and hides stale analy
  assert.ok(!JSON.stringify(actual).includes('private row'));assert.ok(!actual.text.includes('old result'));
  answers.goal='modeling';assert.equal(actual.analysis_guidance.answers.goal,'compare');
  assert.equal(screenContext({...input,page:'builder',analysisGuidance:actual.analysis_guidance}).analysis_guidance,undefined);
- assert.equal(screenContext({...input,page:'statistics',analysisCategory:'testing',analysisGuidance:actual.analysis_guidance}).analysis_guidance,undefined);
+ assert.deepEqual(screenContext({...input,page:'statistics',analysisCategory:'testing',analysisGuidance:actual.analysis_guidance}).analysis_guidance,actual.analysis_guidance);
  for(const value of [{node_id:'x'.repeat(81),answers:{}},{node_id:'goal',answers:{goal:'x'.repeat(81)}},{node_id:'goal',answers:Object.fromEntries(Array.from({length:13},(_,i)=>['node'+i,'option']))}]) {
   assert.equal(screenContext({...input,page:'statistics',analysisCategory:'guide',analysisGuidance:value}).analysis_guidance,undefined);
  }
@@ -264,4 +264,16 @@ test('task memories do not cross chart mapping or preparation recipe changes',as
  assert.equal(agentTaskMemory([{context,reply}],{...context,chart:{...config,y:'other'}}).task_summary,undefined);
  const preparation={...context,page:'modeler',preparation:{recipe:{nodes:[]},selected_node:'source'}};
  assert.equal(agentTaskMemory([{context:preparation,reply}],{...preparation,preparation:{...preparation.preparation,recipe:{nodes:[{id:'changed'}]}}}).task_summary,undefined);
+});
+
+
+test('selected analysis carries guided answers, current configuration and result summary together',()=>{
+ const analysisGuidance={node_id:'single_proportion',answers:{goal:'diagnostics',reference_question:'proportion'}};
+ const analysisConfig={method:'binomial_test',features:['category'],null_probability:.5};
+ const analysis={method:'binomial_test',parameters:analysisConfig,source_rows:40,used_rows:38,tables:[{secret:'never serialize'}]};
+ const actual=screenContext({...input,page:'statistics',analysisCategory:'testing',analysisGuidance,analysisConfig,analysis});
+ assert.deepEqual(actual.analysis_guidance,analysisGuidance);
+ assert.deepEqual(actual.analysis_config,analysisConfig);
+ assert.deepEqual(JSON.parse(actual.text).analysis,{method:'binomial_test',parameters:analysisConfig,source_rows:40,used_rows:38});
+ assert.ok(!actual.text.includes('never serialize'));
 });

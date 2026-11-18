@@ -2489,7 +2489,7 @@
     ]
   },
   "guidance": {
-    "version": 1,
+    "version": 2,
     "start": "goal",
     "nodes": {
       "goal": {
@@ -2526,6 +2526,11 @@
             "value": "structure",
             "label": "Find groups, patterns or unusual data",
             "next": "structure_goal"
+          },
+          {
+            "value": "diagnostics",
+            "label": "Check a distribution or a reference",
+            "next": "reference_question"
           }
         ]
       },
@@ -3671,6 +3676,113 @@
         "next_steps": [
           "Confirm equal exposure and independent observations before setting up Poisson regression.",
           "For unequal exposure, rates or dependent counts, use a suitable specialist workflow instead of this equal-exposure path."
+        ]
+      },
+      "single_proportion": {
+        "kind": "result",
+        "title": "Compare a single proportion with a reference",
+        "status": "ready",
+        "recommendations": [
+          {
+            "method": "binomial_test",
+            "reason": "Test a prespecified success probability for one binary outcome."
+          }
+        ],
+        "checks": [
+          "Define the success category and reference probability before viewing the result.",
+          "Check that observations are independent and there are exactly two valid outcome levels."
+        ],
+        "next_steps": [
+          "Read the success count, denominator, confidence interval and exact p-value together.",
+          "Inspect the exclusions and compare the estimated proportion with the reference."
+        ]
+      },
+      "categorical_null": {
+        "kind": "result",
+        "title": "Compare observed categories with a specified distribution",
+        "status": "ready",
+        "recommendations": [
+          {
+            "method": "chi_square_gof",
+            "reason": "Compare a single categorical variable with prespecified expected category proportions."
+          }
+        ],
+        "checks": [
+          "Specify expected proportions for every observed category; they must sum to one.",
+          "Check independent observations and expected counts; sparse categories can limit the approximation."
+        ],
+        "next_steps": [
+          "Read observed and expected counts with the test statistic and p-value.",
+          "Investigate which categories contribute to the difference without treating the test as a causal explanation."
+        ]
+      },
+      "reference_median": {
+        "kind": "result",
+        "title": "Compare a median with a reference",
+        "status": "ready",
+        "recommendations": [
+          {
+            "method": "sign_test",
+            "reason": "Use signs above and below a prespecified reference median without assuming normal measurements."
+          }
+        ],
+        "checks": [
+          "Set the reference median before examining the result.",
+          "Check independent observations; ties at the reference are excluded from the sign test."
+        ],
+        "next_steps": [
+          "Read counts above, below and tied at the reference alongside the exact p-value.",
+          "Report the observed median and practical size of the difference."
+        ]
+      },
+      "normality_diagnostics": {
+        "kind": "result",
+        "title": "Inspect distribution shape with plots and diagnostics",
+        "status": "ready",
+        "recommendations": [
+          {
+            "method": "qq",
+            "reason": "Inspect tails, asymmetry and departures from a normal reference visually."
+          },
+          {
+            "method": "normality",
+            "reason": "Use a normality diagnostic as supporting evidence, with attention to sample size."
+          }
+        ],
+        "checks": [
+          "Decide which variable, paired differences or model residuals the assumption concerns.",
+          "A normality p-value does not select a test or verify independence. Consider plots, outliers, sample size and study design."
+        ],
+        "next_steps": [
+          "Review the Q–Q plot together with the diagnostic and sample size.",
+          "Return to your question and study design to choose the analysis; a diagnostic is optional, not a required gate."
+        ]
+      },
+      "reference_question": {
+        "kind": "question",
+        "title": "What would you like to check?",
+        "help": "Choose the quantity your question concerns. These checks are optional and do not select your next analysis automatically.",
+        "options": [
+          {
+            "value": "normality",
+            "label": "Distribution shape and normality",
+            "next": "normality_diagnostics"
+          },
+          {
+            "value": "proportion",
+            "label": "A yes/no proportion against a reference",
+            "next": "single_proportion"
+          },
+          {
+            "value": "categorical",
+            "label": "Category counts against specified proportions",
+            "next": "categorical_null"
+          },
+          {
+            "value": "median",
+            "label": "A median against a reference",
+            "next": "reference_median"
+          }
         ]
       }
     },

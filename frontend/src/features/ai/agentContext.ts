@@ -56,7 +56,7 @@ export function screenContext(input: { builderCharts?:ChartConfig[];builderActiv
   const scope=widget?'chart':'main';
   const analysisPage=['statistics','mining'].includes(page);
   const guidePage=analysisPage&&input.analysisCategory==='guide';
-  const analysisGuidance=guidePage?boundedAnalysisGuidance(input.analysisGuidance):undefined;
+  const analysisGuidance=analysisPage?boundedAnalysisGuidance(input.analysisGuidance):undefined;
   const builderBatch=page==='builder'&&input.builderCharts?.length?{charts:JSON.parse(JSON.stringify(input.builderCharts.slice(0,100))) as ChartConfig[],active_index:input.builderActiveIndex||0,mode:(input.builderCollection?'collection':'template') as 'collection'|'template'}:undefined;
   return {page,dataset_version:dataset?.managed_source?.current_version_id||dataset?.id,analysis_category:input.analysisCategory,navigation_path:input.navigationPath,scope,
     ...(scopedId?{dataset_id:scopedId}:{}),...(page==='dashboard'?{board_id:board.id,board:boardSnapshot(board)}:{}),

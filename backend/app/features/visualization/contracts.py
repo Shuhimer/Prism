@@ -68,6 +68,8 @@ def validate(config, columns):
         if config.x==config.y or not(engine.numeric(columns[config.x]) or engine.temporal(columns[config.x])):raise HTTPException(422,'ACF requires a separate numeric or typed time order column.')
         if config.x_type=='category' or config.time_unit!='raw':raise HTTPException(422,'ACF preserves the supplied regular order without time buckets or category compression.')
     if config.kind=='bump':
+        from ..analytics.categorical import allowed_dtype
+        if config.group==config.x or not allowed_dtype(columns.get(config.group,'')):raise HTTPException(422,'Bump requires a scalar entity column distinct from periods.')
         if config.metric is not None:raise HTTPException(422,'Bump supports ordinary numeric columns and their selected aggregation; saved metric formulas are not supported.')
         if not(engine.numeric(columns[config.x]) or engine.temporal(columns[config.x])):raise HTTPException(422,'Bump requires a numeric or typed time period X.')
         if config.x_type=='category':raise HTTPException(422,'Bump preserves numeric/time period spacing; choose a continuous period axis.')
@@ -115,7 +117,7 @@ def validate(config, columns):
         for name in config.dimensions:
             if config.kind!='heatmap' and engine.temporal(columns[name]):continue
             numeric(name,'dimension')
-    if config.kind=='heatmap' and config.dimensions and len(config.dimensions)<2:raise HTTPException(422,'Correlation needs at least two numeric dimensions.')
+    if config.kind=='heatmap' and (len(config.dimensions)<2 if config.dimensions else sum(engine.numeric(dtype) for dtype in columns.values())<2):raise HTTPException(422,'Correlation needs at least two numeric dimensions.')
     if len(set(config.dimensions))!=len(config.dimensions) or len(set(config.measures))!=len(config.measures):raise HTTPException(422,'Selected columns must be distinct.')
     temporal=engine.temporal(columns.get(config.x,''))
     if config.x_type=='time' and not temporal:raise HTTPException(422,'Time axes require a typed date/time column. Convert text during data preparation.')
@@ -137,13 +139,35 @@ def extended(config,columns):
             or (config.sort_by!='x' or config.sort_desc) and config.kind not in DISTRIBUTIONS|{'heatmap','scatter','bubble'})
 
 
+def input_roles(kind):
+    """Schema-only native roles; eligibility never asserts unseen joint values."""
+    roles={}
+    if kind not in NO_X:roles['x']={'types':['scalar'],'required':kind not in {'box','violin'}}
+    if kind not in {'missingness','network','gantt','mosaic','heatmap','parallel','scatter_matrix'}:
+        roles['y']={'types':['numeric','time'] if kind in POINTS else ['numeric'],'required':True,'count_accepts_any':kind not in POINTS|DISTRIBUTIONS|{'forest','interval','bullet','geo','bump','dumbbell','acf','pacf','candlestick','bland_altman'}}
+    if kind in POINTS|{'acf','pacf','bump'}:roles['x']['types']=['numeric','time']
+    if kind in {'calendar','candlestick','gantt'}:roles['x']['types']=['time']
+    if kind in {'geo','bland_altman'}:roles['x']['types']=['numeric']
+    if kind in {'forest','network','mosaic'}:roles['x']['types']=['scalar_category']
+    if kind=='gantt':roles['y']={'types':['time'],'required':True};roles['resource']={'types':['scalar_category'],'required':False}
+    if kind=='network':roles['y']={'types':['numeric'],'required':False}
+    if kind in GROUP_REQUIRED or kind in {'line','area','multi_line','qq','ecdf','kde','scatter','bubble'}:
+        roles['group']={'types':['scalar_category'] if kind in {'qq','network','mosaic','gantt','bump'} else ['scalar'],'required':kind in GROUP_REQUIRED,'alternative':'measures' if kind in GROUP_REQUIRED&MULTI else None}
+    for role in {'forest':['lower','upper'],'candlestick':['secondary_y','lower','upper'],'combo':['secondary_y'],'dumbbell':['secondary_y'],'interval':['lower','upper'],'bullet':['target']}.get(kind,[]):roles[role]={'types':['numeric'],'required':True,'semantic_role_requires_confirmation':True}
+    if kind in DIMENSIONS:
+        roles['dimensions']={'types':['numeric'] if kind=='heatmap' else ['numeric','time'] if kind in {'parallel','scatter_matrix'} else ['any'] if kind=='missingness' else ['scalar'],'minimum':2,'maximum':{'missingness':20,'heatmap':20,'parallel':8,'scatter_matrix':5,'sunburst':4}[kind],'automatic_numeric_dimensions':kind=='heatmap'}
+    if kind in MULTI:roles['measures']={'types':['numeric'],'required':False,'maximum':6,'excludes':'group'}
+    if kind in {'bubble','scatter','geo'}:roles['size']={'types':['numeric'],'required':False}
+    return {'native':roles,'derived_coordinates':{'qq':['theoretical_quantile'],'acf':['lag','coefficient'],'pacf':['lag','coefficient'],'bland_altman':['pair_mean','difference'],'bump':['rank'],'heatmap':['correlation'],'density2d':['bin_count'],'missingness':['null_pattern','co_missing_rate']}.get(kind,[]),'distinct_roles':[['x','y']] if kind in {'acf','pacf','bland_altman'} else [['y','secondary_y']] if kind=='dumbbell' else [['x','group']] if kind in {'mosaic','bump','sankey'} else [],'availability':'schema and cached coverage only; full filtered joint/value preflight remains authoritative'}
+
+
 def catalog():
     from typing import get_args
     from ...charts import ChartKind
-    return {'charts':[{'kind':kind,'time_x':kind in TIME_X,'time_bucket':kind in TIME_X-POINTS-{'candlestick','acf','pacf','gantt'},
+    return {'charts':[{'kind':kind,'input_roles':input_roles(kind),'time_x':kind in TIME_X,'time_bucket':kind in TIME_X-POINTS-{'candlestick','acf','pacf','gantt'},
                        'numeric_or_time_y':kind in POINTS,'multi_measures':kind in MULTI,
                        'dimensions':kind in DIMENSIONS,'x_required':kind not in NO_X|{'box','violin'},
-                       'group_required':kind in GROUP_REQUIRED,
+                       'group_required':kind in GROUP_REQUIRED-MULTI,'group_or_measures':kind in GROUP_REQUIRED&MULTI,
                        'required_extra':{'forest':['lower','upper'],'missingness':['dimensions'],'network':['group'],'gantt':['group'],'bump':['group'],'candlestick':['secondary_y','lower','upper'],'mosaic':['group'],'dumbbell':['secondary_y'],'combo':['secondary_y'],'interval':['lower','upper'],'bullet':['target'],'sankey':['group'],'matrix_heatmap':['group'],'sunburst':['dimensions'],'parallel':['dimensions'],'scatter_matrix':['dimensions']}.get(kind,[]),
                        'forest_contract':{'label':'x','estimate':'y','supplied_lower':'lower','supplied_upper':'upper','reference':'forest_reference=None,0,1; annotation only','full_valid_row_limit':500,'aggregation':False,'bounds':'lower <= upper; point containment is not required','missing_policy':'Exclude missing/nonfinite numeric rows and reversed bounds with explicit source/valid/reason counts','selection':'native label AND estimate AND lower AND upper; all identical tuples, no derived brush','precision':'Original numeric texts plus affine engineering Float64 coordinates; duplicate labels retain separate lanes'} if kind=='forest' else None,
                        'point_modes':['sample','full'] if kind in {'scatter','bubble','bland_altman'} else [],

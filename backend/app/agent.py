@@ -903,6 +903,8 @@ def assistant_message(response, tool_calls=None):
 def _chat(request, config):
     from .features.agent_support.context import overview
     from .features.agent_support.recovery import recovery
+    from .features.agent_support.analysis_validation import require_dataset_version
+    require_dataset_version(request.context)
     effective_filters = request.context.chart.cross_filters if request.context.page == 'builder' and request.context.chart else request.context.filters
     initial_overview = overview(request.context.dataset_id) if request.context.dataset_id else None
     deadline = time.monotonic() + config['timeout_seconds']
@@ -1099,10 +1101,9 @@ def _chat(request, config):
                 elif name == 'category_counts':
                     result = category_counts(args, deadline=deadline)
                 elif name == 'run_analysis':
-                    from .features.agent_support.analysis_validation import require_chart_analysis_scope
-                    require_chart_analysis_scope(request.context,args)
+                    from .features.agent_support.analysis_validation import require_screen_analysis_scope
+                    require_screen_analysis_scope(request.context,args,effective_filters)
                     if len(analysis_jobs) >= 3: raise ValueError('Analysis limit')
-                    if args.dataset_id==request.context.dataset_id and effective_filters and [f.model_dump() for f in args.filters] != [f.model_dump() for f in effective_filters]: raise ValueError('Current filters must be preserved')
                     result = submit_analysis(args)
                     analysis_jobs.append(result)
                 elif name in {'list_metrics','get_metric','use_metric'}:
@@ -1116,8 +1117,8 @@ def _chat(request, config):
                     from .features.agent_support.analysis_selection import recommendations
                     result = recommendations(args)
                 elif name == 'validate_analysis':
-                    from .features.agent_support.analysis_validation import require_chart_analysis_scope
-                    require_chart_analysis_scope(request.context,args)
+                    from .features.agent_support.analysis_validation import require_screen_analysis_scope
+                    require_screen_analysis_scope(request.context,args,effective_filters)
                     from .features.agent_support.analysis_validation import assess
                     result = assess(args)
                 elif name == 'dataset_metadata':

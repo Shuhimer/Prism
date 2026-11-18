@@ -157,3 +157,80 @@ def test_temporal_bubble_preserves_zero_size(dataset):
     assert result['data']
     assert any(row['size']==0 for row in result['data'])
     assert all(row['size']>=0 for row in result['data'])
+
+@pytest.mark.parametrize('kind',get_args(ChartKind))
+def test_all_47_schema_role_contracts_are_native_and_complete(kind):
+    from app.charts import ChartConfig
+    from app.features.visualization.contracts import validate, input_roles, NO_X, MULTI
+    columns={'time':'TIMESTAMP','category':'VARCHAR','region':'VARCHAR','value':'DOUBLE','other':'DOUBLE','low':'DOUBLE','high':'DOUBLE','longitude':'DOUBLE','latitude':'DOUBLE'}
+    config=ChartConfig(**spec(kind))
+    validate(config,columns)
+    contract=input_roles(kind)
+    native=contract['native']
+    assert ('x' in native)==(kind not in NO_X)
+    assert ('measures' in native)==(kind in MULTI)
+    for left,right in contract['distinct_roles']:
+        assert getattr(config,left)!=getattr(config,right)
+    for role,details in native.items():
+        assert details['types']
+        if details.get('required'):
+            assert getattr(config,role) or role=='group' and config.measures
+    assert 'full filtered joint/value preflight' in contract['availability']
+
+@pytest.mark.parametrize('kind',['heatmap','acf','pacf','bump'])
+def test_metadata_impossibility_rejects_before_source_collection(kind):
+    from app.charts import ChartConfig
+    from app.features.visualization.contracts import validate
+    from fastapi import HTTPException
+    config=ChartConfig(**({'kind':kind,'x':'value','y':'value','group':'value'} if kind=='bump' else {'kind':kind,'x':'value','y':'value'}))
+    with pytest.raises(HTTPException) as error:
+        validate(config,{'value':'DOUBLE'})
+    assert error.value.status_code==422
+
+
+def test_catalog_group_alternatives_and_derived_coordinates():
+    from app.features.visualization.contracts import catalog
+    charts={c['kind']:c for c in catalog()['charts']}
+    for kind in ['grouped','percent_stacked','stacked_area']:
+        assert charts[kind]['group_or_measures'] is True
+        assert charts[kind]['group_required'] is False
+        assert charts[kind]['input_roles']['native']['group']['alternative']=='measures'
+    for kind,derived in [('qq','theoretical_quantile'),('acf','lag'),('pacf','lag'),('bland_altman','difference'),('bump','rank')]:
+        assert derived in charts[kind]['input_roles']['derived_coordinates']
+        assert derived not in charts[kind]['input_roles']['native']
+
+@pytest.mark.parametrize('cohort',['single','constant','missing'])
+def test_all_47_charts_handle_tiny_constant_and_missing_cohorts(tmp_path,monkeypatch,cohort):
+    """Degenerate data either has an honest result or an actionable 422, never a 500."""
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'cohort.sqlite3')
+    count=1 if cohort=='single' else 8
+    frame=pl.DataFrame({
+        'time':[datetime(2025,1,1)+timedelta(days=i) for i in range(count)],
+        'category':['A' if i%2 else 'B' for i in range(count)],
+        'region':['East' if i%3 else 'West' for i in range(count)],
+        'value':[None if cohort=='missing' else 1.0 for _ in range(count)],
+        'other':[2.0]*count,'low':[0.0]*count,'high':[3.0]*count,
+        'longitude':[float(i) for i in range(count)],'latitude':[float(i) for i in range(count)],
+    },schema_overrides={'value':pl.Float64})
+    buffer=io.BytesIO();frame.write_parquet(buffer)
+    uploaded=client.post('/api/datasets',files={'file':('cohort.parquet',buffer.getvalue())})
+    assert uploaded.status_code==200,uploaded.text
+    identifier=uploaded.json()['id']
+    outcomes={}
+    for kind in get_args(ChartKind):
+        response=request(identifier,spec(kind));outcomes[kind]=response.status_code
+        assert response.status_code in {200,422},(cohort,kind,response.text)
+        if response.status_code==422:
+            assert response.json().get('detail'),(cohort,kind,response.text)
+        else:
+            body=response.json()
+            assert body['source_rows']==count,(cohort,kind)
+            assert body['data'] or kind=='missingness',(cohort,kind)
+    # These native roles remain meaningful even with one row or a missing measure.
+    for kind in ['scatter','bubble','density2d','geo','network','mosaic','gantt','missingness']:
+        assert outcomes[kind]==200,(cohort,kind,outcomes)
+    if cohort=='single':
+        assert outcomes['acf']==outcomes['pacf']==422
+    if cohort=='missing':
+        for kind in ['qq','ecdf','histogram','box','violin','kde','forest']:
+            assert outcomes[kind]==422,(cohort,kind,outcomes)

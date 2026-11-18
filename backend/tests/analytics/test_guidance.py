@@ -116,7 +116,7 @@ def test_returned_context_and_specification_are_defensive_copies():
     result['checks'].clear()
     copy = specification()
     copy['nodes'].clear()
-    assert len(guide()['question']['options']) == 6
+    assert len(guide()['question']['options']) == 7
     assert methods({'goal': 'describe'})[0] == 'descriptive'
     assert guide({'goal': 'describe'})['checks']
     assert specification()['nodes']
@@ -133,3 +133,18 @@ def test_guidance_does_not_reopen_source_files_or_scan_data(monkeypatch):
     monkeypatch.setattr(engine, 'session', forbidden)
     monkeypatch.setattr(storage, 'metadata_profile', forbidden)
     assert guide({'goal': 'time', 'time_goal': 'forecast'})['status'] == 'ready'
+
+
+@pytest.mark.parametrize(('purpose', 'expected'), [
+    ('proportion', ['binomial_test']), ('categorical', ['chi_square_gof']),
+    ('median', ['sign_test']), ('normality', ['qq', 'normality']),
+])
+def test_explicit_foundation_purposes_preserve_question_first_guidance(purpose, expected):
+    answers = {'goal': 'diagnostics', 'reference_question': purpose}
+    result = guide(answers)
+    assert methods(answers) == expected
+    assert result['version'] == 2
+    assert result['checks'] and result['next_steps']
+    if purpose == 'normality':
+        assert 'not a required gate' in ' '.join(result['next_steps'])
+        assert 'does not select a test' in ' '.join(result['checks'])

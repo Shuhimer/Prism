@@ -196,11 +196,15 @@ def _can_assign(slots, roles, *, allow_unknown):
     return all(augment(slot, set()) for slot in range(len(slots)))
 
 
+def _varying_features(method):
+    family = METHODS.get(method, {}).get('family')
+    return 2 if method == 'correlation' else int(method in _VARYING_JOINT or family is not None and family not in {'optimization', 'independent', 'association'})
+
+
 def _feasibility_inputs(method, contract, roles, columns, summaries):
     """Require varying predictors without banning a constant additional predictor."""
     minimum = contract['features']['minimum']
-    family = METHODS.get(method, {}).get('family')
-    varying = 2 if method == 'correlation' else int(method in _VARYING_JOINT or family is not None and family not in {'optimization', 'independent', 'association'})
+    varying = _varying_features(method)
     slots = ['features'] * max(0, minimum - varying) + contract['required_roles']
     if not varying:
         return slots, roles
@@ -272,6 +276,14 @@ def evaluate(profile, config=None):
                 issues.append(MISSING)
             elif entry['status'] == 'unavailable':
                 issues.extend(entry['reasons'])
+        # A constant extra predictor is valid, but a chosen model still needs
+        # enough potentially varying directions. Dataset-wide feasibility may
+        # have been established by columns outside this explicit selection.
+        varying = _varying_features(config.method)
+        possible = sum(_constant(evidence[name], summaries.get(name, {}), True) is not True
+                       for name in set(features) if name in evidence)
+        if varying and features and possible < varying:
+            issues.append(VARIATION)
         if 'order_columns' in selected_roles:
             for name in config.order_keys[1:]:
                 chosen.append(name)

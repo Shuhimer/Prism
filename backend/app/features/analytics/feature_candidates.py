@@ -43,6 +43,29 @@ def _roles_complete(roles, columns, stats, rows):
     )
 
 
+def _unavailable_roles(columns, stats, rows, request):
+    """Share picker rejection evidence without scanning or inferring joint facts.
+
+    Unassigned roles still allow exploratory feature ranking. A present role
+    proven incompatible cannot support any of the recommended predictors.
+    """
+    from .availability import _column_status, _rules
+    contract, requirement = _rules()[request.method]
+    by_name = {column['name']: column for column in columns}
+    issues = []
+    for role in contract['required_roles']:
+        name = request.order_keys[0] if role == 'order_column' and request.order_keys else getattr(request, role, '')
+        if name not in by_name:
+            continue
+        metric = stats.get(name, {})
+        summary = {**metric, 'unique_finite': metric.get('unique_count')}
+        status = _column_status(request.method, role, by_name[name], summary,
+                                rows, contract, requirement, request)
+        if status['status'] == 'unavailable':
+            issues.extend(f'{role}: {reason}' for reason in status['reasons'])
+    return list(dict.fromkeys(issues))
+
+
 def rank(columns, stats, rows, request):
     method=request.method; minimum, maximum=limits(method)
     if maximum is None:maximum=len(columns)
@@ -75,6 +98,7 @@ def rank(columns, stats, rows, request):
     min_rows=max(min_rows,minimum_source_rows(method))
     target_column=next((column for column in columns if column['name']==request.target),None)
     count_target=count_target_domain(target_column['dtype'],stats.get(request.target,{})) if method=='poisson_regression' and target_column and target_column['numeric'] else None
+    role_issues=_unavailable_roles(columns,stats,rows,request)
     candidates=[]
     for column in columns:
         name=column['name']; metric=stats.get(name,{})
@@ -101,6 +125,7 @@ def rank(columns, stats, rows, request):
                 exact_coordinate=native.startswith(('FLOAT','DOUBLE','REAL')) or 'INT' in native and abs(low)<2**53
                 if exact_coordinate and column.get('unique',1)<=1:excluded.append('all_values_equal_reference')
             if count_target=='unavailable':excluded.append('count_target_required')
+            if role_issues:excluded.append('required_role_unavailable')
             if method=='association_rules' and (metric.get('non_binary',0)>0 or constant):excluded.append('binary_required')
             if method=='association_rules' and metric.get('mean',0) is not None and metric.get('mean',0)<request.hyperparameters.min_support:excluded.append('insufficient_support')
             if spec and spec.get('nonnegative') and low is not None and low<0:excluded.append('nonnegative_required')
@@ -138,6 +163,7 @@ def rank(columns, stats, rows, request):
     selected=[item['column'] for item in eligible[:maximum]]
     if len(selected)<minimum:selected=[]
     warnings=['Metadata screening does not prove joint completeness, independence, full rank or predictive value. Run preflight before analysis.']
+    warnings.extend(role_issues)
     if count_target=='unavailable':warnings.append(COUNT_TARGET)
     elif count_target=='unknown':warnings.append('Stored metadata cannot establish an integer count target; preflight checks every selected outcome.')
     if dynamic and spec['family']=='clustering' and eligible and maximum==0:

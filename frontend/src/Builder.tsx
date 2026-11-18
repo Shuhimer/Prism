@@ -16,7 +16,8 @@ import {ComparisonData} from './features/charts/ComparisonData';
 import {DistributionData} from './features/charts/DistributionData';
 import {canAddWidget,MAX_BOARD_WIDGETS} from './features/dashboards/widgetPolicy';
 import {HelpTip} from './features/inputs/HelpTip';
-import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,temporal} from './features/charts/builderContract';
+import {recommendChartColumns} from './features/charts/chartRecommendations';
+import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,chartAvailability,temporal} from './features/charts/builderContract';
 import {BuilderSectionNavigation,useBuilderSections} from './features/charts/BuilderSectionNavigation';
 import {createPortal} from 'react-dom';
 import {MetricPicker} from './features/metrics/MetricPicker';
@@ -35,6 +36,7 @@ import { ChartView, exportImage, type ChartInstance } from './features/charts/Ch
 import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
+const chartRoleLabels:Record<string,string>={group:'Series group',dimensions:'Dimensions',measures:'Additional measures',secondary_y:'Secondary Y (right axis)',lower:'Lower bound',upper:'Upper bound',target:'Target measure',size:'Point size',aggregation:'집계 방식'};
 
 export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, selection, onSelectionChange, onSave, onSaveBatch, boards, boardId, setBoardId, editing, onChart, actionsTarget }: { actionsTarget?:HTMLElement|null; selection?:BuilderSelection|null; onSelectionChange?:(value:BuilderSelection|null)=>void; dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; onSaveBatch?:(configs:ChartConfig[])=>void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
   const contextMenu=useContextMenu();
@@ -67,7 +69,9 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const [pinnedMetric,setPinnedMetric]=useState<MetricVersion|null>(null);
   const [metricError,setMetricError]=useState('');
   const matchingMetric=pinnedMetric&&config.metric?.id===pinnedMetric.id&&config.metric.version===pinnedMetric.version&&pinnedMetric.dataset_id===dataset?.id?pinnedMetric:null;
-  const mappingDataset=dataset&&matchingMetric?.columns?{...dataset,columns:matchingMetric.columns}:dataset;
+  const mappingDataset=dataset&&matchingMetric?.columns?{...dataset,columns:matchingMetric.columns,rows:matchingMetric.rows??dataset.rows}:dataset;
+  const chartAvailabilityByKind=useMemo(()=>Object.fromEntries(chartPickerItems.map(item=>[item.id,chartAvailability(item.id as ChartKind,mappingDataset)])),[dataset,matchingMetric]);
+  const columnRecommendation=useMemo(()=>mappingDataset&&!config.metric?recommendChartColumns(config,mappingDataset,{remapGeneric:true}):null,[config,dataset,matchingMetric]);
   const previewDataset=mappingDataset&&matchingMetric?.rows!=null?{...mappingDataset,id:matchingMetric.physical_version_id,rows:matchingMetric.rows}:dataset;
   const change = <K extends keyof ChartConfig>(key: K, value: ChartConfig[K]) => setConfig({ ...config, [key]: value });
   const computationKey=chartQueryKey(config);
@@ -115,7 +119,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
       </section>}
       <section className="panel data-preview"><div className="section-heading"><div><h2>{t("원본 데이터 미리보기")}</h2><span className="muted">{tx("화면 영역 조회 / 전체 {0}행",[number(previewDataset?.rows)])}</span></div><button className="text-button" aria-expanded={tableVisible} aria-controls="builder-data-preview" onClick={() => setTableVisible(!tableVisible)}>{tableVisible ? t("접기") : t("펼치기")} <ChevronDown size={13} /></button></div>{tableVisible && previewDataset && <div id="builder-data-preview"><DatasetTable key={previewDataset.id} dataset={previewDataset} /></div>}</section>
     </div>
-    <aside ref={sections.settings} id={sections.settingsId} tabIndex={-1} className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>{t("차트 설정")}</h2></div>        <ChartTypeGallery items={config.metric?chartPickerItems.filter(item=>metricChartKinds.has(item.id)):chartPickerItems} value={config.kind} onChange={id => {
+    <aside ref={sections.settings} id={sections.settingsId} tabIndex={-1} className="config-panel panel"><div className="config-title"><Settings2 size={17} /><h2>{t("차트 설정")}</h2></div>        <ChartTypeGallery availability={chartAvailabilityByKind} items={config.metric?chartPickerItems.filter(item=>metricChartKinds.has(item.id)):chartPickerItems} value={config.kind} onChange={id => {
           if(id===config.kind)return;
           const kind = id as ChartKind;
           setConfig({ ...chartDefaults(config,kind,mappingDataset), ...(config.metric?{y:config.y,aggregation:config.aggregation}:{}), title: config.title || `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || t("새 차트")}` });
@@ -128,6 +132,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
         {customBatch&&<SelectField searchable label={t('Chart to edit')} value={String(activeIndex)} options={batch.map((chart,index)=>({value:String(index),label:`${index+1}. ${chart.title||chart.kind}`}))} onChange={value=>setBatchSelection({...batchSelection!,active_index:Number(value)})}/>}
         {customBatch&&<button type="button" className="text-button" onClick={()=>{setBatchSelection(null);onConfigChange(config);}}>{t('Open selected chart only')}</button>}
         {!customBatch&&!editing&&!config.metric&&batchChartKinds.has(config.kind)&&<div className="batch-mode-control" role="group" aria-label={t('Chart creation mode')}><button type="button" className={!batchMode?'active':''} aria-pressed={!batchMode} onClick={()=>setBatchSelection(null)}>{t('Single chart')}</button><button type="button" className={batchMode?'active':''} aria-pressed={batchMode} onClick={()=>{if(!batchMode)setBatchSelection({scope:batchScope,names:[...new Set([config.y,...(config.measures||[])])].filter(Boolean)});}}>{t('Multiple charts')}</button></div>}
+        {columnRecommendation&&<details className="chart-column-recommendations"><summary>{t('Recommended columns')}</summary><p className="small-note">{t('Suggestions use cached column types, coverage and variation. Confirm domain roles and joint values before use.')}</p>{Object.entries(columnRecommendation.suggested).filter(([key])=>['x','y','group','dimensions','measures','secondary_y','lower','upper','target','size','aggregation'].includes(key)).length>0&&<dl>{Object.entries(columnRecommendation.suggested).filter(([key])=>['x','y','group','dimensions','measures','secondary_y','lower','upper','target','size','aggregation'].includes(key)).map(([key,value])=><div key={key}><dt>{key==='x'||key==='y'?key.toUpperCase():t(chartRoleLabels[key]||key)}</dt><dd>{Array.isArray(value)?value.join(', ')||'—':String(value||'—')}</dd></div>)}</dl>}{!!columnRecommendation.missingRoles.length&&<p role="status">{t('Review required roles')}: {columnRecommendation.missingRoles.map(role=>t(role)).join(', ')}</p>}<button type="button" className="text-button" disabled={columnRecommendation.confidence==='unavailable'} onClick={()=>setConfig(columnRecommendation.config)}>{t('Auto configure')}</button></details>}
         <ChartInputs ySelection={batchMode&&!customBatch?{value:batchNames,onChange:names=>{setBatchSelection({scope:batchScope,names});if(names[0]&&names[0]!==config.y)setConfig(changeChartInput(config,mappingDataset,'y',names[0]));}}:undefined} issues={batchMode?[]:inputIssues} dataset={mappingDataset} config={config} setConfig={setConfig} />
         {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{[...new Set(batchIssues)].map(message=><li key={message}>{t(message)}</li>)}</ul>}
       </div>
