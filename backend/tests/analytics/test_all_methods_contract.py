@@ -59,7 +59,7 @@ def test_every_catalog_method_validates_and_executes(dataset,method):
 
 @pytest.mark.parametrize('method',METHODS)
 def test_every_method_explains_invalid_features_before_execution(dataset,method):
-    result=check(dataset['id'],config(method).model_copy(update={'target':'group'} if method=='kaplan_meier' else {'features':['missing_column']} if method=='descriptive' else {'features':['group']}))
+    result=check(dataset['id'],config(method).model_copy(update={'target':'group'} if method=='kaplan_meier' else {'features':['missing_column']} if method in {'descriptive','binomial_test','chi_square_gof'} else {'features':['group']}))
     assert not result['valid'] and result['errors']
 
 

@@ -8,6 +8,7 @@ export function featurePolicyLabel(policy:FeaturePolicy){
     case 'descriptive':return t('Type-aware summaries · all columns allowed');
     case 'independent':return tx('Analyze each column separately · up to {0} columns',[policy.maximum]);
     case 'binary_paired':return t('Two matched binary columns · shared state coding');
+    case 'categorical_single':return t('One categorical column · text, boolean or numeric codes');
     case 'categorical_pair':return t('Two categorical columns · text or numeric category codes');
     case 'paired':return t('Select exactly two matched columns');
     case 'ordered':return t('One measured column · order columns selected separately');

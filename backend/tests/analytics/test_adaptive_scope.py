@@ -82,6 +82,9 @@ def config(method):
             group="",order_column="",order_columns=[],objective={"x":1.0,"z":1.0},
             integer_features=["x"] if method=='mixed_integer_programming' else [],
         )
+    if method in {'binomial_test','sign_test','chi_square_gof','poisson_regression'}:
+        from ..support.analysis import apply_expansion_settings
+        spec=apply_expansion_settings(spec,method)
     return AnalysisConfig(**spec)
 
 

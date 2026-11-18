@@ -16,6 +16,7 @@ from .agent_inputs import selection_contract
 from .categorical import allowed_dtype
 from .methodology import CATEGORIES, ADDITIONAL_METHODS
 from .sample_requirements import LEGACY_CLASSIFIERS, LEGACY_MINING, LEGACY_REGRESSIONS, sample_requirements
+from .recommendation_constraints import COUNT_TARGET, count_target_domain
 
 
 class AvailabilityRequest(BaseModel):
@@ -31,6 +32,8 @@ ROWS = 'The dataset has fewer rows than this method requires.'
 COUNT = 'Too few valid values for this input.'
 VARIATION = 'This input requires at least two distinct valid values.'
 LEVELS = 'Too few distinct categories for this input.'
+CATEGORY_LIMIT = 'Too many distinct categories for this method.'
+SIGN_REFERENCE = 'Requires at least one value different from the reference median.'
 UNKNOWN = 'Stored statistics are incomplete; availability will be checked before execution.'
 ASSIGNMENT = 'There are not enough compatible columns for distinct input roles.'
 MISSING = 'Select an existing column for every required input.'
@@ -94,7 +97,7 @@ def _constant(column, summary, is_numeric):
     return distinct <= 1 if distinct is not None else None
 
 
-def _column_status(method, role, column, summary, rows, contract, requirement):
+def _column_status(method, role, column, summary, rows, contract, requirement, config=None):
     dtype = str(column.get('dtype', ''))
     if not dtype:
         return _status('unknown', UNKNOWN)
@@ -148,13 +151,27 @@ def _column_status(method, role, column, summary, rows, contract, requirement):
         levels = 0
     if category and levels and distinct is not None and distinct < levels:
         return _status('unavailable', LEVELS)
+    category_limit = {'binomial_test': 2, 'chi_square_gof': 20}.get(method) if role == 'features' else None
+    if category_limit is not None and distinct is not None and distinct > category_limit:
+        return _status('unavailable', CATEGORY_LIMIT, maximum_categories=category_limit)
     single_varying = contract['features']['maximum'] == 1 and (method in _VARYING_JOINT or METHODS.get(method, {}).get('family') == 'forecast')
     varying = role == 'features' and (method in _VARYING_FEATURE or single_varying)
-    varying |= role == 'target' and method not in _CLASSIFIERS and method not in {'kaplan_meier', 'cox_ph'} and METHODS.get(method, {}).get('family') != 'optimization'
+    varying |= role == 'target' and method not in _CLASSIFIERS and method not in {'kaplan_meier', 'cox_ph', 'poisson_regression'} and METHODS.get(method, {}).get('family') != 'optimization'
     constant = _constant(column, summary, is_numeric)
     if varying and constant is True:
         return _status('unavailable', VARIATION)
-    if valid is None or binary and non_binary is None or varying and constant is None or category and levels and distinct is None:
+    count_domain = count_target_domain(dtype, summary) if method == 'poisson_regression' and role == 'target' else None
+    if count_domain == 'unavailable':
+        return _status('unavailable', COUNT_TARGET)
+    if method == 'sign_test' and role == 'features' and constant is True and config is not None:
+        reference = getattr(config, 'null_median', 0)
+        # Native decimals/large integers can lose distinctions or equality to
+        # the configured reference in Float64 metadata. Defer those to preflight.
+        exact_coordinate = dtype.upper().startswith(('FLOAT', 'DOUBLE', 'REAL'))
+        exact_coordinate |= _number(summary.get('min')) and abs(summary['min']) < 2**53 and 'INT' in dtype.upper()
+        if exact_coordinate and summary.get('min') == reference:
+            return _status('unavailable', SIGN_REFERENCE)
+    if valid is None or binary and non_binary is None or varying and constant is None or category and (levels or category_limit is not None) and distinct is None or count_domain == 'unknown':
         return _status('unknown', UNKNOWN)
     return _status(valid_rows_upper_bound=valid)
 
@@ -213,7 +230,8 @@ def evaluate(profile, config=None):
             names.append('group')  # Optional constraint label; not a feasibility requirement.
         if config is not None and config.method == method and method in {'cusum', 'pettitt', 'autoregression', 'ruptures'}:
             names.append('order_columns')
-        roles = {role: {name: _column_status(method, role, column, summaries.get(name, {}), rows, contract, requirement)
+        selected_config = config if config is not None and config.method == method else None
+        roles = {role: {name: _column_status(method, role, column, summaries.get(name, {}), rows, contract, requirement, selected_config)
                         for name, column in evidence.items()} for role in names}
         if config is not None and config.method == method:
             selected_roles = roles

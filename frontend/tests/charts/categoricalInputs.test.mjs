@@ -82,3 +82,32 @@ test('existing mean/Hotelling parameters project active confidence and exact map
 test('Welch contrasts project an explicit pointwise level only for all-pairs and keep the single source family',()=>{const common={method:'welch_anova',features:['x','y'],group:'g',confidence_level:.975,classification_positive_class:'stale',hyperparameters:{seed:NaN}};const selected=analysisPayload({...common,welch_contrasts:'all_pairs'});assert.equal(selected.welch_contrasts,'all_pairs');assert.equal(selected.confidence_level,.975);assert.equal(selected.classification_positive_class,undefined);assert.equal(analysisPayload({...common,welch_contrasts:'none',confidence_level:NaN}).confidence_level,undefined);});
 test('classifier positive class remains an exact string or null, never the McNemar value or stale nonclassifier field',()=>{for(const label of ['', '0','__legacy_class__','event']){const p=analysisPayload({method:'logistic_classification',features:['x'],classification_positive_class:label,welch_contrasts:'all_pairs'});assert.equal(p.classification_positive_class,label);assert.equal(p.welch_contrasts,undefined);}assert.equal(analysisPayload({method:'ridge',features:['x'],classification_positive_class:'event',welch_contrasts:'all_pairs'}).classification_positive_class,undefined);});
 test('descriptive ECDF/QQ restore unsupported latest as auto and discard unused model and grouping state',()=>{for(const method of ['ecdf','qq']){const p=analysisPayload({method,features:['one'],execution_mode:'latest',sample_size:NaN,persist_model:true,tuning:{enabled:true},group:'old',target:'old',classification_positive_class:'old',hyperparameters:{seed:NaN}});assert.deepEqual(p,{method,features:['one'],execution_mode:'auto'});assert.equal(analysisPayload({method,features:['one'],execution_mode:'sample',sample_size:23}).sample_size,23);}});
+
+test('fundamental tests isolate active null settings without stale model numbers or inferred GOF support',()=>{
+ const stale={features:['category'],target:'old',group:'old',alpha:NaN,persist_model:true,hyperparameters:{seed:NaN},null_proportion:.3,null_median:10,test_alternative:'greater',positive_category:'["string","yes"]',confidence_level:.9};
+ const binomial=analysisPayload({...stale,method:'binomial_test'});
+ assert.deepEqual(binomial,{method:'binomial_test',features:['category'],execution_mode:'auto',positive_category:stale.positive_category,null_proportion:.3,test_alternative:'greater',confidence_level:.9});
+ assert.deepEqual(analysisPayload({...stale,method:'sign_test',features:['x','y']}),{method:'sign_test',features:['x','y'],execution_mode:'auto',null_median:10,test_alternative:'greater',confidence_level:.9});
+ const support=[{category_token:'["string","missing"]',probability:.4},{category_token:'["string","yes"]',probability:.6}];
+ const gof=analysisPayload({...stale,method:'chi_square_gof',gof_expected:support});
+ assert.deepEqual(gof.gof_expected,support);assert.equal(gof.positive_category,undefined);assert.equal(gof.test_alternative,undefined);
+ assert.deepEqual(analysisPayload({...stale,method:'chi_square_gof'}).gof_expected,[]);
+ assert.equal(hasRequiredAnalysisFeatures({method:'binomial_test',features:['a']}),false);
+ assert.equal(hasRequiredAnalysisFeatures({method:'binomial_test',features:['a'],positive_category:stale.positive_category}),true);
+ assert.equal(hasRequiredAnalysisFeatures({method:'chi_square_gof',features:['a','b']}),false);
+});
+
+test('unfinished fundamental numeric controls do not block a different method after switching',()=>{
+ const config={method:'ridge',features:['x'],null_proportion:NaN,null_median:NaN,gof_expected:[{category_token:'["string","a"]',probability:NaN}],gof_resamples:NaN,gof_seed:NaN,test_alternative:'less',gof_p_method:'monte_carlo'};
+ const payload=analysisPayload(config);
+ for(const field of ['null_proportion','null_median','gof_expected','gof_resamples','gof_seed','test_alternative','gof_p_method'])assert.equal(payload[field],undefined);
+});
+
+test('GOF p-value controls preserve reproducibility and omit inactive Monte Carlo numbers',()=>{
+ const base={method:'chi_square_gof',features:['category'],gof_expected:[],gof_seed:0,gof_resamples:199};
+ assert.equal(analysisPayload(base).gof_seed,0);
+ assert.equal(analysisPayload(base).gof_resamples,199);
+ const asymptotic=analysisPayload({...base,gof_p_method:'asymptotic',gof_seed:NaN,gof_resamples:NaN});
+ assert.equal(asymptotic.gof_seed,undefined);assert.equal(asymptotic.gof_resamples,undefined);
+ for(const method of ['binomial_test','sign_test','chi_square_gof'])for(const execution_mode of ['sample','latest'])assert.equal(analysisPayload({...base,method,execution_mode}).execution_mode,'auto');
+});

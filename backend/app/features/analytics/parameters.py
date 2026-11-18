@@ -124,6 +124,9 @@ def catalog():
     controls['gaussian_mixture']['hyperparameters']=['mixture_components','covariance_type','reg_covar','gmm_n_init','mixture_tol','max_iter','seed']
     controls['fisher_exact']['settings']=['confidence_level']
     controls['mcnemar']['settings']=['positive_category']
+    controls['binomial_test']['settings']=['positive_category','null_proportion','test_alternative','confidence_level']
+    controls['sign_test']['settings']=['null_median','test_alternative','confidence_level']
+    controls['chi_square_gof']['settings']=['gof_expected','gof_p_method','gof_resamples','gof_seed']
     controls['welch_anova']['settings']=['group','confidence_level','welch_contrasts','observation_unit']
     for method in ['logistic_classification','random_forest_classification','gradient_boosting_classification']:
         controls[method]['settings'].append('classification_positive_class')
@@ -138,6 +141,7 @@ def catalog():
         if method in SUPERVISED:settings.append('observation_unit')
         if spec['family']=='optimization':settings+=['objective','integer_features','group']
         controls[method]={'hyperparameters':['series_grid','series_time_zone'] if method in FORECASTS else [],'settings':settings,'algorithm_parameters':spec['controls']}
+    controls['poisson_regression']['settings'].append('confidence_level')
     return {
         "methods": controls,
         "schema": Hyperparameters.model_json_schema()["properties"],

@@ -20,6 +20,27 @@ def catalog():
                       'Prediction simulation is available only when a saved run contains a supported predictor.']}
 
     result['guidance']=guidance_specification()
+    result['input_roles'].update({
+        'binomial_test': {'features': {'kind':'categorical_single','minimum':1,'maximum':1},
+            'required_settings':['positive_category'], 'category_levels_source':'preflight.category_levels',
+            'execution_modes':['auto','exact'], 'maximum_observed_categories':2,
+            'null_parameter':'null_proportion', 'alternative_parameter':'test_alternative',
+            'confidence_parameter':'confidence_level', 'statistic':'Exact one-sample binomial test; pointwise Clopper–Pearson proportion interval follows the alternative',
+            'constant':'An explicitly declared unobserved success state permits zero successes; all successes are also valid.'},
+        'sign_test': {'features': {'kind':'independent_numeric','minimum':1,'maximum':30},
+            'execution_modes':['auto','exact'], 'null_parameter':'null_median',
+            'alternative_parameter':'test_alternative', 'confidence_parameter':'confidence_level',
+            'statistic':'Exact binomial test of balanced non-tied signs; independent column summaries with Holm correction',
+            'ties':'Exact ties to the null median are excluded; all-tied columns are unavailable.',
+            'coverage':'Pointwise interval for positive-sign probability conditional on a non-tie, not a median interval.'},
+        'chi_square_gof': {'features': {'kind':'categorical_single','minimum':1,'maximum':1},
+            'required_settings':['gof_expected'], 'category_levels_source':'preflight.category_levels',
+            'execution_modes':['auto','exact'], 'maximum_expected_categories':20,
+            'null':'Complete prespecified typed support and probabilities summing to one, including zero-observed categories; no fitted parameters.',
+            'statistic':'Pearson goodness-of-fit statistic; asymptotic chi-square with K−1 df or bounded fixed-null multinomial Monte Carlo.',
+            'p_method_parameter':'gof_p_method', 'sparse':'Auto uses Monte Carlo for sparse expected counts; explicit asymptotic p is withheld.',
+            'simulation_parameters':['gof_resamples','gof_seed'], 'sampling':'Only count vectors are simulated; every eligible source row contributes.'},
+    })
     from .methodology import ADDITIONAL_METHODS
     result['sample_requirements']=sample_requirements(CATEGORIES,ADDITIONAL_METHODS)
     result['navigation']['guide_category']='guide'
@@ -42,4 +63,9 @@ def catalog():
              'required_roles':(['target'] if method in TARGETED else [])+(['group'] if method in GROUPED else [])+(['order_column'] if method in FORECASTS else []),
              'max_fit_rows':spec['max_rows'],'minimum_rows':spec['minimum_rows'],'unsupported':['persist_model','tuning'],'description':spec['description']}
     from .reassessment_roles import extend
+    result['input_roles']['poisson_regression'].update(
+        target='Non-negative integer counts; equal exposure per observation. Positive constant counts are valid; all-zero training outcomes are not.',
+        confidence_parameter='confidence_level',
+        evaluation='Held-out Poisson deviance, MAE and RMSE; dispersion is a training diagnostic.',
+        simulation='Conditional mean counts under changed predictors; no exposure offset, causal effect or prediction interval.')
     return extend(result)

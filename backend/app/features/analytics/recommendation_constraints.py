@@ -1,5 +1,34 @@
 """Necessary model-setting constraints for metadata screening, not fitted importance."""
 import math
+import re
+
+
+COUNT_TARGET = 'Requires non-negative integer counts with at least one positive value.'
+
+
+def count_target_domain(dtype, metric):
+    """Prove count-domain facts from existing extrema/schema; never scan rows.
+
+    Integer endpoints of a floating column say nothing about its interior values.
+    Native integer types, exact 0/1 profiles and constant floating values can
+    establish an integral domain. Unknown evidence remains selectable.
+    """
+    low, high = metric.get('min'), metric.get('max')
+    finite = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    bounds = [value for value in (low, high) if finite(value)]
+    if any(value < 0 or value != math.floor(value) for value in bounds):
+        return 'unavailable'
+    native = str(dtype).strip().upper()
+    integral = bool(re.fullmatch(r'(?:U?INT(?:8|16|32|64|128)?|U?(?:TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT))', native)
+                    or re.fullmatch(r'(?:DECIMAL|NUMERIC|NUMBER)\(\s*\d+\s*,\s*0\s*\)', native))
+    floating = native.startswith(('FLOAT', 'DOUBLE', 'REAL'))
+    if finite(high) and high == 0 and finite(low) and low == 0 and (integral or floating):
+        return 'unavailable'
+    if not (finite(low) and finite(high) and high > 0):
+        return 'unknown'
+    if integral or floating and (low == high or metric.get('non_binary') == 0):
+        return 'eligible'
+    return 'unknown'
 
 
 def additional_limits(request):
@@ -29,6 +58,15 @@ def capacity(eligible,maximum,request,limits):
     """Bound only demonstrably impossible sizes; unknown intersections need preflight."""
     if not limits or not eligible:return maximum
     p=limits['parameters'];spec=limits['spec'];family=spec['family']
+    if request.method=='poisson_regression':
+        maximum=min(maximum,len(eligible))
+        while maximum:
+            n=min(min(item['joint_count'],spec['max_rows']) for item in eligible[:maximum])
+            if request.execution_mode=='sample':n=min(n,request.sample_size)
+            # An intercept plus the requested predictors needs residual degrees
+            # of freedom in the training split. Rank remains a preflight check.
+            if n-math.ceil(n*p['test_size'])>maximum+1:break
+            maximum-=1
     if request.method=='polynomial_regression':
         maximum=min(maximum,len(eligible))
         while maximum:

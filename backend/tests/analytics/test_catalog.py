@@ -45,24 +45,33 @@ def test_generated_client_taxonomy_and_order_are_current():
 
 def test_inference_menu_keeps_shapiro_first_then_basic_tests():
     group=next(group for group in catalog()['categories'] if group['id']=='testing')
-    assert group['methods'][:5]==['normality','ttest','paired_t','onesample_t','anova']
+    assert group['methods'][:5]==['normality','onesample_t','ttest','paired_t','anova']
+    assert group['methods'].index('welch_anova')==group['methods'].index('anova')+1
+    category_start=group['methods'].index('chi_square')
+    assert group['methods'][category_start:category_start+3]==['chi_square','chi_square_gof','fisher_exact']
+    assert all(group['methods'].index(method)<group['methods'].index('hotelling') for method in ['binomial_test','sign_test','chi_square_gof'])
     assert group['methods'].index('bartlett')>group['methods'].index('levene')
     assert group['methods'][-1]=='hotelling'
 
 
 def test_foundational_models_precede_specialists_and_comparison_utilities():
     categories={group['id']:group['methods'] for group in catalog()['categories']}
-    assert categories['prediction'][:4]==['regression','ridge','lasso','elasticnet']
+    assert categories['prediction'][:5]==['regression','polynomial_regression','ridge','lasso','elasticnet']
     assert categories['prediction'].index('ridge')<categories['prediction'].index('bayesian_ridge')
     assert categories['prediction'].index('elasticnet')<categories['prediction'].index('gam')
     assert categories['prediction'].index('random_forest_regression')<categories['prediction'].index('mixed_effects')
+    assert categories['prediction'].index('poisson_regression')<categories['prediction'].index('mixed_effects')
     assert categories['prediction'][-1]=='regression_compare'
     assert categories['classification'].index('gaussian_naive_bayes')<categories['classification'].index('svm_classification')
     assert categories['classification'].index('random_forest_classification')<categories['classification'].index('gradient_boosting_classification')
     assert categories['clustering'][:3]==['kmeans','agglomerative_clustering','dbscan']
     assert categories['temporal'][0]=='seasonal_decompose' and categories['temporal'][-1]=='garch'
+    assert categories['temporal'].index('holt_winters')<categories['temporal'].index('arima')
+    assert categories['temporal'].index('ets')<categories['temporal'].index('arima')
     assert categories['anomalies'][:3]==['iqr_outliers','robust_zscore','isolation_forest']
     assert categories['anomalies'].index('cusum')<categories['anomalies'].index('ruptures')
     assert categories['anomalies'].index('pettitt')<categories['anomalies'].index('ruptures')
     assert categories['dimension_reduction'].index('pca')<categories['dimension_reduction'].index('kernel_pca')
     assert categories['dimension_reduction'].index('truncated_svd')<categories['dimension_reduction'].index('fast_ica')
+    assert categories['dimension_reduction'].index('nmf')<categories['dimension_reduction'].index('tsne')
+    assert categories['dimension_reduction'].index('fast_ica')<categories['dimension_reduction'].index('umap')

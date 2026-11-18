@@ -26,7 +26,7 @@ export function FeatureRecommendations({datasetId,config,disabled,onSelect}:{dat
  async function recommend(){
   const controller=new AbortController();pending.current?.abort();pending.current=controller;setBusy(true);setError('');
   try{
-   const value=await api<Recommendation>(`/datasets/${datasetId}/analysis/candidates`,{...post({...config,features:config.method==='mcnemar'?config.features:[]}),signal:controller.signal});
+   const value=await api<Recommendation>(`/datasets/${datasetId}/analysis/candidates`,{...post({...config,features:['mcnemar','binomial_test','chi_square_gof'].includes(config.method)?config.features:[]}),signal:controller.signal});
    if(controller.signal.aborted)return;
    if(!value?.candidates)throw Error(t('Candidate assessment failed.'));
    setResult(value);setPage(0);setCount(value.selected.length);

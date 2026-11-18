@@ -2,6 +2,15 @@
 
 
 def expansion_settings(method):
+    if method=='binomial_test':
+        from app.features.analytics.mcnemar import category_token
+        return {'features':['a'],'positive_category':category_token(1),'target':'','group':''}
+    if method=='chi_square_gof':
+        from app.features.analytics.mcnemar import category_token
+        return {'features':['a'],'target':'','group':'','gof_expected':[
+            {'category_token':category_token(value),'probability':.5} for value in [0,1]]}
+    if method=='sign_test':return {'features':['x','z'],'target':'','group':''}
+    if method=='poisson_regression':return {'features':['x','z'],'target':'a','group':'','observation_unit':'independent'}
     if method in {'chi_square','fisher_exact','mcnemar'}:
         settings={'features':['a','b']}
         if method=='mcnemar':
@@ -56,7 +65,6 @@ def expansion_settings(method):
     if method=='spectral_clustering':controls['neighbors']=5
     if controls:settings['algorithm_parameters']=controls
     return settings
-    return {}
 
 
 def apply_expansion_settings(values,method):

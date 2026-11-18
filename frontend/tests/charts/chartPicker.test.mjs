@@ -29,11 +29,11 @@ test('all 47 chart IDs stay stable while display names and groups change locale'
 
 test('goal aliases remain searchable in a translated UI without mixing keyword prose into accessible descriptions',()=>{setLocale('ko');for(const item of picker.chartPickerItems){assert.ok(item.description.startsWith('ko:'));assert.ok(item.keywords.length>item.label.length);}const correlation=picker.chartPickerItems.find(item=>item.id==='heatmap');assert.match(correlation.keywords,/Pearson|correlations/);const target=picker.chartPickerItems.find(item=>item.id==='bullet');assert.match(target.keywords,/supplied target/);const diagnostic=picker.analysisPickerItems(true).find(item=>item.id==='logistic_classification');assert.match(diagnostic.keywords,/probability reliability/);assert.doesNotMatch(diagnostic.description,/Brier/);});
 
-test('generated analysis taxonomy drives all 97 category and fallback orders',()=>{
+test('generated analysis taxonomy drives every category and fallback order',()=>{
  const generated=analysisCatalog.categories.flatMap(category=>category.methods);
  assert.equal(analysisCatalog.categories.length,12);
- assert.equal(generated.length,97);assert.equal(new Set(generated).size,97);
- assert.equal(Object.keys(analysisCatalog.additional_methods).length,45);
+ assert.equal(generated.length,methods.length);assert.equal(new Set(generated).size,generated.length);
+ for(const method of ['binomial_test','sign_test','chi_square_gof','poisson_regression'])assert.ok(generated.includes(method),method);
  assert.deepEqual(Object.keys(analysisCatalog.additional_methods).sort(),Object.keys(methods.reduce((out,item)=>{if(analysisCatalog.additional_methods[item.method])out[item.method]=true;return out;},{})).sort());
  for(const category of analysisCatalog.categories){
   const items=picker.analysisPickerItems(false,category.methods,category.label);
@@ -44,4 +44,9 @@ test('generated analysis taxonomy drives all 97 category and fallback orders',()
   const expected=generated.filter(id=>methods.find(item=>item.method===id)?.mining===mining);
   assert.deepEqual(picker.analysisPickerItems(mining).map(item=>item.id),expected);
  }
+});
+
+test('expert category order takes precedence over the generated fallback order',()=>{
+ const allowed=['poisson_regression','regression','ridge'];
+ assert.deepEqual(picker.analysisPickerItems(false,allowed,'Regression models').map(item=>item.id),allowed);
 });

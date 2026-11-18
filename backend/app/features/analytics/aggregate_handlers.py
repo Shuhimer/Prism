@@ -7,6 +7,9 @@ from importlib import import_module
 from types import MappingProxyType
 
 _MODULES=MappingProxyType({
+    'binomial_test':'.fundamental_tests',
+    'sign_test':'.fundamental_tests',
+    'chi_square_gof':'.fundamental_tests',
     'chi_square':'.categorical',
     'mcnemar':'.mcnemar',
     'fisher_exact':'.fisher',

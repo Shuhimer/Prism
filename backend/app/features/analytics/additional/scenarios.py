@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.special import expit,softmax
 
-KINDS=frozenset({'spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric'})
+KINDS=frozenset({'spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric','poisson'})
 
 
 def encode_model(model,classification):
@@ -52,6 +52,14 @@ def _couple(r):
 
 
 def predict(state,x,kind):
+    if kind=='poisson':
+        from ..finite_affine import dot
+        with np.errstate(over='ignore',under='ignore',invalid='ignore'):
+            mean=float(np.exp(dot(x,state['coef'],state['intercept'])))
+        if not np.isfinite(mean) or mean<=0:
+            from fastapi import HTTPException
+            raise HTTPException(422,'Poisson scenario mean exceeds the positive finite numerical range; use values closer to training support.')
+        return {'prediction':mean}
     if kind in {'boosted','catboost_numeric'}:
         from .boosting import predict_raw
         raw=predict_raw(state,x)

@@ -14,6 +14,10 @@ const inference:Reading={
   ],
 };
 const readings:Record<string,Reading>={
+  binomial_test:{summary:'Read the success definition, estimated proportion and exact interval together.',checks:['Confirm the success category and null success probability were specified before testing.','The exact interval is pointwise and follows the selected alternative.','Independent binary observations are required. A p-value does not measure effect importance.']},
+  sign_test:{summary:'Read the counts above and below the reference median, with ties and excluded observations.',checks:['Each selected column is a separate one-sample sign test; paired data require a prepared difference column.','Ties at the null median are excluded. The test concerns sign balance among non-ties.','The exact interval describes the positive-sign probability among non-ties, not a median interval. Review Holm-adjusted p-values for multiple columns.']},
+  chi_square_gof:{summary:'Compare observed and expected counts against the complete null distribution you supplied.',checks:['Include null categories with zero observations; observed frequencies must not define the null probabilities.','Check the reported p-value calculation; automatic mode uses Monte Carlo when expected counts are too small for the chi-square approximation.','The degrees of freedom assume no null-distribution parameters were estimated from these data.']},
+  poisson_regression:{summary:'Predictions are conditional mean counts; individual outcomes need not equal the predicted mean.',checks:['Confirm the target contains nonnegative integer counts and observations are independent.','Review held-out Poisson deviance and Pearson dispersion; overdispersion can invalidate model-based intervals.','Coefficient intervals are pointwise model-based Wald intervals. Exposure offsets and causal effects are not supported.']},
   mean_interval:{summary:'Read the mean estimate and its interval; this analysis does not provide a hypothesis-test p-value.',checks:[
     'Confirm independent, representative observations and the selected resampling settings.',
     'Intervals are pointwise and approximate; a constant sample does not establish zero population uncertainty.',
@@ -91,7 +95,7 @@ const readings:Record<string,Reading>={
 /** Reading prompts, never conclusions inferred from a p-value or a score. */
 export function ResultReadingGuide({method}:{method:AnalysisMethod}){
   const category=catalog.categories.find(group=>(group.methods as string[]).includes(method))?.id;
-  const special=method==='bootstrap_mean_ci'?'mean_interval':method==='bayesian_mean'?'bayesian_mean':['anova','welch_anova','kruskal','friedman'].includes(method)?'omnibus':['normality','dagostino_normality','anderson_normality'].includes(method)?'normality':undefined;
+  const special=['binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(method)?method:method==='bootstrap_mean_ci'?'mean_interval':method==='bayesian_mean'?'bayesian_mean':['anova','welch_anova','kruskal','friedman'].includes(method)?'omnibus':['normality','dagostino_normality','anderson_normality'].includes(method)?'normality':undefined;
   const reading=readings[special||category||''];
   if(!reading)return null;
   return <aside className="analysis-reading-guide" aria-label={t('Read this result')}>

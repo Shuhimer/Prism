@@ -92,7 +92,10 @@ def check_frame(frame,request,p):
         try:train,test,_,_=train_test_split(np.arange(n),y,test_size=p['test_size'],random_state=p['seed'],stratify=y)
         except ValueError as error:fail('The selected holdout cannot retain every class: '+str(error))
         if request.method=='knn_classification' and p['neighbors']>len(train):fail('Neighbors cannot exceed training observations.')
-    if family in {'regression','feature_selection','mixed'}:
+    if request.method=='poisson_regression':
+        from .count_regression import validate
+        validate(frame,request,p)
+    if family in {'regression','feature_selection','mixed'} and request.method!='poisson_regression':
         y=frame[request.target].to_numpy(dtype=float)
         if not np.isfinite(y).all() or np.ptp(y)==0:fail('The numeric target must contain varying finite values.')
         if family=='regression':

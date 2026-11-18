@@ -40,7 +40,7 @@
 | 기술통계·분포 | 기술 통계, 정규 Q–Q 그림, 누적분포(ECDF), 정규·감마·Weibull 분포 적합 |
 | 탐색적 분석·상관 | Pearson·Spearman 상관, Kendall tau-b |
 | 통계적 추론·검정 | t 검정, ANOVA, 비모수·범주형 검정, 정규성 검정, 평균 신뢰구간 |
-| 회귀 | 선형·다항·가산 스플라인(GAM)·규제·트리·이웃·Bayesian Ridge·혼합효과·부스팅 회귀, 모델 비교 |
+| 회귀 | 선형·다항·Poisson·가산 스플라인(GAM)·규제·트리·이웃·Bayesian Ridge·혼합효과·부스팅 회귀, 모델 비교 |
 | 분류 | Logistic, Random Forest, Gradient Boosting, Decision tree, SVM, K-nearest neighbors, Gaussian naive Bayes, XGBoost, LightGBM, CatBoost |
 | 군집 분석 | K-means, Mini-batch K-means, 계층적 군집, DBSCAN, Spectral, BIRCH, Gaussian mixture, HDBSCAN |
 | 시계열 분석 | 자기회귀, ARIMA, SARIMA, Holt–Winters, ETS, GARCH 변동성, Prophet, 계절 분해 |
@@ -51,7 +51,7 @@
 | 생존 분석 | Kaplan–Meier, Cox |
 | 분석 이력·비교 | 저장된 실행 조회 → 해당 분석 화면 복원 → 기존 결과 비교·시뮬레이션·대시보드 연결 |
 
-97개 실행 방법은 각각 하나의 주분야에 속하며, 방법별 기본 표시 순서는 기초적·일반적인 방법을 먼저 두는 편집 순서입니다. 사용 횟수 기반 인기 순위는 아닙니다. 원문의 방법론 분류는 서로 겹칠 수 있으므로 교차 방법론 메타데이터를 API와 분석 agent에 제공합니다. 인과 추론·실험, 딥러닝·비정형 데이터, 생성형 AI 분석은 실행 알고리즘으로 제공하지 않습니다. 자세한 분류와 방법 순서는 [분석 방법론](analysis-methodology.md)을 참고하세요. 분석 영역의 하위 메뉴에서 주분야를 선택하며, 현재 분야는 굵게 표시합니다. 번역이 없는 언어는 영어를 사용합니다.
+101개 실행 방법은 각각 하나의 주분야에 속하며, 방법별 기본 표시 순서는 기초적·일반적인 방법을 먼저 두는 편집 순서입니다. 사용 횟수 기반 인기 순위는 아닙니다. 원문의 방법론 분류는 서로 겹칠 수 있으므로 교차 방법론 메타데이터를 API와 분석 agent에 제공합니다. 인과 추론·실험, 딥러닝·비정형 데이터, 생성형 AI 분석은 실행 알고리즘으로 제공하지 않습니다. 자세한 분류와 방법 순서는 [분석 방법론](analysis-methodology.md)을 참고하세요. 분석 영역의 하위 메뉴에서 주분야를 선택하며, 현재 분야는 굵게 표시합니다. 번역이 없는 언어는 영어를 사용합니다.
 
 
 

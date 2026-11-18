@@ -43,6 +43,8 @@ def encode(pipeline, x, features, target, classification=False):
         state.update(additional)
     elif hasattr(model,'support_vectors_'):
         state.update(kind='svr',vectors=model.support_vectors_.tolist(),dual=model.dual_coef_[0].tolist(),gamma=float(model._gamma),intercept=float(model.intercept_[0]),kernel=model.kernel,degree=int(model.degree),coef0=float(model.coef0))
+    elif getattr(model,'count_log_link_',False):
+        state.update(kind='poisson',coef=model.coef_.tolist(),intercept=model.intercept_)
     elif hasattr(model,'coef_'):
         # Derive the affine map through predict for PLS, including internal centering.
         if model.__class__.__name__=='PLSRegression':
@@ -68,7 +70,7 @@ def tree_predict(tree,x):
 def predict(state, values):
     kind=state.get('kind')
     if kind=='preconditioned_v2':
-        if state.get('version')!=2 or state.get('model_kind') not in {'linear','forest','histogram','svr','cox','spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric'} or 'preconditioning' not in state:
+        if state.get('version')!=2 or state.get('model_kind') not in {'linear','forest','histogram','svr','cox','spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric','poisson'} or 'preconditioning' not in state:
             raise HTTPException(422,'Invalid preconditioned scenario protocol.')
         kind=state['model_kind']
         from .stable_coordinates import transform_portable
@@ -81,7 +83,7 @@ def predict(state, values):
         if state.get('version') not in (None,1) or 'preconditioning' in state:
             raise HTTPException(422,'Unsupported scenario protocol; preconditioned states require version2 and their explicit model wrapper.')
         x=(np.asarray(values,dtype=float)-state['mean'])/state['scale']
-    if kind in {'spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric'}:
+    if kind in {'spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric','poisson'}:
         from .additional.scenarios import predict as additional_predict
         result=additional_predict({**state,'kind':kind},x,kind)
         if any(not np.isfinite(value) for value in result.get('probabilities',{}).values()) or isinstance(result['prediction'],float) and not np.isfinite(result['prediction']):

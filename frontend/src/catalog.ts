@@ -45,6 +45,9 @@ export const chartCatalog = [
 ] satisfies { kind: ChartKind; label: string; en: string; icon: typeof BarChart3 }[];
 import {additionalMethods} from './features/analytics/additionalMethods';
 export const methods = [
+  {method:'binomial_test',get label(){return t('Exact binomial test');},get desc(){return t('Compare a binary success proportion with a specified probability');},icon:TestTubeDiagonal,mining:false},
+  {method:'sign_test',get label(){return t('One-sample sign test');},get desc(){return t('Compare each numeric median with a reference, excluding ties');},icon:TestTubeDiagonal,mining:false},
+  {method:'chi_square_gof',get label(){return t('Chi-square goodness-of-fit');},get desc(){return t('Compare one categorical distribution with specified proportions');},icon:Grid2X2,mining:false},
   ...Object.entries(additionalMethods).map(([method,spec])=>({method:method as AnalysisMethod,get label(){return t(spec!.label);},get desc(){return t(spec!.description);},icon:Sigma,mining:['classification','clustering','embedding','anomaly','association','feature_selection'].includes(spec!.family)})),
   {method:'hdbscan',get label(){return t('HDBSCAN density clustering');},get desc(){return t('Explore variable-density clusters and explicit noise');},icon:ScanSearch,mining:true},
   {method:'bootstrap_mean_ci',get label(){return t('Bootstrap mean confidence interval');},get desc(){return t('Pointwise mean uncertainty from independent-row resampling');},icon:Sigma,mining:false},

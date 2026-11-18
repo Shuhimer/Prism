@@ -1160,21 +1160,27 @@
     },
     "clarify_count": {
       "kind": "result",
-      "title": "Choose a model suited to counts or rates",
-      "status": "clarify",
+      "title": "Model counts with equal exposure",
+      "status": "ready",
       "recommendations": [
+        {
+          "method": "poisson_regression",
+          "reason": "Model nonnegative integer counts when observations are independent and exposure is equal."
+        },
         {
           "method": "descriptive",
           "reason": "Inspect the count outcome, exposure and zero frequency first."
         }
       ],
       "checks": [
-        "Counts and rates may require Poisson, negative-binomial or another specialized model not supplied by this guided path.",
-        "A numerical column alone does not justify an ordinary linear outcome model."
+        "Use Poisson regression only for nonnegative integer counts with independent observations and equal exposure.",
+        "Exposure offsets are not supported. For rates, unequal exposure or unknown exposure, clarify the target and exposure before using this model.",
+        "Check conditional dispersion: the Poisson model assumes the conditional variance equals the conditional mean. Overdispersion may require another model.",
+        "Review held-out prediction errors separately from training diagnostics and pointwise model-based coefficient intervals."
       ],
       "next_steps": [
-        "Define exposure and the target quantity.",
-        "Use a supported specialist workflow; do not silently substitute a continuous-outcome model."
+        "Confirm equal exposure and independent observations before setting up Poisson regression.",
+        "For unequal exposure, rates or dependent counts, use a suitable specialist workflow instead of this equal-exposure path."
       ]
     }
   },

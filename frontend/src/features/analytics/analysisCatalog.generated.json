@@ -23,20 +23,23 @@
       "label": "Statistical inference & tests",
       "methods": [
         "normality",
+        "onesample_t",
         "ttest",
         "paired_t",
-        "onesample_t",
         "anova",
+        "welch_anova",
+        "binomial_test",
         "chi_square",
+        "chi_square_gof",
+        "fisher_exact",
         "levene",
+        "sign_test",
         "mannwhitney",
         "wilcoxon",
         "kruskal",
-        "welch_anova",
-        "fisher_exact",
-        "ks_2samp",
         "mcnemar",
         "friedman",
+        "ks_2samp",
         "bootstrap_mean_ci",
         "bartlett",
         "dagostino_normality",
@@ -50,15 +53,16 @@
       "label": "Regression models",
       "methods": [
         "regression",
+        "polynomial_regression",
         "ridge",
         "lasso",
         "elasticnet",
-        "polynomial_regression",
+        "poisson_regression",
         "decision_tree_regression",
         "random_forest_regression",
         "knn_regression",
-        "gradient_boosting_regression",
         "svr",
+        "gradient_boosting_regression",
         "xgboost_regression",
         "lightgbm_regression",
         "catboost_regression",
@@ -106,11 +110,11 @@
       "label": "Time series analysis",
       "methods": [
         "seasonal_decompose",
+        "holt_winters",
+        "ets",
         "autoregression",
         "arima",
-        "holt_winters",
         "sarima",
-        "ets",
         "prophet",
         "garch"
       ]
@@ -145,11 +149,11 @@
       "methods": [
         "pca",
         "truncated_svd",
+        "nmf",
+        "fast_ica",
+        "kernel_pca",
         "tsne",
         "umap",
-        "kernel_pca",
-        "fast_ica",
-        "nmf",
         "mutual_information"
       ]
     },
@@ -2208,6 +2212,49 @@
       },
       "persist_model": false,
       "tuning": false
+    },
+    "poisson_regression": {
+      "label": "Poisson count regression",
+      "label_ko": "포아송 카운트 회귀",
+      "description": "Model non-negative integer counts with a log link and equal exposure; evaluate held-out count predictions.",
+      "category": "prediction",
+      "family": "regression",
+      "minimum_features": 1,
+      "maximum_features": 20,
+      "max_rows": 50000,
+      "minimum_rows": 12,
+      "controls": {
+        "test_size": {
+          "label": "Holdout fraction",
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0.1,
+          "maximum": 0.5
+        },
+        "seed": {
+          "label": "Random seed",
+          "type": "integer",
+          "default": 42,
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "max_iter": {
+          "label": "Maximum iterations",
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "tolerance": {
+          "label": "Convergence tolerance",
+          "type": "number",
+          "default": 1e-08,
+          "minimum": 1e-12,
+          "maximum": 0.01
+        }
+      },
+      "persist_model": false,
+      "tuning": false
     }
   },
   "methodology": {
@@ -2251,20 +2298,23 @@
         "label": "Statistical inference & tests",
         "methods": [
           "normality",
+          "onesample_t",
           "ttest",
           "paired_t",
-          "onesample_t",
           "anova",
+          "welch_anova",
+          "binomial_test",
           "chi_square",
+          "chi_square_gof",
+          "fisher_exact",
           "levene",
+          "sign_test",
           "mannwhitney",
           "wilcoxon",
           "kruskal",
-          "welch_anova",
-          "fisher_exact",
-          "ks_2samp",
           "mcnemar",
           "friedman",
+          "ks_2samp",
           "bootstrap_mean_ci",
           "bartlett",
           "dagostino_normality",
@@ -2279,15 +2329,16 @@
         "label": "Regression models",
         "methods": [
           "regression",
+          "polynomial_regression",
           "ridge",
           "lasso",
           "elasticnet",
-          "polynomial_regression",
+          "poisson_regression",
           "decision_tree_regression",
           "random_forest_regression",
           "knn_regression",
-          "gradient_boosting_regression",
           "svr",
+          "gradient_boosting_regression",
           "xgboost_regression",
           "lightgbm_regression",
           "catboost_regression",
@@ -2339,11 +2390,11 @@
         "label": "Time series analysis",
         "methods": [
           "seasonal_decompose",
+          "holt_winters",
+          "ets",
           "autoregression",
           "arima",
-          "holt_winters",
           "sarima",
-          "ets",
           "prophet",
           "garch",
           "ruptures",
@@ -2390,11 +2441,11 @@
         "methods": [
           "pca",
           "truncated_svd",
+          "nmf",
+          "fast_ica",
+          "kernel_pca",
           "tsne",
           "umap",
-          "kernel_pca",
-          "fast_ica",
-          "nmf",
           "mutual_information"
         ],
         "supported": true
@@ -3599,21 +3650,27 @@
       },
       "clarify_count": {
         "kind": "result",
-        "title": "Choose a model suited to counts or rates",
-        "status": "clarify",
+        "title": "Model counts with equal exposure",
+        "status": "ready",
         "recommendations": [
+          {
+            "method": "poisson_regression",
+            "reason": "Model nonnegative integer counts when observations are independent and exposure is equal."
+          },
           {
             "method": "descriptive",
             "reason": "Inspect the count outcome, exposure and zero frequency first."
           }
         ],
         "checks": [
-          "Counts and rates may require Poisson, negative-binomial or another specialized model not supplied by this guided path.",
-          "A numerical column alone does not justify an ordinary linear outcome model."
+          "Use Poisson regression only for nonnegative integer counts with independent observations and equal exposure.",
+          "Exposure offsets are not supported. For rates, unequal exposure or unknown exposure, clarify the target and exposure before using this model.",
+          "Check conditional dispersion: the Poisson model assumes the conditional variance equals the conditional mean. Overdispersion may require another model.",
+          "Review held-out prediction errors separately from training diagnostics and pointwise model-based coefficient intervals."
         ],
         "next_steps": [
-          "Define exposure and the target quantity.",
-          "Use a supported specialist workflow; do not silently substitute a continuous-outcome model."
+          "Confirm equal exposure and independent observations before setting up Poisson regression.",
+          "For unequal exposure, rates or dependent counts, use a suitable specialist workflow instead of this equal-exposure path."
         ]
       }
     },
@@ -3687,6 +3744,13 @@
       "scope": "necessary_lower_bound",
       "dynamic_notes": []
     },
+    "onesample_t": {
+      "minimum_rows": 2,
+      "unit": "dataset_rows",
+      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": []
+    },
     "ttest": {
       "minimum_rows": 4,
       "unit": "dataset_rows",
@@ -3703,13 +3767,6 @@
       "scope": "necessary_lower_bound",
       "dynamic_notes": []
     },
-    "onesample_t": {
-      "minimum_rows": 2,
-      "unit": "dataset_rows",
-      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": []
-    },
     "anova": {
       "minimum_rows": 4,
       "unit": "dataset_rows",
@@ -3719,7 +3776,38 @@
       "minimum_groups": 2,
       "min_per_group": 2
     },
+    "welch_anova": {
+      "minimum_rows": 2,
+      "unit": "dataset_rows",
+      "reason": "Group summaries remain available when Welch inference cannot be computed; inspect the reported group eligibility.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [],
+      "minimum_groups": 2,
+      "inference_min_per_group": 2,
+      "preserves_unavailable_inference": true
+    },
+    "binomial_test": {
+      "minimum_rows": 1,
+      "unit": "dataset_rows",
+      "reason": "The required category levels must remain in complete observations; total rows alone cannot establish a valid category table.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": []
+    },
     "chi_square": {
+      "minimum_rows": 2,
+      "unit": "dataset_rows",
+      "reason": "The required category levels must remain in complete observations; total rows alone cannot establish a valid category table.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": []
+    },
+    "chi_square_gof": {
+      "minimum_rows": 1,
+      "unit": "dataset_rows",
+      "reason": "The required category levels must remain in complete observations; total rows alone cannot establish a valid category table.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": []
+    },
+    "fisher_exact": {
       "minimum_rows": 2,
       "unit": "dataset_rows",
       "reason": "The required category levels must remain in complete observations; total rows alone cannot establish a valid category table.",
@@ -3734,6 +3822,15 @@
       "dynamic_notes": [],
       "minimum_groups": 2,
       "min_per_group": 3
+    },
+    "sign_test": {
+      "minimum_rows": 1,
+      "unit": "dataset_rows",
+      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [
+        "At least one non-tied finite observation is required; ties to the specified null median are excluded from inference."
+      ]
     },
     "mannwhitney": {
       "minimum_rows": 4,
@@ -3760,32 +3857,6 @@
       "minimum_groups": 2,
       "min_per_group": 5
     },
-    "welch_anova": {
-      "minimum_rows": 2,
-      "unit": "dataset_rows",
-      "reason": "Group summaries remain available when Welch inference cannot be computed; inspect the reported group eligibility.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [],
-      "minimum_groups": 2,
-      "inference_min_per_group": 2,
-      "preserves_unavailable_inference": true
-    },
-    "fisher_exact": {
-      "minimum_rows": 2,
-      "unit": "dataset_rows",
-      "reason": "The required category levels must remain in complete observations; total rows alone cannot establish a valid category table.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": []
-    },
-    "ks_2samp": {
-      "minimum_rows": 2,
-      "unit": "dataset_rows",
-      "reason": "Each required group needs enough valid measurements. Group sizes are checked after selecting the grouping and measurement columns.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [],
-      "minimum_groups": 2,
-      "min_per_group": 1
-    },
     "mcnemar": {
       "minimum_rows": 1,
       "unit": "dataset_rows",
@@ -3799,6 +3870,15 @@
       "reason": "Rows must contain complete matched observations. Equal column counts do not establish matching.",
       "scope": "necessary_lower_bound",
       "dynamic_notes": []
+    },
+    "ks_2samp": {
+      "minimum_rows": 2,
+      "unit": "dataset_rows",
+      "reason": "Each required group needs enough valid measurements. Group sizes are checked after selecting the grouping and measurement columns.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [],
+      "minimum_groups": 2,
+      "min_per_group": 1
     },
     "bootstrap_mean_ci": {
       "minimum_rows": 2,
@@ -3855,6 +3935,15 @@
         "Selected feature count, rank, class balance and evaluation settings can increase the required cohort."
       ]
     },
+    "polynomial_regression": {
+      "minimum_rows": 30,
+      "unit": "dataset_rows",
+      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [
+        "Model parameters and the selected complete cohort are checked before execution."
+      ]
+    },
     "ridge": {
       "minimum_rows": 20,
       "unit": "dataset_rows",
@@ -3882,8 +3971,8 @@
         "Selected feature count, rank, class balance and evaluation settings can increase the required cohort."
       ]
     },
-    "polynomial_regression": {
-      "minimum_rows": 30,
+    "poisson_regression": {
+      "minimum_rows": 12,
       "unit": "dataset_rows",
       "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
       "scope": "necessary_lower_bound",
@@ -3918,7 +4007,7 @@
         "Model parameters and the selected complete cohort are checked before execution."
       ]
     },
-    "gradient_boosting_regression": {
+    "svr": {
       "minimum_rows": 20,
       "unit": "dataset_rows",
       "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
@@ -3927,7 +4016,7 @@
         "Selected feature count, rank, class balance and evaluation settings can increase the required cohort."
       ]
     },
-    "svr": {
+    "gradient_boosting_regression": {
       "minimum_rows": 20,
       "unit": "dataset_rows",
       "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
@@ -4203,6 +4292,24 @@
         "The selected period, lag count or segment settings can require a longer complete chronological window."
       ]
     },
+    "holt_winters": {
+      "minimum_rows": 45,
+      "unit": "dataset_rows",
+      "reason": "Time models need a chronological training window and separate holdout rows. Ordering, gaps and selected settings are checked later.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [],
+      "minimum_training_rows": 40,
+      "minimum_holdout_fraction": 0.1
+    },
+    "ets": {
+      "minimum_rows": 45,
+      "unit": "dataset_rows",
+      "reason": "Time models need a chronological training window and separate holdout rows. Ordering, gaps and selected settings are checked later.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [],
+      "minimum_training_rows": 40,
+      "minimum_holdout_fraction": 0.1
+    },
     "autoregression": {
       "minimum_rows": 40,
       "unit": "dataset_rows",
@@ -4221,25 +4328,7 @@
       "minimum_training_rows": 40,
       "minimum_holdout_fraction": 0.1
     },
-    "holt_winters": {
-      "minimum_rows": 45,
-      "unit": "dataset_rows",
-      "reason": "Time models need a chronological training window and separate holdout rows. Ordering, gaps and selected settings are checked later.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [],
-      "minimum_training_rows": 40,
-      "minimum_holdout_fraction": 0.1
-    },
     "sarima": {
-      "minimum_rows": 45,
-      "unit": "dataset_rows",
-      "reason": "Time models need a chronological training window and separate holdout rows. Ordering, gaps and selected settings are checked later.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [],
-      "minimum_training_rows": 40,
-      "minimum_holdout_fraction": 0.1
-    },
-    "ets": {
       "minimum_rows": 45,
       "unit": "dataset_rows",
       "reason": "Time models need a chronological training window and separate holdout rows. Ordering, gaps and selected settings are checked later.",
@@ -4382,25 +4471,7 @@
         "Model parameters and the selected complete cohort are checked before execution."
       ]
     },
-    "tsne": {
-      "minimum_rows": 10,
-      "unit": "dataset_rows",
-      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [
-        "Model parameters and the selected complete cohort are checked before execution."
-      ]
-    },
-    "umap": {
-      "minimum_rows": 10,
-      "unit": "dataset_rows",
-      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
-      "scope": "necessary_lower_bound",
-      "dynamic_notes": [
-        "Model parameters and the selected complete cohort are checked before execution."
-      ]
-    },
-    "kernel_pca": {
+    "nmf": {
       "minimum_rows": 10,
       "unit": "dataset_rows",
       "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
@@ -4418,7 +4489,25 @@
         "Model parameters and the selected complete cohort are checked before execution."
       ]
     },
-    "nmf": {
+    "kernel_pca": {
+      "minimum_rows": 10,
+      "unit": "dataset_rows",
+      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [
+        "Model parameters and the selected complete cohort are checked before execution."
+      ]
+    },
+    "tsne": {
+      "minimum_rows": 10,
+      "unit": "dataset_rows",
+      "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",
+      "scope": "necessary_lower_bound",
+      "dynamic_notes": [
+        "Model parameters and the selected complete cohort are checked before execution."
+      ]
+    },
+    "umap": {
       "minimum_rows": 10,
       "unit": "dataset_rows",
       "reason": "This is an implementation lower bound, not a guarantee of adequate power or valid assumptions. Missing values and settings can require more rows.",

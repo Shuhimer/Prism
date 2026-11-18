@@ -48,8 +48,8 @@ test('joint-input labels distinguish geometry from unknown, never confidence',as
 
 test('additional classifier and regression results expose server-recorded evaluation evidence',()=>{
  const supervised=Object.entries(generatedAnalysisCatalog.additional_methods).filter(([,spec])=>['classification','regression'].includes(spec.family));
- assert.equal(supervised.length,15);
  assert.ok(supervised.some(([method])=>method==='gam'));
+ assert.ok(supervised.some(([method])=>method==='poisson_regression'));
  for(const [method,spec] of supervised){
   const view=evaluationView({method,evaluation:{evaluation_kind:'holdout',split:'random_holdout',train_rows:75,test_rows:25,seed:3,actual_test_fraction:.25}});
   assert.equal(view.label,'Holdout evaluation',method);

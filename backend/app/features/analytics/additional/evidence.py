@@ -3,6 +3,7 @@ from .catalog import METHODS
 
 TABLES={method:{} for method in METHODS}
 TABLES.update({
+ 'poisson_regression':{'Poisson coefficients (original predictor units; pointwise Wald intervals)':{'term','coefficient','ci_lower','ci_upper','mean_ratio','ratio_ci_lower','ratio_ci_upper'}},
  'distribution_fit':{'Fitted distribution parameters':{'parameter','value'}},
  'anderson_normality':{'Normal-reference critical levels':{'significance_percent','critical_value','reject_at_level'}},
  'bartlett':{'Group variance summary':{'group','observations','sample_variance'}},

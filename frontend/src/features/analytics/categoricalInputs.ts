@@ -8,6 +8,7 @@ export function changeCategoricalRole(features:string[],index:number,value:strin
  return next;
 }
 export function hasRequiredAnalysisFeatures(config:Pick<AnalysisConfig,'method'|'features'|'positive_category'>){
+ if(['binomial_test','chi_square_gof'].includes(config.method))return config.features.length===1&&!!config.features[0]&&(config.method!=='binomial_test'||!!config.positive_category);
  return config.method==='kaplan_meier'||(['chi_square','mcnemar','fisher_exact'].includes(config.method)?config.features.length===2&&config.features.every(Boolean)&&new Set(config.features).size===2&&(config.method!=='mcnemar'||!!config.positive_category):config.features.length>0);
 }
 export function sampledExecutionMode(value:unknown):'auto'|'exact'|'sample'{return value==='exact'||value==='sample'?value:'auto';}
@@ -15,7 +16,10 @@ export function agglomerativeSettings(config:AnalysisConfig){const h=config.hype
 export function orderedExecutionMode(value:unknown):'auto'|'exact'|'latest'{return value==='exact'||value==='latest'?value:'auto';}
 export function fullExecutionMode(value:unknown):'auto'|'exact'{return value==='exact'?'exact':'auto';}
 /** Categorical requests do not inherit hidden numeric model inputs from another method. */
-export function analysisPayload(config:AnalysisConfig):Partial<AnalysisConfig>&Pick<AnalysisConfig,'method'|'features'>{
+export function analysisPayload(requested:AnalysisConfig):Partial<AnalysisConfig>&Pick<AnalysisConfig,'method'|'features'>{
+ const {null_proportion:_proportion,null_median:_median,test_alternative:_alternative,gof_expected:_expected,gof_p_method:_pMethod,gof_resamples:_resamples,gof_seed:_seed,...other}=requested;
+ const config:AnalysisConfig=['binomial_test','sign_test','chi_square_gof'].includes(requested.method)||!['null_proportion','null_median','test_alternative','gof_expected','gof_p_method','gof_resamples','gof_seed'].some(key=>key in requested)?requested:other;
+ if(['binomial_test','sign_test','chi_square_gof'].includes(config.method))return {method:config.method,features:config.features,execution_mode:fullExecutionMode(config.execution_mode),...(config.method==='binomial_test'?{positive_category:config.positive_category||'',null_proportion:config.null_proportion??.5,test_alternative:config.test_alternative||'two-sided',confidence_level:config.confidence_level??.95}:config.method==='sign_test'?{null_median:config.null_median??0,test_alternative:config.test_alternative||'two-sided',confidence_level:config.confidence_level??.95}:{gof_expected:config.gof_expected??[],gof_p_method:config.gof_p_method||'auto',...(config.gof_p_method!=='asymptotic'?{gof_resamples:config.gof_resamples??9999,gof_seed:config.gof_seed??42}:{})})};
  if(additionalMethods[config.method])return {...config,persist_model:false,tuning:{enabled:false},classification_positive_class:additionalFamily(config.method)==='classification'?config.classification_positive_class??null:null};
  if(['ecdf','qq'].includes(config.method)){const mode=sampledExecutionMode(config.execution_mode);return {method:config.method,features:config.features,execution_mode:mode,...(mode==='sample'?{sample_size:config.sample_size??100000}:{})};}
  if(['onesample_t','ttest','paired_t','hotelling'].includes(config.method))return {method:config.method,features:config.features,...(config.method==='ttest'?{group:config.group}:{}),...(config.method==='onesample_t'||config.method==='hotelling'&&config.null_mean_by_feature==null?{null_mean:config.null_mean??0}:{}),...(config.method==='hotelling'?{null_mean_by_feature:config.null_mean_by_feature??null}:{confidence_level:config.confidence_level??.95}),execution_mode:sampledExecutionMode(config.execution_mode),sample_size:config.sample_size??50000};

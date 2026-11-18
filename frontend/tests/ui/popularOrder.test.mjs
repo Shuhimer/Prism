@@ -12,8 +12,9 @@ const analysisCatalog=JSON.parse(await readCatalogFile(new URL('../../src/featur
 const methodIds=analysisCatalog.categories.flatMap(category=>category.methods);
 
 test('common choices lead without losing specialized or future items', () => {
-  assert.equal(methodIds.length,97);
-  assert.equal(Object.keys(analysisCatalog.additional_methods).length,45);
+  assert.equal(new Set(methodIds).size,methodIds.length);
+  for(const method of ['binomial_test','sign_test','chi_square_gof','poisson_regression'])assert.ok(methodIds.includes(method),method);
+  assert.equal(analysisCatalog.additional_methods.poisson_regression.family,'regression');
   for (const [ids, preferred] of [[chartIds, popularCharts], [methodIds, popularAnalyses]]) {
     assert.equal(new Set(preferred).size, preferred.length);
     assert.ok(preferred.every(id => ids.includes(id)));
@@ -27,7 +28,7 @@ test('common choices lead without losing specialized or future items', () => {
 });
 test('category restrictions keep popular models first and never add forbidden models', () => {
   const allowed = ['bootstrap_mean_ci', 'kruskal', 'welch_anova', 'anova', 'ttest'];
-  assert.deepEqual(prioritize(allowed, popularAnalyses, id => id), ['ttest', 'anova', 'kruskal', 'welch_anova', 'bootstrap_mean_ci']);
+  assert.deepEqual(prioritize(allowed, popularAnalyses, id => id), ['ttest', 'anova', 'welch_anova', 'kruskal', 'bootstrap_mean_ci']);
   assert.deepEqual(prioritize(['future_b', 'line', 'future_a', 'bar'], popularCharts, id => id), ['bar', 'line', 'future_b', 'future_a']);
 });
 

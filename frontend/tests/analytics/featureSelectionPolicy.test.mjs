@@ -66,7 +66,7 @@ test('additional algorithms use generated feature limits and reserve their activ
 
 test('all additional control schemas expose valid defaults and usable input constraints',()=>{
  const specs=generatedAnalysisCatalog.additional_methods;
- assert.equal(Object.keys(specs).length,45);
+ assert.equal(Object.keys(specs).length,46);
  for(const [method,spec] of Object.entries(specs))for(const [name,control] of Object.entries(spec.controls)){
   assert.ok(['integer','number','choice','boolean'].includes(control.type),`${method}.${name} type`);
   if(control.type==='choice')assert.ok(control.choices?.includes(control.default),`${method}.${name} default choice`);
@@ -76,4 +76,13 @@ test('all additional control schemas expose valid defaults and usable input cons
  assert.ok(specs.arima.controls.horizon);
  assert.ok(specs.linear_programming.controls.direction);
  assert.ok(specs.fast_ica.controls.tolerance);
+});
+
+test('fundamental categorical roles preserve scalar labels with a single cap; sign keeps independent numeric columns',()=>{
+ const columns=[{name:'label',numeric:false,dtype:'VARCHAR'},{name:'when',numeric:false,dtype:'TIMESTAMP'},{name:'nested',numeric:false,dtype:'VARCHAR[]'},{name:'x',numeric:true,dtype:'DOUBLE'},{name:'y',numeric:true,dtype:'INTEGER'}];
+ for(const method of ['binomial_test','chi_square_gof']){
+  assert.equal(analysisFeatureLimit(method,{},columns.length),1);
+  assert.deepEqual(compatibleAnalysisFeatures(method,['nested','when','label','x'],columns,{}),['label']);
+ }
+ assert.deepEqual(compatibleAnalysisFeatures('sign_test',['label','x','y'],columns,{}),['x','y']);
 });

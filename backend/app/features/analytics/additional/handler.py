@@ -47,6 +47,8 @@ def _single_sql(connection,source,request,profile,preflight=False):
         from .distributions import run
     elif request.method in {'garch','prophet'}:
         from .volatility_prophet import run
+    elif request.method=='poisson_regression':
+        from .count_regression import run
     elif spec['family'] in {'classification','regression'}:
         from .supervised import run
     elif spec['family'] in {'clustering','embedding','anomaly','feature_selection'}:

@@ -1,11 +1,11 @@
 """Statistical and mining methods with explicit missing-value handling."""
 import json
-from typing import Literal
+from typing import Literal, Annotated
 
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, field_validator
 from scipy import stats
 from sklearn.cluster import DBSCAN, KMeans
 from sklearn.decomposition import PCA
@@ -19,6 +19,7 @@ from .features.analytics.simulation import ScenarioRequest
 
 
 from .features.analytics.change_points import ChangePointSettings
+from .features.analytics.fundamental_tests.settings import GofExpected
 
 class AnalysisConfig(BaseModel):
     change_points: ChangePointSettings = Field(default_factory=ChangePointSettings)
@@ -32,6 +33,20 @@ class AnalysisConfig(BaseModel):
     quantile: float = Field(default=.5, gt=0, lt=1, allow_inf_nan=False)
     confidence_level: float = Field(default=.95,ge=.5,le=.999,allow_inf_nan=False)
     positive_category: str = Field(default='',max_length=8192)
+    null_proportion: float = Field(default=.5, ge=0, le=1, allow_inf_nan=False)
+    null_median: int | Annotated[float, Field(allow_inf_nan=False)] = 0
+
+    @field_validator("null_median", mode="before")
+    @classmethod
+    def validate_null_median_identity(cls, value):
+        from .features.analytics.fundamental_tests.settings import validate_median_value
+        return validate_median_value(value)
+
+    test_alternative: Literal['two-sided','less','greater'] = 'two-sided'
+    gof_expected: list[GofExpected] = Field(default_factory=list, max_length=20)
+    gof_p_method: Literal['auto','asymptotic','monte_carlo'] = 'auto'
+    gof_resamples: int = Field(default=9999, ge=199, le=99999)
+    gof_seed: int = Field(default=42, ge=0, le=2147483647)
     classification_positive_class: str | None = Field(default=None,max_length=8192)
     welch_contrasts: Literal['none','all_pairs'] = 'none'
     null_mean: float = Field(default=0, allow_inf_nan=False)
@@ -44,7 +59,7 @@ class AnalysisConfig(BaseModel):
         return self.order_columns or ([self.order_column] if self.order_column else [])
 
     persist_model: bool = False
-    method: Literal['hdbscan', 'bootstrap_mean_ci', 'agglomerative_clustering', 'seasonal_decompose', 'welch_anova', 'ks_2samp', 'gaussian_mixture', 'fisher_exact', 'mcnemar', 'chi_square', 'logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures','decision_tree_classification','svm_classification','knn_classification','gaussian_naive_bayes','polynomial_regression','decision_tree_regression','knn_regression','bayesian_ridge','minibatch_kmeans','spectral_clustering','birch','kernel_pca','fast_ica','nmf','truncated_svd','tsne','one_class_svm','robust_zscore','iqr_outliers','hbos','dagostino_normality','anderson_normality','bartlett','bayesian_mean','fpgrowth','arima','sarima','holt_winters','mixed_effects','linear_programming','mixed_integer_programming','mutual_information','xgboost_classification','lightgbm_classification','catboost_classification','xgboost_regression','lightgbm_regression','catboost_regression','umap','distribution_fit','gam','eclat','ets','garch','prophet']
+    method: Literal['binomial_test', 'sign_test', 'chi_square_gof', 'poisson_regression', 'hdbscan', 'bootstrap_mean_ci', 'agglomerative_clustering', 'seasonal_decompose', 'welch_anova', 'ks_2samp', 'gaussian_mixture', 'fisher_exact', 'mcnemar', 'chi_square', 'logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures','decision_tree_classification','svm_classification','knn_classification','gaussian_naive_bayes','polynomial_regression','decision_tree_regression','knn_regression','bayesian_ridge','minibatch_kmeans','spectral_clustering','birch','kernel_pca','fast_ica','nmf','truncated_svd','tsne','one_class_svm','robust_zscore','iqr_outliers','hbos','dagostino_normality','anderson_normality','bartlett','bayesian_mean','fpgrowth','arima','sarima','holt_winters','mixed_effects','linear_programming','mixed_integer_programming','mutual_information','xgboost_classification','lightgbm_classification','catboost_classification','xgboost_regression','lightgbm_regression','catboost_regression','umap','distribution_fit','gam','eclat','ets','garch','prophet']
     algorithm_parameters: dict[str, float | int | str | bool] = Field(default_factory=dict, max_length=32)
     objective: dict[str, float] = Field(default_factory=dict, max_length=30)
     integer_features: list[str] = Field(default_factory=list, max_length=30)

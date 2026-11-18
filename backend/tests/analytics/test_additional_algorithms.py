@@ -56,6 +56,8 @@ def request(method):
     params = {}
     if family in {'classification', 'regression', 'feature_selection', 'mixed'}:
         target = 'class' if family == 'classification' else 'y'
+    if method == 'poisson_regression':
+        target = 'a'
     if family == 'mixed':
         group = 'group'
     if family == 'optimization':
@@ -267,12 +269,11 @@ def test_invalid_roles_and_algorithm_controls_are_rejected(frame):
 
 
 def test_catalog_and_analysis_schema_register_each_new_method_once():
-    assert len(METHODS) == 45
-    assert sum(METHODS[method]['family'] in {'classification', 'regression'} for method in METHODS) == 15
+    assert METHODS['poisson_regression']['family'] == 'regression'
     literals = get_args(AnalysisConfig.model_fields['method'].annotation)
     assert all(literals.count(method) == 1 for method in METHODS)
     public = analytics_catalog()
-    assert set(METHODS) <= set(public['additional_methods'])
+    assert set(METHODS) == set(public['additional_methods'])
     assert all(method in public['input_roles'] for method in METHODS)
 
 
@@ -307,7 +308,9 @@ def test_sql_and_frame_execution_agree_on_same_source(frame, method):
 
 
 CLASSIFIER_METHODS = tuple(method for method, spec in METHODS.items() if spec['family'] == 'classification')
-REGRESSION_METHODS = tuple(method for method, spec in METHODS.items() if spec['family'] == 'regression')
+# Poisson's GLM log-link and codec have a dedicated reference test, rather than
+# the sklearn estimator pipeline used for these continuous-target regressors.
+REGRESSION_METHODS = tuple(method for method, spec in METHODS.items() if spec['family'] == 'regression' and method != 'poisson_regression')
 
 
 @pytest.mark.parametrize('method', CLASSIFIER_METHODS)

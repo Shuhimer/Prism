@@ -3,7 +3,7 @@ import type {AnalysisMethod,AnalysisConfig} from '../../types';
 import type {FeaturePolicy} from './MethodGuidance';
 
 // The catalog remains authoritative. These caps also apply before its request resolves.
-const limits:Partial<Record<AnalysisMethod,number>>={paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,chi_square:2,mcnemar:2,fisher_exact:2};
+const limits:Partial<Record<AnalysisMethod,number>>={binomial_test:1,chi_square_gof:1,paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,chi_square:2,mcnemar:2,fisher_exact:2};
 export function analysisFeatureLimit(method:AnalysisMethod,policies:Record<string,FeaturePolicy>,columnCount:number){
  const policy=policies[method];
  return policy?policy.maximum??columnCount:method==='descriptive'?columnCount:additionalMethods[method]?.maximum_features??limits[method]??30;
@@ -21,8 +21,9 @@ export function analysisRoleColumns(config:AnalysisConfig){
  if(['kaplan_meier','cox_ph'].includes(config.method))roles.add(config.event_column||'');
  roles.delete('');return roles;
 }
-export function compatibleAnalysisFeatures(method:AnalysisMethod,names:readonly string[],columns:readonly {name:string;numeric:boolean}[],policies:Record<string,FeaturePolicy>,excluded:ReadonlySet<string>=new Set()){
- const allowed=new Set(columns.filter(column=>method==='descriptive'||column.numeric).map(column=>column.name));
+export function compatibleAnalysisFeatures(method:AnalysisMethod,names:readonly string[],columns:readonly {name:string;numeric:boolean;dtype?:string}[],policies:Record<string,FeaturePolicy>,excluded:ReadonlySet<string>=new Set()){
+ const categorical=['binomial_test','chi_square_gof'].includes(method);
+ const allowed=new Set(columns.filter(column=>method==='descriptive'||(categorical?categoryColumnCompatible({...column,dtype:column.dtype||'VARCHAR'}):column.numeric)).map(column=>column.name));
  return [...new Set(names)].filter(name=>allowed.has(name)&&!excluded.has(name)).slice(0,analysisFeatureLimit(method,policies,columns.length));
 }
 export function orderColumnCompatible(column:{numeric:boolean;dtype:string},position:number){return position>0||column.numeric||/^(DATE$|TIMESTAMP)/i.test(column.dtype);}

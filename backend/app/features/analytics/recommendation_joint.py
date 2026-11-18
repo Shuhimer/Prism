@@ -4,7 +4,7 @@ from ... import engine as e
 from .stable_coordinates import fit_portable
 from .feature_candidates import required_roles
 
-METHODS=frozenset({'hotelling','mixed_effects','fast_ica'})
+METHODS=frozenset({'hotelling','mixed_effects','fast_ica','poisson_regression'})
 
 
 def refine(identifier,request,profile,result):

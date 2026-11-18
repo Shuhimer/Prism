@@ -27,6 +27,7 @@ def methods(answers):
     ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'understand', 'explanation_outcome': 'numeric'}, ['regression']),
     ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'numeric'}, ['regression', 'ridge', 'random_forest_regression']),
     ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'categorical'}, ['logistic_classification', 'decision_tree_classification', 'random_forest_classification']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count'}, ['poisson_regression', 'descriptive']),
     ({'goal': 'time', 'time_goal': 'change'}, ['ruptures', 'pettitt', 'cusum']),
     ({'goal': 'structure', 'structure_goal': 'dimensions'}, ['pca']),
 ])
@@ -42,13 +43,20 @@ def test_question_and_study_design_select_existing_appropriate_candidates(answer
     {'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'paired', 'categorical_pair': 'other'},
     {'goal': 'modeling', 'modeling_design': 'time'},
     {'goal': 'modeling', 'modeling_design': 'grouped'},
-    {'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count'},
 ])
 def test_ambiguous_or_unsupported_design_never_silently_selects_an_inferential_substitute(answers):
     result = guide(answers)
     assert result['status'] == 'clarify'
     assert methods(answers) == ['descriptive']
     assert result['checks'] and result['next_steps']
+
+
+def test_count_guidance_explains_equal_exposure_and_poisson_assumptions():
+    result = guide({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict',
+                    'prediction_outcome': 'special', 'special_outcome': 'count'})
+    explanation = json.dumps(result, ensure_ascii=False).lower()
+    assert 'nonnegative integer' in explanation and 'equal exposure' in explanation
+    assert 'offset' in explanation and 'dispersion' in explanation
 
 
 def test_missing_design_returns_a_question_before_any_recommendation():

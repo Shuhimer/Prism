@@ -28,7 +28,7 @@ def column_status(result, role, name):
 def test_all_methods_and_only_selected_role_matrix_are_returned_for_wide_schema():
     data = profile(width=300)
     result = evaluate(data, AnalysisConfig(method='regression', features=['x0'], target='x1'))
-    assert len(result['methods']) == 97
+    assert len(result['methods']) == sum(len(category['methods']) for category in CATEGORIES)
     assert set(result['methods']) == {method for category in CATEGORIES for method in category['methods']}
     assert set(result['roles']) == {'features', 'target'}
     assert len(result['roles']['features']) == 300

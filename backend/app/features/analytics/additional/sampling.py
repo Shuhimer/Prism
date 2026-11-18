@@ -30,7 +30,9 @@ def load_sql(connection,source,request,profile):
     seed=p.get('seed',42)
     selected_request=request.model_copy(update={'hyperparameters':request.hyperparameters.model_copy(update={'seed':seed})})
     selected,selection=prepare_sql(connection,source,selected_request,profile)
-    projection=','.join(f'{e.finite(name)} AS {e.ident(name)}' if name in request.features or name==request.target and request.method in TARGETED and request.method not in CLASSIFIERS else e.ident(name) for name in names)
+    # Preserve native DECIMAL/HUGEINT count identity until count-domain checks.
+    # A DOUBLE projection could round a fractional count into an integer.
+    projection=','.join(f'{e.finite(name)} AS {e.ident(name)}' if name in request.features or name==request.target and request.method in TARGETED and request.method not in CLASSIFIERS and request.method!='poisson_regression' else e.ident(name) for name in names)
     rows=connection.execute(f'SELECT {projection} FROM ({selected}) AS fitting_rows LIMIT {selection.selected+1}').fetchall()
     if len(rows)>spec['max_rows']:fail('Selected observations exceeded the fitting budget.')
     # fetchall keeps native class/group Decimal/int/bool labels, unlike Float64 coercion.

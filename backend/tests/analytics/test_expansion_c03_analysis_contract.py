@@ -16,7 +16,7 @@ def isolated(tmp_path,monkeypatch):
 
 
 def test_registry_imports_only_static_registered_modules(monkeypatch):
-    assert handlers.AGGREGATE_METHODS=={'chi_square','mcnemar','fisher_exact'}
+    assert handlers.AGGREGATE_METHODS=={'chi_square','mcnemar','fisher_exact','binomial_test','sign_test','chi_square_gof'}
     from typing import get_args
     assert handlers.AGGREGATE_METHODS<=set(get_args(AnalysisConfig.model_fields['method'].annotation))
     assert handlers.AGGREGATE_METHODS<=set(catalog()['execution_scopes'])

@@ -83,13 +83,16 @@ def sample_requirements(categories, additional):
             entry['reason'] = PAIRED_REASON
         # Specialized handlers: preserve summaries even when inference is absent.
         overrides = {'descriptive': 0, 'ecdf': 1, 'qq': 1, 'bootstrap_mean_ci': 2,
+                     'binomial_test': 1, 'sign_test': 1, 'chi_square_gof': 1,
                      'hdbscan': 2, 'agglomerative_clustering': 2, 'chi_square': 2,
                      'fisher_exact': 2, 'mcnemar': 1, 'welch_anova': 2,
                      'seasonal_decompose': 4, 'autoregression': 40, 'ruptures': 4}
         if method in overrides:
             entry['minimum_rows'] = overrides[method]
-        if method in {'chi_square', 'fisher_exact', 'mcnemar'}:
+        if method in {'chi_square', 'fisher_exact', 'mcnemar', 'binomial_test', 'chi_square_gof'}:
             entry['reason'] = CATEGORY_REASON
+        if method == 'sign_test':
+            entry['dynamic_notes'].append('At least one non-tied finite observation is required; ties to the specified null median are excluded from inference.')
         if method == 'welch_anova':
             entry.update(reason=WELCH_REASON, minimum_groups=2, inference_min_per_group=2,
                          preserves_unavailable_inference=True)
