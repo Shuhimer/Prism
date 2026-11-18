@@ -18,6 +18,15 @@
 | 인증 | 단일 로컬 사용자 | 단일 로컬 사용자 | OIDC/JWT 발급자, 인증 프록시, workspace claim |
 | 배포 도메인 | localhost | localhost | DNS, HTTPS 인증서, Ingress controller |
 
+### 다중 사용자 설치 여부
+
+| 설치 형태 | 다중 사용자 지원 | 사용자 식별·격리 | 계정 준비 |
+| --- | --- | --- | --- |
+| 소스·빌드된 웹 또는 단일 Docker의 `local` | 1인 전용 | 모든 요청이 같은 로컬 관리자(`local`)로 기록된다. 공간마다 SQLite와 파일이 분리된다. | 개인 PC의 루프백 주소로 접속. 로그인 계정 추가 기능 없음 |
+| Helm 기본·전체 구성의 `cluster` | 여러 사용자 | 검증된 JWT의 `sub`로 사람을, 워크스페이스로 데이터 범위를 구분한다. 같은 공간의 데이터셋은 기본적으로 공유하고 대시보드에는 별도 권한을 적용한다. | 브라우저 로그인용 IdP·인증 프록시, 팀 소속 정보, 공간별 초기 관리자 ID. PostgreSQL·RabbitMQ·S3는 기본 구성부터 필요 |
+
+두 사람이 같은 로컬 설치를 다른 브라우저에서 열면 같은 워크스페이스의 서버 저장 프로필, 데이터, 관리 기능을 공유한다. 접속 이력도 같은 사용자로 기록된다. 개인별 권한이나 감사 이력이 필요하면 처음부터 cluster로 설치한다. 외부 DB 연결, AI, SMTP, 자유 Python은 두 방식 모두 필요한 기능부터 추가할 수 있다.
+
 Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `networking.k8s.io/v1`을 사용한다. 오래된 EOL 클러스터를 설치 기준으로 삼지 않는다. HPA에는 metrics-server, KEDA 옵션에는 KEDA CRD/controller가 먼저 필요하다. Helm chart가 PostgreSQL·RabbitMQ·S3·IdP·Ingress controller·CSI를 자동 설치하지는 않는다.
 
 저장소의 `deploy/local/`에는 실행용 Compose 구성이 없다. 단일 컨테이너는 [최소 실행 문서](01-local.md)의 `docker run`, 다중 사용자 설치는 [Kubernetes 문서](02-cluster.md)를 사용한다. `make cluster-up`은 개발용 일회성 인프라 도구이며 운영 설치 명령이 아니다.

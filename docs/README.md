@@ -21,7 +21,7 @@
 | 연결 지원과 최신성 | [커넥터 보장 범위](product/connector-guarantees.md), [SQL 스냅샷 갱신](product/sql-refresh.md) |
 | 결과 근거·조건 비교·저장 AI | [결과 계약](product/result-contracts.md) |
 | 계정·개인 설정 | [계정 관리](product/accounts.md), [언어·시간대](product/localization.md) |
-| 최소 설치·Kubernetes·선택 연동 | [단계별 설치](install/README.md) |
+| 개인용 설치와 팀 서비스 중 선택 | [설치 방식별 요구사항](install/00-requirements.md#다중-사용자-설치-여부), [단계별 설치](install/README.md) |
 | 운영·복구·업그레이드 | [운영 절차](operations/README.md), [운영 인수](operations/production-readiness.md) |
 | 이력·삭제·복구·예약 메일 | [보존·보고 정책](operations/retention-reporting.md) |
 | AI 모델 설정 | [AI 운영](operations/ai-agent.md) |

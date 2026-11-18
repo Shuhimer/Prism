@@ -27,7 +27,9 @@
 
 ## 빠르게 시작하기
 
-Python 3.12와 Node.js 22 이상이 설치된 환경에서:
+아래 명령은 로그인 없이 한 사람이 사용하는 로컬 설치입니다. **두 명 이상이 각자 로그인해 데이터를 분석하거나 대시보드를 공유하려면** 다중 사용자 설치 경로를 선택하세요. [설치 방식별 요구사항](docs/install/00-requirements.md#다중-사용자-설치-여부) · [Kubernetes 서비스 설치](docs/install/02-cluster.md)
+
+Python 3.12와 Node.js 22가 설치된 환경에서 실행합니다.
 
 ```bash
 git clone https://github.com/Shuhimer/data-viz-service.git

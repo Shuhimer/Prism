@@ -62,6 +62,12 @@ kubectl -n prism create secret generic prism-runtime \
 
 위 `/secure/path`는 접근 제한된 실제 디렉터리로 바꾼다. `.env` 파일을 만들기만 해서는 Pod에 로드되지 않으며 `--from-env-file`로 Secret을 생성해야 한다. 설치 전에 Secret과 버킷, RabbitMQ vhost/권한이 존재해야 한다. migration hook은 앱 ConfigMap 생성 전 실행되므로 DB URL을 Secret에 넣어야 한다. 기존 Secret 변경은 관리 도구로 적용하고 앱 Deployment를 rolling restart한다. Secret 환경변수는 실행 중인 프로세스에 자동 반영되지 않는다.
 
+## 사용자와 워크스페이스 설정
+
+1. **조직 인증 서비스(IdP)**에서 사람마다 고유한 사용자 ID(`sub`)를 발급한다. 함께 일할 사용자에게는 같은 팀 ID를 기본 `workspace` 또는 추가 소속 목록 `workspaces`에 넣는다. 기본 공간 값이 생략되면 Prism은 각 사용자의 `sub`를 기본 공간으로 사용한다. 소속은 IdP 관리자가 지정한다.
+2. 브라우저용 **인증 프록시**가 로그인 세션을 처리하고 사용자별 서명 JWT를 API에 `Authorization: Bearer` 헤더로 전달하도록 설정한다. Helm의 issuer·audience·JWKS는 실제 전달되는 토큰에 맞춘다. API 클라이언트는 유효한 Bearer 토큰을 직접 보낼 수 있다. [인증 프록시 설치 예](03-platform.md#인증과-외부-진입점)
+3. Helm 예제의 `runtime.workspaceAdmins`에서 팀 ID 아래에 초기 관리자의 실제 `sub`를 지정한다. 첫 접속자가 자동으로 관리자가 되지는 않는다. 소속이 확인된 일반 사용자는 해당 공간에 처음 접근할 때 구성원으로 등록된다. 관리자는 **설정 → 계정 관리**에서 역할과 이용 상태를 바꾸거나 계정 ID를 미리 등록할 수 있다. 로그인 계정 발급과 공간 소속 변경은 IdP에서 처리한다. [설정 예제](examples/cluster-values.yaml) · [역할별 작업 범위](../product/accounts.md#역할별-작업-범위)
+
 ## values 작성과 설치
 
 [cluster-values.yaml](examples/cluster-values.yaml)을 복사해 placeholder를 수정한다. S3의 AWS 기본 endpoint를 쓰면 `s3Endpoint: ''`, `s3AddressingStyle: auto`를 사용한다. self-hosted S3는 TLS endpoint와 제공자의 addressing 방식을 맞춘다.
@@ -90,6 +96,18 @@ curl --fail http://127.0.0.1:8000/api/ready
 ```
 
 `/api/health`는 프로세스 생존, `/api/ready`는 서비스 준비 상태 확인용이다. hook은 성공 시 삭제되므로 성공한 migration Job이 목록에 없을 수 있다. 실패하면 `kubectl -n prism logs job/analytics-prism-migrate`와 `helm -n prism status analytics`로 확인한다. 보호된 데이터 API는 인증 없이 접근할 수 없어야 한다. 브라우저 서비스 공개는 [OIDC 프록시 구성](03-platform.md#인증과-외부-진입점)을 완료한 뒤 수행한다. API Service만 직접 공개해서 브라우저 로그인이 해결되는 구조는 아니다.
+
+### 두 계정으로 설치 확인
+
+실제 서비스 주소를 서로 독립된 브라우저 프로필에서 연다. 같은 팀 소속 관리자 A와 구성원 B를 사용한다. A에게만 추가 공간을 부여하면 공간 경계도 확인할 수 있다.
+
+| 확인 위치 | 기대 결과 |
+| --- | --- |
+| 각 계정의 **설정 → 내 프로필** | 로그인 방식은 모두 **외부 인증 서비스**, 계정 ID는 서로 다르며 현재 역할은 각각 **관리자**, **구성원**이다. |
+| B의 홈과 설정 | 공통 팀 공간은 홈에 보이고 A 전용 공간은 보이지 않는다. B가 테마를 저장해도 A의 프로필 설정은 그대로다. **계정 관리**는 A에게만 보인다. |
+| 팀 공간의 테스트 대시보드 | A가 소유한 보드에 B의 조회 권한을 부여하면 B가 보드를 열고 차트를 조회할 수 있다. B의 화면에서는 보드 편집이 제한된다. |
+
+두 계정 모두 **로컬 단일 사용자**로 표시되면 서비스가 가리키는 API의 실행 모드를 확인한다. **외부 인증 서비스**이지만 ID가 같으면 프록시가 사용자마다 다른 토큰을 전달하는지 확인한다. ID가 다르고 팀 공간만 보이지 않으면 IdP가 발급한 팀 소속을 확인한다.
 
 ## 네트워크와 스토리지
 
