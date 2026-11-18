@@ -1,18 +1,22 @@
 """Admin connection lifecycle, live import discovery and workspace UI acceptance on a disposable server."""
-import argparse, json, shutil, sqlite3
+import argparse, json, shutil, sqlite3, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from browser_navigation import navigation_item
 from browser_inputs import select_value
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--output',default='/tmp/connections-ui');args=parser.parse_args();out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
-source=out/'demo-source.sqlite3'
+fixture=tempfile.TemporaryDirectory(prefix='prism-connection-review-')
+source=Path(fixture.name)/'demo-source.sqlite3'
 with sqlite3.connect(source) as connection:
- connection.execute('CREATE TABLE IF NOT EXISTS orders(month TEXT,region TEXT,revenue REAL,orders INTEGER)')
- connection.execute('DELETE FROM orders')
+ connection.execute('CREATE TABLE orders(month TEXT,region TEXT,revenue REAL,orders INTEGER)')
  connection.executemany('INSERT INTO orders VALUES (?,?,?,?)',[(f'2026-{i%12+1:02d}-01',['Seoul','Tokyo','Berlin','Madrid'][i%4],1000+i%300*15,1+i%30) for i in range(4800)])
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
- page=browser.new_page(viewport={'width':1600,'height':1080});validations=[];page.on('request',lambda r:validations.append(r.post_data_json) if '/analysis/validate' in r.url else None);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page=browser.new_page(viewport={'width':1600,'height':1080});validations=[];query_tests=[];errors=[]
+ def record_request(request):
+  if '/analysis/validate' in request.url:validations.append(request.post_data_json)
+  if '/connectors/query/test' in request.url:query_tests.append(request.post_data_json)
+ page.on('request',record_request);page.on('pageerror',lambda e:errors.append(str(e)))
  def prefs(**values):
   profile=page.request.get(args.url+'/api/me').json();profile['preferences'].update(values)
   response=page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']});assert response.ok,response.text()
@@ -45,10 +49,10 @@ with sync_playwright() as pw:
  # Opening registration after saving discovers the new connection without reloading.
  dialog.get_by_role('button',name='설정 닫기',exact=True).click()
  page.get_by_role('button',name='가져오기 / 연결',exact=True).click()
- page.get_by_role('combobox',name='등록된 연결',exact=True).fill('qa_sales');page.get_by_role('option',name='qa_sales · SQLITE',exact=True).click()
- sql_timeout=page.get_by_label('연결·읽기 제한 시간 (초, 기본 60)',exact=True)
- expect(sql_timeout).to_have_value('')
- expect(sql_timeout).to_have_attribute('placeholder','90')
+ select_value(page.get_by_role('combobox',name='등록된 연결',exact=True),'qa_sales')
+ timeout=page.get_by_role('dialog',name='가져오기 / 연결',exact=True).get_by_role('spinbutton',name='제한 시간 (초)',exact=True)
+ expect(timeout).to_have_value('')
+ expect(timeout).to_have_attribute('placeholder','90')
  page.get_by_label('결과 데이터셋 이름',exact=True).fill('SQLite 매출 4800행')
  page.get_by_role('textbox',name='SQL',exact=True).fill('SELECT * FROM main.orders WHERE month >= :dt')
  page.get_by_role('combobox',name='값 기준',exact=True).select_option('literal')
@@ -56,17 +60,21 @@ with sync_playwright() as pw:
  expect(page.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_disabled()
  page.get_by_role('button',name='SQL 테스트',exact=True).click()
  expect(page.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_enabled(timeout=30000)
+ assert query_tests and query_tests[-1]['timeout_seconds']==90,query_tests
  page.set_viewport_size({'width':1600,'height':1400});snap('connections-sql-preview.png');page.set_viewport_size({'width':1600,'height':1080})
+ timeout.fill('42')
  page.get_by_role('textbox',name='값',exact=True).fill('2026-02-01')
  expect(page.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_disabled()
  page.get_by_role('textbox',name='값',exact=True).fill('2026-01-01')
  page.get_by_role('button',name='SQL 테스트',exact=True).click()
  expect(page.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_enabled(timeout=30000)
+ assert query_tests[-1]['timeout_seconds']==42,query_tests
  page.get_by_role('checkbox',name='갱신 가능한 SQL 데이터셋으로 등록',exact=True).uncheck()
  page.get_by_role('button',name='등록 내용 확인',exact=True).click()
  page.get_by_role('dialog',name='등록 내용 확인',exact=True).get_by_role('button',name='확정하여 등록',exact=True).click()
  expect(page.locator('.modeler-preview')).to_contain_text('4,800행',timeout=30000)
- assert any(row['name']=='SQLite 매출 4800행' and row['rows']==4800 for row in page.request.get(args.url+'/api/datasets').json())
+ dataset=page.request.get(args.url+'/api/datasets').json()
+ imported=next(row for row in dataset if row['name']=='SQLite 매출 4800행' and row['rows']==4800)
  snap('connections-import.png')
  page.get_by_role('button',name='데이터 등록 닫기',exact=True).click()
  page.get_by_role('button',name='입력창 닫기',exact=True).click()
@@ -74,7 +82,15 @@ with sync_playwright() as pw:
   navigation_item(page,name).click();page.wait_for_timeout(800);snap(file)
   if name=='회귀·분류':
    assert validations and validations[-1]['target'] not in validations[-1]['features'],validations[-1:]
- page.goto(args.url+'?view=work&board=relationships-qa');expect(page.locator('.chart-canvas')).to_have_count(6);page.wait_for_timeout(600);snap('dashboard-light.png')
+ # Preview both themes using the imported SQL data on a fresh review server.
+ board_id='connection-review-'+imported['id']
+ charts=[('bar','region','revenue'),('line','month','revenue'),('donut','region','orders'),('scatter','orders','revenue'),('area','month','orders'),('histogram','revenue','revenue')]
+ widgets=[dict(id=f'sql-{i}',kind='chart',datasetId=imported['id'],placed=True,
+               config=dict(kind=kind,x=x,y=y,aggregation='sum'),layout=dict(x=i%3*440,y=i//3*330,w=425,h=315,z=i+1))
+          for i,(kind,x,y) in enumerate(charts)]
+ board=page.request.put(args.url+'/api/dashboards/'+board_id,data={'name':'SQLite 매출 보고','widgets':widgets})
+ assert board.ok,board.text()
+ page.goto(args.url+'?view=work&board='+board_id);expect(page.locator('.chart-canvas')).to_have_count(6);page.wait_for_timeout(600);snap('dashboard-light.png')
  prefs(theme='dark',navigation_position='top');page.reload();expect(page.locator('.chart-canvas')).to_have_count(6);page.wait_for_timeout(500);snap('dashboard-dark.png')
  page.get_by_role('button',name='설정 열기',exact=True).click();dialog.get_by_role('button',name='데이터 연결',exact=True).click();dialog.get_by_role('listitem').filter(has_text='qa_sales').click();snap('connections-dark.png')
  # Check every connector form can render; no credentials are entered for external systems.
