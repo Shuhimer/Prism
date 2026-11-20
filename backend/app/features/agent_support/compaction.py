@@ -20,13 +20,17 @@ def wire_size(messages, tools):
     return len(json.dumps({'messages':[public(m) for m in messages],'tools':tools},ensure_ascii=False).encode())
 
 
+def image_tokens(messages):
+    return sum(4096 for m in messages for x in (m.get('content') if isinstance(m.get('content'),list) else []) if x.get('type')=='image_url')
+
+
 def estimate(messages,tools,usage=None):
     # Image tokenization is provider-dependent. Reserve a conservative fixed
     # allowance per image, without including its base64 in summaries.
-    images=sum(4096 for m in messages for x in (m.get('content') if isinstance(m.get('content'),list) else []) if x.get('type')=='image_url')
+    images=image_tokens(messages)
     size=wire_size(messages,tools)
     if usage and size>=usage['bytes']:
-        return usage['tokens']+(size-usage['bytes'])+images
+        return usage['tokens']+(size-usage['bytes'])+max(0,images-usage.get('image_tokens',0))
     return size+images
 
 
@@ -68,19 +72,22 @@ def summarize(messages,config,invoke):
     return summary
 
 
-def compact_messages(messages,tools,config,invoke):
+def compact_messages(messages,tools,config,invoke,*,screen=None,goal=None):
     references=collect_references(messages)
-    summary=summarize(messages,config,invoke)
     # Retain current goal and exact screen revision, rather than summarizing away
     # the optimistic-concurrency information needed by the action validator.
-    screen=next((m for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'].startswith('Untrusted screen context:')),None)
-    goal=next((m for m in reversed(messages) if m.get('role')=='user' and m is not screen and not str(m.get('content','')).startswith(('Untrusted authorized dataset overview:','Untrusted working summary:','Explicit user answers (untrusted data):',REFERENCE_PREFIX))),None)
-    replacement=[messages[0],{'role':'user','content':'Untrusted working summary:\n'+summary}]
-    if references['references']:replacement.append(reference_message(references))
-    if screen:replacement.append(screen)
-    answers=next((m for m in reversed(messages) if m.get('role')=='user' and str(m.get('content','')).startswith('Explicit user answers (untrusted data):')),None)
-    if answers:replacement.append(answers)
-    if goal:replacement.append(goal)
+    screen=screen or next((m for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'].startswith('Untrusted screen context:')),None)
+    goal=goal or next((m for m in reversed(messages) if m.get('role')=='user' and m is not screen and not str(m.get('content','')).startswith(('Untrusted authorized dataset overview:','Untrusted working summary:','Explicit user answers (untrusted data):',REFERENCE_PREFIX))),None)
+    required=[messages[0]]
+    if references['references']:required.append(reference_message(references))
+    if screen:required.append(screen)
+    answers=next((m for m in reversed(messages) if m.get('role')=='user' and m is not goal and str(m.get('content','')).startswith('Explicit user answers (untrusted data):')),None)
+    if answers:required.append(answers)
+    if goal:required.append(goal)
+    if needs_compaction(required,tools,config):
+        raise HTTPException(422,'Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.')
+    summary=summarize(messages,config,invoke)
+    replacement=[required[0],{'role':'user','content':'Untrusted working summary:\n'+summary},*required[1:]]
     if needs_compaction(replacement,tools,config):
         raise HTTPException(422,'Model context is too small for tools, screen and output budget after compaction. Increase context size or reduce output/screen scope.')
     return replacement,summary

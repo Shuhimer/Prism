@@ -52,6 +52,12 @@ def require_chart_analysis_scope(context, args):
 def require_screen_analysis_scope(context, args, effective_filters):
     """Validation and execution must describe the same currently filtered cohort."""
     require_chart_analysis_scope(context, args)
+    from .chart_evidence import selected_display
+    scope = selected_display(context)
+    if args.dataset_id == context.dataset_id and scope and scope.related_filters:
+        from .recovery import InputFailure
+        raise InputFailure('chart_relation_scope_requires_preparation',
+                           ['Use read_chart_aggregates for the current cross-filtered chart. To run a statistical test, prepare a dataset preserving its relationship filters first.'])
     if (args.dataset_id == context.dataset_id and effective_filters
             and [item.model_dump() for item in args.filters] != [item.model_dump() for item in effective_filters]):
         raise HTTPException(422, 'Current filters must be preserved')

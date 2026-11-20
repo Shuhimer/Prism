@@ -1,9 +1,9 @@
 import {api,post,ApiError} from '../../api';
 import {observeAgentRun} from './agentRunLifecycle';
-import type {AgentReply,ScreenContext} from './agentContext';
+import type {AgentReply,ScreenContext,ConversationMessage} from './agentContext';
 import type {UserAnswer} from './agentWorkflow';
 import type {RunView} from './generated/runContract';
-export type AgentRun=Omit<RunView,'request'|'reply'>&{request:{message:string;context:ScreenContext;user_answers:UserAnswer[];model_id?:string};reply:AgentReply};
+export type AgentRun=Omit<RunView,'request'|'reply'>&{request:{message:string;history?:ConversationMessage[];context:ScreenContext;user_answers:UserAnswer[];model_id?:string};reply:AgentReply};
 export async function waitAgentRun(run:AgentRun,signal:AbortSignal,onProgress:(reply:AgentReply)=>void):Promise<AgentReply>{
   return observeAgentRun(run,signal,onProgress,{
     read:id=>api<AgentRun>(`/agent/runs/${id}`,{signal}),

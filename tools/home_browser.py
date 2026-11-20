@@ -24,7 +24,18 @@ with sync_playwright() as pw:
   widgets.append({'id':f'w{i}','kind':'table' if kind=='table' else 'chart','datasetId':dataset,'config':{'kind':'bar' if kind=='table' else kind,'x':x,'y':y,'title':title,'aggregation':'sum','time_unit':'month' if x=='month' else 'raw'},'tableColumns':['month','region','revenue','cost','orders'],'placed':True,'wide':False,'layout':{'x':i%3*404,'y':i//3*350,'w':390,'h':335,'z':i+1}})
  for i in range(4):
   response=page.request.put(args.url+f'/api/dashboards/report-{i}'+suffix,data={'name':['2026 영업 실적','지역별 성과','비용 분석','주문 현황'][i],'widgets':widgets});assert response.ok,response.text()
- page.reload();page.locator('.home-workspace-select').filter(has_text='영업 분석').click();expect(page.locator('.home-board')).to_have_count(4)
+ page.reload()
+ search_spaces=page.get_by_role('searchbox', name='워크스페이스 검색')
+ search_spaces.fill('  영업  ')
+ expect(page.locator('.home-workspace-select')).to_have_count(1)
+ search_spaces.press('ArrowDown');expect(selected_workspace).to_be_focused()
+ page.keyboard.press('Enter');expect(page.locator('.home-board')).to_have_count(4)
+ search_spaces.fill('일치하지 않는 이름');expect(page.locator('.home-picker [role=status]')).to_be_visible()
+ expect(page.locator('.home-board')).to_have_count(4)
+ page.locator('.home-picker .home-empty button').click();expect(search_spaces).to_be_focused()
+ expect(page.locator('.home-workspace-select[tabindex="0"]')).to_have_count(1)
+ search_spaces.press('ArrowDown');page.keyboard.press('End');expect(page.locator('.home-workspace-select').last).to_be_focused()
+ expect(selected_workspace).to_have_attribute('aria-pressed','true')
  for width in [1600,780,390]:
   page.set_viewport_size({'width':width,'height':1050});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   if width==1600:

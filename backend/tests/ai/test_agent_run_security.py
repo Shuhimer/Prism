@@ -112,3 +112,25 @@ def test_running_transport_uses_latest_run_references_for_progress(sources):
     assert jobs.get('live-transport')['result']['progress']
     trash(later)
     with pytest.raises(HTTPException):jobs.get('live-transport')
+
+
+def test_visible_saved_analysis_rechecked_after_its_source_is_trashed(sources):
+    from app import jobs
+    first, other = sources
+    with storage.connect() as conn:
+        jobs.create_job(conn, 'saved-analysis', 'analysis')
+        conn.execute('INSERT INTO job_dataset_pins VALUES (?,?)',
+                     ('saved-analysis', json.dumps({'identifier': other})))
+    created = runs.start(runs.Start(request_id='visible-analysis', request={
+        'message': 'Explain this saved chart', 'context': {
+            'page': 'dashboard', 'dataset_id': first, 'visible_analysis': {'job_id': 'saved-analysis'},
+        },
+    }))
+    assert runs.get(created['id'])['request']['context']['visible_analysis']['job_id'] == 'saved-analysis'
+    trash(other)
+    with pytest.raises(HTTPException):
+        runs.get(created['id'])
+    history = next(item for item in runs.listing(20)['runs'] if item['id'] == created['id'])
+    assert history['error'] == 'Task data is no longer accessible.'
+    assert 'Explain this saved chart' not in json.dumps(history)
+    assert 'saved-analysis' not in json.dumps(history)

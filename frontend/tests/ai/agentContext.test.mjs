@@ -231,7 +231,7 @@ test('report widgets retain each authorized source and explanatory notes',()=>{
 test('history keeps all turns since the latest newly generated compact summary',async()=>{
  const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
  const turns=[{role:'user',content:'old'},{role:'assistant',content:'checkpoint',reply:{task_summary:'summary',proposals:[]}},...Array.from({length:20},(_,i)=>({role:'user',content:`answer ${i}`})),{role:'assistant',content:'later',reply:{task_summary:'summary',proposals:[]}}];
- const history=agentHistory(turns);
+ const history=agentHistory(turns,"summary");
  assert.equal(history.length,22);assert.match(history[0].content,/checkpoint/);
  assert.equal(history[1].content,'answer 0');
 });
@@ -276,4 +276,90 @@ test('selected analysis carries guided answers, current configuration and result
  assert.deepEqual(actual.analysis_config,analysisConfig);
  assert.deepEqual(JSON.parse(actual.text).analysis,{method:'binomial_test',parameters:analysisConfig,source_rows:40,used_rows:38});
  assert.ok(!actual.text.includes('never serialize'));
+});
+
+test('an analyst can refer to the exact open result without sending rows or inheriting a previous result',()=>{
+ const analysis={method:'descriptive',parameters:{},dataset_id:'data',tables:[{rows:[{'private':'value must stay local'}]}],used_rows:2};
+ const context=screenContext({...input,page:'statistics',analysis,analysisCategory:'descriptive',
+   currentResult:{datasetId:'data',reference:{job_id:'manual',column_index:1}}});
+ assert.deepEqual(context.visible_analysis,{job_id:'manual',column_index:1});
+ assert.deepEqual(agentTaskMemory([],context).analysis_job_ids,['manual']);
+ assert.ok(!JSON.stringify(context).includes('value must stay local'));
+ const other={...context,visible_analysis:{job_id:'another'}};
+ assert.equal(sameActionContext(context,other),false);
+ assert.deepEqual(agentTaskMemory([{context,reply:{task_summary:'old',analysis_jobs:[]}}],other).task_summary,undefined);
+ for(const [page,category,source] of [['builder',undefined,'data'],['statistics','guide','data'],['statistics','history','data'],['statistics','descriptive','another']]){
+  const hidden=screenContext({...input,page,analysisCategory:category,analysis,currentResult:{datasetId:source,reference:{job_id:'manual'}}});
+  assert.equal(hidden.visible_analysis,undefined);
+  assert.equal(JSON.parse(hidden.text).analysis,undefined);
+ }
+ const clicked=screenContext({...input,board:{...board,widgets:[{id:'saved',datasetId:'other',kind:'analysis',config,runId:'board-run',diagnosticKey:'roc'}]},widgetId:'saved'});
+ assert.deepEqual(clicked.visible_analysis,{job_id:'board-run',diagnostic_key:'roc'});
+});
+
+
+test('screen changes keep the original question when scoped task memory is unavailable',async()=>{
+ const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const longGoal='x'.repeat(6000)+' Show revenue by region';
+ const turns=[{role:'user',content:longGoal},{role:'assistant',content:'Ready',reply:{task_summary:'Analysis on screen one',proposals:[]}}, {role:'user',content:'Now make a dashboard'}];
+ assert.equal(agentHistory(turns)[0].content,longGoal);
+ assert.equal(agentHistory(turns,'different checkpoint')[0].content,longGoal);
+ assert.equal(agentHistory(turns,'Analysis on screen one').length,2);
+});
+
+test('subsequent turns receive saved dashboard IDs from the acknowledgment',async()=>{
+ const {agentHistory}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const reply={proposals:[],applied_assets:[{kind:'dashboard',id:'agent-board-13',revision:2}]};
+ const [turn]=agentHistory([{role:'assistant',content:'x'.repeat(8000),reply}]);
+ assert.equal(turn.content.length,8000);
+ assert.match(turn.content,/Saved dashboard receipts: .*agent-board-13.*revision":2/);
+});
+
+test('a model diagnostic remains the selected artifact when the agent adds it to a board',()=>{
+ const [widget]=proposalWidgets({dataset_id:'data',charts:[],analysis_widgets:[{job_id:'run',diagnostic_key:'roc',title:'ROC',view:'plot',table_index:0,config}]},()=> 'diagnostic-widget',true);
+ assert.equal(widget.runId,'run');
+ assert.equal(widget.diagnosticKey,'roc');
+});
+
+test('reopening an authorized historical run restores its instruction and decisions exactly once',async()=>{
+ const {agentHistory,restoredConversationInput}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const run={id:'r',request:{message:'Build a comparison',history:[{role:'user',content:'Show only verified revenue.'}],user_answers:[{question:'Which region?',answer:'West'}]}};
+ const input=restoredConversationInput([],run);
+ assert.deepEqual(input.map(t=>t.content),['Build a comparison','Which region?','West']);
+ const reopened=[...input,{role:'assistant',content:'Report ready.',restored:true,reply:{run_id:'r',proposals:[],task_summary:'Old summary.'}}];
+ const wire=agentHistory(reopened,'Old summary.');
+ assert.deepEqual(wire.slice(0,4).map(t=>t.content),['Show only verified revenue.','Build a comparison','Which region?','West']);
+ assert.deepEqual(restoredConversationInput(reopened,run),[]);
+});
+
+test('agent follows the selected chart display scope and a title-only update retains its analytical settings',()=>{
+ const cross=[{column:'region',operator:'in',values:['South']}];
+ const display={board_id:'board',widget_id:'chart',dataset_id:'other',cross_filters:cross,related_filters:[],relationship_revision:3};
+ const input={page:'dashboard',dataset,config,board,widgetId:'chart',filters:[],analysis:null,chartDisplayScope:display};
+ const context=screenContext(input);
+ assert.deepEqual(context.chart_display_scope,display);
+ assert.equal(screenContext({...input,chartDisplayScope:{...display,board_id:'stale'}}).chart_display_scope,undefined);
+ assert.equal(sameActionContext(context,{...context,chart_display_scope:{...display,cross_filters:[]}}),false);
+ const turns=[{context,reply:{task_summary:'Previous population',task_references:{datasets:['other']},analysis_jobs:[{id:'old-fit',dataset_id:'other'}]}}];
+ assert.deepEqual(agentTaskMemory(turns,context).analysis_job_ids,['old-fit']);
+ for(const scope of [undefined,{...display,relationship_revision:4},
+  {...display,related_filters:[{dataset_id:'dimension',filters:cross}]},
+  {...display,cross_filters:[]}]){
+  assert.deepEqual(agentTaskMemory(turns,{...context,chart_display_scope:scope}),
+    {task_references:undefined,task_summary:undefined,analysis_job_ids:[]});
+ }
+ const widgets=patchBoardWidgets(board,[{widget_id:'chart',title:'Regional sales'},{widget_id:'secret-note',text:'South had the highest total.'}]);
+ assert.deepEqual(widgets[0].config,{...config,title:'Regional sales',auto_title:false});
+ assert.equal(widgets[1].content,'South had the highest total.');
+ assert.equal(board.widgets[0].config.title,'Revenue');
+});
+
+test('workspace chat follows navigation while another workspace, owner or chart starts a separate thread',async()=>{
+ const {conversationKey}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
+ const key=conversationKey('west','alice','one',null);
+ assert.equal(conversationKey('west','alice','two',null),key);
+ assert.notEqual(conversationKey('west','bob','one',null),key);
+ assert.notEqual(conversationKey('east','alice','one',null),key);
+ assert.notEqual(conversationKey('west','alice','one','chart'),conversationKey('west','alice','two','chart'));
+ assert.notEqual(conversationKey('a:b','c','one',null),conversationKey('a','b:c','one',null));
 });

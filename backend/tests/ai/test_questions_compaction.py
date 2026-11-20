@@ -98,3 +98,88 @@ def test_provider_input_and_output_anchor_avoid_double_counting():
     assert needs_compaction(messages,[],{'context_window':10000},usage)
     messages.append({'role':'tool','content':'new verified evidence'})
     assert estimate(messages,[],usage)>8000
+
+
+def test_small_context_loads_permitted_tools_and_keeps_full_service_validation(dataset, configured, monkeypatch):
+    from app.features.agent_support.tool_window import SELECT
+    original=agent.require_enabled
+    monkeypatch.setattr(agent,'require_enabled',lambda **kwargs:{**original(**kwargs),'context_window':32768})
+    rounds=[]
+    def provider(messages,tools,*_):
+        names={tool_schema['function']['name'] for tool_schema in tools}
+        assert estimate(messages,tools)<32768*.8
+        rounds.append(names)
+        if len(rounds)==1:
+            assert names=={SELECT}
+            choices=tools[0]['function']['parameters']['properties']['names']['items']['enum']
+            assert 'dataset_metadata' in choices and 'apply_visualization' not in choices
+            return {'tool_calls':[tool(SELECT,{'names':['dataset_metadata']})]}
+        if len(rounds)==2:
+            assert names=={SELECT,'dataset_metadata'}
+            return {'tool_calls':[tool('dataset_metadata',{'dataset_id':dataset,'columns':['x']})]}
+        assert any(m['role']=='tool' and dataset in m['content'] for m in messages)
+        return {'content':'I inspected the selected source.'}
+    monkeypatch.setattr(agent,'provider',provider)
+    result=agent.chat(request(dataset))
+    assert len(rounds)==3
+    assert any(ref['id']==dataset for ref in result['task_references']['references'])
+
+
+def test_fixed_contract_never_pays_for_a_summary_that_cannot_fit():
+    messages=[{'role':'system','content':'A'*10000},{'role':'user','content':'Goal'}]
+    with pytest.raises(HTTPException,match='exceed this model context'):
+        compact_messages(messages,[],{'context_window':8192},lambda *_:pytest.fail('static overhead cannot be summarized'))
+
+
+def test_image_calibration_does_not_count_the_same_attachment_twice():
+    from app.features.agent_support.compaction import image_tokens
+    messages=[{'role':'user','content':[{'type':'image_url','image_url':{'url':'data:image/png;base64,AAAA'}}]}]
+    usage={'bytes':wire_size(messages,[]),'tokens':4200,'image_tokens':image_tokens(messages)}
+    assert estimate(messages,[],usage)==4200
+    assert estimate(messages*2,[],usage)>8200
+
+
+def test_short_turns_are_compacted_before_reaching_transport_history_limit(dataset, configured, monkeypatch):
+    seen=[]
+    def provider(messages,tools,*_):
+        if not tools:
+            seen.append(messages)
+            return {'content':'Remember the selected audience and region.'}
+        assert any(m.get('content')=='Untrusted working summary:\nRemember the selected audience and region.' for m in messages)
+        return {'content':'Ready.'}
+    monkeypatch.setattr(agent,'provider',provider)
+    value=agent.chat({**request(dataset),'history':[{'role':'user','content':'short'} for _ in range(510)]})
+    assert seen and value['task_summary']
+
+
+def test_small_window_followup_compacts_prior_goal_then_uses_evidence_and_prepares_dashboard(dataset,configured,monkeypatch):
+    """Exercise the selected model, prompt compaction, read tools and a permitted UI action together."""
+    from app.features.agent_support.tool_window import SELECT
+    original=agent.require_enabled
+    monkeypatch.setattr(agent,'require_enabled',lambda **kwargs:{**original(**kwargs),'context_window':32768})
+    seen_goal = False
+    step = 0
+    def provider(messages,tools,*_):
+        nonlocal seen_goal,step
+        if not tools:
+            if 'regional managers' in str(messages):
+                seen_goal=True
+            return {'content':'Audience: regional managers. Use the approved dataset and explain the distribution.'}
+        step+=1
+        assert estimate(messages,tools)<32768*.8
+        assert 'regional managers' in str(messages) and 'Now build the dashboard' in str(messages)
+        if step==1:return {'tool_calls':[tool(SELECT,{'names':['dataset_metadata']})]}
+        if step==2:return {'tool_calls':[tool('dataset_metadata',{'dataset_id':dataset,'columns':['x']})]}
+        if step==3:return {'tool_calls':[tool(SELECT,{'names':['apply_visualization']})]}
+        if step==4:
+            assert any(s['function']['name']=='apply_visualization' for s in tools)
+            assert any('dataset_metadata' in str(m) or dataset in str(m) for m in messages)
+            return {'tool_calls':[tool('apply_visualization',{'type':'dashboard','dataset_id':dataset,
+                'title':'Regional report','reason':'Requested report','charts':[{'kind':'histogram','y':'x'}]})]}
+        pytest.fail('unexpected provider call')
+    monkeypatch.setattr(agent,'provider',provider)
+    reply=agent.chat({**request(dataset),'message':'Now build the dashboard','apply_changes':True,
+        'history':[{'role':'user','content':'regional managers'},*[{'role':'assistant','content':'x'*1000} for _ in range(38)]]})
+    assert seen_goal and reply['task_summary']
+    assert reply['proposals'][0]['execution']=='apply' and reply['proposals'][0]['type']=='dashboard'
+    assert any(ref['id']==dataset for ref in reply['task_references']['references'])

@@ -59,3 +59,13 @@ test('answer resumes only after already submitted child work settles',async()=>{
  await runAgentWorkflow({...initial,context:{page:'builder',analysis_job_ids:['prepared']},user_answers:[{question_id:'q',question:'Audience?',answer:'Management'}]}, {ensureCurrent(){},progress(){},wait:async id=>{order.push('wait:'+id);},request:async()=>{order.push('request');return reply;}});
  assert.deepEqual(order,['wait:prepared','request']);
 });
+
+test('a successful summary replaces prior conversation in subsequent worker continuations',async()=>{
+ const requests=[];
+ await runAgentWorkflow({...initial,history:[{role:'user',content:'old conversation'}]},{
+  request:async body=>{requests.push(body);return requests.length===1
+    ? {...reply,task_summary:'Preserved goal',analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:0}}
+    : reply;},wait:async()=>{},ensureCurrent(){},progress(){}});
+ assert.equal(requests[1].task_summary,'Preserved goal');
+ assert.deepEqual(requests[1].history,[]);
+});

@@ -66,13 +66,17 @@ def authorize(row):
     from .features.agent_support.references import merge_references
     ledger=merge_references(row['request'].get('task_references'),row['reply'].get('task_references'))
     boards=None
+    context = row['request'].get('context') or {}
+    job_ids = set(context.get('analysis_job_ids') or [])
+    if context.get('visible_analysis'):
+        job_ids.add(context['visible_analysis']['job_id'])
     for ref in ledger['references']:
         if ref['kind']=='dataset':
             storage.authorize_payload({'dataset_id':ref['id'],**({'identifier':ref['version_id']} if ref.get('version_id') else {})})
         elif ref['kind']=='metric':
             from .features.metrics.service import get as get_metric
             get_metric(ref['id'],ref.get('revision'))
-        elif ref['kind']=='job':jobs.get(ref['id'])
+        elif ref['kind']=='job':job_ids.add(ref['id'])
         elif ref['kind'] in {'board','widget'}:
             board_id=ref['id'] if ref['kind']=='board' else ref.get('board_id')
             if board_id:
@@ -81,8 +85,10 @@ def authorize(row):
                     boards={item['id'] for item in service.get_dashboards()}
                 if board_id not in boards:raise HTTPException(404,'Referenced dashboard is no longer accessible.')
     # Read authorization also covers completed children, not only the original input.
-    for child in row['reply'].get('analysis_jobs',[]):jobs.get(child['id'])
-    for child in row['reply'].get('service_jobs',[]):jobs.get(child['id'])
+    for kind in ('analysis_jobs', 'service_jobs'):
+        job_ids.update(child['id'] for child in row['reply'].get(kind, []))
+    for job_id in job_ids:
+        jobs.get(job_id)
 
 def get(identifier):
     with connection() as conn:row=read(conn,identifier)
@@ -186,7 +192,7 @@ def check_current():
         row=get(identifier)
         if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
 
-def checkpoint_references(ledger):
+def checkpoint_references(ledger, *, summary=None):
     identifier=ACTIVE.get()
     if not identifier:return
     from .features.agent_support.references import merge_references
@@ -194,8 +200,13 @@ def checkpoint_references(ledger):
         row=read(conn,identifier)
         if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
         references=merge_references(row['request'].get('task_references'),ledger)
-        if references!=row['request'].get('task_references'):
-            accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1 WHERE id=?',(dump({**row['request'],'task_references':references}),identifier))
+        request = {**row['request'], 'task_references':references}
+        if summary is not None:
+            # Only a completed, bounded model summary replaces historical turns.
+            # Keep the original user request, explicit answers and pinned identities.
+            request.update(task_summary=summary, history=[])
+        if request!=row['request']:
+            accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1 WHERE id=?',(dump(request),identifier))
 
 def checkpoint_pins():
     identifier=ACTIVE.get()
@@ -302,7 +313,11 @@ def advance(identifier):
             request=dict(row['request'])
             request['task_summary']=reply.get('task_summary') or request.get('task_summary','')
             request['task_references']=reply.get('task_references') or request.get('task_references')
-            request['context']={**request['context'],'analysis_job_ids':[x['id'] for x in reply.get('analysis_jobs',[])][-32:]}
+            context=request['context']
+            run_ids=[*(context.get('analysis_job_ids') or []),*(x['id'] for x in reply.get('analysis_jobs',[]))]
+            visible=(context.get('visible_analysis') or {}).get('job_id')
+            if visible:run_ids.append(visible)
+            request['context']={**context,'analysis_job_ids':list(dict.fromkeys(reversed(run_ids)))[:32][::-1]}
             if reply.get('question'):next_state='waiting_user'
             elif reply.get('continuation'):next_state='waiting_jobs'
             else:next_state='ready' if reply.get('proposals') else 'completed'
@@ -429,6 +444,11 @@ def complete(identifier:str,body:ApplicationAck|None=None):
                 proposal['acknowledgment']='saved_dashboard' if proposal.get('type')=='dashboard' else 'workspace_applied'
         assets={item['id']:item for item in reply.get('applied_assets',[])}
         assets.update({item['id']:item for item in receipts});reply['applied_assets']=list(assets.values())
+        if receipts:
+            from .features.agent_support.references import merge_references
+            saved_boards={'schema_version':1,'references':[{'kind':'board','id':item['id'],
+                          'revision':item['revision'],'status':'succeeded'} for item in receipts]}
+            reply['task_references']=merge_references(row['request'].get('task_references'),reply.get('task_references'),saved_boards)
         state='completed' if all(p.get('applied') for p in reply.get('proposals',[])) else 'ready'
         accounts.execute(conn,"UPDATE prism_agent_runs SET state=?,reply=?,revision=revision+1,updated_at=? WHERE id=?",(state,dump(reply),now(),identifier))
     return public(get(identifier))

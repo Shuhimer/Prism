@@ -98,6 +98,43 @@ def execute_korean_analysis(page, client):
     raise AssertionError('Analysis job did not complete within the browser acceptance budget')
 
 
+def check_distribution_handoff(page, client):
+    def select_column(name):
+        navigation_item(page, '데이터 탐색').click()
+        page.get_by_role('tab', name='분포', exact=True).click()
+        page.locator('.distribution-column-card').filter(has=page.get_by_text(name, exact=True)).click()
+        expect(page.locator('.distribution-detail h3')).to_have_text(name)
+
+    select_column('이익')
+    page.get_by_role('combobox', name='조회 기준', exact=True).select_option('first')
+    page.get_by_role('spinbutton', name='조회 행 수', exact=True).fill('10')
+    page.get_by_role('button', name='적용', exact=True).click()
+    expect(page.locator('.explorer-coverage')).to_contain_text('10 / 1,440')
+    page.get_by_role('button', name='컬럼 요약', exact=True).click()
+    expect(page.locator('.feature-option:has(input:checked)')).to_have_text(['이익'])
+    execute_korean_analysis(page, client)
+    expect(page.locator('.analysis-results .result-interpretation')).to_contain_text('이익')
+    expect(page.locator('.analysis-meta')).to_contain_text('1,440 사용 행')
+
+    for name, kind in [('이익', 'histogram'), ('지역', 'bar'), ('날짜', 'bar')]:
+        select_column(name)
+        with page.expect_response(lambda r: r.url.split('?')[0].endswith('/chart') and
+                                  r.request.method == 'POST' and r.request.post_data_json.get('y') == name) as sent:
+            page.get_by_role('button', name='분포 차트 만들기', exact=True).click()
+        response = sent.value
+        assert response.ok, response.text()
+        request, chart = response.request.post_data_json, response.json()
+        assert chart['kind'] == kind and chart['source_rows'] == 1440
+        if kind == 'histogram':
+            assert chart['histogram']['valid_rows'] == 1440
+        else:
+            assert request['x'] == name and request['aggregation'] == 'count'
+            if name == '지역':
+                assert len(chart['data']) == 4 and all(row['value'] == 360 for row in chart['data'])
+            else:
+                assert chart['x_axis_type'] == 'time'
+
+
 def run(dist, output):
     review = Review(1, dist.resolve(), output.resolve())
     review.report['cycle'] = 'novice-comparison'
@@ -147,6 +184,8 @@ def run(dist, output):
                         '날짜별 매출 합계', '지역별 매출 합계', '지역별 매출 평균',
                         'manual title 지역별 매출 합계 preserved after measure change',
                     ]
+
+                    check_distribution_handoff(page, client)
 
                     # Descriptive interpretation prioritizes varying numeric business
                     # measures while preserving the complete result table's schema order.

@@ -12,7 +12,7 @@ import './datasetExplorer.css';
 const tabs=[['preview','데이터',Database],['distribution','Distribution',ChartNoAxesColumn],['schema','컬럼 정보',Columns3],['summary','기술 통계',Calculator]] as const;
 type Tab=typeof tabs[number][0];
 export type DataExplorationProps = {
-  dataset: Dataset; onManage: () => void; onSummarize: () => void; onChart: () => void; onReturnToAnalysis?: () => void;
+  dataset: Dataset; onManage: () => void; onSummarize: (column?: string) => void; onChart: (column?: string) => void; onReturnToAnalysis?: () => void;
 };
 export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnToAnalysis}:DataExplorationProps){
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
@@ -26,13 +26,13 @@ export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnTo
         if(next===null)return;event.preventDefault();setTab(tabs[next][0]);list.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
       }}>{tabs.map(([value,label,Icon])=><button key={value} id={`${id}-${value}`} type="button" role="tab" aria-selected={tab===value} aria-controls={`${id}-panel`} tabIndex={tab===value?0:-1} className={tab===value?'active':''} onClick={()=>setTab(value)}><Icon size={14} aria-hidden="true"/>{t(label)}</button>)}</div>
       <div className="exploration-next-actions">
-        <button type="button" className="button" onClick={onReturnToAnalysis || onSummarize}>{onReturnToAnalysis ? <ArrowLeft size={15} aria-hidden="true"/> : <Calculator size={15} aria-hidden="true"/>}{t(onReturnToAnalysis ? 'Return to analysis' : 'Summarize this dataset')}</button>
-        <button type="button" className="button" onClick={onChart}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Create a chart')}</button>
+        {(onReturnToAnalysis || tab!=='distribution')&&<button type="button" className="button" onClick={onReturnToAnalysis || (()=>onSummarize())}>{onReturnToAnalysis ? <ArrowLeft size={15} aria-hidden="true"/> : <Calculator size={15} aria-hidden="true"/>}{t(onReturnToAnalysis ? 'Return to analysis' : 'Summarize this dataset')}</button>}
+        {tab!=='distribution'&&<button type="button" className="button" onClick={()=>onChart()}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Create a chart')}</button>}
         <HelpTip label={t('데이터 탐색')}>{t('표는 화면 영역을 나누어 조회합니다. 통계와 내보내기는 전체 데이터를 사용합니다.')}</HelpTip>
       </div>
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
-      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset}/>:<>
+      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset} onSummarize={onSummarize} onChart={onChart}/>:<>
         <div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(event.target.value)}/></label><span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,tab==='summary'?dataset.summary.length:dataset.columns.length])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>
         <Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/>
       </>}

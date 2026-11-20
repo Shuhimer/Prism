@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "쌍별 Welch 비교는 전체 검정의 실행 가능 여부나 결과에 관계없이 계산합니다. Holm 보정 범위에 계산할 수 없는 비교도 포함하며, 각 평균 차이의 신뢰구간은 개별 비교에 해당합니다.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "여러 측정 열을 함께 검정한 결과는 Holm 보정 p값으로 해석합니다. 원 p값도 함께 제공하며, 계산할 수 없는 검정은 비워 둡니다.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "요청한 측정 열 {0}개를 기준으로 Holm 보정을 적용합니다. 계산할 수 없는 검정의 p값은 제공하지 않습니다.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "요청한 측정 열 {0}개를 Holm 보정 대상으로 유지합니다. 전체 검정 중 유효한 p값이 없어 보정 결과를 제공할 수 없습니다."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "요청한 측정 열 {0}개를 Holm 보정 대상으로 유지합니다. 전체 검정 중 유효한 p값이 없어 보정 결과를 제공할 수 없습니다.",
+  "Search workspaces": "워크스페이스 검색",
+  "No matching workspaces.": "검색어와 일치하는 워크스페이스가 없습니다.",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "워크스페이스를 열어 차트와 분석 결과로 첫 대시보드를 만들어 보세요.",
+  "Auto-place {0} widgets": "위젯 {0}개 자동 배치",
+  "Arrange the matching unplaced widgets in rows below existing content.": "현재 목록의 미배치 위젯을 기존 콘텐츠 아래에 나란히 배치합니다.",
+  "Undo placement": "자동 배치 되돌리기",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "이 위젯들을 함께 놓을 공간이 부족합니다. 개별로 배치하세요.",
+  "Summarize column": "컬럼 요약",
+  "Chart distribution": "분포 차트 만들기",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "컬럼 요약과 차트는 전체 데이터로 계산합니다. 아래 분포는 선택한 조회 범위의 결과입니다.",
+  "Summarizing before the conversation history limit.": "이전 대화가 누락되지 않도록 작업 맥락을 요약합니다.",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "현재 화면과 작업 참조, 도구 정보가 모델의 컨텍스트 한도를 초과합니다. 화면 범위를 줄이거나 더 큰 컨텍스트 윈도우의 모델을 선택하세요."
 }

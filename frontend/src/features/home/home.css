@@ -291,6 +291,15 @@
   color: var(--text-muted);
 }
 
+.home-workspace-search {
+  width: auto;
+  margin: 12px 4px 0;
+}
+
+.home-workspace-search + .home-workspaces {
+  margin-top: 4px;
+}
+
 .home-search:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -298,6 +307,7 @@
 
 .home-search input:focus {
   box-shadow: none;
+  outline: 0;
 }
 
 .home-board {
@@ -438,7 +448,7 @@
     grid-row: 2;
   }
 
-  .home-search {
+  .home-library .home-search {
     width: 100%;
   }
 

@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "Holm adjustment family: {0} requested columns. Failed tests remain unreported.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.",
+  "Search workspaces": "Rechercher des espaces de travail",
+  "No matching workspaces.": "Aucun espace de travail ne correspond.",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "Ouvrez l’espace de travail pour créer votre premier tableau de bord à partir de graphiques et de résultats d’analyse.",
+  "Auto-place {0} widgets": "Placer automatiquement {0} widgets",
+  "Arrange the matching unplaced widgets in rows below existing content.": "Dispose les widgets en attente correspondant au filtre sous le contenu existant.",
+  "Undo placement": "Annuler le placement",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "La place manque pour ce groupe. Placez les widgets un par un.",
+  "Summarize column": "Résumer la colonne",
+  "Chart distribution": "Tracer la distribution",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Les résumés de colonnes et les graphiques utilisent tout le jeu de données. La plage de lignes ci-dessous s’applique à cet aperçu.",
+  "Summarizing before the conversation history limit.": "Résumé de la conversation avant d’atteindre la limite de l’historique.",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "L’écran actif, les références de la tâche et les définitions des outils dépassent la fenêtre de contexte du modèle. Réduisez le périmètre ou choisissez un modèle avec une fenêtre plus grande."
 }

@@ -26,6 +26,10 @@ test('unplaced objects use the existing object shelf rather than creating anothe
  assert.equal(button.props['aria-controls'],'dashboard-object-shelf');
  button.props.onClick();assert.equal(opened,1);assert.equal(created,0);
 });
+test('an open shelf already provides placement actions',()=>{
+ assert.equal(DashboardEmptyState({...base,unplaced:2,shelfOpen:true}),null);
+ assert.ok(DashboardEmptyState({...base,unplaced:0,shelfOpen:true}));
+});
 test('viewers get no mutation actions and populated or presentation canvases get no authoring prompt',()=>{
  for(const unplaced of [0,2])assert.equal(children(DashboardEmptyState({...base,unplaced,editable:false})).filter(node=>node.type==='button').length,0);
  assert.equal(DashboardEmptyState({...base,placed:1}),null);

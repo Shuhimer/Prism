@@ -52,6 +52,7 @@ def test_dashboard_completion_requires_saved_stable_application_id(source,config
     result=runs.complete(row['id'])
     assert result['state']=='completed'
     assert result['reply']['applied_assets']==[{'kind':'dashboard','id':board['id'],'revision':board['revision']}]
+    assert {'kind':'board','id':board['id'],'revision':board['revision'],'status':'succeeded'} in result['reply']['task_references']['references']
     assert runs.complete(row['id'])['state']=='completed'
 
 
@@ -67,3 +68,20 @@ def test_partial_proposal_ack_does_not_complete_unapplied_sibling(source,configu
     assert runs.complete(row['id'],runs.ApplicationAck(application_ids=[proposals[0]['application_id']]))['state']=='ready'
     with pytest.raises(HTTPException):runs.complete(row['id'],runs.ApplicationAck(application_ids=['other-run']))
     assert runs.complete(row['id'],runs.ApplicationAck(application_ids=[proposals[1]['application_id']]))['state']=='completed'
+
+
+def test_successful_summary_checkpoint_replaces_history_once_across_worker_restarts(source,configured,monkeypatch):
+    row=seed(monkeypatch)
+    turn={'role':'user','content':'Write for regional managers.'}
+    answer={'question_id':'audience','question':'Which region?','answer':'West'}
+    request={**row['request'],'history':[turn],'user_answers':[answer]}
+    runs.update(row['id'],row['revision'],request=request)
+    with runs.execution(row['id'],0):
+        runs.checkpoint_references({'schema_version':1,'references':[]})
+    assert runs.get(row['id'])['request']['history']==[turn]
+    with runs.execution(row['id'],0):
+        runs.checkpoint_references({'schema_version':1,'references':[]},summary='Audience: regional managers. West.')
+    with runs.execution(row['id'],0) as restarted:
+        saved=restarted['request']
+        assert saved['history']==[] and saved['task_summary']=='Audience: regional managers. West.'
+        assert saved['message']==request['message'] and saved['user_answers']==[answer]

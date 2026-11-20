@@ -23,7 +23,14 @@ def run(url,provider,out,rows):
   board_url=url+'/api/dashboards/toolbar-qa'
   def stored():return next(board for board in p.request.get(url+'/api/dashboards').json() if board['id']=='toolbar-qa')
   def settle():
-   expect(p.locator('#dashboard-export .chart-canvas')).to_have_count(8,timeout=30000)
+   # This check expects every widget, including those below the viewport. Wake the
+   # deferred data wrappers just as a full-board export does before counting charts.
+   p.wait_for_function('''() => {
+     const report = document.querySelector('#dashboard-export');
+     if (!report) return false;
+     report.querySelectorAll('[data-chart-deferred="true"]').forEach(node => node.dispatchEvent(new Event('prism-render-chart')));
+     return report.querySelectorAll('.chart-canvas').length === 8;
+   }''',timeout=30000)
    expect(p.locator('#dashboard-export .loading')).to_have_count(0,timeout=30000)
    expect(p.locator('#dashboard-export [aria-busy="true"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
    expect(p.locator('#dashboard-export .chart-canvas[data-chart-ready="false"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
@@ -114,7 +121,8 @@ def run(url,provider,out,rows):
   table_dialog.get_by_label('표 제목',exact=True).fill('실적 상세 · Round 4')
   table_dialog.get_by_role('button',name='저장',exact=True).click()
   wait_saved(lambda board:any(widget['id']=='w8' and widget['config']['title']=='실적 상세 · Round 4' for widget in board['widgets']))
-  p.reload();table=p.locator('.dashboard-table-widget[data-widget-id="w8"]')
+  p.reload();expect(p.locator('.canvas-item')).to_have_count(9);settle()
+  table=p.locator('.dashboard-table-widget[data-widget-id="w8"]')
   expect(table).to_have_attribute('aria-label','실적 상세 · Round 4')
   p.screenshot(path=str(out/'r04-table-edited-reloaded.png'))
   # Styling edits preserve source selection and issue zero new chart calculations.
@@ -136,7 +144,7 @@ def run(url,provider,out,rows):
   card.get_by_role('button',name='차트 편집',exact=True).click();expect(chart_dialog.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   from browser_inputs import select_value
   labels=json.loads((harness.ROOT/'frontend/src/locales/ko.json').read_text())
-  select_value(chart_dialog.get_by_label(labels['Y · measure / coordinate'],exact=True),'cost')
+  select_value(chart_dialog.get_by_role('combobox',name='측정값',exact=True),'cost')
   expect(chart_dialog.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   blocking[0]=True;chart_dialog.get_by_role('button',name='저장',exact=True).click()
   expect(card.locator('.loading')).to_be_visible();expect(card.locator('.chart-canvas')).to_have_count(0)
@@ -162,7 +170,7 @@ def run(url,provider,out,rows):
   png=Image.open(path);assert png.width>1000 and png.height>1000
   expect(p.locator('[data-png-export]')).to_have_count(0);expect(p.locator('.exporting')).to_have_count(0)
   # Save limit is checked by add and duplicate controls, including shelf objects.
-  cap_widgets=[{'id':f'cap-{i}','kind':'text','config':{'title':f'Object {i}'},'content':'Limit fixture','placed':i==0} for i in range(100)]
+  cap_widgets=[{'id':f'cap-{i}','kind':'text','config':{'title':f'Object {i}'},'content':f'Object {i}','placed':i==0} for i in range(100)]
   assert p.request.put(url+'/api/dashboards/cap-review',data={'name':'Cap review','widgets':cap_widgets}).ok
   p.goto(url+'/?board=cap-review');expect(p.locator('.canvas-item')).to_have_count(1)
   expect(p.get_by_role('button',name='객체 추가',exact=True)).to_be_disabled()
@@ -170,6 +178,14 @@ def run(url,provider,out,rows):
   p.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   p.locator('.canvas-item').press('Shift+F10')
   expect(p.get_by_role('menuitem',name=labels.get('Duplicate widget','Duplicate widget'),exact=True)).to_be_disabled();p.keyboard.press('Escape')
+  # A filtered bulk action can place 11 of 99 drafts without moving the existing widget.
+  shelf=p.locator('.object-shelf');shelf.get_by_role('searchbox').fill('Object 2')
+  place_group=shelf.get_by_role('button',name='위젯 11개 자동 배치',exact=True)
+  place_group.focus();place_group.press('Enter')
+  expect(p.locator('.canvas-item')).to_have_count(12)
+  undo=shelf.get_by_role('button',name='자동 배치 되돌리기',exact=True)
+  expect(undo).to_be_focused();undo.press('Enter')
+  expect(p.locator('.canvas-item')).to_have_count(1);expect(place_group).to_be_focused()
   # Report projection and responsive captures use the populated nine-widget board.
   p.goto(url+'/?board=toolbar-qa');settle();before_projection=len(posts);p.get_by_role('button',name='보고 보기',exact=True).click();settle()
   for theme in ['light','dark']:

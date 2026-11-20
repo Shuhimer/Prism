@@ -2,6 +2,7 @@ import {t} from '../../i18n';
 import './dashboardEmptyState.css';
 
 type DashboardEmptyStateProps = {
+  shelfOpen?: boolean;
   placed: number;
   unplaced: number;
   editable: boolean;
@@ -12,9 +13,9 @@ type DashboardEmptyStateProps = {
 
 /** Authoring help stays outside the export surface and disappears once an object is placed. */
 export function DashboardEmptyState({
-  placed, unplaced, editable, presenting, onCreateChart, onShowObjects,
+  shelfOpen, placed, unplaced, editable, presenting, onCreateChart, onShowObjects,
 }: DashboardEmptyStateProps) {
-  if (placed > 0 || presenting) return null;
+  if (placed > 0 || presenting || (editable && shelfOpen && unplaced > 0)) return null;
 
   const hasObjects = unplaced > 0;
   const authorHint = hasObjects

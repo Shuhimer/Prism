@@ -20,8 +20,9 @@ export function refreshAutomaticTitle(config: ChartConfig): ChartConfig {
   if (categoryMeasures.has(config.kind)) {
     if (config.x && config.y) {
       // Pinned metrics can be ratios or distinct counts with their own definitions.
-      title = config.metric ? tr`${config.x}별 ${config.y}`
-        : tr`${t(aggregationLabels[config.aggregation])} of ${config.y} by ${config.x}`;
+      if (config.metric) title = tr`${config.x}별 ${config.y}`;
+      else if (config.aggregation==='count' && config.x===config.y) title = tr`${config.x}별 ${t('Count')}`;
+      else title = tr`${t(aggregationLabels[config.aggregation])} of ${config.y} by ${config.x}`;
     } else {
       title = config.y || config.x || kind;
     }

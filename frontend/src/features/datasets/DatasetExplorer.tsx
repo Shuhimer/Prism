@@ -4,19 +4,20 @@ import {HelpTip} from '../inputs/HelpTip';
 import {CategoryDistributionDialog} from '../tables/CategoryDistributionDialog';
 import {locale,tr} from '../../i18n';
 import {summaryTick} from '../tables/headerSummary';
-import {Ellipsis} from 'lucide-react';
+import {Calculator,ChartNoAxesColumn,Ellipsis} from 'lucide-react';
 import {Table} from '../../components';
 import {ChevronUp} from 'lucide-react';
 import {useDatasetVersion} from '../../DatasetVersions';
 import {t} from '../../i18n';
 import {selectedWorkspace} from '../home/workspaceUrl';
 import type {Dataset} from '../../types';
-import {defaultDistributionScope,distributionBasis,distributionRows,type Distribution,type DistributionScope} from './distribution';
+import {defaultDistributionScope,distributionBasis,distributionColumnType,distributionRows,type Distribution,type DistributionScope} from './distribution';
 import type {DistributionEntry} from './distributionPool';
 import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
 import './datasetExplorer.css';
-export function DatasetExplorer({dataset}:{dataset:Dataset}){
+type ColumnActions = {onSummarize:(column:string)=>void;onChart:(column:string)=>void};
+export function DatasetExplorer({dataset,onSummarize,onChart}:{dataset:Dataset}&ColumnActions){
   const version=useDatasetVersion(dataset.id);
   const [selection,setSelection]=useState({datasetId:dataset.id,column:dataset.columns[0]?.name||''});
   const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
@@ -24,7 +25,7 @@ export function DatasetExplorer({dataset}:{dataset:Dataset}){
   const scope:DistributionScope=scopeSelection?.datasetId===dataset.id?scopeSelection.scope:defaultDistributionScope(dataset.rows);
   const setScope=(scope:DistributionScope)=>setScopeSelection({datasetId:dataset.id,scope});
   const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id,scope]);
-  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})}/></>;
+  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})} onSummarize={onSummarize} onChart={onChart}/></>;
 }
 function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onApply:(scope:DistributionScope)=>void}){
   const [mode,setMode]=useState(scope.mode),[limit,setLimit]=useState(String(scope.row_limit));
@@ -38,20 +39,25 @@ function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onAp
     {mode!=='all'&&!valid&&<span className="distribution-scope-error" role="status">{t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</span>}
   </form>;
 }
-function DistributionBrowser({dataset,column,onColumn,scope}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}){
+function DistributionBrowser({dataset,column,onColumn,scope,onSummarize,onChart}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}&ColumnActions){
   const root=useRef<HTMLDivElement>(null);
   function choose(name:string,reveal=false){onColumn(name);if(reveal&&window.matchMedia('(max-width:600px)').matches)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));}
   function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
   const [visible,setVisible]=useState<string[]>([]);
   const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean),scope);
-  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} scope={scope} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)}/></div>;
+  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} scope={scope} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)} onSummarize={onSummarize} onChart={onChart}/></div>;
 }
-function DistributionDetail({dataset,column,entry,retry,onBack,scope}:{scope:DistributionScope;dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}){
-  const captionId=useId();
+function DistributionDetail({dataset,column,entry,retry,onBack,scope,onSummarize,onChart}:{scope:DistributionScope;dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}&ColumnActions){
+  const captionId=useId(),scopeHintId=useId();
   const key=column;
   const [more,setMore]=useState(false);
   const current=entry?.error?{error:t('Unable to load this distribution. Check access to the dataset and try again.')}:null;
   const result=entry?.value;
+  const field=dataset.columns.find(item=>item.name===column);
+  const chartIssue=field&&distributionColumnType(field)==='other'
+    ? t('Distributions require scalar values. Prepare binary or nested columns as text or numbers first.')
+    : result?.coverage==='full'&&result.valid_count===0 ? t('No valid values are available for this distribution.') : undefined;
+  const explainScope=field&&(result?result.coverage!=='full':scope.mode!=='all');
   const loading=!!column&&!entry;
   const rows = result?.status === 'ready' ? distributionRows(result) : [];
   const values = rows.filter(row => row.role === 'value' || row.role === 'other');
@@ -59,7 +65,13 @@ function DistributionDetail({dataset,column,entry,retry,onBack,scope}:{scope:Dis
   const label = (row: (typeof rows)[number]) => row.role === 'value' ? result?.kind === 'categorical' ? JSON.stringify(row.label) : row.label : t(row.label);
   return <section className="distribution-detail" aria-label={t('Column distributions')}>
     <button type="button" className="text-button distribution-back" onClick={onBack}><ChevronUp size={14}/>{t('Back to columns')}</button>
-    <header className="explorer-detail-heading"><h3>{column}</h3><span>{dataset.columns.find(item=>item.name===column)?.dtype}</span></header>
+    <header className="explorer-detail-heading"><h3>{column}</h3><span>{field?.dtype}</span>
+      {field&&<div className="distribution-column-actions">
+        <button type="button" className="button" aria-describedby={explainScope?scopeHintId:undefined} onClick={()=>onSummarize(column)}><Calculator size={15} aria-hidden="true"/>{t('Summarize column')}</button>
+        <button type="button" className="button" aria-describedby={explainScope?scopeHintId:undefined} disabled={!!chartIssue} title={chartIssue} onClick={()=>onChart(column)}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Chart distribution')}</button>
+      </div>}
+    </header>
+    {explainScope&&<p id={scopeHintId} className="small-note">{t('Column summaries and charts use the full dataset. The row scope below applies to this preview.')}</p>}
     <div role="status" className={loading?'small-note':'visually-hidden'}>{!column ? t('Choose a column to see its distribution.') : loading ? t('Loading distribution…') : current?.error ? t('Distribution could not be loaded.') : result?.status === 'unavailable' ? t('Distribution unavailable for this column.') : t('Distribution loaded.')}</div>
     <div className="explorer-results" aria-busy={loading}>
       {current?.error && <p>{current.error} <button className="button" onClick={() => retry()}>{t('다시 시도')}</button></p>}

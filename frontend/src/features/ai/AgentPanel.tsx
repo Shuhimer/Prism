@@ -10,12 +10,12 @@ import type {UserAnswer} from './agentWorkflow';
 import {useAgentModelSelection} from './useAgentModelSelection';
 import {AgentProgress} from './AgentProgress';
 import { t, tr, tx } from '../../i18n';
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction, type ReactNode } from 'react';
 import { ImagePlus, Lightbulb, Settings2, Send, Sparkles, X } from 'lucide-react';
 import {AgentMarkdown} from './AgentMarkdown';
 import { AgentAnalysis } from './AgentAnalysis';
 import { uuid, type Widget, type Job } from '../../types';
-import { agentHistory, boardFingerprint, sameActionContext, mergeAgentProgress, agentScopeSummary, agentTaskMemory, pendingAgentQuestion } from './agentContext';
+import { agentHistory, boardFingerprint, sameActionContext, mergeAgentProgress, agentScopeSummary, restoredConversationInput,agentTaskMemory,screenJobIds, pendingAgentQuestion } from './agentContext';
 import { api, post, waitJob } from '../../api';
 import type { AgentProposal, AgentReply, ScreenContext } from './agentContext';
 import { useDialogFocus } from '../../useDialogFocus';
@@ -25,7 +25,7 @@ import { runAgentWorkflow } from './agentWorkflow';
 import { useAgentPrompts } from './useAgentPrompts';
 type AIModel = {id:string;name:string;scope:string;model:string;tags:string[];text_only:boolean;vision_status:string;has_api_key:boolean};
 type ResumeTask={message:string;context:ScreenContext;user_answers:UserAnswer[];model_id?:string};
-export type AgentTurn = { context?:ScreenContext; resume?:ResumeTask; id?:string; error?:boolean; images?:string[]; role: 'user' | 'assistant'; content: string; reply?: AgentReply };
+export type AgentTurn = { restored?:boolean; priorHistory?:{role:'user'|'assistant';content:string}[]; context?:ScreenContext; resume?:ResumeTask; id?:string; error?:boolean; images?:string[]; role: 'user' | 'assistant'; content: string; reply?: AgentReply };
 export function AgentPanel({ headerControls, onServiceChange, displayControls, openAnalysis, context, close, apply, readonly, recommendation, auto, saveAnalysis, turns, setTurns, openModels, modelsVersion, consumeRecommendation }: { headerControls?:ReactNode; onServiceChange?:(operations:string[])=>Promise<void>; displayControls?:ReactNode; openAnalysis?:(run:{id:string;dataset_id:string;method:string})=>void; context: ScreenContext; close: () => void; apply: (p: AgentProposal, target: 'builder' | 'board' | 'current', signal?:AbortSignal) => Promise<void>; readonly: boolean; consumeRecommendation:()=>void;openModels:()=>void;modelsVersion:number; turns:AgentTurn[];setTurns:Dispatch<SetStateAction<AgentTurn[]>>;saveAnalysis:(w:Widget) => void; recommendation?: { id: string; name: string; nonce: number }; auto: boolean; }) {
   const applyChanges=true;
   const [models,setModels] = useState<AIModel[]>([]), [images,setImages] = useState<string[]>([]), [imageBusy,setImageBusy] = useState(false);
@@ -56,7 +56,8 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
   useEffect(() => { const c = new AbortController(); api<{enabled:boolean;model:string|null}>('/agent/status', {signal:c.signal}).then(setStatus).catch(e => {if (!c.signal.aborted) setError(e.message);}); return () => c.abort(); }, [statusRetry,modelsVersion]);
   useEffect(()=>()=>{controller.current?.abort();generation.current++;},[]);
   useEffect(() => {const c = new AbortController();setModelsLoading(true);api<{models:AIModel[]}>('/ai-models',{signal:c.signal}).then(result => {if(!c.signal.aborted)setModels(result.models || []);}).catch(() => {}).finally(()=>{if(!c.signal.aborted)setModelsLoading(false);});return () => c.abort();},[modelsVersion]);
-  const {prompts}=useAgentPrompts({context:{...context,board:context.board?{...context.board,revision:undefined}:undefined},history:agentHistory(turns).slice(-6).map(turn=>({...turn,content:turn.content.slice(0,1500)})),readonly,has_images:images.length>0,...(modelId?{model_id:modelId}:{})},selectionReady&&!selectedModelUnavailable&&!!status?.enabled&&!busy&&!imageBusy,modelsVersion);
+  const promptHistory=useMemo(()=>agentHistory(turns).slice(-6).map(turn=>({...turn,content:turn.content.slice(0,1500)})),[turns]);
+  const {prompts}=useAgentPrompts({context:{...context,board:context.board?{...context.board,revision:undefined}:undefined},history:promptHistory,readonly,has_images:images.length>0,...(modelId?{model_id:modelId}:{})},selectionReady&&!selectedModelUnavailable&&!!status?.enabled&&!busy&&!imageBusy,modelsVersion);
   const [suggestionsVisible,setSuggestionsVisible]=useState(false);
   const promptKey=prompts.join('\n');
   useEffect(()=>{setSuggestionsVisible(!!promptKey&&turns.length===0);},[promptKey]);
@@ -96,8 +97,8 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
     let resumeInfo:ResumeTask|undefined;
     const record=(reply:AgentReply)=>setTurns(previous=>previous.some(turn=>turn.id===responseId)?previous.map(turn=>turn.id===responseId?{id:responseId,role:'assistant',content:reply.message,reply,context:resumeInfo?.context,resume:reply.question?resumeInfo:undefined}:turn):[...previous,{id:responseId,role:'assistant',content:reply.message,reply,context:resumeInfo?.context,resume:reply.question?resumeInfo:undefined}]);
     setWaitingForAnalysis(false);
-    const history = agentHistory(turns); setTurns(old => [...old, {role:'user',content:value,images:[...images]}]);
-    try { const initialScreen=latest.current;const memory=agentTaskMemory(override?[]:turns,initialScreen); const sentContext = {...(questionTurn?.resume?.context || override || latest.current),analysis_job_ids:questionTurn?[...new Set([...(questionTurn.resume?.context.analysis_job_ids||[]),...(questionTurn.reply?.analysis_jobs?.map(job=>job.id)||[])])].slice(-32):memory.analysis_job_ids}; const answers:UserAnswer[]=[...(questionTurn?.resume?.user_answers||[]),...(questionTurn?.reply?.question?[{question_id:questionTurn.reply.question.id,question:questionTurn.reply.question.question,answer:value}]:[])]; const goal=questionTurn?.resume?.message||value; resumeInfo={message:goal,context:sentContext,user_answers:answers,model_id:questionTurn?.resume?.model_id||modelId||undefined}; const reply = await runAgentWorkflow({message:goal,task_references:questionTurn?.reply?.task_references||memory.task_references,task_summary:questionTurn?.reply?.task_summary||memory.task_summary,user_answers:answers,context:sentContext,history,apply_changes:applyChanges&&!readonly&&!override,app_changes:!override,...(resumeInfo.model_id?{model_id:resumeInfo.model_id}:{}),images},{
+    setTurns(old => [...old, {role:'user',content:value,images:[...images]}]);
+    try { const initialScreen=questionTurn?.resume?.context || override || latest.current;const memory=agentTaskMemory(override?[]:turns,initialScreen); const history=agentHistory(turns,questionTurn?.reply?.task_summary||memory.task_summary); const sentContext = {...initialScreen,analysis_job_ids:questionTurn?screenJobIds(initialScreen,[...(initialScreen.analysis_job_ids||[]),...(questionTurn.reply?.analysis_jobs?.map(job=>job.id)||[])]):memory.analysis_job_ids}; const answers:UserAnswer[]=[...(questionTurn?.resume?.user_answers||[]),...(questionTurn?.reply?.question?[{question_id:questionTurn.reply.question.id,question:questionTurn.reply.question.question,answer:value}]:[])]; const goal=questionTurn?.resume?.message||value; resumeInfo={message:goal,context:sentContext,user_answers:answers,model_id:questionTurn?.resume?.model_id||modelId||undefined}; const reply = await runAgentWorkflow({message:goal,task_references:questionTurn?.reply?.task_references||memory.task_references,task_summary:questionTurn?.reply?.task_summary||memory.task_summary,user_answers:answers,context:sentContext,history,apply_changes:applyChanges&&!readonly&&!override,app_changes:!override,...(resumeInfo.model_id?{model_id:resumeInfo.model_id}:{}),images},{
       request:(body,onProgress)=>{setWaitingForAnalysis(false);return requestAgentRun(body,responseId,c.signal,partial=>onProgress?.(partial.progress||[]),id=>{activeRun.current=id;},questionTurn?.reply?.run_id&&questionTurn.reply.question?{id:questionTurn.reply.run_id,question_id:questionTurn.reply.question.id,answer:value}:undefined);},
       liveProgress:events=>{if(version===generation.current&&!c.signal.aborted)setTurns(previous=>previous.some(turn=>turn.id===responseId)?previous.map(turn=>turn.id===responseId?{...turn,reply:{...mergeAgentProgress(turn.reply,events),run_id:activeRun.current}}:turn):[...previous,{id:responseId,role:'assistant',content:'',reply:{...mergeAgentProgress(undefined,events),run_id:activeRun.current}}]);},
       ensureCurrent:()=>{c.signal.throwIfAborted();if(!sameActionContext(initialScreen,latest.current))throw new Error(t('The screen changed or automatic application is unavailable. Review and apply the proposal manually.'));},
@@ -110,7 +111,7 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
             await actions.current.apply(proposal,'current',c.signal);proposal.applied=true;
           } catch(error){proposal.application_error=error instanceof Error?error.message:t('Application failed.');}
         }
-        await acknowledgeAgentActions(reply,(id,ids)=>api(`/agent/runs/${id}/complete`,post({application_ids:ids})));
+        await acknowledgeAgentActions(reply,(id,ids)=>api<AgentRun>(`/agent/runs/${id}/complete`,post({application_ids:ids})));
         if(reply.question&&resumeInfo)resumeInfo.model_id=reply.model_id||resumeInfo.model_id;
         record(reply);
         if(questionTurn?.reply?.question)setTurns(previous=>previous.map(turn=>turn.id===questionTurn.id&&turn.reply?.question?{...turn,reply:{...turn.reply,question:{...turn.reply.question,answered:value}}}:turn)); } }
@@ -128,9 +129,10 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
     const c=new AbortController(),version=++generation.current;controller.current=c;activeRun.current=run.id;setBusy(true);setError('');
     try{
       run=await api<AgentRun>(`/agent/runs/${run.id}`,{signal:c.signal});
+      setTurns(previous=>[...previous,...restoredConversationInput(previous,run)]);
       const showProgress=(partial:AgentReply)=>{
         if(version!==generation.current||c.signal.aborted)return;
-        setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',context:run.request.context,content:partial.message||'',reply:{...partial,message:partial.message||'',proposals:partial.proposals||[],tools:partial.tools||[],model:partial.model||'',run_id:run.id}}]);
+        setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',restored:true,context:run.request.context,content:partial.message||'',reply:{...partial,message:partial.message||'',proposals:partial.proposals||[],tools:partial.tools||[],model:partial.model||'',run_id:run.id}}]);
       };
       const reply=await waitAgentRun(run,c.signal,showProgress);
       if(version!==generation.current)return;
@@ -138,9 +140,9 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
       if(run.state==='cancelled'&&reply.question)reply.question={...reply.question,dismissed:true};
       // Recovered work is reviewed against its original screen before application.
       reply.proposals=(reply.proposals||[]).map(p=>({...p,applied:!!p.applied,baseline:run.request.context.board?boardFingerprint(run.request.context.board):undefined,chartBaseline:JSON.stringify(run.request.context.chart),builderBaseline:JSON.stringify(run.request.context.builder_batch),preparationBaseline:JSON.stringify(run.request.context.preparation)}));
-      setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',context:run.request.context,content:reply.message,reply,resume:reply.question?{message:run.request.message,context:run.request.context,user_answers:run.request.user_answers||[],model_id:run.request.model_id}:undefined}]);
+      setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',restored:true,context:run.request.context,content:reply.message,reply,resume:reply.question?{message:run.request.message,context:run.request.context,user_answers:run.request.user_answers||[],model_id:run.request.model_id}:undefined}]);
     }catch(error){if(!c.signal.aborted&&version===generation.current){
-      if(error instanceof AgentObservationError)setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',context:run.request.context,content:error.reply.message,reply:error.reply}]);
+      if(error instanceof AgentObservationError)setTurns(previous=>[...previous.filter(turn=>turn.reply?.run_id!==run.id),{id:run.id,role:'assistant',restored:true,context:run.request.context,content:error.reply.message,reply:error.reply}]);
       else setError(error instanceof Error?error.message:t('Application failed.'));
     }}
     finally{if(version===generation.current)setBusy(false);}
@@ -150,7 +152,7 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
     if(busy||proposal.applied||!canApplyAgentReply(owner,readonly,proposal.type))return;
     const version=++generation.current,c=new AbortController();controller.current=c;
     setBusy(true);setError('');
-    try {await actions.current.apply(proposal,target,c.signal);proposal.applied=true;delete proposal.application_error;const reply=turns.find(turn=>turn.reply?.proposals.includes(proposal))?.reply;if(reply){const receipt={...reply,proposals:[{...proposal,execution:'apply' as const}]};await acknowledgeAgentActions(receipt,(id,ids)=>api(`/agent/runs/${id}/complete`,post({application_ids:ids})));reply.application_ack_error=receipt.application_ack_error;}}
+    try {await actions.current.apply(proposal,target,c.signal);proposal.applied=true;delete proposal.application_error;const reply=turns.find(turn=>turn.reply?.proposals.includes(proposal))?.reply;if(reply){const receipt={...reply,proposals:[{...proposal,execution:'apply' as const}]};await acknowledgeAgentActions(receipt,(id,ids)=>api<AgentRun>(`/agent/runs/${id}/complete`,post({application_ids:ids})));reply.application_ack_error=receipt.application_ack_error;reply.applied_assets=receipt.applied_assets;reply.task_references=receipt.task_references;}}
     catch(error){proposal.application_error=error instanceof Error?error.message:t('Application failed.');}
     finally {setTurns(previous=>[...previous]);if(version===generation.current)setBusy(false);}
   }

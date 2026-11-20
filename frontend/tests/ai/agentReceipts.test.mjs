@@ -31,3 +31,10 @@ test('stopped or unobserved tasks cannot apply or acknowledge pending proposals'
  assert.equal(canApplyAgentReply({proposals:[]},true,'chart'),false);
  assert.equal(canApplyAgentReply({proposals:[]},false,'chart'),true);
 });
+
+test('server-confirmed dashboard IDs survive the client acknowledgement',async()=>{
+ const reply={run_id:'r',proposals:[{applied:true,execution:'apply',application_id:'p'}]};
+ const assets=[{id:'agent-p',kind:'dashboard',revision:1}];
+ await acknowledgeAgentActions(reply,async()=>({reply:{applied_assets:assets}}));
+ assert.deepEqual(reply.applied_assets,assets);
+});

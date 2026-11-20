@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement, planShelfGrid, placementUnchanged } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -126,4 +126,47 @@ test('layer changes preserve order and stay bounded at the maximum stored z',asy
  for(let i=0;i<100;i++)moved=changeLayer(moved,'a',i%2?1:-1);
  assert.ok(moved.every(widget=>!widget.layout||Math.abs(widget.layout.z)<=10000));
  assert.equal(JSON.stringify(widgets),before);assert.deepEqual(moved[2],widgets[2]);
+});
+
+test('auto-place lays out filtered drafts in creation order, under existing content', () => {
+  const board = [
+    {id:'background',kind:'background',layout:{x:-50,y:0,w:1300,h:900,z:-1}},
+    {id:'manual',layout:{x:-20,y:16,w:500,h:180,z:5}},
+    {id:'chart',placed:false},
+    {id:'measure',kind:'analysis',placed:false,layout:{x:0,y:0,w:520,h:300,z:1}},
+    {id:'table',kind:'table',placed:false},
+    {id:'outside-filter',placed:false},
+    {id:'empty-background',kind:'background',placed:false},
+  ];
+  const before = JSON.stringify(board);
+  const changes = planShelfGrid(board, new Set(['table','chart','chart','measure','manual','empty-background']));
+  assert.deepEqual(changes.map(change => change.id), ['chart','measure','table']);
+  const [first, second, table] = changes.map(change => change.after);
+  assert.deepEqual(first, {x:-20,y:212,w:640,h:410,z:6});
+  assert.deepEqual(second, {x:636,y:212,w:520,h:300,z:7});
+  assert.deepEqual(table, {x:-20,y:638,w:1296,h:430,z:8});
+  assert.deepEqual(changes[1].before, board[3].layout);
+  assert.equal(JSON.stringify(board), before);
+  const placed = board.map(widget => {
+    const placement = changes.find(change => change.id === widget.id);
+    return placement ? {...widget,placed:true,layout:placement.after} : widget;
+  });
+  assert.equal(placementUnchanged(placed,changes),true);
+  assert.equal(placementUnchanged(placed.map(widget => widget.id === 'measure'
+    ? {...widget,layout:{...widget.layout,x:300}} : widget),changes),false);
+  assert.equal(placementUnchanged(placed.filter(widget => widget.id !== 'table'),changes),false);
+});
+
+test('bulk placement respects the save bounds at the far corner and does not clip old layouts', () => {
+  const wall={id:'a',layout:{x:1000000,y:1000000,z:10000,w:600,h:400}};
+  const drafts=[{id:'b',placed:false},{id:'c',placed:false}];
+  const ids=new Set(['b','c']);
+  const changes=planShelfGrid([wall,...drafts],ids);
+  assert.equal(changes.length,2);
+  assert.ok(changes.every(({after}) => after.x<=1000000 && after.y+after.h < wall.layout.y && after.z<=10000));
+  const bottom={id:'bottom',layout:{x:0,y:-1000000,w:1000,h:400,z:2}};
+  const between=planShelfGrid([wall,bottom,...drafts],ids);
+  assert.equal(between.length,2);
+  assert.ok(between.every(({after}) => after.y>bottom.layout.y+bottom.layout.h && after.y+after.h<wall.layout.y));
+  assert.deepEqual(planShelfGrid(drafts,new Set(['b'])),[]);
 });

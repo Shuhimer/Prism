@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "Holm adjustment family: {0} requested columns. Failed tests remain unreported.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.",
+  "Search workspaces": "कार्यस्थान खोजें",
+  "No matching workspaces.": "कोई मेल खाता कार्यस्थान नहीं मिला।",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "चार्ट और विश्लेषण परिणामों से अपना पहला डैशबोर्ड बनाने के लिए कार्यस्थान खोलें।",
+  "Auto-place {0} widgets": "{0} विजेट अपने आप व्यवस्थित करें",
+  "Arrange the matching unplaced widgets in rows below existing content.": "फ़िल्टर से मेल खाने वाले शेष विजेट मौजूदा सामग्री के नीचे पंक्तियों में रखें।",
+  "Undo placement": "प्लेसमेंट पूर्ववत करें",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "इस समूह के लिए पर्याप्त जगह नहीं है। विजेट को एक-एक करके रखें।",
+  "Summarize column": "कॉलम का सारांश",
+  "Chart distribution": "वितरण का चार्ट",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "कॉलम सारांश और चार्ट पूरे डेटासेट का उपयोग करते हैं। नीचे चुनी गई पंक्तियों की सीमा इस पूर्वावलोकन पर लागू होती है।",
+  "Summarizing before the conversation history limit.": "इतिहास की सीमा तक पहुँचने से पहले बातचीत का सारांश बनाया जा रहा है।",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "वर्तमान स्क्रीन, कार्य के संदर्भ और टूल की परिभाषाएँ मॉडल की संदर्भ विंडो से बड़ी हैं। सक्रिय दायरा छोटा करें या बड़ी संदर्भ विंडो वाला मॉडल चुनें।"
 }

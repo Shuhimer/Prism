@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "Holm adjustment family: {0} requested columns. Failed tests remain unreported.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.",
+  "Search workspaces": "ワークスペースを検索",
+  "No matching workspaces.": "一致するワークスペースはありません。",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "ワークスペースを開いて、グラフと分析結果から最初のダッシュボードを作成しましょう。",
+  "Auto-place {0} widgets": "ウィジェット{0}個を自動配置",
+  "Arrange the matching unplaced widgets in rows below existing content.": "条件に一致する未配置のウィジェットを既存のコンテンツの下に並べます。",
+  "Undo placement": "自動配置を元に戻す",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "まとめて配置するスペースが足りません。個別に配置してください。",
+  "Summarize column": "列を要約",
+  "Chart distribution": "分布をグラフにする",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列の要約とグラフはデータセット全体を使用します。下の行範囲はプレビューに適用されます。",
+  "Summarizing before the conversation history limit.": "履歴の上限に達する前に会話を要約しています。",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "現在の画面、タスクの参照情報、ツール定義がモデルのコンテキスト上限を超えています。画面の対象範囲を絞るか、より大きなコンテキストウィンドウのモデルを選んでください。"
 }

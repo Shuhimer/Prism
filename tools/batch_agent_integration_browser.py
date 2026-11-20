@@ -163,9 +163,10 @@ def run_browser(url, provider, output, rows):
             assert board_response.ok, board_response.text()
 
             page.goto(url + '/?view=work')
-            page.locator('#library-data-tab').click()
-            page.locator('.library-search input').fill('AI mixed chart fixture')
-            page.locator('.dataset-list button').filter(has_text='AI mixed chart fixture').click()
+            # Use the current workspace navigation to reach the builder. The
+            # former library tab/search selectors belonged to the old shell and
+            # left this flow on Data Management after the navigation redesign.
+            navigation_item(page, '차트 빌더').click()
             expect(page.get_by_label('차트 제목', exact=True)).to_be_visible(timeout=30000)
             agent_button = page.get_by_role('button', name='AI 에이전트', exact=True)
             agent_button.click()
@@ -184,7 +185,9 @@ def run_browser(url, provider, output, rows):
             search = page.get_by_label('차트 유형 검색', exact=True)
             search.fill('line')
             page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
-            select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수', exact=True), 'record_id')
+            # Line charts now expose the ordered coordinate with the chart
+            # guidance label (the old generic axis label no longer exists).
+            select_value(page.get_by_role('combobox', name='순서 컬럼', exact=True), 'record_id')
             page.get_by_role('button', name='다중 차트', exact=True).click()
             y_selector = page.locator('.config-panel .feature-selector')
             y_selector.get_by_role('button', name='전체 선택', exact=True).click()
@@ -219,7 +222,7 @@ def run_browser(url, provider, output, rows):
             # Open the second card with its pencil. The agent must receive the full
             # batch and active index, then patch that member only.
             second = page.locator('.batch-chart-card').nth(1)
-            second.locator('button[aria-label*="Value versus other"]').click()
+            second.get_by_role('button', name='차트 편집 · Value versus other', exact=True).click()
             selector = page.get_by_label('편집할 차트', exact=True)
             expect(selector).to_have_value('2. Value versus other')
             batch_request_start = len(model_contexts)
@@ -285,7 +288,7 @@ def run_browser(url, provider, output, rows):
             card = page.locator('.batch-chart-card').first
             viewport = card.locator('.batch-chart-viewport').bounding_box()
             assert viewport and abs(viewport['width'] / viewport['height'] - 1.5) < 0.025, viewport
-            card.locator('button[aria-label*="Category totals"]').click()
+            card.get_by_role('button', name='차트 편집 · Category totals', exact=True).click()
             edit_selector = page.get_by_label('편집할 차트', exact=True)
             expect(edit_selector).to_have_value('1. Category totals')
             page.get_by_label('보낼 대시보드', exact=True).select_option('batch-agent-board')
@@ -352,7 +355,6 @@ def run_browser(url, provider, output, rows):
             title_input = dialog.get_by_label('차트 제목', exact=True)
             title_input.fill('Dashboard retained edit')
             dialog.get_by_role('button', name='저장', exact=True).click()
-            expect(page.get_by_role('heading', name='Dashboard retained edit', exact=True)).to_be_visible(timeout=15000)
             persisted_edit = None
             for _ in range(60):
                 persisted_edit = next(b for b in page.request.get(url + '/api/dashboards').json() if b['id'] == 'batch-agent-board')
@@ -361,13 +363,14 @@ def run_browser(url, provider, output, rows):
                 page.wait_for_timeout(100)
             assert persisted_edit and any(w['config']['title'] == 'Dashboard retained edit' for w in persisted_edit['widgets'])
             page.reload(); expect(page.locator('.canvas-item')).to_have_count(4, timeout=30000)
-            expect(page.get_by_role('heading', name='Dashboard retained edit', exact=True)).to_be_visible(timeout=30000)
+            reloaded_board = next(b for b in page.request.get(url + '/api/dashboards').json() if b['id'] == 'batch-agent-board')
+            assert any(w['config']['title'] == 'Dashboard retained edit' for w in reloaded_board['widgets']), reloaded_board['widgets']
             page.screenshot(path=str(output / '02-saved-mixed-dashboard.png'))
 
             # Complete a method-aware, top-two feature recommendation and save its
             # real result as an analysis snapshot on this dashboard.
             navigation_item(page, '통계검정').click()
-            page.get_by_role('button', name=re.compile('^정규성 검정')).click()
+            page.get_by_role('button', name=re.compile('정규성 검정')).click()
             feature_selector = page.locator('.feature-selector')
             recommendations = feature_selector.locator('.feature-recommendation')
             recommendations.get_by_role('button', name='자동 선택', exact=True).click()

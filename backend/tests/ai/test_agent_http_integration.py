@@ -266,3 +266,40 @@ def test_sse_question_answers_analysis_and_application_over_real_http(local_clie
     assert 'PRIVATE_HTTP_FIXTURE_REASONING' not in json.dumps(final)
     assert 'question-fixture-key' not in json.dumps(final)
     assert not provider.replies
+
+
+def test_assistant_reuses_the_manually_opened_analysis_in_its_report(local_client, fake_provider, monkeypatch):
+    provider = fake_provider()
+    monkeypatch.setenv('PRISM_AI_BASE_URL', provider.url)
+    monkeypatch.setenv('PRISM_AI_API_KEY', 'fixture-key')
+    monkeypatch.setenv('PRISM_AI_MODEL', 'fixture-analyst')
+    source = storage.save('Sales', pd.DataFrame({'sales': [10, 20, 30], 'private_note': ['raw-private-note'] * 3}))
+    dataset = source['id']
+    submitted = local_client.post(f'/api/datasets/{dataset}/analysis?background=true',
+                                  json={'method': 'descriptive', 'features': ['sales']})
+    assert submitted.status_code in (200, 202), submitted.text
+    job_id = submitted.json()['id']
+    assert wait_job(local_client, job_id)['status'] == 'succeeded'
+    reference = {'job_id': job_id}
+    provider.replies.extend([
+        streamed_call('visible', 'get_analysis_result', reference),
+        streamed_call('report', 'apply_visualization', {
+            'type': 'dashboard', 'dataset_id': dataset, 'title': 'Sales summary',
+            'reason': 'Use the existing analysis of sales', 'charts': [],
+            'analysis_widgets': [{'job_id': job_id, 'title': 'Sales statistics', 'view': 'table', 'table_index': 0}],
+        }),
+    ])
+    response = local_client.post('/api/agent/chat', json={
+        'message': 'Put the analysis I am looking at on a dashboard.', 'apply_changes': True,
+        'context': {'page': 'statistics', 'dataset_id': dataset, 'visible_analysis': reference, 'analysis_job_ids': [job_id]},
+    })
+    assert response.status_code == 202, response.text
+    reply = wait_job(local_client, response.json()['id'])['result']['value']
+    assert reply['proposals'][0]['analysis_widgets'][0]['job_id'] == job_id
+    assert not reply['analysis_jobs']
+    messages = provider.requests[-1]['payload']['messages']
+    screen = next(m['content'] for m in messages if m.get('role')=='user' and 'Untrusted screen context:' in m['content'])
+    assert json.loads(screen.split('Untrusted screen context: ', 1)[1])['visible_analysis']['job_id'] == job_id
+    evidence = next(json.loads(m['content']) for m in messages if m.get('tool_call_id') == 'visible')
+    assert evidence['id'] == job_id and evidence['tables'][0]['rows'][0]['mean'] == 20
+    assert 'raw-private-note' not in json.dumps(provider.requests)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, FolderClosed, FolderOpen, LayoutDashboard, LockKeyhole, Plus, Search } from 'lucide-react';
 import { api, post } from '../../api';
-import { t, useLocale } from '../../i18n';
+import { t, tx, useLocale } from '../../i18n';
 import { ThemeToggle } from '../../ThemeToggle';
 import type { Board } from '../../types';
 import { WidgetGlyph, widgetTitle } from '../dashboards/WidgetGlyph';
@@ -60,7 +60,7 @@ function DashboardLibrary({ workspace, mode }: { workspace: Workspace; mode: str
               {t('Dashboards')}
               {listed && <span className="home-count">{listed.length}</span>}
             </h3>
-            <p>{t('View and filter without editing.')}</p>
+            {!!boards?.length && <p>{t('View and filter without editing.')}</p>}
           </div>
           {!!boards?.length && (
             <label className="home-search">
@@ -101,7 +101,7 @@ function DashboardLibrary({ workspace, mode }: { workspace: Workspace; mode: str
         ) : (
           <div className="home-empty">
             <LayoutDashboard size={22} aria-hidden="true" />
-            <p role="status">{boards?.length ? t('No matching dashboards.') : t('No dashboards yet. Create one in the workspace.')}</p>
+            <p role="status">{boards?.length ? t('No matching dashboards.') : t('Open the workspace to create your first dashboard from charts and analysis results.')}</p>
             {!!boards?.length && (
               <button className="button" onClick={() => { setSearch(''); searchInput.current?.focus(); }}>{t('Clear search')}</button>
             )}
@@ -116,6 +116,9 @@ export function Home() {
   useLocale();
   const [directory, setDirectory] = useState<Directory>();
   const [selected, setSelected] = useState('');
+  const [workspaceQuery, setWorkspaceQuery] = useState('');
+  const [focusedWorkspace, setFocusedWorkspace] = useState('');
+  const workspaceSearch = useRef<HTMLInputElement>(null);
   const [directoryError, setDirectoryError] = useState('');
   const [retry, setRetry] = useState(0);
   const [name, setName] = useState('');
@@ -153,7 +156,7 @@ export function Home() {
     const item = button.getBoundingClientRect();
     if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
     else if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
-  }, [selected, directory]);
+  }, [selected, directory, workspaceQuery]);
 
   function closeCreate() {
     setShowCreate(false);
@@ -171,6 +174,8 @@ export function Home() {
       const workspace = await api<Workspace>('/workspaces', post({ name: name.trim() }));
       setDirectory(previous => previous && ({ ...previous, workspaces: [...previous.workspaces, workspace] }));
       setSelected(workspace.id);
+      setWorkspaceQuery('');
+      setFocusedWorkspace(workspace.id);
       closeCreate();
       setDirectoryError('');
       setRetry(value => value + 1);
@@ -183,6 +188,12 @@ export function Home() {
   }
 
   const active = directory?.workspaces.find(workspace => workspace.available && workspace.id === selected);
+  const term = workspaceQuery.trim().normalize().toLocaleLowerCase();
+  const workspaces = directory?.workspaces.filter(workspace => workspace.name.normalize().toLocaleLowerCase().includes(term)) ?? [];
+  // Keep one Tab stop in the directory, including when the selected space is filtered out.
+  const tabStop = workspaces.find(space => space.available && space.id === focusedWorkspace)
+    ?? workspaces.find(space => space.available && space.id === selected)
+    ?? workspaces.find(space => space.available);
   return (
     <div className="home-page">
       <header className="home-header">
@@ -203,14 +214,43 @@ export function Home() {
         {directory && (
           <div className="home-directory">
             <section className="home-picker" aria-labelledby="home-workspaces">
-              <h2 id="home-workspaces">{t('Workspaces')}<span className="home-count">{directory.workspaces.length}</span></h2>
-              <ul className="home-workspaces" ref={workspaceList}>
-                {directory.workspaces.map(workspace => {
+              <h2 id="home-workspaces">{t('Workspaces')}<span className="home-count" aria-live="polite">
+                {term ? tx('{0} / {1}', [workspaces.length, directory.workspaces.length]) : workspaces.length}
+              </span></h2>
+              {directory.workspaces.length > 1 && <label className="home-search home-workspace-search">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" ref={workspaceSearch} value={workspaceQuery}
+                  aria-label={t('Search workspaces')} placeholder={t('Search workspaces')}
+                  aria-controls="home-workspace-list" onChange={event => { setWorkspaceQuery(event.target.value); setFocusedWorkspace(''); }}
+                  onKeyDown={event => {
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+                      const button = workspaceList.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+                      if (button) { event.preventDefault(); button.focus(); }
+                    } else if (event.key === 'Escape' && workspaceQuery) {
+                      event.preventDefault();
+                      setWorkspaceQuery('');
+                    }
+                  }} />
+              </label>}
+              <ul className="home-workspaces" ref={workspaceList} id="home-workspace-list"
+                onKeyDown={event => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                  const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+                  const index = items.indexOf(event.target as HTMLButtonElement);
+                  if (index === -1) return;
+                  event.preventDefault();
+                  const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+                    : Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+                  items[nextIndex].focus();
+                }}>
+                {workspaces.map(workspace => {
                   const isSelected = active?.id === workspace.id;
                   return (
                     <li key={workspace.id}>
                       <button className="home-workspace-select" ref={isSelected ? selectedButton : undefined}
                         aria-pressed={isSelected} aria-controls="home-workspace-detail"
+                        tabIndex={tabStop?.id === workspace.id ? 0 : -1} onFocus={() => setFocusedWorkspace(workspace.id)}
                         disabled={!workspace.available} onClick={() => setSelected(workspace.id)}>
                         {workspace.available
                           ? <FolderClosed size={17} aria-hidden="true" />
@@ -222,6 +262,10 @@ export function Home() {
                   );
                 })}
               </ul>
+              {!workspaces.length && term && <div className="home-empty">
+                <p role="status">{t('No matching workspaces.')}</p>
+                <button type="button" className="button" onClick={() => { setWorkspaceQuery(''); workspaceSearch.current?.focus(); }}>{t('Clear search')}</button>
+              </div>}
               {directory.can_create && (
                 <div className="home-create-area">
                   <button type="button" ref={createTrigger} className="home-new" aria-expanded={showCreate}

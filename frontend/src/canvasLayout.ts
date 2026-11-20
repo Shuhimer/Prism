@@ -52,6 +52,61 @@ export function nextPlacement(widgets: Widget[]) {
   return rectangles.length ? { x: Math.min(...rectangles.map(rect => rect.x)), y: Math.max(...rectangles.map(rect => rect.y + rect.h)) + 16 } : { x: 24, y: 24 };
 }
 
+/** Shared by manual placement and the report grid; keep an author's previous size. */
+export function placementSize(widget: Widget) {
+  const width = widget.kind === 'background' ? 1320 : widget.kind === 'table' ? 760 : widget.wide ? 1200 : widget.kind === 'image' ? 440 : 640;
+  const height = widget.kind === 'background' ? 900 : widget.kind === 'table' ? 430 : 410;
+  return { w: widget.layout?.w ?? width, h: widget.layout?.h ?? height };
+}
+
+export type GridPlacement = {id: string; before?: CanvasRect; after: CanvasRect};
+
+/** Lay out matching drafts in creation order and keep existing canvas objects stationary. */
+export function planShelfGrid(widgets: Widget[], ids: ReadonlySet<string>): GridPlacement[] {
+  const drafts = widgets.filter(widget => widget.placed === false && widget.kind !== 'background' && ids.has(widget.id));
+  if (drafts.length < 2) return [];
+  const gap = 16, reportWidth = 1296;
+  const existing = widgets.flatMap((widget, i) => widget.placed !== false && widget.kind !== 'background' ? [widgetRect(widget, i)] : []);
+  let x = 0, y = 0, rowHeight = 0, columns = 0;
+  let z = Math.max(0, ...existing.map(rect => rect.z));
+  const plan = drafts.map(widget => {
+    const size = placementSize(widget);
+    const w = widget.kind === 'table' && !widget.layout ? reportWidth : size.w;
+    if (columns === 2 || (columns && x + w > reportWidth)) {
+      x = 0; y += rowHeight + gap; rowHeight = 0; columns = 0;
+    }
+    const after = {x, y, w, h: size.h, z: Math.min(++z, 10000)};
+    x += w + gap;
+    rowHeight = Math.max(rowHeight, size.h);
+    columns++;
+    return {id: widget.id, before: widget.layout, after};
+  });
+  const maxX = Math.max(...plan.map(item => item.after.x));
+  const maxY = plan[plan.length - 1].after.y;
+  const limit = 1000000;
+  const origin = nextPlacement(widgets);
+  const originX = Math.min(origin.x, limit - maxX);
+  const height = y + rowHeight;
+  const above = existing.length ? Math.min(...existing.map(rect => rect.y)) - height - gap : 24;
+  const width = Math.max(...plan.map(item => item.after.x + item.after.w));
+  // Near the edge of the canvas, look for a whole free band before giving up.
+  const overlapsColumn = existing.filter(rect => rect.x < originX + width + gap && rect.x + rect.w + gap > originX);
+  const bands = [origin.y, above, 24, -limit, ...overlapsColumn.map(rect => rect.y + rect.h + gap)];
+  const originY = bands.find(top => top >= -limit && top + maxY <= limit &&
+    overlapsColumn.every(rect => top >= rect.y + rect.h + gap || top + height + gap <= rect.y));
+  if (originX < -limit || originY === undefined) return [];
+  return plan.map(item => ({...item, after: {...item.after, x: originX + item.after.x, y: originY + item.after.y}}));
+}
+
+export function placementUnchanged(widgets: Widget[], changes: GridPlacement[]) {
+  const current = new Map(widgets.map(widget => [widget.id, widget]));
+  return changes.every(({id, after}) => {
+    const widget = current.get(id), layout = widget?.layout;
+    return widget?.placed === true && layout && layout.x === after.x && layout.y === after.y &&
+      layout.w === after.w && layout.h === after.h && layout.z === after.z;
+  });
+}
+
 /** Report default: width determines scale; height scrolls without shrinking text. */
 export function fitCanvasWidth(bounds: {x:number;y:number;w:number;h:number}, width:number) {
   const zoom=Math.max(1,width)/Math.max(1,bounds.w);

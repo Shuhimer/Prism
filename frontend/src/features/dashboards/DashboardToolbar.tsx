@@ -28,7 +28,7 @@ export function DashboardToolbar(props:Props){
    {shared&&board.role==='owner'&&<Sharing boardId={board.id} compact/>}
    {props.exportControl}
    <button className="icon-button" title={t('Dashboard actions')} aria-label={t('Dashboard actions')} aria-haspopup="menu" onClick={e=>menu(e,props.moreActions)}><MoreHorizontal size={19}/></button>
-   <button ref={props.reportRef} className="button primary" data-report-action="present" onClick={props.present}><Play size={15}/>{t('보고 보기')}</button>
+   <button ref={props.reportRef} className={placed ? "button primary" : "button"} data-report-action="present" onClick={props.present}><Play size={15}/>{t('보고 보기')}</button>
   </div>
  </header>;
 }

@@ -89,3 +89,6 @@
   .exploration-tabs > button svg { display: none; }
   .exploration-metadata-controls{padding:10px 14px}.exploration-metadata-controls .distribution-column-search{width:100%}
 }
+.distribution-column-actions { display:flex; flex-wrap:wrap; gap:6px; margin-inline-start:auto; }
+.distribution-column-actions .button { display:inline-flex; gap:5px; align-items:center; }
+@media(max-width:600px) { .distribution-column-actions { width:100%; margin-inline-start:0; } }

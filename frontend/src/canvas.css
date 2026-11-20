@@ -168,3 +168,5 @@
 .shelf-thumb.widget-glyph{align-items:center;flex-direction:column;color:var(--accent)}
 .shelf-thumb.widget-glyph .chart-thumbnail{display:block;width:100%;height:100%;color:inherit}
 .shelf-thumb.widget-glyph small{color:var(--text-muted);font-size:8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.shelf-placement-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px 12px;flex-wrap:wrap}.shelf-placement-actions>span{color:var(--text-muted);font-size:12px}.shelf-placement-actions button{display:inline-flex;align-items:center;gap:6px}

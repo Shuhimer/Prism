@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "Holm adjustment family: {0} requested columns. Failed tests remain unreported.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.",
+  "Search workspaces": "Поиск рабочих пространств",
+  "No matching workspaces.": "Подходящих рабочих пространств нет.",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "Откройте рабочее пространство, чтобы создать первую панель из графиков и результатов анализа.",
+  "Auto-place {0} widgets": "Разместить виджеты автоматически ({0})",
+  "Arrange the matching unplaced widgets in rows below existing content.": "Разместить подходящие под фильтр виджеты рядами под существующим содержимым.",
+  "Undo placement": "Отменить размещение",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "Для этой группы недостаточно места. Разместите виджеты по отдельности.",
+  "Summarize column": "Сводка по столбцу",
+  "Chart distribution": "Построить распределение",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Сводки по столбцам и графики используют весь набор данных. Диапазон строк ниже применяется к предварительному просмотру.",
+  "Summarizing before the conversation history limit.": "Создаётся сводка до достижения лимита истории.",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Текущий экран, ссылки задачи и описания инструментов превышают размер окна контекста модели. Сократите объём выбранных данных или выберите модель с большим окном контекста."
 }

@@ -41,6 +41,8 @@ def authorize_transport(kind,payload,result,identifier):
                 if context.get('board_id'):board_ids.add(context['board_id'])
                 if isinstance(context.get('board'),dict) and context['board'].get('id'):board_ids.add(context['board']['id'])
                 job_ids.update(context.get('analysis_job_ids') or [])
+                if context.get('visible_analysis'):
+                    job_ids.add(context['visible_analysis']['job_id'])
         for value in replies:
             for child in value.get('analysis_jobs') or []:
                 if isinstance(child,dict) and child.get('id'):job_ids.add(child['id'])

@@ -5643,5 +5643,17 @@
   "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.": "All-pair requested Welch contrasts are independent of omnibus availability/significance. The recorded feature × pair family includes unavailable comparisons; Holm p-values and pointwise mean-difference intervals are separate.",
   "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.": "Holm-adjusted omnibus p-values control family-wise error across the requested columns; failed tests remain unreported. Raw p-values are retained.",
   "Holm adjustment family: {0} requested columns. Failed tests remain unreported.": "Holm adjustment family: {0} requested columns. Failed tests remain unreported.",
-  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value."
+  "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.": "Omnibus Holm family retains all {0} requested columns; no omnibus test supplied an available p-value.",
+  "Search workspaces": "搜索工作区",
+  "No matching workspaces.": "没有匹配的工作区。",
+  "Open the workspace to create your first dashboard from charts and analysis results.": "打开工作区，使用图表和分析结果创建第一个仪表板。",
+  "Auto-place {0} widgets": "自动排列 {0} 个组件",
+  "Arrange the matching unplaced widgets in rows below existing content.": "将符合条件且尚未放置的组件排列在现有内容下方。",
+  "Undo placement": "撤销自动排列",
+  "There is insufficient canvas space for this group. Place the widgets individually.": "画布空间不足，请分别放置这些组件。",
+  "Summarize column": "汇总此列",
+  "Chart distribution": "绘制分布图",
+  "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列汇总和图表使用完整数据集。下方的行范围仅用于此预览。",
+  "Summarizing before the conversation history limit.": "正在达到历史记录上限之前汇总对话。",
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "当前画面、任务引用和工具定义超出了模型的上下文窗口。请缩小当前范围或选择上下文窗口更大的模型。"
 }
