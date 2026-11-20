@@ -12,6 +12,31 @@ with sync_playwright() as pw:
   response=page.request.patch(args.url+'/api/me',data={key:profile[key] for key in ['display_name','preferences','revision']});assert response.ok,response.text()
  preferences(language='ko',theme='light',default_page='builder')
  response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'2026 판매 실적.csv','mimeType':'text/csv','buffer':('month,region,category,revenue,orders\n'+''.join(f'2026-{i%12+1:02d}-01,{["서울","부산","대전","인천"][i%4]},{["플랫폼","분석","지원"][i%3]},{10000+i%750*10},{1+i%20}\n' for i in range(4800))).encode()}});assert response.ok,response.text();dataset=response.json()['id']
+ # Delay the first personal-profile response. Navigation must not be interactive
+ # under a provisional page/layout that saved preferences will replace.
+ preferences(navigation_position='top',show_library=True,default_page='builder')
+ profile_payload=page.request.get(args.url+'/api/me').json()
+ held_profile=[]
+ def hold_initial_profile(route):
+  if route.request.method=='GET' and not held_profile:
+   held_profile.append(route);page.evaluate('window.__prismProfileHeld = true')
+  else:route.continue_()
+ page.route('**/api/me',hold_initial_profile)
+ page.add_init_script('window.__prismProfileHeld = false')
+ with page.expect_request(lambda request:request.method=='GET' and request.url.rstrip('/').endswith('/api/me')):
+  page.goto(args.url+'?view=work',wait_until='domcontentloaded')
+ page.wait_for_function('window.__prismProfileHeld === true')
+ assert held_profile,'Expected the browser profile request to be held'
+ expect(page.locator('.hierarchical-navigation')).to_have_count(0)
+ held_profile[0].fulfill(status=200,json=profile_payload)
+ page.unroute('**/api/me',hold_initial_profile)
+ expect(page.locator('.navigation-top')).to_be_visible()
+ expect(page.get_by_role('heading',name='차트 빌더',exact=True)).to_be_visible()
+ ready_root=page.locator('.navigation-top').get_by_role('button',name='데이터',exact=True)
+ ready_root.focus();ready_root.press('ArrowDown')
+ expect(page.locator('#workspace-navigation-popup button').first).to_be_focused()
+ page.wait_for_timeout(250)
+ expect(page.locator('#workspace-navigation-popup')).to_be_visible()
  for position in ['left','top']:
   for visible in [True,False]:
    preferences(navigation_position=position,show_library=visible)
@@ -64,9 +89,27 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='설정 열기',exact=True).click();dialog=page.get_by_role('dialog',name='설정',exact=True)
  dialog.get_by_role('button',name='화면·분석 설정',exact=True).click();dialog.get_by_role('combobox',name='메뉴 위치',exact=True).select_option('left')
  dialog.get_by_role('checkbox',name='데이터셋·대시보드 목록 표시',exact=True).uncheck()
- dialog.get_by_role('button',name='변경사항 저장',exact=True).click();expect(page.locator('.navigation-left')).to_have_count(1)
- dialog.get_by_role('button',name='설정 닫기',exact=True).click();expect(page.locator('.sidebar-library')).to_have_count(0)
+ save=dialog.get_by_role('button',name='변경사항 저장',exact=True)
+ close_settings=dialog.get_by_role('button',name='설정 닫기',exact=True)
+ save.click();close_settings.focus();expect(page.locator('.navigation-left')).to_have_count(1)
+ expect(dialog.locator('.settings-success')).to_be_visible()
+ # Saving the preference must keep focus in the settings dialog instead of
+ # redirecting to the hidden library or its edge handle.
+ expect(close_settings).to_be_focused()
+ close_settings.click();expect(page.locator('.sidebar-library')).to_have_count(0)
+ expect(page.get_by_role('button',name='설정 열기',exact=True)).to_be_focused()
  expect(page.locator('.library-edge-handle')).to_be_visible()
  assert page.request.get(args.url+'/api/me').json()['preferences']['navigation_position']=='left'
+ # Explicit show/hide moves focus into the library and back to its edge handle.
+ edge=page.locator('.library-edge-handle')
+ edge.click();expect(page.locator('.sidebar-library')).to_be_visible()
+ expect(page.locator('.sidebar-library input[type=search]')).to_be_focused()
+ page.locator('.sidebar-library .library-toggle').click()
+ expect(page.locator('.sidebar-library')).to_have_count(0)
+ expect(edge).to_be_focused()
+ # Search regression uses disposable local records and the accessible
+ # dialog/listbox contract, not implementation class names.
+ from workspace_search_browser import check_workspace_search
+ check_workspace_search(page,args.url)
  assert not errors,errors
  browser.close();print('PASS: exclusive top/left, independent library, persisted profile, hover/click/keyboard menus, hidden-library selection, mobile bounds')

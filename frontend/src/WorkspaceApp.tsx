@@ -39,7 +39,7 @@ import { Settings2 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { toPng } from 'html-to-image';
-import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, Hexagon, Menu, Sparkles, Table2, Upload, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, Search, Menu, Sparkles, Table2, Upload, X } from 'lucide-react';
 import { api, download, downloadJSON, number, waitJob, exportDataset } from './api';
 import { Builder } from './Builder';
 import { Dashboard } from './Dashboard';
@@ -50,6 +50,7 @@ import { uuid, initialChart, type AnalysisMethod, type AnalysisResult, type Boar
 import { WorkspaceGuide } from './features/navigation/WorkspaceGuide';
 import { HierarchicalNavigation } from './features/navigation/HierarchicalNavigation';
 import './features/navigation/hierarchicalNavigation.css';
+import { WorkspaceSearch, useWorkspaceSearch } from './features/navigation/WorkspaceSearch';
 import { pageNames, pageGroup, type WorkspacePage } from './features/navigation/navigationModel';
 import { uploadFile } from './DirectUpload';
 import { useBoards } from './useBoards';
@@ -62,15 +63,15 @@ const Modeler=lazy(()=>import('./Modeler').then(module=>({default:module.Modeler
 const EMPTY_GUIDE_ANSWERS:GuideAnswers={};
 
 type Page = WorkspacePage;
-const descriptions: Record<Page, { eyebrow: string; title: string; text: string }> = {
-  management: {get eyebrow(){return t('데이터');},get title(){return t('데이터 관리');},get text(){return t('Manage sources, types and dataset lineage.');}},
-  relationships: {get eyebrow(){return t('데이터 관계');},get title(){return t('데이터 관계 모델');},get text(){return t('Discover dataset connections and build analysis datasets across saved relationships.');}},
-  modeler: { get eyebrow(){return t("연결 · 전처리 · 결합");}, get title(){return t("데이터를 연결하고 재구성하세요");}, get text(){return t("여러 데이터셋을 전처리·결합하고 분석에 사용할 데이터를 준비하세요.");} },
-  data: { get eyebrow(){return t("데이터 구조와 품질");}, get title(){return t("모든 분석의 시작, 데이터");}, get text(){return t("여러 형식의 데이터를 불러오고 구조와 품질을 한눈에 확인하세요.");} },
-  builder: { get eyebrow(){return t("차트와 시각화");}, get title(){return t("차트를 구성하고 비교하세요");}, get text(){return t("차트를 자유롭게 구성하고 발견한 인사이트를 대시보드에 모아보세요.");} },
-  dashboard: { get eyebrow(){return t("대시보드와 공유");}, get title(){return t("인사이트가 모이는 공간");}, get text(){return t("필요한 차트를 한 화면에 배치하고 나만의 대시보드를 완성하세요.");} },
-  statistics: { get eyebrow(){return t("통계와 검정");}, get title(){return t("숫자 너머의 의미를 발견하세요");}, get text(){return t("기술 통계부터 가설 검정, 회귀까지 데이터의 관계를 탐색하세요.");} },
-  mining: { get eyebrow(){return t("패턴과 예측");}, get title(){return t("데이터 속 숨은 패턴 찾기");}, get text(){return t("군집, 차원 축소, 이상치 탐지 알고리즘으로 새로운 관점을 발견하세요.");} },
+const pageHelp: Record<Page, string> = {
+  management: 'Manage sources, types and dataset lineage.',
+  relationships: 'Discover dataset connections and build analysis datasets across saved relationships.',
+  modeler: '여러 데이터셋을 전처리·결합하고 분석에 사용할 데이터를 준비하세요.',
+  data: '여러 형식의 데이터를 불러오고 구조와 품질을 한눈에 확인하세요.',
+  builder: '차트를 자유롭게 구성하고 발견한 인사이트를 대시보드에 모아보세요.',
+  dashboard: '필요한 차트를 한 화면에 배치하고 나만의 대시보드를 완성하세요.',
+  statistics: 'Choose a method for your question, review its assumptions, then share the result.',
+  mining: 'Choose a method for your question, review its assumptions, then share the result.',
 };
 function defaults(dataset: Dataset): ChartConfig {
   const fields=defaultChartFields(dataset);
@@ -146,6 +147,7 @@ export function WorkspaceApp() {
   const [showHelp, setShowHelp] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [searchOpen, setSearchOpen] = useWorkspaceSearch(!settingsOpen && !presenting);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const chart = useRef<ChartInstance | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -170,7 +172,6 @@ export function WorkspaceApp() {
   const category=categories.find(c=>c.id===analysisCategory);
   const currentLabel=analysisPage?(analysisCategory==='guide'?t('Analysis guide'):analysisCategory==='history'?t('Analysis history & comparison'):category?t(category.label):t('분석')):t(pageNames[page]);
   const sectionLabel=t(pageGroup(page));
-  const meta = {...descriptions[page],title:currentLabel||descriptions[page].title,...(analysisPage?{eyebrow:t('분석'),text:t('Choose a method for your question, review its assumptions, then share the result.')}:{})};
   const agentSessionKey = agentWidgetId ? `chart:${board.id}:${agentWidgetId}` : 'workspace-main';
   const goAnalysis=(id:string)=>{setRequestedRun(undefined);setAnalysisCategory(id);go('statistics');};
   const chooseGuidedAnalysis=(method:AnalysisMethod)=>{
@@ -184,7 +185,21 @@ export function WorkspaceApp() {
   };
   const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>{setAgentOpen(false);setSelectedId(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});go('statistics');};
   const resetWorkspaceScroll=useWorkspaceScrollReset();
-  const go = (next: Page) => { resetWorkspaceScroll(); setAnalysisOrigin(undefined); pageTouched.current=true; setPage(next); setPresenting(false); setMobileMenu(false); setShowExport(false); };
+  const go = (next: Page) => {
+    if (page === 'dashboard' && next !== 'dashboard') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('board');
+      url.searchParams.delete('shared');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    resetWorkspaceScroll();
+    setAnalysisOrigin(undefined);
+    pageTouched.current = true;
+    setPage(next);
+    setPresenting(false);
+    setMobileMenu(false);
+    setShowExport(false);
+  };
   function inspectFromAnalysis() {
     if (!selectedId || (page !== 'statistics' && page !== 'mining')) return;
     go('data');
@@ -418,15 +433,36 @@ export function WorkspaceApp() {
       </div></>}</div>;
   const navigationPosition=profile?.preferences.navigation_position||'top';
   const showLibrary=profile?.preferences.show_library!==false;
+  const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
   const workspaceName=profile?.workspace_name||profile?.workspace||t('워크스페이스');
   const mobileMenuButton=useRef<HTMLButtonElement>(null);
-  const previousLibrary=useRef(showLibrary);
-  useEffect(()=>{if(previousLibrary.current===showLibrary)return;previousLibrary.current=showLibrary;const frame=requestAnimationFrame(()=>document.querySelector<HTMLElement>(showLibrary?'.sidebar-library input[type=search]':'.library-edge-handle')?.focus());return()=>cancelAnimationFrame(frame);},[showLibrary]);
-  const functionMenu=<HierarchicalNavigation position={navigationPosition} page={page} category={analysisCategory} categories={categories} onPage={go} onAnalysis={goAnalysis} error={catalogError} retry={retryCatalog}/>;
+  const libraryFocus = useRef<{show: boolean; opener: Element | null} | null>(null);
+  function changeLibraryVisibility(show: boolean) {
+    libraryFocus.current = {show, opener: document.activeElement};
+    setMobileMenu(show);
+    savePreference({show_library: show});
+  }
+  useEffect(() => {
+    const request = libraryFocus.current;
+    if (!request || request.show !== showLibrary) return;
+    libraryFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body && document.activeElement !== request.opener) return;
+      const target = showLibrary ? '.sidebar-library input[type=search]' : '.library-edge-handle';
+      document.querySelector<HTMLElement>(target)?.focus({preventScroll: true});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showLibrary]);
+  // Loading personal navigation can change both the menu position and the initial page.
+  // Mount its keyboard controls once, in the layout the user will interact with.
+  const functionMenu = profile || profileError
+    ? <HierarchicalNavigation position={navigationPosition} page={page} category={analysisCategory}
+        categories={categories} onPage={go} onAnalysis={goAnalysis} error={catalogError} retry={retryCatalog}/>
+    : null;
   return <DatasetVersions.Provider value={versions}><div data-navigation={navigationPosition} data-library={showLibrary} className={`app-shell ${page === 'dashboard' ? 'report-workspace' : ''} ${presenting ? 'presenting' : ''}`}>
-    {!presenting&&<button data-library-shown={showLibrary} data-open={mobileMenu} className="library-edge-handle" aria-label={t("Show dataset and dashboard lists")} title={t("Show dataset and dashboard lists")} aria-expanded={false} onClick={()=>{setMobileMenu(true);if(!showLibrary)savePreference({show_library:true});}}><ChevronRight size={17}/></button>}
+    {!presenting&&<button data-library-shown={showLibrary} data-open={mobileMenu} className="library-edge-handle" aria-label={t("Show dataset and dashboard lists")} title={t("Show dataset and dashboard lists")} aria-expanded={false} onClick={()=>changeLibraryVisibility(true)}><ChevronRight size={17}/></button>}
     <a className="skip-link" href="#main-content">{t("Skip to main content")}</a>
-    <input ref={fileInput} className="visually-hidden" type="file" accept=".csv,.json,.jsonl,.ndjson,.parquet,.xlsx,.xls" onChange={upload} aria-label={t("데이터 파일 업로드")} disabled={busy || mode === 'loading'} />
+    <input ref={fileInput} hidden tabIndex={-1} type="file" accept=".csv,.json,.jsonl,.ndjson,.parquet,.xlsx,.xls" onChange={upload} aria-label={t("데이터 파일 업로드")} disabled={busy || mode === 'loading'} />
     {(navigationPosition==='left'||showLibrary)&&<aside id="workspace-sidebar" className={`sidebar ${mobileMenu ? 'open' : ''}`} onKeyDown={event=>{
       if(mobileMenu&&event.key==='Escape'){
         setMobileMenu(false);
@@ -434,7 +470,7 @@ export function WorkspaceApp() {
       }
     }}>
       {navigationPosition==='left'&&functionMenu}
-      {showLibrary&&<SidebarLibrary onHide={()=>savePreference({show_library:false})} onOpenDataset={(id,next)=>{setEditing(null);setSelectedId(id);go(next);}} onDeleteBoard={id=>{const target=boards.find(b=>b.id===id);if(target)setDeleteBoardTarget(target);}} datasets={datasets} boards={boards} page={page} selectedId={selectedId} boardId={boardId} disabled={busy||mode==='loading'} onDataset={id=>{setEditing(null);setSelectedId(id);}} onBoard={id=>{setBoardId(id);go('dashboard');}} onCreate={createBoard} onDelete={id=>{const target=datasets.find(item=>item.id===(id||selectedId));if(target)setDeleteTarget(target);}} canDelete={!!profile?.can_manage_accounts}/>}
+      {showLibrary&&<SidebarLibrary onHide={()=>changeLibraryVisibility(false)} onOpenDataset={(id,next)=>{setEditing(null);setSelectedId(id);go(next);}} onDeleteBoard={id=>{const target=boards.find(b=>b.id===id);if(target)setDeleteBoardTarget(target);}} datasets={datasets} boards={boards} page={page} selectedId={selectedId} boardId={boardId} disabled={busy||mode==='loading'} onDataset={id=>{setEditing(null);setSelectedId(id);}} onBoard={id=>{setBoardId(id);go('dashboard');}} onCreate={createBoard} onDelete={id=>{const target=datasets.find(item=>item.id===(id||selectedId));if(target)setDeleteTarget(target);}} canDelete={!!profile?.can_manage_accounts}/>}
       {navigationPosition==='left'&&<div className="sidebar-bottom"><div className="local-info"><span className="status-dot" /><span>{mode === 'cluster' ? t("서버에 저장되는 워크스페이스") : t("로컬 서버에 저장되는 워크스페이스")}</span></div><button onClick={() => setShowHelp(true)}><CircleHelp size={17} />{t("시작 가이드")}<ArrowRight size={14} /></button><button className="profile profile-button" aria-label={t("프로필 및 설정")} onClick={()=>openSettings('profile')}><span className="avatar">{(profile?.display_name||t("나")).slice(0,2)}</span><div><strong>{profile?.display_name||t("내 프로필")}</strong><small>{profile?.role==='admin'?t("관리자 · 설정"):t("개인 설정")}</small></div><Settings2 size={16}/></button></div>}
     </aside>}
     <div className="workspace-body">
@@ -454,6 +490,12 @@ export function WorkspaceApp() {
         </a>
         {navigationPosition==='top'&&functionMenu}
         <div className="top-actions">
+          <button type="button" className="workspace-search-trigger" aria-label={t('Search workspace')}
+            title={t('Search workspace') + ' (' + searchShortcut + ')'} aria-haspopup="dialog" aria-expanded={searchOpen} aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => { setMobileMenu(false); setShowExport(false); setSearchOpen(true); }}>
+            <Search size={16} aria-hidden="true"/><span>{t('검색')}</span>
+            <kbd aria-hidden="true">{searchShortcut}</kbd>
+          </button>
           <button className="button workspace-agent" disabled={!!board.shared && page === 'dashboard'} aria-label={t('AI 에이전트')} title={board.shared ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t('AI 에이전트')} aria-expanded={agentOpen} onClick={() => {
             if(agentOpen){setAgentOpen(false);return;}
             setAgentWidgetId(undefined);
@@ -469,7 +511,31 @@ export function WorkspaceApp() {
           <button className="icon-button" aria-label={t('설정 열기')} title={t('설정 열기')} onClick={()=>openSettings('profile')}><Settings2 size={18}/></button>
         </div>
       </header>
-      <main id="main-content" className={page==='builder'||analysisPage?'workbench-page':undefined} tabIndex={-1}>{(!showLibrary||navigationPosition==='top')&&<div className="workspace-resource-picker">{page==='dashboard'?<SelectField searchable label={t("대시보드")} value={boardId} options={boards.map(item=>({value:item.id,label:item.name}))} onChange={setBoardId}/>:<SelectField searchable label={t("데이터셋")} value={selectedId} options={datasets.map(item=>({value:item.id,label:item.name}))} onChange={id=>{setEditing(null);setSelectedId(id);}}/>}</div>}{page!=='management'&&page!=='data'&&page!=='dashboard'&&page!=='relationships'&&<div className="workspace-context" aria-label={t('Current workspace context')}><span>{t('Selected dataset')}: <strong>{dataset?.name||t('선택 없음')}</strong></span>{dataset&&<small>{tx('{0}행 · {1}개 컬럼',[number(dataset.rows),dataset.columns.length])}</small>}</div>}{page!=='dashboard'&&<div className="page-heading"><div className="page-intro"><h1>{meta.title}</h1><details className="page-help"><summary aria-label={t("Page help")} title={t("Page help")}>{page==='builder'||analysisPage?<CircleHelp size={18}/>:t("Page help")}</summary><p>{meta.text}</p></details></div><div className="page-actions">{page==='data'&&dataset&&<button type="button" className="text-button" onClick={()=>goAnalysis('guide')}><FlaskConical size={15}/>{t('Choose an analysis')}</button>}{page!=='relationships'&&(page!=='management'||!!dataset)&&!(analysisPage&&analysisCategory==='guide')&&exportControl}</div></div>}
+      <main id="main-content" className={page==='builder'||analysisPage?'workbench-page':undefined} tabIndex={-1}>
+        {page !== 'dashboard' && <header className="page-heading workspace-page-heading">
+          <div className="workspace-page-identity">
+            <div className="page-intro">
+              <h1>{currentLabel}</h1>
+              <details className="page-help" key={page + currentLabel}>
+                <summary aria-label={t('Page help')} title={t('Page help')}><CircleHelp size={16}/></summary>
+                <p>{t(pageHelp[page])}</p>
+              </details>
+            </div>
+            {(page === 'modeler' || page === 'builder' || analysisPage) && <div className="workspace-context" aria-label={t('Current workspace context')}>
+              <Database size={13} aria-hidden="true"/><strong dir="auto" title={dataset?.name}>{dataset?.name || t('선택 없음')}</strong>
+              {dataset && <small>{tx('{0}행 · {1}개 컬럼',[number(dataset.rows),dataset.columns.length])}</small>}
+            </div>}
+          </div>
+          <div className="page-actions">
+            {page === 'data' && dataset && <button type="button" className="text-button" onClick={() => goAnalysis('guide')}><FlaskConical size={15}/>{t('Choose an analysis')}</button>}
+            {page !== 'relationships' && (page !== 'management' || !!dataset) && !(analysisPage && analysisCategory === 'guide') && exportControl}
+          </div>
+        </header>}
+        {!presenting && (!showLibrary || navigationPosition === 'top') && <div className="workspace-resource-picker">
+          {page === 'dashboard'
+            ? <SelectField searchable label={t('대시보드')} value={boardId} options={boards.map(item=>({value:item.id,label:item.name}))} onChange={setBoardId}/>
+            : <SelectField searchable label={t('데이터셋')} value={selectedId} options={datasets.map(item=>({value:item.id,label:item.name}))} onChange={id=>{setEditing(null);setSelectedId(id);}}/>}
+        </div>}
       {readyRecommendation && !agentOpen && ['builder','data','management'].includes(page) && <div className="agent-recommendation"><Sparkles size={17}/><span>{tx("{0} 업로드 완료 · AI로 차트와 주요 컬럼을 찾아보세요.",[readyRecommendation.name])}</span><button className="button" onClick={() => setAgentOpen(true)}>{t("추천 받기")}</button><button className="icon-button" aria-label={t("추천 알림 닫기")} onClick={() => setRecommendation(undefined)}><X size={14}/></button></div>}
       {syncError && <div className="error-banner" role="alert"><span>{syncError}</span><button className="button" onClick={retrySync}>{t("저장 재시도")}</button><button className="button" onClick={reloadBoards}>{t("초안 보존 후 서버본 불러오기")}</button></div>}
       {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label={t("오류 닫기")}><X size={15} /></button></div>}
@@ -483,7 +549,6 @@ export function WorkspaceApp() {
       {dataset&&<RetainedPanel key={dataset.id} active={analysisPage&&analysisCategory!=='history'&&analysisCategory!=='guide'}><DeferredView><Analysis guide={walkGuide(analysisCatalog.guidance as GuideSpec,guideAnswers)} onGuide={()=>goAnalysis('guide')} onExplore={inspectFromAnalysis} onChart={()=>{setEditing(null);go('builder');}} onConfig={setAnalysisConfig} key={`${dataset.id}:${analysisLaunch?.datasetId===dataset.id?analysisLaunch.nonce:'default'}`} initialMethod={analysisLaunch?.datasetId===dataset.id?analysisLaunch.method:undefined} category={category} requestedRun={requestedRun?.datasetId===dataset?.id?requestedRun.id:undefined} onRestored={method=>setAnalysisCategory(categories.find(c=>c.methods.includes(method))?.id||analysisCategory)} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); setEditing(null); setSelectedId(id); go('builder'); }} onSave={widget => { if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setDestination({boardId:board.id,widgetId:widget.id}); setNotice(tr`${widget.config.title} 결과를 ${board.name}의 미배치 위젯에 보냈습니다.`); }} /></DeferredView></RetainedPanel>}
       {relationshipsOpened&&profile&&<div hidden={page!=='relationships'}><DeferredView><RelationshipModel key={JSON.stringify([profile?.workspace,profile?.subject])} datasets={datasets} active={page==='relationships'} onManage={()=>go('management')} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);go('builder');setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`);}}/></DeferredView></div>}
       {page === 'management' ? <DataManagement importedDatasetId={importedDatasetId} onImportRevealed={()=>setImportedDatasetId(undefined)} onSummarize={summarizeDataset} onConnections={profile?.can_manage_accounts?()=>{openSettings('connections');}:undefined} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={id=>{setEditing(null);setSelectedId(id);}} onUpload={()=>fileInput.current?.click()} onFile={uploadDatasetFile} onDelete={setDeleteTarget} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);setImportedDatasetId(value.id);setNotice(tr`${value.name} 데이터셋이 준비되었습니다.`);}} onExplore={id=>{setSelectedId(id);go('data');}} onPrepare={id=>{setSelectedId(id);go('modeler');}} shared={mode==='cluster'} refreshDatasets={refreshList} canDelete={!!profile?.can_manage_accounts} busy={busy||mode==='loading'}/> : page === 'relationships' ? null : page === 'modeler' ? <DeferredView><Modeler onSource={setSelectedId} shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setRecommendation({id:value.id,name:value.name,nonce:Date.now()}); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`); }} /></DeferredView> : page === 'dashboard' ? <Dashboard onDestinationConsumed={id=>setDestination(current=>current?.boardId===board.id && current.widgetId===id ? null : current)} key={JSON.stringify([profile?.workspace,profile?.subject])} exportControl={exportControl} onDelete={()=>setDeleteBoardTarget(board)} destination={destination?.boardId===board.id?destination.widgetId:undefined} onSchedule={()=>{openSettings('reports');}} agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : analysisPage&&analysisCategory==='guide' ? null : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">{t("데이터로 시작하기")}</span><h2>{t("첫 번째 데이터를 불러오세요")}</h2><p>{t("파일을 올리고, 시각화하고, 분석하세요.")}<br />{t("CSV · JSON · Parquet · Excel을 지원합니다.")}</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />{t("데이터 업로드")}</button><button className="button" onClick={()=>go('management')}>{t('Paste data or choose a connection')}</button></div><small>{t("파일 업로드 최대 5 GiB · 대용량은 서버 파일 가져오기 권장")}</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} selection={builderSelection} onSelectionChange={setBuilderSelection} onSave={saveChart} onSaveBatch={saveChartBatch} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : analysisPage ? null : dataset && <DataExploration dataset={dataset} onManage={()=>go('management')} onSummarize={()=>summarizeDataset(dataset.id)} onChart={()=>{setEditing(null);go('builder');}} onReturnToAnalysis={analysisOrigin?.datasetId===dataset.id ? resumeAnalysis : undefined}/>}
-      <footer><span><Hexagon size={12} />prism · Make sense of your data.</span><span>CSV · PARQUET · JSON · EXCEL</span></footer>
       </main>
     </div>
     {settingsOpen&&profile&&<DeferredView fallback={<SettingsLoading error="" retry={()=>{}} close={closeSettings}/>}><Settings initial={settingsInitial} onTabChange={onSettingsTabChange} canLeaveRef={canLeaveRef} reportBoardId={settingsInitial==='reports'?board.id:undefined} profile={profile} close={closeSettings} onSaved={saveProfile} onModelsChanged={()=>setModelsVersion(n=>n+1)}/></DeferredView>}
@@ -493,6 +558,15 @@ export function WorkspaceApp() {
     {agentOpen && !board.shared && <AgentHost onClose={()=>setAgentOpen(false)}>{(displayControls,headerControls)=><AgentPanel headerControls={headerControls} onServiceChange={refreshAppServices} displayControls={displayControls} consumeRecommendation={() => setRecommendation(undefined)} openModels={() => {openSettings('models');}} modelsVersion={modelsVersion} key={agentSessionKey} turns={agentSessions[agentSessionKey] || []} setTurns={action => setAgentSessions(previous => ({...previous,[agentSessionKey]: typeof action === 'function' ? action(previous[agentSessionKey] || []) : action}))} openAnalysis={openAnalysis} context={screenContext({page,dataset,config:page==='builder'?activeBuilderConfig:config,builderCharts:page==='builder'?builderCharts:undefined,builderActiveIndex:builderSelection?.active_index,builderCollection:!!builderSelection?.charts,board,filters:activeFilters,analysis:analysisPage&&analysisCategory==='guide'?null:result,analysisConfig:analysisPage&&analysisCategory==='guide'?undefined:analysisConfig,analysisGuidance:analysisPage?(guideContext?.datasetId===selectedId?{node_id:guideContext.node_id,answers:guideContext.answers}:{node_id:'goal',answers:{}}):undefined,widgetId:page==='dashboard'&&board.widgets.some(widget=>widget.id===agentWidgetId)?agentWidgetId:undefined,analysisCategory:analysisPage?analysisCategory:undefined,navigationPath:[sectionLabel,currentLabel||page]})} saveAnalysis={widget => {if(board.role !== 'viewer'){if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({...board,widgets:[...board.widgets,widget]});setDestination({boardId:board.id,widgetId:widget.id});setNotice(t("분석 결과를 미배치 위젯에 추가했습니다."));}}} close={() => setAgentOpen(false)} apply={applyProposal} readonly={(page==='dashboard'&&board.role === 'viewer') || mode === 'loading'} recommendation={readyRecommendation} auto={autoAgent}/>}</AgentHost>}
     {destination && page!=='dashboard' && <div className="journey-action" role="status"><button className="button primary" onClick={()=>{setBoardId(destination.boardId);go('dashboard');}}>{t("Place in dashboard")}</button><button className="icon-button" aria-label={t("닫기")} onClick={()=>setDestination(null)}><X size={14}/></button></div>}
     {notice && <div className="toast" data-tone={noticeTone} role="status">{noticeTone==='warning'?<TriangleAlert size={18}/>:noticeTone==='info'?<Info size={18}/>:<CheckCircle2 size={18}/>}<span>{notice}</span><button className="icon-button" aria-label={t("알림 닫기")} onClick={() => setNotice('')}><X size={14} /></button></div>}
+    {searchOpen && <WorkspaceSearch categories={categories} datasets={datasets} boards={mode === 'loading' ? [] : boards}
+      onClose={() => setSearchOpen(false)} onOpen={destination => {
+        setSearchOpen(false);
+        if (destination.kind === 'dataset') { setEditing(null); setSelectedId(destination.id); go('data'); }
+        else if (destination.kind === 'board') { setBoardId(destination.id); go('dashboard'); }
+        else if (destination.kind === 'analysis') goAnalysis(destination.id);
+        else if (destination.kind === 'page') go(destination.id);
+        requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
+      }}/>}
     {showHelp && <WorkspaceGuide hasDataset={!!dataset && dataset.id === selectedId} sharedWorkspace={mode === 'cluster'} close={() => setShowHelp(false)} navigate={next => {
       setShowHelp(false);
       if (next === 'guide') goAnalysis('guide');

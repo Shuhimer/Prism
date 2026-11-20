@@ -4,19 +4,25 @@ import { BarChart3, Database, FlaskConical, LayoutDashboard, ChevronDown, Chevro
 import { t } from '../../i18n';
 import type { AnalysisCategory } from './WorkspaceNavigation';
 
-import { pageNames, navigationGroups, type WorkspacePage } from './navigationModel';
+import { workspaceSections, type WorkspacePage } from './navigationModel';
 type Item={id:string;label:string;run:()=>void;active:boolean};
 /** One navigation instance is mounted, in the position chosen in account preferences. */
 export function HierarchicalNavigation({position,page,category,categories,onPage,onAnalysis,error,retry}:{position:'left'|'top';page:WorkspacePage;category:string;categories:AnalysisCategory[];onPage:(page:WorkspacePage)=>void;onAnalysis:(id:string)=>void;error:string;retry:()=>void}){
   const [open,setOpen]=useState<number|null>(null),[anchor,setAnchor]=useState({left:0,top:0});
   const roots=useRef<(HTMLButtonElement|null)[]>([]),popup=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-  const item=(id:WorkspacePage,label:string):Item=>({id,label:t(label),run:()=>onPage(id),active:page===id});
-  const groups=[
-    {label:t('데이터'),icon:Database,items:navigationGroups[0].pages.map(id=>item(id,pageNames[id]))},
-    {label:t('Visualization'),icon:BarChart3,items:[item('builder',pageNames.builder)]},
-    {label:t('분석'),icon:FlaskConical,items:[{id:'guide',label:t('Analysis guide'),run:()=>onAnalysis('guide'),active:page==='statistics'&&category==='guide'},...categories.map(c=>({id:c.id,label:t(c.label),run:()=>onAnalysis(c.id),active:(page==='statistics'||page==='mining')&&category===c.id})),{id:'history',label:t('Analysis history & comparison'),run:()=>onAnalysis('history'),active:page==='statistics'&&category==='history'},...(error?[{id:'retry',label:t('Retry analysis menu'),run:retry,active:false}]:[])]},
-    {label:t('보고'),icon:LayoutDashboard,items:[item('dashboard',pageNames.dashboard)]},
-  ];
+  const icons = [Database, BarChart3, FlaskConical, LayoutDashboard];
+  const groups = workspaceSections(categories).map((group, index) => {
+    const items: Item[] = group.items.map(({ label, destination }) => ({
+      id: destination.id,
+      label: t(label),
+      run: () => destination.kind === 'analysis' ? onAnalysis(destination.id) : onPage(destination.id),
+      active: destination.kind === 'analysis'
+        ? (page === 'statistics' || page === 'mining') && category === destination.id
+        : page === destination.id,
+    }));
+    if (group.label === '분석' && error) items.push({ id: 'retry', label: t('Retry analysis menu'), run: retry, active: false });
+    return { label: t(group.label), icon: icons[index], items };
+  });
   const interaction=useRef<'hover'|'explicit'>('hover');
   const cancel=()=>{clearTimeout(timer.current);};
   const closeSoon=()=>{cancel();if(interaction.current==='explicit'||popup.current?.contains(document.activeElement))return;timer.current=setTimeout(()=>{if(interaction.current==='hover'&&!popup.current?.contains(document.activeElement))setOpen(null);},180);};

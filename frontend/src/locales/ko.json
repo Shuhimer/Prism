@@ -5602,5 +5602,9 @@
   "No workspaces available.": "사용 가능한 워크스페이스가 없습니다.",
   "Account details": "계정 정보",
   "Appearance and navigation": "화면과 메뉴",
-  "Back to workspace": "워크스페이스로 돌아가기"
+  "Back to workspace": "워크스페이스로 돌아가기",
+  "Search workspace": "워크스페이스 검색",
+  "Search pages, datasets and dashboards": "화면, 데이터셋, 대시보드 검색",
+  "검색 결과": "검색 결과",
+  "더 보기": "더 보기"
 }

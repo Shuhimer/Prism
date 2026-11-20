@@ -28,6 +28,18 @@ with r.server() as url,r.client(url) as client:
   cdp=page.context.new_cdp_session(page);cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
   open_dataset(page,url,'Wide UI performance.csv');navigation_item(page,'Chart builder').click()
   expect(page.locator('.chart-gallery-grid button')).to_have_count(47)
+  choices=page.locator('.chart-gallery-grid button')
+  chosen=page.locator('.chart-gallery-grid button[aria-pressed="true"]')
+  chosen.focus()
+  for key in ('ArrowRight','ArrowDown','End'):
+   page.keyboard.press(key)
+  expect(choices.last).to_be_focused()
+  expect(choices.first).to_have_attribute('aria-pressed','true')
+  page.keyboard.press('Home')
+  expect(choices.first).to_be_focused()
+  expect(page.locator('.chart-gallery-grid button[tabindex="0"]')).to_have_count(1)
+  page.keyboard.press('Tab')
+  assert not page.locator('.chart-gallery-grid :focus').count()
   page.wait_for_timeout(1000)
   r.report['hidden_analysis_nodes']=page.locator('.analysis-layout').count()
   r.report['analysis_requests_before_visit']=[x for x in requests if 'analysis' in x or 'feature-recommend' in x]
@@ -54,7 +66,7 @@ with r.server() as url,r.client(url) as client:
   r.check('All 47 chart choices remain available and analysis opens successfully')
   r.report['first_analysis_methods']=page.locator('.picker-options button').all_text_contents()[:6]
   r.capture(page,'analysis.png')
-  page.locator('.picker-search input').fill('normality')
+  page.locator('.picker-search input').fill('ecdf')
   expect(page.locator('.picker-options button')).to_have_count(1)
   page.locator('.picker-options button').click()
   navigation_item(page,'Chart builder').click()
@@ -62,8 +74,8 @@ with r.server() as url,r.client(url) as client:
   title.fill('Changed while analysis is hidden')
   navigation_item(page,'Descriptive statistics & distributions').click()
   expect(page.locator('.analysis-layout')).to_be_visible()
-  expect(page.locator('.picker-options button[aria-pressed=true]')).to_contain_text('Normality')
-  expect(page.locator('.picker-search input')).to_have_value('normality')
+  expect(page.locator('.picker-options button[aria-pressed=true]')).to_contain_text('ECDF')
+  expect(page.locator('.picker-search input')).to_have_value('ecdf')
   r.check('Analysis selection and search survive navigation and edits on another screen')
   if args.expect_optimized:
    assert r.report['hidden_analysis_nodes']==0,r.report

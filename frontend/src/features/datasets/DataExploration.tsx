@@ -18,17 +18,18 @@ export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnTo
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
   const id=useId(),list=useRef<HTMLDivElement>(null);
   const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query):{columns:[],rows:[]},[dataset,tab,query]);
-  return <section className="panel data-exploration">
-    <div className="section-heading"><div><h2>{t('데이터 탐색')}<HelpTip label={t('데이터 탐색')}>{t('표는 화면 영역을 나누어 조회합니다. 통계와 내보내기는 전체 데이터를 사용합니다.')}</HelpTip></h2><span className="badge neutral">{tx('{0}개 컬럼',[dataset.columns.length])}</span></div>
-      <div ref={list} className="segmented exploration-tabs" role="tablist" aria-label={t('데이터 탐색')} onKeyDown={event=>{
+  return <section className="panel data-exploration" aria-label={t('데이터 탐색')}>
+    <div className="exploration-toolbar">
+      <div ref={list} className="exploration-tabs" role="tablist" aria-label={t('데이터 탐색')} onKeyDown={event=>{
         const index=tabs.findIndex(item=>item[0]===tab);
         const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;
         if(next===null)return;event.preventDefault();setTab(tabs[next][0]);list.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
       }}>{tabs.map(([value,label,Icon])=><button key={value} id={`${id}-${value}`} type="button" role="tab" aria-selected={tab===value} aria-controls={`${id}-panel`} tabIndex={tab===value?0:-1} className={tab===value?'active':''} onClick={()=>setTab(value)}><Icon size={14} aria-hidden="true"/>{t(label)}</button>)}</div>
-    </div>
-    <div className="exploration-next-actions">
-      <button type="button" className="button primary" onClick={onReturnToAnalysis || onSummarize}>{onReturnToAnalysis ? <ArrowLeft size={15} aria-hidden="true"/> : <Calculator size={15} aria-hidden="true"/>}{t(onReturnToAnalysis ? 'Return to analysis' : 'Summarize this dataset')}</button>
-      <button type="button" className="button" onClick={onChart}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Create a chart')}</button>
+      <div className="exploration-next-actions">
+        <button type="button" className="button" onClick={onReturnToAnalysis || onSummarize}>{onReturnToAnalysis ? <ArrowLeft size={15} aria-hidden="true"/> : <Calculator size={15} aria-hidden="true"/>}{t(onReturnToAnalysis ? 'Return to analysis' : 'Summarize this dataset')}</button>
+        <button type="button" className="button" onClick={onChart}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Create a chart')}</button>
+        <HelpTip label={t('데이터 탐색')}>{t('표는 화면 영역을 나누어 조회합니다. 통계와 내보내기는 전체 데이터를 사용합니다.')}</HelpTip>
+      </div>
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
       {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset}/>:<>

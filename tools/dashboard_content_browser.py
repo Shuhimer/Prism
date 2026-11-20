@@ -12,6 +12,8 @@ with sync_playwright() as pw:
  page.goto(args.url+'?board=toolbar-qa')
  expect(page.locator('.canvas-item')).to_have_count(9)
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
+ # Bring all nine objects into view before counting lazily mounted headings.
+ page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
  expect(page.locator('.widget-heading h3')).to_have_count(8)
  expect(page.locator('.widget-selector')).to_have_count(0)
  expect(page.locator('.dashboard-widget .chart-caption')).to_have_count(0)
@@ -35,7 +37,21 @@ with sync_playwright() as pw:
  page.wait_for_timeout(1800)
  page.goto(args.url+'?view=report&board=toolbar-qa')
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
+ # Bring all nine objects into view before counting lazily mounted headings.
+ page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
  expect(page.locator('.widget-heading h3')).to_have_count(8)
+ layout=page.locator('.report-heading').get_by_role('group',name='보고 화면')
+ expect(layout.get_by_role('button',name='캔버스',exact=True)).to_have_attribute('aria-pressed','true')
+ # A home report provides linked exploration and has no mounted agent conversation.
+ expect(page.locator('.dashboard-widget button[aria-label$="AI에게 질문"]')).to_have_count(0)
+ expect(page.locator('.canvas-controls .dashboard-filter-hint')).to_be_visible()
+ layout.get_by_role('button',name='읽기 보기',exact=True).click()
+ expect(page.locator('.report-reading')).to_be_visible()
+ expect(page.locator('.report-context-row .dashboard-filter-hint')).to_be_visible()
+ layout.get_by_role('button',name='캔버스',exact=True).click()
+ expect(page.locator('.canvas-stage')).to_be_visible()
+ page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
+ expect(page.locator('.dashboard-table-widget')).to_be_visible()
  page.wait_for_timeout(1600)
  for theme in ['light','dark']:
   page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)

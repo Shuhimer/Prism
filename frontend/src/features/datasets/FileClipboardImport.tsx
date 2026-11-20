@@ -10,7 +10,7 @@ type ImportProps = {
   onFile: (file: File) => Promise<true | string>;
 };
 
-export function FileClipboardImport({busy, onFile, firstDataset, onUpload, onConnect}: ImportProps & {firstDataset?: boolean; onUpload?: () => void; onConnect?: () => void}) {
+export function FileClipboardImport({busy, onFile, firstDataset, onUpload, onConnect}: ImportProps & {firstDataset?: boolean; onUpload: () => void; onConnect: () => void}) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const [paste, setPaste] = useState(false);
@@ -57,11 +57,11 @@ export function FileClipboardImport({busy, onFile, firstDataset, onUpload, onCon
       <small>{t('CSV, JSON, JSONL, Parquet and Excel · one file up to 5 GiB')}</small>
     </div>
     <div className="management-import-actions">
-    {firstDataset && <button type="button" className="button primary" disabled={busy} onClick={onUpload}><Upload size={16} aria-hidden="true"/>{t('Upload data')}</button>}
+    <button type="button" className="button primary" disabled={busy} onClick={onUpload}><Upload size={16} aria-hidden="true"/>{t('Upload data')}</button>
     <button type="button" className="button" disabled={busy} onClick={() => setPaste(true)}>
       <ClipboardPaste size={16} aria-hidden="true"/>{t('Paste data')}
     </button>
-    {firstDataset && <button type="button" className="button" disabled={busy} aria-haspopup="dialog" onClick={onConnect}><Database size={16} aria-hidden="true"/>{t('Import / Connect')}</button>}
+    <button type="button" className="button" disabled={busy} aria-haspopup="dialog" onClick={onConnect}><Database size={16} aria-hidden="true"/>{t('Import / Connect')}</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {paste && <PasteDialog busy={busy} close={() => setPaste(false)} onFile={onFile}/>}

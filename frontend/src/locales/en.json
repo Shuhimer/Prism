@@ -5602,5 +5602,9 @@
   "No workspaces available.": "No workspaces available.",
   "Account details": "Account details",
   "Appearance and navigation": "Appearance and navigation",
-  "Back to workspace": "Back to workspace"
+  "Back to workspace": "Back to workspace",
+  "Search workspace": "Search workspace",
+  "Search pages, datasets and dashboards": "Search pages, datasets and dashboards",
+  "검색 결과": "Search results",
+  "더 보기": "Show more"
 }

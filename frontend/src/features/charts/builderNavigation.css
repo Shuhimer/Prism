@@ -18,3 +18,16 @@
  .app-shell:has(.agent-host-slot[data-mode=dock]) .builder-section-nav{display:flex}
  .app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout>.config-panel,.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout>.builder-main>.chart-preview,.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout>.builder-main>.batch-chart-section{scroll-margin-top:124px}
 }
+@media(max-width:420px) {
+  .builder-section-nav { gap:4px; padding:5px; }
+  .builder-section-nav > .button {
+    flex:1 1 0;
+    min-width:0;
+    padding:6px 3px;
+    gap:4px;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    line-height:1.25;
+  }
+  .builder-section-nav > .button svg { flex:none; width:14px; }
+}

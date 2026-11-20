@@ -18,7 +18,7 @@ import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Filter, Link2, MousePointer2, Pencil, RotateCcw, Scan, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Scan, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import './canvas.css';
 import { useDialogFocus } from './useDialogFocus';
@@ -84,7 +84,7 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
     if(!area||choice)onSelect(choice,false);
   }
   return <section className={`panel dashboard-widget ${widget.wide ? 'wide' : ''} ${selected ? 'has-selection' : ''}`} data-widget-id={widget.id} aria-label={widget.config.title}>
-    <WidgetHeading widget={widget}><button className="icon-button" aria-label={tr`${widget.config.title} AI에게 질문`} title={widget.sharedBoardId ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t("이 차트에 질문")} disabled={!!widget.sharedBoardId} onClick={onAgent}>✦</button>
+    <WidgetHeading widget={widget}>{onAgent && <button className="icon-button" aria-label={tr`${widget.config.title} AI에게 질문`} title={t("이 차트에 질문")} onClick={onAgent}>✦</button>}
       {linking && mode && <button className={`icon-button ${rangeSelection ? 'range-active' : ''}`} onClick={() => setRangeSelection(!rangeSelection)} aria-pressed={rangeSelection} aria-label={t("Select chart range")} title={mode==='rect'?t("사각형을 드래그해 범위를 선택하세요"):t("Drag across the category or time axis to select a range.")}><Scan size={15} /></button>}
       {editable && <>{<button className="icon-button" onClick={onEdit} aria-label={t(widget.kind==='analysis'?'Edit saved analysis view':"차트 편집")}><Pencil size={14} /></button>}<button className="icon-button danger" onClick={onRemove} aria-label={t("차트 삭제")}><Trash2 size={14} /></button></>}
       {canSelect && <button className="icon-button" aria-label={t("항목 선택")} title={t("항목 선택")} aria-expanded={selectorOpen} onClick={()=>setSelectorOpen(value=>!value)}><MousePointer2 size={14}/></button>}
@@ -152,10 +152,10 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   const [showUnplacedRequest,setShowUnplacedRequest]=useState(0);
   const reportTrigger = useRef<HTMLButtonElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
-  const wasPresenting = useRef(false);
+  const wasPresenting = useRef(presenting);
   useEffect(() => {
-    if (presenting) returnButton.current?.focus();
-    else if (wasPresenting.current) reportTrigger.current?.focus();
+    if (presenting && !wasPresenting.current) returnButton.current?.focus({preventScroll:true});
+    if (!presenting && wasPresenting.current) reportTrigger.current?.focus({preventScroll:true});
     wasPresenting.current = presenting;
   }, [presenting]);
   useEffect(() => {
@@ -225,9 +225,25 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
   const renderWidget=(widget:Widget)=>['text', 'markdown', 'image', 'background'].includes(widget.kind || '') ? <div className={`canvas-content-widget ${widget.kind}`}>
         {widget.kind === 'text' ? <p>{widget.content}</p> : widget.kind === 'markdown' ? <ReactMarkdown>{widget.content || ''}</ReactMarkdown> : widget.content ? <img src={widget.content} alt={widget.kind === 'background' ? t("대시보드 배경") : t("대시보드 이미지")} /> : <span>{t("이미지를 설정해 주세요.")}</span>}
         {editable && <div className="canvas-content-actions" data-export-ignore="true"><button className="icon-button" onClick={() => setEditing(widget)} aria-label={t("위젯 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} aria-label={t("위젯 삭제")}><Trash2 size={14} /></button></div>}
-      </div> : widget.kind === 'agent' ? <AgentWidget onSaved={id=>changeWidget(widget.id,item=>({...item,insightRunId:id}))} widget={widget} editable={editable} filters={active.filter(item => item.datasetId === widget.datasetId).flatMap(item => item.selection.conditions)} edit={() => setEditing(widget)} remove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })}/> : widget.kind === 'table' ? <TableWidget relationVersionKey={relationVersionKeys.get(widget.datasetId)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} widget={widget} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} linking={linking} editable={editable} onSelect={selection => select(widget, selection, false)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} /> : <WidgetCard relationVersionKey={relationVersionKeys.get(widget.datasetId)} cache={chartCache} analysisReads={analysisReads} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} onChart={chart=>{if(chart)chartInstances.current.set(widget.id,chart);else chartInstances.current.delete(widget.id);}} onAgent={() => onAgent?.(widget)} editable={editable} widget={widget} linking={linking} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />;
+      </div> : widget.kind === 'agent' ? <AgentWidget onSaved={id=>changeWidget(widget.id,item=>({...item,insightRunId:id}))} widget={widget} editable={editable} filters={active.filter(item => item.datasetId === widget.datasetId).flatMap(item => item.selection.conditions)} edit={() => setEditing(widget)} remove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })}/> : widget.kind === 'table' ? <TableWidget relationVersionKey={relationVersionKeys.get(widget.datasetId)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} widget={widget} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} linking={linking} editable={editable} onSelect={selection => select(widget, selection, false)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} /> : <WidgetCard relationVersionKey={relationVersionKeys.get(widget.datasetId)} cache={chartCache} analysisReads={analysisReads} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} onChart={chart=>{if(chart)chartInstances.current.set(widget.id,chart);else chartInstances.current.delete(widget.id);}} onAgent={onAgent && !widget.sharedBoardId ? () => onAgent(widget) : undefined} editable={editable} widget={widget} linking={linking} filters={active.filter(item => item.datasetId === widget.datasetId && item.widgetId !== widget.id).flatMap(item => item.selection.conditions)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />;
+  const filterHelp = <HelpTip label={t('Interactive filters')}>{t('Click again to clear · Filters combine with AND · Use range selection.')}</HelpTip>;
+  const idleFilters = linking && !active.length && placed.length > 0 && <section className="dashboard-links dashboard-filter-hint" aria-label={t('대시보드 연동 필터')} data-export-ignore="true">
+    <Link2 size={14} aria-hidden="true"/><span>{t('Interactive filters')}</span>{filterHelp}
+  </section>;
   return <>
-    {presenting && <header className="report-heading" data-export-ignore="true"><div><span>{t("보고서")}</span><h1>{board.name || t("제목 없는 보고서")}</h1></div><button ref={returnButton} className="button" onClick={() => onPresentingChange(false)}>{returnLabel || tx("← {0} 돌아가기",[canEdit ? t("작성 화면으로") : t("대시보드로")])}<kbd>Esc</kbd></button></header>}
+    {presenting && <header className="report-heading report-command-bar" data-export-ignore="true">
+      <div className="report-identity">
+        <FileBarChart2 size={21} aria-hidden="true"/>
+        <div><span>{t('보고서')}</span><h1>{board.name || t('제목 없는 보고서')}</h1></div>
+      </div>
+      {placed.length > 0 && <div className="report-display-actions">
+        <ReportViewControls reading={reportView.reading} choose={reportView.choose}/>
+        {exportControl}
+      </div>}
+      <button ref={returnButton} className="button report-return" onClick={() => onPresentingChange(false)}>
+        {returnLabel || tx("← {0} 돌아가기",[canEdit ? t("작성 화면으로") : t("대시보드로")])}<kbd>Esc</kbd>
+      </button>
+    </header>}
     {board.shared && <p className="source-pin-note">{t("외부 공유 화면은 SQL 원본 변경을 자동 감지하지 않습니다. 브라우저를 새로고침하면 다시 조회합니다. 저장된 분석은 고정 결과이며, 위젯별 조회 시점은 다를 수 있습니다.")}</p>}
     {relationshipError&&<p className="inline-error" role="alert">{t("Dataset relationship linking is unavailable.")} {relationshipError}</p>}
     {!presenting && <DashboardToolbar addDisabled={!canAddWidget(board.widgets)} board={board} editable={editable} shared={shared} placed={placed.length} unplaced={unplaced.length} linking={linking} shelfOpen={shelfOpen} rename={name=>update({...board,name})} toggleLink={()=>{clear();setLinking(!linking);}} toggleShelf={()=>setShelfOpen(!shelfOpen)} present={()=>onPresentingChange(true)} reportRef={reportTrigger} exportControl={exportControl}
@@ -235,12 +251,19 @@ export function Dashboard({ returnLabel, exportControl, onDelete, destination, o
       moreActions={[{label:t("새 대시보드"),run:create},{label:t("Schedule this dashboard"),disabled:!editable||!onSchedule,run:()=>onSchedule?.()},...(onDelete?[{label:t('Delete dashboard'),danger:true,separator:true,disabled:!!board.shared||!!(board.role&&board.role!=='owner'),run:onDelete}]:[])]}/>}
     {!presenting && shelfOpen && <div id="dashboard-object-shelf" ref={shelfRef} tabIndex={-1} role="region" aria-label={t("위젯 목록")}><ObjectShelf showUnplacedRequest={showUnplacedRequest} destination={destination} onDestinationConsumed={onDestinationConsumed} widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} /></div>}
     <DashboardEmptyState placed={placed.length} unplaced={unplaced.length} editable={editable} presenting={presenting} onCreateChart={add} onShowObjects={()=>{setShelfOpen(true);setShowUnplacedRequest(value=>value+1);requestAnimationFrame(()=>{shelfRef.current?.focus({preventScroll:true});shelfRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'});});}}/>
-    {presenting&&<ReportViewControls reading={reportView.reading} choose={reportView.choose} exportControl={exportControl}/>}
-    <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}><div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>{presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}
-      {linking && <section className={`dashboard-links ${active.length ? 'filtering' : ''}`} aria-label={t("대시보드 연동 필터")}><div className="link-description"><Link2 size={16} /><span>{active.length ? t("적용된 필터") : t("항목 선택")}</span><HelpTip label={t('Interactive filters')}>{t('Click again to clear · Filters combine with AND · Use range selection.')}</HelpTip>{active.length > 0 && <button className="text-button" onClick={clear}><RotateCcw size={13} />{t("전체 초기화")}</button>}</div>{active.length > 0 ? <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({ ...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId) }))}><span>{item.selection.label}</span><X size={12} /></button>)}</div> : null}</section>}
-      {reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard widgetActions={widget=>[
+    <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}>
+      <div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>
+      {presenting && <div className="report-context-row"><ReportDataStatus widgets={board.widgets} datasets={datasets}/>{reportView.reading && idleFilters}</div>}
+      {linking && active.length > 0 && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
+        <div className="link-description"><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}
+          <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button>
+        </div>
+        <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId)}))}><span>{item.selection.label}</span><X size={12}/></button>)}</div>
+      </section>}
+      {presenting && !placed.length ? <p className="report-no-widgets" role="status">{t('배치된 위젯이 없는 대시보드입니다.')}</p> :
+      reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard filterHint={idleFilters} widgetActions={widget=>[
         ...(active.some(item=>item.widgetId===widget.id)?[{label:t('Clear chart selection'),run:()=>select(widget,null,false)}]:[]),
-        ...(!widget.kind||widget.kind==='chart'?[{label:t('PNG 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'svg')},{label:t('이 차트에 질문'),disabled:!!widget.sharedBoardId,run:()=>onAgent?.(widget)}]:[]),
+        ...(!widget.kind||widget.kind==='chart'?[{label:t('PNG 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'svg')},...(onAgent && !widget.sharedBoardId ? [{label:t('이 차트에 질문'),run:()=>onAgent(widget)}] : [])]:[]),
       ]} onEdit={setEditing} presenting={presenting} board={board} update={update} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} focusRequest={focusRequest} renderWidget={renderWidget} />}
     </div>
     {(addingAgent || editing?.kind === 'agent') && editable && <AgentDialog datasets={datasets} widget={editing?.kind === 'agent' ? editing : undefined} close={() => {setAddingAgent(false);setEditing(null);}} save={(datasetId,title,columns,prompt) => { if(!editing&&!canAddWidget(board.widgets))return;const value = {datasetId,agentColumns:columns,agentPrompt:prompt}; if(editing) changeWidget(editing.id,w => ({...w,...value,config:{...w.config,title}})); else update({...board,widgets:[...board.widgets,{id:uuid(),kind:'agent',...value,config:{...initialChart,title},wide:false,placed:false}]});setAddingAgent(false);setEditing(null);}}/>}

@@ -21,20 +21,38 @@ with sync_playwright() as pw:
     expect(listing.locator('button').first).to_be_visible()
     assert listing.evaluate('(n)=>n.clientHeight>220')
     assert listing.locator('button').count()<25
+    first = listing.locator('button').first
+    assert first.locator('.dataset-origin-icon').bounding_box()['width'] <= 24
+    assert first.locator('.library-item-text').bounding_box()['width'] > first.bounding_box()['width'] / 2
     listing.evaluate('(n)=>n.scrollTop=n.scrollHeight')
     expect(listing.get_by_role('button',name='Library dataset 249',exact=False)).to_be_visible()
     search=library.locator('input[type=search]');search.fill('dataset 249')
     expect(listing.locator('button')).to_have_count(1)
+    page.locator('#library-data-tab').focus();page.keyboard.press('End')
+    expect(page.locator('#library-boards-tab')).to_be_focused()
+    expect(search).to_have_value('')
+    search.fill('dashboard 199')
+    expect(library.locator('.board-list button')).to_have_count(1)
+    page.locator('#library-boards-tab').focus();page.keyboard.press('Home')
+    expect(page.locator('#library-data-tab')).to_be_focused()
+    expect(search).to_have_value('dataset 249')
+    expect(listing.locator('button')).to_have_count(1)
     search.fill('');library.locator('select').select_option('name')
     before=listing.evaluate('(n)=>n.clientHeight')
+    footer=page.locator('.sidebar-bottom')
+    expect(footer).to_be_visible()
+    footer_height=footer.bounding_box()['height']
     library.locator('button[aria-pressed=false]').click()
-    assert listing.evaluate('(n)=>n.clientHeight')>before+100
+    expect(footer).to_be_hidden()
+    assert listing.evaluate('(n)=>n.clientHeight') >= before + footer_height - 2
     expect(page.locator('.sidebar>nav')).to_be_visible()
     library.locator('button[aria-pressed=true]').click()
     expect(page.locator('.sidebar>nav')).to_be_visible()
     page.locator('#library-data-tab').focus();page.keyboard.press('ArrowRight')
     expect(page.locator('#library-boards-tab')).to_be_focused()
     expect(library.locator('.board-list')).to_be_visible()
+    expect(search).to_have_value('dashboard 199')
+    search.fill('')
     board_list=library.locator('.board-list')
     assert board_list.locator('button').count()<25
     board_list.evaluate('(n)=>n.scrollTop=n.scrollHeight')
@@ -49,6 +67,19 @@ with sync_playwright() as pw:
         expect(library.locator('.upload-sidebar')).to_have_count(0)
         expect(library.locator('.library-toolbar button')).to_have_count(0)
         page.screenshot(path=f'/tmp/prism-library-{width}.png')
+    # A height saved while sharing the left rail with navigation cannot constrain the top-menu layout.
+    page.set_viewport_size({'width':1440,'height':900})
+    page.evaluate("localStorage.setItem('prism.library.layout', JSON.stringify({collapsed:false,height:300}))")
+    profile=page.request.get(args.url+'/api/me').json()
+    profile['preferences']['navigation_position']='top'
+    assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
+    page.reload()
+    expect(page.locator('.app-shell')).to_have_attribute('data-navigation','top')
+    expect(library.locator('.library-expand')).to_be_hidden()
+    assert listing.bounding_box()['height'] > 600
+    search.fill('dataset 249')
+    expect(listing.locator('button')).to_have_count(1)
+    page.locator('#library-boards-tab').click();expect(search).to_have_value('')
     assert not errors, errors
     browser.close()
-    print('PASS: 250 dataset / 200 dashboard catalogs, bounded DOM, last item, search/sort, expanded list, keyboard tabs, short desktop/mobile layout')
+    print('PASS: 250 dataset / 200 dashboard catalogs, bounded DOM, last item, scoped search/sort, keyboard tabs, top/left menus, short desktop/mobile layout')

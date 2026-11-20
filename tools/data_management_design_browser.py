@@ -3,6 +3,7 @@ import argparse,json,uuid
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from browser_navigation import navigation_item
+from browser_inputs import select_value
 p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--output',required=True);args=p.parse_args();out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=b.new_page(viewport={'width':1440,'height':1000});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));base=args.url
@@ -13,6 +14,11 @@ with sync_playwright() as pw:
  page.goto(base+'?view=work');navigation_item(page,'데이터 관리').click();expect(page.locator('.management-asset').first).to_be_visible();page.locator('.management-asset').first.click()
  expect(page.locator('.management-detail>h3')).to_be_visible();assert page.locator('.management-asset').first.bounding_box()['y']<500
  expect(page.locator('.management-technical')).not_to_have_attribute('open','')
+ registration=page.locator('.management-import-actions')
+ for label in ['데이터 업로드','데이터 붙여넣기','가져오기 / 연결']:
+  expect(registration.get_by_role('button',name=label,exact=True)).to_be_visible()
+ expect(page.locator('.management-catalog').get_by_role('heading',name='데이터셋 목록')).to_be_visible()
+
  page.screenshot(path=str(out/'01-inventory-light.png'))
  # Exercise the actual drop handler, then clipboard focus, validation recovery and real registration.
  qa_id=uuid.uuid4().hex[:8]
@@ -41,13 +47,19 @@ with sync_playwright() as pw:
  expect(paste_asset).to_be_visible(timeout=30000);expect(paste_asset).to_contain_text('2 행 · 2 컬럼')
  pasted=next(row for row in page.request.get(base+'/api/datasets').json() if row['name']==paste_name+'.csv')
  assert pasted['rows']==2 and pasted['column_count']==2,pasted
+ # Entering correction tools and returning to source actions must work without a manual scroll.
+ correction=page.locator('.management-detail').get_by_role('button',name='자료형 보정',exact=True)
+ correction.click()
+ expect(page.locator('.management-correction h3').first).to_be_focused()
+ page.get_by_role('button',name='보정 도구 닫기').click()
+ expect(correction).to_be_focused()
+
  opener=page.get_by_role('button',name='가져오기 / 연결',exact=True);opener.click();dialog=page.get_by_role('dialog',name='가져오기 / 연결',exact=True);expect(dialog).to_be_visible();expect(dialog.get_by_role('combobox',name='등록된 연결',exact=True)).to_be_visible()
  page.keyboard.press('Escape');expect(dialog).to_have_count(0);expect(opener).to_be_focused()
  opener.click();dialog.get_by_label('결과 데이터셋 이름',exact=True).fill('디자인 검증 SQL 데이터셋');page.keyboard.press('Escape');expect(dialog.get_by_role('button',name='계속 입력',exact=True)).to_be_visible();dialog.get_by_role('button',name='계속 입력',exact=True).click()
  connection=next(c for c in page.request.get(base+'/api/connectors').json() if c['kind']=='sqlite')
  select=dialog.get_by_role('combobox',name='등록된 연결',exact=True)
- if select.evaluate('(e)=>e.tagName')=='SELECT':select.select_option(connection['name'])
- else:select.fill(connection['name']);page.get_by_role('option',name=connection['name']+' · SQLITE',exact=True).click()
+ select_value(select,connection['name'])
  dialog.get_by_role('textbox',name='SQL',exact=True).fill('SELECT * FROM '+connection['tables'][0]);dialog.get_by_role('button',name='SQL 테스트',exact=True).click();expect(dialog.get_by_role('button',name='등록 내용 확인',exact=True)).to_be_enabled(timeout=30000)
  page.screenshot(path=str(out/'02-sql-drawer.png'))
  dialog.get_by_role('button',name='등록 내용 확인',exact=True).click();page.get_by_role('dialog',name='등록 내용 확인',exact=True).get_by_role('button',name='확정하여 등록',exact=True).click();expect(dialog.get_by_role('button',name='생성 데이터셋 확인',exact=True)).to_be_visible(timeout=30000);dialog.get_by_role('button',name='생성 데이터셋 확인',exact=True).click();expect(dialog).to_have_count(0);expect(page.locator('.management-detail>h3')).to_have_text('디자인 검증 SQL 데이터셋')

@@ -12,8 +12,15 @@ export function useReportView(boardId:string,presenting:boolean){
   useEffect(()=>setChoice('auto'),[boardId,presenting]);
   return {reading:presenting&&(choice==='reading'||choice==='auto'&&narrow),choose:(value:'canvas'|'reading')=>setChoice(value)};
 }
-export function ReportViewControls({reading,choose,exportControl}:{exportControl?:ReactNode;reading:boolean;choose:(value:'canvas'|'reading')=>void}){
-  return <div className="report-view-controls" data-export-ignore="true" role="group" aria-label={t('Report layout')}><span>{t('Report layout')}</span><button type="button" className="button" aria-pressed={!reading} onClick={()=>choose('canvas')}><LayoutGrid size={15}/>{t('Canvas')}</button><button type="button" className="button" aria-pressed={reading} onClick={()=>choose('reading')}><List size={15}/>{t('Reading view')}</button>{exportControl}</div>;
+export function ReportViewControls({reading, choose}: {reading: boolean; choose: (value: 'canvas'|'reading') => void}) {
+  return <div className="report-view-controls" data-export-ignore="true" role="group" aria-label={t('Report layout')}>
+    <button type="button" aria-pressed={!reading} onClick={() => choose('canvas')}>
+      <LayoutGrid size={15} aria-hidden="true"/>{t('Canvas')}
+    </button>
+    <button type="button" aria-pressed={reading} onClick={() => choose('reading')}>
+      <List size={15} aria-hidden="true"/>{t('Reading view')}
+    </button>
+  </div>;
 }
 /** A viewing projection only: no coordinates, sizes or layer definitions are saved. */
 function ReadingItem({widget,renderWidget}:{widget:Widget;renderWidget:(widget:Widget)=>ReactNode}){
