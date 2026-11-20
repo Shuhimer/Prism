@@ -12,4 +12,6 @@ export function workspaceHref(workspace: string, board?: string, shared = false)
   if (board) query.set(shared ? 'shared' : 'board', board);
   return '/?' + query;
 }
-export function homeHref(): string { return '/'; }
+export function homeHref(workspace = selectedWorkspace()): string {
+  return workspace ? '/?' + new URLSearchParams({ workspace }) : '/';
+}

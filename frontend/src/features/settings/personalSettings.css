@@ -1,0 +1,202 @@
+.personal-settings {
+  --personal-row-columns: minmax(0, 1fr) minmax(13rem, 0.82fr);
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.personal-settings-heading h3 {
+  margin-block: 0 4px;
+}
+
+.personal-settings-heading p,
+.personal-setting-hint,
+.personal-account-details small {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.personal-settings-group { min-width: 0; }
+.personal-settings-group h4 {
+  margin: 0 0 7px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.personal-settings-fields {
+  border: 1px solid var(--divider);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.personal-profile-name,
+.personal-preference-row,
+.personal-toggle-row,
+.personal-account-details > div {
+  display: grid;
+  grid-template-columns: var(--personal-row-columns);
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 3px;
+  min-width: 0;
+  padding: 10px 16px;
+}
+
+.personal-profile-name.field,
+.personal-account-details { margin: 0; }
+.personal-settings-fields > * + *,
+.personal-account-details > div + div { border-block-start: 1px solid var(--divider); }
+
+.personal-settings .field > label,
+.personal-toggle-row > span:not(.personal-setting-hint) {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.personal-settings .field input:not([type=range],[type=checkbox],[type=radio]),
+.personal-settings .field select {
+  height: 36px;
+  min-width: 0;
+  width: 100%;
+  padding-inline: 10px;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.personal-account-details dt { color: var(--text-muted); }
+.personal-account-details dd { margin: 0; }
+.personal-account-details small {
+  display: block;
+  margin-block-start: 2px;
+}
+
+.personal-preference-row > .select-field { display: contents; }
+.personal-preference-row > .select-field > :is(select, .search-select-input) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.personal-preference-row:has(.personal-setting-hint) > .select-field > .search-select-input { grid-row: 1 / span 2; }
+.personal-setting-hint {
+  grid-column: 1;
+  grid-row: 2;
+}
+.personal-setting-hint bdi { font-weight: 600; }
+.personal-settings .search-select-input > svg {
+  right: auto;
+  inset-inline-end: 10px;
+}
+.personal-settings .search-select-input input {
+  padding-inline: 10px 32px !important;
+}
+
+.personal-toggle-row { min-height: 48px; }
+.personal-toggle-row input {
+  appearance: none;
+  position: relative;
+  justify-self: end;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--button-surface);
+  cursor: pointer;
+}
+.personal-toggle-row input::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.personal-toggle-row input:checked {
+  background: var(--button-primary);
+  border-color: var(--button-primary);
+}
+.personal-toggle-row input:checked::before {
+  inset-inline-start: auto;
+  inset-inline-end: 2px;
+  background: var(--button-primary-text);
+}
+.personal-toggle-row input:disabled { cursor: not-allowed; }
+
+.personal-settings .personal-settings-actions {
+  position: sticky;
+  inset-block-end: calc(-1 * var(--settings-content-padding-block-end, 28px));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--divider);
+  background: var(--surface);
+}
+.personal-save-feedback { flex: 1 1 140px; }
+.personal-save-feedback:has(p:empty) { display: none; }
+.personal-save-feedback p { font-size: 13px; }
+.personal-save-error { color: var(--danger); }
+.personal-unsaved { color: var(--warning); }
+.personal-save-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.personal-save-buttons .button {
+  white-space: normal;
+  font-size: 13px;
+}
+.personal-save-buttons svg { flex: none; }
+
+@container (max-width: 520px) {
+  .personal-settings { gap: 17px; }
+  .personal-profile-name, .personal-preference-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .personal-preference-row > .select-field > :is(select, .search-select-input),
+  .personal-preference-row:has(.personal-setting-hint) > .select-field > .search-select-input {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .personal-preference-row .personal-setting-hint { grid-row: 3; }
+  .personal-toggle-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .personal-account-details > div {
+    grid-template-columns: minmax(5rem, 0.55fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .personal-save-buttons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personal-save-buttons .button { padding-inline: 7px; }
+}
+
+@media (max-width: 700px) {
+  .personal-settings .personal-settings-actions {
+    inset-block-end: calc(-1 * var(--settings-content-padding-block-end, 18px));
+  }
+}
+
+@media (forced-colors: active) {
+  .personal-toggle-row input { appearance: auto; }
+  .personal-toggle-row input::before { display: none; }
+}

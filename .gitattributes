@@ -30,8 +30,10 @@
 "/docs/images/ko-guide/home.webp" -export-ignore
 "/docs/images/ko-guide/multiple-charts.webp" -export-ignore
 "/docs/images/ko-guide/preparation.webp" -export-ignore
+"/docs/images/ko-guide/profile.webp" -export-ignore
 "/docs/images/ko-guide/relationships.webp" -export-ignore
 "/docs/images/ko-guide/settings.webp" -export-ignore
+"/docs/images/ko-guide/workspace-navigation.webp" -export-ignore
 "/docs/images/postgres-connector" -export-ignore
 "/docs/images/postgres-connector/02-postgres-sql-preview.png" -export-ignore
 "/docs/images/service-review-20261118" -export-ignore

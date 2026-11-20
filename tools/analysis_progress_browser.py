@@ -239,7 +239,7 @@ def scenario_cancel_success_restore(browser, url, dataset_id, filename, run_id, 
 
     # Capture the final result at actual viewport sizes, with the results panel
     # in view so sticky headers do not appear in the middle of full-page shots.
-    page.get_by_role('button', name='The Dark Theme', exact=True).click()
+    page.get_by_role('button', name='Dark theme', exact=True).click()
     page.wait_for_timeout(250)
     page.set_viewport_size({'width': 1440, 'height': 1000})
     page.locator('.analysis-results').scroll_into_view_if_needed()

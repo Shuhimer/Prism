@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  with page.expect_response(lambda r:r.url.endswith('/api/workspaces') and r.request.method=='POST') as response:
   page.get_by_role('button',name='워크스페이스 만들기',exact=True).click()
  space=response.value.json()['id'];suffix='?__workspace='+space
- card=page.locator('.home-workspaces article').filter(has_text='영업 분석');expect(card).to_be_visible()
+ selected_workspace=page.get_by_role('button',name='영업 분석',exact=True);expect(selected_workspace).to_have_attribute('aria-pressed','true')
  second=page.request.post(args.url+'/api/workspaces',data={'name':'연구 프로젝트'}).json()['id']
  csv='month,region,revenue,cost,orders\n'+''.join(f'2026-{i%12+1:02d}-01,{["서울","부산","도쿄","베를린"][i%4]},{300+i%700},{120+i%350},{5+i%40}\n' for i in range(2400))
  response=page.request.post(args.url+'/api/datasets'+suffix,multipart={'file':{'name':'영업 실적.csv','mimeType':'text/csv','buffer':csv.encode()}});assert response.ok,response.text();dataset=response.json()['id']
@@ -44,8 +44,10 @@ with sync_playwright() as pw:
  expect(cell).to_be_visible(timeout=30000);cell.click();expect(page.locator('.dashboard-links')).to_be_visible()
  assert not writes,writes
  page.keyboard.press('Escape');expect(page.get_by_role('heading',name='홈',exact=True)).to_be_visible()
+ expect(selected_workspace).to_have_attribute('aria-pressed','true')
  page.locator('.home-workspace-select').filter(has_text='연구 프로젝트').click();expect(page.locator('.home-board')).to_have_count(0)
- page.locator('.home-workspaces article').filter(has_text='영업 분석').get_by_role('link',name='작업 공간 열기',exact=True).click()
+ selected_workspace.click()
+ page.get_by_role('link',name='작업 공간 열기',exact=True).click()
  assert page.request.get(args.url+'/api/me'+suffix).json()['workspace_name']=='영업 분석'
  expect(page.locator('.dataset-list')).to_contain_text('영업 실적.csv',timeout=15000)
  # A second tab has an independent request scope.

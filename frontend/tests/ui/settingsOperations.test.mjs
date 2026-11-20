@@ -22,3 +22,11 @@ test('administrators keep operations navigation in both deployment modes',()=>{
  for(const cluster of [false,true])assert.match(render(true,cluster),/<option value="operations">/);
  assert.doesNotMatch(render(false,false),/<option value="operations">/);
 });
+test('settings links fall back to the profile section when malformed or unauthorized',()=>{
+ const section=context.exports.settingsSection;
+ assert.equal(section('not-a-tab',false,true).key,'profile');
+ assert.equal(section('accounts',false,true).key,'profile');
+ assert.equal(section('accounts',true,true).key,'accounts');
+ assert.equal(section('operations',false,true).key,'operations');
+ assert.equal(section('operations',false,false).key,'profile');
+});

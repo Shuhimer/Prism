@@ -1,69 +1,263 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, FolderOpen, LayoutDashboard, Plus, Search } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, FolderClosed, FolderOpen, LayoutDashboard, LockKeyhole, Plus, Search } from 'lucide-react';
 import { api, post } from '../../api';
 import { t, useLocale } from '../../i18n';
-import {WidgetGlyph, widgetTitle} from '../dashboards/WidgetGlyph';
 import { ThemeToggle } from '../../ThemeToggle';
 import type { Board } from '../../types';
+import { WidgetGlyph, widgetTitle } from '../dashboards/WidgetGlyph';
+import { PrismBrand } from './PrismBrand';
 import { workspaceHref } from './workspaceUrl';
 import './home.css';
 
 type Workspace = { id: string; name: string; available: boolean };
 type Directory = { workspaces: Workspace[]; current: string; can_create: boolean; mode: string };
+
+function DashboardLibrary({ workspace, mode }: { workspace: Workspace; mode: string }) {
+  const [boards, setBoards] = useState<Board[]>();
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const suffix = '?__workspace=' + encodeURIComponent(workspace.id);
+
+    async function load() {
+      try {
+        const [owned, shared] = await Promise.all([
+          api<Board[]>('/dashboards' + suffix, options),
+          mode === 'cluster' ? api<Board[]>('/shared-dashboards' + suffix, options) : [],
+        ]);
+        if (!controller.signal.aborted) {
+          setBoards([...owned, ...shared.map(board => ({ ...board, shared: true }))]);
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [workspace.id, mode, retry]);
+
+  const query = search.trim().toLocaleLowerCase();
+  const listed = boards?.filter(board => board.name.toLocaleLowerCase().includes(query));
+  return (
+    <section className="home-detail" id="home-workspace-detail" aria-labelledby="home-active-workspace">
+      <header className="home-detail-header">
+        <h2 id="home-active-workspace"><FolderOpen size={28} aria-hidden="true" />{workspace.name}</h2>
+        <a className="button primary home-open" href={workspaceHref(workspace.id)}>
+          {t('Open workspace')}<ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </header>
+
+      <section className="home-library" aria-labelledby="home-dashboards">
+        <div className="home-library-heading">
+          <div>
+            <h3 id="home-dashboards" aria-live="polite" aria-atomic="true">
+              {t('Dashboards')}
+              {listed && <span className="home-count">{listed.length}</span>}
+            </h3>
+            <p>{t('View and filter without editing.')}</p>
+          </div>
+          {!!boards?.length && (
+            <label className="home-search">
+              <Search size={16} aria-hidden="true" />
+              <input ref={searchInput} type="search" aria-label={t('Search dashboards')} placeholder={t('Search dashboards')}
+                value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+          )}
+        </div>
+        {error ? (
+          <div className="error-banner" role="alert">
+            {error}<button className="button" onClick={() => { setError(''); setRetry(value => value + 1); }}>{t('다시 시도')}</button>
+          </div>
+        ) : !listed ? (
+          <p className="home-empty" role="status">{t('불러오는 중')}</p>
+        ) : listed.length ? (
+          <ul className="home-dashboards">
+            {listed.map(board => {
+              const placed = board.widgets.filter(widget => widget.placed !== false);
+              const widgetCount = placed.length === 1 ? t('1 widget') : t('{0} widgets').replace('{0}', String(placed.length));
+              return (
+                <li key={(board.shared ? 'shared:' : 'owned:') + board.id}>
+                  <a className="home-board" href={workspaceHref(workspace.id, board.id, board.shared)}>
+                    <span className="home-board-symbol" aria-hidden="true">
+                      {placed.length ? <WidgetGlyph widget={placed[0]} size={24} /> : <LayoutDashboard size={24} />}
+                    </span>
+                    <div className="home-board-description">
+                      <h4>{board.name}</h4>
+                      {placed.length > 0 && <p>{placed.slice(0, 6).map(widgetTitle).join(' · ')}</p>}
+                    </div>
+                    <small>{widgetCount}</small>
+                    <ChevronRight className="home-chevron" size={17} aria-hidden="true" />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="home-empty">
+            <LayoutDashboard size={22} aria-hidden="true" />
+            <p role="status">{boards?.length ? t('No matching dashboards.') : t('No dashboards yet. Create one in the workspace.')}</p>
+            {!!boards?.length && (
+              <button className="button" onClick={() => { setSearch(''); searchInput.current?.focus(); }}>{t('Clear search')}</button>
+            )}
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
 export function Home() {
   useLocale();
-  const [directory,setDirectory]=useState<Directory>();
-  const [selected,setSelected]=useState('');
-  const [boards,setBoards]=useState<Board[]>([]);
-  const [loadedWorkspace,setLoadedWorkspace]=useState('');
-  const [search,setSearch]=useState('');
-  const [name,setName]=useState('');
-  const [creating,setCreating]=useState(false);
-  const [showCreate,setShowCreate]=useState(false);
-  const [loading,setLoading]=useState(true);
-  const [error,setError]=useState('');
-  const [boardError,setBoardError]=useState('');
-  const [retry,setRetry]=useState(0);
-  useEffect(()=>{
-    const controller=new AbortController();setError('');
-    api<Directory>('/workspaces',{signal:controller.signal}).then(value=>{
-      setDirectory(value);setSelected(previous=>value.workspaces.some(w=>w.id===previous&&w.available)?previous:value.workspaces.find(w=>w.id===value.current&&w.available)?.id||value.workspaces.find(w=>w.available)?.id||'');
-    }).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
-    return()=>controller.abort();
-  },[retry]);
-  useEffect(()=>{
-    const controller=new AbortController();setBoards([]);setBoardError('');
-    if(!selected||!directory){setLoading(false);return;}
-    setLoading(true);
-    const suffix='?__workspace='+encodeURIComponent(selected);
-    Promise.all([api<Board[]>('/dashboards'+suffix,{signal:controller.signal}),directory.mode==='cluster'?api<Board[]>('/shared-dashboards'+suffix,{signal:controller.signal}):Promise.resolve([] as Board[])]).then(([owned,incoming])=>{if(!controller.signal.aborted){setBoards([...owned,...incoming.map(b=>({...b,shared:true}))]);setLoadedWorkspace(selected);}}).catch(e=>{if(!controller.signal.aborted)setBoardError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-    return()=>controller.abort();
-  },[selected,directory,retry]);
-  const createPending=useRef(false);
-  async function create(){
-    if(createPending.current||!name.trim())return;
-    createPending.current=true;
-    setCreating(true);setError('');
-    try{const workspace=await api<Workspace>('/workspaces',post({name:name.trim()}));setSelected(workspace.id);setName('');setShowCreate(false);setRetry(v=>v+1);}
-    catch(e){setError(e instanceof Error?e.message:String(e));}
-    finally{createPending.current=false;setCreating(false);}
+  const [directory, setDirectory] = useState<Directory>();
+  const [selected, setSelected] = useState('');
+  const [directoryError, setDirectoryError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [name, setName] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const createPending = useRef(false);
+  const createTrigger = useRef<HTMLButtonElement>(null);
+  const workspaceList = useRef<HTMLUListElement>(null);
+  const selectedButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Directory>('/workspaces', { signal: controller.signal }).then(value => {
+      if (controller.signal.aborted) return;
+      const available = value.workspaces.filter(workspace => workspace.available);
+      setDirectory(value);
+      setSelected(previous => {
+        const choice = available.find(workspace => workspace.id === previous)
+          ?? available.find(workspace => workspace.id === value.current)
+          ?? available[0];
+        return choice?.id ?? '';
+      });
+    }).catch(cause => {
+      if (!controller.signal.aborted) setDirectoryError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => controller.abort();
+  }, [retry]);
+
+  useEffect(() => {
+    const list = workspaceList.current;
+    const button = selectedButton.current;
+    if (!list || !button) return;
+    const bounds = list.getBoundingClientRect();
+    const item = button.getBoundingClientRect();
+    if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+    else if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
+  }, [selected, directory]);
+
+  function closeCreate() {
+    setShowCreate(false);
+    setCreateError('');
+    setName('');
+    createTrigger.current?.focus();
   }
-  const active=directory?.workspaces.find(w=>w.id===selected);
-  const listed=(loadedWorkspace===selected?boards:[]).filter(b=>b.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-  return <main className="home-page">
-    <header className="home-header"><a href="/" className="home-brand">prism<span>.</span></a><ThemeToggle/></header>
-    <section className="home-intro"><h1>{t('Home')}</h1><p>{t('Choose a workspace to analyze data, or open a dashboard to view it.')}</p></section>
-    {error&&<div role="alert" className="error-banner">{error}<button className="button" onClick={()=>setRetry(v=>v+1)}>{t('다시 시도')}</button></div>}
-    {!directory&&!error&&<p role="status">{t('불러오는 중')}</p>}
-    {directory&&<>
-      <section aria-labelledby="home-workspaces"><div className="home-section-heading"><h2 id="home-workspaces">{t('Workspaces')}</h2>{directory.can_create&&<button className="button" aria-expanded={showCreate} disabled={creating} onClick={()=>setShowCreate(v=>!v)}><Plus size={16}/>{t('New workspace')}</button>}</div>
-        {showCreate&&<form className="home-create" onSubmit={e=>{e.preventDefault();void create();}}><label className="field"><span>{t('Workspace name')}</span><input autoFocus value={name} onChange={e=>setName(e.target.value)} maxLength={80} required disabled={creating}/></label><button type="submit" className="button primary" disabled={creating||!name.trim()}>{t('Create workspace')}</button><button type="button" className="button" disabled={creating} onClick={()=>setShowCreate(false)}>{t('취소')}</button></form>}
-        <div className="home-workspaces">{directory.workspaces.map(workspace=><article key={workspace.id} className={selected===workspace.id?'selected':''}><button className="home-workspace-select" aria-pressed={selected===workspace.id} disabled={!workspace.available} onClick={()=>setSelected(workspace.id)}><FolderOpen size={22}/><span><strong>{workspace.name}</strong><small>{workspace.available?t('Select to browse dashboards'):t('Access suspended')}</small></span></button>{workspace.available&&<a className={selected===workspace.id ? "button primary" : "button"} href={workspaceHref(workspace.id)}>{t('Open workspace')}<ArrowRight size={15}/></a>}</article>)}</div>
-      </section>
-      <section aria-labelledby="home-dashboards"><div className="home-section-heading"><div><h2 id="home-dashboards">{t('Dashboards')}</h2><p>{active?.name} · {t('View and filter without editing.')}</p></div>{(boards.length>0||!!search)&&<label className="home-search"><Search size={17}/><input type="search" aria-label={t('Search dashboards')} placeholder={t('Search dashboards')} value={search} onChange={e=>setSearch(e.target.value)}/></label>}</div>
-        {loading?<p role="status">{t('불러오는 중')}</p>:boardError?<div className="error-banner" role="alert">{boardError}<button className="button" onClick={()=>setRetry(v=>v+1)}>{t('다시 시도')}</button></div>:<div className="home-dashboards">{listed.map(board=><a key={(board.shared?'shared:':'')+board.id} className="home-board" href={workspaceHref(selected,board.id,board.shared)}><div className="home-board-preview" aria-hidden="true">{board.widgets.filter(w=>w.placed!==false).slice(0,6).map(w=><span key={w.id}><WidgetGlyph widget={w} size={16}/>{widgetTitle(w)}</span>)}</div><div className="home-board-title"><LayoutDashboard size={19}/><h3>{board.name}</h3><ArrowRight size={17}/></div><small>{t('View dashboard')} · {board.widgets.filter(widget=>widget.placed!==false).length} {t('widgets')}</small></a>)}</div>}
-        {!loading&&!boardError&&!listed.length&&<p className="home-empty">{boards.length?t('No matching dashboards.'):t('No dashboards yet. Create one in the workspace.')}</p>}
-      </section>
-    </>}
-  </main>;
+
+  async function create() {
+    if (createPending.current || !name.trim()) return;
+    createPending.current = true;
+    setCreating(true);
+    setCreateError('');
+    try {
+      const workspace = await api<Workspace>('/workspaces', post({ name: name.trim() }));
+      setDirectory(previous => previous && ({ ...previous, workspaces: [...previous.workspaces, workspace] }));
+      setSelected(workspace.id);
+      closeCreate();
+      setDirectoryError('');
+      setRetry(value => value + 1);
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      createPending.current = false;
+      setCreating(false);
+    }
+  }
+
+  const active = directory?.workspaces.find(workspace => workspace.available && workspace.id === selected);
+  return (
+    <div className="home-page">
+      <header className="home-header">
+        <div className="home-header-inner">
+          <a href="/" className="home-brand" aria-label="Prism"><PrismBrand /></a>
+          <span className="home-header-divider" aria-hidden="true" />
+          <h1>{t('Home')}</h1>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="home-content" aria-label={t('Home')}>
+        {directoryError && (
+          <div role="alert" className="error-banner">{directoryError}
+            <button className="button" onClick={() => { setDirectoryError(''); setRetry(value => value + 1); }}>{t('다시 시도')}</button>
+          </div>
+        )}
+        {!directory && !directoryError && <p role="status">{t('불러오는 중')}</p>}
+        {directory && (
+          <div className="home-directory">
+            <section className="home-picker" aria-labelledby="home-workspaces">
+              <h2 id="home-workspaces">{t('Workspaces')}<span className="home-count">{directory.workspaces.length}</span></h2>
+              <ul className="home-workspaces" ref={workspaceList}>
+                {directory.workspaces.map(workspace => {
+                  const isSelected = active?.id === workspace.id;
+                  return (
+                    <li key={workspace.id}>
+                      <button className="home-workspace-select" ref={isSelected ? selectedButton : undefined}
+                        aria-pressed={isSelected} aria-controls="home-workspace-detail"
+                        disabled={!workspace.available} onClick={() => setSelected(workspace.id)}>
+                        {workspace.available
+                          ? <FolderClosed size={17} aria-hidden="true" />
+                          : <LockKeyhole size={17} aria-hidden="true" />}
+                        <span>{workspace.name}{!workspace.available && <small>{t('Access suspended')}</small>}</span>
+                        {isSelected && <Check className="home-selected-mark" size={15} aria-hidden="true" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {directory.can_create && (
+                <div className="home-create-area">
+                  <button type="button" ref={createTrigger} className="home-new" aria-expanded={showCreate}
+                    aria-controls={showCreate ? 'home-create-form' : undefined} aria-disabled={creating}
+                    onClick={() => {
+                      if (creating) return;
+                      if (showCreate) closeCreate();
+                      else setShowCreate(true);
+                    }}>
+                    <Plus size={16} aria-hidden="true" />{t('New workspace')}
+                  </button>
+                  {showCreate && (
+                    <form id="home-create-form" className="home-create" onSubmit={event => { event.preventDefault(); void create(); }}
+                      onKeyDown={event => { if (event.key === 'Escape' && !creating) { event.preventDefault(); closeCreate(); } }}>
+                      <label className="field"><span>{t('Workspace name')}</span>
+                        <input autoFocus value={name} onChange={event => { setName(event.target.value); setCreateError(''); }}
+                          maxLength={80} required disabled={creating} />
+                      </label>
+                      {createError && <p className="home-create-error" role="alert">{createError}</p>}
+                      <div className="home-create-actions">
+                        <button type="submit" className="button" disabled={creating || !name.trim()}>{t('Create workspace')}</button>
+                        <button type="button" className="button" disabled={creating} onClick={closeCreate}>{t('취소')}</button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+            </section>
+            {active ? (
+              <DashboardLibrary key={active.id} workspace={active} mode={directory.mode} />
+            ) : (
+              <p id="home-workspace-detail" className="home-empty" role="status">{t('No workspaces available.')}</p>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
 }

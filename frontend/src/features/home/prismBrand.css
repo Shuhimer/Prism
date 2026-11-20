@@ -1,0 +1,31 @@
+.prism-brand {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 7px;
+  color: var(--text);
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -1.4px;
+  line-height: 1;
+}
+
+.prism-brand-mark {
+  position: relative;
+  display: flex;
+  color: var(--accent);
+}
+
+.prism-brand-mark::after {
+  position: absolute;
+  inset: 7px auto auto 8px;
+  width: 6px;
+  height: 7px;
+  border: 1.5px solid var(--on-accent);
+  transform: skewY(-25deg);
+  content: '';
+}
+
+.prism-brand-dot {
+  color: var(--accent);
+}

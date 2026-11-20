@@ -33,10 +33,10 @@ def run_browser(url, provider, output, rows):
         page.get_by_role('button', name='새 워크스페이스', exact=True).click()
         page.get_by_role('textbox', name='워크스페이스 이름', exact=True).fill('Operations review workspace')
         page.get_by_role('button', name='워크스페이스 만들기', exact=True).click()
-        workspace_card = page.locator('.home-workspaces article').filter(has_text='Operations review workspace')
-        expect(workspace_card).to_be_visible(timeout=30000)
+        created_workspace = page.get_by_role('button', name='Operations review workspace', exact=True)
+        expect(created_workspace).to_have_attribute('aria-pressed', 'true', timeout=30000)
         shot('02-home-created-workspace.png')
-        workspace_card.get_by_role('link', name='작업 공간 열기', exact=True).click()
+        page.get_by_role('link', name='작업 공간 열기', exact=True).click()
         expect(page.locator('.app-shell')).to_be_visible()
         expect(page.locator('.hierarchical-navigation.navigation-top')).to_be_visible(timeout=30000)
         workspace_id = parse_qs(urlparse(page.url).query)['workspace'][0]

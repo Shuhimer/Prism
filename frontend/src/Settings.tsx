@@ -3,16 +3,17 @@ import {useExclusiveAction} from './features/settings/useExclusiveAction';
 import {DiscardSettingsDialog} from './features/settings/DiscardSettingsDialog';
 import {CapacityStatus} from './features/settings/CapacityStatus';
 import { ConnectionSettings } from './features/connections/ConnectionSettings';
-import { SettingsNavigation } from './features/settings/SettingsNavigation';
+import { SettingsNavigation, settingsSection } from './features/settings/SettingsNavigation';
 import { IconAction } from './features/inputs/IconAction';
 import { AgentModelsContent } from './features/ai/AgentModels';
 import { Diagnostics } from './Diagnostics';
-import { t, tx, languages, timezone, type LanguageChoice } from './i18n';
+import { PersonalSettings } from './features/settings/PersonalSettings';
+import { t, tx } from './i18n';
 import { LanguageSettings } from './LanguageSettings';
-import { useCallback,useEffect,useRef,useState } from 'react';
-import { Check,Settings2,X } from 'lucide-react';
+import { useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject } from 'react';
+import { SettingsHeader } from './features/settings/SettingsHeader';
 import { api,post } from './api';
-import { pageLabels,formatDate,type Profile,type Preferences } from './preferences';
+import { formatDate,type Profile,type Preferences } from './preferences';
 import { SelectField } from './components';
 import { Operations } from './Operations';
 import { useDialogFocus } from './useDialogFocus';
@@ -23,14 +24,28 @@ import { AssetSettings } from './AssetSettings';
 import { ActivitySettings } from './ActivitySettings';
 type Member=Pick<Profile,'subject'|'display_name'|'role'|'status'|'revision'|'bootstrap_admin'>&{last_seen_at?:string|null};
 type Audit={id:string;actor:string;target:string;action:string;created_at:string;detail:unknown};
-export function Settings({profile,close,onSaved,onModelsChanged,initial='profile',reportBoardId}:{profile:Profile;close:()=>void;onSaved:(profile:Profile)=>void;onModelsChanged:()=>void;initial?:string;reportBoardId?:string}){
-  const [tab,setTab]=useState(initial),[draft,setDraft]=useState(profile),[error,setError]=useState(''),[message,setMessage]=useState('');
-  const [modelsVisited,setModelsVisited]=useState(initial==='models');
+type SettingsProps = {
+  profile: Profile;
+  close: () => void;
+  onSaved: (profile: Profile) => void;
+  onModelsChanged: () => void;
+  initial: string;
+  onTabChange: (tab: string) => void;
+  canLeaveRef: RefObject<(() => boolean) | null>;
+  reportBoardId?: string;
+};
+export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabChange,canLeaveRef,reportBoardId}: SettingsProps) {
+  const section = settingsSection(initial, profile.can_manage_accounts, profile.mode === 'cluster');
+  const tab = section.key;
+  useEffect(() => { if (initial !== tab) onTabChange(tab); }, [initial, tab, onTabChange]);
+  const [draft,setDraft]=useState(profile),[error,setError]=useState(''),[message,setMessage]=useState('');
+  const [modelsVisited,setModelsVisited]=useState(tab==='models');
+  useEffect(() => { if (tab === 'models') setModelsVisited(true); }, [tab]);
   const [discard,setDiscard]=useState<'close'|'refresh'|{tab:string}|null>(null);
   const drafts=useRef(new Map<string,SettingsDraft>());const [,setDraftVersion]=useState(0);
   const registerDraft=useCallback<DraftRegistration>((id,value)=>{const old=drafts.current.get(id);if(value)drafts.current.set(id,value);else drafts.current.delete(id);if(!!old?.dirty!==!!value?.dirty||!!old?.busy!==!!value?.busy)setDraftVersion(v=>v+1);},[]);
   const childDirty=[...drafts.current.values()].some(value=>value.dirty),childBusy=[...drafts.current.values()].some(value=>value.busy);
-  const focus=useDialogFocus(()=>{if(!busy){if(dirty||childDirty)setDiscard('close');else close();}});
+  const focus=useDialogFocus(requestClose);
   const contentRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{contentRef.current?.scrollTo(0,0);setError('');setMessage('');},[tab]);
   const [members,setMembers]=useState<Member[]>([]),[total,setTotal]=useState(0),[search,setSearch]=useState(''),[offset,setOffset]=useState(0),[revision,setRevision]=useState(0),[loading,setLoading]=useState(false);
@@ -54,18 +69,73 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial='profile
   async function act(fn:()=>Promise<void>){await action.run(async()=>{setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:t("설정을 저장하지 못했습니다."));}});}
   const change=(patch:Partial<Preferences>)=>setDraft({...draft,preferences:{...draft.preferences,...patch}});
   const dirty=JSON.stringify([draft.display_name,draft.preferences])!==JSON.stringify([profile.display_name,profile.preferences]);
-  const timezoneOptions=[...new Set([draft.preferences.timezone,'default','system','UTC','Asia/Seoul',...((Intl as typeof Intl&{supportedValuesOf?:(key:string)=>string[]}).supportedValuesOf?.('timeZone')||[])])].map(value=>({value,label:value==='default'?t("워크스페이스 기본 설정 사용"):value==='system'?t("시스템 시간대 사용"):value}));
-  return <div className="modal-backdrop"><section ref={focus} tabIndex={-1} className="settings-dialog panel" inert={!!discard} role="dialog" aria-modal="true" aria-label={t("설정")}><header><div><Settings2 size={21}/><h2>{t("설정")}</h2><span>{profile.workspace} · {profile.role==='admin'?t("관리자"):t("구성원")}</span></div><button className="icon-button" aria-label={t("설정 닫기")} disabled={busy} onClick={()=>{if(dirty||childDirty)setDiscard('close');else close();}}><X size={19}/></button></header><SettingsDraftContext.Provider value={registerDraft}><div className="settings-body"><SettingsNavigation disabled={busy} tab={tab} admin={profile.can_manage_accounts} cluster={profile.mode==='cluster'} onChange={value=>{if(value===tab)return;if(childDirty){setDiscard({tab:value});return;}if(value==='models')setModelsVisited(true);setTab(value);}}/><div ref={contentRef} className="settings-content">
-    {profile.mode==='local'&&<details className="settings-local-note"><summary>{t("Local mode: no authentication, administrator access")}</summary><p className="small-note">{t("Local mode has no authentication. Anyone who can access this service has administrator access. Use authenticated cluster mode for shared deployments.")}</p></details>}
+  function canLeave() {
+    if (busy) return false;
+    if (!dirty && !childDirty) return true;
+    setDiscard('close');
+    return false;
+  }
+  function requestClose() { if (canLeave()) close(); }
+  function selectTab(next: string) {
+    if (busy || next === tab) return;
+    if (dirty || childDirty) setDiscard({tab: next});
+    else onTabChange(next);
+  }
+  useEffect(() => {
+    canLeaveRef.current = canLeave;
+    return () => { canLeaveRef.current = null; };
+  });
+  useEffect(() => {
+    if (!busy && !dirty && !childDirty) return;
+    const confirmExit = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', confirmExit);
+    return () => window.removeEventListener('beforeunload', confirmExit);
+  }, [busy, dirty, childDirty]);
+  useLayoutEffect(() => {
+    // Disabling a focused submit button can move browser focus to the document body.
+    const dialog = focus.current;
+    if (!discard && dialog && dialog.ownerDocument.activeElement === dialog.ownerDocument.body) {
+      dialog.focus({preventScroll: true});
+    }
+  }, [busy, dirty, discard, tab, focus]);
+  const personal = tab === 'profile' || tab === 'preferences';
+  return <div className="modal-backdrop settings-backdrop"><section ref={focus} tabIndex={-1}
+    className="settings-dialog panel" inert={!!discard} role="dialog" aria-modal="true" aria-labelledby="settings-page-title">
+    <SettingsHeader workspace={profile.workspace_name || profile.workspace} close={requestClose} busy={busy}/>
+    <SettingsDraftContext.Provider value={registerDraft}><div className="settings-body">
+      <SettingsNavigation disabled={busy} tab={tab} admin={profile.can_manage_accounts}
+        cluster={profile.mode==='cluster'} onChange={selectTab}/>
+      <div ref={contentRef} className="settings-content">
+        <div className="settings-pane">
+          <div className="settings-section-group">{t(section.group)}</div>
     {tab==='connections'&&profile.can_manage_accounts&&<ConnectionSettings/>}
-    {modelsVisited&&<div hidden={tab!=='models'}><AgentModelsContent onChanged={onModelsChanged}/></div>}
-    {['profile','preferences'].includes(tab)&&<form onSubmit={e=>{e.preventDefault();void act(async()=>{const result=await api<Profile>('/me',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:draft.display_name,preferences:draft.preferences,revision:draft.revision})});setDraft(result);onSaved(result);setMessage(t("설정을 저장했습니다."));});}}>
-      <h3>{tab==='profile'?t("내 프로필"):t("화면·분석 설정")}</h3><p className="small-note">{t("이 워크스페이스의 내 계정에 저장됩니다.")}</p>
-      {tab==='profile'?<><label className="field"><span>{t("표시 이름")}</span><input value={draft.display_name} maxLength={80} required disabled={busy} onChange={e=>setDraft({...draft,display_name:e.target.value})}/></label><dl className="settings-identity"><dt>{t("계정 ID")}</dt><dd>{profile.subject}</dd><dt>{t("워크스페이스")}</dt><dd>{profile.workspace}</dd><dt>{t("역할")}</dt><dd>{profile.role==='admin'?t("관리자"):t("구성원")}</dd><dt>{t("로그인 방식")}</dt><dd>{profile.authentication==='external'?t("외부 인증 서비스"):t("로컬 단일 사용자")}</dd></dl><p className="small-note">{profile.authentication==='external'?t("로그인 비밀번호·이메일·다단계 인증은 연결된 인증 서비스에서 관리합니다."):t("로컬 모드에는 로그인 계정과 비밀번호가 없습니다.")}</p></>:<><SelectField searchable label={t("화면 언어")} value={draft.preferences.language||'default'} disabled={busy} options={[{value:'default',label:t("워크스페이스 기본 설정 사용")},{value:'system',label:t("시스템 언어 사용")},...languages]} onChange={language=>change({language:language as LanguageChoice})}/><p className="small-note">{t("언어를 바꿔도 데이터 컬럼명·사용자가 작성한 내용·코드는 바뀌지 않습니다.")}</p><SelectField label={t("기본 테마")} value={draft.preferences.theme} disabled={busy} options={[{value:'system',label:t("시스템 설정 사용")},{value:'light',label:t("라이트")},{value:'dark',label:t("다크")}]} onChange={theme=>change({theme:theme as Preferences['theme']})}/><SelectField searchable label={t("시간대")} value={draft.preferences.timezone} disabled={busy} options={timezoneOptions} onChange={timezone=>change({timezone})}/><p className="small-note"><code>{timezone()}</code> · {t("작업·갱신·변경 기록의 표시 시간에 적용합니다. 데이터의 시간 값은 바꾸지 않습니다.")}</p><SelectField label={t("Menu position")} value={draft.preferences.navigation_position||'top'} disabled={busy} options={[{value:'left',label:t("Left sidebar")},{value:'top',label:t("Top menu bar")}]} onChange={navigation_position=>change({navigation_position:navigation_position as Preferences['navigation_position']})}/><label className="settings-check"><input type="checkbox" checked={draft.preferences.show_library!==false} disabled={busy} onChange={e=>change({show_library:e.target.checked})}/>{t("Show dataset and dashboard lists")}</label><SelectField label={t("시작 화면")} value={draft.preferences.default_page} disabled={busy} options={Object.entries(pageLabels).map(([value,label])=>({value,label}))} onChange={default_page=>change({default_page:default_page as Preferences['default_page']})}/><label className="settings-check"><input type="checkbox" checked={draft.preferences.auto_recommend} disabled={busy} onChange={e=>change({auto_recommend:e.target.checked})}/>{t("파일 업로드 후 AI 추천 자동 열기")}</label><p className="small-note">{t("AI 연결이 설정되어 있어야 추천을 받을 수 있습니다.")}</p></>}
-      <div className="settings-actions settings-preference-actions"><button className="button primary" disabled={busy||!dirty||!draft.display_name.trim()}><Check size={15}/>{busy?t("저장 중…"):t("변경사항 저장")}</button><IconAction label={t("설정 새로고침")} icon="refresh" type="button" disabled={busy} onClick={()=>{if(dirty||childDirty)setDiscard('refresh');else void act(async()=>{const fresh=await api<Profile>('/me');setDraft(fresh);onSaved(fresh);setMessage(t("설정을 다시 읽었습니다."));});}}/></div>{dirty&&draft.revision!==profile.revision&&<p role="alert">{t("Your profile changed elsewhere. Refresh before saving these changes.")}</p>}{dirty&&<p className="small-note">{t("아직 저장하지 않은 변경사항이 있습니다.")}</p>}
-    </form>}
+    {(tab==='models'||modelsVisited)&&<div hidden={tab!=='models'}><AgentModelsContent onChanged={onModelsChanged}/></div>}
+    {(tab === 'profile' || tab === 'preferences') && <PersonalSettings
+      tab={tab} profile={profile} draft={draft} dirty={dirty} busy={busy} message={message} error={error}
+      onNameChange={display_name => {setError(''); setMessage(''); setDraft(current => ({...current, display_name}));}}
+      onPreferencesChange={patch => {setError(''); setMessage(''); change(patch);}}
+      onSave={() => act(async () => {
+        const result = await api<Profile>('/me', {
+          method: 'PATCH',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({display_name:draft.display_name, preferences:draft.preferences, revision:draft.revision}),
+        });
+        setDraft(result); onSaved(result); setMessage(t('설정을 저장했습니다.'));
+      })}
+      onRefresh={() => {
+        if (dirty || childDirty) setDiscard('refresh');
+        else void act(async () => {
+          const fresh = await api<Profile>('/me');
+          setDraft(fresh); onSaved(fresh); setMessage(t('설정을 다시 읽었습니다.'));
+        });
+      }}
+    />}
+    {tab==='profile'&&profile.mode==='local'&&<details className="settings-local-note">
+      <summary>{t('Local mode: no authentication, administrator access')}</summary>
+      <p>{t('Local mode has no authentication. Anyone who can access this service has administrator access. Use authenticated cluster mode for shared deployments.')}</p>
+    </details>}
     {tab==='preferences'&&<Diagnostics/>}
-    {tab==='accounts'&&profile.can_manage_accounts&&<><h3>{t("계정 관리")}</h3><p className="small-note">{t("인증 서비스의 계정 ID를 이 워크스페이스에 등록합니다. 계정 생성·비밀번호 발급·초대 메일 발송은 인증 서비스에서 처리합니다. 유효한 워크스페이스 인증을 가진 사용자는 첫 접속 시 구성원으로 등록됩니다.")}</p>{profile.mode==='cluster'?<form className="account-create" onSubmit={e=>{e.preventDefault();void act(async()=>{await api('/admin/accounts',post({subject,display_name:newName,role:newRole}));setSubject('');setNewName('');setRevision(v=>v+1);setMessage(t("계정을 등록했습니다."));});}}><label className="field"><span>{t("등록할 계정 ID")}</span><input required value={subject} maxLength={200} onChange={e=>setSubject(e.target.value)} disabled={busy}/></label><label className="field"><span>{t("등록할 표시 이름")}</span><input required value={newName} maxLength={80} onChange={e=>setNewName(e.target.value)} disabled={busy}/></label><SelectField label={t("등록할 역할")} value={newRole} options={[{value:'member',label:t("구성원")},{value:'admin',label:t("관리자")}]} onChange={v=>setNewRole(v as typeof newRole)} disabled={busy}/><button className="button primary" disabled={busy||!subject.trim()||!newName.trim()}>{t("계정 등록")}</button></form>:<p className="settings-note">{t("로컬 모드는 한 명의 사용자만 사용합니다. 다중 계정 관리는 서버 모드에서 제공됩니다.")}</p>}
+    {tab==='accounts'&&profile.can_manage_accounts&&<><h3>{t("계정 관리")}</h3>{profile.mode==='cluster'&&<p className="small-note">{t("인증 서비스의 계정 ID를 이 워크스페이스에 등록합니다. 계정 생성·비밀번호 발급·초대 메일 발송은 인증 서비스에서 처리합니다. 유효한 워크스페이스 인증을 가진 사용자는 첫 접속 시 구성원으로 등록됩니다.")}</p>}{profile.mode==='cluster'?<form className="account-create" onSubmit={e=>{e.preventDefault();void act(async()=>{await api('/admin/accounts',post({subject,display_name:newName,role:newRole}));setSubject('');setNewName('');setRevision(v=>v+1);setMessage(t("계정을 등록했습니다."));});}}><label className="field"><span>{t("등록할 계정 ID")}</span><input required value={subject} maxLength={200} onChange={e=>setSubject(e.target.value)} disabled={busy}/></label><label className="field"><span>{t("등록할 표시 이름")}</span><input required value={newName} maxLength={80} onChange={e=>setNewName(e.target.value)} disabled={busy}/></label><SelectField label={t("등록할 역할")} value={newRole} options={[{value:'member',label:t("구성원")},{value:'admin',label:t("관리자")}]} onChange={v=>setNewRole(v as typeof newRole)} disabled={busy}/><button className="button primary" disabled={busy||!subject.trim()||!newName.trim()}>{t("계정 등록")}</button></form>:<p className="settings-note">{t("로컬 모드는 한 명의 사용자만 사용합니다. 다중 계정 관리는 서버 모드에서 제공됩니다.")}</p>}
     <label className="field"><span>{t("계정 검색")}</span><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setOffset(0);}} placeholder={t("계정 ID 또는 표시 이름")}/></label><p className="small-note">{tx("전체 {0}명 · 한 번에 30명 표시",[total])}</p>{loading?<p role="status">{t("계정을 불러오는 중…")}</p>:!members.length?<p>{t("조건에 맞는 계정이 없습니다.")}</p>:<div className="account-list">{members.map(member=><article key={member.subject}><div><strong>{member.display_name}</strong><small>{member.subject}</small><small>{tx("최종 접속: {0}",[formatDate(member.last_seen_at)])}</small><span className={`badge ${member.status==='active'?'neutral':'warning'}`}>{member.role==='admin'?t("관리자"):t("구성원")} · {member.status==='active'?t("이용 중"):t("이용 중지")}</span></div>{member.subject===profile.subject||member.bootstrap_admin?<span className="small-note">{member.subject===profile.subject?t("내 계정"):t("초기 관리자")}</span>:<div className="button-row"><button className="button" disabled={busy} onClick={()=>setPending({member,role:member.role==='admin'?'member':'admin',status:member.status})}>{member.role==='admin'?t("구성원으로 변경"):t("관리자로 변경")}</button><button className="button" disabled={busy} onClick={()=>setPending({member,role:member.role,status:member.status==='active'?'suspended':'active'})}>{member.status==='active'?t("이용 중지"):t("이용 재개")}</button></div>}</article>)}</div>}
     <div className="settings-actions"><IconAction label={t("이전")} icon="previous" disabled={offset===0||loading} onClick={()=>setOffset(Math.max(0,offset-30))}/><IconAction label={t("다음")} icon="next" disabled={offset+30>=total||loading} onClick={()=>setOffset(offset+30)}/><IconAction label={t("목록 새로고침")} icon="refresh" disabled={loading} onClick={()=>setRevision(v=>v+1)}/></div>
     {pending&&<section className="settings-confirm" aria-label={t("계정 변경 확인")}><strong>{tx("{0} 계정 변경",[pending.member.display_name])}</strong><p>{tx("{0} · {1}로 변경합니다.{2}",[pending.role==='admin'?t("관리자"):t("구성원"),pending.status==='active'?t("이용 가능"):t("이용 중지"),pending.status==='suspended'?t(" 진행 중인 요청은 완료될 수 있으며, 이후 요청과 작업 결과 게시를 차단합니다."):''])}</p><button className="button primary" disabled={busy} onClick={()=>void act(async()=>{await api(`/admin/accounts/${encodeURIComponent(pending.member.subject)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:pending.role,status:pending.status,revision:pending.member.revision})});setPending(null);setRevision(v=>v+1);setMessage(t("계정 상태를 변경했습니다."));})}>{t("변경 적용")}</button><button className="button" disabled={busy} onClick={()=>setPending(null)}>{t("취소")}</button></section>}
@@ -78,6 +148,6 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial='profile
     {['activity','retention'].includes(tab)&&profile.can_manage_accounts&&<ActivitySettings key={tab} retention={tab==='retention'}/>}
     {tab==='environment'&&profile.can_manage_accounts&&<><h3>{t("실행 환경")}</h3><p className="small-note">{t("이 워크스페이스에 허용된 데이터 연결과 실행 환경입니다. 접속 주소·비밀번호는 표시하지 않습니다.")}</p>{loading?<p role="status">{t("환경을 확인하는 중…")}</p>:environment&&<><dl className="settings-identity"><dt>{t("격리 Python")}</dt><dd>{environment.python_enabled?t("사용 가능"):t("운영 설정 필요")}</dd><dt>{t("AI 인증정보 저장")}</dt><dd>{environment.ai_credentials_ready?t("암호화 키 설정됨"):t("운영 설정 필요")}</dd></dl>{environment.connections.length?environment.connections.map(item=><article className="audit-event" key={item.name}><strong>{item.name}</strong><span>{tx("{0} · 허용 테이블 {1}개",[item.kind.toUpperCase(),item.table_count])}</span></article>):<p>{t("등록된 데이터 연결이 없습니다.")}</p>}<p className="settings-note">{t("Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.")}</p></>}</>}
     {tab==='operations'&&(profile.can_manage_accounts||profile.mode==='cluster')&&<>{profile.mode==='cluster'?<Operations/>:<h3>{t('운영 상태')}</h3>}{profile.can_manage_accounts&&<CapacityStatus initiallyOpen={profile.mode==='local'}/>}</>}
-    {message&&<p className="settings-success" role="status">{message}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}
-    </div></div></SettingsDraftContext.Provider></section>{discard&&<DiscardSettingsDialog cancel={()=>setDiscard(null)} discard={()=>{const destination=discard;setDiscard(null);setDraft(profile);for(const draft of drafts.current.values())if(draft.dirty)draft.discard();if(destination==='close')close();else if(typeof destination==='object'&&destination){if(destination.tab==='models')setModelsVisited(true);setTab(destination.tab);}else void act(async()=>{const fresh=await api<Profile>('/me');setDraft(fresh);onSaved(fresh);setMessage(t("설정을 다시 읽었습니다."));});}}/>}</div>;
+    {!personal&&message&&<p className="settings-success" role="status">{message}</p>}{!personal&&error&&<p className="error-banner" role="alert">{error}</p>}
+    </div></div></div></SettingsDraftContext.Provider></section>{discard&&<DiscardSettingsDialog cancel={()=>setDiscard(null)} discard={()=>{const destination=discard;setDiscard(null);setDraft(profile);for(const draft of drafts.current.values())if(draft.dirty)draft.discard();if(destination==='close')close();else if(typeof destination==='object'&&destination){onTabChange(destination.tab);}else void act(async()=>{const fresh=await api<Profile>('/me');setDraft(fresh);onSaved(fresh);setMessage(t("설정을 다시 읽었습니다."));});}}/>}</div>;
 }

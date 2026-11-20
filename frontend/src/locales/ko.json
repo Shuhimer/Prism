@@ -5597,5 +5597,10 @@
   "You manage shared models as a delegated model manager.": "공용 AI 모델 관리 권한을 위임받았습니다.",
   "You can edit AI policy as a workspace administrator.": "워크스페이스 관리자로서 AI 정책을 변경할 수 있습니다.",
   "Only workspace administrators can edit AI policy. AI delegates can manage shared models.": "AI 정책은 워크스페이스 관리자가 변경합니다. AI 모델 관리 위임은 공용 모델에 적용됩니다.",
-  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "워크스페이스 관리자는 연결 인증정보를 등록·교체합니다. 배포 운영자는 JDBC 드라이버, 암호화 키, Python 이미지와 로그인 인증을 관리합니다."
+  "Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.": "워크스페이스 관리자는 연결 인증정보를 등록·교체합니다. 배포 운영자는 JDBC 드라이버, 암호화 키, Python 이미지와 로그인 인증을 관리합니다.",
+  "1 widget": "위젯 1개",
+  "No workspaces available.": "사용 가능한 워크스페이스가 없습니다.",
+  "Account details": "계정 정보",
+  "Appearance and navigation": "화면과 메뉴",
+  "Back to workspace": "워크스페이스로 돌아가기"
 }

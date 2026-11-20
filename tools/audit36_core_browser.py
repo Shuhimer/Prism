@@ -24,7 +24,7 @@ def home_round(url,out):
   assert page.request.put(url+'/api/dashboards/mixed-layout',data={'name':'Mixed placement','widgets':widgets}).ok
   page.goto(url);expect(page.locator('.home-board').filter(has_text='Mixed placement')).to_be_visible();card=page.locator('.home-board').filter(has_text='Mixed placement');observed=card.locator('small').inner_text();page.screenshot(path=str(out/'01-home-placement.png'))
   (out/'observed.json').write_text(json.dumps({'visible_objects':1,'home_label':observed,'round':opts.round},ensure_ascii=False,indent=2)+'\n')
-  if not opts.probe:assert '1 ' in observed and '2 ' not in observed,observed
+  if not opts.probe:assert observed == '위젯 1개',observed
   # Bounds and authorization are verified against the real API each round.
   assert page.request.post(url+'/api/workspaces',data={'name':' '}).status==422
   assert page.request.post(url+'/api/workspaces',data={'name':'local'}).status==409
