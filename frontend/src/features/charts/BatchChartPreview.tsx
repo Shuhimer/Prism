@@ -36,10 +36,11 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
  },[visible,key,issueKey,retry,result,computation]);
  useEffect(()=>{if(!visible&&computed&&(computed.key!==key||computed.value.data.length>10000))setComputed(null);},[visible,computed,key]);
  const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,renderKey,language]);
- return <article ref={node} className="panel batch-chart-card" aria-label={config.title}>
-  <div className="preview-heading"><h3 title={config.title}>{showTitle?config.title||config.kind:`${config.x} × ${config.y}`}</h3><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${config.title||`${config.x} × ${config.y}`}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
-   <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${config.x} × ${config.y}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>
-   <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${config.x} × ${config.y}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
+ const title=(showTitle||config.auto_title)&&config.title ? config.title : `${config.x} × ${config.y}`;
+ return <article ref={node} className="panel batch-chart-card" aria-label={title}>
+  <div className="preview-heading"><h3 title={config.title}>{title}</h3><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${title}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
+   <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${title}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>
+   <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${title}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
   </div></div>
   <div className="batch-chart-viewport">{issues.length?<p className="small-note" role="alert">{issues.map(t).join(' · ')}</p>:error?<div className="batch-chart-placeholder" role="alert"><p>{error}</p><button type="button" className="button" onClick={()=>{setError('');setRetry(value=>value+1);}}>{t('다시 시도')}</button></div>:option?<ChartView compact option={option} onReady={value=>{chart.current=value;}}/>:<div className="batch-chart-placeholder" role="status">{t(visible&&loading?'Loading chart…':'Charts load as you scroll.')}</div>}</div>
  </article>;

@@ -75,3 +75,15 @@ test('descriptor optional availability follows the same current conditions as it
  assert.equal(activeAdditionalControls({...forecast,algorithm_parameters:{seasonal:'add',trend:'add'}}).some(([key])=>key==='damped_trend'),true);
  assert.equal(primaryControlKeys(catalog.additional_methods.holt_winters).has('period'),true);
 });
+
+test('the editable independent-group question describes the selected test and its input roles',async()=>{
+ const {comparisonQuestion}=await load('guidance/comparisonMethods');
+ for(const [word,methods] of Object.entries({
+  means:['ttest','welch_anova','anova'], 'rank distributions':['kruskal','mannwhitney'],
+  variances:['bartlett','levene'], distributions:['ks_2samp'],
+ })){
+  for(const method of methods)assert.equal(comparisonQuestion(method),`Across {0}, do the ${word} of {1} differ?`,method);
+ }
+ for(const method of ['paired_t','wilcoxon','friedman','mcnemar','fisher_exact','chi_square','regression','logistic_classification','descriptive'])
+  assert.equal(comparisonQuestion(method),undefined,method);
+});

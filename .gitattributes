@@ -27,6 +27,8 @@
 "/docs/images/ko-guide/dashboard-report.webp" -export-ignore
 "/docs/images/ko-guide/data-exploration.webp" -export-ignore
 "/docs/images/ko-guide/data-management.webp" -export-ignore
+"/docs/images/ko-guide/group-comparison-result.webp" -export-ignore
+"/docs/images/ko-guide/group-comparison-setup.webp" -export-ignore
 "/docs/images/ko-guide/home.webp" -export-ignore
 "/docs/images/ko-guide/multiple-charts.webp" -export-ignore
 "/docs/images/ko-guide/preparation.webp" -export-ignore
@@ -39,7 +41,6 @@
 "/docs/images/postgres-connector/02-postgres-sql-preview.png" -export-ignore
 "/docs/images/service-review-20261118" -export-ignore
 "/docs/images/service-review-20261118/chart-reading.png" -export-ignore
-"/docs/images/service-review-20261118/numeric-result.png" -export-ignore
 "/docs/images/source-design-20261118" -export-ignore
 "/docs/images/source-design-20261118/dashboard-object-shelf.png" -export-ignore
 "/docs/images/source-design-20261118/source-type-catalog.png" -export-ignore

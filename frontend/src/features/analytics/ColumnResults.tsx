@@ -1,3 +1,6 @@
+import {analysisNote} from './AnalysisNotes';
+import {GroupMeans} from './GroupMeans';
+import {comparesGroupMeans} from './groupMeans';
 import {ResultInterpretation} from './ResultInterpretation';
 import {InferenceEvidence,inferenceTable,inferenceCellText} from './InferenceEvidence';
 import {BootstrapReceipt,bootstrapTablePresentation,bootstrapCellText} from './bootstrapPresentation';
@@ -24,7 +27,8 @@ export function ColumnResults({result,onSave,canSave}:Props){
  const comparison=columnComparison(result);
  const displayed=['onesample_t','ttest','paired_t'].includes(result.method)?inferenceTable(comparisonPresentation(comparison,translateMessage)):result.method==='bootstrap_mean_ci'?bootstrapTablePresentation(comparisonPresentation(comparison,translateMessage)):result.method==='welch_anova'?welchTablePresentation(comparisonPresentation(comparison,translateMessage),t):result.method==='ks_2samp'?ksTablePresentation(comparisonPresentation(comparison,translateMessage),t):comparisonPresentation(comparison,translateMessage);
  const option=useMemo(()=>child?.plot?chartOption({kind:child.plot.kind,color:'#6c5ce7',x:entry.column,y:''},child.plot):null,[child,language,entry?.column]);
- const selector=<SelectField searchable label={t('Result column')} value={String(index)} options={entries.map((item,i)=>({value:String(i),label:item.column+(item.status==='failed'?` · ${t('Failed')}`:'')}))} onChange={value=>{setSelected(Number(value));setDetailsOpen(true);}}/>;
+ const meanComparison=comparesGroupMeans(result.method);
+ const selector=<SelectField searchable label={t('Result column')} value={String(index)} options={entries.map((item,i)=>({value:String(i),label:item.column+(item.status==='failed'?` · ${t('Failed')}`:'')}))} onChange={value=>{setSelected(Number(value));if(!meanComparison)setDetailsOpen(true);}}/>;
  const details=<>
    {!child?<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>:<>
      {child.tables.map((table,i)=>{const shown=(child.mean_inference||child.hotelling)?inferenceTable(table):child.method==='bootstrap_mean_ci'?bootstrapTablePresentation(table):child.method==='welch_anova'?welchTablePresentation(table,t):child.method==='ks_2samp'?ksTablePresentation(table,t):table;return <details className="column-result-table" key={i}><summary>{t(table.title)}</summary>
@@ -32,17 +36,21 @@ export function ColumnResults({result,onSave,canSave}:Props){
        <Table columns={shown.columns} rows={shown.rows} translateHeaders={!!child.mean_inference||!!child.hotelling||['bootstrap_mean_ci','ks_2samp','welch_anova','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(child.method)} cellText={(child.mean_inference||child.hotelling)?inferenceCellText:child.method==='bootstrap_mean_ci'?bootstrapCellText:child.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):child.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined}/>
      </details>;})}
      {child.metrics.length>0&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'summary')}>{t('Send selected column summary to dashboard')}</button>}
-     <div className="column-result-notes">{[...new Set(child.notes)].map((note,i)=><p className="small-note" key={i}>{translateMessage(note)}</p>)}</div>
+     <div className="column-result-notes">{[...new Set(child.notes)].map((note,i)=><p className="small-note" key={i}>{analysisNote(note)}</p>)}</div>
    </>}
  </>;
  const hasPlots=entries.some(item=>item.result?.plot);
  return <div className="column-analysis-results"><BootstrapReceipt result={result}/>
+   {meanComparison&&<div className="column-group-means">
+     {selector}
+     {child?<><ResultInterpretation result={child}/><GroupMeans result={child} feature={entry.column} group={result.parameters?.group}/></>:<p role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
+   </div>}
    <div className="section-heading"><h3>{t('Column comparison')}</h3><button type="button" className="icon-button" aria-label={t('Export column comparison CSV')} title={t('Export column comparison CSV')} onClick={()=>download(csvText(comparison.rows,comparison.columns),`${result.method}-columns.csv`,'text/csv')}><ArrowDownToLine size={17}/></button></div>
    <Table columns={displayed.columns} rows={displayed.rows} onRowActivate={row=>{const next=entries.findIndex(item=>item.column===row.column);if(next>=0){setSelected(next);setDetailsOpen(true);}}} selectedCells={{column:'column',values:entry?[entry.column]:[]}} cellText={['onesample_t','ttest','paired_t'].includes(result.method)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders label={t('Column comparison')}/>
-   {hasPlots?<div className="column-analysis-selected"><div className="column-result-toolbar">{selector}{option&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}</div>
-     {child&&<><ResultInterpretation result={child}/><KsReceipt result={child}/></>}
+   {hasPlots?<div className="column-analysis-selected"><div className="column-result-toolbar">{!meanComparison&&selector}{option&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}</div>
+     {child&&<>{!meanComparison&&<ResultInterpretation result={child}/>}<KsReceipt result={child}/></>}
      {option&&<ChartView option={option}/>}
      {child?<details><summary>{t('Selected column details')}</summary>{details}</details>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
-   </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{selector}{child&&<><ResultInterpretation result={child}/><WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
+   </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{!meanComparison&&selector}{child&&<>{!meanComparison&&<ResultInterpretation result={child}/>}<WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
  </div>;
 }

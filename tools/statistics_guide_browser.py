@@ -166,14 +166,44 @@ def run(review, language='en'):
                 assert not jobs, f'Guide launched analysis before explicit Run analysis: {jobs}'
                 expect(page.locator('.analysis-guide')).to_have_count(0)
                 from browser_inputs import select_value
-                group_select = page.locator('select').filter(has=page.locator('option[value="group"]'))
-                if group_select.count() == 1:
-                    group_select.select_option('group')
+                execute = page.get_by_role('button', name='Run analysis', exact=True)
+                question = page.locator('.comparison-question')
+                group_select = page.get_by_role('combobox', name='Group column', exact=True)
+                expect(execute).to_be_disabled()
+                expect(group_select).to_have_value('')
+                expect(page.locator('.feature-selector input[type=checkbox]:checked')).to_have_count(0)
+                question.get_by_role('button', name='Choose a group column').click()
+                expect(group_select).to_be_focused()
+                select_value(group_select, 'group')
+                expect(execute).to_be_disabled()
+                question.get_by_role('button', name='Choose measurements').click()
+                expect(page.locator('.feature-selector input[type=search]')).to_be_focused()
+                page.get_by_role('checkbox',name='score',exact=True).check()
+                expect(question).to_contain_text('Across group, do the means of score differ?')
+                expect(execute).to_be_enabled(timeout=30000)
                 review.capture(page, '09-method-setup-no-auto-run.png')
                 # Execute the actual Welch-backed UI method after the explicit click.
                 execute_analysis(page, client)
                 expect(page.locator('.analysis-results')).to_be_visible()
                 review.capture(page, '10-welch-result-reading.png')
+                # Reusing settings from the guide preserves the selection and historical output.
+                # It is an explicit choice to rerun those retained roles for the current question.
+                for restore_saved in (False,True):
+                    navigation_item(page,'Analysis guide').click()
+                    page.locator('[data-guide-method="ttest"]').click()
+                    expect(group_select).to_have_value('group')
+                    expect(question).to_contain_text('Across group, do the means of score differ?')
+                    expect(execute).to_be_disabled()
+                    if restore_saved:
+                        page.locator('summary[aria-label="Saved analysis runs"]').click()
+                        saved=page.get_by_role('combobox',name='Saved analysis runs')
+                        expect(saved.locator('option').nth(1)).to_be_attached(timeout=15000)
+                        saved.select_option(index=1)
+                    else:
+                        question.get_by_role('button',name='Confirm these columns').click()
+                    expect(execute).to_be_enabled(timeout=30000)
+                    expect(page.locator('.analysis-results')).to_be_visible()
+                assert len(jobs)==1
                 page.get_by_role('button', name=label(language, 'Send to dashboard'), exact=True).click()
                 place = page.get_by_role('button', name=label(language, 'Place in dashboard'), exact=True)
                 expect(place).to_be_visible(timeout=10000)

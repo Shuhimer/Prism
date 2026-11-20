@@ -1,0 +1,16 @@
+.group-means { min-width: 0; margin: 14px 0; }
+.group-means h3 { margin: 0 0 7px; font-size: 14px; overflow-wrap: anywhere; }
+.group-means dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 7px;
+  margin: 0;
+}
+.group-means dl > div { min-width: 0; padding: 8px 10px; border: 1px solid var(--divider); border-radius: 6px; }
+.group-means dt { font-size: 12px; overflow-wrap: anywhere; }
+.group-means dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin: 2px 0 0; }
+.group-means dd strong { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.group-means dd small { color: var(--text-muted); }
+.group-means details { margin-top: 6px; }
+.group-means summary { cursor: pointer; color: var(--accent); }
+.group-means details dl { margin-top: 6px; }

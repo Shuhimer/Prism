@@ -18,6 +18,13 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationFinding_normality: 'a departure from a normal distribution',
   interpretationFinding_dagostino_normality: 'a departure from a normal distribution',
   interpretationFinding_onesample_t: 'a difference between the mean and reference mean',
+  interpretationGroupMeanDifference: "There is evidence that the mean of {0} differs across groups of {1} ({2}).",
+  interpretationGroupMeanInconclusive: "There is insufficient evidence that the mean of {0} differs across groups of {1} ({2}). This does not establish that the means are equal.",
+  interpretationGroupP: "p={0}, threshold 0.05",
+  interpretationGroupHolmP: "Holm-adjusted p={0} across {1} requested tests, threshold 0.05",
+  interpretationGroupHolmPUnknown: "Holm-adjusted p={0}, threshold 0.05, family size unrecorded",
+  interpretationTwoGroup_anova: "This test directly compares the means of the two groups. It assumes independent observations, normal group errors and equal population variances.",
+  interpretationTwoGroup_welch_anova: "This Welch test directly compares the means of the two groups. The observations must be independent; the group variances may differ.",
   interpretationFinding_ttest: 'a difference between group means',
   interpretationFinding_paired_t: 'a nonzero average paired difference',
   interpretationFinding_anova: 'a difference between group means',
@@ -45,7 +52,7 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationHolm: 'This conclusion uses the Holm-adjusted p-value across {0} requested column tests.',
   interpretationPZero: 'The reported probability rounded or underflowed to zero; this does not mean the null hypothesis has zero probability.',
   interpretationPMeaning: 'A p-value describes compatibility with a null model, not the probability that a hypothesis is true or the size or practical importance of an effect. Sampling and test assumptions still need review.',
-  interpretationDescriptiveNumeric: '{0}: {1} valid values; mean {2}, reported median {3}, and observed range {4} to {5}. These summarize the analyzed values.',
+  interpretationDescriptiveNumeric: '{0}: {1} valid values; mean {2}, reported median {3}, and observed range {4} to {5}.',
   interpretationDescriptiveCount: '{0}: {1} valid values; reported distinct count {2}. Check the table for approximation flags.',
   interpretationApproximateUnique: 'Distinct-value counts are approximate in this result.',
   interpretationShapiroLarge: 'More than 5,000 observations were used; the Shapiro–Wilk p-value calibration needs extra caution at this size.',
@@ -62,8 +69,8 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationNull_onesample_t: 'Observations should be independent and representative, with an appropriate mean approximation.',
   interpretationNull_ttest: 'Groups must be independent and representative; equal variances are not required.',
   interpretationNull_paired_t: 'Rows must represent matched observations; this concerns their within-row differences.',
-  interpretationNull_anova: 'Equal variances and normal errors are assumed; this does not identify differing pairs.',
-  interpretationNull_welch_anova: 'Equal variances are not required; this does not identify differing pairs.',
+  interpretationNull_anova: "This overall test asks whether at least one group mean differs. Use pairwise comparisons to identify which groups differ. It assumes independent observations, normal group errors and equal population variances.",
+  interpretationNull_welch_anova: "Welch ANOVA tests whether at least one group mean differs. Use pairwise comparisons to identify which groups differ. Observations must be independent; the group variances may differ.",
   interpretationNull_binomial_test: 'This concerns the selected success category and requested alternative.',
   interpretationNull_chi_square: 'Check expected cell counts. Association does not establish causation.',
   interpretationNull_chi_square_gof: 'Check expected counts and the reported calibration method.',
@@ -112,24 +119,40 @@ function validInterval(receipt:RecordValue,estimate:string,lower:string,upper:st
 function describeColumns(result:AnalysisResult,t:(key:string)=>string,tx:(key:string,values:(string|number)[])=>string):string[] {
   const recorded=result.tables?.[0]?.rows ?? [];
   const metadata=object(result);
-  let distinctsShown=false,medianShown=false;
-  const lines:string[]=[];
-  for(const candidate of recorded) {
-    if(lines.length===2)break;
-    const row=object(candidate);
-    if(typeof row.column!=='string' || !finite(row.count) || !Number.isInteger(row.count) || row.count<1 || !usable(row.status) || !usable(row.count_status)) continue;
-    if(['mean','50%','min','max'].every(key=>finite(row[key])&&usable(row[key+'_status'])) && (row.min as number)<=(row.max as number)) {
-      medianShown=true;
-      lines.push(tx('interpretationDescriptiveNumeric',[row.column,row.count,fmt(row.mean as number),fmt(row['50%'] as number),fmt(row.min as number),fmt(row.max as number)]));
-    } else if(finite(row.unique) && row.unique>=0 && row.unique<=row.count && usable(row.unique_status)) {
-      distinctsShown=true;
-      lines.push(tx('interpretationDescriptiveCount',[row.column,row.count,row.unique]));
-    }
+  const features = result.parameters?.features;
+  const requestedOrder = new Map(Array.isArray(features) ? features.map((column, i) => [column, i] as const) : []);
+  type Reading = {row: RecordValue; column: string; count: number; numeric: boolean; rank: number; order: number};
+  const readings: Reading[] = [];
+
+  for (const [i, candidate] of recorded.entries()) {
+    const row = object(candidate);
+    if (typeof row.column !== 'string' || !finite(row.count) || !Number.isInteger(row.count) || row.count < 1 ||
+        !usable(row.status) || !usable(row.count_status)) continue;
+    const numeric = ['mean', '50%', 'min', 'max'].every(key => finite(row[key]) && usable(row[key + '_status'])) &&
+      (row.min as number) <= (row['50%'] as number) && (row['50%'] as number) <= (row.max as number);
+    if (!numeric && !(finite(row.unique) && Number.isInteger(row.unique) && row.unique >= 0 && row.unique <= row.count && usable(row.unique_status))) continue;
+
+    // Keep the result table in schema order. Only this short reading prioritizes
+    // varying measurements, then constant measurements, then distinct counts.
+    const requestIndex = requestedOrder.get(row.column);
+    const rank = (requestedOrder.size && requestIndex === undefined ? 3 : 0) +
+      (numeric ? (row.min === row.max ? 1 : 0) : 2);
+    const reading = {row, column: row.column, count: row.count, numeric, rank, order: requestIndex ?? i};
+    const before = readings.findIndex(item => rank < item.rank || (rank === item.rank && reading.order < item.order));
+    if (before >= 0) readings.splice(before, 0, reading);
+    else if (readings.length < 2) readings.push(reading);
+    if (readings.length > 2) readings.pop();
+    if (readings.length === 2 && readings[1].rank === 0 && (!requestedOrder.size || readings[1].order === 1)) break;
   }
-  let coverage=tx('interpretationCoverage',[lines.length,recorded.length]);
-  if(distinctsShown&&metadata.approximate_unique===true)coverage+=' '+t('interpretationApproximateUnique');
-  if(medianShown&&metadata.approximate_quantiles===true)coverage+=' '+t('interpretationApproximateQuantiles');
-  return lines.length ? [coverage,...lines] : [];
+
+  if (!readings.length) return [];
+  let coverage = tx('interpretationCoverage', [readings.length, recorded.length]);
+  if (readings.some(item => !item.numeric) && metadata.approximate_unique === true) coverage += ' ' + t('interpretationApproximateUnique');
+  if (readings.some(item => item.numeric) && metadata.approximate_quantiles === true) coverage += ' ' + t('interpretationApproximateQuantiles');
+  const findings = readings.map(({row,column,count,numeric}) => numeric
+    ? tx('interpretationDescriptiveNumeric', [column,count,...['mean','50%','min','max'].map(key => fmt(row[key] as number))])
+    : tx('interpretationDescriptiveCount', [column,count,row.unique as number]));
+  return [...findings, coverage];
 }
 
 export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string,tx:(key:string,values:(string|number)[])=>string):string[] {
@@ -197,13 +220,32 @@ export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string
   const unavailable=!usable(receipt.test_status)||status!==undefined||!finite(p)||p<0||p>1;
   const hasEvidence=raw || adjusted || Object.keys(receipt).length || finite(metricsRow.p_value);
   if(!hasEvidence)return [];
-  if(unavailable)return [tx('interpretationTestUnavailable',[String(!usable(receipt.test_status)?receipt.test_status:status ?? 'unavailable')])];
+  if(unavailable) {
+    const reason=String(!usable(receipt.test_status)?receipt.test_status:status ?? 'unavailable');
+    const groupReasons: Record<string,string> = {
+      unavailable_group_size: 'Insufficient group observations',
+      unavailable_zero_variance: 'Zero within-group variance',
+      unavailable_zero_within_variance: 'Zero within-group variance',
+      unavailable_numerical: 'Numerical test unavailable',
+      unavailable: 'Unavailable',
+    };
+    return [tx('interpretationTestUnavailable',[t(groupReasons[reason] || reason)])];
+  }
   const reference=finite(receipt.null_mean)?receipt.null_mean:params.null_mean;
+  const omnibus = method==='welch_anova' || method==='anova';
+  const measure = receipt.feature ?? (Array.isArray(params.features) ? params.features[0] : null);
+  const group = receipt.group_column ?? params.group;
   const finding=method==='onesample_t'&&finite(reference)?tx('interpretationMeanReferenceNamed',[fmt(reference)]):t('interpretationFinding_'+method);
   const familySize=result.multiple_testing?.family_size;
   const knownFamily=finite(familySize)&&Number.isInteger(familySize)&&familySize>=1;
   const conclusion=adjustedFamily ? (knownFamily?(p<0.05?'interpretationStatHolmFound':'interpretationStatHolmNotFound'):(p<0.05?'interpretationStatHolmUnknownFound':'interpretationStatHolmUnknownNotFound')) : (p<0.05?'interpretationStatFound':'interpretationStatNotFound');
-  const lines=[tx(conclusion,[finding,fmt(p as number),knownFamily?familySize:''])];
+  const namedGroups=(omnibus||method==='ttest')&&typeof measure==='string'&&!!measure&&typeof group==='string'&&!!group;
+  const rounded=fmt(p);
+  const pText=p!==0.05&&Number(rounded)===0.05?String(p):rounded;
+  const evidence=adjustedFamily?(knownFamily?'interpretationGroupHolmP':'interpretationGroupHolmPUnknown'):'interpretationGroupP';
+  const lines=[namedGroups ? tx(p<0.05?'interpretationGroupMeanDifference':'interpretationGroupMeanInconclusive',
+      [measure, group, tx(evidence, [pText, knownFamily?familySize:''])])
+    : tx(conclusion,[finding,pText,knownFamily?familySize:''])];
   if(method==='kendall') {const tau=value('Kendall tau-b');if(finite(tau)&&Math.abs(tau)<=1)lines.push(tx('interpretationKendall',[fmt(tau)]));}
   if(['onesample_t','ttest','paired_t'].includes(method) && validInterval(receipt,'estimate','ci_lower','ci_upper','confidence_level')) {
     const first=method==='paired_t'?receipt.first_feature:receipt.first_group,second=method==='paired_t'?receipt.second_feature:receipt.second_group;
@@ -212,7 +254,8 @@ export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string
       : t('interpretationMeanDifference');
     lines.push(tx('interpretationMeanEffect',[effect,fmt(receipt.estimate as number),fmt((receipt.confidence_level as number)*100),fmt(receipt.ci_lower as number),fmt(receipt.ci_upper as number)]));
   }
-  let caveat=t(nullKey);
+  const twoGroups = omnibus && (receipt.group_count===2 || Array.isArray(receipt.groups) && receipt.groups.length===2);
+  let caveat=t(twoGroups?'interpretationTwoGroup_'+method:nullKey);
   if(method==='normality' && finite(result.used_rows) && result.used_rows>5000)caveat+=' '+t('interpretationShapiroLarge');
   if(p===0)caveat+=' '+t('interpretationPZero');
   lines.push(caveat);

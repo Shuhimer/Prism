@@ -20,25 +20,60 @@ source=source.replace("'../../../i18n'",`'${i18nUrl}'`).replace("'../diagnosticP
 const {interpretAnalysisResult}=await import(moduleUrl(compile(source)));
 const base=(method,patch={})=>({method,parameters:{},source_rows:30,used_rows:30,dropped_rows:0,tables:[],metrics:[],plot:null,notes:[],...patch});
 
-test('descriptive summary skips empty or malformed leading columns and stops after two usable rows',()=>{
+test('descriptive summary skips empty or malformed leading columns and stops once both highest-priority measurements are known',()=>{
  const recorded=[
   {column:'empty',count:0,mean:null,'50%':null,min:null,max:null,unique:0},
   {column:'invalid-count',count:null,unique:0},
   null,
   {column:'invalid-status',count:10,unique:2,status:'unavailable'},
   {column:'first-valid',count:10,mean:3,'50%':2,min:0,max:8},
-  {column:'second-valid',count:8,unique:3},
+  {column:'second-valid',count:8,mean:4,'50%':3,min:1,max:9},
   {get column(){throw new Error('summary scanned beyond two usable rows');}},
  ];
  const result=base('descriptive',{tables:[{title:'summary',columns:[],rows:recorded}]});
  const lines=interpretStatistics(result,key=>key,(key,values)=>key+' '+values.join(' '));
  assert.equal(lines.length,3);
- assert.equal(lines[0],'interpretationCoverage 2 7');
- assert.match(lines[1],/first-valid/);
- assert.match(lines[2],/second-valid/);
+ assert.equal(lines.at(-1),'interpretationCoverage 2 7');
+ assert.match(lines[0],/first-valid/);
+ assert.match(lines[1],/second-valid/);
  assert.doesNotMatch(lines.join(' '),/invalid-status|invalid-count/);
  assert.equal(result.tables[0].rows,recorded);
  assert.equal(recorded.length,7);
+});
+
+test('descriptive reading prioritizes the requested quantitative measurements, leaving the source table untouched',()=>{
+ const rows = [
+  {column:'날짜',count:1440,dtype:'DATE',unique:30},
+  {column:'월',count:1440,dtype:'VARCHAR',unique:6},
+  {column:'fixed',count:1440,mean:1,'50%':1,min:1,max:1},
+  ...['매출','이익','수량'].map(column => ({column,count:1400,mean:54,'50%':50,min:2,max:110})),
+ ];
+ const table={title:'summary',columns:[],rows};
+ const config={features:['월','날짜','수량','이익','매출','fixed']};
+ const result=base('descriptive',{parameters:config,tables:[table],approximate_quantiles:true,approximate_unique:true});
+ const lines=interpretAnalysisResult(result);
+ assert.match(lines.at(-1),/interpretationCoverage 2 6.*interpretationApproximateQuantiles/);
+ assert.doesNotMatch(lines.at(-1),/interpretationApproximateUnique/);
+ assert.match(lines[0],/interpretationDescriptiveNumeric 수량 1400 54 50 2 110/);
+ assert.match(lines[1],/interpretationDescriptiveNumeric 이익/);
+ assert.deepEqual(table.rows.map(row=>row.column), ['날짜','월','fixed','매출','이익','수량']);
+ // Shared summaries can omit request parameters. Break ties in recorded order.
+ delete result.parameters;
+ assert.match(interpretAnalysisResult(result)[0],/interpretationDescriptiveNumeric 매출/);
+});
+
+test('descriptive categorical readings and their approximation warnings survive without usable measures',()=>{
+ const rows = [
+  {column:'unusable',count:0,unique:0},
+  {column:'broken',count:12,mean:5,'50%':20,min:3,max:8},
+  {column:'region',count:100,unique:4}, {column:'channel',count:92,unique:3},
+ ];
+ const result=base('descriptive',{tables:[{title:'summary',columns:[],rows}],approximate_unique:true,approximate_quantiles:true});
+ const lines=interpretAnalysisResult(result);
+ assert.match(lines.at(-1),/interpretationCoverage 2 4.*interpretationApproximateUnique/);
+ assert.doesNotMatch(lines.join(' '),/interpretationApproximateQuantiles|broken|unusable/);
+ assert.match(lines[0],/interpretationDescriptiveCount region 100 4/);
+ assert.match(lines[1],/interpretationDescriptiveCount channel 92 3/);
 });
 
 test('all catalog methods have an integration interpretation path, including no-evidence output',()=>{
@@ -102,4 +137,21 @@ test('public dashboard projection works when request parameters are omitted',()=
  const output=interpretAnalysisResult(result).join(' ');
  assert.match(output,/RMSE/);
  assert.doesNotMatch(output,/undefined|null/);
+});
+
+test('named group comparisons give a direct answer using the recorded feature, group and family-wise p-value',()=>{
+ for(const method of ['anova','welch_anova','ttest']) {
+   const scoped=base(method,{parameters:{features:['sales'],group:'region'},metrics:[{label:'p-value',value:0.009}]});
+   assert.match(interpretAnalysisResult(scoped)[0],/interpretationGroupMeanDifference sales region interpretationGroupP 0\.009/);
+   assert.match(interpretAnalysisResult({...scoped, metrics:[{label:'p-value',value:0.04999999}]})[0],/0\.04999999/);
+   const corrected={...scoped,multiple_testing:{method:'Holm',family_size:10},metrics:[...scoped.metrics,{label:'p-value (Holm)',value:0.081}]};
+   assert.match(interpretAnalysisResult(corrected)[0],/interpretationGroupMeanInconclusive sales region interpretationGroupHolmP 0\.081 10/);
+   assert.doesNotMatch(interpretAnalysisResult({...corrected,metrics:scoped.metrics})[0],/interpretationGroupMeanDifference/);
+ }
+ const two=base('welch_anova',{welch_test:{feature:'income',group_column:'arm',p_value:0.03,test_status:'computed',group_count:2},metrics:[{label:'p-value',value:0.03}]});
+ assert.match(interpretAnalysisResult(two).join(' '),/interpretationTwoGroup_welch_anova/);
+ assert.match(interpretAnalysisResult({...two,welch_test:{...two.welch_test,group_count:3}}).join(' '),/interpretationNull_welch_anova/);
+ const invalid=interpretAnalysisResult({...two,welch_test:{...two.welch_test,test_status:'unavailable_zero_variance'}});
+ assert.match(invalid[0],/Zero within-group variance/);
+ assert.doesNotMatch(invalid[0],/interpretationGroupMeanDifference/);
 });

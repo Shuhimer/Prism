@@ -9,7 +9,7 @@ export function chartComputation(config:ChartConfig) {
  if(config.kind==='missingness')return {...(config.metric?{metric:config.metric}:{}),kind:config.kind,dimensions:config.dimensions||[],missingness_view:config.missingness_view||'patterns',...chartFilterQuery(config)};
  if(config.kind==='qq')return {kind:config.kind,x:'',y:config.y,group:config.group||'',max_points:config.max_points??5000,...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
  if(config.kind==='network')return {kind:config.kind,x:config.x,group:config.group||'',y:config.y||'',aggregation:config.y?'sum':'count',...chartFilterQuery(config),...(config.metric?{metric:config.metric}:{})};
- const {title:_title,color:_color,resource,forest_reference:_reference,...query}=config;
+ const {title:_title,auto_title:_autoTitle,color:_color,resource,forest_reference:_reference,...query}=config;
  return {...query,...(config.kind==='gantt'?{resource:resource||''}:{})};
 }
 export function chartQueryKey(config:ChartConfig){
@@ -18,7 +18,7 @@ export function chartQueryKey(config:ChartConfig){
 /** The external heading is independent of the canvas; keep all other settings
  * in the identity so newly added display options cannot leave a stale plot. */
 export function chartRenderKey(config:ChartConfig){
- const {title:_title,...settings}=config;
+ const {title:_title,auto_title:_autoTitle,...settings}=config;
  return JSON.stringify(settings,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 }
 export function chartResultKey(datasetId:string,version:string,config:ChartConfig){

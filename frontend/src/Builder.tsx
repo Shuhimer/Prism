@@ -1,6 +1,7 @@
 import './features/charts/batchCharts.css';
 import {BatchChartPreview} from './features/charts/BatchChartPreview';
 import {batchChartKinds,builderSelectionCharts,batchPreviewKeys,type BuilderSelection} from './features/charts/batchCharts';
+import {refreshAutomaticTitle} from './features/charts/chartTitle';
 import {ChartEvidenceData} from './features/charts/ChartEvidenceData';
 import {ForestData} from './features/charts/ForestData';
 import {MissingnessData} from './features/charts/MissingnessData';
@@ -47,12 +48,13 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const [localSelection,setLocalSelection]=useState<BuilderSelection|null>(null);
   const batchSelection=selection===undefined?localSelection:selection;
   const setBatchSelection=(value:BuilderSelection|null)=>onSelectionChange?onSelectionChange(value):setLocalSelection(value);
-  const batch=useMemo(()=>editing?[]:builderSelectionCharts(batchSelection,dataset,baseConfig),[batchSelection,dataset,baseConfig,editing]);
+  const batch=useMemo(()=>editing?[]:builderSelectionCharts(batchSelection,dataset,baseConfig,refreshAutomaticTitle),[batchSelection,dataset,baseConfig,editing]);
   const batchKeys=useMemo(()=>batchPreviewKeys(batch),[batch]);
   const customBatch=!!batchSelection?.charts&&batchSelection.scope===dataset?.id&&!editing;
   const activeIndex=customBatch?Math.min(batchSelection?.active_index||0,Math.max(0,batch.length-1)):0;
   const config=customBatch?batch[activeIndex]||baseConfig:baseConfig;
-  const setConfig=(next:ChartConfig)=>{
+  const setConfig=(input:ChartConfig)=>{
+    const next=refreshAutomaticTitle(input);
     if(customBatch&&batchSelection){const charts=batch.map((chart,index)=>index===activeIndex?next:chart);setBatchSelection({...batchSelection,charts});onConfigChange(charts[0]);}
     else onConfigChange(next);
   };
@@ -107,7 +109,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     <ChartTypeGallery sectionRef={sections.gallery} id={sections.galleryId} availability={chartAvailabilityByKind} items={config.metric?chartPickerItems.filter(item=>metricChartKinds.has(item.id)):chartPickerItems} value={config.kind} onChange={id => {
           if(id===config.kind)return;
           const kind = id as ChartKind;
-          setConfig({ ...chartDefaults(config,kind,mappingDataset), ...(config.metric?{y:config.y,aggregation:config.aggregation}:{}), title: config.title || `${chartPickerItems.find(item => item.id === kind)?.label || kind} · ${config.y || t("새 차트")}` });
+          setConfig({ ...chartDefaults(config,kind,mappingDataset), ...(config.metric?{y:config.y,aggregation:config.aggregation}:{}) });
         }} />
     <div className="builder-main">
       {batchMode&&dataset?<section ref={sections.preview} id={sections.previewId} tabIndex={0} className="batch-chart-section"><div className="batch-chart-toolbar"><h2>{tx('{0} charts',[batch.length])}</h2><div className="batch-chart-layout-controls"><span className="small-note">{t('Charts load as you scroll.')}</span><SelectField label={t('Charts per row')} value={chartsPerRow} options={[{value:'auto',label:t('Automatic')},...['1','2','3','4'].map(value=>({value,label:value}))]} onChange={changeChartsPerRow}/></div></div>{!batch.length?<Empty title={t('Select Y columns')}/>:<div className="batch-chart-grid" style={{'--batch-grid-columns':chartsPerRow==='auto'?'repeat(auto-fit,minmax(min(100%,360px),1fr))':`repeat(${chartsPerRow},minmax(0,1fr))`} as CSSProperties}>{batch.map((item,index)=><BatchChartPreview key={`${dataset.id}:${batchKeys[index]}`} dataset={dataset} version={sourceVersion} config={item} showTitle={customBatch} onSave={saveBatch} onEdit={()=>{setBatchSelection({scope:dataset.id,names:[],charts:batch,active_index:index});sections.settings.current?.scrollIntoView({block:'start',behavior:'smooth'});sections.settings.current?.focus({preventScroll:true});}} canSave={!!targetBoard&&targetBoard.role!=='viewer'&&canAddWidget(targetBoard.widgets)&&!!onSaveBatch}/>)}</div>}</section>:<section ref={sections.preview} id={sections.previewId} tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!canSave,run:save},{label:t('PNG 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||!result||loading,run:()=>exportImage(chart,config.title,'svg')}])} className="panel chart-preview"><div className="preview-heading"><div><h2>{config.title || t("제목 없는 차트")}</h2></div><div className="preview-actions"><button className="icon-button" aria-label={t("차트 이미지 내보내기")} title={t("차트 이미지 내보내기")} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t('PNG 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chart||loading,run:()=>exportImage(chart,config.title,'svg')}])} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
@@ -137,7 +139,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
         <ChartInputs ySelection={batchMode&&!customBatch?{value:batchNames,onChange:names=>{setBatchSelection({scope:batchScope,names});if(names[0]&&names[0]!==config.y)setConfig(changeChartInput(config,mappingDataset,'y',names[0]));}}:undefined} issues={batchMode?[]:inputIssues} dataset={mappingDataset} config={config} setConfig={setConfig} />
         {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{[...new Set(batchIssues)].map(message=><li key={message}>{t(message)}</li>)}</ul>}
       </div>
-      <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => change('title', event.target.value)} /></label></div>
+      <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => setConfig({...config,title:event.target.value,auto_title:false})} /></label></div>
       <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
       <div className="config-section"><span className="config-label">{t("차트 컬러")}</span><div className="color-swatches">{['#6c5ce7', '#38b9a0', '#68a6f1', '#f2ad58', '#e67b9e', '#334155'].map(color => <button key={color} style={{ background: color }} aria-label={tr`차트 색상 ${color}`} aria-pressed={config.color === color} onClick={() => change('color', color)}>{config.color === color && <Check size={14} />}</button>)}<input type="color" aria-label={t("사용자 지정 색상")} value={config.color} onChange={e => change('color', e.target.value)} /></div></div>
       </details>{batchMode&&targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length>MAX_BOARD_WIDGETS&&<p role="status" className="small-note">{t('A dashboard supports up to 100 widgets.')}</p>}{actionsTarget?createPortal(saveActions,actionsTarget):saveActions}

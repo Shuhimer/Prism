@@ -7,17 +7,22 @@ export function batchColumns(dataset:Dataset|null,config:Pick<ChartConfig,'kind'
  return (dataset?.columns||[]).filter(column=>column.numeric||(points?/^(DATE$|TIMESTAMP)/i.test(column.dtype.trim()):config.aggregation==='count')).map(column=>column.name);
 }
 /** Each result is a normal chart: independent native axis interpretation and filters. */
-export function batchConfigs(config:ChartConfig,names:string[],available:string[]):ChartConfig[]{
+type TitleFormatter = (config:ChartConfig) => ChartConfig;
+export function batchConfigs(config:ChartConfig,names:string[],available:string[],formatAutomaticTitle:TitleFormatter):ChartConfig[]{
  const allowed=new Set(available);
- return [...new Set(names)].filter(name=>allowed.has(name)).slice(0,MAX_BATCH_CHARTS).map(y=>({...config,y,measures:[],title:`${config.title||config.kind} · ${y}`.slice(0,120)}));
+ return [...new Set(names)].filter(name=>allowed.has(name)).slice(0,MAX_BATCH_CHARTS).map(y=>{
+  const chart={...config,y,measures:[]};
+  if(config.auto_title)return formatAutomaticTitle(chart);
+  return {...chart,title:`${config.title||config.kind} · ${y}`.slice(0,120)};
+ });
 }
 
 export type BuilderSelection={scope:string;names:string[];charts?:ChartConfig[];active_index?:number};
-export function builderSelectionCharts(selection:BuilderSelection|null|undefined,dataset:Dataset|null,config:ChartConfig):ChartConfig[]{
+export function builderSelectionCharts(selection:BuilderSelection|null|undefined,dataset:Dataset|null,config:ChartConfig,formatAutomaticTitle:TitleFormatter):ChartConfig[]{
  if(!selection||!dataset)return [];
  if(selection.charts)return selection.scope===dataset.id?selection.charts:[];
  if(selection.scope!==`${dataset.id}:${config.kind}`||!batchChartKinds.has(config.kind)||config.metric)return [];
- return batchConfigs(config,selection.names,batchColumns(dataset,config));
+ return batchConfigs(config,selection.names,batchColumns(dataset,config),formatAutomaticTitle);
 }
 /** Preserve every supported proposal chart; never silently discard cross-source artifacts. */
 export function builderProposalSelection(charts:ChartConfig[],datasetId:string,sourceIds?:string[]):BuilderSelection|null{

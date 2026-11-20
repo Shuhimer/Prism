@@ -13,6 +13,10 @@ test('canvas identity excludes the heading but includes every present and future
 });
 test('presentation edits do not recompute data, computational changes do',()=>{
  assert.equal(chartQueryKey(config),chartQueryKey({...config,title:'Edited',color:'#abcdef'}));
+ const generated={...config,auto_title:true};
+ assert.equal(chartQueryKey(generated),chartQueryKey(config));
+ assert.equal(chartRenderKey(generated),chartRenderKey(config));
+ assert.equal(chartComputation(generated).auto_title,undefined);
  assert.equal(chartComputation(config).title,undefined);assert.equal(chartComputation(config).color,undefined);
  for(const patch of [{kind:'scatter'},{x:'time'},{aggregation:'mean'},{cross_filters:[]},{metric:{id:'metric',version:2}},{time_zone:'Asia/Seoul'}])assert.notEqual(chartQueryKey(config),chartQueryKey({...config,...patch}));
  assert.equal(chartQueryKey(config),chartQueryKey(Object.fromEntries(Object.entries(config).reverse())));

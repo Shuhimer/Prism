@@ -35,3 +35,28 @@ test('comparison presentation keeps status beside the column and leaves stored r
  assert.equal(view.rows[0]['p-value'],null);assert.equal(view.rows[0].status,'translated:Failed');
  assert.deepEqual(raw,original);
 });
+
+const groupSource=await readFile(new URL('../../src/features/analytics/groupMeans.ts',import.meta.url),'utf8');
+const groupJs=ts.transpileModule(groupSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {groupMeans}=await import(`data:text/javascript;base64,${Buffer.from(groupJs).toString('base64')}`);
+
+test('group mean overview keeps the measured cohort, source names, genuine zero and missing observations distinct',()=>{
+ const welch={method:'welch_anova',welch_test:{feature:'이익',group_column:'지역',groups:[
+   {label:'수도권',n:15,source_rows:21,mean:0,mean_status:'zero'},
+   {label:0,n:0,source_rows:5,mean:null,mean_status:'unavailable'},
+   {label:'A&B',n:3,mean:null,mean_status:'underflow',mean_text:'-1.5E-330'},
+ ]}};
+ const expected=[{label:'수도권',count:15,mean:0},{label:'0',count:0,mean:null},{label:'A&B',count:3,mean:'-1.5E-330'}];
+ assert.deepEqual(groupMeans(welch),{feature:'이익',group:'지역',groups:expected});
+ assert.equal(groupMeans({...welch,column_results:[{column:'이익'}]}),null);
+ assert.equal(groupMeans({...welch,method:'kruskal'}),null);
+ assert.equal(groupMeans({method:'welch_anova',welch_test:{groups:[{label:'A',n:24}]}}),null);
+});
+
+test('classical ANOVA and independent t use saved group summary with the selected measure',()=>{
+ const rows=[{group:'A',mean:10,count:12},{group:'B',mean:-4.25,count:3},{group:'bad count',mean:2,count:null}];
+ for(const method of ['anova','ttest']) {
+   const result={method,parameters:{features:['metric1'],group:'channel'},tables:[{title:'집단별 요약',rows}]};
+   assert.deepEqual(groupMeans(result,'metric2'),{feature:'metric2',group:'channel',groups:[{label:'A',count:12,mean:10},{label:'B',count:3,mean:-4.25}]});
+ }
+});

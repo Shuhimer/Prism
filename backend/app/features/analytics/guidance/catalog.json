@@ -101,7 +101,7 @@
     "numeric_design": {
       "kind": "question",
       "title": "How are the measurements related?",
-      "help": "The way observations were collected matters more than their column names.",
+      "help": "For example, different people versus the same people before and after.",
       "options": [
         {
           "value": "independent",

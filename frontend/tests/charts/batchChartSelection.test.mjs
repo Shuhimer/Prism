@@ -86,3 +86,11 @@ test('unsafe recommendation counts do not create oversized or malformed selectio
  assert.equal(recommendedSelection(['c','a'],[],1,2,false,Number.POSITIVE_INFINITY),null);
  assert.equal(recommendedSelection(['c','a'],[],1,2,false,Number.NEGATIVE_INFINITY),null);
 });
+
+test('an automatically named multi-chart uses the measure on each card',()=>{
+ const template={kind:'line',x:'day',y:'revenue',title:'Revenue by day',auto_title:true};
+ const format=chart=>({...chart,title:`Sum of ${chart.y} by ${chart.x}`});
+ const charts=batch.batchConfigs(template,['revenue','profit'],['revenue','profit'],format);
+ assert.deepEqual(charts.map(c=>c.title),['Sum of revenue by day','Sum of profit by day']);
+ assert.ok(charts.every(c=>c.auto_title));
+});

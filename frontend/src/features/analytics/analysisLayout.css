@@ -169,3 +169,16 @@
 
 /* Wrap metric cards before a short interval bound or p-value splits across lines. */
 .analysis-results .analysis-metrics > div { flex-basis: 10rem; min-width: min(10rem, 100%); }
+
+.comparison-question { grid-column:1/-1; min-width:0; padding:12px 20px; border-bottom:1px solid var(--divider); }
+.comparison-question h3 { margin:0 0 5px; font-size:12px; color:var(--text-muted); }
+.comparison-question-roles { line-height:1.8; font-size:14px; overflow-wrap:anywhere; }
+.comparison-question-roles button {
+  display:inline-flex; align-items:center; gap:5px; max-width:100%; vertical-align:baseline;
+  margin-inline:2px; padding:2px 6px; border:1px solid var(--divider); border-radius:4px;
+  font:inherit; font-weight:600; background:var(--surface); color:var(--accent); cursor:pointer;
+}
+.comparison-question-roles button bdi { white-space:normal; overflow-wrap:anywhere; min-width:0; }
+.comparison-question-roles button svg { flex:none; }
+.comparison-question-roles button:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.comparison-question-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-top:5px; font-size:12px; }
