@@ -24,6 +24,33 @@ def test_question_pauses_tools_and_answers_resume_goal(dataset,configured,monkey
     assert final['proposals'][0]['execution']=='apply'
 
 
+@pytest.mark.parametrize('answer',[' ', '\t\n'])
+def test_chat_user_answers_reject_whitespace_only(answer):
+    with pytest.raises(ValidationError):
+        agent.ChatRequest.model_validate({
+            'message':'Continue the report',
+            'context':{'page':'builder'},
+            'user_answers':[{'question_id':'q1','question':'Audience?','answer':answer}],
+        })
+
+
+def test_question_prompt_and_options_are_normalized_without_losing_free_text():
+    question=agent.UserQuestion.model_validate({
+        'question':'  Which audience?  ',
+        'options':[' Management ', ' ', 'Analysts', 'Management'],
+    })
+    assert question.question=='Which audience?'
+    assert question.options==['Management','Analysts']
+    assert agent.UserQuestion.model_validate({'question':'Audience?'}).options==[]
+    with pytest.raises(ValidationError):agent.UserQuestion.model_validate({'question':'   ','options':['Management']})
+    request=agent.ChatRequest.model_validate({
+        'message':'Continue the report',
+        'context':{'page':'builder'},
+        'user_answers':[{'question_id':'q1','question':'Audience?','answer':' Management '}],
+    })
+    assert request.user_answers[0].answer==' Management '
+
+
 def test_80_percent_budget_includes_tools_without_output_limit():
     messages=[{'role':'user','content':'a'}];tools=[]
     config={'context_window':10000,'max_output_tokens':1000}

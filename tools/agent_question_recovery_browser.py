@@ -14,7 +14,7 @@ def run(url,provider,out,rows):
   answers=[];starts=[];acks=[];reads=0;recovered=False
   states={'task-a':'waiting_user','task-b':'waiting_user'}
   def reply(**extra):return {'message':'','tools':[],'proposals':[],'model':'question-fixture',**extra}
-  def request(identifier):return {'message':'범위 질문 '+identifier,'context':{'page':'builder','text':'{}'},'user_answers':[],'model_id':'original-'+identifier}
+  def request(identifier):return {'message':'범위 질문 '+identifier,'context':{'page':'management','text':'{}'},'user_answers':[],'model_id':'original-'+identifier}
   def value(identifier,state,content):return {'id':identifier,'state':state,'request':request(identifier),'reply':content}
   def list_runs(route):
    if route.request.method!='GET':starts.append(route.request.post_data_json);route.fulfill(status=409,json={'detail':'Unexpected new task'});return
@@ -42,17 +42,33 @@ def run(url,provider,out,rows):
   p.goto(url+'/?view=work',wait_until='networkidle');p.get_by_role('button',name='AI 에이전트',exact=True).click()
   panel=p.locator('.agent-panel');history=panel.locator('.agent-task-history');history.locator('summary').click()
   history.locator('[data-run-id="task-a"]').get_by_role('button',name='작업 열기',exact=True).click()
-  expect(panel.get_by_text('A 작업 범위를 선택하세요.',exact=True)).to_be_visible()
+  expect(panel.locator('[data-question-id="q-a"]').get_by_text('A 작업 범위를 선택하세요.',exact=True)).to_be_visible()
   history.locator('[data-run-id="task-b"]').get_by_role('button',name='작업 열기',exact=True).click()
-  expect(panel.get_by_text('B 작업 범위를 선택하세요.',exact=True)).to_be_visible()
+  expect(panel.locator('[data-question-id="q-b"]').get_by_text('B 작업 범위를 선택하세요.',exact=True)).to_be_visible()
   history.locator('summary').click()
-  panel.locator('[data-question-id="q-a"]').get_by_role('button',name='A 추천 답변',exact=False).click()
+  composer=panel.locator('#agent-message')
+  composer.fill('B 초안 보존')
+  question_a=panel.locator('[data-question-id="q-a"]')
+  question_a.get_by_role('button',name='직접 답변',exact=True).click()
+  expect(composer).to_be_focused()
+  expect(composer).to_have_attribute('aria-describedby','agent-answer-target')
+  expect(composer).to_have_value('')
+  expect(panel.locator('#agent-answer-target')).to_have_text('A 작업 범위를 선택하세요.')
+  p.screenshot(path=str(out/'01-older-question-active.png'))
+  composer.fill('A 직접 답변')
+  composer.press('Enter')
   expect(panel.get_by_text('task-a 답변을 처리했습니다.',exact=True)).to_be_visible()
-  assert answers==[{'run_id':'task-a','question_id':'q-a','answer':'A 추천 답변'}]
-  expect(panel.locator('[data-question-id="q-b"] .agent-question-options')).to_have_count(1)
-  composer=panel.get_by_role('textbox',name='에이전트에게 질문',exact=True);composer.fill('B 직접 답변');composer.press('Enter')
+  assert answers==[{'run_id':'task-a','question_id':'q-a','answer':'A 직접 답변'}]
+  question_b=panel.locator('[data-question-id="q-b"]')
+  expect(question_b.get_by_text('B 작업 범위를 선택하세요.',exact=True)).to_be_visible()
+  expect(question_b.locator('.agent-question-options')).to_have_count(1)
+  question_b.get_by_role('button',name='직접 답변',exact=True).click()
+  expect(composer).to_have_value('B 초안 보존')
+  expect(composer).to_have_attribute('aria-describedby','agent-answer-target')
+  expect(panel.locator('#agent-answer-target')).to_have_text('B 작업 범위를 선택하세요.')
+  question_b.get_by_role('button',name='B 추천 답변',exact=False).click()
   expect(panel.get_by_text('task-b 답변을 처리했습니다.',exact=True)).to_be_visible()
-  assert answers[-1]=={'run_id':'task-b','question_id':'q-b','answer':'B 직접 답변'}
+  assert answers[-1]=={'run_id':'task-b','question_id':'q-b','answer':'B 추천 답변'}
   p.screenshot(path=str(out/'01-task-specific-answers.png'))
   history.locator('summary').click();history.locator('[data-run-id="unstable"]').get_by_role('button',name='진행 보기',exact=True).click()
   expect(panel.get_by_text('작업 상태 관찰을 중지했습니다.',exact=False)).to_be_visible(timeout=15000)

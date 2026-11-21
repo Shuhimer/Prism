@@ -116,13 +116,34 @@ class Turn(Strict):
 class UserAnswer(Strict):
     question_id: str = Field(min_length=1,max_length=100)
     question: str = Field(min_length=1,max_length=1000)
-    answer: str = Field(min_length=1,max_length=4000)
+    answer: str = Field(min_length=1,max_length=4000,pattern=r'\S')
 
 
 class UserQuestion(Strict):
     question: str = Field(min_length=1,max_length=1000)
     options: list[Annotated[str,Field(min_length=1,max_length=300)]] = Field(default_factory=list,max_length=3)
     reason: str = Field(default='',max_length=500)
+
+    @field_validator('question', mode='before')
+    @classmethod
+    def trim_question(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator('options', mode='before')
+    @classmethod
+    def clean_options(cls, value):
+        if not isinstance(value, list): return value
+        cleaned=[]
+        seen=set()
+        for option in value:
+            if not isinstance(option, str):
+                cleaned.append(option)
+                continue
+            option=option.strip()
+            if option and option not in seen:
+                cleaned.append(option)
+                seen.add(option)
+        return cleaned
 
 
 class ChatRequest(Strict):

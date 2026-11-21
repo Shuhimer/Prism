@@ -2726,6 +2726,7 @@
   "Ranks all columns using saved statistics. Missing statistics are built once; role-specific valid counts are checked when needed.": "Ranks all columns using saved statistics. Missing statistics are built once; role-specific valid counts are checked when needed.",
   "Agent question": "Agent question",
   "Your answer": "Your answer",
+  "Write my own answer": "Rédiger ma propre réponse",
   "Question cancelled": "Question cancelled",
   "Choose an answer above or type your own in the chat input.": "Choose an answer above or type your own in the chat input.",
   "Cancel this question": "Cancel this question",

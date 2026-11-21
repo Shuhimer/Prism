@@ -2726,6 +2726,7 @@
   "Ranks all columns using saved statistics. Missing statistics are built once; role-specific valid counts are checked when needed.": "저장된 전체 컬럼 통계로 추천합니다. 통계가 없으면 한 번 생성하며, 필요할 때 역할별 유효 행 수를 추가 확인합니다.",
   "Agent question": "에이전트 질문",
   "Your answer": "내 답변",
+  "Write my own answer": "직접 답변",
   "Question cancelled": "질문을 취소했습니다",
   "Choose an answer above or type your own in the chat input.": "답변을 선택하거나 아래 채팅 입력창에 직접 입력하세요.",
   "Cancel this question": "질문 취소",

@@ -361,7 +361,7 @@ def read_run(identifier:str):
 class Answer(BaseModel):
     model_config=ConfigDict(extra='forbid')
     question_id:str=Field(min_length=1,max_length=100)
-    answer:str=Field(min_length=1,max_length=4000)
+    answer:str=Field(min_length=1,max_length=4000,pattern=r'\S')
 
 @router.post('/{identifier}/answer',response_model=RunView)
 def answer(identifier:str,body:Answer):

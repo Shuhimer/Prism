@@ -7,6 +7,7 @@ import time
 import pandas as pd
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app import agent, agent_runs as runs, jobs, storage
 from app.cluster.context import identity, scope
@@ -70,17 +71,22 @@ def test_question_duplicate_answer_is_atomic_and_reloaded(run_source, monkeypatc
     barrier = threading.Barrier(2)
     def answer():
         barrier.wait()
-        return runs.answer(row['id'], runs.Answer(question_id='q1', answer='Management'))
+        return runs.answer(row['id'], runs.Answer(question_id='q1', answer=' Management '))
     with ThreadPoolExecutor(max_workers=2) as pool:
         replies = list(pool.map(lambda _: answer(), range(2)))
     assert all(reply['state'] == 'queued' for reply in replies)
     restored = runs.get(row['id'])
     assert restored['phase'] == 1
-    assert restored['request']['user_answers'] == [{'question_id': 'q1', 'question': 'Audience?', 'answer': 'Management'}]
+    assert restored['request']['user_answers'] == [{'question_id': 'q1', 'question': 'Audience?', 'answer': ' Management ' }]
     with pytest.raises(HTTPException) as conflict:
         runs.answer(row['id'], runs.Answer(question_id='q1', answer='Analysts'))
     assert conflict.value.status_code == 409
     assert runs.get(row['id'])['phase'] == 1
+
+
+@pytest.mark.parametrize('answer',[' ', '\t\n'])
+def test_run_answer_rejects_whitespace_only(answer):
+    with pytest.raises(ValidationError):runs.Answer(question_id='q1',answer=answer)
 
 def test_live_progress_retains_previous_phase_without_duplicate_events(run_source,monkeypatch):
     plan={'id':'plan','phase':'plan','summary':'Inspect then analyze'}
