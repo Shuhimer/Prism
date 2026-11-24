@@ -1,7 +1,14 @@
 """Analysis ECDF/normal-QQ reuse builder full-count/rank kernels, not source sampling."""
+from contextvars import ContextVar
 from fastapi import HTTPException
 from ... import engine as e
 from .adaptive import Selection,prepare_sql
+
+
+# Chart builder requests use their own display limit. Independent analysis children
+# share one result payload, including the QQ diagnostics attached to normality tests.
+QQ_DISPLAY_POINTS = 5000
+qq_display_points = ContextVar('analysis_qq_display_points', default=QQ_DISPLAY_POINTS)
 
 
 def validate_workflow(request):
@@ -37,9 +44,10 @@ def run_sql(connection,source_sql,request,profile):
     selection=Selection('full',population,eligible,eligible,None)
     if request.execution_mode=='sample':
         selected_sql,selection=prepare_sql(connection,source_sql,request,{**profile,'rows':population,'columns':[{'name':name,'dtype':dtype,'numeric':e.numeric(dtype)} for name,dtype in columns.items()]})
-    config=ChartConfig(kind=request.method,y=feature,max_points=5000,bins=60)
+    config=ChartConfig(kind=request.method,y=feature,max_points=qq_display_points.get() if request.method=='qq' else 5000,bins=60)
     source=Source(connection,selected_sql,columns,config)
-    rendered=(ecdf.run if request.method=='ecdf' else normal_qq.run)(source,{'kind':request.method,'source_rows':selection.selected,'note':''})
+    base={'kind':request.method,'source_rows':selection.selected,'note':''}
+    rendered=ecdf.run(source,base) if request.method=='ecdf' else normal_qq.run(source,base,include_selections=False)
     meta=rendered['distribution'] if request.method=='ecdf' else rendered['qq']
     valid=meta['valid_rows']
     displayed=len(rendered['data'])

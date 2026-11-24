@@ -59,3 +59,27 @@ def test_explicit_sample_is_separate_from_full_rank_display_and_preflight():
     assert checked['automatic_selection']['population_rows']==1002
     assert checked['automatic_selection']['eligible_rows']==1000
     assert checked['automatic_selection']['excluded_invalid_rows']==2
+
+
+@pytest.mark.parametrize('method',['qq','normality'])
+def test_wide_csv_qq_plots_fit_cluster_job_and_preserve_full_ranks(tmp_path,monkeypatch,method):
+    import json
+    from app import imports, storage, sql_analysis
+
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite3')
+    columns=[f'feature_{i}' for i in range(132)]
+    frame=pd.DataFrame(np.random.default_rng(12).normal(size=(1455,132)),columns=columns)
+    csv_path=tmp_path/'measurements.csv'
+    frame.to_csv(csv_path,index=False)
+    saved=imports.ingest(csv_path.name,csv_path)
+    result=sql_analysis.run(saved['id'],AnalysisConfig(method=method,features=columns[:28]))
+    assert len(json.dumps(result,allow_nan=False).encode()) < 8*1024*1024
+    assert [entry['column'] for entry in result['column_results']] == columns[:28]
+    for entry in result['column_results']:
+        child=entry['result']
+        assert child['used_rows']==1455 and not child['sampled']
+        plot=child['plot']
+        assert 2 <= len(plot['data']) <= 5000//28
+        assert [plot['data'][i]['rank'] for i in (0,-1)] == [1,1455]
+        line=plot['qq']['reference_segments'][0]
+        assert [line['q1'],line['q3']]==pytest.approx(frame[entry['column']].quantile([.25,.75]).values)

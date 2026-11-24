@@ -3,6 +3,14 @@ from fastapi import HTTPException
 
 
 def run_columns(request, execute):
+    if request.method in {'qq','normality'}:
+        from .descriptive_distribution import QQ_DISPLAY_POINTS, qq_display_points
+        column_count = len(set(request.features))
+        token = qq_display_points.set(max(2, QQ_DISPLAY_POINTS // column_count))
+        try:
+            return _run_columns(request, execute)
+        finally:
+            qq_display_points.reset(token)
     if request.method=='bootstrap_mean_ci':
         from .bootstrap_policy import family_scope
         with family_scope(len(set(request.features))):

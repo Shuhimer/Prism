@@ -62,7 +62,7 @@ def _quartile_targets(n, numerator):
     return lower+1, lower+1+(residue != 0), Decimal(residue)/4
 
 
-def run(source,result):
+def run(source,result,*,include_selections=True):
     c = source.config
     if c.metric is not None:
         raise HTTPException(422,'QQ requires an original numeric measurement; materialize saved metric formulas first.')
@@ -129,10 +129,11 @@ def run(source,result):
                 coordinate_limited += coordinate_status != 'finite'
                 data.append({'x':normal_quantile(rank,n),'y':y,'rank':rank,'group_n':n,'observed':raw,'observed_text':text,'observed_status':raw_status,
                              'coordinate_status':coordinate_status,'group':g['g'],'group_key':group_key,'label':name,'tie_count':row['ties']})
-                conditions = [_condition(c.y,row['k'],dtype)]
-                if c.group:
-                    conditions.append(_condition(c.group,g['g'],group_type))
-                choices.append(selection(f'{c.y}: {text} · {name} · all {row["ties"]} tied source rows',*conditions))
+                if include_selections:
+                    conditions = [_condition(c.y,row['k'],dtype)]
+                    if c.group:
+                        conditions.append(_condition(c.group,g['g'],group_type))
+                    choices.append(selection(f'{c.y}: {text} · {name} · all {row["ties"]} tied source rows',*conditions))
             if n < 2:
                 continue
             quartiles = []
