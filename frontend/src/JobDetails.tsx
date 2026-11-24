@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 import { DetailSection } from './DetailSection';
 import { Table } from './components';
 import { ResultBasisView } from './ResultBasis';
+import { AgentMarkdown } from './features/ai/AgentMarkdown';
 import { jobStatusLabel,jobKindLabel } from './uiLabels';
 import type { Dataset,Job,ResultBasis } from './types';
 export function JobDetails({id,close,openDataset}:{id:string;close:()=>void;openDataset:(dataset:Dataset)=>Promise<void>}) {
@@ -27,7 +28,7 @@ export function JobDetails({id,close,openDataset}:{id:string;close:()=>void;open
        {job.error && <p className="context-status error" role="alert">{job.error}</p>}
        {job.result?.dataset_id && <button disabled={opening} className="button primary" onClick={() => void open(job.result!.dataset_id!)}>{t("데이터 열기")}</button>}
        {analysis && <div className="job-result"><ResultBasisView basis={analysis.basis}/>{analysis.notes.map(n => <p className="small-note" key={n}>{t(n)}</p>)}{analysis.tables.map((table,i) => <section key={i}><h3>{table.title}</h3><Table columns={table.columns} rows={table.rows}/></section>)}</div>}
-       {insight && <div className="job-result"><ResultBasisView basis={insight.basis}/><p className="job-insight">{insight.text}</p></div>}
+       {insight && <div className="job-result"><ResultBasisView basis={insight.basis}/>{insight.text&&<AgentMarkdown>{insight.text}</AgentMarkdown>}</div>}
      </>}
      <DetailSection title={t("Inputs and job reference")}>
        <dl className="context-facts"><dt>{t("Job ID")}</dt><dd><code>{id}</code></dd></dl>

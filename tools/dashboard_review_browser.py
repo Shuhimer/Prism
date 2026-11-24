@@ -92,7 +92,8 @@ def run(url,provider,out,rows):
   p.locator('.dashboard-toolbar-actions').get_by_role('button',name='객체 추가',exact=True).click()
   p.get_by_role('menuitem',name='Markdown',exact=True).click()
   markdown_dialog=p.get_by_role('dialog',name='캔버스 위젯 편집',exact=True)
-  markdown_body='# Round two notes\n\n- Review **verified**\n- Filters retained'
+  p.route('**/report-preview-image.png',lambda route:route.fulfill(content_type='image/png',body=image.getvalue()))
+  markdown_body='# Round two notes\n\n- Review **verified**\n- Filters retained\n\n| Region | Sales |\n| --- | ---: |\n| Seoul | 42 |\n\n![Map](/report-preview-image.png)\n\n<mark>Notes</mark>'
   markdown_dialog.locator('textarea').fill(markdown_body)
   markdown_dialog.get_by_role('button',name='저장',exact=True).click()
   wait_saved(lambda board:any(widget.get('kind')=='markdown' and widget.get('content')==markdown_body and widget.get('placed') is False for widget in board['widgets']))
@@ -102,6 +103,10 @@ def run(url,provider,out,rows):
   wait_saved(lambda board:any(widget['id']==markdown_widget['id'] and widget.get('placed') is True for widget in board['widgets']))
   markdown_canvas=p.locator('.canvas-item').filter(has=p.get_by_role('heading',name='Round two notes',exact=True))
   expect(markdown_canvas).to_be_visible()
+  expect(markdown_canvas.get_by_role('cell',name='42')).to_be_visible()
+  expect(markdown_canvas.get_by_role('img',name='Map')).to_be_visible()
+  expect(markdown_canvas).to_contain_text('<mark>Notes</mark>')
+  expect(markdown_canvas.locator('mark')).to_have_count(0)
   markdown_canvas.locator('.canvas-content-widget').get_by_role('button',name='위젯 편집',exact=True).click()
   markdown_dialog.locator('textarea').fill('# Round two notes\n\n- **Edited and saved**')
   markdown_dialog.get_by_role('button',name='저장',exact=True).click()

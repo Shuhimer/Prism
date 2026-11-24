@@ -29,7 +29,9 @@ def run(url,provider,out,rows):
    attempts.append(r.request.url)
    if stage[0]=='error':stage[0]='hold';r.fulfill(status=503,json={'detail':'Job observation temporarily unavailable'});return
    if stage[0]=='hold':pending.append(r);return
-   r.fulfill(json={'job':{**job,'status':'failed' if stage[0]=='failed' else 'succeeded','error':'Analysis fixture failed' if stage[0]=='failed' else None},'inputs':[{'id':upload.json()['id'],'name':'operations.csv'}]})
+   completed={**job,'kind':'agent_insight','status':'succeeded','result':{'value':{'text':'## 지역 매출\n\n| 지역 | 매출 |\n| --- | ---: |\n| 서울 | 42 |'}}}
+   outcome={**job,'status':'failed','error':'Analysis fixture failed'} if stage[0]=='failed' else completed
+   r.fulfill(json={'job':outcome,'inputs':[{'id':upload.json()['id'],'name':'operations.csv'}]})
   p.route('**/api/jobs/operation-ui/context',context)
   def profile(r):
    response=r.fetch();body=response.json();body['mode']='cluster';r.fulfill(response=response,json=body)
@@ -51,6 +53,8 @@ def run(url,provider,out,rows):
   if args.baseline:
    expect(dialog.get_by_role('button',name='다시 시도',exact=True)).to_have_count(0);print('REPRODUCED: transient observation error stops JobDetails forever without retry');b.close();return
   dialog.get_by_role('button',name='다시 시도',exact=True).click();p.wait_for_timeout(4500);assert len(pending)==1,len(pending);stage[0]='complete';pending[0].fulfill(json={'job':job,'inputs':[]});expect(dialog.get_by_role('status')).to_contain_text('완료',timeout=10000);p.screenshot(path=str(out/'02-job-recovered.png'))
+  expect(dialog.get_by_role('heading',name='지역 매출',exact=True)).to_be_visible()
+  expect(dialog.get_by_role('cell',name='42',exact=True)).to_be_visible()
   if args.round>=5:
    p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(out/'02b-job-mobile.png'));assert dialog.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1');p.set_viewport_size({'width':1440,'height':1000})
   dialog.get_by_role('button',name='닫기',exact=True).click()

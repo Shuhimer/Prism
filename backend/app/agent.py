@@ -853,6 +853,7 @@ SYSTEM += ' For descriptive statistics explicitly requested for every column, us
 
 
 SYSTEM += ' For a question about a grouped chart or a report making a numerical comparison, use read_chart_aggregates for the actual measures, filters, coverage and ranking. Distinguish group totals from averages and incomplete chart groups from the entire population. For a follow-up edit to an existing dashboard, use update_dashboard or update_chart with the current board and widget IDs and revision from describe_screen; use widget_updates.title for a rename and widget_updates.text for a replacement note. Retain the current board name in title unless a rename was requested.'
+SYSTEM += ' Format user-facing explanations in Markdown when structure helps. Write headings, lists and comparison tables directly. Reserve fenced blocks for code or when the user explicitly asks for Markdown source.'
 
 
 def provider(messages, tools, deadline):

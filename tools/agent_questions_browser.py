@@ -27,6 +27,35 @@ ROOT = Path(__file__).resolve().parents[1]
 GOAL = '전체 데이터로 보고서 만들어줘'
 TITLE = 'Question workflow verified report'
 MODEL = 'local-sse-contract-model'
+MARKDOWN_GOAL = '분석 결과를 형식 있는 한국어로 요약해 주세요.'
+MARKDOWN_RESPONSE = '''## 검증 결과
+
+한국어 **요약**을 확인했습니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 입력 행 수 | {rows} |
+| 상태 | 완료 |
+
+| 측정 지표 | 표본 수 | 평균값 | 중앙값 | 표준 편차 | 결측 행 | 최소값 | 최댓값 | 업데이트 시각 | 표준화 상태 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| 매출 | 20 | 12,300 | 11,950 | 820 | 0 | 4,200 | 19,600 | 2026-11-24 | 완료 |
+
+1. 첫 번째 항목
+2. 두 번째 항목
+
+- 다음 단계 하나
+- 다음 단계 둘
+
+```python
+print("Markdown code should stay inside its own horizontally scrollable region at 390px in this regression fixture.")
+```
+
+[상세 안내](https://example.com/report)'''
+
+
+def markdown_response(rows):
+    return MARKDOWN_RESPONSE.format(rows=f'{rows:,}')
 
 
 def sse_message(message):
@@ -82,6 +111,8 @@ class Provider(BaseHTTPRequestHandler):
         system = next((m.get('content', '') for m in messages if m.get('role') == 'system'), '')
         if system.startswith('Generate next user prompts for Prism'):
             return {'content': '{"prompts":[]}'}
+        if any(m.get('role') == 'user' and m.get('content') == MARKDOWN_GOAL for m in messages):
+            return {'content': markdown_response(self.server.fixture_rows)}
         if not payload.get('tools'):
             if any(isinstance(m.get('content'), list) for m in messages):
                 return {'content': 'Text-only fixture'}  # Capability probe; never claim vision support.
@@ -236,6 +267,44 @@ def run_browser(url, provider, output, rows):
             assert not errors, errors
             expect(page.locator('.canvas-item .loading')).to_have_count(0, timeout=30000)
             page.screenshot(path=str(output / '02-report.png'))
+            def assert_markdown_turn():
+                turn = panel.locator('.agent-turn.assistant').filter(has=page.locator('.markdown-view h2', has_text='검증 결과')).last
+                markdown = turn.locator('.markdown-view')
+                expect(markdown.locator('h2')).to_have_count(1)
+                expect(markdown.locator('table')).to_have_count(2)
+                expect(markdown.locator('table').nth(0).locator('thead th')).to_have_count(2)
+                expect(markdown.locator('table').nth(0).locator('tbody tr')).to_have_count(2)
+                expect(markdown.locator('table').nth(1).locator('thead th')).to_have_count(10)
+                expect(markdown.locator('table').nth(1).locator('tbody tr')).to_have_count(1)
+                expect(markdown.locator('ol > li')).to_have_count(2)
+                expect(markdown.locator('ul > li')).to_have_count(2)
+                expect(markdown.locator('pre code')).to_contain_text('Markdown code should stay inside its own horizontally scrollable region')
+                expect(markdown.get_by_role('link', name='상세 안내')).to_have_attribute('href', 'https://example.com/report')
+                expect(markdown.get_by_text('한국어', exact=False)).to_be_visible()
+                return turn
+            def expose_markdown(turn):
+                turn.locator('.markdown-view h2').scroll_into_view_if_needed()
+                expect(turn.locator('.markdown-view h2')).to_be_in_viewport()
+            def assert_mobile_markdown_layout(turn):
+                expose_markdown(turn)
+                table_scroll = turn.locator('.markdown-table-scroll').nth(1)
+                table_box = table_scroll.bounding_box()
+                assert table_box and table_box['x'] >= 0 and table_box['x'] + table_box['width'] <= 390, table_box
+                assert table_scroll.evaluate('(node) => node.scrollWidth > node.clientWidth'), 'Wide Markdown table must scroll inside its wrapper'
+                code = turn.locator('pre')
+                code_box = code.bounding_box()
+                assert code_box and code_box['x'] >= 0 and code_box['x'] + code_box['width'] <= 390, code_box
+                assert code.evaluate('(node) => node.scrollWidth > node.clientWidth'), 'Long Markdown code must scroll inside its own block'
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            composer.fill(MARKDOWN_GOAL)
+            composer.press('Enter')
+            expect(panel.locator('.markdown-view h2', has_text='검증 결과')).to_be_visible(timeout=60000)
+            stored_runs = page.request.get(url + '/api/agent/runs').json()['runs']
+            markdown_run = next(run for run in stored_runs if run['request']['message'] == MARKDOWN_GOAL)
+            markdown_run = page.request.get(url + '/api/agent/runs/' + markdown_run['id']).json()
+            assert markdown_run['state'] == 'completed'
+            assert markdown_run['reply']['message'] == markdown_response(rows)
+            markdown_turn = assert_markdown_turn()
             for theme in ['dark', 'light']:
                 page.evaluate('(theme)=>document.documentElement.dataset.theme=theme', theme)
                 page.screenshot(path=str(output / f'05-chat-{theme}.png'))
@@ -252,7 +321,33 @@ def run_browser(url, provider, output, rows):
                     assert notice_box['y'] + notice_box['height'] <= composer_box['y'] or notice_box['y'] >= composer_box['y'] + composer_box['height'], (notice_box, composer_box)
                     toast_checks += 1
                 page.screenshot(path=str(output / f'06-chat-{width}.png'))
+                if width == 390:
+                    markdown_turn = assert_markdown_turn()
+                    assert_mobile_markdown_layout(markdown_turn)
+                    markdown_box = markdown_turn.bounding_box()
+                    assert markdown_box
+                    page.screenshot(path=str(output / '08-agent-markdown-current-390.png'))
+                    markdown_turn.locator('.markdown-view').screenshot(path=str(output / '08-agent-markdown-current-content.png'))
             assert toast_checks >= 1, 'Toast must be present while checking composer overlap'
+            page.set_viewport_size({'width': 1600, 'height': 1100})
+            panel.get_by_role('button', name='에이전트 닫기', exact=True).click()
+            expect(panel).to_have_count(0)
+            # Load the completed server run in a fresh client session to exercise the restored transcript renderer.
+            page.reload()
+            page.locator('#library-data-tab').click()
+            page.locator('.library-search input').fill('Question workflow fixture')
+            page.locator('.dataset-list button').filter(has_text='Question workflow fixture').click()
+            page.get_by_role('button', name='AI 에이전트', exact=True).click()
+            panel = page.locator('.agent-panel')
+            panel.locator('.agent-task-history > summary').click()
+            markdown_task = panel.locator('.agent-task-history li').filter(has_text=MARKDOWN_GOAL)
+            markdown_task.get_by_role('button', name='작업 열기', exact=True).click()
+            markdown_turn = assert_markdown_turn()
+            page.set_viewport_size({'width': 390, 'height': 900})
+            markdown_turn = assert_markdown_turn()
+            assert_mobile_markdown_layout(markdown_turn)
+            page.screenshot(path=str(output / '09-agent-markdown-restored-390.png'))
+            markdown_turn.locator('.markdown-view').screenshot(path=str(output / '09-agent-markdown-restored-content.png'))
             page.set_viewport_size({'width': 1600, 'height': 1100})
             panel.get_by_role('button', name='에이전트 닫기', exact=True).click()
             expect(panel).to_have_count(0)
@@ -263,8 +358,8 @@ def run_browser(url, provider, output, rows):
             page.screenshot(path=str(output / '07-saved-report.png'))
             assert not api_errors, api_errors
             assert not errors, errors
-            (output / 'result.json').write_text(json.dumps({'rows': rows, 'columns': 300, 'provider': 'deterministic local SSE fixture', 'run_requests': len(requests), 'question_recovered_after_reload': True, 'run_state': run['state'], 'provider_requests': len(provider.requests), 'widgets': len(saved['widgets']), 'charts': chart_count, 'analysis_means': means, 'saved_report_reloaded': True, 'responsive_widths': [780, 390], 'toast_overlap_checks': toast_checks, 'api_errors': api_errors, 'analysis_status': job['status'], 'page_errors': errors}, indent=2))
-            print(f'PASS: {rows:,} rows / 300 columns; real SSE tools; recovered questions and answers; original goal/model/summary; verified means; saved/reloaded {chart_count}-chart report; mobile composer clear of notices')
+            (output / 'result.json').write_text(json.dumps({'rows': rows, 'columns': 300, 'provider': 'deterministic local SSE fixture', 'run_requests': len(requests), 'question_recovered_after_reload': True, 'markdown_current_and_restored': True, 'markdown_elements': ['Korean text', 'heading', 'table', 'ordered list', 'unordered list', 'code', 'link'], 'run_state': run['state'], 'provider_requests': len(provider.requests), 'widgets': len(saved['widgets']), 'charts': chart_count, 'analysis_means': means, 'saved_report_reloaded': True, 'responsive_widths': [780, 390], 'toast_overlap_checks': toast_checks, 'api_errors': api_errors, 'analysis_status': job['status'], 'page_errors': errors}, indent=2))
+            print(f'PASS: {rows:,} rows / 300 columns; real SSE tools; recovered questions and answers; original goal/model/summary; verified means; current and restored Korean Markdown (heading/table/lists/code/link) at 390px; saved/reloaded {chart_count}-chart report; mobile composer clear of notices')
         except Exception:
             page.screenshot(path=str(output / 'failure.png'), full_page=True)
             raise
