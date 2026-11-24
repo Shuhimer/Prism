@@ -1,4 +1,6 @@
 {
+  "Drop rows missing the selected column": "删除所选列存在缺失值的行",
+  "Set IQR outliers to missing": "将四分位距法识别的异常值设为缺失值",
   " (필터 적용 중)": "(过滤器已使用)",
   " · {0}행 · {1} · {2}": "· {0} 行 · {1} · {2}",
   " · 삭제 {0}": "· 删除 {0}",

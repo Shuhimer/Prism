@@ -6,7 +6,7 @@ const operations:Record<string,{icon:LucideIcon;group:Group}>={
  source:{icon:Database,group:'sources'},join:{icon:GitMerge,group:'sources'},concat:{icon:Layers,group:'sources'},output:{icon:Database,group:'sources'},
  calculate:{icon:Calculator,group:'transform'},infer_all:{icon:Sparkles,group:'transform'},infer:{icon:Braces,group:'transform'},cast:{icon:ArrowLeftRight,group:'transform'},python:{icon:Code2,group:'transform'},
  replace:{icon:Replace,group:'text'},trim:{icon:Scissors,group:'text'},lower:{icon:ArrowDownAZ,group:'text'},upper:{icon:ArrowUpAZ,group:'text'},rename:{icon:LetterText,group:'text'},
- fill_null:{icon:Type,group:'rows'},drop:{icon:Trash2,group:'rows'},filter:{icon:Filter,group:'rows'},unique:{icon:Rows3,group:'rows'},
+ drop_missing:{icon:Filter,group:'rows'},outliers_to_null:{icon:Filter,group:'rows'},fill_null:{icon:Type,group:'rows'},drop:{icon:Trash2,group:'rows'},filter:{icon:Filter,group:'rows'},unique:{icon:Rows3,group:'rows'},
 };
 export const nodeGroups:Group[]=['sources','transform','text','rows'];
 export function nodeGroupLabel(group:Group){return t({sources:'Sources & joins',transform:'Calculate & convert',text:'Text & names',rows:'Rows & missing values'}[group]);}

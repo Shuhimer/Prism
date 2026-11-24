@@ -97,7 +97,12 @@ def validate_analysis(identifier: str, config: dict):
     try:parsed=AnalysisConfig.model_validate(config)
     except ValidationError as exc:
         return {'valid':False,'errors':['.'.join(map(str,item['loc']))+': '+item['msg'] for item in exc.errors(include_input=False)],'warnings':[],'valid_rows':None}
-    return check(identifier,parsed)
+    if enabled():
+        # HTTP preflight reads the same versioned Parquet objects as the workers.
+        from ...cluster import blobs
+        with blobs.cache_scope():
+            return check(identifier, parsed)
+    return check(identifier, parsed)
 
 
 @router.post('/api/datasets/{identifier}/analysis')

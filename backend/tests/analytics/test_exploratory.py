@@ -117,3 +117,29 @@ def test_kruskal_rejects_insufficient_or_constant_remaining_groups(tmp_path,monk
 
 def test_mannwhitney_still_requires_both_groups():
     with pytest.raises(HTTPException):run(pd.DataFrame({'x':[1,2,3],'g':['A','A','B']}),AnalysisConfig(method='mannwhitney',features=['x'],group='g'))
+
+
+@pytest.mark.parametrize('settings', [
+    {'method': 'normality', 'features': ['x']},
+    {'method': 'kruskal', 'features': ['x'], 'group': 'group_name'},
+    {'method': 'regression', 'features': ['x'], 'target': 'y'},
+])
+def test_sparse_csv_validates_and_executes_using_only_required_columns(tmp_path, monkeypatch, settings):
+    from fastapi.testclient import TestClient
+    from app import storage
+    from app.main import app
+
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'sparse.sqlite')
+    data = pd.DataFrame({'x': np.arange(80, dtype=float), 'y': np.arange(80)**2,
+                         'group_name': ['A', 'B'] * 40, 'unused': [None] * 80})
+    data.loc[::8, 'x'] = np.nan
+    data.loc[1::5, 'y'] = np.nan
+    with TestClient(app) as client:
+        upload = client.post('/api/datasets', files={'file': ('sparse.csv', data.to_csv(index=False).encode(), 'text/csv')})
+        assert upload.status_code == 200, upload.text
+        path = f'/api/datasets/{upload.json()["id"]}/analysis'
+        checked = client.post(path + '/validate', json=settings)
+        assert checked.status_code == 200 and checked.json()['valid'], checked.text
+        result = client.post(path, json=settings)
+        assert result.status_code == 200, result.text
+        assert result.json()['method'] == settings['method']

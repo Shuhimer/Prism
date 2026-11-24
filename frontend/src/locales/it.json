@@ -1,4 +1,6 @@
 {
+  "Drop rows missing the selected column": "Elimina le righe con valori mancanti nella colonna selezionata",
+  "Set IQR outliers to missing": "Segna come mancanti i valori anomali secondo l’IQR",
   " (필터 적용 중)": "(Il filtro è in uso)",
   " · {0}행 · {1} · {2}": "· {0} righe · {1} · {2}",
   " · 삭제 {0}": "· Rimuovere {0}",

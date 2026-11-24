@@ -1,4 +1,6 @@
 {
+  "Drop rows missing the selected column": "Drop rows missing the selected column",
+  "Set IQR outliers to missing": "Set IQR outliers to missing",
   " (필터 적용 중)": "(Filter is in use)",
   " · {0}행 · {1} · {2}": "· {0} rows · {1} · {2}",
   " · 삭제 {0}": "· Delete {0}",

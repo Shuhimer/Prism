@@ -124,3 +124,16 @@ def test_footer_count_does_not_read_column_data(remote):
         requests=len(store.requests)
         assert ranged.row_count(item)==40000 and len(store.requests)==requests
         assert all(int(r['Range'].split('=')[1].split('-')[0])>item['size']-131072 for r in store.requests)
+
+
+def test_analysis_validation_reads_cluster_object(remote, monkeypatch):
+    from app.features.datasets import api
+    item, store = remote
+    profile = {'rows': 40000, 'columns': [{'name': 'c0', 'dtype': 'BIGINT', 'numeric': True}]}
+    monkeypatch.setattr(api, 'enabled', lambda: True)
+    monkeypatch.setattr(api.service, 'get', lambda _: profile)
+    monkeypatch.setattr(storage, 'metadata_profile', lambda _: profile)
+    monkeypatch.setattr(storage, 'definition', lambda _: {'kind': 'file', 'object': item})
+    result = api.validate_analysis('remote-dataset', {'method': 'normality', 'features': ['c0']})
+    assert result['valid'], result['errors']
+    assert store.requests

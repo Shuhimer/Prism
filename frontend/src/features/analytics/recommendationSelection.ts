@@ -8,3 +8,19 @@ export function recommendedSelection(recommended:string[],current:string[],minim
  const names=keepCurrent?[...new Set([...current,...ranked])].slice(0,limit):ranked.slice(0,limit);
  return names.length>=minimum?names:null;
 }
+
+/** Try smaller complete-case cohorts while preserving backend screening and explicit choices. */
+export function validationChoices(first:string[], ranked:string[], minimumFeatures:number, allowFallback:boolean){
+ const choices=[first];
+ if(!allowFallback)return choices;
+ const minimum=Math.max(1,minimumFeatures);
+ for(let size=first.length;size>minimum;){
+  size=Math.max(minimum,Math.floor(size/2));
+  choices.push(first.slice(0,size));
+ }
+ for(let start=0;start+minimum<=ranked.length&&choices.length<10;start++){
+  const alternative=ranked.slice(start,start+minimum);
+  if(!choices.some(names=>names.length===alternative.length&&names.every((name,i)=>name===alternative[i])))choices.push(alternative);
+ }
+ return choices;
+}

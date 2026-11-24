@@ -6,7 +6,7 @@ export function applyStepColumns(names:string[],steps:PreparationStep[]):string[
     const output=step.output.trim();
     if(step.kind==='drop')names=names.filter(name=>name!==step.column);
     else if(step.kind==='rename')names=names.map(name=>name===step.column?output:name);
-    else if(!['filter','unique','infer','infer_all'].includes(step.kind)&&output&&!names.includes(output))names=[...names,output];
+    else if(!['drop_missing','outliers_to_null','filter','unique','infer','infer_all'].includes(step.kind)&&output&&!names.includes(output))names=[...names,output];
   }
   return names.filter(Boolean);
 }
@@ -18,7 +18,7 @@ export function stepIssue(step:PreparationStep,names:string[]):string {
   if(step.kind==='replace'&&!step.find)return 'Enter the text to replace.';
   if(step.kind==='drop'&&names.length===1)return 'Keep at least one input column.';
   if(step.kind==='rename'&&output!==step.column&&names.includes(output))return 'The result column already exists. Choose another name.';
-  if(!['drop','filter','unique','infer','infer_all','rename'].includes(step.kind)&&output&&names.includes(output)&&(step.kind==='calculate'||output!==step.column)&&!step.overwrite)return 'The result column already exists. Enable overwrite or choose another name.';
+  if(!['drop_missing','outliers_to_null','drop','filter','unique','infer','infer_all','rename'].includes(step.kind)&&output&&names.includes(output)&&(step.kind==='calculate'||output!==step.column)&&!step.overwrite)return 'The result column already exists. Enable overwrite or choose another name.';
   return '';
 }
 export function nodeIssue(node:PreparationNode,columns:(id:string)=>string[],pythonEnabled=true,executing=false):string {

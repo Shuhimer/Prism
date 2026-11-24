@@ -1,4 +1,6 @@
 {
+  "Drop rows missing the selected column": "Zeilen mit fehlendem Wert in der gewählten Spalte entfernen",
+  "Set IQR outliers to missing": "IQR-Ausreißer als fehlend markieren",
   " (필터 적용 중)": "(Der Filter ist in Gebrauch)",
   " · {0}행 · {1} · {2}": "· {0} Zeilen · {1} · {2}",
   " · 삭제 {0}": "· Löschen {0}",

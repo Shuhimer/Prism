@@ -6,7 +6,7 @@ import ts from 'typescript';
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const load=async path=>import('data:text/javascript;base64,'+Buffer.from(compile(await readFile(new URL(path,import.meta.url),'utf8'))).toString('base64'));
 const batch=await load('../../src/features/charts/batchCharts.ts');
-const {recommendedSelection}=await load('../../src/features/analytics/recommendationSelection.ts');
+const {recommendedSelection,validationChoices}=await load('../../src/features/analytics/recommendationSelection.ts');
 
 test('builder selection builds shared-X multi-Y templates and arbitrary chart collections, scoped to one dataset',()=>{
  const dataset={id:'d1',columns:[{name:'region',numeric:false,dtype:'VARCHAR'},{name:'revenue',numeric:true,dtype:'FLOAT'},{name:'date',numeric:false,dtype:'DATE'}]};
@@ -93,4 +93,10 @@ test('an automatically named multi-chart uses the measure on each card',()=>{
  const charts=batch.batchConfigs(template,['revenue','profit'],['revenue','profit'],format);
  assert.deepEqual(charts.map(c=>c.title),['Sum of revenue by day','Sum of profit by day']);
  assert.ok(charts.every(c=>c.auto_title));
+});
+
+test('overlapping missing values can fall back to a screened subset without replacing explicit choices',()=>{
+ const ranked=['a','b','c','d'];
+ assert.deepEqual(validationChoices(ranked, ranked, 2, true), [ranked,['a','b'],['b','c'],['c','d']]);
+ assert.deepEqual(validationChoices(ranked, ranked, 2, false), [ranked]);
 });

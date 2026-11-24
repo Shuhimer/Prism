@@ -25,7 +25,7 @@ def capabilities():
 
 class Step(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'infer', 'infer_all', 'cast', 'rename', 'drop', 'filter', 'unique']
+    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'drop_missing', 'outliers_to_null', 'infer', 'infer_all', 'cast', 'rename', 'drop', 'filter', 'unique']
     column: str = Field(default='', max_length=512)
     output: str = Field(default='', max_length=512)
     expression: str = Field(default='', max_length=4000)
@@ -160,6 +160,26 @@ def gui_plan(frame, steps):
                 from .features.datasets.inference import infer_plan
                 frame=infer_plan(frame,None if step.kind=='infer_all' else [step.column])
             elif step.kind=='drop': frame=frame.drop(step.column)
+            elif step.kind=='drop_missing':
+                col = pl.col(step.column)
+                dtype = frame.collect_schema()[step.column]
+                keep = col.is_not_null()
+                if dtype.is_float():
+                    keep = col.is_finite()
+                elif dtype == pl.String:
+                    keep = col.str.strip_chars().ne('')
+                frame = frame.filter(keep)
+            elif step.kind=='outliers_to_null':
+                if not frame.collect_schema()[step.column].is_numeric():
+                    raise HTTPException(422, 'IQR 이상치 처리는 수치형 컬럼을 선택하세요.')
+                col = pl.col(step.column)
+                finite = col.filter(col.is_finite())
+                low = finite.quantile(0.25, interpolation='linear')
+                high = finite.quantile(0.75, interpolation='linear')
+                spread = high - low
+                outside = (col < low - 1.5 * spread) | (col > high + 1.5 * spread)
+                exclude = ~col.is_finite() | ((finite.count() >= 4) & (spread > 0) & outside)
+                frame = frame.with_columns(pl.when(exclude).then(None).otherwise(col).alias(step.column))
             elif step.kind=='unique': frame=frame.unique(subset=[step.column],keep='first',maintain_order=True)
             elif step.kind=='filter': frame=frame.filter(expression(step.expression,names))
             else:

@@ -482,3 +482,10 @@ def test_non_native_join_modes_still_reject_duplicate_keys(source,how,expected):
     assert error.value.status_code==422 and 'cardinality' in error.value.detail
     graph[1]['join_validation']='m:m'
     assert prep.run(left['id'],dag(left,graph,'merge').model_dump())['rows']==expected
+
+def test_clean_only_selected_measure_and_keep_other_missing_columns():
+    frame=pl.DataFrame({'x':[1.,2.,3.,4.,99.,None,float('nan')],'unused':[None]*7})
+    steps=[prep.Step(kind=k,column='x') for k in ('outliers_to_null','drop_missing')]
+    assert prep.gui_plan(frame.lazy(),steps).collect()['x'].to_list()==[1.,2.,3.,4.]
+    labels=pl.DataFrame({'label':['  ','A',None,' B ']})
+    assert prep.gui_plan(labels.lazy(),[prep.Step(kind='drop_missing',column='label')]).collect()['label'].to_list()==['A',' B ']
