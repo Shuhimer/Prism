@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "Edit preprocessing workflow",
+  "Saved preprocessing steps are unavailable.": "Saved preprocessing steps are unavailable.",
   "Drop rows missing the selected column": "Drop rows missing the selected column",
   "Set IQR outliers to missing": "Set IQR outliers to missing",
   " (필터 적용 중)": "(Filter is in use)",

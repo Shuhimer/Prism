@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "前処理ワークフローを編集",
+  "Saved preprocessing steps are unavailable.": "保存した前処理ステップを読み込めません。",
   "Drop rows missing the selected column": "指定列が欠損している行を削除",
   "Set IQR outliers to missing": "四分位範囲に基づく外れ値を欠損値に変換",
   " (필터 적용 중)": "(フィルターが使われている)",

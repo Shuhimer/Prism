@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "Editar flujo de preprocesamiento",
+  "Saved preprocessing steps are unavailable.": "Los pasos guardados no están disponibles.",
   "Drop rows missing the selected column": "Eliminar filas con valores ausentes en la columna seleccionada",
   "Set IQR outliers to missing": "Marcar como ausentes los valores atípicos según el RIC",
   " (필터 적용 중)": "(El filtro está en uso)",

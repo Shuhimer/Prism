@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "प्रीप्रोसेसिंग वर्कफ़्लो संपादित करें",
+  "Saved preprocessing steps are unavailable.": "सहेजे गए प्रीप्रोसेसिंग चरण उपलब्ध नहीं हैं।",
   "Drop rows missing the selected column": "चुने हुए कॉलम में अनुपस्थित मान वाली पंक्तियाँ हटाएँ",
   "Set IQR outliers to missing": "IQR के आधार पर बाहरी मानों को अनुपस्थित चिह्नित करें",
   " (필터 적용 중)": "(फिल्टर का उपयोग किया जा रहा है)",

@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "Изменить процесс предобработки",
+  "Saved preprocessing steps are unavailable.": "Сохранённые шаги предобработки недоступны.",
   "Drop rows missing the selected column": "Удалить строки с пропусками в выбранном столбце",
   "Set IQR outliers to missing": "Заменить выбросы по межквартильному размаху на пропуски",
   " (필터 적용 중)": "(Филтер используется в качестве фильтра)",

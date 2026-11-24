@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "编辑预处理工作流",
+  "Saved preprocessing steps are unavailable.": "无法加载已保存的预处理步骤。",
   "Drop rows missing the selected column": "删除所选列存在缺失值的行",
   "Set IQR outliers to missing": "将四分位距法识别的异常值设为缺失值",
   " (필터 적용 중)": "(过滤器已使用)",

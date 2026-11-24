@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "전처리 워크플로 편집",
+  "Saved preprocessing steps are unavailable.": "저장된 전처리 단계를 불러올 수 없습니다.",
   "Drop rows missing the selected column": "기준 컬럼의 결측 행 제거",
   "Set IQR outliers to missing": "IQR 이상치를 결측값으로 변환",
   " (필터 적용 중)": " (필터 적용 중)",

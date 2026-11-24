@@ -49,6 +49,12 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='모든 출력 데이터셋 생성',exact=True).click()
  expect(page.locator('.dag-created')).to_have_count(2,timeout=30000)
  rows=page.request.get(args.url+'/api/datasets').json()
- assert any(d['name']=='고액 주문' and d['rows']==140 for d in rows)
+ output=next(d for d in rows if d['name']=='고액 주문' and d['rows']==140)
+ navigation_item(page,'데이터 관리').click()
+ page.locator(f'.management-asset[data-dataset-id="{output["id"]}"]').click()
+ page.get_by_role('button',name='전처리 워크플로 편집',exact=True).click()
+ expect(page.locator('.dag-card.gui.selected')).to_contain_text('행 필터')
+ page.get_by_role('button',name='노드 설정',exact=True).click()
+ expect(dialog.get_by_role('textbox',name='필터 조건 · 직접 편집 가능')).to_have_value('col("adjusted") > 2000')
  assert not errors,errors
  browser.close();print('PASS: drag/drop, create/edit cancel, modal validation, three widths, preview and two actual outputs (240/140 rows).')

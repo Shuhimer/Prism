@@ -1,4 +1,6 @@
 {
+  "Edit preprocessing workflow": "تعديل سير عمل المعالجة المسبقة",
+  "Saved preprocessing steps are unavailable.": "خطوات المعالجة المسبقة المحفوظة غير متاحة.",
   "Drop rows missing the selected column": "حذف الصفوف ذات القيم المفقودة في العمود المحدد",
   "Set IQR outliers to missing": "تحويل القيم المتطرفة حسب المدى الربيعي إلى قيم مفقودة",
   " (필터 적용 중)": "(يتم استخدام الفلتر)",

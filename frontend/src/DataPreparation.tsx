@@ -33,7 +33,7 @@ const literal = (value:string):unknown => { try { const parsed=JSON.parse(value)
 const pythonLiteral = (value:string) => { const parsed=literal(value); return parsed===null?'None':parsed===true?'True':parsed===false?'False':JSON.stringify(parsed); };
 const payloadSteps = (steps:Step[]) => steps.map(({id: _id, ...step}) => ({...step,value:literal(step.value)}));
 
-export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,onSource}:{datasets:DatasetInfo[];selectedId:string;onCreated:(d:Dataset)=>Promise<void>;refreshDatasets:()=>Promise<void>;onSource?:(id:string)=>void}) {
+export function DataPreparation({recipeToEdit,clearRecipeToEdit,datasets,selectedId,onCreated,refreshDatasets,onSource}:{recipeToEdit?:string;clearRecipeToEdit?:()=>void;datasets:DatasetInfo[];selectedId:string;onCreated:(d:Dataset)=>Promise<void>;refreshDatasets:()=>Promise<void>;onSource?:(id:string)=>void}) {
   const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
   const [agentOpen,setAgentOpen]=useState(false),[sqlAdvice,setSqlAdvice]=useState<AgentProposal|null>(null);
   const [sourceId,setSourceId]=useState(selectedId || datasets[0]?.id || '');
@@ -135,7 +135,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
     finally{if(pending.current===controller){running.current=false;if(!controller.signal.aborted)setBusy(false);}}
   }
   const physical=source?.managed_source?.current_version_id || source?.id || '';
-  const history=(source as (Dataset & {preparation?:{source_id:string;recipe:{name:string;mode:'gui'|'python'|'workflow'|'dag';graph?:Node[];nodes?:Node[];steps:Step[];code:string;timeout_seconds:number}}}) | null)?.preparation;
+  const history=(source as (Dataset & {preparation?:{source_id:string;recipe:{name:string;mode:'gui'|'python'|'workflow'|'dag';target?:string;graph?:Node[];nodes?:Node[];steps:Step[];code:string;timeout_seconds:number}}}) | null)?.preparation;
   const recipe=(target=active==='source'?(compiled.find(n=>n.output_name)?.id||compiled[0]?.id||''):active)=>({name:compiled.find(n=>n.id===target)?.output_name||compiled.find(n=>n.id===target)?.name||t("전처리 결과"),mode:'dag',graph:compiled.map(n=>({...n,steps:n.mode==='gui'?payloadSteps(n.steps):[]})),target,expected_version:physical,preview_columns:previewColumns});
   const agentContext={page:'preparation',dataset_id:sourceId,text:t("전처리 DAG 편집 화면. 원본 행 없이 메타데이터로 GUI/Python 및 SQL 튜닝 초안을 제안하세요."),preparation:{recipe:(compiled.length?recipe():{name:t('전처리 결과'),mode:'gui',steps:[],expected_version:physical,preview_columns:previewColumns}) as Record<string,unknown>,selected_node:active}};
   async function applyAgent(proposal:AgentProposal){
@@ -151,11 +151,19 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
   function restore(){
     if(!history)return;
     const saved=history.recipe;
-    const raw=saved.mode==='dag'?saved.graph||[]:saved.mode==='workflow'?saved.nodes||[]:[{...graphDefaults,...saved,id:'legacy',parent:'source',output_name:saved.name,x:400,y:70,name:saved.mode==='gui'?t("GUI 전처리"):t("Python 전처리")}];
+    const raw=saved.mode==='dag'?saved.graph||[]:saved.mode==='workflow'?saved.nodes||[]:[{...graphDefaults,mode:saved.mode,steps:saved.steps,code:saved.code,timeout_seconds:saved.timeout_seconds,id:'legacy',parent:'source',output_name:saved.name,x:400,y:70,name:saved.mode==='gui'?t("GUI 전처리"):t("Python 전처리")}];
     const restored=raw.map((n,i)=>({...graphDefaults,...n,id:saved.mode==='dag'?n.id:`restored-${i}`,parent:saved.mode==='dag'?n.parent:i?`restored-${i-1}`:'source',output_name:saved.mode==='dag'?n.output_name:i===raw.length-1?saved.name:'',x:saved.mode==='dag'?n.x:(i+1)*310,y:saved.mode==='dag'?n.y:70,mode:n.mode as Mode,steps:n.steps.map(s=>({...s,id:uuid(),value:typeof s.value==='string'?s.value:JSON.stringify(s.value)}))}));
-    if(restored.length)selectNode(restored[0],restored);
+    if(!restored.length){setError(t('Saved preprocessing steps are unavailable.'));return;}
+    selectNode(restored.find(n=>n.id===saved.target)||restored[restored.length-1],restored);
     setSourceId(history.source_id);setPreview(null);setResult(null);
   }
+
+  useEffect(()=>{
+    if(!recipeToEdit||source?.id!==recipeToEdit||sourceId!==recipeToEdit)return;
+    clearRecipeToEdit?.();
+    if(history?.recipe)restore();
+    else setError(t('Saved preprocessing steps are unavailable.'));
+  },[recipeToEdit,source,sourceId]);
 
   function executionIssue(id:string){
     try{for(const node of pathTo(compiled,id)){const issue=nodeIssue(node,columnsAt,python,true);if(issue)return `${node.name}: ${t(issue)}`;}}catch(reason){return reason instanceof Error?reason.message:String(reason);}
@@ -212,7 +220,7 @@ export function DataPreparation({datasets,selectedId,onCreated,refreshDatasets,o
     <div className="prepare-source"><SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/></div>
     {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
     <InputStatus datasetId={sourceId} version={version}/>
-    {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("원본에서 이 전처리 설정 다시 사용")}</button></div>}
+    {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("Edit preprocessing workflow")}</button></div>}
     <PreparationGraph palette={[...kinds.map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');setPreview(null);setResult(null);setPreviewColumns([]);setError('');setStatus('');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,...boundedNodePosition(x,y)}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
     <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>setAgentOpen(true)}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
     <details className="prepare-help"><summary>{t("Workflow help")}</summary><p className="small-note">{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</p></details>

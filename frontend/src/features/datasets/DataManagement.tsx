@@ -19,7 +19,7 @@ export type DataManagementProps = {
   datasets: DatasetInfo[]; dataset: Dataset | null; selectedId: string;
   onSelect: (id: string) => void; onUpload: () => void; onFile: (file: File) => Promise<true | string>;
   onDelete: (info: DatasetInfo) => void; onCreated: (info: Dataset) => Promise<void>;
-  onExplore: (id: string) => void; onSummarize: (id: string) => void; onPrepare: (id: string) => void;
+  onExplore: (id: string) => void; onSummarize: (id: string) => void; onPrepare: (id: string, edit?: boolean) => void;
   shared: boolean; canDelete: boolean; busy: boolean; refreshDatasets: () => Promise<void>; onConnections?: () => void;
 };
 export function DataManagement({ importedDatasetId, onImportRevealed, datasets, dataset, selectedId, onSelect, onUpload, onFile, onDelete, onCreated, onExplore, onSummarize, onPrepare, shared, canDelete, busy, refreshDatasets, onConnections }: DataManagementProps) {
@@ -75,6 +75,7 @@ export function DataManagement({ importedDatasetId, onImportRevealed, datasets, 
       <div className="button-row management-next-actions">
         <button type="button" className="button primary" disabled={busy} onClick={() => onExplore(selected.id)}>{t('데이터 탐색')}<ArrowRight size={15} aria-hidden="true"/></button>
         <button type="button" className="button" disabled={busy} onClick={() => onSummarize(selected.id)}><Calculator size={15} aria-hidden="true"/>{t('Summarize this dataset')}</button>
+        {(selected.lineage?.operation==='preparation'||!!(currentDataset&&'preparation' in currentDataset&&currentDataset.preparation))&&<button type="button" className="button" disabled={busy} onClick={()=>onPrepare(selected.id,true)}><Workflow size={15} aria-hidden="true"/>{t('Edit preprocessing workflow')}</button>}
         <button type="button" className="button" disabled={busy} onClick={() => onPrepare(selected.id)}><Workflow size={15} aria-hidden="true"/>{t('Use in preprocessing')}</button>
       </div>
       {selected.classification==='derived'&&!selected.managed_source&&<RenewablePreparation key={selected.id} datasetId={selected.id} onCreated={refreshDatasets}/>}
