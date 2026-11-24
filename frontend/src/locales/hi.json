@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "माध्यिका से रिक्त मान भरें",
+  "Sort ascending": "आरोही क्रम",
+  "Sort descending": "अवरोही क्रम",
+  "Review missing values in {0} ({1})": "{0} में अनुपस्थित मान देखें ({1})",
+  "Name this output": "आउटपुट का नाम दें",
   "Edit preprocessing workflow": "प्रीप्रोसेसिंग वर्कफ़्लो संपादित करें",
   "Saved preprocessing steps are unavailable.": "सहेजे गए प्रीप्रोसेसिंग चरण उपलब्ध नहीं हैं।",
   "Drop rows missing the selected column": "चुने हुए कॉलम में अनुपस्थित मान वाली पंक्तियाँ हटाएँ",

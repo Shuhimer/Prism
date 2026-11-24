@@ -135,3 +135,7 @@
 .prepare-key-pairs:empty{display:none}.prepare-key-pairs li{display:grid;grid-template-columns:24px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:6px;padding:6px 10px;font-size:12px;border-bottom:1px solid var(--divider)}
 .prepare-key-pairs li:last-child{border-bottom:0}.prepare-key-pairs code{overflow-wrap:anywhere}
 .dag-merge>.prepare-source{align-items:start}
+
+.prepare-missing-start{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.prepare-missing-start .button{max-width:100%;overflow-wrap:anywhere}
+.preparation-palette-groups[hidden],.preparation-node-search[hidden]{display:none}

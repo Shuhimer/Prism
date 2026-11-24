@@ -20,3 +20,13 @@ export function layoutGraph<T extends LinkNode>(nodes:T[]):T[]{
   for(const node of nodes)for(const n of pathTo(nodes,node.id))depth.set(n.id,n.mode==='source'?0:1+Math.max(...inputs(n).map(id=>depth.get(id)||0)));
   return nodes.map(n=>{const level=depth.get(n.id)||0,row=rows.get(level)||(level===0?1:0);rows.set(level,row+1);return {...n,x:level*400,y:row*240+70};});
 }
+
+/** Place click-added nodes clear of the root, transformations and output cards. */
+export function nextPosition(nodes:(LinkNode & {output_name:string})[], parent:string){
+  const origin=nodes.find(node=>node.id===parent)??{x:0,y:70};
+  const x=origin.x+310;
+  let y=origin.y;
+  const occupied=[{x:0,y:70},...nodes,...nodes.filter(node=>node.output_name).map(node=>({x:node.x+250,y:node.y+105}))];
+  while(occupied.some(point=>Math.abs(point.x-x)<240&&Math.abs(point.y-y)<105))y+=160;
+  return {x,y};
+}

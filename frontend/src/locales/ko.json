@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "중앙값으로 결측값 채우기",
+  "Sort ascending": "오름차순 정렬",
+  "Sort descending": "내림차순 정렬",
+  "Review missing values in {0} ({1})": "{0} 결측 {1}건 검토",
+  "Name this output": "출력 이름 지정",
   "Edit preprocessing workflow": "전처리 워크플로 편집",
   "Saved preprocessing steps are unavailable.": "저장된 전처리 단계를 불러올 수 없습니다.",
   "Drop rows missing the selected column": "기준 컬럼의 결측 행 제거",

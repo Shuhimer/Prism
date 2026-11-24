@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "Заполнить пропуски медианой",
+  "Sort ascending": "По возрастанию",
+  "Sort descending": "По убыванию",
+  "Review missing values in {0} ({1})": "Проверить пропуски в {0} ({1})",
+  "Name this output": "Задать имя результата",
   "Edit preprocessing workflow": "Изменить процесс предобработки",
   "Saved preprocessing steps are unavailable.": "Сохранённые шаги предобработки недоступны.",
   "Drop rows missing the selected column": "Удалить строки с пропусками в выбранном столбце",

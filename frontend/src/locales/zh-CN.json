@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "用中位数填补缺失值",
+  "Sort ascending": "升序排序",
+  "Sort descending": "降序排序",
+  "Review missing values in {0} ({1})": "检查 {0} 的缺失值（{1} 项）",
+  "Name this output": "设置输出名称",
   "Edit preprocessing workflow": "编辑预处理工作流",
   "Saved preprocessing steps are unavailable.": "无法加载已保存的预处理步骤。",
   "Drop rows missing the selected column": "删除所选列存在缺失值的行",

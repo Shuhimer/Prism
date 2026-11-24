@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "ملء القيم المفقودة بالوسيط",
+  "Sort ascending": "ترتيب تصاعدي",
+  "Sort descending": "ترتيب تنازلي",
+  "Review missing values in {0} ({1})": "مراجعة القيم المفقودة في {0} ({1})",
+  "Name this output": "تسمية الناتج",
   "Edit preprocessing workflow": "تعديل سير عمل المعالجة المسبقة",
   "Saved preprocessing steps are unavailable.": "خطوات المعالجة المسبقة المحفوظة غير متاحة.",
   "Drop rows missing the selected column": "حذف الصفوف ذات القيم المفقودة في العمود المحدد",

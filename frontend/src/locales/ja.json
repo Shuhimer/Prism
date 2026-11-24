@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "中央値で欠損値を補完",
+  "Sort ascending": "昇順に並べ替え",
+  "Sort descending": "降順に並べ替え",
+  "Review missing values in {0} ({1})": "{0} の欠損値を確認（{1}件）",
+  "Name this output": "出力名を設定",
   "Edit preprocessing workflow": "前処理ワークフローを編集",
   "Saved preprocessing steps are unavailable.": "保存した前処理ステップを読み込めません。",
   "Drop rows missing the selected column": "指定列が欠損している行を削除",

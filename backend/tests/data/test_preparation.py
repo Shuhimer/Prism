@@ -489,3 +489,15 @@ def test_clean_only_selected_measure_and_keep_other_missing_columns():
     assert prep.gui_plan(frame.lazy(),steps).collect()['x'].to_list()==[1.,2.,3.,4.]
     labels=pl.DataFrame({'label':['  ','A',None,' B ']})
     assert prep.gui_plan(labels.lazy(),[prep.Step(kind='drop_missing',column='label')]).collect()['label'].to_list()==['A',' B ']
+
+
+def test_median_imputation_and_stable_null_last_sort():
+    frame=pl.DataFrame({'x':[None,2.,float('inf'),4.,float('nan')], 'group':['b','a',None,'a','b'], 'id':range(5)})
+    def apply(kind,column):
+        return prep.gui_plan(frame.lazy(),[prep.Step(kind=kind,column=column)]).collect()
+    assert apply('fill_median','x')['x'].to_list()==[3,2,3,4,3]
+    assert apply('sort_asc','group')['id'].to_list()==[1,3,0,4,2]
+    assert apply('sort_desc','group')['id'].to_list()==[0,4,1,3,2]
+    with pytest.raises(HTTPException):apply('fill_median','group')
+    empty=pl.DataFrame({'x':[None,float('nan')]})
+    assert prep.gui_plan(empty.lazy(),[prep.Step(kind='fill_median',column='x')]).collect()['x'].to_list()==[None,None]

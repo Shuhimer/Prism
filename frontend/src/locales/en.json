@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "Fill missing values with median",
+  "Sort ascending": "Sort ascending",
+  "Sort descending": "Sort descending",
+  "Review missing values in {0} ({1})": "Review missing values in {0} ({1})",
+  "Name this output": "Name this output",
   "Edit preprocessing workflow": "Edit preprocessing workflow",
   "Saved preprocessing steps are unavailable.": "Saved preprocessing steps are unavailable.",
   "Drop rows missing the selected column": "Drop rows missing the selected column",

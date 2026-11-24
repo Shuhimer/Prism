@@ -1,4 +1,9 @@
 {
+  "Fill missing values with median": "Imputa con la mediana",
+  "Sort ascending": "Ordina in senso crescente",
+  "Sort descending": "Ordina in senso decrescente",
+  "Review missing values in {0} ({1})": "Verifica valori mancanti in {0} ({1})",
+  "Name this output": "Assegna nome al risultato",
   "Edit preprocessing workflow": "Modifica il flusso di pre-elaborazione",
   "Saved preprocessing steps are unavailable.": "I passaggi salvati non sono disponibili.",
   "Drop rows missing the selected column": "Elimina le righe con valori mancanti nella colonna selezionata",
