@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  palette=page.get_by_role('complementary',name='전처리 노드')
  expect(page.get_by_text('첫 전처리를 연결해 보세요',exact=True)).to_be_visible()
  search=palette.get_by_role('searchbox',name='노드 검색')
- search.fill('계산');expect(palette.get_by_role('button')).to_have_count(1)
+ search.fill('계산');expect(palette.locator('.preparation-palette-item')).to_have_count(1)
  search.fill('no-match');expect(palette.get_by_role('status')).to_contain_text('일치하는 노드')
  search.fill('median');search.press('Enter')
  median_dialog=page.get_by_role('dialog',name='노드 설정',exact=True)
