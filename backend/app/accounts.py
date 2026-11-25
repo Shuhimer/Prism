@@ -154,10 +154,15 @@ def workspace_name():
     return next((entry['name'] for entry in local_entries() if entry['id']==identity().workspace),identity().workspace)
 
 
+def _prompt_metrics():
+    from .features.agent_support.prompt_rollout import metrics_enabled
+    return {'prompt_metrics_enabled': True} if metrics_enabled() else {}
+
+
 @router.get('/me')
 def me():
     member=ensure_member()
-    return {**public(member),'workspace':identity().workspace,'workspace_name':workspace_name(),'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy()}
+    return {**public(member),**_prompt_metrics(),'workspace':identity().workspace,'workspace_name':workspace_name(),'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy()}
 
 
 @router.patch('/me')
@@ -169,7 +174,7 @@ def update_me(spec:ProfileUpdate):
         if member['revision']!=spec.revision:raise HTTPException(409,'프로필이 다른 화면에서 변경되었습니다. 새로고침 후 다시 저장하세요.')
         execute(conn,'UPDATE prism_accounts SET display_name=?,preferences=?,revision=revision+1,updated_at=? WHERE workspace=? AND subject=?',(spec.display_name,spec.preferences.model_dump_json(),now(),identity().workspace,identity().subject))
         audit(conn,identity().subject,'profile.update',{'fields':['display_name','preferences']})
-        return {**public(row(conn)),'workspace':identity().workspace,'workspace_name':workspace_name(),'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy(conn)}
+        return {**public(row(conn)),**_prompt_metrics(),'workspace':identity().workspace,'workspace_name':workspace_name(),'mode':'cluster' if enabled() else 'local','authentication':'external' if enabled() else 'local','can_manage_accounts':member['role']=='admin','language_policy':language_policy(conn)}
 
 
 @router.get('/admin/accounts')

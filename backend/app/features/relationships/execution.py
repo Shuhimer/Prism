@@ -34,7 +34,7 @@ def plan(target, filters, revision):
 def scope(target,filters,revision):
     prepared=plan(target,filters,revision) if filters else None
     token=_context.set((target,*prepared) if prepared else None)
-    try: yield
+    try: yield prepared[1] if prepared else {}
     finally: _context.reset(token)
 
 def tree(context):

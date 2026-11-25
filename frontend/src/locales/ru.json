@@ -5854,5 +5854,13 @@
   "Each predictor uses its own valid rows with the target.": "Each predictor uses its own valid rows with the target.",
   "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target.",
   "Resize chat panel": "Изменить ширину панели чата",
-  "Invalid analysis guide path.": "Invalid analysis guide path."
+  "Invalid analysis guide path.": "Invalid analysis guide path.",
+  "다음 질문": "Следующий вопрос",
+  "다음 질문을 만드는 중…": "Подбираем вопросы…",
+  "추천할 다음 질문이 없습니다.": "Нет подходящих вопросов.",
+  "다음 질문을 만들지 못했습니다.": "Не удалось подобрать вопросы.",
+  "질문을 삽입할 공간이 부족합니다.": "Недостаточно места для вставки вопроса.",
+  "초안에 삽입": "Вставить в черновик",
+  "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "Вопросы появятся, когда представление будет готово.",
+  "현재 화면에서 질문 만들기": "Подобрать вопросы для этого представления"
 }

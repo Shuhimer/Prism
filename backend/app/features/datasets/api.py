@@ -71,9 +71,17 @@ def dataset_schema(identifier: str):
 
 @router.post('/api/datasets/{identifier}/chart')
 def chart(identifier: str, config: ChartRequest, idempotency_key: str | None = Header(default=None)):
+    if config.prompt_evidence:
+        from ..agent_support.prompt_rollout import enabled_for_workspace
+        if not enabled_for_workspace():
+            config = config.model_copy(update={'prompt_evidence': False})
     if enabled():
         service.get(identifier)
-        exclude = {'preview_only'} if config.include_selections else None
+        exclude = set()
+        if config.include_selections:
+            exclude.add('preview_only')
+        if not config.prompt_evidence:
+            exclude.add('prompt_evidence')
         return enqueue('chart', {'identifier': identifier, 'spec': config.model_dump(exclude=exclude)}, idempotency_key)
     return service.chart(identifier, config)
 

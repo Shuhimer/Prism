@@ -1,7 +1,7 @@
 import { pageNames, type WorkspacePage } from './features/navigation/navigationModel';
 import { t, configureLanguage, locale, timezone, type LanguageChoice, type LanguagePolicy } from './i18n';
 export type Preferences={language:LanguageChoice;theme:'system'|'light'|'dark';timezone:string;default_page:WorkspacePage;navigation_position?:'left'|'top';show_library?:boolean;auto_recommend:boolean};
-export type Profile={subject:string;workspace:string;workspace_name?:string;display_name:string;preferences:Preferences;role:'admin'|'member';status:'active'|'suspended';revision:number;mode:'local'|'cluster';authentication:'local'|'external';can_manage_accounts:boolean;language_policy:LanguagePolicy;bootstrap_admin:boolean};
+export type Profile={prompt_metrics_enabled?:boolean;subject:string;workspace:string;workspace_name?:string;display_name:string;preferences:Preferences;role:'admin'|'member';status:'active'|'suspended';revision:number;mode:'local'|'cluster';authentication:'local'|'external';can_manage_accounts:boolean;language_policy:LanguagePolicy;bootstrap_admin:boolean};
 export const pageLabels=new Proxy(pageNames,{get:(target,key:string)=>t(target[key as WorkspacePage])});
 export function applyProfile(profile:Profile){
   void configureLanguage(profile.preferences.language||'default',profile.language_policy||{language:'system',revision:0},profile.preferences.timezone||'default');

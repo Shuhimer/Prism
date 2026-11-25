@@ -69,3 +69,13 @@ test('a successful summary replaces prior conversation in subsequent worker cont
  assert.equal(requests[1].task_summary,'Preserved goal');
  assert.deepEqual(requests[1].history,[]);
 });
+
+test('preserves verified next-question receipts across continuation rounds',async()=>{
+ const receipt={action_id:'inspect_missing_values',dataset_id:'data',version_id:'version',column:'주문금액'};
+ let round=0;
+ const result=await runAgentWorkflow({...initial,prompt_receipt:true},{ensureCurrent(){},progress(){},wait:async()=>{},request:async body=>{
+  assert.equal(body.prompt_receipt,true);
+  return round++?reply:{...reply,prompt_receipts:[receipt],analysis_jobs:[{id:'job'}],continuation:{job_ids:['job'],round:1}};
+ }});
+ assert.deepEqual(result.prompt_receipts,[receipt]);
+});

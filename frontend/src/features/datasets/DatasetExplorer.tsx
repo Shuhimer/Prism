@@ -1,4 +1,4 @@
-import {useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {api,post,number} from '../../api';
 import {HelpTip} from '../inputs/HelpTip';
 import {CategoryDistributionDialog} from '../tables/CategoryDistributionDialog';
@@ -11,21 +11,23 @@ import {useDatasetVersion} from '../../DatasetVersions';
 import {t} from '../../i18n';
 import {selectedWorkspace} from '../home/workspaceUrl';
 import type {Dataset} from '../../types';
+import type {ExplorationFocus} from '../ai/agentContext';
 import {defaultDistributionScope,distributionBasis,distributionColumnType,distributionRows,type Distribution,type DistributionScope} from './distribution';
 import type {DistributionEntry} from './distributionPool';
 import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
 import './datasetExplorer.css';
 type ColumnActions = {onSummarize:(column:string)=>void;onChart:(column:string)=>void};
-export function DatasetExplorer({dataset,onSummarize,onChart}:{dataset:Dataset}&ColumnActions){
+export function DatasetExplorer({dataset,onSummarize,onChart,onFocus}:{dataset:Dataset;onFocus?:(focus:ExplorationFocus)=>void}&ColumnActions){
   const version=useDatasetVersion(dataset.id);
-  const [selection,setSelection]=useState({datasetId:dataset.id,column:dataset.columns[0]?.name||''});
+  const [selection,setSelection]=useState<{datasetId:string;column:string;explicit:boolean}>({datasetId:dataset.id,column:dataset.columns[0]?.name||'',explicit:false});
   const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
   const [scopeSelection,setScopeSelection]=useState<{datasetId:string;scope:DistributionScope}|null>(null);
   const scope:DistributionScope=scopeSelection?.datasetId===dataset.id?scopeSelection.scope:defaultDistributionScope(dataset.rows);
   const setScope=(scope:DistributionScope)=>setScopeSelection({datasetId:dataset.id,scope});
+  useEffect(()=>{onFocus?.({datasetId:dataset.id,tab:'distribution',selection:column?(selection.datasetId===dataset.id&&selection.explicit?'explicit':'default'):'none',column:column||undefined,scope});},[dataset.id,column,selection.datasetId,selection.explicit,scope.mode,scope.row_limit,onFocus]);
   const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id,scope]);
-  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column})} onSummarize={onSummarize} onChart={onChart}/></>;
+  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column,explicit:true})} onSummarize={onSummarize} onChart={onChart}/></>;
 }
 function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onApply:(scope:DistributionScope)=>void}){
   const [mode,setMode]=useState(scope.mode),[limit,setLimit]=useState(String(scope.row_limit));

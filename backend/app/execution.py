@@ -84,13 +84,19 @@ def chart(identifier,config):
     from .features.relationships.execution import scope
     from .features.metrics.service import bound
     with bound(identifier,config) as (effective,metric):
-        with scope(identifier,effective.related_filters,effective.relationship_revision):
+        with scope(identifier,effective.related_filters,effective.relationship_revision) as relation_inputs:
             if metric and metric.get('calculation','aggregate')!='aggregate':
                 from . import sql_charts
                 result=sql_charts.prepare(identifier,effective)
                 result['note']+=' · Typed KPI aggregate (DuckDB spill); zero denominator is missing'
             else:result=_chart(identifier,effective)
-        return finish_chart(identifier,effective,result,metric)
+        result = finish_chart(identifier,effective,result,metric)
+        if getattr(config, 'prompt_evidence', False) and config.include_selections:
+            from .features.agent_support.prompt_chart_receipts import issue
+            receipt = issue(identifier, config, effective, result, relation_inputs)
+            if receipt is not None:
+                result['prompt_evidence'] = receipt
+        return result
 
 
 def finish_chart(identifier, config, result, metric=None, *, snapshot=None):
@@ -105,7 +111,7 @@ def finish_chart(identifier, config, result, metric=None, *, snapshot=None):
     if metric:
         result['metric'] = {key: metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
         result['metric'].update({key: metric.get(key) for key in ('created_at','calculation','denominator','denominator_aggregation')})
-    result['basis'] = capture(identifier, 'current_query', config.model_dump(exclude={'preview_only'}), result, snapshot=snapshot)
+    result['basis'] = capture(identifier, 'current_query', config.model_dump(exclude={'preview_only', 'prompt_evidence'}), result, snapshot=snapshot)
     return result
 
 

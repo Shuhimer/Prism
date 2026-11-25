@@ -50,6 +50,8 @@ runtime:
   actorRunningPerLane: 2
   actorMaxJobs: 10
   directUploadEnabled: false
+  nextQuestionWorkspaces: "" # Comma-separated workspace IDs, or "*" for all
+  nextQuestionMetrics: false
   maxUploadSessions: 8
   uploadIdleTimeoutSeconds: 30
   uploadTotalTimeoutSeconds: 3600

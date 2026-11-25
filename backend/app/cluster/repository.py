@@ -80,7 +80,10 @@ def submit(kind,payload,key=None,conn=None,identifier=None):
         if owned>=limit('PRISM_ACTOR_MAX_JOBS',10):
             raise HTTPException(429,'Your pending job limit is reached. Other workspace members retain their own allowance.',headers={'Retry-After':'2'})
         identifier=identifier or uuid4().hex
-        row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,int(os.environ.get('PRISM_MAX_ATTEMPTS','3')))).fetchone()
+        # A v2 recommendation can be requested again explicitly. Replaying a
+        # failed or lost worker attempt could spend a second provider request.
+        max_attempts = 1 if kind == 'agent_prompts' and payload['spec'].get('contract_version') == 2 else int(os.environ.get('PRISM_MAX_ATTEMPTS','3'))
+        row=conn.execute('INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,idempotency_key,max_attempts) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',(identifier,who.workspace,who.subject,kind,Jsonb(payload),digest,key,max_attempts)).fetchone()
         conn.execute('INSERT INTO prism_outbox(job_id,queue) VALUES (%s,%s)',(identifier,queue(kind)))
         cache.register(conn,query_key,identifier)
         return public(row)

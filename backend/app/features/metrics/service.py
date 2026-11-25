@@ -52,13 +52,10 @@ def _row(conn, identifier, version=None):
 def _authorized(value):
     # Both logical source access and every immutable dependency are checked. A
     # missing/deleted physical version is an error, never a request for latest.
-    storage.get(value['dataset_id'])
-    for source, physical in value['dataset_pins'].items():
-        storage.get(source)
-        storage.get(physical)
-    storage.get(value['physical_version_id'])
-    for edge in value.get('relationship_snapshot',[]):
-        storage.get(edge['source']);storage.get(edge['target'])
+    related = {edge[key] for edge in value.get('relationship_snapshot', []) for key in ('source', 'target')}
+    storage.authorize_payload({'dataset_id': value['dataset_id'], 'identifier': value['physical_version_id'],
+                               '_dataset_pins': value['dataset_pins'],
+                               'relationship_sources': [{'dataset_id': identifier} for identifier in related]})
     return value
 
 

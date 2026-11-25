@@ -261,6 +261,8 @@ def provider_post(config, payload, deadline=None, *, models=False):
                 raise HTTPException(422, 'AI API의 다른 주소로 이동하는 응답은 허용하지 않습니다.')
             if not models and response.status_code < 400:
                 from .features.ai_stream import read_completion
+                if config.get('_bounded_prompt'):
+                    return read_completion(response, config['timeout_seconds'], hard_deadline=deadline)
                 return read_completion(response, config['timeout_seconds'])
             body = bytearray()
             response.raw.decode_content = True

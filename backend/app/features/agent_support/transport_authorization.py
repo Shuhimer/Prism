@@ -6,6 +6,7 @@ The bounded stack rejects malformed cyclic job references without recursion leak
 from contextvars import ContextVar
 from fastapi import HTTPException
 from ... import accounts,storage,jobs
+from ...cluster.context import identity
 from .references import merge_references
 
 _STACK=ContextVar('agent_transport_authorization_stack',default=())
@@ -24,6 +25,28 @@ def authorize_transport(kind,payload,result,identifier):
         spec=payload.get('spec') or {}
         reply=result.get('value') or {}
         if not isinstance(spec,dict) or not isinstance(reply,dict):raise HTTPException(422,'Invalid AI job checkpoint.')
+        if kind == 'agent_prompts' and spec.get('contract_version') == 2:
+            from ...agent import PromptRequest, authorize_prompt_model, require_prompt_rollout
+            from .prompt_evidence import authorize_prompt_scope
+
+            who = identity()
+            if payload.get('_prompt_actor') != who.subject or payload.get('_prompt_workspace') != who.workspace:
+                raise HTTPException(404, '작업이 없습니다.')
+            require_prompt_rollout()
+            if not reply:
+                return
+            request = PromptRequest.model_validate(spec)
+            items = reply.get('items') or []
+            if not isinstance(items, list) or any(
+                not isinstance(item, dict) or not isinstance(item.get('target'), dict) for item in items
+            ):
+                raise HTTPException(422, 'Invalid AI job checkpoint.')
+            target = items[0]['target'] if items else None
+            if any(item['target'] != target for item in items):
+                raise HTTPException(422, 'Invalid AI job checkpoint.')
+            authorize_prompt_scope(request, expected_target=target)
+            authorize_prompt_model(request)
+            return
         specs=[spec];replies=[reply]
         if payload.get('_agent_run') and not payload.get('_history_redacted'):
             # Read the latest durable memories without invoking run.get/authorize,

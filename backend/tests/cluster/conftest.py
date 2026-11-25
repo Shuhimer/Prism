@@ -30,6 +30,8 @@ def cluster(tmp_path_factory):
     import secrets
     config['PRISM_MODEL_SIGNING_KEY']=secrets.token_hex(32)
     config['PRISM_DIRECT_UPLOAD_ENABLED']='true'
+    prompt_workspace='prompt-evidence-'+uuid4().hex
+    config['PRISM_AI_NEXT_QUESTION_WORKSPACES']=prompt_workspace
     static_dir=Path(os.environ.get('PRISM_REVIEW_STATIC_DIR',str(ROOT/'frontend/dist'))).resolve()
     if static_dir.exists():config['PRISM_STATIC_DIR']=str(static_dir)
     previous={k:os.environ.get(k) for k in config}
@@ -93,7 +95,7 @@ def cluster(tmp_path_factory):
                 time.sleep(.25)
             else: raise RuntimeError('API startup failed: inspect '+str(directory))
         spec=importlib.util.spec_from_file_location('infra',ROOT/'tools/cluster_infra.py');infra=importlib.util.module_from_spec(spec);spec.loader.exec_module(infra)
-        harness=ClusterHarness({'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra})
+        harness=ClusterHarness({'client':client,'token':token,'config':config,'directory':directory,'workers':workers,'worker':worker,'kill':kill,'infra':infra,'prompt_workspace':prompt_workspace})
         yield harness
     finally:
         for process in processes:

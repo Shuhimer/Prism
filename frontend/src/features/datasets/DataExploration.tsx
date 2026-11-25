@@ -1,9 +1,10 @@
-import {useId,useMemo,useRef,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Database,ChartNoAxesColumn,Columns3,Calculator,Search,ArrowLeft} from 'lucide-react';
 import {Table} from '../../components';
 import {DatasetSemantics} from '../../DatasetContext';
 import {t,tx} from '../../i18n';
 import type {Dataset} from '../../types';
+import type {ExplorationFocus} from '../ai/agentContext';
 import {DatasetTable} from '../tables/DatasetTable';
 import {HelpTip} from '../inputs/HelpTip';
 import {DatasetExplorer} from './DatasetExplorer';
@@ -12,10 +13,11 @@ import './datasetExplorer.css';
 const tabs=[['preview','데이터',Database],['distribution','Distribution',ChartNoAxesColumn],['schema','컬럼 정보',Columns3],['summary','기술 통계',Calculator]] as const;
 type Tab=typeof tabs[number][0];
 export type DataExplorationProps = {
-  dataset: Dataset; onManage: () => void; onSummarize: (column?: string) => void; onChart: (column?: string) => void; onReturnToAnalysis?: () => void;
+  dataset: Dataset; onFocus?: (focus:ExplorationFocus)=>void; onManage: () => void; onSummarize: (column?: string) => void; onChart: (column?: string) => void; onReturnToAnalysis?: () => void;
 };
-export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnToAnalysis}:DataExplorationProps){
+export function DataExploration({dataset,onFocus,onManage,onSummarize,onChart,onReturnToAnalysis}:DataExplorationProps){
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
+  useEffect(()=>{if(tab!=='distribution')onFocus?.({datasetId:dataset.id,tab,selection:'none'});},[dataset.id,tab,onFocus]);
   const id=useId(),list=useRef<HTMLDivElement>(null);
   const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query):{columns:[],rows:[]},[dataset,tab,query]);
   return <section className="panel data-exploration" aria-label={t('데이터 탐색')}>
@@ -32,7 +34,7 @@ export function DataExploration({dataset,onManage,onSummarize,onChart,onReturnTo
       </div>
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
-      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset} onSummarize={onSummarize} onChart={onChart}/>:<>
+      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer key={dataset.id} dataset={dataset} onFocus={onFocus} onSummarize={onSummarize} onChart={onChart}/>:<>
         <div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(event.target.value)}/></label><span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,tab==='summary'?dataset.summary.length:dataset.columns.length])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>
         <Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/>
       </>}

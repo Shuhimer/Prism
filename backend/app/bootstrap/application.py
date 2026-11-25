@@ -12,6 +12,7 @@ from ..cluster import sharing, control, shared_boards, uploads, metrics
 from ..features.datasets import api as datasets
 from ..features.dashboards import api as dashboards
 from ..api import system
+from ..features.agent_support import prompt_rollout
 from ..features.relationships import api as relationships
 from ..features.metrics import api as business_metrics
 from ..features.connections import api as connections
@@ -23,7 +24,7 @@ def create_app():
     app.add_middleware(WorkspaceMiddleware)
     for module in (
         dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
-        localization, agent, agent_runs, ai_models, analysis_runs, sharing, control,
+        localization, agent, prompt_rollout, agent_runs, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
         preparation, datasets, dashboards, relationships, business_metrics, connections, system,
     ):

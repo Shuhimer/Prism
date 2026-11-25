@@ -5854,5 +5854,13 @@
   "Each predictor uses its own valid rows with the target.": "Each predictor uses its own valid rows with the target.",
   "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target.",
   "Resize chat panel": "चैट पैनल की चौड़ाई बदलें",
-  "Invalid analysis guide path.": "Invalid analysis guide path."
+  "Invalid analysis guide path.": "Invalid analysis guide path.",
+  "다음 질문": "अगला सवाल",
+  "다음 질문을 만드는 중…": "सवाल तैयार किए जा रहे हैं…",
+  "추천할 다음 질문이 없습니다.": "सुझाने के लिए कोई सवाल नहीं है।",
+  "다음 질문을 만들지 못했습니다.": "सवाल तैयार नहीं किए जा सके।",
+  "질문을 삽입할 공간이 부족합니다.": "यह सवाल जोड़ने के लिए पर्याप्त जगह नहीं है।",
+  "초안에 삽입": "ड्राफ़्ट में जोड़ें",
+  "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "वर्तमान दृश्य तैयार होने पर सवाल उपलब्ध होंगे।",
+  "현재 화면에서 질문 만들기": "इस दृश्य के लिए सवाल बनाएँ"
 }

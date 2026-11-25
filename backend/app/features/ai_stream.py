@@ -34,11 +34,15 @@ def normalize_message(value):
     return result
 
 
-def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES):
+def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES, *, hard_deadline=None):
     raw=getattr(response,'raw',None)
     # Compatible gateways sometimes omit or mislabel Content-Type. Inspect bytes.
     events=None
-    expires=time.monotonic()+idle_seconds
+    def next_expiry():
+        idle_expiry = time.monotonic() + idle_seconds
+        return min(idle_expiry, hard_deadline) if hard_deadline is not None else idle_expiry
+
+    expires=next_expiry()
     pending=bytearray();body=bytearray();data_lines=[]
     message={'role':'assistant','content':''};calls={};usage={};finish=None;done=False;provider_model=None
     wire_size=0;text_size=0
@@ -90,7 +94,7 @@ def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES):
                         if key!='arguments' and value==target[key]:continue
                         target[key]+=value;text_size+=len(value.encode('utf-8'));progress=True
             if text_size>limit:raise ValueError('Provider response exceeds limit')
-            if progress:expires=time.monotonic()+idle_seconds
+            if progress:expires=next_expiry()
             if choice.get('finish_reason'):finish=choice['finish_reason']
     def line(value):
         nonlocal data_lines

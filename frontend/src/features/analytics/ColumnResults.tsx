@@ -20,7 +20,7 @@ import type {AnalysisResult} from '../../types';
 import {ResultColumnList} from './ResultColumnList';
 import './columnResults.css';
 
-type Props={result:AnalysisResult;onSelect?:(index:number)=>void;onSave:(index:number,view:'summary'|'plot'|'table',tableIndex?:number)=>void;canSave:boolean};
+type Props={result:AnalysisResult;onSelect?:(index:number|null,selection:'explicit'|'default'|'none')=>void;onSave:(index:number,view:'summary'|'plot'|'table',tableIndex?:number)=>void;canSave:boolean};
 export function ColumnResults({result,onSelect,onSave,canSave}:Props){
  const comparisonFirst=initialColumnResultView(result)==='comparison';
  const [view,setView]=useState<'comparison'|'column'>(()=>initialColumnResultView(result));
@@ -28,10 +28,13 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
  const focusSelected=useRef(false);
  const [selected,setSelected]=useState(()=>selectedColumnIndex(result));
  const [detailsOpen,setDetailsOpen]=useState(false);
+ const [explicit,setExplicit]=useState(false);
+ const selectCallback=useRef(onSelect);selectCallback.current=onSelect;
  const selectedHeading=useId();
  const selectedRef=useRef<HTMLElement>(null);
  const language=useLocale();const entries=result.column_results||[];const index=selected<entries.length?selected:selectedColumnIndex(result);
  const entry=entries[index],child=entry?.result;
+ useEffect(()=>{selectCallback.current?.(view==='column'&&entry?index:null,view==='column'&&entry?(explicit?'explicit':'default'):'none');},[view,index,entry,explicit]);
  const comparison=useMemo(()=>columnComparison(result),[result]);
  const displayed=useMemo(()=>['onesample_t','ttest','paired_t'].includes(result.method)?inferenceTable(comparisonPresentation(comparison,translateMessage)):result.method==='bootstrap_mean_ci'?bootstrapTablePresentation(comparisonPresentation(comparison,translateMessage)):result.method==='welch_anova'?welchTablePresentation(comparisonPresentation(comparison,translateMessage),t):result.method==='ks_2samp'?ksTablePresentation(comparisonPresentation(comparison,translateMessage),t):comparisonPresentation(comparison,translateMessage),[result.method,comparison,language]);
  const option=useMemo(()=>child?.plot?chartOption({kind:child.plot.kind,color:'#6c5ce7',x:entry.column,y:''},child.plot):null,[child,language,entry?.column]);
@@ -43,7 +46,7 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
      selectedRef.current?.focus({preventScroll:true});
    }
  },[view,index]);
- function selectResult(next:number){setSelected(next);onSelect?.(next);}
+ function selectResult(next:number){setSelected(next);setExplicit(true);}
  const resultTable=(table:AnalysisResult['tables'][number],i:number,primary=false)=>{
    const shown=(child?.mean_inference||child?.hotelling)?inferenceTable(table):child?.method==='bootstrap_mean_ci'?bootstrapTablePresentation(table):child?.method==='welch_anova'?welchTablePresentation(table,t):child?.method==='ks_2samp'?ksTablePresentation(table,t):table;
    const content=<>

@@ -363,3 +363,29 @@ test('workspace chat follows navigation while another workspace, owner or chart 
  assert.notEqual(conversationKey('west','alice','one','chart'),conversationKey('west','alice','two','chart'));
  assert.notEqual(conversationKey('a:b','c','one',null),conversationKey('a','b:c','one',null));
 });
+
+test('prompt focus follows the selected dataset and retains a late column without rows',()=>{
+ const focus={datasetId:'data',tab:'distribution',selection:'explicit',column:'column_1000',scope:{mode:'first',row_limit:50}};
+ const scene=screenContext({...input,page:'data',selectedDatasetId:'data',explorationFocus:focus}).prompt_scene;
+ assert.equal(scene.column,'column_1000');assert.equal(scene.selection,'explicit');assert.deepEqual(scene.exploration_scope,focus.scope);
+ assert.equal(screenContext({...input,page:'data',selectedDatasetId:'other',dataset:null,explorationFocus:focus}).prompt_scene.waiting,true);
+ assert.equal(screenContext({...input,page:'data',selectedDatasetId:'data',explorationFocus:{...focus,datasetId:'old'}}).prompt_scene.column,undefined);
+});
+test('chart receipt is used only for the currently displayed query and configuration',()=>{
+ const scope={board_id:'board',widget_id:'chart',dataset_id:'other',cross_filters:[],related_filters:[],relationship_revision:3};
+ const evidence={board_id:'board',widget_id:'chart',dataset_id:'other',scope:JSON.stringify(scope),config:JSON.stringify(config),state:'ready',receipt:'verified'};
+ const args={...input,widgetId:'chart',chartDisplayScope:scope,chartPromptEvidence:evidence};
+ assert.equal(screenContext(args).prompt_scene.chart_receipt,'verified');
+ assert.equal(screenContext({...args,chartDisplayScope:{...scope,cross_filters:[{column:'x'}]}}).prompt_scene.chart_receipt,undefined);
+ assert.equal(screenContext({...args,chartPromptEvidence:{...evidence,config:'stale'}}).prompt_scene.waiting,true);
+});
+
+test('upload recommendation is limited to its workspace, page, selected dataset, and version',()=>{
+ const uploadFocus={workspace:'team',datasetId:'data',version:'v1',page:'management'};
+ const loaded={...dataset,managed_source:{current_version_id:'v1'}};
+ const args={...input,page:'management',workspace:'team',selectedDatasetId:'data',dataset:loaded,uploadFocus};
+ assert.equal(screenContext(args).prompt_scene.stage,'dataset_exploration');
+ assert.equal(screenContext({...args,dataset:null}).prompt_scene.waiting,true);
+ for(const change of [{workspace:'other'},{selectedDatasetId:'other'},{page:'builder'},{dataset:{...loaded,managed_source:{current_version_id:'v2'}}}])assert.equal(screenContext({...args,...change}).prompt_scene,undefined);
+ assert.equal(screenContext({...args,uploadFocus:undefined}).prompt_scene,undefined);
+});

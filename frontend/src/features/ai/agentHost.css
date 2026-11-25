@@ -57,3 +57,7 @@
 .agent-dock-resize:hover,.agent-dock-resize:focus-visible{background:var(--border)}
 @media(max-width:1100px){.agent-dock-resize{display:none}}
 .agent-dock-resize::after{content:'';position:absolute;left:5px;top:calc(50% - 24px);width:2px;height:48px;border-radius:2px;background:var(--border)}
+.agent-composer-controls>.agent-next-question{flex:0 0 auto;gap:5px;padding:5px 7px;min-height:30px;font-size:11px;white-space:nowrap}
+.agent-host .agent-panel form>.agent-prompts{max-height:min(42dvh,280px);overflow:auto}
+.agent-prompts p{margin:0;color:var(--text-muted);font-size:12px;line-height:1.5}
+.agent-prompts .agent-prompt-insert-label{font-weight:600}

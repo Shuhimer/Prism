@@ -46,6 +46,7 @@ def fingerprint(conn,kind,payload):
         chart=ChartRequest(**payload['spec'])
         spec=chart.model_dump(exclude={'preview_only'} if chart.include_selections else None)
         spec.pop('title',None);spec.pop('color',None)
+        if not chart.prompt_evidence:spec.pop('prompt_evidence',None)
         spec['cross_filters']=canonical_filters(spec['cross_filters'])
     else:
         spec=TableQuery(**payload['spec']).model_dump()

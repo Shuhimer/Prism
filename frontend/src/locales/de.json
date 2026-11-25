@@ -5854,5 +5854,13 @@
   "Each predictor uses its own valid rows with the target.": "Each predictor uses its own valid rows with the target.",
   "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target.",
   "Resize chat panel": "Breite des Chatbereichs ändern",
-  "Invalid analysis guide path.": "Invalid analysis guide path."
+  "Invalid analysis guide path.": "Invalid analysis guide path.",
+  "다음 질문": "Nächste Frage",
+  "다음 질문을 만드는 중…": "Fragen werden ermittelt…",
+  "추천할 다음 질문이 없습니다.": "Keine weiteren Fragen verfügbar.",
+  "다음 질문을 만들지 못했습니다.": "Fragen konnten nicht erstellt werden.",
+  "질문을 삽입할 공간이 부족합니다.": "Für diese Frage ist zu wenig Platz.",
+  "초안에 삽입": "In den Entwurf einfügen",
+  "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "Fragen sind verfügbar, sobald die Ansicht bereit ist.",
+  "현재 화면에서 질문 만들기": "Fragen für diese Ansicht erstellen"
 }

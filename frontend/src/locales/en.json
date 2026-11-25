@@ -6063,5 +6063,13 @@
   "Each predictor uses its own valid rows with the target.": "Each predictor uses its own valid rows with the target.",
   "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target.",
   "Resize chat panel": "Resize chat panel",
-  "Invalid analysis guide path.": "Invalid analysis guide path."
+  "Invalid analysis guide path.": "Invalid analysis guide path.",
+  "다음 질문": "Next question",
+  "다음 질문을 만드는 중…": "Finding next questions…",
+  "추천할 다음 질문이 없습니다.": "No next questions to suggest.",
+  "다음 질문을 만들지 못했습니다.": "Could not generate next questions.",
+  "질문을 삽입할 공간이 부족합니다.": "There is not enough room to insert this question.",
+  "초안에 삽입": "Insert into draft",
+  "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "Next questions are available when the current view is ready.",
+  "현재 화면에서 질문 만들기": "Generate questions for this view"
 }

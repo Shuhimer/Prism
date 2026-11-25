@@ -1,7 +1,7 @@
 import { selectedWorkspace } from './features/home/workspaceUrl';
 import { t, tr } from './i18n';
 import { uuid } from './types';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import type { Board } from './types';
 
@@ -19,6 +19,7 @@ export function useBoards() {
   const [retryVersion, setRetryVersion] = useState(0);
   const revisions = useRef(new Map<string, number>());
   const saved = useRef(new Map<string, string>());
+  const isBoardSaved = useCallback((board: Board) => saved.current.get(board.id) === content(board), []);
   const latest = useRef(boards); latest.current = boards;
   const saving = useRef(false), paused = useRef(false);
   const failures = useRef(0);
@@ -186,5 +187,5 @@ export function useBoards() {
     }, delay);
     return () => clearTimeout(timer);
   }, [boards, mode, retryVersion]);
-  return { boards, setBoards, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard };
+  return { boards, setBoards, isBoardSaved, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard };
 }

@@ -42,6 +42,8 @@ data:
   PRISM_S3_ADDRESSING_STYLE: {{ .Values.runtime.s3AddressingStyle | quote }}
   AWS_DEFAULT_REGION: {{ .Values.runtime.awsRegion | quote }}
   PRISM_GLOBAL_MAX_JOBS: {{ .Values.runtime.maxGlobalJobs | quote }}
+  PRISM_AI_NEXT_QUESTION_WORKSPACES: {{ .Values.runtime.nextQuestionWorkspaces | quote }}
+  PRISM_AI_NEXT_QUESTION_METRICS: {{ .Values.runtime.nextQuestionMetrics | quote }}
   PRISM_MAX_REQUEST_BYTES: {{ .Values.runtime.maxRequestBytes | quote }}
   PRISM_WORKSPACE_MAX_JOBS: {{ .Values.runtime.maxWorkspaceJobs | quote }}
   DATA_VIZ_MAX_UPLOAD_BYTES: {{ .Values.runtime.maxUploadBytes | quote }}

@@ -24,3 +24,14 @@ export async function acknowledgeAgentActions(reply:AgentReply,acknowledge:(id:s
   }
   catch{reply.application_ack_error=true;}
 }
+
+export type PromptReceipt={action_id:string;dataset_id?:string;version_id?:string;column?:string;job_id?:string;column_index?:number;diagnostic_key?:string;board_id?:string;widget_id?:string};
+
+/** A matching successful tool receipt can credit a submitted suggestion. */
+export function hasPromptReceipt(reply:AgentReply,item:{action_id?:string;target?:unknown}) {
+  if(!reply.run_id||reply.task_state||reply.observation_lost||reply.task_error||reply.question||reply.application_reason==='output_limit'||!item.action_id||!item.target||typeof item.target!=='object')return false;
+  const target=item.target as Record<string,unknown>;
+  if(typeof target.dataset_id!=='string'||!target.dataset_id||typeof target.version_id!=='string'||!target.version_id)return false;
+  const keys=['dataset_id','version_id','column','job_id','column_index','diagnostic_key','board_id','widget_id'] as const;
+  return !!reply.prompt_receipts?.some(receipt=>receipt.action_id===item.action_id&&keys.every(key=>(receipt[key]??undefined)===(target[key]??undefined)));
+}
