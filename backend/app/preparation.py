@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from . import storage, jobs, polars_engine as pe
 from .cluster.context import enabled
+from .features.datasets.preparation_cleaning import present, treat_outliers
 
 router = APIRouter(prefix='/api', tags=['preparation'])
 TYPES = {'string': pl.String, 'integer': pl.Int64, 'float': pl.Float64, 'boolean': pl.Boolean, 'date': pl.Date, 'datetime': pl.Datetime('us')}
@@ -25,7 +26,7 @@ def capabilities():
 
 class Step(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'drop_missing', 'outliers_to_null', 'fill_median', 'sort_asc', 'sort_desc', 'infer', 'infer_all', 'cast', 'rename', 'drop', 'filter', 'unique']
+    kind: Literal['calculate', 'replace', 'trim', 'lower', 'upper', 'fill_null', 'drop_missing', 'outliers_to_null', 'fill_median', 'fill_mean', 'fill_missing', 'treat_outliers', 'sort_asc', 'sort_desc', 'infer', 'infer_all', 'cast', 'rename', 'drop', 'filter', 'unique']
     column: str = Field(default='', max_length=512)
     output: str = Field(default='', max_length=512)
     expression: str = Field(default='', max_length=4000)
@@ -35,6 +36,9 @@ class Step(BaseModel):
     dtype: Literal['string','integer','float','boolean','date','datetime'] = 'string'
     date_format: str = Field(default='', max_length=120)
     overwrite: bool = False
+    outlier_method: Literal['iqr','zscore','mad','percentile'] = 'iqr'
+    outlier_action: Literal['missing','remove','clip','median'] = 'missing'
+    outlier_limit: float = Field(default_factory=lambda data: {'iqr':1.5,'zscore':3.,'mad':3.5,'percentile':1.}[data['outlier_method']], gt=0, allow_inf_nan=False)
 
 
 class Node(BaseModel):
@@ -163,12 +167,9 @@ def gui_plan(frame, steps):
             elif step.kind=='drop_missing':
                 col = pl.col(step.column)
                 dtype = frame.collect_schema()[step.column]
-                keep = col.is_not_null()
-                if dtype.is_float():
-                    keep = col.is_finite()
-                elif dtype == pl.String:
-                    keep = col.str.strip_chars().ne('')
-                frame = frame.filter(keep)
+                frame = frame.filter(present(col,dtype))
+            elif step.kind=='treat_outliers':
+                frame = treat_outliers(frame,step)
             elif step.kind=='outliers_to_null':
                 if not frame.collect_schema()[step.column].is_numeric():
                     raise HTTPException(422, 'IQR 이상치 처리는 수치형 컬럼을 선택하세요.')
@@ -180,13 +181,15 @@ def gui_plan(frame, steps):
                 outside = (col < low - 1.5 * spread) | (col > high + 1.5 * spread)
                 exclude = ~col.is_finite() | ((finite.count() >= 4) & (spread > 0) & outside)
                 frame = frame.with_columns(pl.when(exclude).then(None).otherwise(col).alias(step.column))
-            elif step.kind=='fill_median':
+            elif step.kind in {'fill_median','fill_mean'}:
                 dtype=frame.collect_schema()[step.column]
                 if not dtype.is_numeric():
-                    raise HTTPException(422, '중앙값 대치는 수치형 컬럼을 선택하세요.')
+                    raise HTTPException(422, '평균·중앙값 대치는 수치형 컬럼을 선택하세요.')
                 col=pl.col(step.column)
                 finite=col.is_finite()
-                frame=frame.with_columns(pl.when(finite).then(col).otherwise(col.filter(finite).median()).alias(step.column))
+                values=col.filter(finite)
+                stat=values.median() if step.kind=='fill_median' else values.mean()
+                frame=frame.with_columns(pl.when(finite).then(col).otherwise(stat).alias(step.column))
             elif step.kind in {'sort_asc','sort_desc'}:
                 frame=frame.sort(step.column,descending=step.kind=='sort_desc',nulls_last=True,maintain_order=True)
             elif step.kind=='unique': frame=frame.unique(subset=[step.column],keep='first',maintain_order=True)
@@ -206,6 +209,10 @@ def gui_plan(frame, steps):
                     elif step.kind=='trim': value=value.str.strip_chars()
                     elif step.kind=='lower': value=value.str.to_lowercase()
                     elif step.kind=='upper': value=value.str.to_uppercase()
+                    elif step.kind=='fill_missing':
+                        dtype=frame.collect_schema()[step.column]
+                        if step.value is None: raise HTTPException(422,'채울 값을 입력하세요.')
+                        value=pl.when(present(value,dtype)).then(value).otherwise(pl.lit(step.value).cast(dtype,strict=True))
                     elif step.kind=='fill_null': value=value.fill_null(pl.lit(step.value).cast(frame.collect_schema()[step.column],strict=True))
                     elif step.kind=='cast':
                         source_type=frame.collect_schema()[step.column]
@@ -287,6 +294,8 @@ def run(identifier, request, preview=False):
                             frame=pe.source(node.dataset_id)
                             if preview: frame=frame.head(1000)
                         else: frame=frames[node.parent]
+                    if preview and index==len(nodes)-1:
+                        before=frame
                     if node.mode in {'join','concat'}: frame=merge_frames(node,frame,frames[node.right_parent])
                     elif node.mode=='python':
                         from .python_preparation import python_frame
@@ -297,8 +306,36 @@ def run(identifier, request, preview=False):
                     raise HTTPException(422,f'노드 {index+1} ({node.name}): 컬럼·자료형·Join 키를 확인하세요.') from None
                 except HTTPException as exc:
                     raise HTTPException(exc.status_code,f'노드 {index+1} ({node.name}): {exc.detail}') from None
-            return finish_frame(identifier,physical,spec,frame,preview)
+            result=finish_frame(identifier,physical,spec,frame,preview)
+            if preview:
+                target=nodes[-1]
+                focus=[step.column for step in target.steps]
+                for step in target.steps:
+                    if step.kind in {'calculate','filter'}:
+                        # The workflow already validated the expression. Prioritize its
+                        # operands even when the input has hundreds of columns.
+                        focus.extend(node.args[0].value for node in ast.walk(ast.parse(step.expression,mode='eval'))
+                                     if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='col')
+                if target.mode in {'join','concat'}:
+                    focus+=target.left_keys
+                    result['right_before']=preview_input(frames[target.right_parent],target.right_keys)
+                result['before']=preview_input(before,[*focus,*result['columns']])
+                result['after_count']=bounded_preview_count(frame)
+            return result
     except pl.exceptions.PolarsError: raise HTTPException(422,'전처리를 완료하지 못했습니다. 전체 데이터의 자료형과 변환 값을 확인하세요. 원본은 유지됩니다.') from None
+
+
+def bounded_preview_count(frame):
+    # A sampled join can still expand. Only distinguish counts through 1,000.
+    return pe.rows(frame.head(1001).select(pl.len().alias('n')))[0]['n']
+
+
+def preview_input(frame, preferred):
+    from .features.tables.wire import rows as table_rows
+    names=frame.collect_schema().names()
+    columns=list(dict.fromkeys(name for name in [*preferred,*names] if name in names))[:12]
+    return {'columns':columns,'rows':table_rows(pe.rows(frame.select(columns).head(12),exact_decimals=True)),
+            'row_count':bounded_preview_count(frame)}
 
 
 def finish_frame(identifier,physical,spec,frame,preview):
@@ -306,7 +343,9 @@ def finish_frame(identifier,physical,spec,frame,preview):
         schema=frame.collect_schema()
         original=pe.source(identifier).collect_schema().names()
         preferred=[c for c in schema.names() if c not in original]
-        names=preview_names(schema,spec.preview_columns,preferred)
+        target=execution_nodes(spec)[-1]
+        focus=[name for step in target.steps for name in (step.output,step.column) if name]
+        names=preview_names(schema,spec.preview_columns,[*focus,*preferred])
         from .features.tables.wire import rows as table_rows
         return {'columns':names,'rows':table_rows(pe.rows(frame.select(names).head(100),exact_decimals=True)),
                 'schema':[{'name':k,'dtype':pe.dtype_name(v)} for k,v in schema.items()],

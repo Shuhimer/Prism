@@ -139,3 +139,6 @@
 .prepare-missing-start{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .prepare-missing-start .button{max-width:100%;overflow-wrap:anywhere}
 .preparation-palette-groups[hidden],.preparation-node-search[hidden]{display:none}
+.prepare-inspect-preview{margin-block:16px}
+.prepare-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.prepare-compare section{min-width:0;overflow:auto}

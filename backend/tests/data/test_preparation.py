@@ -501,3 +501,51 @@ def test_median_imputation_and_stable_null_last_sort():
     with pytest.raises(HTTPException):apply('fill_median','group')
     empty=pl.DataFrame({'x':[None,float('nan')]})
     assert prep.gui_plan(empty.lazy(),[prep.Step(kind='fill_median',column='x')]).collect()['x'].to_list()==[None,None]
+
+
+@pytest.mark.parametrize('method,limit',[('iqr',1.5),('zscore',2),('mad',3.5),('percentile',10)])
+@pytest.mark.parametrize('action',['missing','remove','clip','median'])
+def test_outlier_methods_and_treatments(method,limit,action):
+    series=[1.,2.,3.,4.,5.,6.,7.,8.,100.,None]
+    frame=pl.DataFrame({'x':series,'id':range(len(series))}).lazy()
+    step=prep.Step(kind='treat_outliers',column='x',outlier_method=method,outlier_limit=limit,outlier_action=action)
+    rows=prep.gui_plan(frame,[step]).collect()
+    assert rows.filter(pl.col('id')==9)['x'].to_list()==[None]
+    flagged=rows.filter(pl.col('id')==8)['x'].to_list()
+    if action=='remove':assert flagged==[]
+    elif action=='missing':assert flagged==[None]
+    elif action=='median':assert flagged==[5.]
+    else:assert 5<flagged[0]<100
+    assert rows.filter(pl.col('id')==4)['x'].to_list()==[5.]
+
+
+def test_cleaning_missing_mean_and_whitespace_constant():
+    frame=pl.DataFrame({'x':[2.,4.,None,float('nan')],'label':['','  ','A',None]})
+    plan=prep.gui_plan(frame.lazy(),[prep.Step(kind='fill_mean',column='x'),prep.Step(kind='fill_missing',column='label',value='unknown')])
+    assert plan.collect().to_dict(as_series=False)=={'x':[2.,4.,3.,3.],'label':['unknown','unknown','A','unknown']}
+
+
+def test_preview_before_is_actual_parent_after_upstream_transform(source):
+    spec=prep.Recipe(name='compare',mode='workflow',expected_version=source['id'],nodes=[
+        prep.Node(steps=[prep.Step(kind='calculate',expression='col("매출") * 2',output='derived')]),
+        prep.Node(steps=[prep.Step(kind='filter',expression='col("derived") > 30')])])
+    result=prep.run(source['id'],spec.model_dump(),True)
+    assert [row['derived'] for row in result['before']['rows']]==[20.,40.,60.]
+    assert [row['derived'] for row in result['rows']]==[40.,60.]
+
+
+def test_preview_left_and_right_inputs_and_output_count(source):
+    root=source['id']
+    spec=prep.Recipe(name='combined',expected_version=root,mode='dag',target='combine',graph=[
+        {'id':'subset','steps':[{'kind':'filter','expression':'col("매출") > 10'}]},
+        {'id':'combine','mode':'concat','parent':'source','right_parent':'subset'}])
+    result=prep.run(root,spec.model_dump(),True)
+    assert result['before']['row_count']==3
+    assert result['right_before']['row_count']==2
+    assert result['after_count']==5
+
+
+def test_clipping_integer_tail_preserves_fractional_percentile():
+    frame=pl.DataFrame({'n':[0,1,2,3,4]})
+    step=prep.Step(kind='treat_outliers',column='n',outlier_method='percentile',outlier_limit=10,outlier_action='clip')
+    assert prep.gui_plan(frame.lazy(),[step]).collect()['n'].to_list()==pytest.approx([.4,1,2,3,3.6])

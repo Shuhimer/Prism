@@ -30,3 +30,12 @@ test('Python drafts require code/valid timeout; runner availability is execution
 test('canvas positions cannot make an otherwise valid recipe fail its coordinate limits',()=>{
  assert.deepEqual(boundedNodePosition(100001,-100001),{x:100000,y:-100000});assert.deepEqual(boundedNodePosition(NaN,Infinity),{x:0,y:0});
 });
+
+test('outlier cutoffs and replacement values are checked in the editor',()=>{
+ const outlier={...step,kind:'treat_outliers',outlier_method:'percentile'};
+ for(const value of [null,0,-1,50,Infinity])assert.ok(stepIssue({...outlier,outlier_limit:value},['x']));
+ assert.equal(stepIssue({...outlier,outlier_limit:.5},['x']),'');
+ assert.ok(stepIssue({...step,kind:'fill_missing',value:''},['x']));
+ assert.equal(stepIssue({...step,kind:'fill_missing',value:'0'},['x']),'');
+ assert.deepEqual(applyStepColumns(['x'],[outlier]),['x']);
+});

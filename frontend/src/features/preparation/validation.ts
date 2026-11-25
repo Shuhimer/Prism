@@ -1,24 +1,29 @@
 /** Preparation rules shared by the editor and execution controls; no React/API. */
-export type PreparationStep={kind:string;column:string;output:string;expression:string;find:string;overwrite:boolean;date_format?:string};
+export type PreparationStep={outlier_limit?:number|null;outlier_method?:string;value?:string;kind:string;column:string;output:string;expression:string;find:string;overwrite:boolean;date_format?:string};
 export type PreparationNode={id:string;name:string;mode:string;parent:string;right_parent:string;dataset_id:string;source_version:string;left_keys:string[];right_keys:string[];concat_how:string;steps:PreparationStep[];code:string;timeout_seconds:number};
 export function applyStepColumns(names:string[],steps:PreparationStep[]):string[]{
   for(const step of steps){
     const output=step.output.trim();
     if(step.kind==='drop')names=names.filter(name=>name!==step.column);
     else if(step.kind==='rename')names=names.map(name=>name===step.column?output:name);
-    else if(!['sort_asc','sort_desc','fill_median','drop_missing','outliers_to_null','filter','unique','infer','infer_all'].includes(step.kind)&&output&&!names.includes(output))names=[...names,output];
+    else if(!['treat_outliers','fill_mean','sort_asc','sort_desc','fill_median','drop_missing','outliers_to_null','filter','unique','infer','infer_all'].includes(step.kind)&&output&&!names.includes(output))names=[...names,output];
   }
   return names.filter(Boolean);
 }
 export function stepIssue(step:PreparationStep,names:string[]):string {
   if(!['calculate','filter','infer_all'].includes(step.kind)&&!names.includes(step.column))return 'Select an available input column.';
   if(['calculate','filter'].includes(step.kind)&&!step.expression.trim())return 'Build or enter an expression.';
+  if(step.kind==='treat_outliers'){
+    const n=step.outlier_limit===undefined?1.5:step.outlier_limit;
+    if(n===null||!Number.isFinite(n)||n<=0||(step.outlier_method==='percentile'&&n>=50))return 'Enter a positive threshold; each percentile tail must be below 50%.';
+  }
+  if(step.kind==='fill_missing'&&!step.value?.trim())return 'Enter a replacement value.';
   const output=step.output.trim();
   if(['calculate','rename'].includes(step.kind)&&!output)return 'Enter a result column name.';
   if(step.kind==='replace'&&!step.find)return 'Enter the text to replace.';
   if(step.kind==='drop'&&names.length===1)return 'Keep at least one input column.';
   if(step.kind==='rename'&&output!==step.column&&names.includes(output))return 'The result column already exists. Choose another name.';
-  if(!['sort_asc','sort_desc','fill_median','drop_missing','outliers_to_null','drop','filter','unique','infer','infer_all','rename'].includes(step.kind)&&output&&names.includes(output)&&(step.kind==='calculate'||output!==step.column)&&!step.overwrite)return 'The result column already exists. Enable overwrite or choose another name.';
+  if(!['treat_outliers','fill_mean','sort_asc','sort_desc','fill_median','drop_missing','outliers_to_null','drop','filter','unique','infer','infer_all','rename'].includes(step.kind)&&output&&names.includes(output)&&(step.kind==='calculate'||output!==step.column)&&!step.overwrite)return 'The result column already exists. Enable overwrite or choose another name.';
   return '';
 }
 export function nodeIssue(node:PreparationNode,columns:(id:string)=>string[],pythonEnabled=true,executing=false):string {
