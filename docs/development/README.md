@@ -21,3 +21,16 @@
 ## 차트·분석의 수치·저장 계약
 
 계산 좌표, 저장한 모델 버전과 예측 호환성은 [분석 구현 계약](analysis-contracts.md)에서 확인하세요.
+
+## 개발 에이전트 실행
+
+신뢰한 프로젝트로 이 저장소를 열고 저장소 루트에서 `codex`를 시작하면 프로젝트 설정을 읽습니다. 기본 코디네이터는 Sol이며, 독립 작업을 최대 4개 스레드와 하위 깊이 1로 제한합니다. 검색·요약·테스트는 Luna, 일반 구현은 Terra, 제품 기획과 복잡한 구현은 Sol, 특히 복잡한 문제는 Astra가 담당합니다. 추론 수준은 모두 `medium`입니다. [작업 분배와 인계 규칙](../../AGENTS.md)
+
+역할 하나만 실행할 때는 Python 3.11 이상과 해당 모델에 접근 가능한 Codex CLI를 사용하세요. 첫 명령은 호출 없이 설정을 출력하고 두 번째 명령은 표준 입력의 작업을 실행합니다.
+
+```sh
+python3 tools/dev_harness.py implementation --dry-run
+printf '%s\n' '전처리 미리보기 API의 진입점과 테스트 위치를 찾아줘.' | python3 tools/dev_harness.py research
+```
+
+조사 역할은 기본 읽기 전용입니다. 테스트가 작업 디렉터리에 빌드 결과를 쓸 때는 `research --test-workspace`를 사용하세요. 모델 호출 없이 배정과 실행 계약을 검사하려면 저장소 루트에서 `python3 -m unittest backend.tests.infrastructure.test_dev_harness`를 실행하세요.
