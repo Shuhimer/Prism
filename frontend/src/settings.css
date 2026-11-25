@@ -122,7 +122,7 @@
   overflow-wrap: anywhere;
   padding: 28px clamp(22px, 4vw, 64px) var(--settings-content-padding-block-end);
 }
-.settings-pane {max-width: 1120px; margin-inline: auto;}
+.settings-pane {max-width: 1120px; margin-inline-end: auto;}
 .settings-section-group {margin-bottom: 5px;}
 .settings-content h3 {font-size: 21px; line-height: 1.35; margin: 0 0 12px;}
 .settings-content input, .settings-content select, .settings-content textarea {max-width: 100%; min-width: 0;}

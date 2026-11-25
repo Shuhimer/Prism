@@ -23,3 +23,8 @@
  .management-drawer .modeler-settings:has(.sql-dataset)> .field{margin:0}
  .management-drawer .modeler-settings:has(.sql-dataset)> .sql-dataset{grid-column:1/-1}
 }
+
+@media (min-width: 1600px) {
+ .management-drawer:has(.sql-dataset){width:calc(100% - 64px)}
+ .management-drawer:has(.sql-dataset) .modeler-body{grid-template-columns:minmax(0,min(48%,900px)) minmax(0,1fr)}
+}

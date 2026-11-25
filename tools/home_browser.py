@@ -17,6 +17,11 @@ with sync_playwright() as pw:
  space=response.value.json()['id'];suffix='?__workspace='+space
  selected_workspace=page.get_by_role('button',name='영업 분석',exact=True);expect(selected_workspace).to_have_attribute('aria-pressed','true')
  second=page.request.post(args.url+'/api/workspaces',data={'name':'연구 프로젝트'}).json()['id']
+ for scope in ('', suffix, '?__workspace='+second):
+  profile=page.request.get(args.url+'/api/me'+scope).json()
+  profile['preferences']['language']='ko'
+  response=page.request.patch(args.url+'/api/me'+scope,data={key:profile[key] for key in ('display_name','preferences','revision')})
+  assert response.ok,response.text()
  csv='month,region,revenue,cost,orders\n'+''.join(f'2026-{i%12+1:02d}-01,{["서울","부산","도쿄","베를린"][i%4]},{300+i%700},{120+i%350},{5+i%40}\n' for i in range(2400))
  response=page.request.post(args.url+'/api/datasets'+suffix,multipart={'file':{'name':'영업 실적.csv','mimeType':'text/csv','buffer':csv.encode()}});assert response.ok,response.text();dataset=response.json()['id']
  widgets=[]
@@ -36,8 +41,12 @@ with sync_playwright() as pw:
  expect(page.locator('.home-workspace-select[tabindex="0"]')).to_have_count(1)
  search_spaces.press('ArrowDown');page.keyboard.press('End');expect(page.locator('.home-workspace-select').last).to_be_focused()
  expect(selected_workspace).to_have_attribute('aria-pressed','true')
- for width in [1600,780,390]:
+ for width in [2880,1600,780,390]:
   page.set_viewport_size({'width':width,'height':1050});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  if width>=1600:
+   assert abs(page.locator('.home-content').bounding_box()['width']-width)<=1
+   first_card,second_card=[page.locator('.home-board').nth(i).bounding_box() for i in (0,1)]
+   assert abs(first_card['y']-second_card['y'])<=1 and first_card['x']!=second_card['x'],(width,first_card,second_card)
   if width==1600:
    for theme in ['light','dark']:
     page.evaluate('(v)=>document.documentElement.dataset.theme=v',theme);page.wait_for_timeout(300);page.screenshot(path=f'/tmp/prism-home-{theme}.png')

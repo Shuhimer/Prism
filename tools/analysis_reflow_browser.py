@@ -39,6 +39,7 @@ def verify_catalog(page, factor):
         navigation_item(page, category['label']).click()
         picker = page.locator('.method-picker:visible').first
         picker.wait_for()
+        page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
         expand = picker.locator('.picker-expand')
         if expand.count() and expand.get_attribute('aria-expanded') == 'false':
             expand.click()
@@ -99,8 +100,7 @@ def main():
                 try:
                     page = context.pages[0]
                     prepare_dataset(page, args.url.rstrip('/'), f'Analysis reflow {os.getpid()} {factor}.csv')
-                    if factor != .5:
-                        verify_catalog(page, factor)
+                    verify_catalog(page, factor)
                     if factor <= 1:
                         visible[factor] = visible_summary_rows(page)
                         if factor == .5:
