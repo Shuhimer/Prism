@@ -154,11 +154,11 @@ def expression(text, names):
     return visit(tree.body)
 
 
-def gui_plan(frame, steps):
+def gui_plan(frame, steps, *, original=None):
     if not steps: raise HTTPException(422,'전처리 단계를 하나 이상 추가하세요.')
     for index, step in enumerate(steps):
         try:
-            names=frame.collect_schema().names()
+            names=[n for n in frame.collect_schema().names() if n!=original]
             if step.kind not in {'calculate','filter','infer_all'} and step.column not in names: raise HTTPException(422,f'컬럼이 없습니다: {step.column}')
             if step.kind in {'infer','infer_all'}:
                 from .features.datasets.inference import infer_plan
@@ -232,7 +232,7 @@ def gui_plan(frame, steps):
                         elif source_type==pl.String and step.dtype=='boolean': value=value.str.to_lowercase().replace_strict({'true':True,'false':False,'1':True,'0':False},return_dtype=pl.Boolean)
                         else: value=value.cast(TYPES[step.dtype],strict=True)
                     frame=frame.with_columns(value.alias(target))
-            if not frame.collect_schema().names(): raise HTTPException(422,'최소 한 컬럼이 필요합니다.')
+            if not any(n!=original for n in frame.collect_schema().names()): raise HTTPException(422,'최소 한 컬럼이 필요합니다.')
         except HTTPException as exc: raise HTTPException(exc.status_code,f'{index+1}단계: {exc.detail}') from None
         except pl.exceptions.PolarsError: raise HTTPException(422,f'{index+1}단계: 컬럼 자료형과 수식을 확인하세요.') from None
     return frame
@@ -287,6 +287,7 @@ def run(identifier, request, preview=False):
             frames={'source':frame}
             nodes=execution_nodes(spec)
             if not nodes: raise HTTPException(422,'워크플로우에 노드를 하나 이상 추가하세요.')
+            original=None
             for index,node in enumerate(nodes):
                 try:
                     if spec.mode=='dag':
@@ -296,17 +297,22 @@ def run(identifier, request, preview=False):
                         else: frame=frames[node.parent]
                     if preview and index==len(nodes)-1:
                         before=frame
+                        if node.mode=='gui':
+                            # Keep native input values on their own row through filters,
+                            # reordering and deduplication. The internal struct is never published.
+                            original=uuid4().hex
+                            frame=frame.with_columns(pl.struct(pl.all()).alias(original))
                     if node.mode in {'join','concat'}: frame=merge_frames(node,frame,frames[node.right_parent])
                     elif node.mode=='python':
                         from .python_preparation import python_frame
                         frame=stack.enter_context(python_frame(frame,node,preview))
-                    elif node.mode=='gui': frame=gui_plan(frame,node.steps)
+                    elif node.mode=='gui': frame=gui_plan(frame,node.steps,original=original)
                     if spec.mode=='dag': frames[node.id]=frame
                 except pl.exceptions.PolarsError:
                     raise HTTPException(422,f'노드 {index+1} ({node.name}): 컬럼·자료형·Join 키를 확인하세요.') from None
                 except HTTPException as exc:
                     raise HTTPException(exc.status_code,f'노드 {index+1} ({node.name}): {exc.detail}') from None
-            result=finish_frame(identifier,physical,spec,frame,preview)
+            result=finish_frame(identifier,physical,spec,frame,preview,original=original)
             if preview:
                 target=nodes[-1]
                 focus=[step.column for step in target.steps]
@@ -320,6 +326,13 @@ def run(identifier, request, preview=False):
                     focus+=target.left_keys
                     result['right_before']=preview_input(frames[target.right_parent],target.right_keys)
                 result['before']=preview_input(before,[*focus,*result['columns']])
+                input_names=before.collect_schema().names()
+                output_names={c['name'] for c in result['schema']}
+                added=output_names.difference(input_names)
+                result['removed_columns']=[name for name in input_names if name not in output_names]
+                if not original and added:
+                    result['changed_cells']=[[name for name in result['columns'] if name in added] for _ in result['rows']]
+                result['sort_applied']=any(step.kind in {'sort_asc','sort_desc'} for step in target.steps)
                 result['after_count']=bounded_preview_count(frame)
             return result
     except pl.exceptions.PolarsError: raise HTTPException(422,'전처리를 완료하지 못했습니다. 전체 데이터의 자료형과 변환 값을 확인하세요. 원본은 유지됩니다.') from None
@@ -338,16 +351,45 @@ def preview_input(frame, preferred):
             'row_count':bounded_preview_count(frame)}
 
 
-def finish_frame(identifier,physical,spec,frame,preview):
+def numeric_values_differ(values):
+    before,after=values['before'],values['after']
+    both_nan=isinstance(before,float) and isinstance(after,float) and math.isnan(before) and math.isnan(after)
+    return before!=after and not both_nan
+
+
+def preview_cell_changed(name, before_type, after_type, original, cast_columns):
+    if before_type is None:
+        return pl.lit(True)
+    before=pl.col(original).struct.field(name)
+    after=pl.col(name)
+    if before_type==after_type:
+        return after.ne_missing(before)
+    if name in cast_columns or not (before_type.is_numeric() and after_type.is_numeric()):
+        return pl.lit(True)
+    # Compare native values without coercing large integers to rounded floats.
+    return pl.struct(before.alias('before'),after.alias('after')).map_elements(numeric_values_differ,return_dtype=pl.Boolean)
+
+
+def finish_frame(identifier,physical,spec,frame,preview,*,original=None):
     if preview:
-        schema=frame.collect_schema()
-        original=pe.source(identifier).collect_schema().names()
-        preferred=[c for c in schema.names() if c not in original]
+        schema=(frame.drop(original) if original else frame).collect_schema()
+        source_columns=pe.source(identifier).collect_schema().names()
+        preferred=[c for c in schema.names() if c not in source_columns]
         target=execution_nodes(spec)[-1]
         focus=[name for step in target.steps for name in (step.output,step.column) if name]
         names=preview_names(schema,spec.preview_columns,[*focus,*preferred])
         from .features.tables.wire import rows as table_rows
-        return {'columns':names,'rows':table_rows(pe.rows(frame.select(names).head(100),exact_decimals=True)),
+        diff={}
+        if original:
+            fields={f.name:f.dtype for f in frame.collect_schema()[original].fields}
+            cast_columns={step.output.strip() or step.column for step in target.steps if step.kind=='cast'}
+            flags=[preview_cell_changed(name,fields.get(name),schema[name],original,cast_columns).alias(name) for name in names]
+            selected=frame.head(100).select(*names,pl.struct(flags).alias(original))
+            rows=pe.rows(selected,exact_decimals=True)
+            diff['changed_cells']=[[name for name,changed in row.pop(original).items() if changed] for row in rows]
+        else:
+            rows=pe.rows(frame.select(names).head(100),exact_decimals=True)
+        return {'columns':names,'rows':table_rows(rows),**diff,
                 'schema':[{'name':k,'dtype':pe.dtype_name(v)} for k,v in schema.items()],
                 'source_version':physical,'sampled':True,'input_limit':1000,'row_limit':100,'column_limit':50,
                 'quality':{'version':1,'scope':'preview_sample','status':'not_full_validation',

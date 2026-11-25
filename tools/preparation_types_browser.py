@@ -1,5 +1,5 @@
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import open_node_properties, select_value
 """Actual GUI date conversion round trip; disposable local API only."""
 import argparse, json, os, shutil
 from pathlib import Path
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     select_value(page.get_by_label('1단계 대상 컬럼',exact=True),'day')
     select_value(page.get_by_label('변환 자료형',exact=True),'datetime')
     page.get_by_label('입력 날짜 형식 (선택)',exact=True).fill('')
-    page.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('QA parsed dates')
+    open_node_properties(page);page.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('QA parsed dates')
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':1000})
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width

@@ -1,5 +1,5 @@
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import open_node_properties, select_value
 """Capture the real Korean UI using synthetic data in a disposable local catalog.
 Run after npm run build --prefix frontend. No external model or mail is used.
 """
@@ -161,7 +161,7 @@ def capture(dataset):
             node_settings=page.get_by_role('dialog',name='노드 설정',exact=True)
             node_settings.get_by_label('결과 컬럼 이름',exact=True).fill('비용')
             page.get_by_label('계산 수식 · 직접 편집 가능',exact=True).fill('col("매출") - col("이익")')
-            node_settings.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('비용을 추가한 매출 데이터')
+            open_node_properties(node_settings);node_settings.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('비용을 추가한 매출 데이터')
             node_settings.screenshot(path=str(OUT/'06-settings.png'))
             node_settings.get_by_role('button',name='설정 적용',exact=True).click()
             page.locator('.dag-panel').scroll_into_view_if_needed()

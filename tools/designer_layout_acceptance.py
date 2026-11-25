@@ -62,7 +62,7 @@ def main():
             dialog=p.get_by_role('dialog',name=L('Node settings'),exact=True)
             expect(dialog).to_be_visible()
             assert dialog.bounding_box()['width']<=maximum
-            expect(dialog.get_by_label('선택한 노드 이름',exact=True)).to_be_focused()
+            assert dialog.evaluate('(el)=>el.contains(document.activeElement)')
             expect(dialog.get_by_role('button',name=L('닫기'),exact=True)).to_be_in_viewport()
             if maximum==1000:
                 check=dialog.get_by_role('checkbox').first

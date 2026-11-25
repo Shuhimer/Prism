@@ -6,7 +6,7 @@ import io,json,os,subprocess,sys
 from playwright.sync_api import sync_playwright,expect
 import agent_questions_browser as harness
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import open_node_properties, select_value
 USE_PYTHON=False
 EXTENDED=False
 PYTHON_FLAVOR="lazy"
@@ -35,7 +35,7 @@ def run(url,provider,out,rows):
    if drag:button.drag_to(p.locator('.dag-canvas'),target_position={'x':350,'y':160})
    else:button.click()
    expect(dialog).to_be_visible()
-  def output(name):dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill(name)
+  def output(name):open_node_properties(dialog);dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill(name)
   def apply():
    dialog.get_by_role('button',name=L('Apply node settings'),exact=True).click();expect(dialog).to_have_count(0);p.get_by_role('button',name='자동 정렬',exact=True).click();p.wait_for_timeout(200)
   def cancel():dialog.get_by_role('button',name='취소',exact=True).click();expect(dialog).to_have_count(0)
@@ -57,7 +57,7 @@ def run(url,provider,out,rows):
    add('계산 컬럼',drag=True);dialog.get_by_label('결과 컬럼 이름 ',exact=True).fill('profit');dialog.get_by_role('textbox',name='계산 수식 · 직접 편집 가능',exact=True).fill('col("amount") - col("cost")');output('Prepared profit');shot('03-calculation-settings.png');apply();calc=active()
    preview();expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_contain_text('profit');expect(p.locator('.dag-results')).to_have_count(0);shot('04-preview.png')
    p.get_by_role('button',name='선택 출력 생성',exact=True).click();expect(p.locator('.dag-created')).to_have_count(1,timeout=60000)
-   editor(calc);dialog.get_by_label('선택한 노드 이름',exact=True).fill('Discarded edit');cancel()
+   editor(calc);open_node_properties(dialog);dialog.get_by_label('선택한 노드 이름',exact=True).fill('Discarded edit');cancel()
    expect(p.locator('.dag-created')).to_have_count(1);expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_be_visible();assert 'Discarded edit' not in download()['graph'][0]['name']
    add('행 필터');cancel();expect(p.locator('.dag-created')).to_have_count(1);expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_be_visible()
    # Failed intermediate previews must not create a fake failed output or retry action.

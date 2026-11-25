@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect,Error
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import open_node_properties, select_value
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--theme',choices=['light','dark'],default='dark');args=parser.parse_args()
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -56,19 +56,19 @@ with sync_playwright() as pw:
  palette.get_by_role('button',name='계산 컬럼',exact=True).drag_to(page.locator('.dag-canvas'),target_position={'x':350,'y':150})
  dialog.get_by_label('결과 컬럼 이름 ',exact=True).fill('adjusted')
  dialog.get_by_role('textbox',name='계산 수식 · 직접 편집 가능',exact=True).fill('col("amount") * 2')
- dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('주문 금액 보정')
+ open_node_properties(dialog);dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('주문 금액 보정')
  for width in [1440,780,390]:
   page.set_viewport_size({'width':width,'height':1100});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
  page.set_viewport_size({'width':1440,'height':1100})
  Path('docs/images/guide').mkdir(parents=True,exist_ok=True)
  page.screenshot(path='docs/images/guide/'+('60-preparation-node-settings.png' if args.theme=='dark' else '62-preparation-node-settings-light.png'))
  dialog.get_by_role('button',name='설정 적용',exact=True).click();expect(dialog).not_to_be_visible()
- page.locator('.dag-card.gui').dblclick();dialog.get_by_label('선택한 노드 이름',exact=True).fill('Discarded')
+ page.locator('.dag-card.gui').dblclick();open_node_properties(dialog);dialog.get_by_label('선택한 노드 이름',exact=True).fill('Discarded')
  page.keyboard.press('Escape');expect(page.locator('.dag-card.gui')).to_contain_text('계산 컬럼')
  # Keyboard/click insertion uses the selected node as its input.
  palette.get_by_role('button',name='행 필터',exact=True).click()
  dialog.get_by_role('textbox',name='필터 조건 · 직접 편집 가능',exact=True).fill('col("adjusted") > 2000')
- dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('고액 주문')
+ open_node_properties(dialog);dialog.get_by_label('출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('고액 주문')
  dialog.get_by_role('button',name='설정 적용',exact=True).click()
  page.get_by_role('button',name='자동 정렬',exact=True).click();page.wait_for_timeout(400)
  page.locator('.preparation-palette-groups').evaluate('(el)=>el.scrollTop=0')

@@ -1,4 +1,8 @@
 {
+  "Node name, input and output": "노드 이름·입력·출력",
+  "Step actions": "단계 관리",
+  "Changed value or column": "변경된 값·컬럼",
+  "Row sort applied": "행 정렬 적용",
   "Exclude rows missing a value in the chosen column.": "선택한 컬럼에 값이 없는 행을 제외합니다.",
   "Detect extreme values and choose how to treat them.": "이상치 기준을 고르고 제거하거나 대체합니다.",
   "Replace missing values with a constant.": "결측값을 지정한 값으로 채웁니다.",

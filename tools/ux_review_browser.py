@@ -1,5 +1,5 @@
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import open_node_properties, select_value
 """Read-only UI audit plus disposable wide-table fixture. Use only a temporary local API."""
 import argparse,json,os,shutil,time
 from pathlib import Path
@@ -40,7 +40,7 @@ with sync_playwright() as pw:
                 menu.click();expect(page.get_by_role('menuitem',name=L('텍스트'),exact=True)).to_be_visible();page.keyboard.press('Escape')
 
             if width==1440 and name=='modeler':
-                page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
+                open_node_properties(page);page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
                 expect(page.locator('.react-flow__node')).to_have_count(3)
                 for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()

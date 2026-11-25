@@ -12,13 +12,13 @@ os.environ['PRISM_REVIEW_STATIC_DIR']=str(options.dist.resolve())
 def extra_gui(url,out):
  from playwright.sync_api import sync_playwright,expect
  from browser_navigation import navigation_item
- from browser_inputs import select_value
+ from browser_inputs import open_node_properties, select_value
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);p=b.new_page(viewport={'width':1500,'height':1050});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   me=p.request.get(url+'/api/me').json();me['preferences'].update(language='ko',theme='light',auto_recommend=False,navigation_position='top');assert p.request.patch(url+'/api/me',data={k:me[k] for k in ['display_name','preferences','revision']}).ok
   source=p.request.post(url+'/api/datasets',multipart={'file':{'name':f'Round {options.round} recovery.csv','mimeType':'text/csv','buffer':b'x,y\n1,2\n2,3\n3,4\n'}}).json()
   p.goto(url+'/?view=work');navigation_item(p,'데이터 전처리').click();select_value(p.get_by_role('combobox',name='전처리 원본 데이터셋',exact=True),source['id']);p.locator('.preparation-palette').get_by_role('button',name='계산 컬럼',exact=True).click()
-  d=p.get_by_role('dialog',name='노드 설정',exact=True);d.get_by_role('textbox',name='결과 컬럼 이름 ',exact=True).fill('total');d.get_by_role('textbox',name='계산 수식 · 직접 편집 가능',exact=True).fill('col("x")+col("y")');d.get_by_role('textbox',name='출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('Recovery output');d.get_by_role('button',name='설정 적용',exact=True).click()
+  d=p.get_by_role('dialog',name='노드 설정',exact=True);d.get_by_role('textbox',name='결과 컬럼 이름 ',exact=True).fill('total');d.get_by_role('textbox',name='계산 수식 · 직접 편집 가능',exact=True).fill('col("x")+col("y")');open_node_properties(d);d.get_by_role('textbox',name='출력 데이터셋 이름 (비우면 중간 노드)',exact=True).fill('Recovery output');d.get_by_role('button',name='설정 적용',exact=True).click()
   p.route('**/api/datasets',lambda route:route.fulfill(status=503,json={'detail':'Expected list refresh failure'}) if route.request.method=='GET' else route.continue_())
   p.get_by_role('button',name='선택 출력 생성',exact=True).click();expect(p.locator('.dag-created')).to_contain_text('Recovery output',timeout=30000);expect(p.get_by_role('button',name='선택 출력 생성',exact=True)).to_be_enabled(timeout=30000)
   status=p.locator('.preparation>p[role=status]').inner_text();alert=p.locator('.preparation>.error-banner').inner_text();p.screenshot(path=str(out/'11-refresh-after-success.png'))

@@ -1,4 +1,8 @@
 {
+  "Node name, input and output": "Node name, input and output",
+  "Step actions": "Step actions",
+  "Changed value or column": "Changed value or column",
+  "Row sort applied": "Row sort applied",
   "Exclude rows missing a value in the chosen column.": "Exclude rows missing a value in the chosen column.",
   "Detect extreme values and choose how to treat them.": "Detect extreme values and choose how to treat them.",
   "Replace missing values with a constant.": "Replace missing values with a constant.",

@@ -549,3 +549,36 @@ def test_clipping_integer_tail_preserves_fractional_percentile():
     frame=pl.DataFrame({'n':[0,1,2,3,4]})
     step=prep.Step(kind='treat_outliers',column='n',outlier_method='percentile',outlier_limit=10,outlier_action='clip')
     assert prep.gui_plan(frame.lazy(),[step]).collect()['n'].to_list()==pytest.approx([.4,1,2,3,3.6])
+
+
+def test_preview_highlights_follow_rows_through_filter_and_sort(source):
+    steps=[prep.Step(kind='sort_desc',column='매출'),
+           prep.Step(kind='filter',expression='col("매출") > 10'),
+           prep.Step(kind='calculate',output='매출',overwrite=True,expression='col("매출") + (col("매출") > 20)'),
+           prep.Step(kind='calculate',output='new',expression='col("매출")')]
+    spec=prep.Recipe(name='highlights',expected_version=source['id'],mode='gui',steps=steps)
+    result=prep.run(source['id'],spec.model_dump(),True)
+    assert result['rows'][0]['매출']==31 and result['rows'][1]['매출']==20
+    assert list(map(set,result['changed_cells']))==[{'매출','new'},{'new'}]
+    assert result['sort_applied'] and result['before']['row_count']==3 and result['after_count']==2
+
+
+def test_preview_highlights_integer_outlier_and_explicit_cast(source):
+    data=storage.save('Integer amounts',pd.DataFrame({'amount':pd.array([1,2,3,4,99,None],dtype='Int64')}))
+    outlier={'kind':'treat_outliers','column':'amount','outlier_method':'mad','outlier_action':'median'}
+    result=prep.run(data['id'],recipe(data,[outlier]).model_dump(),True)
+    assert [row['amount'] for row in result['rows']]==[1.,2.,3.,4.,3.,None]
+    assert result['changed_cells']==[[],[],[],[],['amount'],[]]
+
+    cast={'kind':'cast','column':'amount','dtype':'float'}
+    result=prep.run(data['id'],recipe(data,[cast]).model_dump(),True)
+    assert result['changed_cells']==[['amount']]*6
+
+
+def test_preview_highlights_implicit_float_promotion_that_rounds_integer(source):
+    amount=2**53+1
+    data=storage.save('Exact integer',pd.DataFrame({'amount':[amount]}))
+    step={'kind':'calculate','output':'amount','overwrite':True,'expression':'col("amount") + 0.0'}
+    result=prep.run(data['id'],recipe(data,[step]).model_dump(),True)
+    assert result['rows']==[{'amount':2**53}]
+    assert result['changed_cells']==[['amount']]

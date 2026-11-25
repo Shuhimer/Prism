@@ -17,3 +17,8 @@ def select_value(control,value):
         control.page.screenshot(path='/tmp/select-failure.png')
         print('Selector failure:',control.get_attribute('aria-label'),control.get_attribute('aria-expanded'),control.page.locator('.search-select-popup').all_text_contents(),flush=True)
         raise
+
+def open_node_properties(scope):
+    closed=scope.locator('.prepare-node-metadata:not([open]) > summary')
+    if closed.count():
+        closed.click()
