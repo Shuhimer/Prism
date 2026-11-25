@@ -7,11 +7,15 @@ from .recovery import InputFailure
 
 def resolve_features(args):
     if getattr(args, 'feature_selection', 'explicit') == 'explicit':
-        return args
-    profile = storage.metadata_profile(args.dataset_id)
+        if 'features' in args.config.model_fields_set:
+            return args
+        # The public analysis API retains its legacy omitted-list default.
+        # Agent execution always validates a deliberate selection instead.
+        return args.model_copy(update={'config': args.config.model_copy(update={'features': []})})
     if args.config.features:
         raise InputFailure('analysis_selection_invalid', ['Omit the explicit features list when requesting all_columns.'])
     if args.config.method == 'descriptive':
+        profile = storage.metadata_profile(args.dataset_id)
         config = args.config.model_copy(update={'features': [column['name'] for column in profile['columns']]})
     elif args.config.method == 'mutual_information':
         parameters = dict(args.config.algorithm_parameters)

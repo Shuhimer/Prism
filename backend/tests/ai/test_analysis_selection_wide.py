@@ -102,3 +102,59 @@ def test_all_numeric_screening_tool_preserves_target_and_scope(tmp_path, monkeyp
     config = resolve_features(args).config
     assert config.target == 'target' and config.features == []
     assert config.algorithm_parameters == {'neighbors': 4, 'predictor_scope': 'all_numeric'}
+
+
+def test_explicit_mutual_information_preserves_wide_user_subset(tmp_path, monkeypatch, configured):
+    monkeypatch.setenv('DATA_VIZ_MODE', 'local')
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'wide-subset.sqlite3')
+    names = [f'col_{i}' for i in range(80)]
+    subset = names[-1::-2]
+    rows = range(30)
+    identifier = storage.save('signals', pd.DataFrame({
+        **{name: [i + offset for i in rows] for offset, name in enumerate(names)},
+        'target': [i ** 2 for i in rows],
+    }))['id']
+    arguments = {'dataset_id': identifier, 'config': {
+        'method': 'mutual_information', 'target': 'target', 'features': subset,
+        'algorithm_parameters': {'predictor_scope': 'selected'},
+    }}
+    stages = iter(['validate_analysis', 'run_analysis', 'done'])
+    submitted = []
+
+    def provider(messages, *args):
+        stage = next(stages)
+        if stage == 'validate_analysis':
+            return {'tool_calls': [tool(stage, arguments)]}
+        receipt = json.loads(messages[-1]['content'])
+        if stage == 'run_analysis':
+            assert receipt['valid'], receipt
+            return {'tool_calls': [tool(stage, arguments)]}
+        assert receipt['status'] == 'queued', receipt
+        return {'content': 'Submitted the requested predictors.'}
+
+    def submit(kind, function, dataset, config, filters):
+        submitted.append(config)
+        return {'id': 'wide-subset', 'kind': kind, 'status': 'queued'}
+
+    monkeypatch.setattr(agent, 'provider', provider)
+    monkeypatch.setattr(agent.jobs, 'submit', submit)
+    reply = agent.chat({**request(identifier), 'message': 'Screen only the specified predictors.',
+                        'apply_changes': True, 'continue_analysis': True})
+
+    assert reply.get('continuation', {}).get('job_ids') == ['wide-subset'], reply
+    assert len(submitted) == 1
+    assert submitted[0].features == subset
+    assert submitted[0].algorithm_parameters == {'predictor_scope': 'selected'}
+
+
+def test_agent_preflight_does_not_choose_unspecified_model_predictors(tmp_path, monkeypatch):
+    from app.agent import AnalysisExecutionTool
+    from app.features.agent_support.analysis_validation import assess
+
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'no-implicit-predictors.sqlite3')
+    dataset = storage.save('signals', pd.DataFrame({'x': range(20), 'target': [i ** 2 for i in range(20)]}))
+    args = AnalysisExecutionTool(dataset_id=dataset['id'], config={'method': 'regression', 'target': 'target'})
+
+    result = assess(args)
+    assert not result['valid']
+    assert 'Select at least 1 numeric feature.' in result['errors']

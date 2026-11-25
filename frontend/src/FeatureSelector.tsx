@@ -45,7 +45,7 @@ export function FeatureSelector({ label, options, value, onChange, limit, disabl
     </div>
     {!filtered.length && <p className="small-note">{t("조건에 맞는 컬럼이 없습니다.")}</p>}
     <div className="feature-pagination"><span>{tx('{0} columns · {1} / {2}',[filtered.length,currentPage+1,pages])}</span>{pages>1&&<div><button type="button" className="icon-button" aria-label={t('Previous columns')} disabled={disabled||currentPage===0} onClick={()=>setPage(currentPage-1)}><ChevronLeft size={16}/></button><button type="button" className="icon-button" aria-label={t('Next columns')} disabled={disabled||currentPage===pages-1} onClick={()=>setPage(currentPage+1)}><ChevronRight size={16}/></button></div>}</div>
-    {(notice || value.length>=limit) && <p className="small-note" role="status">{tx('Selection limit: {0}. Narrow the search or remove selected columns.',[limit])}</p>}
+    {(notice || value.length>=limit && options.some(name=>!selected.has(name)&&!unavailableReason(name))) && <p className="small-note" role="status">{tx('Selection limit: {0}. Narrow the search or remove selected columns.',[limit])}</p>}
     {(query || selectedOnly) && <button type="button" className="text-button" disabled={disabled} onClick={() => {setQuery('');setSelectedOnly(false);setPage(0);}}>{t("검색·보기 초기화")}</button>}
   </div>;
 }

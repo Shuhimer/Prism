@@ -12,3 +12,10 @@ FORECASTS=frozenset(key for key,spec in METHODS.items() if spec['family']=='fore
 INDEPENDENT=frozenset(key for key,spec in METHODS.items() if spec['family'] in {'independent','grouped'})
 
 def get_spec(method):return METHODS.get(method)
+
+
+def uses_pairwise_mutual_information(request):
+    return request.method == 'mutual_information' and (
+        request.algorithm_parameters.get('predictor_scope') == 'all_numeric'
+        or len(request.features) > METHODS['mutual_information']['shared_cohort_maximum_features']
+    )

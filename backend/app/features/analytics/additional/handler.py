@@ -2,7 +2,7 @@
 import numpy as np
 from fastapi import HTTPException
 from .... import engine as e
-from .catalog import METHODS,CLASSIFIERS,INDEPENDENT,FORECASTS
+from .catalog import METHODS,CLASSIFIERS,INDEPENDENT,FORECASTS,uses_pairwise_mutual_information
 from .contracts import validate_roles,parameters,check_frame,fail
 from .sampling import load_sql,profile_frame
 
@@ -87,7 +87,7 @@ def _single_sql(connection,source,request,profile,preflight=False):
 
 def run_sql(connection,source,request,profile):
     validate_roles(request,{column['name']:column for column in profile['columns']})
-    if request.method=='mutual_information' and request.algorithm_parameters.get('predictor_scope')=='all_numeric':
+    if uses_pairwise_mutual_information(request):
         from .mutual_information import run
         return run(connection,source,request,profile,parameters(request))
     if request.method in INDEPENDENT and len(request.features)>1:
@@ -107,7 +107,7 @@ def run_frame(frame,request):
 def preflight(connection,source,request,profile):
     try:
         validate_roles(request,{column['name']:column for column in profile['columns']})
-        if request.method=='mutual_information' and request.algorithm_parameters.get('predictor_scope')=='all_numeric':
+        if uses_pairwise_mutual_information(request):
             from .mutual_information import preflight as check
             return check(connection,source,request,profile,parameters(request))
         if request.method in INDEPENDENT and len(request.features)>1:

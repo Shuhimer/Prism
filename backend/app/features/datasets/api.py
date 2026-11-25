@@ -129,7 +129,8 @@ def validate_analysis(identifier: str, config: dict):
 def analysis(identifier: str, config: AnalysisConfig, background: bool = False, idempotency_key: str | None = Header(default=None)):
     if enabled():
         service.get(identifier)
-        return enqueue('analysis', {'identifier': identifier, 'spec': config.model_dump()}, idempotency_key)
+        spec = config.model_dump(exclude={'features'} if 'features' not in config.model_fields_set else None)
+        return enqueue('analysis', {'identifier': identifier, 'spec': spec}, idempotency_key)
     if background:
         return JSONResponse(jobs.submit('analysis', service.analyze, identifier, config), status_code=202)
     try:

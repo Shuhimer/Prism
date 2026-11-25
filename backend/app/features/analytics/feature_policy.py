@@ -9,7 +9,8 @@ def feature_policy(method):
     from .additional.catalog import get_spec
     spec=get_spec(method)
     if spec:
-        return {'mode':'independent' if spec['family'] in {'independent','grouped'} else 'ordered' if spec['family']=='forecast' else 'joint',
+        modes={'independent':'independent','grouped':'independent','forecast':'ordered','feature_selection':'screening'}
+        return {'mode':modes.get(spec['family'],'joint'),
                 'minimum':spec['minimum_features'],'maximum':spec['maximum_features'],'description':spec['description']}
 
     if method in {'kmeans','pca','dbscan','isolation_forest','lof'}:
@@ -29,3 +30,29 @@ def feature_policy(method):
     if method in ORDERED:return {'mode':'ordered','minimum':1,'maximum':1,'description':'Select one measured column and a separate order column. Multiple measures require separate runs.'}
     if method=='kaplan_meier':return {'mode':'survival','minimum':0,'maximum':0,'description':'Uses duration and event columns only; no predictor selection is required.'}
     return {'mode':'joint','minimum':3 if method=='friedman' else 2 if method in MULTI else 1,'maximum':30,'description':'Selected columns form one joint multivariate analysis. Roles, complete observations and model assumptions are checked together.'}
+
+
+def numeric_features(request,numeric):
+    """Preserve legacy omitted selections and the survival duration role."""
+    if request.method=='kaplan_meier':
+        return [request.target]
+    if request.method=='vif':
+        return request.features
+    names=request.features if 'features' in request.model_fields_set else numeric[:8]
+    return list(dict.fromkeys(names))
+
+
+def numeric_feature_count_error(method,features):
+    """Check the selection before dispatching or collecting observations."""
+    if method=='kaplan_meier':
+        return None
+    policy=feature_policy(method)
+    minimum,maximum=policy['minimum'],policy['maximum']
+    if minimum<=len(features) and (maximum is None or len(features)<=maximum):
+        return None
+    if policy['mode'] in {'paired','ordered'}:
+        return policy['description']
+    kind='column' if method=='descriptive' else 'numeric feature'
+    if len(features)<minimum:
+        return f'Select at least {minimum} {kind}{"s" if minimum!=1 else ""}.'
+    return f'Select at most {maximum} {kind}s.'

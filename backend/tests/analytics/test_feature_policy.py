@@ -77,6 +77,38 @@ def test_ordered_and_paired_never_silently_ignore_extra_inputs():
         assert feature_policy(method)['maximum'] in {1,2}
 
 
+@pytest.mark.parametrize('method', ['descriptive', 'normality', 'correlation'])
+def test_explicit_empty_selection_rejected_and_omitted_selection_preserved(method):
+    from app.features.datasets.api import analysis, validate_analysis
+
+    rng=np.random.default_rng(62)
+    frame=pd.DataFrame({'x':rng.normal(size=40),'y':rng.normal(size=40),'label':['A','B']*20})
+    identifier=storage.save('legacy numeric defaults',frame)['id']
+    payload={'method':method}
+    omitted=AnalysisConfig(**payload)
+    explicit=AnalysisConfig(**payload,features=[])
+
+    assert validate_analysis(identifier,payload)['valid']
+    assert not validate_analysis(identifier,{**payload,'features':[]})['valid']
+    for execute in [lambda spec:run(frame,spec),lambda spec:analysis(identifier,spec)]:
+        assert execute(omitted)['parameters']['features']==['x','y']
+        with pytest.raises(HTTPException) as exc:
+            execute(explicit)
+        assert exc.value.status_code==422
+
+
+def test_background_api_preserves_whether_features_were_omitted(monkeypatch):
+    from app.features.datasets import api
+
+    monkeypatch.setattr(api,'enabled',lambda:True)
+    monkeypatch.setattr(api.service,'get',lambda identifier:{'id':identifier})
+    monkeypatch.setattr(api,'enqueue',lambda kind,payload,key:payload)
+    omitted=api.analysis('dataset',AnalysisConfig(method='correlation'))
+    explicit=api.analysis('dataset',AnalysisConfig(method='correlation',features=[]))
+    assert 'features' not in omitted['spec']
+    assert explicit['spec']['features']==[]
+
+
 def test_child_dashboard_result_selection_and_shared_projection(monkeypatch):
     from contextlib import contextmanager
     from app.features.dashboards import service

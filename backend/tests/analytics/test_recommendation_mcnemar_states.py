@@ -110,3 +110,14 @@ def test_malformed_positive_token_returns_no_automatic_pair(tmp_path, monkeypatc
     assert recommendation['selected'] == []
     assert any('selected typed positive state' in warning for warning in recommendation['warnings'])
 
+
+def test_mcnemar_finds_shared_coding_after_higher_ranked_batches(tmp_path, monkeypatch):
+    frame = pd.DataFrame({f'decoy_{index}': ['other_a', 'other_b'] * 40 for index in range(65)})
+    frame['usable_a'] = [None] * 10 + ['yes', 'no'] * 35
+    frame['usable_b'] = ['yes', 'no'] * 35 + [None] * 10
+    identifier = _persist(tmp_path, monkeypatch, frame, 'wide matched states')
+
+    result, selected = _recommend_pair(identifier, _spec('yes', features=()))
+    assert selected == ['usable_a', 'usable_b']
+    assert result['categorical_screening']['checked_columns'] == 67
+

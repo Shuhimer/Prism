@@ -90,28 +90,34 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         # Schema-only or invalid settings do not need the physical query tree.
         # Keep construction local to this pinned, authorized operation.
         return source_override or e.source(identifier)
-    features=list(dict.fromkeys(request.features));method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
+    from .feature_policy import INDEPENDENT,feature_policy,numeric_features,numeric_feature_count_error
+    method=request.method;errors=list(validation['errors']);warnings=list(validation['warnings']);scope=policy(request)
+    features=numeric_features(request,[name for name,column in columns.items() if column['numeric']])
+    input_policy=feature_policy(method)
     class_details={};processed_details={};ols_details={}
-    if method=='gaussian_mixture':scope=policy(request.model_copy(update={'features':features}))
-    from .feature_policy import INDEPENDENT,feature_policy
+    if method in {'gaussian_mixture','hdbscan','agglomerative_clustering','bootstrap_mean_ci'}:
+        request=request.model_copy(update={'features':features})
+        scope=policy(request)
     if method=='hdbscan':
         from .density_hierarchy_preflight import check as check_density_hierarchy
         with e.session() as connection:
             checked=check_density_hierarchy(connection,dataset_source(),request,profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+        return {**checked,'scope':scope,'feature_policy':input_policy}
     if method=='agglomerative_clustering':
         from .agglomerative_preflight import check as check_agglomerative
         with e.session() as connection:
             checked=check_agglomerative(connection,dataset_source(),request,profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+        return {**checked,'scope':scope,'feature_policy':input_policy}
     from .aggregate_handlers import get_handler
     from .ordered_handlers import get_handler as ordered_handler
     handler=get_handler(method) or ordered_handler(method)
     if handler is not None:
         with e.session() as connection:
             checked=handler.preflight(connection,dataset_source(),request,profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
-    if method=='kaplan_meier':features=[request.target]
+        return {**checked,'scope':scope,'feature_policy':input_policy}
+    count_error=numeric_feature_count_error(method,features)
+    if count_error:
+        return {'valid':False,'errors':[*errors,count_error],'warnings':warnings,'valid_rows':None,'scope':scope,'feature_policy':input_policy}
     if method in INDEPENDENT and len(features)>1:
         if method=='bootstrap_mean_ci':
             from .bootstrap_policy import family_scope
@@ -129,37 +135,28 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
                 for item in checks:
                     if item.get('contrast_family'):item['contrast_family']={**contrast_family,'column_eligible_comparisons':item['contrast_family'].get('eligible_comparisons',0)}
         return {**({'contrast_family':contrast_family} if contrast_family else {}),'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks if item['valid'] for w in item['warnings']))+(failed if valid else []),
-            'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':feature_policy(method)}
+            'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':input_policy}
 
     if method in {'ecdf','qq'}:
         from .descriptive_distribution import preflight as distribution_preflight
         with e.session() as connection:
-            checked=distribution_preflight(connection,dataset_source(),request,profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+            checked=distribution_preflight(connection,dataset_source(),request.model_copy(update={'features':features}),profile)
+        return {**checked,'scope':scope,'feature_policy':input_policy}
     if method=='bootstrap_mean_ci':
         from .bootstrap_preflight import check as check_bootstrap
         with e.session() as connection:
             checked=check_bootstrap(connection,dataset_source(),request,profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+        return {**checked,'scope':scope,'feature_policy':input_policy}
     from .numeric_summary_handlers import get_handler as numeric_summary_handler
     summary=numeric_summary_handler(method)
     if summary is not None:
         with e.session() as connection:
             checked=summary.preflight(connection,dataset_source(),request.model_copy(update={'features':features}),profile)
-        return {**checked,'scope':scope,'feature_policy':feature_policy(method)}
+        return {**checked,'scope':scope,'feature_policy':input_policy}
 
     def require(ok,message):
         if not ok:errors.append(message)
-    require(bool(features),'Select at least one numeric feature.')
     require(all(c in columns and (method=='descriptive' or columns[c]['numeric']) for c in features),'Every selected column must exist.' if method=='descriptive' else 'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
-    if method in {'correlation','kendall','hotelling','association_rules','vif'}:require(len(features)>=2,'Select at least two numeric features.')
-    if method=='vif':require(len(request.features)==len(features),'Select distinct numeric predictors for variance inflation factors.')
-    if method in {'paired_t','wilcoxon','kendall'}:require(len(features)==2,'Paired tests require exactly two matched columns.')
-    if method=='friedman':require(len(features)>=3,'Friedman requires at least three matched columns.')
-    if method in CHANGES|{'autoregression'}:require(len(features)==1,'Select exactly one measured feature for ordered analysis.')
-    input_policy=feature_policy(method)
-    if input_policy['mode']=='paired':require(len(features)==2,input_policy['description'])
-    if input_policy['mode']=='ordered':require(len(features)==1,input_policy['description'])
     if method=='descriptive':
         return {'valid':not errors,'errors':errors,'warnings':['Each selected column uses its own valid observations.'],'valid_rows':None,'scope':scope,'feature_policy':input_policy}
     from .estimators import validate as validate_estimator

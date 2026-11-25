@@ -63,3 +63,22 @@ def test_joint_screening_is_unit_invariant_and_caps_source_rows(tmp_path):
 
     assert result['joint_screening']['rows'] <= 2000
     assert result['joint_screening']['row_limit'] == 2000
+
+
+def test_joint_screening_reaches_independent_predictor_beyond_first_batch():
+    import numpy as np
+    import pandas as pd
+    from app.analysis import AnalysisConfig
+
+    x = np.arange(100, dtype=float)
+    independent = np.random.default_rng(6).normal(size=100)
+    independent[:20] = np.nan
+    frame = pd.DataFrame({f'proxy_{index:02}': x for index in range(65)})
+    frame['independent'] = independent
+    dataset = storage.save('wide correlated inputs', frame)['id']
+    request = AnalysisConfig(method='hotelling')
+
+    result = recommend(dataset, request)
+    assert result['selected'] == ['proxy_00', 'independent']
+    assert result['joint_screening']['candidate_columns'] == 66
+    assert check(dataset, request.model_copy(update={'features': result['selected']}))['valid']

@@ -112,7 +112,10 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
     result['basis'] = capture(identifier, 'fixed_analysis', {**request.model_dump(), 'filters': [f.model_dump() for f in filters]}, result)
     if request.persist_model:
         from . import models
-        training=request.model_copy(update={'execution_mode':result.get('automatic_selection',{}).get('effective_mode','exact') if request.execution_mode in {'auto','sample'} else request.execution_mode,'sample_size':result.get('sample_rows') or request.sample_size})
+        training=request.model_copy(update={
+            'features':result['parameters']['features'],
+            'execution_mode':result.get('automatic_selection',{}).get('effective_mode','exact') if request.execution_mode in {'auto','sample'} else request.execution_mode,
+            'sample_size':result.get('sample_rows') or request.sample_size})
         result.update(models.train(identifier, training))
         result['notes'].append('저장 모델은 고정된 원본 스냅샷의 학습 범위로 별도 재학습합니다. 위 평가 지표는 기존 분석 평가이며, 저장 모델의 전체행 출력은 파생 데이터셋에서 확인하세요.')
     return result
@@ -147,19 +150,19 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 count=e.rows(connection,f'SELECT count(*) AS n FROM ({source})')[0]['n']
                 profile={**profile,'rows':count}
             return clean(handler.run_sql(connection,source,request,profile))
-    features=request.features if request.method == 'vif' else list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    from .features.analytics.feature_policy import INDEPENDENT,numeric_features,numeric_feature_count_error
+    features=numeric_features(request,numeric)
+    count_error=numeric_feature_count_error(request.method,features)
+    if count_error:
+        raise HTTPException(422,count_error)
     if request.method=='descriptive':
         from .features.analytics.descriptive_order import source_ordered_features
         features=source_ordered_features(features,(column['name'] for column in profile['columns']))
     request=request.model_copy(update={'features':features})
-    from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request,lambda spec:_run(identifier,spec,filters,source_override,profile_override))
     if not features or any(col not in ({c['name'] for c in profile['columns']} if request.method=='descriptive' else numeric) for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
-    policy=feature_policy(request.method)
-    if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
-        raise HTTPException(422,policy['description'])
     source=source_override or e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES | {'ruptures','autoregression'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')

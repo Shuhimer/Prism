@@ -6,7 +6,7 @@ import type {FeaturePolicy} from './MethodGuidance';
 const limits:Partial<Record<AnalysisMethod,number>>={binomial_test:1,chi_square_gof:1,paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,chi_square:2,mcnemar:2,fisher_exact:2};
 export function analysisFeatureLimit(method:AnalysisMethod,policies:Record<string,FeaturePolicy>,columnCount:number){
  const policy=policies[method];
- return policy?policy.maximum??columnCount:method==='descriptive'?columnCount:additionalMethods[method]?.maximum_features??limits[method]??30;
+ return policy?policy.maximum??columnCount:['descriptive','mutual_information'].includes(method)?columnCount:additionalMethods[method]?.maximum_features??limits[method]??30;
 }
 export function analysisRoleColumns(config:AnalysisConfig){
  const roles=new Set<string>();

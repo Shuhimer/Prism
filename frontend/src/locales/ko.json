@@ -6058,5 +6058,8 @@
   "Scores are correlation ratios (η), describing differences in predictor means across target classes, using {0} sampled rows out of {1} source rows. Each score uses valid pairs for that column.": "점수는 전체 {1}개 행 중 표본 {0}개 행에서 계산한 상관비(η)이며, 대상 클래스별 설명 변수 평균의 차이를 나타냅니다. 각 점수에는 해당 열의 유효한 값 쌍을 사용합니다.",
   "A high association based on few valid pairs can be unstable; review the pair count.": "유효한 값 쌍이 적을 때 높은 연관성은 불안정할 수 있으므로 값 쌍의 수를 확인하세요.",
   "Screening uses target values in the source sample. If rankings guide model selection, evaluate the model on independent data.": "스크리닝에는 원본 표본의 대상 값이 사용됩니다. 순위를 모델 선택에 활용한다면 독립적인 데이터로 모델을 평가하세요.",
-  "Input validation failed.": "입력값을 확인할 수 없습니다."
+  "Input validation failed.": "입력값을 확인할 수 없습니다.",
+  "Estimate dependence with a numeric target. Up to 30 selected predictors use a shared complete cohort. Larger selections and all numeric predictors use each predictor's own finite pairs.": "수치형 목표와의 연관성을 추정합니다. 직접 선택한 변수가 30개 이하면 공통 유효 행을 사용합니다. 31개 이상을 선택하거나 전체 수치형 변수를 평가하면 각 변수와 목표의 유효한 쌍을 사용합니다.",
+  "Each predictor uses its own valid rows with the target.": "각 설명변수와 목표값이 모두 있는 행을 변수별로 사용합니다.",
+  "All selected predictors share the same valid rows with the target.": "선택한 설명변수와 목표값이 모두 있는 공통 행을 사용합니다."
 }

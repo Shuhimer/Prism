@@ -1,4 +1,4 @@
-"""Score every numeric predictor against the target on its own finite pairs."""
+"""Score chosen numeric predictors against the target on their own finite pairs."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -36,9 +36,11 @@ def _batches(items, width=BATCH_COLUMNS):
         yield items[offset:offset + width]
 
 
-def _candidates(connection, source, request, profile, minimum):
-    names = [column['name'] for column in profile['columns']
-             if e.numeric(column['dtype']) and column['name'] != request.target]
+def _candidates(connection, source, request, profile, p, minimum):
+    names = request.features
+    if p['predictor_scope'] == 'all_numeric':
+        names = [column['name'] for column in profile['columns']
+                 if e.numeric(column['dtype']) and column['name'] != request.target]
     target = e.finite(request.target)
     for batch in _batches(names):
         projection = ','.join(f'{e.finite(name)} AS x{i}' for i, name in enumerate(batch))
@@ -65,7 +67,7 @@ def _candidates(connection, source, request, profile, minimum):
 def _plan(connection, source, request, profile, p):
     spec = METHODS[request.method]
     minimum = max(spec['minimum_rows'], p['neighbors'] + 1)
-    candidates = list(_candidates(connection, source, request, profile, minimum))
+    candidates = list(_candidates(connection, source, request, profile, p, minimum))
     eligible_counts = [candidate.eligible for candidate in candidates if candidate.status == 'Eligible']
     if not eligible_counts:
         fail(f'No numeric predictor has at least {minimum} varying finite pairs with the target.')
@@ -173,7 +175,9 @@ def run(connection, source, request, profile, p):
     notes.append('Treat nearest-neighbor scores as exploratory estimates of dependence in the fitted pairs.')
     notes.append('Repeat supervised screening within the training split or each training fold before evaluating a downstream model on held-out data.')
     if len(scored) > DISPLAY_SCORES:
-        notes.append('The plot shows the 40 highest scores. The table includes every numeric predictor.')
+        notes.append('The plot shows the 40 highest scores. The table includes every numeric predictor.'
+                     if p['predictor_scope'] == 'all_numeric' else
+                     'The plot shows the 40 highest scores. The table includes every selected predictor.')
     return {
         'method': request.method, 'parameters': {**request.model_dump(), 'algorithm_parameters': p},
         'source_rows': profile['rows'], 'used_rows': None, 'dropped_rows': None, 'row_accounting': 'per_column',

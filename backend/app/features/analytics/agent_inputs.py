@@ -25,7 +25,8 @@ def selection_contract(method):
     if method in {'descriptive', 'mutual_information'}:
         features['selection_modes'].append('all_columns')
     if method == 'mutual_information':
-        features['all_columns'] = 'Screen every numeric predictor except the specified outcome. The explicit feature count limit does not apply. Do not send predictor names.'
+        features['all_columns'] = 'Screen every numeric predictor except the specified outcome. Omit predictor names in this mode.'
+        features['explicit'] = 'Screen the supplied numeric predictors. Preserve the user’s selected subset and choose predictor_scope:selected.'
     return {'features': features, 'required_roles': roles,
             'role_types': {name: role_types[name] for name in roles},
-            'selection': 'Discover metadata across the full schema. Choose outcome/group/order from the user objective, not spread ranking. Recommend features after assigning roles; validate the same filters before execution. Ask only if a semantic decision remains ambiguous.'}
+            'selection': 'Discover metadata across the full schema. Choose outcome/group/order from the user objective, not spread ranking. Preserve any feature subset specified by the user. Recommend features after assigning roles, and validate the chosen features with the execution filters. Ask only if a semantic decision remains ambiguous.'}

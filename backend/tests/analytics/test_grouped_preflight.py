@@ -69,6 +69,20 @@ def test_grouped_recommendation_checks_measurements_after_group_assignment():
     assert check(dataset, request.model_copy(update={'features': result['selected']}))['valid']
 
 
+def test_grouped_recommendation_checks_lower_ranked_batches():
+    partial = [*range(40), *([np.nan] * 40)]
+    frame = pd.DataFrame({f'decoy_{index}': partial for index in range(50)})
+    frame['usable'] = [*range(10), *([np.nan] * 30), *range(10), *([np.nan] * 30)]
+    frame['label'] = ['a'] * 40 + ['b'] * 40
+    dataset = storage.save('wide grouped inputs', frame)['id']
+    request = AnalysisConfig(method='ttest', group='label')
+
+    result = recommend(dataset, request)
+    assert result['group_screening']['checked_columns'] == 51
+    assert result['selected'] == ['usable']
+    assert check(dataset, request.model_copy(update={'features': result['selected']}))['valid']
+
+
 def test_bartlett_group_ignores_inactive_target_from_previous_method():
     dataset = storage.save('grouped analysis', pd.DataFrame({
         'label': ['a'] * 12 + ['b'] * 12,

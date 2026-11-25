@@ -60,7 +60,10 @@ def validate_roles(request,columns):
         if not e.numeric(dtype(request.target)):fail('Select a numeric target column.')
         if not any(name!=request.target and e.numeric(dtype(name)) for name in columns):fail('At least one numeric predictor distinct from the target is required.')
         return
-    if len(set(features))!=len(features) or not spec['minimum_features']<=len(features)<=spec['maximum_features']:fail(f'{spec["label"]} requires {spec["minimum_features"]}–{spec["maximum_features"]} distinct features.')
+    minimum,maximum=spec['minimum_features'],spec['maximum_features']
+    if len(set(features))!=len(features) or len(features)<minimum or (maximum is not None and len(features)>maximum):
+        count=f'at least {minimum}' if maximum is None else f'{minimum}–{maximum}'
+        fail(f'{spec["label"]} requires {count} distinct features.')
     if not all(name in columns and e.numeric(dtype(name)) for name in features):fail('Select existing numeric measurement columns; convert numeric text in data preparation first.')
     if request.method in TARGETED:
         if request.target not in columns or request.target in features:fail('Select a target/RHS column distinct from predictors/coefficients.')

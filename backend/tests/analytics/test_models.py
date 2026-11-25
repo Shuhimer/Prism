@@ -60,6 +60,26 @@ def test_invalid_rows_preserved_and_missing_predictor_rejected():
     assert invalid.value.status_code==422
 
 
+@pytest.mark.parametrize('selection', [None, ['x9','x2','x9']])
+def test_saved_model_uses_the_report_predictors(selection):
+    rng=np.random.default_rng(701)
+    names=[f'x{i}' for i in range(10)]
+    source=storage.save('predictor selection',pd.DataFrame(rng.normal(size=(40,10)),columns=names))
+    options={'features':selection} if selection is not None else {}
+    spec=AnalysisConfig(method='kmeans',persist_model=True,**options)
+    result=sql_analysis.run(source['id'],spec)
+    artifact=models.get(result['model_id'])['artifact']
+    expected=['x9','x2'] if selection is not None else names[:8]
+    assert artifact['configuration']['features']==artifact['features']==result['parameters']['features']==expected
+
+
+def test_direct_model_training_rejects_explicitly_empty_predictors():
+    source=data()
+    with pytest.raises(HTTPException) as exc:
+        models.train(source['id'],AnalysisConfig(method='kmeans',features=[]))
+    assert exc.value.status_code==422
+
+
 def test_artifact_tampering_and_identity_swap_are_rejected():
     source=data();result=models.train(source['id'],AnalysisConfig(method='regression',features=['x','z'],target='y'))
     identifier=result['model_id']

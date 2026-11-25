@@ -25,6 +25,7 @@ const questionByMethod = new Map(catalog.categories.flatMap(category =>
 export type FeaturePolicy={mode:string;minimum:number;maximum:number|null;description:string};
 export function featurePolicyLabel(policy:FeaturePolicy){
   switch(policy.mode){
+    case 'screening':return t('Select predictors or assess all numeric predictors');
     case 'descriptive':return t('Type-aware summaries · all columns allowed');
     case 'independent':return tx('Analyze each column separately · up to {0} columns',[policy.maximum]);
     case 'binary_paired':return t('Two matched binary columns · shared state coding');
@@ -54,7 +55,7 @@ export function MethodGuidance({method,description,policy}:{method:AnalysisMetho
     {method==='fisher_exact'&&<p className="small-note">{t('Independent observations · two categories per column. Fisher p and equal-tailed conditional intervals use different definitions; do not treat them as exact inverses.')}</p>}
     {method==='mcnemar'&&<p className="small-note">{t('Each row is the same subject before and after, using the same state coding. Select the positive state explicitly; either occasion may be constant.')}</p>}
     {method==='chi_square'&&<p className="small-note">{t('Pearson independence test · observed and expected counts; sparse expected cells can make the p-value unreliable.')}</p>}
-    {policy&&<p className="analysis-input-rule"><Info size={14} aria-hidden="true"/>{method==='mutual_information'?t('Select predictors or assess all numeric predictors'):featurePolicyLabel(policy)}</p>}
+    {policy&&<p className="analysis-input-rule"><Info size={14} aria-hidden="true"/>{featurePolicyLabel(policy)}</p>}
     {(guide||policy)&&<details key={method} className="method-help"><summary>{t('Method background and references')}</summary>
       <p className="small-note">{description}</p>
       {question&&<p>{t(question)}</p>}

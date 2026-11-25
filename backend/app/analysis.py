@@ -77,8 +77,10 @@ class AnalysisConfig(BaseModel):
 
     @model_validator(mode='after')
     def bounded_features(self):
-        if self.method!='descriptive' and len(self.features)>30:
-            raise ValueError('At most 30 features are supported for this analysis method.')
+        if len(self.features)>30:
+            from .features.analytics.feature_policy import feature_policy
+            if feature_policy(self.method)['maximum'] is not None:
+                raise ValueError('At most 30 features are supported for this analysis method.')
         return self
 
 
@@ -106,32 +108,35 @@ def run(frame: pd.DataFrame, request: AnalysisConfig):
 
 
 def _run(frame: pd.DataFrame, request: AnalysisConfig):
-    if request.method=='hdbscan':
-        from .features.analytics.density_hierarchy_policy import validate
-        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
-    if request.method=='bootstrap_mean_ci':
-        from .features.analytics.bootstrap_policy import validate
-        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
-    if request.method=='agglomerative_clustering':
-        from .features.analytics.agglomerative_policy import validate
-        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
-    if request.method=='ks_2samp':
-        from .features.analytics.ks_two_sample_scope import validate_settings
-        validate_settings(request)
-    if request.method=='gaussian_mixture':
-        from .features.analytics.gaussian_mixture_policy import validate
-        validate(request,list(dict.fromkeys(request.features or frame.select_dtypes(include='number').columns.tolist()[:8])))
     from .features.analytics.aggregate_handlers import get_handler
     from .features.analytics.ordered_handlers import get_handler as ordered_handler
     handler=get_handler(request.method) or ordered_handler(request.method)
     if handler is not None:
         return clean(handler.run_frame(frame,request))
-    numeric = frame.select_dtypes(include='number').columns.tolist()
-    features = request.features if request.method == 'vif' else list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    from .features.analytics.feature_policy import INDEPENDENT,numeric_features,numeric_feature_count_error
+    numeric=frame.select_dtypes(include='number').columns.tolist()
+    features=numeric_features(request,numeric)
+    count_error=numeric_feature_count_error(request.method,features)
+    if count_error:
+        raise HTTPException(422,count_error)
+    if request.method=='hdbscan':
+        from .features.analytics.density_hierarchy_policy import validate
+        validate(request,features)
+    if request.method=='bootstrap_mean_ci':
+        from .features.analytics.bootstrap_policy import validate
+        validate(request,features)
+    if request.method=='agglomerative_clustering':
+        from .features.analytics.agglomerative_policy import validate
+        validate(request,features)
+    if request.method=='ks_2samp':
+        from .features.analytics.ks_two_sample_scope import validate_settings
+        validate_settings(request)
+    if request.method=='gaussian_mixture':
+        from .features.analytics.gaussian_mixture_policy import validate
+        validate(request,features)
     if request.method == 'descriptive':
         from .features.analytics.descriptive_order import source_ordered_features
         features = source_ordered_features(features, frame.columns)
-    from .features.analytics.feature_policy import INDEPENDENT,feature_policy
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request.model_copy(update={'features':features}),lambda spec:run(frame,spec))
@@ -153,9 +158,6 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         return annotate_selection(run(selected,effective),selection,request,selected)
     if not features or any(col not in (frame.columns if request.method=='descriptive' else numeric) for col in features):
         raise HTTPException(422, '분석할 수치형 열을 선택해 주세요.')
-    policy=feature_policy(request.method)
-    if policy['mode'] in {'paired','ordered'} and len(features)!=policy['maximum']:
-        raise HTTPException(422,policy['description'])
     from .features.analytics.estimators import validate as validate_estimator
     validate_estimator(request,features)
     data = frame[features].replace([np.inf, -np.inf], np.nan)

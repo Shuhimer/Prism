@@ -67,6 +67,9 @@ def catalog():
         result['input_roles'][method]={'features':{'kind':feature_policy(method)['mode'],'minimum':spec['minimum_features'],'maximum':spec['maximum_features']},
              'required_roles':(['target'] if method in TARGETED else [])+(['group'] if method in GROUPED else [])+(['order_column'] if method in FORECASTS else []),
              'max_fit_rows':spec['max_rows'],'minimum_rows':spec['minimum_rows'],'unsupported':['persist_model','tuning'],'description':spec['description']}
+    result['input_roles']['mutual_information']['features'].update(
+        selection_modes=['selected','all_numeric'],
+        shared_cohort_maximum_features=METHODS['mutual_information']['shared_cohort_maximum_features'])
     from .reassessment_roles import extend
     result['input_roles']['poisson_regression'].update(
         target='Non-negative integer counts; equal exposure per observation. Positive constant counts are valid; all-zero training outcomes are not.',

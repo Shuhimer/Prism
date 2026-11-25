@@ -80,6 +80,10 @@ def _unavailable_roles(columns, stats, rows, request):
 def rank(columns, stats, rows, request):
     method=request.method; minimum, maximum=limits(method)
     if maximum is None:maximum=len(columns)
+    if method=='pca':
+        minimum=max(minimum,request.hyperparameters.pca_components)
+    if method=='pls_regression' and request.hyperparameters.components is not None:
+        minimum=max(minimum,request.hyperparameters.components)
     roles=set(required_roles(request))
     min_rows=30 if method in CLASSIFIERS else 20 if method in REGRESSIONS else 10 if method in CHANGES|{'friedman'} else 5 if method in MINING|SUPERVISED|{'kaplan_meier'} else 0 if method=='descriptive' else 1 if method in {'association_rules','ecdf','qq'} else 3
     if method=='ruptures':min_rows=2*request.change_points.min_size
@@ -175,7 +179,10 @@ def rank(columns, stats, rows, request):
     if interactions:
         maximum=interaction_capacity(eligible,maximum,request)
     elif method in SUPERVISED|MINING|{'hotelling'} and eligible:
-        maximum=min(maximum,max(0,min(min(item['joint_count'],request.sample_size) if request.execution_mode=='sample' else item['joint_count'] for item in eligible[:maximum])-3))
+        headroom=4 if method=='regression_compare' else 3
+        complete=min(item['joint_count'] for item in eligible[:maximum])
+        if request.execution_mode=='sample':complete=min(complete,request.sample_size)
+        maximum=min(maximum,max(0,complete-headroom))
     maximum=capacity(eligible,maximum,request,dynamic)
     selected=[item['column'] for item in eligible[:maximum]]
     if len(selected)<minimum:selected=[]

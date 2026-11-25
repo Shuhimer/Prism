@@ -1593,11 +1593,12 @@
     "mutual_information": {
       "label": "Mutual information feature scores",
       "label_ko": "상호정보량 피처 점수",
-      "description": "Estimate dependence with a numeric target. Score up to 30 selected predictors on a shared cohort or assess all numeric predictors on their individual finite pairs.",
+      "description": "Estimate dependence with a numeric target. Up to 30 selected predictors use a shared complete cohort. Larger selections and all numeric predictors use each predictor's own finite pairs.",
       "category": "dimension_reduction",
       "family": "feature_selection",
       "minimum_features": 1,
-      "maximum_features": 30,
+      "maximum_features": null,
+      "shared_cohort_maximum_features": 30,
       "max_rows": 10000,
       "minimum_rows": 20,
       "controls": {

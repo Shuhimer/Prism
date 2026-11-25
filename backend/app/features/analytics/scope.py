@@ -54,7 +54,8 @@ def policy(request):
 
 def automatic_strategy(request):
     limits=policy(request)
-    from .additional.catalog import FORECASTS,CLASSIFIERS
+    from .additional.catalog import FORECASTS,CLASSIFIERS,uses_pairwise_mutual_information
+    if uses_pairwise_mutual_information(request):return 'per_column'
     if request.method in FORECASTS:return 'latest'
     if request.method in CLASSIFIERS or request.method=='bartlett':return 'stratified'
     if request.method=='seasonal_decompose':return 'latest'

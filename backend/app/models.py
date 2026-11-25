@@ -473,12 +473,15 @@ def train(identifier,request):
         mode='exact' if limits['streamed'] or profile['rows']<=min(limits['source_limit'] or 100000,limits['valid_limit'] or 100000) else 'sample'
         request=request.model_copy(update={'execution_mode':mode,'sample_size':min(request.sample_size,limits['sample_limit'])})
     numeric=[c['name'] for c in profile['columns'] if c['numeric']]
-    features=list(dict.fromkeys(request.features or numeric[:8]))
+    from .features.analytics.feature_policy import numeric_features,numeric_feature_count_error
+    features=numeric_features(request,numeric)
+    count_error=numeric_feature_count_error(request.method,features)
+    if count_error: raise HTTPException(422,count_error)
     validate_estimator(request,features)
     if any(f not in numeric for f in features): raise HTTPException(422,'모델 수치형 변수를 확인해 주세요.')
-    if not features: raise HTTPException(422,'A model requires at least one numeric feature.')
     if request.method=='regression' and (request.target not in numeric or request.target in features): raise HTTPException(422,'회귀 목표 변수를 확인해 주세요.')
     if request.method=='dbscan' and (request.execution_mode!='exact' or profile['rows']>10000): raise HTTPException(422,'DBSCAN 결과 저장은 10,000행 이하 exact 분석만 지원합니다.')
+    request=request.model_copy(update={'features':features})
     path,row_id,profile=snapshot(identifier,'training')
     output=None;registered=[];complete=False
     try:

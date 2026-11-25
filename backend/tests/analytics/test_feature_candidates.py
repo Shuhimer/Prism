@@ -38,6 +38,43 @@ def test_method_limits_and_binary_semantics():
     assert 'insufficient_support' in next(c for c in rules['candidates'] if c['column']=='rare')['reasons']
 
 
+@pytest.mark.parametrize(('method', 'hyperparameters'), [
+    ('pca', {'pca_components': 3}),
+    ('pls_regression', {'components': 3}),
+])
+def test_requested_components_require_enough_predictors(method, hyperparameters):
+    columns={'x':range(40),'z':np.arange(40)**2}
+    target='y' if method=='pls_regression' else ''
+    if target:columns[target]=np.arange(40)**3
+    data=storage.save('two predictors',pd.DataFrame(columns))
+    result=recommend(data['id'],AnalysisConfig(method=method,target=target,
+                                              hyperparameters=hyperparameters))
+    assert result['minimum_features']==3
+    assert result['selected']==[]
+
+
+def test_mutual_information_recommendation_keeps_all_eligible_candidates():
+    rng=np.random.default_rng(99)
+    names=[f'x{i:02}' for i in range(65)]
+    data=storage.save('wide information screen',pd.DataFrame(rng.normal(size=(40,66)),columns=['target',*names]))
+    result=recommend(data['id'],AnalysisConfig(method='mutual_information',target='target'))
+    assert set(result['selected'])==set(names)
+    assert len(result['candidates'])==66
+
+
+def test_regression_comparison_reserves_four_rows_beyond_predictor_count():
+    from app.features.analytics.preflight import check
+
+    frame = pd.DataFrame(np.random.default_rng(31).normal(size=(12, 11)),
+                         columns=['target', *(f'x{i}' for i in range(10))])
+    dataset = storage.save('short regression comparison', frame)['id']
+    request = AnalysisConfig(method='regression_compare', target='target', observation_unit='independent')
+
+    result = recommend(dataset, request)
+    assert len(result['selected']) == 8
+    assert check(dataset, request.model_copy(update={'features': result['selected']}))['valid']
+
+
 def test_target_missingness_counts_and_stale_roles():
     data=storage.save('target',pd.DataFrame({'target':[np.nan]*80+list(range(20)),'good':range(100),'disjoint':list(range(20))+[np.nan]*80,'order':range(100)}))
     regression=recommend(data['id'],AnalysisConfig(method='ridge',target='target',order_column='order'))

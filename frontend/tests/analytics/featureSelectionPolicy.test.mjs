@@ -5,6 +5,8 @@ const {descriptiveInitialFeatures,analysisFeatureLimit,compatibleAnalysisFeature
 test('cold catalog honors single, paired, joint and all-column caps',()=>{
  for(const [method,expected] of Object.entries({paired_t:2,wilcoxon:2,kendall:2,cusum:1,pettitt:1,autoregression:1,seasonal_decompose:1,kaplan_meier:0,ruptures:10,gaussian_mixture:10,hdbscan:20,agglomerative_clustering:20,descriptive:350,normality:30}))assert.equal(analysisFeatureLimit(method,{},350),expected,method);
  assert.equal(analysisFeatureLimit('normality',{normality:{maximum:12}},350),12);
+ assert.equal(analysisFeatureLimit('mutual_information',{},350),350);
+ assert.equal(analysisFeatureLimit('mutual_information',{mutual_information:{maximum:null}},350),350);
 });
 test('method transitions retain compatible measurements, exclude active roles and deduplicate',()=>{
  const columns=[{name:'x',numeric:true},{name:'time',numeric:true},{name:'text',numeric:false},{name:'y',numeric:true}];
@@ -55,7 +57,7 @@ test('KS defaults avoid exact multi-level groups without treating approximate co
 
 test('additional algorithms use generated feature limits and reserve their active roles',()=>{
  const specs=generatedAnalysisCatalog.additional_methods;
- for(const [method,spec] of Object.entries(specs))assert.equal(analysisFeatureLimit(method,{},350),spec.maximum_features,method);
+ for(const [method,spec] of Object.entries(specs))assert.equal(analysisFeatureLimit(method,{},350),method==='mutual_information'?350:spec.maximum_features,method);
  assert.deepEqual([...analysisRoleColumns({method:'decision_tree_classification',target:'group',features:['measure']})],['group']);
  assert.deepEqual([...analysisRoleColumns({method:'polynomial_regression',target:'response',features:['measure']})],['response']);
  assert.deepEqual([...analysisRoleColumns({method:'bartlett',group:'group',features:['measure']})],['group']);
@@ -101,4 +103,11 @@ test('descriptive revisits preserve manual selections including clear-all, while
  assert.deepEqual(descriptiveInitialFeatures(columns,{},['value','label']),['value','label']);
  assert.deepEqual(descriptiveInitialFeatures(columns,{},[]),[]);
  assert.deepEqual(descriptiveInitialFeatures(columns,{},['removed','label']),['label']);
+});
+
+test('mutual information manual selections retain numeric predictors beyond 30 and exclude the target',()=>{
+ const columns=Array.from({length:45},(_,index)=>({name:`x${index}`,numeric:true})).concat([{name:'label',numeric:false}]);
+ const names=columns.map(column=>column.name);
+ const config={method:'mutual_information',target:'x0',features:[]};
+ assert.deepEqual(compatibleAnalysisFeatures('mutual_information',names,columns,{},analysisRoleColumns(config)),names.slice(1,45));
 });

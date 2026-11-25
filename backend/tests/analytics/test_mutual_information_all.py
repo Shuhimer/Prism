@@ -3,9 +3,13 @@ import time
 
 import numpy as np
 import pandas as pd
+import pytest
+from fastapi import HTTPException
 
-from app import analysis_runs, jobs, storage
+from app import analysis_runs, jobs, sql_analysis, storage
 from app.analysis import AnalysisConfig, run
+from app.features.analytics.preflight import check
+from app.features.analytics.scope import automatic_strategy
 from app.features.datasets.api import analysis, validate_analysis
 
 
@@ -75,3 +79,62 @@ def test_sampled_pairwise_mutual_information_is_seeded_and_bounded(tmp_path, mon
     assert scores['last A']['mutual_information'] > 1.5
     assert scores['last B']['mutual_information'] > 1.5
     assert run(frame, config)['tables'][0]['rows'] == rows
+
+
+@pytest.mark.parametrize('mode', ['exact', 'sample'])
+def test_manual_wide_mutual_information_uses_only_selected_columns(tmp_path, monkeypatch, mode):
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'catalog.sqlite')
+    rng = np.random.default_rng(532)
+    target = rng.normal(size=120)
+    data = {f'x{i:02d}': rng.normal(size=120) for i in range(35)}
+    data['x00'][60:] = np.nan
+    data['x34'][:60] = np.nan
+    data['x17'][:] = 3
+    data['Y "outcome"'] = target
+    data['unselected signal'] = target.copy()
+    frame = pd.DataFrame(data)
+    names = [f'x{i:02d}' for i in range(28)] + ['x32', 'x33', 'x34']
+    spec = AnalysisConfig(**_config(features=names, algorithm_parameters={}, execution_mode=mode, sample_size=40))
+    dataset = storage.save('Manual wide screen', frame)['id']
+
+    checked = check(dataset, spec)
+    assert checked['valid'] and checked['feature_policy']['maximum'] is None
+    assert checked['automatic_selection']['strategy'] == automatic_strategy(spec) == 'per_column'
+    for result in [run(frame, spec), sql_analysis.run(dataset, spec)]:
+        assert result['parameters']['features'] == names
+        assert result['parameters']['algorithm_parameters']['predictor_scope'] == 'selected'
+        scores = {row['feature']: row for row in result['tables'][0]['rows']}
+        assert set(scores) == set(names)
+        assert scores['x00']['fitted_rows'] == scores['x34']['fitted_rows'] == (60 if mode == 'exact' else 40)
+        assert scores['x17']['status'] == 'Constant predictor'
+        assert result['used_rows'] is None and result['dropped_rows'] is None
+
+    for invalid_names in [names + [names[0]], names + ['unknown predictor'], names + [spec.target]]:
+        invalid = spec.model_copy(update={'features': invalid_names})
+        assert not check(dataset, invalid)['valid']
+        with pytest.raises(HTTPException) as exc:
+            sql_analysis.run(dataset, invalid)
+        assert exc.value.status_code == 422
+    conflicting = spec.model_copy(update={'algorithm_parameters': {'predictor_scope': 'all_numeric'}})
+    assert not check(dataset, conflicting)['valid']
+
+
+def test_legacy_mutual_information_keeps_shared_complete_cohort(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'catalog.sqlite')
+    rng = np.random.default_rng(711)
+    frame = pd.DataFrame({f'x{i:02d}': rng.normal(size=64) for i in range(30)})
+    names = frame.columns.tolist()
+    frame.loc[:7, 'x00'] = np.nan
+    frame.loc[8:15, 'x29'] = np.nan
+    frame['Y "outcome"'] = rng.normal(size=64)
+    spec = AnalysisConfig(**_config(features=names, algorithm_parameters={}, execution_mode='exact'))
+    dataset = storage.save('Legacy manual screen', frame)['id']
+
+    checked = check(dataset, spec)
+    assert checked['valid'] and checked['valid_rows'] == 48
+    assert automatic_strategy(spec) == 'uniform'
+    for result in [run(frame, spec), sql_analysis.run(dataset, spec)]:
+        assert result['used_rows'] == 48
+        assert result['automatic_selection']['strategy'] == 'valid_only'
+        assert result['tables'][0]['columns'] == ['feature', 'mutual_information']
+        assert {row['feature'] for row in result['tables'][0]['rows']} == set(names)
