@@ -1,7 +1,7 @@
-.agent-host-slot[data-mode=dock]{width:clamp(360px,30vw,480px);flex:0 0 clamp(360px,30vw,480px);height:100dvh;position:sticky;top:0;min-width:0;z-index:20}
+.agent-host-slot[data-mode=dock]{width:var(--agent-dock-width,clamp(360px,30vw,480px));flex:0 0 var(--agent-dock-width,clamp(360px,30vw,480px));height:100dvh;position:sticky;top:0;min-width:0;z-index:20}
 .agent-host-slot[data-mode=float]{position:fixed;inset:0 0 0 auto;width:min(480px,100vw);z-index:110;box-shadow:-12px 0 40px #0002}
 .agent-host-slot[data-mode=window]{display:none}
-.agent-host{height:100dvh;min-width:0}
+.agent-host{height:100dvh;min-width:0;isolation:isolate}
 .agent-host .agent-panel{position:relative;inset:auto;width:100%;height:100%;max-height:100%;box-shadow:none}
 .agent-display-mode{max-width:125px;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font-size:11px}
 @media(max-width:1600px){.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout{grid-template-columns:minmax(0,1fr)!important}.app-shell:has(.agent-host-slot[data-mode=dock]) .config-panel{position:static!important;max-height:none!important}.app-shell:has(.agent-host-slot[data-mode=dock]) .topbar{flex-wrap:wrap}.app-shell:has(.agent-host-slot[data-mode=dock]) .top-actions{flex-wrap:wrap}}
@@ -17,7 +17,7 @@
 .agent-execution ol { padding-inline-start: 1.4rem; }
 .agent-execution li { margin-block: .55rem; overflow-wrap: anywhere; }
 /* The fixed top menu must stop at the dock, not cover its close button. */
-@media(min-width:1101px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:clamp(360px,30vw,480px)}}
+@media(min-width:1101px){.app-shell[data-navigation=top]:has(.agent-host-slot[data-mode=dock]) .topbar{right:var(--agent-dock-width,clamp(360px,30vw,480px))}}
 .agent-host-slot[data-mode=float]{z-index:130}
 /* Keep the workbench scrollbar beside its content, not beyond the independent chat. */
 @media(min-width:1101px){
@@ -51,3 +51,9 @@
 
 /* A single-column workbench must scroll as a document, without a sticky preview overlay. */
 @media(max-width:1600px){.app-shell:has(.agent-host-slot[data-mode=dock]) .builder-layout>.builder-main{position:static;top:auto}}
+
+.agent-dock-resize{position:absolute;left:-6px;top:0;bottom:0;width:12px;z-index:2;cursor:col-resize;touch-action:none}
+.agent-dock-resize:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+.agent-dock-resize:hover,.agent-dock-resize:focus-visible{background:var(--border)}
+@media(max-width:1100px){.agent-dock-resize{display:none}}
+.agent-dock-resize::after{content:'';position:absolute;left:5px;top:calc(50% - 24px);width:2px;height:48px;border-radius:2px;background:var(--border)}

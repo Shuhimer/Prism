@@ -12,7 +12,8 @@ def discover(methods=()):
     if len(selected)>8 or set(selected)-known:raise HTTPException(422,'Choose at most eight known analysis method IDs for parameter details.')
     result={'categories':value['categories'],'methodology':value['methodology'],'navigation':value['navigation'],'method_count':len(known),
             'methods':{method:{'label':spec['label'],'description':spec['description']} for method,spec in METHODS.items()},
-            'guidance':{'tool':'analysis_guidance','analysis_category':'guide','start':{'answers':{}},'purpose':'Choose a question and study design before a method; guidance does not validate data or execute an analysis.'},
+            'guidance':{'tool':'analysis_guidance','analysis_category':'guide','start':{'answers':{}},'purpose':'Choose a question and study design before a method; guidance does not validate data or execute an analysis.',
+                        'handoff':'Copy the open_app arguments from the guide receipt to restore that path. Add the exact recommended analysis_method and an authorized dataset_id to open method setup.'},
             'usage':'When the appropriate method is unclear, use analysis_guidance first. Choose method IDs from categories, then call analysis_catalog with methods:[...] (at most 8) for required roles, parameter defaults/ranges and execution limits before run_analysis. AutoML and deep learning are not included.',
             'limits':value['limits'],'workflow':value['workflow']}
     if selected:

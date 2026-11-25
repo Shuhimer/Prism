@@ -1,5 +1,5 @@
 """Admin-only connection management; queue payloads contain references, never secrets."""
-from fastapi import APIRouter, HTTPException, UploadFile, Form
+from fastapi import APIRouter, UploadFile, Form
 from fastapi.responses import JSONResponse
 from ... import accounts, jobs
 from ...cluster.context import enabled
@@ -28,13 +28,10 @@ def remove(alias:str,spec:Revision):
 
 @router.post('/{alias}/test')
 def test(alias:str,spec:Revision):
-    accounts.require_admin()
-    row=registry.get(alias)
-    if row['revision']!=spec.revision:raise HTTPException(409,'Connection changed. Reload before testing.')
-    if not row['enabled']:raise HTTPException(409,'Enable the connection before testing.')
+    from . import probes
+    probes.authorize(alias,spec.revision)
     payload={'alias':alias,'revision':spec.revision}
     if enabled():
         from ...api.jobs import enqueue
         return enqueue('connection_test',payload,None)
-    from .probes import run
-    return JSONResponse(jobs.submit('connection_test',run,payload),status_code=202)
+    return JSONResponse(jobs.submit('connection_test',probes.run,payload),status_code=202)

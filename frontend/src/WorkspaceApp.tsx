@@ -198,18 +198,18 @@ export function WorkspaceApp() {
   const sectionLabel=t(pageGroup(page));
   const agentSessionKey = conversationKey(profile?.workspace,profile?.subject,board.id,agentWidgetId);
   const goAnalysis=(id:string)=>{setGuideSetup(undefined);setRequestedRun(undefined);setAnalysisCategory(id);go('statistics');};
-  const chooseGuidedAnalysis=(method:AnalysisMethod)=>{
-    if(!dataset||dataset.id!==selectedId)return;
+  const chooseGuidedAnalysis=(method:AnalysisMethod,datasetId=selectedId)=>{
+    if(!datasetId)return;
     const target=categories.find(item=>item.methods.includes(method));
     if(!target){setNotice(t('This method is not available on the connected server.'),'warning');return;}
     const grouped=Boolean(comparisonQuestion(method));
-    const reuse=analysisConfig?.method===method;
-    setGuideSetup({datasetId:dataset.id,method,id:uuid(),confirmRoles:reuse&&grouped});
+    const reuse=datasetId===selectedId&&dataset?.id===datasetId&&analysisConfig?.method===method;
+    setGuideSetup({datasetId,method,id:uuid(),confirmRoles:reuse&&grouped});
     if(reuse){
       setRequestedRun(undefined);setAnalysisCategory(target.id);go('statistics');return;}
     if(analysisConfig)setNotice(t('Starting a different method resets its settings. Completed runs remain in analysis history.'));
     setRequestedRun(undefined);setResult(null);setAnalysisConfig(undefined);
-    setAnalysisLaunch({datasetId:dataset.id,method,nonce:uuid(),guidedComparison:grouped});setAnalysisCategory(target.id);go('statistics');
+    setAnalysisLaunch({datasetId,method,nonce:uuid(),guidedComparison:grouped});setAnalysisCategory(target.id);go('statistics');
   };
   const launchRegressionSequence=(method:RegressionSequenceMethod,inputs:RegressionSequenceInputs)=>{
     if(!dataset||dataset.id!==selectedId)return;
@@ -369,6 +369,21 @@ export function WorkspaceApp() {
     signal?.throwIfAborted();
     if(proposal.type==='app_action'&&proposal.app_action){
       const action=proposal.app_action;
+      if(action.analysis_guidance||action.analysis_method){
+        if(action.page!=='statistics'||action.analysis_category!=='guide'||!action.analysis_guidance||action.settings||action.dialog||action.board_id)
+          throw new Error(t('Invalid analysis guide path.'));
+        const path=walkGuide(analysisCatalog.guidance as GuideSpec,action.analysis_guidance.answers);
+        const method=action.analysis_method;
+        const datasetId=action.dataset_id??selectedId;
+        if(method&&(!action.dataset_id||path.node.kind!=='result'||!path.node.recommendations.some(item=>item.method===method)||
+          !availableAnalysisMethods.some(id=>id===method)))throw new Error(t('This method is not available on the connected server.'));
+        if(action.dataset_id)setSelectedId(action.dataset_id);
+        setGuideSession({datasetId,answers:path.answers});
+        setGuideContext({datasetId,node_id:path.node_id,answers:path.answers});
+        if(method)chooseGuidedAnalysis(method as AnalysisMethod,datasetId);
+        else goAnalysis('guide');
+        return;
+      }
       if(action.dataset_id)setSelectedId(action.dataset_id);
       if(action.board_id){await reloadBoards();setBoardId(action.board_id);}
       if(action.dialog==='delete_dataset'&&action.dataset_id){setDeleteTarget(await api<DatasetInfo>(`/datasets/${action.dataset_id}`));}

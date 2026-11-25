@@ -6061,5 +6061,7 @@
   "Input validation failed.": "입력값을 확인할 수 없습니다.",
   "Estimate dependence with a numeric target. Up to 30 selected predictors use a shared complete cohort. Larger selections and all numeric predictors use each predictor's own finite pairs.": "수치형 목표와의 연관성을 추정합니다. 직접 선택한 변수가 30개 이하면 공통 유효 행을 사용합니다. 31개 이상을 선택하거나 전체 수치형 변수를 평가하면 각 변수와 목표의 유효한 쌍을 사용합니다.",
   "Each predictor uses its own valid rows with the target.": "각 설명변수와 목표값이 모두 있는 행을 변수별로 사용합니다.",
-  "All selected predictors share the same valid rows with the target.": "선택한 설명변수와 목표값이 모두 있는 공통 행을 사용합니다."
+  "All selected predictors share the same valid rows with the target.": "선택한 설명변수와 목표값이 모두 있는 공통 행을 사용합니다.",
+  "Resize chat panel": "채팅 패널 너비 조절",
+  "Invalid analysis guide path.": "분석 길잡이의 선택 경로가 유효하지 않습니다."
 }

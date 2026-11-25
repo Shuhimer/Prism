@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app import agent
@@ -20,6 +21,111 @@ def test_guide_is_discoverable_and_has_a_navigation_action(dataset):
     proposal = open_app(OpenApp(page='statistics', analysis_category='guide', dataset_id=dataset))
     assert proposal['app_action']['analysis_category'] == 'guide'
     assert proposal['execution'] == 'apply'
+
+
+@pytest.mark.parametrize(('answers', 'method'), [
+    ({'goal': 'compare', 'compare_outcome': 'numeric'}, None),
+    ({'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'independent', 'numeric_groups': 'reference'}, 'onesample_t'),
+])
+def test_agent_hands_off_the_actual_path_and_optional_method_without_running(dataset, configured, monkeypatch, answers, method):
+    monkeypatch.setattr(agent.jobs, 'submit', lambda *a, **k: pytest.fail('Opening the guide or setup cannot submit a job.'))
+
+    def provider(messages, *args):
+        receipt = next((json.loads(row['content']) for row in messages if row['role'] == 'tool'), None)
+        if receipt is None:
+            return {'tool_calls': [tool('analysis_guidance', {'answers': answers})]}
+        action = {**receipt['open_app'], 'dataset_id': dataset}
+        if method:
+            assert method in {item['method'] for item in receipt['recommendations']}
+            action['analysis_method'] = method
+        return {'tool_calls': [tool('open_app', action)]}
+
+    monkeypatch.setattr(agent, 'provider', provider)
+    body = request(dataset)
+    body.update(message='Open the method setup' if method else 'Open the guide where we stopped', app_changes=True)
+    result = agent.chat(body)
+    proposal, = result['proposals']
+    assert proposal['type'] == 'app_action' and proposal['execution'] == 'apply'
+    action = proposal['app_action']
+    assert action['analysis_guidance'] == {'answers': answers}
+    assert action['page'] == 'statistics' and action['analysis_category'] == 'guide'
+    assert action['dataset_id'] == dataset and action['analysis_method'] == method
+    assert result['analysis_jobs'] == []
+
+
+def test_an_explicit_run_uses_the_guide_candidate_and_normal_preflight(dataset, configured, monkeypatch):
+    answers = {'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'independent', 'numeric_groups': 'reference'}
+    submitted = []
+
+    def submit(kind, worker, identifier, config, filters):
+        submitted.append((kind, identifier, config.method, config.features, config.null_mean, filters))
+        return {'id': 'guide-analysis-job', 'kind': kind, 'status': 'queued'}
+
+    def provider(messages, *args):
+        receipts = {row['tool_call_id']: json.loads(row['content']) for row in messages if row['role'] == 'tool'}
+        if 'guide' not in receipts:
+            return {'tool_calls': [tool('analysis_guidance', {'answers': answers}, 'guide')]}
+        method = receipts['guide']['recommendations'][0]['method']
+        if 'catalog' not in receipts:
+            return {'tool_calls': [tool('analysis_catalog', {'methods': [method]}, 'catalog')]}
+        config = {'method': method, 'features': ['x'], 'null_mean': 2}
+        params = {'dataset_id': dataset, 'config': config}
+        if 'preflight' not in receipts:
+            assert method in receipts['catalog']['details']
+            return {'tool_calls': [tool('validate_analysis', params, 'preflight')]}
+        if 'run' not in receipts:
+            assert receipts['preflight']['valid']
+            return {'tool_calls': [tool('run_analysis', params, 'run')]}
+        return {'content': 'The requested analysis was queued.'}
+
+    monkeypatch.setattr(agent.jobs, 'submit', submit)
+    monkeypatch.setattr(agent, 'provider', provider)
+    body = request(dataset)
+    body.update(message='Run the recommended test for whether the average of x differs from 2.')
+    result = agent.chat(body)
+    assert submitted == [('analysis', dataset, 'onesample_t', ['x'], 2, [])]
+    assert result['analysis_jobs'][0]['method'] == 'onesample_t'
+
+
+@pytest.mark.parametrize(('answers', 'method', 'expected_issue'), [
+    ({'goal': 'describe', 'numeric_design': 'independent'}, None, 'active path'),
+    ({'goal': 'compare'}, 'paired_t', 'recommended method'),
+    ({'goal': 'describe'}, 'paired_t', 'recommended method'),
+    ({'goal': 'describe'}, 'descriptive', 'authorized dataset'),
+])
+def test_handoff_rejects_stale_paths_and_invalid_method_setup(answers, method, expected_issue):
+    with pytest.raises(InputFailure) as failure:
+        open_app(OpenApp(page='statistics', analysis_category='guide', analysis_guidance={'answers': answers}, analysis_method=method))
+    assert failure.value.code == 'analysis_guidance_invalid'
+    assert expected_issue in failure.value.issues[0]
+
+
+def test_handoff_requires_the_guide_destination():
+    with pytest.raises(InputFailure) as failure:
+        open_app(OpenApp(page='data', analysis_guidance={'answers': {'goal': 'describe'}}))
+    assert failure.value.code == 'analysis_guidance_invalid'
+
+
+def test_handoff_can_restore_a_question_before_a_dataset_is_selected():
+    answers = {'goal': 'compare'}
+    action = guidance(agent.AnalysisGuidanceAnswers(answers=answers))['open_app']
+    dispatched = open_app(OpenApp(**action))['app_action']
+    assert dispatched['dataset_id'] is None
+    assert dispatched['analysis_guidance'] == {'answers': answers}
+
+
+def test_guide_setup_uses_the_same_dataset_availability_as_the_guide_screen(dataset):
+    args = OpenApp(page='statistics', analysis_category='guide', dataset_id=dataset,
+                   analysis_guidance={'answers': {'goal': 'association', 'association_kind': 'numeric', 'association_numeric_form': 'linear'}},
+                   analysis_method='correlation')
+    with pytest.raises(InputFailure) as failure:
+        open_app(args)
+    assert failure.value.code == 'analysis_method_unavailable'
+    assert failure.value.issues
+    assert open_app(args.model_copy(update={'analysis_method': None}))['app_action']['analysis_guidance'] == args.analysis_guidance.model_dump()
+    with pytest.raises(HTTPException) as failure:
+        open_app(args.model_copy(update={'dataset_id': 'missing'}))
+    assert failure.value.status_code == 404
 
 
 def test_selected_method_details_include_necessary_sample_bound_only():
@@ -112,3 +218,22 @@ def test_unknown_guide_path_returns_actionable_tool_receipt(dataset, configured,
     assert 'active path' in receipt['recovery']
     assert 'private-value' not in json.dumps(receipt) and 'untrusted-secret' not in json.dumps(receipt)
     assert result['analysis_jobs'] == []
+
+
+def test_handoff_validation_does_not_echo_submitted_guide_keys(dataset, configured, monkeypatch):
+    answers = {'untrusted-secret' * 20: 'private-value'}
+    receipts = []
+
+    def provider(messages, *args):
+        tools = [json.loads(row['content']) for row in messages if row['role'] == 'tool']
+        if not tools:
+            return {'tool_calls': [tool('open_app', {'page': 'statistics', 'analysis_category': 'guide',
+                                                   'analysis_guidance': {'answers': answers}})]}
+        receipts.extend(tools)
+        return {'content': 'Provide answers from the guide.'}
+
+    monkeypatch.setattr(agent, 'provider', provider)
+    result = agent.chat({**request(dataset), 'app_changes': True})
+    assert result['proposals'] == []
+    assert receipts[0]['fields'][0]['path'] == 'analysis_guidance'
+    assert 'untrusted-secret' not in json.dumps(receipts[0]) and 'private-value' not in json.dumps(receipts[0])

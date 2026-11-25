@@ -240,3 +240,126 @@ def test_members_can_read_ai_policy_but_not_update_and_secrets_stay_in_ui(datase
     with pytest.raises(ValueError, match='credentials'):
         execute(OperationRequest(operation='ai.models.discover', arguments={'scope':'workspace', 'base_url':'https://models.example', 'api_key':'secret'}), apply_changes=False)
     assert open_app(OpenApp(settings='operations'))['app_action']['settings'] == 'operations'
+
+
+def test_administrator_settings_reads_follow_permissions_and_mode(dataset,monkeypatch):
+    from app import activity
+
+    activity.record('query','/api/datasets/{id}','200',3)
+    active=execute(OperationRequest(operation='activity.read',arguments={'limit':1}),apply_changes=False)
+    assert active['result']['events'][0]['operation']=='/api/datasets/{id}'
+    assert execute(OperationRequest(operation='operations.capacity'),apply_changes=False)['result']['scope']=='local_process'
+    assert execute(OperationRequest(operation='environment.read'),apply_changes=False)['result']['authentication']=='local'
+    assert execute(OperationRequest(operation='logs.cleanup_preview'),apply_changes=False)['result']['dry_run']
+    assert not capabilities(CapabilityRequest(operation='operations.status'))['available_in_current_mode']
+    assert 'activity' in capabilities(CapabilityRequest())['available_settings']
+
+    monkeypatch.setattr(accounts,'is_admin',lambda:False)
+    for operation in ('activity.read','audit.read','operations.capacity','logs.cleanup_preview','sources.builds'):
+        with pytest.raises(HTTPException) as denied:
+            execute(OperationRequest(operation=operation),apply_changes=False)
+        assert denied.value.status_code==403
+    assert 'activity' not in capabilities(CapabilityRequest())['available_settings']
+    with pytest.raises(HTTPException) as denied:
+        execute(OperationRequest(operation='reports.deliveries',arguments={'all_users':True}),apply_changes=False)
+    assert denied.value.status_code==403
+
+
+def test_agent_asset_recovery_uses_current_revision(dataset):
+    from app import assets
+
+    board=assets.save_local('board','Previous',[],None)
+    board=assets.save_local('board','Current',[],board['revision'])
+    target={'kind':'dashboard','identifier':'board'}
+    history=execute(OperationRequest(operation='assets.history',arguments=target),apply_changes=False)['result']
+    assert len(history)==1 and 'content' not in history[0]
+    restore=OperationRequest(operation='assets.restore_version',arguments={**target,'version_id':history[0]['id'],'revision':board['revision']})
+    with pytest.raises(HTTPException) as disabled:
+        execute(restore,apply_changes=False)
+    assert disabled.value.status_code==403
+    restored=execute(restore,apply_changes=True)['result']
+    assert restored['name']=='Previous'
+    with pytest.raises(HTTPException) as conflict:
+        execute(restore,apply_changes=True)
+    assert conflict.value.status_code==409
+    assets.delete('dashboard','board',assets.DeleteSpec(revision=restored['revision']))
+    mine=execute(OperationRequest(operation='assets.trash'),apply_changes=False)['result']
+    assert [entry['asset_id'] for entry in mine]==['board']
+    assert execute(OperationRequest(operation='assets.restore',arguments=target),apply_changes=True)['result']['restored']
+
+
+def test_connection_test_receipts_are_scoped_and_replay_safe(dataset,monkeypatch):
+    import time
+    from app import agent_runs,jobs
+    from app.features.connections import probes,repository,schemas
+
+    row=repository.save(schemas.ConnectionSpec(alias='fixture',kind='https',settings={'base_url':'https://example.invalid'}))
+    calls=[]
+    monkeypatch.setattr(probes,'probe',lambda *args:calls.append(True) or 'verified metadata')
+    monkeypatch.setattr(agent_runs,'tool_key',lambda kind,payload:'same-connection-test-request')
+    args=OperationRequest(operation='connections.test',arguments={'identifier':'fixture','spec':{'revision':row['revision']}})
+    first=execute(args,apply_changes=True)['result']
+    assert first['id']==execute(args,apply_changes=True)['result']['id']
+    for _ in range(200):
+        if jobs.get(first['id'])['status'] not in {'queued','running'}:break
+        time.sleep(.02)
+    read=OperationRequest(operation='jobs.read',arguments={'identifier':first['id']})
+    status=execute(read,apply_changes=False)['result']
+    assert status['status']=='succeeded' and status['connection_test']=={'ok':True,'revision':1,'scope':'verified metadata'}
+    assert calls==[True]
+    assert 'example.invalid' not in json.dumps(status)
+    monkeypatch.setattr(accounts,'is_admin',lambda:False)
+    with pytest.raises(HTTPException) as denied:
+        execute(read,apply_changes=False)
+    assert denied.value.status_code==403
+
+
+def test_saved_table_import_checks_scope_and_uses_the_durable_queue(dataset,monkeypatch):
+    import time
+    from app import agent_runs,connectors,jobs
+
+    monkeypatch.setattr(connectors,'config',lambda:{'fixture':{'kind':'postgres','tables':['public.allowed']}})
+    monkeypatch.setattr(agent_runs,'tool_key',lambda kind,payload:'same-table-import-request')
+    calls=[]
+    def run(arguments):
+        calls.append(arguments)
+        return {'id':dataset}
+    monkeypatch.setattr(connectors,'import_postgres',run)
+    params={'connection':'fixture','table':'public.allowed','name':'Allowed table'}
+    args=OperationRequest(operation='connections.import_table',arguments=params)
+    with pytest.raises(HTTPException) as denied:
+        execute(OperationRequest(operation=args.operation,arguments={**params,'table':'public.restricted'}),apply_changes=True)
+    assert denied.value.status_code==403
+    first=execute(args,apply_changes=True)['result']
+    assert first['id']==execute(args,apply_changes=True)['result']['id']
+    for _ in range(200):
+        if jobs.get(first['id'])['status'] not in {'queued','running'}:break
+        time.sleep(.02)
+    status=execute(OperationRequest(operation='jobs.read',arguments={'identifier':first['id']}),apply_changes=False)
+    assert status['result']['dataset_id']==dataset
+    assert len(calls)==1 and calls[0]['table']=='public.allowed'
+
+
+def test_smtp_check_requires_explicit_action_and_empty_credentials_cannot_clear_saved_values(dataset,monkeypatch):
+    from app import report_delivery
+
+    monkeypatch.setattr(report_delivery,'check_smtp',lambda:{'connected':True,'message_sent':False})
+    check=OperationRequest(operation='smtp.check')
+    with pytest.raises(HTTPException) as disabled:
+        execute(check,apply_changes=False)
+    assert disabled.value.status_code==403
+    assert execute(check,apply_changes=True)['result']=={'connected':True,'message_sent':False}
+    with pytest.raises(ValueError,match='credentials'):
+        execute(OperationRequest(operation='smtp.update',arguments={'password':''}),apply_changes=True)
+
+
+def test_source_asset_does_not_become_a_fake_job_receipt(dataset,configured,monkeypatch):
+    from app.features.agent_support import app_tools
+
+    operation='sources.create_from_preparation'
+    monkeypatch.setattr(app_tools,'execute',lambda *args,**kwargs:{'operation':operation,'changed':True,'result':{'id':'renewable-fixture','status':'succeeded'}})
+    monkeypatch.setattr(agent,'provider',lambda *args:{'tool_calls':[tool('app_operation',{'operation':operation,'arguments':{'dataset_id':dataset}})]})
+    result=agent.chat({**request(dataset),'app_changes':True})
+    assert result['service_changes']==[operation]
+    assert 'service_jobs' not in result
+    assert all(ref['kind']!='job' for ref in result['task_references']['references'])

@@ -2,6 +2,7 @@
 Uses the shared disposable API/provider harness, not a remote model.
 """
 import json
+import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 import agent_questions_browser as harness
@@ -14,7 +15,7 @@ class Provider(harness.Provider):
   messages=payload['messages']
   if any(m.get('role')=='system' and m.get('content','').startswith('Generate next user prompts') for m in messages):return {'content':'{"prompts":[]}'}
   if not payload.get('tools'):return {'content':'Text-only contract model'}
-  command=next(m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'] in {'전체 데이터셋을 살펴봐줘','내 테마를 다크로 변경해줘','프로필 설정을 열어줘'})
+  command=next(m['content'] for m in reversed(messages) if m.get('role')=='user' and isinstance(m.get('content'),str) and m['content'] in {'전체 데이터셋을 살펴봐줘','내 테마를 다크로 변경해줘','프로필 설정을 열어줘','요약 통계 길잡이를 열어줘','여기서 Q-Q 분석 설정을 열어줘'})
   outputs={m['tool_call_id']:json.loads(m['content']) for m in messages if m.get('role')=='tool'}
   if command=='전체 데이터셋을 살펴봐줘':
    if 'meta-0' not in outputs:return {'tool_calls':[{'id':'meta-0','type':'function','function':{'name':'workspace_metadata','arguments':'{"offset":0,"limit":1}'}}]}
@@ -23,6 +24,14 @@ class Provider(harness.Provider):
    assert len({r['dataset_id'] for r in rows})==2
    assert all(r['columns'] for r in rows)
    return {'content':'전체 2개 데이터셋의 메타데이터를 확인했습니다: '+', '.join(r['name'] for r in rows)}
+  if command=='요약 통계 길잡이를 열어줘':
+   if 'fixture-analysis_guidance' not in outputs:return tool('analysis_guidance',{'answers':{'goal':'describe'}})
+   return tool('open_app',outputs['fixture-analysis_guidance']['open_app'])
+  if command=='여기서 Q-Q 분석 설정을 열어줘':
+   if 'fixture-analysis_guidance' not in outputs:return tool('analysis_guidance',{'answers':{'goal':'describe'}})
+   if 'fixture-workspace_metadata' not in outputs:return tool('workspace_metadata',{'limit':2})
+   dataset=next(row for row in outputs['fixture-workspace_metadata']['datasets'] if '영업 실적' in row['name'])
+   return tool('open_app',{**outputs['fixture-analysis_guidance']['open_app'],'dataset_id':dataset['dataset_id'],'analysis_method':'qq'})
   if command=='프로필 설정을 열어줘':return tool('open_app',{'settings':'profile','title':'내 프로필'})
   if 'fixture-app_capabilities' not in outputs:return tool('app_capabilities',{'operation':'profile.update'})
   if 'fixture-app_operation' not in outputs:return tool('app_operation',{'operation':'profile.read'})
@@ -54,6 +63,30 @@ def run(url,provider,out,rows):
   panel.locator('.agent-scope>summary').press('Escape')
   expect(panel.locator('.agent-scope')).not_to_have_attribute('open','')
   expect(panel).to_be_visible()
+  divider=p.get_by_role('separator',name='채팅 패널 너비 조절')
+  slot=p.locator('.agent-host-slot')
+  width=slot.bounding_box()['width']
+  grip=divider.bounding_box()
+  x,y=grip['x']+grip['width']/2,grip['y']+30
+  p.mouse.move(x,y);p.mouse.down();p.mouse.move(x-80,y,steps=5);p.mouse.up()
+  assert abs(slot.bounding_box()['width']-width-80)<=2
+  divider.press('ArrowRight')
+  assert abs(slot.bounding_box()['width']-width-70)<=2
+  panel.get_by_role('button',name='에이전트 닫기',exact=True).click()
+  p.get_by_role('button',name='AI 에이전트',exact=True).click()
+  assert abs(slot.bounding_box()['width']-width-70)<=2
+  panel.locator('.agent-display-options summary').click()
+  display=panel.locator('select.agent-display-mode')
+  display.select_option('float')
+  expect(slot).to_have_attribute('data-mode','float')
+  with p.expect_popup() as opened:
+   display.select_option('window')
+  popup=opened.value
+  expect(popup.locator('.agent-panel')).to_be_visible()
+  popup.locator('select.agent-display-mode').select_option('dock')
+  expect(slot).to_have_attribute('data-mode','dock')
+  assert abs(slot.bounding_box()['width']-width-70)<=2
+  if panel.locator('.agent-display-options[open]').count():panel.locator('.agent-display-options summary').click()
   def send(text):
    assert composer.aria_snapshot();composer.fill(text);composer.press('Enter')
   send('전체 데이터셋을 살펴봐줘')
@@ -62,6 +95,12 @@ def run(url,provider,out,rows):
   expect(panel.get_by_text('화면 적용 상세',exact=True)).to_have_count(0)
   expect(panel.locator('.agent-progress-status')).to_have_count(0)
   p.screenshot(path=str(out/'01-workspace-metadata.png'))
+  send('요약 통계 길잡이를 열어줘')
+  expect(p.locator('.analysis-guide .guide-answer-trail button')).to_have_count(1,timeout=60000)
+  expect(p.locator('.analysis-guide .guide-candidates button').first).to_be_visible()
+  p.screenshot(path=str(out/'analysis-guide-agent.png'))
+  send('여기서 Q-Q 분석 설정을 열어줘')
+  expect(p.locator('.analysis-workbench:visible .analysis-method-choice summary')).to_contain_text(re.compile('Q[-–]Q'),timeout=60000)
   send('내 테마를 다크로 변경해줘')
   expect(p.locator('html')).to_have_attribute('data-theme','dark',timeout=60000)
   expect(panel.locator('.agent-thinking')).to_have_count(0)
@@ -107,9 +146,9 @@ def run(url,provider,out,rows):
   p.get_by_role('button',name='설정 닫기',exact=True).click()
   assert all(req['model']==MODEL for req in provider.requests)
   assert not errors and not provider.errors,(errors,provider.errors)
-  (out/'result.json').write_text(json.dumps({'datasets':2,'metadata_pagination':True,'profile_saved':True,'settings_receipt_recovery_without_repeat_write':True,'theme_applied':True,'settings_navigation':True,'preparation_app_navigation':True,'model_selection_next_to_composer':True,'widths':[1440,780,390],'browser_errors':errors},indent=2)+'\n')
+  (out/'result.json').write_text(json.dumps({'datasets':2,'metadata_pagination':True,'guide_handoff':True,'method_setup':True,'dock_resize':True,'floating_and_popup':True,'profile_saved':True,'settings_receipt_recovery_without_repeat_write':True,'theme_applied':True,'settings_navigation':True,'preparation_app_navigation':True,'model_selection_next_to_composer':True,'widths':[1440,780,390],'browser_errors':errors},indent=2)+'\n')
   browser.close()
- print('PASS: all workspace datasets via paginated tool, actual profile write and UI theme refresh, app settings navigation, composer model selection and responsive layout')
+ print('PASS: guided analysis and method handoff, resizable dock/float/popup, workspace metadata, profile write, settings navigation and responsive layout')
 
 harness.Provider=Provider;harness.run_browser=run
 if __name__=='__main__':harness.main()

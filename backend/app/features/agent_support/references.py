@@ -119,7 +119,8 @@ results retain their identity/status; rejected requests must never become assets
         value=result.get('result')
         if isinstance(value,dict):
             dataset(value)
-            if value.get('status') in STATUSES:add('job',value.get('id'),status=value['status'],dataset_id=value.get('dataset_id'))
+            if isinstance(value.get('kind'),str) and value.get('status') in STATUSES:
+                add('job',value.get('id'),status=value['status'],dataset_id=value.get('dataset_id'))
     elif tool_name in {'discover_workspace_relationships', 'plan_connected_analysis'}:
         for entry in result.get('datasets', []):
             if isinstance(entry, dict): dataset(entry)

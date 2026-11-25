@@ -6061,5 +6061,7 @@
   "Input validation failed.": "Input validation failed.",
   "Estimate dependence with a numeric target. Up to 30 selected predictors use a shared complete cohort. Larger selections and all numeric predictors use each predictor's own finite pairs.": "Estimate dependence with a numeric target. Up to 30 selected predictors use a shared complete cohort. Larger selections and all numeric predictors use each predictor's own finite pairs.",
   "Each predictor uses its own valid rows with the target.": "Each predictor uses its own valid rows with the target.",
-  "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target."
+  "All selected predictors share the same valid rows with the target.": "All selected predictors share the same valid rows with the target.",
+  "Resize chat panel": "Resize chat panel",
+  "Invalid analysis guide path.": "Invalid analysis guide path."
 }

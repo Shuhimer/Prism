@@ -7,11 +7,16 @@ from .schemas import SQL, SFTP_PORT, SFTP_ROOT
 from .drivers import connection_args
 
 
-def run(payload):
+def authorize(alias,revision):
     accounts.require_admin()
-    row=registry.get(payload['alias'])
-    if row['revision']!=payload['revision']:raise HTTPException(409,'Connection changed. Save and test again.')
+    row=registry.get(alias)
+    if row['revision']!=revision:raise HTTPException(409,'Connection changed. Reload before testing.')
     if not row['enabled']:raise HTTPException(409,'Enable the connection before testing.')
+    return row
+
+
+def run(payload):
+    row=authorize(payload['alias'],payload['revision'])
     entry={**registry.public(row)['settings'],'kind':row['kind'],'_registry_alias':row['alias']}
     import json
     entry['_database_file']=json.loads(row['settings']).get('_database_file')

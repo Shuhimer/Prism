@@ -23,6 +23,7 @@ from .features.analytics.diagnostic_contract import DiagnosticKey
 from .analysis import AnalysisConfig
 from .query_models import CrossFilter
 from .features.agent_support.chart_evidence import DisplayScope, EvidenceRequest as ChartEvidenceRequest, selected_display
+from .features.agent_support.analysis_guidance import AnalysisGuidanceAnswers
 from .features.agent_support.app_tools import CapabilityRequest,OperationRequest,WorkspaceMetadata,OpenApp
 from .cluster.context import enabled
 
@@ -68,11 +69,6 @@ class BuilderBatchContext(Strict):
     def valid_active_chart(self):
         if self.active_index>=len(self.charts):raise ValueError('Unknown builder chart index')
         return self
-
-
-class AnalysisGuidanceAnswers(Strict):
-    answers: dict[Annotated[str, Field(min_length=1, max_length=80)],
-                  Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=dict, max_length=12)
 
 
 class AnalysisGuidanceContext(AnalysisGuidanceAnswers):
@@ -805,7 +801,7 @@ from .features.metrics.agent_tools import MetricList, MetricGet, MetricUse
 TOOLS = {
     'app_capabilities':(CapabilityRequest,'Discover all app pages/settings and authorized service operations. Supply operation to read its exact input schema before calling app_operation. Files, secrets and destructive confirmations use the existing UI.'),
     'app_operation':(OperationRequest,'Read or change app settings/assets with the same permission, validation, revision and audit rules as the UI. Discover schema with app_capabilities first. Writes require explicit user intent and are terminal. Never put credentials in arguments.'),
-    'open_app':(OpenApp,'Open any app page or authorized settings section in the current UI. Optional dataset/board IDs must be authorized. Terminal UI action; does not claim a setting was saved.'),
+    'open_app':(OpenApp,'Open an app page or authorized settings in the current UI. To hand off a guide path, use the open_app arguments returned by analysis_guidance. For method setup, add a recommended analysis_method and authorized dataset_id. Terminal UI action; setup does not run an analysis.'),
     'workspace_metadata':(WorkspaceMetadata,'Discover aggregate metadata across ALL authorized workspace datasets. Paginate next_offset until exhausted. Read each relevant dataset_metadata for full-column search and statistics, not just the current selection.'),
     'list_metrics': (MetricList, 'Discover reusable workspace business metrics with immutable definition versions. Aggregate-only definitions, not computed values.'),
     'get_metric': (MetricGet, 'Read an exact saved metric version, its source/version, row grain, filters and unit. Never assume a newer definition updates existing charts.'),
@@ -836,7 +832,7 @@ TOOLS = {
     'apply_visualization': (Proposal, 'Apply one validated chart/dashboard creation, update, or filter change in the current UI when the user explicitly requests it. Use one action per reply; use dashboard charts for multiple charts. This requests client application, not a completed save. Never use for mere suggestions.'),
     'propose_visualization': (Proposal, 'Recommendations and drafts ONLY. Never use for an explicit create/edit/filter request when apply_visualization is available; it will not change the UI.'),
     'chart_catalog': (Empty, 'List chart kinds, input roles, typed time-axis and timezone/bucket contracts. Consult before proposing new chart configurations; never use text as a time axis without preparation.'),
-    'analysis_guidance': (AnalysisGuidanceAnswers, 'Choose a statistical method from the user objective and study design using the same guide as the UI. Start with answers:{} or context.analysis_guidance.answers; submit returned question node IDs and option values on the active path. No data scan, inference or execution. A missing design needs ask_user, not a guessed answer.'),
+    'analysis_guidance': (AnalysisGuidanceAnswers, 'Choose a statistical method from the user objective and study design using the same guide as the UI. Start with answers:{} or context.analysis_guidance.answers; submit returned question node IDs and option values on the active path. Returns open_app arguments to continue in the UI. No data scan, inference or execution. A missing design needs ask_user, not a guessed answer.'),
     'analysis_catalog': (AnalysisCatalogTool, 'Discover authoritative categories and method IDs. Use analysis_guidance when the method is unclear. Pass methods:[...] (at most 8) to fetch required roles, parameter defaults/ranges and limits for chosen algorithms before run_analysis.'),
     'supported_features': (Empty, 'Describe supported Prism features and limits.'),
 }
@@ -846,7 +842,7 @@ SYSTEM = '''For ANY data question, discover all workspace datasets through works
 SYSTEM += """ For cross-dataset or workspace-wide analysis, use discover_workspace_relationships and paginate its dataset index; do not restrict discovery to canvas nodes. Distinguish saved relationships, inferred candidates and preparation lineage. Inspect candidate key overlap with inspect_relationship, label prefix-sample evidence explicitly, and ask the user to review/save new business relationships in the relationships screen. For analyses needing columns from several connected datasets, choose the observation grain (base dataset), call plan_connected_analysis with the saved graph revision, and execute its execution.arguments through run_connected_analysis only when creating analysis data is requested or necessary for the user's analysis. Never manufacture a recipe from an unverified recommendation or use many-to-many joins to force connectivity. Fanout errors require a more detailed base or prior aggregation. A completed preparation job provides the actual dataset ID for charts, statistical analysis, mining and report widgets. Use dataset_metadata on the completed output for all columns; the planning column_map is only a bounded preview. Preserve provenance and missing-key limitations in the report. Joins and correlations do not establish causality. For interactive dashboards that only need cross-filtering, use saved relationships directly without materializing an analysis dataset."""
 
 SYSTEM += ''' For analysis selection, fetch analysis_catalog details for candidate method IDs and read selection_contract: features describe single/multi counts and dtype; required_roles and role_types describe separate outcome/group/time/event inputs. Select a method for the user's question and study design, not merely a good numeric fit. Do not infer an outcome, paired design or causal relationship from column variance. If semantic intent is unclear after metadata discovery, use ask_user; broad exploration can start with descriptive/distribution analyses. Assign semantic roles before recommend_analysis_features; missing_roles means its selected list is intentionally empty. Follow next_offset when the request requires all columns; never report the first recommendation page as the entire schema. Validate the final selection with the exact execution filters. run_analysis also performs preflight and returns analysis_input_invalid with validation evidence without queuing invalid work; correct those inputs instead of claiming analysis ran or repeating the same request.'''
-SYSTEM += ''' When the user needs help choosing a test or model, use analysis_guidance with explicit intent and study-design answers; context.analysis_guidance describes the current guide state. The guide is available through open_app with page statistics and analysis_category guide. Keep only answers on the active path after changing a prior choice. Resolve questions from already stated intent, otherwise ask_user with up to three suggestions and free-text input. Do not infer independence, matching, an outcome or a causal effect from metadata, equal group sizes or column position. A normality test is not a universal prerequisite or an automatic parametric/nonparametric switch. Mean comparisons, rank-distribution comparisons and prediction answer different questions; explain the candidate's target and assumptions. Check data roles with the catalog and validation tools before execution. Report estimates in their units, uncertainty intervals where the method supplies them, sample scope and design limitations alongside p-values; a non-significant p-value does not prove equivalence. Predictive accuracy requires an appropriate evaluation design and does not establish causality. The guide proposes candidates; neither its completion nor a catalog receipt means an analysis has run.'''
+SYSTEM += ''' When the user needs help choosing a test or model, use analysis_guidance with explicit intent and study-design answers; context.analysis_guidance describes the current guide state. When the user asks to open or continue the guide, use the open_app arguments from the last guidance result and the intended dataset_id when available. When explicitly asked to open a recommended method for setup, also include its analysis_method and authorized dataset_id. A setup request opens the review controls. Run an analysis only when the user requests execution or a deliverable that requires computed results. Keep only answers on the active path after changing a prior choice. Resolve questions from already stated intent, otherwise ask_user with up to three suggestions and free-text input. Do not infer independence, matching, an outcome or a causal effect from metadata, equal group sizes or column position. A normality test is not a universal prerequisite or an automatic parametric/nonparametric switch. Mean comparisons, rank-distribution comparisons and prediction answer different questions; explain the candidate's target and assumptions. Check data roles with the catalog and validation tools before execution. Report estimates in their units, uncertainty intervals where the method supplies them, sample scope and design limitations alongside p-values; a non-significant p-value does not prove equivalence. Predictive accuracy requires an appropriate evaluation design and does not establish causality. The guide proposes candidates; neither its completion nor a catalog receipt means an analysis has run.'''
 
 
 SYSTEM += ' Preserve a user-specified feature subset in its given order when validating and running analysis. For mutual_information on a specified subset, pass those columns as config.features with predictor_scope:selected. If the user requests descriptive statistics across all columns or mutual_information across all numeric predictors of a specified numeric target, use feature_selection:all_columns on validate_analysis and run_analysis with an empty config.features list. This resolves the entire authorized schema server-side. Fitted models use explicit features within their own limits.'
@@ -1127,8 +1123,8 @@ def _chat(request, config):
                     if result['changed']:
                         service_changes.append(args.operation)
                         job=result.get('result')
-                        if isinstance(job,dict) and isinstance(job.get('id'),str) and job.get('status') in {'queued','running','succeeded','failed','cancelled'}:
-                            service_jobs.append({key:job[key] for key in ('id','kind','status') if key in job})
+                        if isinstance(job,dict) and isinstance(job.get('id'),str) and isinstance(job.get('kind'),str) and job.get('status') in {'queued','running','succeeded','failed','cancelled'}:
+                            service_jobs.append({key:job[key] for key in ('id','kind','status')})
                 elif name == 'open_app':
                     if analysis_jobs and request.continue_analysis:raise ValueError('Wait for analysis continuation before composing the dashboard')
                     if not (request.apply_changes or request.app_changes):raise ValueError('Requested app changes are disabled.')
@@ -1258,7 +1254,8 @@ def _chat(request, config):
                             fields=[{'path': 'answers' if item['loc'] and item['loc'][0] == 'answers' else 'arguments',
                                      'type': item['type']} for item in errors])
                     else:
-                        result['fields'] = [{'path': '.'.join(map(str, item['loc'])), 'type': item['type']}
+                        result['fields'] = [{'path': 'analysis_guidance' if name == 'open_app' and item['loc'] and item['loc'][0] == 'analysis_guidance'
+                                             else '.'.join(map(str, item['loc'])), 'type': item['type']}
                                             for item in errors]
                 if isinstance(error, HTTPException): result['status'] = error.status_code
                 trace.append({'name': safe_text(name)[:80], 'summary': 'Rejected invalid or unauthorized tool request'})
