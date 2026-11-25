@@ -7,7 +7,7 @@ import type { AnalysisMethod } from '../../types';
 export type AnalysisCategory={id:string;label:string;methods:AnalysisMethod[]};
 export function useAnalysisCatalog(){
   const [categories,setCategories]=useState<AnalysisCategory[]>([]),[error,setError]=useState(''),[retry,setRetry]=useState(0);
-  useEffect(()=>{const c=new AbortController();setError('');api<{categories:AnalysisCategory[]}>('/analysis-runs/catalog',{signal:c.signal}).then(value=>setCategories(compatibleCategories(value.categories,methods))).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[retry]);
+  useEffect(()=>{const c=new AbortController();setError('');api<{categories:AnalysisCategory[]}>('/analysis-runs/catalog?view=navigation',{signal:c.signal}).then(value=>setCategories(compatibleCategories(value.categories,methods))).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[retry]);
   return {categories,error,retry:()=>setRetry(v=>v+1)};
 }
 export function AnalysisNavigation({categories,selected,onSelect,error,retry}:{categories:AnalysisCategory[];selected:string;onSelect:(id:string)=>void;error:string;retry:()=>void}){

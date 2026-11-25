@@ -93,9 +93,15 @@ def test_catalog_policies_and_no_derived_selections():
     registered={method for category in value['categories'] for method in category['methods']}
     assert set(value['feature_policies'])==registered
     assert all(method in value['input_roles'] for method in ['onesample_t','paired_t','ttest','hotelling','regression','ridge','logistic_classification'])
-    # This full UI catalog includes the guide and every control (218,819 bytes
-    # before foundational additions). Agent discovery keeps its own 64 KB bound.
-    assert len(json.dumps(value,ensure_ascii=False).encode())<240000
+    # Measure the HTTP serialization. The compatibility response includes all
+    # controls; navigation and input setup fetch only their own projections.
+    from starlette.responses import JSONResponse
+    from app.analysis_runs import analysis_catalog
+    assert len(JSONResponse(value).body) < 240 * 1024
+    for view, key, limit in [('navigation', 'categories', 4096), ('inputs', 'feature_policies', 24000)]:
+        projection = analysis_catalog(view)
+        assert projection == {key: value[key]}
+        assert len(JSONResponse(projection).body) < limit
     from app.features.analytics.agent_catalog import discover
     default_discovery=discover()
     assert default_discovery['method_count']==len(registered)

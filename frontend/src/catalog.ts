@@ -96,6 +96,7 @@ export const methods = [
   { method: 'lof', label: 'Local Outlier Factor', get desc(){return t("주변 관측의 밀도와 비교한 국소 이상치");}, icon: ScanSearch, mining: true },
   { method: 'descriptive', get label(){return t("기술 통계");}, get desc(){return t("분포, 사분위수, 왜도와 결측값");}, icon: Sigma, mining: false },
   { method: 'correlation', get label(){return t("상관 분석");}, get desc(){return t("Pearson · Spearman 상관관계");}, icon: GitCompareArrows, mining: false },
+  { method: 'vif', get label(){return t('Variance inflation factors (VIF)');}, get desc(){return t('Check predictor overlap before regression');}, icon: GitCompareArrows, mining: false },
   { method: 'ttest', get label(){return t("Welch t 검정");}, get desc(){return t("두 독립 집단의 평균 비교");}, icon: TestTubeDiagonal, mining: false },
   { method: 'anova', get label(){return t("일원 ANOVA");}, get desc(){return t("여러 집단의 평균 비교");}, icon: Split, mining: false },
   { method: 'regression', get label(){return t("선형 회귀");}, get desc(){return t("다중 변수 예측과 계수 분석");}, icon: ChartSpline, mining: false },

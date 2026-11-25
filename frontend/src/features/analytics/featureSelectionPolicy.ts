@@ -42,7 +42,7 @@ export function compatibleAnalysisGroup(method:AnalysisMethod,current:string,col
  if(!['welch_anova','ks_2samp'].includes(method))return current;
  const valid=(column:typeof columns[number])=>categoryColumnCompatible(column)&&(column.unique_approximate||column.unique>=2&&column.unique<=(method==='ks_2samp'?2:20));
  if(columns.some(column=>column.name===current&&valid(column)))return current;
- return columns.find(column=>!column.numeric&&valid(column))?.name||'';
+ return (columns.find(column=>!column.numeric&&valid(column))||columns.find(valid))?.name||'';
 }
 
 /** Descriptive supports every source type, including text and dates. An empty saved

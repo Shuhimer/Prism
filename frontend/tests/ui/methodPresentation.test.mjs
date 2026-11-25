@@ -8,8 +8,8 @@ const {presentMethods,methodPurpose,analysisMethodPurposes}=await import('data:t
 const catalog=JSON.parse(await readFile(new URL('../../src/features/analytics/analysisCatalog.generated.json',import.meta.url),'utf8'));
 const items=catalog.categories.flatMap(category=>category.methods.map(id=>({id,label:`Formal ${id}`,description:`Description ${id}`,category:category.id,disabledReason:id==='normality'?'Need more rows':undefined})));
 const testing=items.filter(item=>item.category==='testing');
-test('all 101 methods have brief purposes and retain expanded source order',()=>{
- assert.equal(items.length,101);
+test('all 102 methods have brief purposes and retain expanded source order',()=>{
+ assert.equal(items.length,102);
  assert.deepEqual(new Set(Object.keys(analysisMethodPurposes)),new Set(items.map(item=>item.id)));
  for(const item of items){assert.ok(methodPurpose(item).length>15,item.id);assert.ok(methodPurpose(item).length<85,item.id);}
  assert.deepEqual(presentMethods(items,{value:'descriptive',expanded:true}).visible,items);

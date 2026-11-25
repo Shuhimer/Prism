@@ -1,3 +1,17 @@
+/** Reserve a future role without changing the cohort used to assess candidates. */
+export function excludeRecommendationColumn<Candidate extends {column:string;eligible:boolean;reasons:string[]}>(
+ value:{selected:string[];candidates:Candidate[]},excludedColumn?:string,
+){
+ if(!excludedColumn)return value;
+ const candidates=value.candidates.map(candidate=>candidate.column===excludedColumn
+  ? {...candidate,eligible:false,reasons:[...candidate.reasons,'role_column']}
+  : candidate);
+ const selected=value.selected.includes(excludedColumn)
+  ? [...new Set([...value.selected.filter(name=>name!==excludedColumn),...candidates.filter(candidate=>candidate.eligible).map(candidate=>candidate.column)])].slice(0,value.selected.length)
+  : value.selected;
+ return {candidates,selected};
+}
+
 /** Backend-selected order includes method-specific joint screening. Never promote excluded candidates. */
 export function recommendedSelection(recommended:string[],current:string[],minimum:number,maximum:number,keepCurrent:boolean,count?:number){
  if(!recommended.length||!Number.isFinite(maximum)||maximum<Math.max(1,minimum))return null;

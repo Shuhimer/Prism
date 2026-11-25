@@ -35,7 +35,7 @@ def complete_row_minimum(method, feature_count, *, mixture_components=1):
         return max(5, feature_count + 2)
     if method == 'hotelling':
         return feature_count + 1
-    if method in {'onesample_t', 'paired_t', 'ks_2samp'}:
+    if method in {'onesample_t', 'paired_t', 'ks_2samp', 'vif'}:
         return 2
     if method == 'gaussian_mixture':
         return max(2, mixture_components)
@@ -91,6 +91,8 @@ def sample_requirements(categories, additional):
             entry['minimum_rows'] = overrides[method]
         if method in {'chi_square', 'fisher_exact', 'mcnemar', 'binomial_test', 'chi_square_gof'}:
             entry['reason'] = CATEGORY_REASON
+        if method == 'vif':
+            entry['dynamic_notes'].append('At least two common finite observations are required. Linear dependence and constant predictors are reported for each column.')
         if method == 'sign_test':
             entry['dynamic_notes'].append('At least one non-tied finite observation is required; ties to the specified null median are excluded from inference.')
         if method == 'welch_anova':

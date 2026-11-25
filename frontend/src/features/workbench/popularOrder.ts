@@ -9,7 +9,7 @@ export const popularCharts = [
 ] satisfies ChartKind[];
 export const popularAnalyses:readonly AnalysisMethod[] = [
   'descriptive','qq','ecdf','distribution_fit',
-  'correlation','kendall',
+  'correlation','kendall','vif',
   'normality','onesample_t','ttest','paired_t','anova','welch_anova','binomial_test','chi_square','chi_square_gof','fisher_exact','levene','sign_test','mannwhitney','wilcoxon','kruskal','mcnemar','friedman','ks_2samp','bootstrap_mean_ci','bartlett','dagostino_normality','anderson_normality','bayesian_mean','hotelling',
   'regression','polynomial_regression','ridge','lasso','elasticnet','poisson_regression','decision_tree_regression','random_forest_regression','knn_regression','svr','gradient_boosting_regression','xgboost_regression','lightgbm_regression','catboost_regression','huber','quantile_regression','pls_regression','bayesian_ridge','gam','mixed_effects','regression_compare',
   'logistic_classification','decision_tree_classification','gaussian_naive_bayes','knn_classification','random_forest_classification','svm_classification','gradient_boosting_classification','xgboost_classification','lightgbm_classification','catboost_classification',

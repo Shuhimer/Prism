@@ -9,6 +9,7 @@ async function load(file,replace=source=>source){
  return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 }
 const {analysisFeatureLabel}=await load('analysisInputLabels');
+const {supportTable}=await load('inputSupport');
 const {primaryControlKeys}=await load('primaryControlKeys');
 const {changedAnalysisSettings,resetAnalysisSettings}=await load('changedAnalysisSettings',source=>source.replace("import {primaryControlKeys} from './primaryControlKeys';",`const primaryControlKeys=${primaryControlKeys.toString()};`).replace("import {additionalMethods} from './additionalMethods';",`const additionalMethods=${JSON.stringify(catalog.additional_methods)};`).replace("import {t,tx} from '../../i18n';","const t=value=>value;const tx=(value,args)=>value.replace('{0}',args[0]);"));
 const base={method:'kmeans',features:['x','y'],k:3,eps:.7,min_samples:5,contamination:.05,correlation:'pearson',alpha:1};
@@ -32,14 +33,25 @@ test('descriptor defaults are unchanged for every additional model and explicit 
   if(choice){const [key,control]=choice;config.algorithm_parameters[key]=control.choices.find(value=>value!==control.default);assert.ok(changedAnalysisSettings(config).some(value=>value.startsWith(control.label+':')),method);}
  }
 });
-test('input labels explain the visible role while retaining coverage of all 101 methods',()=>{
+test('input labels explain the visible role while retaining coverage of all 102 methods',()=>{
  const methods=catalog.categories.flatMap(category=>category.methods);
- assert.equal(methods.length,101);
+ assert.equal(methods.length,102);
  for(const method of methods)assert.ok(analysisFeatureLabel(method).length>0,method);
  assert.equal(analysisFeatureLabel('descriptive'),'Columns to summarize');
  assert.equal(analysisFeatureLabel('normality'),'Measurements to inspect');
  assert.equal(analysisFeatureLabel('welch_anova'),'Measurements to compare');
+ assert.equal(analysisFeatureLabel('vif'),'Predictor columns (X)');
  for(const category of catalog.categories.filter(category=>['prediction','classification'].includes(category.id)))for(const method of category.methods)assert.equal(analysisFeatureLabel(method,true),'Predictor columns (X)');
+});
+
+test('VIF presents undefined and unbounded predictors as distinct statuses',()=>{
+ const displayed=supportTable({title:'Variance inflation factors (VIF)',columns:['predictor','vif','vif_status'],rows:[
+  {predictor:'x',vif:1,vif_status:'finite'},
+  {predictor:'duplicate',vif:null,vif_status:'unbounded'},
+  {predictor:'constant',vif:null,vif_status:'constant'},
+ ]},key=>key);
+ assert.deepEqual(displayed.columns,['Predictor column','VIF','Status']);
+ assert.deepEqual(displayed.rows.map(row=>[row.VIF,row.Status]),[[1,'Finite'],[null,'Unbounded (linear dependence)'],[null,'Undefined (constant predictor)']]);
 });
 
 test('forecast length and optimization meaning stay primary, with no duplication in optional summaries',()=>{
@@ -59,7 +71,7 @@ test('basic analyses never promise an empty optional accordion while model contr
  for(const method of ['normality','descriptive','welch_anova','binomial_test','kaplan_meier'])assert.equal(hasOptionalAnalysisSettings({...base,method}),false,method);
  for(const method of ['regression','kmeans','hdbscan','agglomerative_clustering','gaussian_mixture'])assert.equal(hasOptionalAnalysisSettings({...base,method}),true,method);
  const methods=catalog.categories.flatMap(category=>category.methods);
- assert.equal(methods.length,101);
+ assert.equal(methods.length,102);
  for(const method of methods){
   const config={...base,method},spec=catalog.additional_methods[method];
   assert.equal(typeof hasOptionalAnalysisSettings(config),'boolean',method);

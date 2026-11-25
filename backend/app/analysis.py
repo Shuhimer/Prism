@@ -59,7 +59,7 @@ class AnalysisConfig(BaseModel):
         return self.order_columns or ([self.order_column] if self.order_column else [])
 
     persist_model: bool = False
-    method: Literal['binomial_test', 'sign_test', 'chi_square_gof', 'poisson_regression', 'hdbscan', 'bootstrap_mean_ci', 'agglomerative_clustering', 'seasonal_decompose', 'welch_anova', 'ks_2samp', 'gaussian_mixture', 'fisher_exact', 'mcnemar', 'chi_square', 'logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures','decision_tree_classification','svm_classification','knn_classification','gaussian_naive_bayes','polynomial_regression','decision_tree_regression','knn_regression','bayesian_ridge','minibatch_kmeans','spectral_clustering','birch','kernel_pca','fast_ica','nmf','truncated_svd','tsne','one_class_svm','robust_zscore','iqr_outliers','hbos','dagostino_normality','anderson_normality','bartlett','bayesian_mean','fpgrowth','arima','sarima','holt_winters','mixed_effects','linear_programming','mixed_integer_programming','mutual_information','xgboost_classification','lightgbm_classification','catboost_classification','xgboost_regression','lightgbm_regression','catboost_regression','umap','distribution_fit','gam','eclat','ets','garch','prophet']
+    method: Literal['binomial_test', 'sign_test', 'chi_square_gof', 'poisson_regression', 'hdbscan', 'bootstrap_mean_ci', 'agglomerative_clustering', 'seasonal_decompose', 'welch_anova', 'ks_2samp', 'gaussian_mixture', 'fisher_exact', 'mcnemar', 'chi_square', 'logistic_classification', 'random_forest_classification', 'gradient_boosting_classification', 'autoregression', 'association_rules', 'kaplan_meier', 'cox_ph', 'regression_compare', 'descriptive', 'correlation', 'vif', 'ttest', 'anova', 'regression', 'kmeans', 'dbscan', 'pca', 'isolation_forest', 'ecdf', 'qq', 'normality', 'mannwhitney', 'kruskal', 'lof', 'onesample_t', 'paired_t', 'wilcoxon', 'levene', 'friedman', 'hotelling', 'kendall', 'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression', 'gradient_boosting_regression', 'svr', 'pls_regression', 'cusum', 'pettitt', 'ruptures','decision_tree_classification','svm_classification','knn_classification','gaussian_naive_bayes','polynomial_regression','decision_tree_regression','knn_regression','bayesian_ridge','minibatch_kmeans','spectral_clustering','birch','kernel_pca','fast_ica','nmf','truncated_svd','tsne','one_class_svm','robust_zscore','iqr_outliers','hbos','dagostino_normality','anderson_normality','bartlett','bayesian_mean','fpgrowth','arima','sarima','holt_winters','mixed_effects','linear_programming','mixed_integer_programming','mutual_information','xgboost_classification','lightgbm_classification','catboost_classification','xgboost_regression','lightgbm_regression','catboost_regression','umap','distribution_fit','gam','eclat','ets','garch','prophet']
     algorithm_parameters: dict[str, float | int | str | bool] = Field(default_factory=dict, max_length=32)
     objective: dict[str, float] = Field(default_factory=dict, max_length=30)
     integer_features: list[str] = Field(default_factory=list, max_length=30)
@@ -127,7 +127,7 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
     if handler is not None:
         return clean(handler.run_frame(frame,request))
     numeric = frame.select_dtypes(include='number').columns.tolist()
-    features = list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    features = request.features if request.method == 'vif' else list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     if request.method == 'descriptive':
         from .features.analytics.descriptive_order import source_ordered_features
         features = source_ordered_features(features, frame.columns)
@@ -195,6 +195,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         result['notes'] = ['각 열의 유효한 수치를 개별 사용합니다. 표준편차는 표본 표준편차(ddof=1)입니다.']
         result['used_rows'] = len(frame)
         result['dropped_rows'] = 0
+    elif request.method == 'vif':
+        from .features.analytics.vif import run as run_vif
+        return clean(run_vif(complete, features, result))
     elif request.method == 'correlation':
         if len(features) < 2:
             raise HTTPException(422, '상관 분석은 2개 이상의 수치형 열이 필요합니다.')

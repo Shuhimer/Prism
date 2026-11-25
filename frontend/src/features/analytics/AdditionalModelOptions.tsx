@@ -20,7 +20,11 @@ export function AdditionalModelOptions({config,dataset,change,rolesOnly=false,pa
  const renderControls=(isPrimary:boolean)=>controls.filter(([name])=>primary.has(name)===isPrimary).map(([name,control])=>control.type==='choice'?<SelectField key={name} label={t(control.label)} value={String(values[name])} options={(control.choices||[]).map(value=>({value,label:t(value)}))} onChange={value=>set(name,value)}/>:control.type==='boolean'?<label key={name} className="field"><span><input type="checkbox" checked={values[name]===true} onChange={event=>set(name,event.target.checked)}/> {t(control.label)}</span></label>:<NumericParameter key={name} label={control.label} value={Number(values[name])} min={control.minimum!} max={control.maximum!} step={control.type==='integer'?1:'any'} onChange={value=>set(name,value)}/>);
  const columns=dataset?.columns||[];
  const role=(key:'target'|'group'|'order_column',value:string)=>change({...config,[key]:value,features:config.features.filter(name=>name!==value),...(key==='target'?{classification_positive_class:null}:{}),...(key==='order_column'?{order_columns:[]}:{} )});
- const selector=(key:'target'|'group'|'order_column',label:string,kind:'numeric'|'category'|'order',optional=false)=><SelectField searchable label={t(label)} value={config[key]||''} empty={t(optional?'None':'Select a column')} options={analysisColumnOptions(columns,availability?.roles[key],kind,t)} onChange={value=>role(key,value)}/>;
+ const selector=(key:'target'|'group'|'order_column',label:string,kind:'numeric'|'category'|'order',optional=false)=>{
+  const hasTargetAndGroup=spec.family==='mixed'||spec.family==='optimization';
+  const conflictingRole=hasTargetAndGroup?(key==='target'?config.group:key==='group'?config.target:''):'';
+  return <SelectField searchable label={t(label)} value={config[key]||''} empty={t(optional?'None':'Select a column')} options={analysisColumnOptions(columns,availability?.roles[key],kind,t,new Set([conflictingRole]))} onChange={value=>role(key,value)}/>;
+ };
  if(rolesOnly&&!['classification','regression','mixed','feature_selection','optimization','grouped','forecast'].includes(spec.family))return null;
  return <div className="config-section additional-model-options" data-algorithm={config.method}>
   {!parametersOnly&&<>

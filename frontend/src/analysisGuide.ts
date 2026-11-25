@@ -1,5 +1,6 @@
 import { t } from './i18n';
 export const analysisGuide: Record<string, { text: string; url: string }> = {
+  regression: { get text(){return t("Use the predictor correlation matrix and VIF to investigate overlapping information. After fitting, inspect residual patterns and evaluation error.");}, url: 'https://online.stat.psu.edu/stat501/Lesson12' },
   ecdf: { get text(){return t("표본의 경험적 누적분포를 표시합니다. 구간 폭에 따른 히스토그램의 변화를 피하고 분위수·분포를 살펴볼 수 있습니다.");}, url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ecdf.html' },
   qq: { get text(){return t("정규 이론 분위수와 관측 분위수를 비교합니다. 위치·척도에 따라 기울기와 절편이 달라지므로 대각선 일치 자체를 정규성 기준으로 삼지 마세요.");}, url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.probplot.html' },
   normality: { get text(){return t("귀무가설은 정규분포입니다. 기각 실패는 정규성의 증명이 아닙니다. 표본 크기와 Q-Q 그림을 함께 검토하세요.");}, url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html' },

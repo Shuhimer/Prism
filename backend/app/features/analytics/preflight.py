@@ -5,6 +5,7 @@ from functools import cache
 from threading import RLock
 import time
 from ... import storage, engine as e
+from .group_contracts import group_count_label, group_measurement_statistics, grouped_outcome, source_group_predicate
 from .scope import policy, NORMALITY_WARNING
 
 # Immutable source paths/version IDs are part of SQL; short TTL also bounds externally changed files.
@@ -67,6 +68,17 @@ CLASSIFIERS={'logistic_classification','random_forest_classification','gradient_
 GROUPED={'welch_anova','ks_2samp','ttest','anova','mannwhitney','kruskal','levene'}
 MINING={'kmeans','pca','dbscan','isolation_forest','lof'}
 
+
+def _grouped_preflight(connection, source, columns, method, group, feature, where):
+    """Check group membership and within-group spread on the execution cohort."""
+    label=e.ident(group)
+    group_valid=where if method=='ks_2samp' else source_group_predicate(method,group,columns[group])
+    aggregates=','.join(f'{term} AS {name}' for name,term in group_measurement_statistics(method,feature).items())
+    groups=scan(connection,f'SELECT {aggregates} FROM {source} WHERE {group_valid} GROUP BY {label} LIMIT 21')
+    errors,warnings=grouped_outcome(method,groups)
+    return errors,warnings,sum(item['n'] for item in groups) if len(groups)<21 else None
+
+
 @storage.pinned_entry
 @storage.metadata_entry
 def check(identifier,request,source_override=None,profile_override=None,*,_frame_ols=False):
@@ -116,7 +128,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
                 contrast_family={**template,'feature_count':len(features),'requested_comparisons':len(features)*template['pairs_per_feature'],'eligible_comparisons':sum(item.get('contrast_family',{}).get('eligible_comparisons',0) for item in checks)}
                 for item in checks:
                     if item.get('contrast_family'):item['contrast_family']={**contrast_family,'column_eligible_comparisons':item['contrast_family'].get('eligible_comparisons',0)}
-        return {**({'contrast_family':contrast_family} if contrast_family else {}),'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks for w in item['warnings']))+failed,
+        return {**({'contrast_family':contrast_family} if contrast_family else {}),'valid':valid,'errors':[] if valid else failed,'warnings':list(dict.fromkeys(w for item in checks if item['valid'] for w in item['warnings']))+(failed if valid else []),
             'valid_rows':None,'scope':scope,'column_checks':checks,'feature_policy':feature_policy(method)}
 
     if method in {'ecdf','qq'}:
@@ -140,7 +152,8 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         if not ok:errors.append(message)
     require(bool(features),'Select at least one numeric feature.')
     require(all(c in columns and (method=='descriptive' or columns[c]['numeric']) for c in features),'Every selected column must exist.' if method=='descriptive' else 'Every selected feature must have a numeric type. Convert text columns in data preparation first.')
-    if method in {'correlation','kendall','hotelling','association_rules'}:require(len(features)>=2,'Select at least two numeric features.')
+    if method in {'correlation','kendall','hotelling','association_rules','vif'}:require(len(features)>=2,'Select at least two numeric features.')
+    if method=='vif':require(len(request.features)==len(features),'Select distinct numeric predictors for variance inflation factors.')
     if method in {'paired_t','wilcoxon','kendall'}:require(len(features)==2,'Paired tests require exactly two matched columns.')
     if method=='friedman':require(len(features)>=3,'Friedman requires at least three matched columns.')
     if method in CHANGES|{'autoregression'}:require(len(features)==1,'Select exactly one measured feature for ordered analysis.')
@@ -230,7 +243,7 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
             source=f'({window}) AS input'
             selected_rows=input_rows(request.change_points,profile['rows'])
             if request.change_points.overflow=='latest':warnings.append('The most recent ordered rows are analyzed; older rows outside the configured window are excluded.')
-        variation=e.finite if method=='gaussian_mixture' else e.ident
+        variation=e.finite if method in {'gaussian_mixture','vif'} else e.ident
         aggregates=['count(*) AS n']+[f'CASE WHEN min({variation(c)})<>max({variation(c)}) THEN 2 WHEN count({variation(c)})>0 THEN 1 ELSE 0 END AS u{i}' for i,c in enumerate(features)]
         stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
         n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
@@ -253,7 +266,11 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
             warnings.append(f'Pairwise missing-value exclusion: {usable} of {len(pairs)} pairs can be computed; unavailable pairs remain empty.')
         else:
             require(effective>=minimum,f'At least {minimum} complete finite observations are required; {effective} are available.')
-        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp','onesample_t','paired_t','ttest','anova'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method not in {'descriptive','association_rules','kaplan_meier','wilcoxon','gaussian_mixture','ks_2samp','onesample_t','paired_t','ttest','anova','levene','vif'}:require(any(stats[f'u{i}']>1 for i in range(len(features))),'Selected features have no variation.')
+        if method=='vif' and effective>=minimum:
+            varying=sum(stats[f'u{i}']>1 for i in range(len(features)))
+            if effective<=varying:
+                warnings.append('The complete observations do not outnumber the varying predictors. The selected cohort can force linear dependence.')
         cap=scope['valid_limit'] or 100000
         if method not in {'descriptive','regression','kmeans','pca','ttest','anova'} and not(method=='correlation' and request.correlation=='pearson'):
             require(effective<=cap,f'This method supports at most {cap} observations. Select a smaller explicit sample when supported.')
@@ -278,63 +295,70 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
                     retained=f'{e.ident(key)} IN (SELECT {e.ident(key)} FROM {source} GROUP BY {e.ident(key)} HAVING count({e.finite(features[0])})>=5)'
                     variation=scan(connection,f'SELECT min({e.finite(features[0])}) AS lo,max({e.finite(features[0])}) AS hi FROM {source} WHERE {retained}')[0]
                     require(variation['lo']!=variation['hi'],'Included groups have no variation; the rank test cannot be computed.')
-            else:
-                if method in CLASSIFIERS:
-                    from .classifier_orientation import aggregate_levels,orientation
-                    native_key=e.ident(key)
-                    floating=columns[key]['dtype'].upper() in {'FLOAT','REAL','DOUBLE','FLOAT4','FLOAT8'}
-                    # Native numeric equality merges +/-0, whereas the legacy
-                    # fitted string labels distinguish them. Preserve that exact
-                    # model-label convention without changing fitting/cohorts.
-                    grouped_by=native_key+(f',signbit({native_key})' if floating else '')
-                    grouped=connection.execute(f'SELECT any_value({native_key}) AS label,count(*) AS n FROM {source} WHERE {where} GROUP BY {grouped_by} LIMIT 21').fetchdf()
-                    levels=aggregate_levels(grouped)
-                    groups=[{'n':level['count']} for level in levels]
-                    class_details={'class_levels':levels[:20],'class_count':len(levels),
-                                   'class_levels_truncated':len(grouped)>20,
-                                   'classification_positive_class':request.classification_positive_class}
-                    require(len(grouped)<=20,'Classification supports at most 20 distinguishable selected-cohort class levels.')
-                    try:class_details.update(orientation([level['label'] for level in levels],request.classification_positive_class))
-                    except HTTPException as exc:errors.append(str(exc.detail))
-                else:
-                    if method=='anova':
-                        group_valid=f'{e.ident(key)} IS NOT NULL'+(f' AND isfinite({e.ident(key)})' if columns[key].get('numeric') else '')
-                        groups=scan(connection,f'SELECT count({e.finite(features[0])}) AS n FROM {source} WHERE {group_valid} GROUP BY {e.ident(key)} LIMIT 21')
-                    else:
-                        groups=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE {where} GROUP BY {e.ident(key)} LIMIT 21')
-                require(len(groups)==2 if method in {'ttest','mannwhitney','ks_2samp'} else 2<=len(groups)<=20,'Two-sample KS requires exactly two groups with at least one finite measurement each.' if method=='ks_2samp' else 'This method requires exactly two groups for t-test, otherwise 2–20 groups/classes.')
-                minimum_group=1 if method=='ks_2samp' else 4 if method in CLASSIFIERS else 3 if method=='levene' else 2
-                require(all(g['n']>=minimum_group for g in groups),f'Each group/class requires at least {minimum_group} valid rows.')
             if method in CLASSIFIERS:
+                from .classifier_orientation import aggregate_levels,orientation
+                native_key=e.ident(key)
+                floating=columns[key]['dtype'].upper() in {'FLOAT','REAL','DOUBLE','FLOAT4','FLOAT8'}
+                # Native numeric equality merges +/-0, whereas the legacy
+                # fitted string labels distinguish them. Preserve that exact
+                # model-label convention without changing fitting/cohorts.
+                grouped_by=native_key+(f',signbit({native_key})' if floating else '')
+                grouped=connection.execute(f'SELECT any_value({native_key}) AS label,count(*) AS n FROM {source} WHERE {where} GROUP BY {grouped_by} LIMIT 21').fetchdf()
+                levels=aggregate_levels(grouped)
+                groups=[{'n':level['count']} for level in levels]
+                class_details={'class_levels':levels[:20],'class_count':len(levels),
+                               'class_levels_truncated':len(grouped)>20,
+                               'classification_positive_class':request.classification_positive_class}
+                require(2<=len(groups)<=20 and len(grouped)<=20,f'Classification requires 2–20 distinguishable classes. The selected cohort contains {group_count_label(len(levels))}.')
+                if groups:
+                    minimum_class=min(g['n'] for g in groups)
+                    require(minimum_class>=4,f'Classification requires at least 4 complete observations per class. The smallest class has {minimum_class}.')
+                try:class_details.update(orientation([level['label'] for level in levels],request.classification_positive_class))
+                except HTTPException as exc:errors.append(str(exc.detail))
                 import math
                 held_out=math.ceil(effective*request.hyperparameters.test_size)
                 require(min(held_out,effective-held_out)>=len(groups),'Train and holdout partitions must each contain every class. Adjust the holdout ratio or use more rows.')
                 if request.tuning.enabled:require(all(math.floor(g['n']*(1-request.hyperparameters.test_size))>=request.tuning.folds for g in groups),'Reduce CV folds or provide more training observations per class.')
+            elif method!='kruskal':
+                group_errors,group_warnings,group_rows=_grouped_preflight(connection,source,columns,method,key,features[0],where)
+                errors.extend(group_errors);warnings.extend(group_warnings)
+                if group_rows is not None:n=group_rows
         if method in REGRESSIONS|{'regression','regression_compare'}:
             count=scan(connection,f'SELECT count(DISTINCT {e.ident(request.target)}) AS n FROM {source} WHERE {where}')[0]['n']
             require(count>1,'Target must vary across valid observations.')
         if method=='regression' and not errors:
+            from .streamed_ols import hash_partition,training_design
+            training=f'SELECT * FROM {source} WHERE {where}'
             if not _frame_ols:
-                from .streamed_ols import hash_partition
-                partition=hash_partition(connection,f'SELECT * FROM {source} WHERE {where}',features,request.target,request.hyperparameters,reader=scan)
+                partition=hash_partition(connection,training,features,request.target,request.hyperparameters,reader=scan)
                 ols_details={'ols_partition':{'split':'deterministic_hash_holdout' if partition['holdout'] else 'resubstitution',**{key:partition[key] for key in ['complete_rows','train_rows','test_rows','training_target_varies']}}}
                 require(partition['training_target_varies'],'OLS training target is constant in the recorded hash partition; change the seed/holdout fraction or cohort before Run. No split or estimator fallback is applied.')
                 train_rows=partition['train_rows']
-            elif configured_ols:
+                if partition['holdout']:
+                    training+=f' AND {partition["training"]}'
+            else:
                 import math
                 train_rows=effective-math.ceil(effective*request.hyperparameters.test_size) if effective>=20 else effective
             if configured_ols:
                 training_minimum=ols_terms.required_rows(len(features),request.hyperparameters,2)
                 require(train_rows>=training_minimum,f'The configured OLS design requires at least {training_minimum} complete training rows; {train_rows} are available.')
-                if not errors and train_rows<effective:
-                    from .streamed_ols import training_variation
-                    training=f'SELECT * FROM {source} WHERE {where}'
-                    if not _frame_ols:
-                        training+=f' AND {partition["training"]}'
-                    predictors_vary,target_varies=training_variation(connection,training,features,request.target,
-                        frame_rows=effective if _frame_ols else None,hyperparameters=request.hyperparameters)
-                    require(predictors_vary,'The configured OLS design requires at least one varying training predictor.')
-                    require(target_varies,'OLS training target is constant in the recorded partition. Change the seed, holdout fraction or cohort before Run.')
+            if not errors and (configured_ols or len(features)<=ols_terms.MAX_BASELINE_DESIGN_CHECK_PREDICTORS):
+                try:
+                    design=training_design(connection,training,features,request.target,frame_rows=effective if _frame_ols else None,
+                        hyperparameters=request.hyperparameters,reader=None if _frame_ols else scan)
+                except HTTPException as exc:
+                    errors.append(str(exc.detail))
+                else:
+                    ols_details['ols_design']=design
+                    if configured_ols:
+                        require(design['predictors_vary'],'The configured OLS design requires at least one varying training predictor.')
+                        require(design['target_varies'],'OLS training target is constant in the recorded partition. Change the seed, holdout fraction or cohort before Run.')
+                    if design['rank']<design['candidate_terms']:
+                        warnings.append(f"The candidate OLS training design is rank deficient ({design['rank']} of {design['candidate_terms']} predictor terms). Coefficients for dependent terms may not be uniquely identifiable.")
+                    elif design['condition_number']>=ols_terms.COLLINEARITY_CONDITION:
+                        warnings.append(f"The candidate OLS training design has strong collinearity (standardized condition number {design['condition_number']:.3g}). Coefficients may be unstable.")
+                    if design['residual_degrees_of_freedom']<=0:
+                        warnings.append('The candidate OLS training design has no residual degrees of freedom.')
         if method=='association_rules':
             binary=' OR '.join(f'{e.ident(c)} NOT IN (0,1)' for c in features)
             invalid=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({binary})')[0]['n']

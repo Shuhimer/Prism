@@ -68,9 +68,22 @@ export function resolveTimezone(user:string,workspace:string,system:string):stri
  try{new Intl.DateTimeFormat('en',{timeZone:value}).format();return value;}catch{return 'UTC';}
 }
 
+// Exact evidence-bearing messages from the analysis input validator.
+const analysisMessagePatterns: [RegExp,string][] = [
+ [/^The candidate OLS training design is rank deficient \((\d+) of (\d+) predictor terms\)\. Coefficients for dependent terms may not be uniquely identifiable\.$/, 'Only {0} of {1} predictor terms are linearly independent. The data cannot uniquely determine each coefficient.'],
+ [/^The candidate OLS training design has strong collinearity \(standardized condition number ([\d.e+-]+)\)\. Coefficients may be unstable\.$/, 'The predictors overlap strongly (standardized condition number {0}). Individual coefficients can change substantially with small changes to the data.'],
+ [/^The configured OLS design requires at least (\d+) complete training rows; (\d+) are available\.$/, 'This model needs {0} complete training rows; it has {1}. Reduce predictor terms or review missing values.'],
+ [/^(.+) requires at least (\d+) finite measurements in each group\. The smallest group has (\d+)\.$/, '{0} needs {1} valid measurements per group. The smallest group has {2}.'],
+];
+
 /** Only for service-owned messages; never apply to user data or code. */
 export function translateMessage(message:string):string {
- const exact=t(message);if(exact!==message||current==='ko')return exact;
+ const exact=t(message);if(exact!==message)return exact;
+ for(const [pattern,key] of analysisMessagePatterns){
+  const match=pattern.exec(message);
+  if(match)return tx(key,match.slice(1)).join('');
+ }
+ if(current==='ko')return exact;
  for(const key of Object.keys(fallback)){
   const tokens=key.split(/(\{\d+\})/g),indexes=tokens.filter(v=>/^\{\d+\}$/.test(v));
   if(!indexes.length||indexes.length>8||tokens.filter(v=>!/^\{\d+\}$/.test(v)).join('').length<6)continue;

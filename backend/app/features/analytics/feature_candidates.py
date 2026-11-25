@@ -49,14 +49,25 @@ def _unavailable_roles(columns, stats, rows, request):
     Unassigned roles still allow exploratory feature ranking. A present role
     proven incompatible cannot support any of the recommended predictors.
     """
-    from .availability import _column_status, _rules
+    from .availability import MISSING, OVERLAP, _column_status, _rules
     contract, requirement = _rules()[request.method]
     by_name = {column['name']: column for column in columns}
     issues = []
-    for role in contract['required_roles']:
+    roles=list(contract['required_roles'])
+    from .additional.catalog import get_spec
+    if (get_spec(request.method) or {}).get('family') == 'optimization' and request.group:
+        roles.append('group')
+    used=set()
+    for role in roles:
         name = request.order_keys[0] if role == 'order_column' and request.order_keys else getattr(request, role, '')
-        if name not in by_name:
+        if not name:
             continue
+        if name not in by_name:
+            issues.append(f'{role}: {MISSING}')
+            continue
+        if name in used:
+            issues.append(f'{role}: {OVERLAP}')
+        used.add(name)
         metric = stats.get(name, {})
         summary = {**metric, 'unique_finite': metric.get('unique_count')}
         status = _column_status(request.method, role, by_name[name], summary,
@@ -73,7 +84,7 @@ def rank(columns, stats, rows, request):
     min_rows=30 if method in CLASSIFIERS else 20 if method in REGRESSIONS else 10 if method in CHANGES|{'friedman'} else 5 if method in MINING|SUPERVISED|{'kaplan_meier'} else 0 if method=='descriptive' else 1 if method in {'association_rules','ecdf','qq'} else 3
     if method=='ruptures':min_rows=2*request.change_points.min_size
     if method=='seasonal_decompose':min_rows=2*request.hyperparameters.seasonal_period
-    if method in {'onesample_t','paired_t','ttest','welch_anova'}:min_rows=2
+    if method in {'onesample_t','paired_t','ttest','welch_anova','vif'}:min_rows=2
     if method=='ks_2samp':min_rows=1
     if method=='hdbscan':
         from .density_hierarchy_policy import effective_min_samples
@@ -123,7 +134,7 @@ def rank(columns, stats, rows, request):
             constant=(low is None or low==high) if column['numeric'] and method not in CATEGORICAL_FEATURES else unique<=1
             if method in {'chi_square','mcnemar','fisher_exact'} and unique>(2 if method in {'mcnemar','fisher_exact'} else 20):excluded.append('category_limit')
             if method in CATEGORICAL_SINGLE and column.get('unique_approximate') is False and unique>(2 if method=='binomial_test' else 20):excluded.append('category_limit')
-            if constant and method not in CATEGORICAL_SINGLE | {'sign_test','descriptive','ecdf','qq','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan','onesample_t','paired_t','ttest'}:excluded.append('no_variation')
+            if constant and method not in CATEGORICAL_SINGLE | {'sign_test','descriptive','ecdf','qq','wilcoxon','mcnemar','gaussian_mixture','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','bootstrap_mean_ci','hdbscan','onesample_t','paired_t','ttest','anova','vif'}:excluded.append('no_variation')
             if method=='sign_test' and low is not None and low==high==request.null_median:
                 native=str(column['dtype']).upper()
                 exact_coordinate=native.startswith(('FLOAT','DOUBLE','REAL')) or 'INT' in native and abs(low)<2**53
@@ -202,6 +213,8 @@ def recommend(identifier, request):
                 result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
                 for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
+    from .recommendation_groups import refine as grouped_refine
+    result=grouped_refine(identifier,request,profile,result)
     from .recommendation_constraints import refine_regression_interactions
     result=refine_regression_interactions(identifier,request,profile,result,scan)
     from .recommendation_joint import refine

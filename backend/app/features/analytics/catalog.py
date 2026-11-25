@@ -21,6 +21,11 @@ def catalog():
 
     result['guidance']=guidance_specification()
     result['input_roles'].update({
+        'vif': {'features': {'kind':'numeric_joint','minimum':2,'maximum':30},
+            'execution_modes':['auto','exact','sample'], 'minimum_complete_rows':2,
+            'statistic':'Each predictor is regressed on the other selected predictors with an intercept. VIF is the inverse unexplained fraction of its variation.',
+            'cohort':'Common finite Float64 observations across all selected predictors',
+            'statuses':['finite','unbounded','constant'], 'unsupported':['latest','persist_model','scenario','tuning'], 'plot':'table-first'},
         'binomial_test': {'features': {'kind':'categorical_single','minimum':1,'maximum':1},
             'required_settings':['positive_category'], 'category_levels_source':'preflight.category_levels',
             'execution_modes':['auto','exact'], 'maximum_observed_categories':2,

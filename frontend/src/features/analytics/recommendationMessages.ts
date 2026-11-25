@@ -2,6 +2,7 @@ const reasons:Record<string,string>={required_role_unavailable:'A required role 
 const roleLabels:Record<string,string>={target:'Target variable',group:'Group column',order_column:'Order column',event_column:'Event column (1 event, 0 censored)'};
 
 export function recommendationReasonText(reason:string,translate:(key:string)=>string):string {
+ if(reason==='group_cohort_unavailable')return translate('Group requirements are unmet');
  return translate(reasons[reason]||reason);
 }
 

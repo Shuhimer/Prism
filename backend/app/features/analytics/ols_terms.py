@@ -7,8 +7,11 @@ from fastapi import HTTPException
 
 
 MAX_INTERACTION_PREDICTORS = 8
+MAX_BASELINE_DESIGN_CHECK_PREDICTORS = 8
 MAX_CANDIDATE_MODELS = 2048
 MAX_ACCEPTED_STEPS = 64
+RANK_TOLERANCE = 1e-14
+COLLINEARITY_CONDITION = 30
 
 
 def configured(h):
@@ -31,15 +34,36 @@ def term_labels(features, pairs):
     return [*features, *(f'{features[i]} × {features[j]}' for i, j in pairs)]
 
 
+def standardized_covariance(covariance):
+    std = np.sqrt(np.maximum(np.diag(covariance), 0))
+    safe_std = np.where(std > 0, std, 1)
+    correlation = (covariance / safe_std[:, None]) / safe_std[None, :]
+    return (correlation + correlation.T) / 2, std, safe_std
+
+
+def inspect_design(covariance, labels):
+    """Report dependencies in the standardized candidate matrix before model selection."""
+    correlation, std, _ = standardized_covariance(covariance)
+    if not np.isfinite(correlation).all():
+        raise HTTPException(422, 'The OLS design is numerically unavailable in normalized coordinates.')
+    try:
+        values = np.linalg.eigvalsh(correlation)
+    except np.linalg.LinAlgError as exc:
+        raise HTTPException(422, 'The normalized OLS design rank could not be determined.') from exc
+    rank = int((values > max(float(values[-1]), 0) * RANK_TOLERANCE).sum())
+    condition = float(np.sqrt(values[-1] / values[0])) if rank == len(labels) else None
+    return {
+        'candidate_terms': len(labels), 'rank': rank, 'condition_number': condition,
+        'constant_terms': [label for label, scale in zip(labels, std) if scale == 0],
+    }
+
+
 def fit(covariance, cross, variance, rows, count, pairs, selection):
     """Choose terms by BIC, using effective rank and the same cohort each time."""
     size = len(covariance)
-    std = np.sqrt(np.maximum(np.diag(covariance), 0))
+    correlation, std, safe_std = standardized_covariance(covariance)
     if not np.any(std[:count] > 0):
         raise HTTPException(422, 'The configured OLS design requires at least one varying training predictor.')
-    safe_std = np.where(std > 0, std, 1)
-    correlation = (covariance / safe_std[:, None]) / safe_std[None, :]
-    correlation = (correlation + correlation.T) / 2
     rhs = cross / safe_std
     if not np.isfinite(correlation).all() or not np.isfinite(rhs).all():
         raise HTTPException(422, 'The configured OLS design is numerically unavailable in normalized coordinates.')
@@ -53,7 +77,7 @@ def fit(covariance, cross, variance, rows, count, pairs, selection):
             values, vectors = np.linalg.eigh(correlation[np.ix_(indices, indices)])
         except np.linalg.LinAlgError as exc:
             raise HTTPException(422, 'The configured OLS design could not be solved in normalized coordinates.') from exc
-        cutoff = max(float(values[-1]), 0) * 1e-14 if len(values) else 0
+        cutoff = max(float(values[-1]), 0) * RANK_TOLERANCE if len(values) else 0
         positive = values > cutoff
         projection = vectors[:, positive].T @ rhs[indices]
         standardized = vectors[:, positive] @ (projection / values[positive])

@@ -78,7 +78,7 @@ test('descriptive categorical readings and their approximation warnings survive 
 
 test('all catalog methods have an integration interpretation path, including no-evidence output',()=>{
  const methods=generatedAnalysisCatalog.categories.flatMap(category=>category.methods);
- assert.equal(methods.length,101);
+ assert.equal(methods.length,102);
  const seenCategories=new Set();
  for(const category of generatedAnalysisCatalog.categories){
   const explanations=category.methods.map(method=>interpretAnalysisResult(base(method)));
@@ -167,4 +167,17 @@ test('selected Q-Q artifacts explain the recorded cohort and how to read the dia
  const thinned={...child,distribution_diagnostic:{...child.distribution_diagnostic,displayed_points:4}};
  assert.match(interpretAnalysisResult(thinned).join(' '),/interpretationDistributionDisplay 4 7/);
  assert.doesNotMatch(interpretAnalysisResult({...child,distribution_diagnostic:{feature:'measurement'}}).join(' '),/interpretationQQReading/);
+});
+
+test('VIF reading distinguishes exact dependence and constants from finite factors',()=>{
+ const result=base('vif',{tables:[{columns:['predictor','vif','vif_status'],rows:[
+  {predictor:'revenue',vif:null,vif_status:'unbounded'},
+  {predictor:'fixed',vif:null,vif_status:'constant'},
+  {predictor:'price',vif:2.4,vif_status:'finite'},
+ ]}]});
+ const lines=interpretAnalysisResult(result);
+ assert.equal(lines.length,3);
+ assert.match(lines[0],/linearly dependent.*1/);
+ assert.match(lines[1],/constant.*1/);
+ assert.match(lines[2],/finite.*price 2.4/);
 });

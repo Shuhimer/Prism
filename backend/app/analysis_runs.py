@@ -1,4 +1,5 @@
 """Read durable analysis jobs as reusable runs without resubmitting computation."""
+from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from . import jobs, storage
 from .cluster.context import enabled, identity
@@ -50,7 +51,15 @@ def compare_runs(left: str, right: str):
 
 
 @router.get('/catalog')
-def analysis_catalog():
+def analysis_catalog(view: Literal['full', 'navigation', 'inputs'] = 'full'):
+    from .features.analytics.methodology import CATEGORIES
+
+    if view == 'navigation':
+        return {'categories': CATEGORIES}
+    if view == 'inputs':
+        from .features.analytics.feature_policy import feature_policy
+        return {'feature_policies': {method: feature_policy(method)
+                                     for category in CATEGORIES for method in category['methods']}}
     from .features.analytics.catalog import catalog
     return catalog()
 

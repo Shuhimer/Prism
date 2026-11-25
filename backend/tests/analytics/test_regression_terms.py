@@ -10,7 +10,7 @@ from app import engine, execution, models, sql_analysis, storage
 from app.analysis import AnalysisConfig
 from app.features.analytics.preflight import check
 from app.features.analytics.simulation import ScenarioRequest, simulate
-from app.features.analytics.streamed_ols import run_frame, training_variation
+from app.features.analytics.streamed_ols import run_frame, training_design
 from app.query_models import TableQuery
 
 
@@ -80,7 +80,8 @@ def test_interaction_block_can_enter_with_both_parents():
 
 
 @pytest.mark.parametrize('mode',['exact','sample'])
-def test_interactions_round_trip_in_signed_model_and_inference_dataset(tmp_path,monkeypatch,mode):
+@pytest.mark.parametrize('center',[False,True])
+def test_interactions_round_trip_in_signed_model_and_inference_dataset(tmp_path,monkeypatch,mode,center):
     monkeypatch.setenv('DATA_VIZ_MODE','local')
     monkeypatch.setattr(storage,'DB_PATH',tmp_path/'regression-terms.sqlite')
     monkeypatch.delenv('PRISM_MODEL_SIGNING_KEY',raising=False)
@@ -88,22 +89,75 @@ def test_interactions_round_trip_in_signed_model_and_inference_dataset(tmp_path,
     identifier=storage.save('Regression terms',frame)['id']
     request=AnalysisConfig(method='regression',features=['x','z','noise'],target='y',
                            execution_mode=mode,sample_size=100,persist_model=True,
-                           hyperparameters={'regression_interactions':True})
-    assert check(identifier,request)['valid']
+                           hyperparameters={'regression_interactions':True,'regression_center_interactions':center})
+    checked=check(identifier,request)
+    assert checked['valid']
     result=sql_analysis.run(identifier,request)
+    assert checked['ols_design']['complete_training_rows']==result['ols']['training_rows']
     assert result['ols']['term_selection']['selected_terms']==['x','z','noise','x × z','x × noise','z × noise']
     artifact=models.get(result['model_id'])['artifact']
-    assert artifact['parameters']['normalized_ols']['pairs']==[[0,1],[0,2],[1,2]]
+    coordinates=artifact['parameters']['normalized_ols']
+    assert coordinates['pairs']==[[0,1],[0,2],[1,2]]
+    assert ('centers' in coordinates)==center
     assert artifact['training']['used_rows']==(100 if mode=='sample' else len(frame))
     prediction_dataset=models.predict(result['model_id'],identifier)['id']
     for dataset in (result['output_dataset_id'],prediction_dataset):
         rows=execution.query(dataset,TableQuery(limit=200))['rows']
         assert len(rows)==len(frame)
         assert [row['analysis_prediction'] for row in rows]==pytest.approx([row['y'] for row in rows],abs=1e-10)
+    if center:
+        forged=copy.deepcopy(artifact)
+        forged['parameters']['normalized_ols']['centers']=[0.,2.,0.]
+        with pytest.raises(HTTPException,match='Invalid portable normalized OLS coordinates'):
+            models.checked_artifact(forged)
     forged=copy.deepcopy(artifact)
     forged['parameters']['normalized_ols']['pairs']=[[0,0],[0,2],[1,2]]
     with pytest.raises(HTTPException,match='Invalid portable normalized OLS coordinates'):
         models.checked_artifact(forged)
+
+
+def test_centered_selection_uses_training_means_for_coefficients_and_scenarios():
+    frame=interaction_data()
+    train,test=train_test_split(np.arange(len(frame)),random_state=42,test_size=.25)
+    frame.loc[test,'x']+=1000
+    frame.loc[test,'y']=18+2*frame.loc[test,'x']-4*frame.loc[test,'z']+5*frame.loc[test,'x']*frame.loc[test,'z']
+    request=AnalysisConfig(method='regression',features=['x','z','noise'],target='y',hyperparameters={
+        'regression_selection':'stepwise','regression_interactions':True,'regression_center_interactions':True,
+    })
+    result=run_frame(frame,request)
+    centering=result['ols']['interaction_centering']
+    training_means=frame.loc[train,request.features].mean()
+    assert centering['method']=='training_mean'
+    assert centering['means']==pytest.approx(training_means.to_dict())
+    x,z=training_means[['x','z']]
+    coefficients={row['feature']:row['coefficient'] for row in result['tables'][0]['rows']}
+    assert coefficients==pytest.approx({'절편':18+2*x-4*z+5*x*z,'x':2+5*z,'z':-4+5*x,'x × z':5})
+    assert result['metrics'][1]['value']<1e-9
+    outcome=simulate(result['simulation'],ScenarioRequest(values={'x':3,'z':-1,'noise':1},vary='x',lower=1,upper=5))
+    assert outcome['scenario']['prediction']==pytest.approx(13)
+    assert all(row['prediction']==pytest.approx(22-3*row['input']) for row in outcome['curve'])
+
+
+def test_regression_preflight_reports_training_design_dependencies(tmp_path,monkeypatch):
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'regression-rank.sqlite')
+    frame=interaction_data()
+    frame['duplicate']=frame.x
+    frame['near_duplicate']=frame.x+0.001*frame.noise
+    frame.loc[5,'y']=np.nan
+    identifier=storage.save('Regression collinearity',frame)['id']
+    request=AnalysisConfig(method='regression',features=['x','duplicate'],target='y',execution_mode='exact',
+        hyperparameters={'regression_interactions':True,'regression_center_interactions':True})
+    result=check(identifier,request)
+    design=result['ols_design']
+    assert result['valid'] and result['valid_rows']==len(frame)-1
+    assert design['complete_training_rows']==result['ols_partition']['train_rows']
+    assert design['rank']==2 and design['candidate_terms']==3 and design['condition_number'] is None
+    assert design['interaction_centering']=='training_mean'
+    assert any('rank deficient' in warning for warning in result['warnings'])
+    result=check(identifier,request.model_copy(update={'features':['x','near_duplicate']}))
+    assert result['valid'] and result['ols_design']['rank']==3
+    assert result['ols_design']['condition_number']>30
+    assert any('strong collinearity' in warning for warning in result['warnings'])
 
 
 def test_interaction_preflight_validates_predictor_and_training_count(tmp_path,monkeypatch):
@@ -131,7 +185,8 @@ def test_configured_frame_preflight_and_runtime_reject_constant_training_outcome
                            hyperparameters={'regression_selection':'forward'})
     with engine.session() as connection:
         connection.register('constant_train',frame)
-        assert training_variation(connection,'SELECT * FROM constant_train',['x'],'y',frame_rows=20,
-                                  hyperparameters=request.hyperparameters)==(True,False)
+        design=training_design(connection,'SELECT * FROM constant_train',['x'],'y',frame_rows=20,
+                               hyperparameters=request.hyperparameters)
+        assert design['predictors_vary'] and not design['target_varies']
     with pytest.raises(HTTPException,match='varying finite training target'):
         run_frame(frame,request)

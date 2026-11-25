@@ -6,6 +6,7 @@ export const analysisMethodPurposes: Record<string, string> = {
   distribution_fit: 'Compare possible distribution shapes',
   correlation: 'Measure how two values move together',
   kendall: 'Compare the ordering of two values',
+  vif: 'Measure how strongly other predictors explain each predictor',
   normality: 'Check whether values follow a normal shape',
   onesample_t: 'Compare a mean with a reference value',
   ttest: 'Compare means of two separate groups',

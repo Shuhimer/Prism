@@ -142,6 +142,11 @@ def validate(request, features):
     if request.method=='regression':
         from .ols_terms import interaction_pairs
         interaction_pairs(len(features),h.regression_interactions)
+    if request.method=='vif':
+        if not 2 <= len(features) <= 30 or len(set(features)) != len(features):
+            raise HTTPException(422, 'Select 2–30 distinct numeric predictor columns.')
+        if request.persist_model or request.tuning.enabled or request.scenario or request.scenario_run_id:
+            raise HTTPException(422, 'VIF requires predictor columns only and does not support tuning, scenarios, or model storage.')
     if request.method=='hdbscan':
         from .density_hierarchy_policy import validate as validate_density_hierarchy
         validate_density_hierarchy(request,features)

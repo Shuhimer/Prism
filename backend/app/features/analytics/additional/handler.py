@@ -108,7 +108,8 @@ def preflight(connection,source,request,profile):
             checks=[{'column':name,**preflight(connection,source,request.model_copy(update={'features':[name]}),profile)} for name in request.features]
             errors=[item['column']+': '+'; '.join(item['errors']) for item in checks if not item['valid']]
             valid=any(item['valid'] for item in checks)
-            return {'valid':valid,'errors':[] if valid else errors,'warnings':errors,'valid_rows':None,'column_checks':checks}
+            warnings=list(dict.fromkeys(warning for item in checks if item['valid'] for warning in item['warnings']))
+            return {'valid':valid,'errors':[] if valid else errors,'warnings':warnings+errors if valid else [],'valid_rows':None,'column_checks':checks}
         return _single_sql(connection,source,request,profile,preflight=True)
     except HTTPException as error:
         if error.status_code!=422:raise

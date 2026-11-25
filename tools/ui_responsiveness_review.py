@@ -80,7 +80,7 @@ with r.server() as url,r.client(url) as client:
   if args.expect_optimized:
    assert r.report['hidden_analysis_nodes']==0,r.report
    assert r.report['title_chart_submissions']==0,r.report
-   assert r.report['analysis_requests_before_visit']==['analysis-runs/catalog'],r.report
+   assert r.report['analysis_requests_before_visit']==['analysis-runs/catalog?view=navigation'],r.report
    r.check('No unvisited analysis tree, no hidden analysis preflight/history requests, no chart resubmission for 12 title edits')
   browser.close()
 r.finish();print(f'UI responsiveness checks passed; report: {out / "browser-report.json"}')

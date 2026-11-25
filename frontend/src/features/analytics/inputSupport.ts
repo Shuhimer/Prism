@@ -26,6 +26,14 @@ export function supportFields(value?: JointSupport) {
   return {support_status:value?.status||'unknown',support_reason:value?.reason||'not_recorded',support_distance:value?.distance??null};
 }
 export function supportTable(table:{title?:string;columns:string[];rows:Record<string,Cell|undefined>[]},translate:(key:string)=>string) {
+  if(table.title==='Variance inflation factors (VIF)'){
+    const headers:Record<string,string>={predictor:'Predictor column',vif:'VIF',vif_status:'Status'};
+    const statuses:Record<string,string>={finite:'Finite',unbounded:'Unbounded (linear dependence)',constant:'Undefined (constant predictor)'};
+    const name=(key:string)=>translate(headers[key]||key);
+    return {columns:table.columns.map(name),rows:table.rows.map(row=>Object.fromEntries(table.columns.map(key=>[
+      name(key),key==='vif_status'?translate(statuses[String(row[key])]||String(row[key]??'')):row[key]??null,
+    ])))};
+  }
   if(['Change-point boundaries','Segment summaries'].includes(table.title||'')){
     const labels:Record<string,string>={last_before_step:'Before boundary (step)',first_after_step:'After boundary (step)',last_before_key:'Before boundary (order key)',first_after_key:'After boundary (order key)',segment:'Segment',column:'Measured column',start_step:'Start step',end_step:'End step',rows:'Segment rows',mean:'Segment mean',std:'Segment standard deviation (population)'};
     const name=(key:string)=>translate(labels[key]||key);

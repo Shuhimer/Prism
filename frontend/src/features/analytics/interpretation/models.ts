@@ -31,6 +31,17 @@ export function interpretModels(result:AnalysisResult,t:Translate,tx:Interpolate
   const method=result.method;
   const output:string[]=[];
   const target=result.parameters?.target || t('the target');
+  if(method==='vif') {
+    const rows=result.tables.find(table=>table.columns.includes('vif_status'))?.rows??[];
+    const unbounded=rows.filter(row=>row.vif_status==='unbounded').length;
+    const constant=rows.filter(row=>row.vif_status==='constant').length;
+    if(unbounded)output.push(tx('{0} predictors are linearly dependent on other predictors in the analyzed rows. Review the observation count and the definitions of these variables.',[unbounded]));
+    if(constant)output.push(tx('{0} predictors are constant in these rows, so their VIF is undefined.',[constant]));
+    const highest=rows.filter(row=>row.vif_status==='finite'&&finite(row.vif)&&row.vif>=1&&typeof row.predictor==='string')
+      .sort((a,b)=>Number(b.vif)-Number(a.vif))[0];
+    if(highest)output.push(tx('Among the finite values, {0} has the largest VIF ({1}). A value near one indicates little linear overlap in this sample.',[String(highest.predictor),format(Number(highest.vif))]));
+    return output;
+  }
   if(method==='poisson_regression') {
     const deviance=metric(result,['Holdout mean Poisson deviance']);
     const mae=metric(result,['MAE']);
@@ -48,6 +59,8 @@ export function interpretModels(result:AnalysisResult,t:Translate,tx:Interpolate
       : tx('R² is {0}, {1}: this describes fit relative to a constant mean prediction, not the percentage of predictions that are correct.',[format(r2),scope(result,t)]));
     if(!output.length)output.push(t('A regression result is available, but no usable prediction-error metric is recorded. The coefficient table or fitted plot alone does not show performance on new data.'));
     if(result.evaluation?.evaluation_kind!=='holdout')output.push(t('These results do not establish prediction accuracy on new observations; validation evidence is needed.'));
+    if(method==='regression'&&result.ols?.interaction_centering?.method==='training_mean')
+      output.push(t('Each main-effect coefficient is the slope when the other predictors are at their training means. The interaction describes how that slope changes.'));
     if(method==='quantile_regression')output.push(t('This model predicts the selected conditional quantile rather than an average; use pinball loss to assess that quantile.'));
     return output;
   }

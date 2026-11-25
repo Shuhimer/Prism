@@ -61,6 +61,8 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         from .features.analytics.gaussian_mixture_policy import validate as validate_mixture
         validate_mixture(request,request.features or ['__default_numeric_features__'])
     if request.scenario_run_id:
+        if request.method == 'vif':
+            raise HTTPException(422, 'VIF requires predictor columns only and does not support tuning, scenarios, or model storage.')
         if filters or not request.scenario:
             raise HTTPException(422, 'Saved scenarios require scenario values and cannot override dataset filters.')
         from .features.analytics.scenarios import saved_result
@@ -145,7 +147,7 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 count=e.rows(connection,f'SELECT count(*) AS n FROM ({source})')[0]['n']
                 profile={**profile,'rows':count}
             return clean(handler.run_sql(connection,source,request,profile))
-    features=list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
+    features=request.features if request.method == 'vif' else list(dict.fromkeys([request.target] if request.method=='kaplan_meier' else request.features or numeric[:8]))
     if request.method=='descriptive':
         from .features.analytics.descriptive_order import source_ordered_features
         features=source_ordered_features(features,(column['name'] for column in profile['columns']))

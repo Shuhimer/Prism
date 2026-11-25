@@ -109,6 +109,8 @@
 .analysis-changed-settings { margin:0;padding:8px 20px;font-size:11px;line-height:1.6;color:var(--text-muted);overflow-wrap:anywhere; }
 
 .analysis-preflight p { margin:6px 0;font-size:12px; }
+.analysis-preflight-warning { display:flex;align-items:baseline;gap:6px; }
+.analysis-preflight-warning>svg { flex:none;align-self:flex-start;margin-top:2px; }
 .analysis-run-details { margin:16px 20px; }
 .analysis-layout .analysis-settings-fields { min-width:0; }
 @container(min-width:1050px){

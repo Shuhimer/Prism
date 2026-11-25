@@ -41,6 +41,8 @@ class Hyperparameters(BaseModel):
         'none', description='Training-only BIC term selection. Stepwise considers additions and removals.')
     regression_interactions: bool = Field(
         False, description='Include all pairwise products for 2–8 predictors. An interaction requires both parent effects.')
+    regression_center_interactions: bool = Field(
+        False, description='When two-way interactions are enabled, subtract each training predictor mean before fitting main effects and forming products.')
     seed: int = Field(42, ge=0, le=2147483647)
     n_estimators: int = Field(100, ge=10, le=200)
     max_depth: int = Field(8, ge=1, le=12)

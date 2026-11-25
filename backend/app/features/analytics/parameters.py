@@ -59,7 +59,7 @@ def catalog():
     ]:
         controls[m]["settings"] = ["alpha"]
     extras = {
-        "regression": ["regression_selection", "regression_interactions"],
+        "regression": ["regression_selection", "regression_interactions", "regression_center_interactions"],
         "lasso": ["max_iter"],
         "elasticnet": ["max_iter", "l1_ratio"],
         "huber": ["max_iter", "epsilon"],

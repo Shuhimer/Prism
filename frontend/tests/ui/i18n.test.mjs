@@ -46,4 +46,5 @@ test('Korean catalog supports translated English navigation keys',async()=>{
  assert.equal(i.translateLabel('Regression & classification','ko',{'Regression & classification':'회귀·분류'}),'회귀·분류');
  await i.configureLanguage('ko',{language:'system',revision:3});
  assert.equal(i.t('Regression & classification'),'회귀·분류');
+ assert.match(i.translateMessage('The candidate OLS training design is rank deficient (2 of 3 predictor terms). Coefficients for dependent terms may not be uniquely identifiable.'),/항 3개 중 선형 독립인 항은 2개/);
 });

@@ -24,6 +24,49 @@ def _bounds(lo,hi):
     return lo,width if width>0 else 1.
 
 
+def _aggregate(connection,query,reader):
+    if reader is None:
+        return connection.execute(query).fetchone()
+    return tuple(reader(connection,query)[0].values())
+
+
+def _training_bounds(connection,base,expressions,reader=None):
+    terms=['count(*)']+[term for x in expressions for term in [f'min({x})',f'max({x})']]
+    bounds=_aggregate(connection,f'SELECT {",".join(terms)} FROM ({base})',reader)
+    return int(bounds[0]),list(bounds[1::2]),list(bounds[2::2])
+
+
+def _center_coordinate(expression,center):
+    return f'({expression}-({e.literal(center)}))'
+
+
+def _project_design(connection,base,expressions,anchors,scales,pairs,center,reader=None):
+    z=[coordinate(x,a,s) for x,a,s in zip(expressions,anchors,scales)]
+    p=len(z)-1
+    centers=[]
+    if center:
+        averages=','.join(f'favg({value})' for value in z[:-1])
+        centers=list(_aggregate(connection,f'SELECT {averages} FROM ({base})',reader))
+        z[:-1]=[_center_coordinate(value,mean) for value,mean in zip(z[:-1],centers)]
+    projected=f'SELECT {",".join(f"{expression} AS z{i}" for i,expression in enumerate(z[:-1]))},{z[-1]} AS target_z FROM ({base})'
+    if pairs:
+        products=','.join(f'z{i}*z{j} AS z{k}' for k,(i,j) in enumerate(pairs,p))
+        projected=f'SELECT *,{products} FROM ({projected})'
+    return projected,centers
+
+
+def _covariance_terms(indices):
+    return [f'covar_pop(z{i},z{j})' for i,j in zip(*indices)]
+
+
+def _covariance_matrix(size,indices,moments,*,symmetric):
+    covariance=np.empty((size,size))
+    covariance[indices]=moments
+    if symmetric:
+        covariance[indices[::-1]]=covariance[indices]
+    return covariance
+
+
 def fit_sql(connection,source,features,target,*,minimum_rows=None,allow_constant_target=False,hyperparameters=None):
     if not 1<=len(features)<=30:raise HTTPException(422,'OLS requires 1–30 numeric predictors.')
     configured=ols_terms.configured(hyperparameters)
@@ -32,33 +75,25 @@ def fit_sql(connection,source,features,target,*,minimum_rows=None,allow_constant
     expressions=[e.finite(name) for name in [*features,target]]
     valid=' AND '.join(f'{value} IS NOT NULL' for value in expressions)
     base=f'SELECT * FROM ({source}) WHERE {valid}'
-    terms=['count(*)']+[term for x in expressions for term in [f'min({x})',f'max({x})']]
-    bounds=connection.execute(f'SELECT {",".join(terms)} FROM ({base})').fetchone()
-    n=int(bounds[0]);p=len(features)
+    n,low,high=_training_bounds(connection,base,expressions)
+    p=len(features)
     minimum=max(5,p+2) if minimum_rows is None else max(2,minimum_rows)
     if configured:minimum=ols_terms.required_rows(p,hyperparameters,minimum)
     if n<minimum:
         raise HTTPException(422,f'The configured OLS design requires at least {minimum} complete training rows.' if configured else 'Insufficient complete rows for OLS.')
-    low=list(bounds[1::2]);high=list(bounds[2::2])
     anchors,scales=map(list,zip(*map(_bounds,low,high)))
-    z=[coordinate(x,a,s) for x,a,s in zip(expressions,anchors,scales)]
-    projected=f'SELECT {",".join(f"{expression} AS z{i}" for i,expression in enumerate(z[:-1]))},{z[-1]} AS target_z FROM ({base})'
-    if pairs:
-        products=','.join(f'z{i}*z{j} AS z{k}' for k,(i,j) in enumerate(pairs,p))
-        projected=f'SELECT *,{products} FROM ({projected})'
+    projected,centers=_project_design(connection,base,expressions,anchors,scales,pairs,bool(pairs and hyperparameters.regression_center_interactions))
     size=p+len(pairs)
-    row_indices,column_indices=np.triu_indices(size) if configured else np.indices((size,size)).reshape(2,-1)
+    indices=np.triu_indices(size) if configured else tuple(np.indices((size,size)).reshape(2,-1))
     moments=['var_pop(target_z)']+[f'covar_pop(z{i},target_z)' for i in range(size)]
-    moments.extend(f'covar_pop(z{i},z{j})' for i,j in zip(row_indices,column_indices))
+    moments.extend(_covariance_terms(indices))
     moments.extend(f'avg(z{k})' for k in range(p,size))
     moment=connection.execute(f'SELECT {",".join(moments)} FROM ({projected})').fetchone()
     if moment[0] is None or moment[0]<0 or (moment[0]==0 and (configured or not allow_constant_target)):
         raise HTTPException(422,'OLS requires a varying finite training target.' if configured else 'OLS requires a varying finite target.')
-    covariance_end=1+size+len(row_indices)
-    covariance=np.empty((size,size))
-    covariance[row_indices,column_indices]=moment[1+size:covariance_end]
+    covariance_end=1+size+len(indices[0])
+    covariance=_covariance_matrix(size,indices,moment[1+size:covariance_end],symmetric=configured)
     if configured:
-        covariance[column_indices,row_indices]=covariance[row_indices,column_indices]
         coefficients,rank,selected,candidates,path=ols_terms.fit(covariance,np.array(moment[1:1+size]),moment[0],n,p,pairs,selection)
     else:
         std=np.sqrt(np.maximum(np.diag(covariance),0));active=std>0
@@ -81,21 +116,24 @@ def fit_sql(connection,source,features,target,*,minimum_rows=None,allow_constant
         for col,exponent,coefficient in sums:totals[col]+=Decimal(coefficient)*Decimal(2)**exponent
         means=[value/n for value in totals]
         normmeans=[(mean-Decimal.from_float(a))/Decimal.from_float(s) for mean,a,s in zip(means,anchors,scales)]
-        term_means=[*normmeans[:-1],*map(Decimal.from_float,moment[covariance_end:])]
+        main_means=[mean-Decimal.from_float(center) for mean,center in zip(normmeans,centers)] if centers else normmeans[:-1]
+        term_means=[*main_means,*map(Decimal.from_float,moment[covariance_end:])]
         intercept=normmeans[-1]-sum(Decimal.from_float(float(beta))*mean for beta,mean in zip(coefficients,term_means))
         encodedcoef=[Decimal.from_float(float(beta))*Decimal.from_float(scales[-1]) for beta in coefficients]
         encodedintercept=Decimal.from_float(anchors[-1])+Decimal.from_float(scales[-1])*intercept
         raw_anchors=list(map(Decimal.from_float,anchors[:-1]))
         raw_scales=list(map(Decimal.from_float,scales[:-1]))
         rawcoef=[beta/scale for beta,scale in zip(encodedcoef,raw_scales)]
-        rawintercept=means[-1]-sum(beta*mean for beta,mean in zip(rawcoef,means))
+        raw_centers=[a+s*Decimal.from_float(center) for a,s,center in zip(raw_anchors,raw_scales,centers)]
+        rawintercept=encodedintercept if centers else means[-1]-sum(beta*mean for beta,mean in zip(rawcoef,means))
         for k,(i,j) in enumerate(pairs,p):
             beta=encodedcoef[k]
             product=beta/(raw_scales[i]*raw_scales[j])
             rawcoef.append(product)
-            rawcoef[i]-=product*raw_anchors[j]
-            rawcoef[j]-=product*raw_anchors[i]
-            rawintercept+=product*raw_anchors[i]*raw_anchors[j]-beta*term_means[k]
+            if not centers:
+                rawcoef[i]-=product*raw_anchors[j]
+                rawcoef[j]-=product*raw_anchors[i]
+                rawintercept+=product*raw_anchors[i]*raw_anchors[j]-beta*term_means[k]
     raw=[_number(value) for value in rawcoef];inter=_number(rawintercept)
     fit={'rows':n,'features':list(features),'anchors':anchors[:-1],'scales':scales[:-1],'target_anchor':anchors[-1],'target_scale':scales[-1],
         'normalized_coefficients':coefficients.tolist(),'normalized_intercept':float(intercept),'normalized_intercept_text':format(intercept,'.40g'),
@@ -117,11 +155,15 @@ def fit_sql(connection,source,features,target,*,minimum_rows=None,allow_constant
                      'bic':bic,'delta_bic':delta} for index,(added,removed,bic,delta) in enumerate(path,1)],
         })
         fit['rank_policy']='Moore-Penrose solution of the selected standardized normalized correlation; BIC uses effective rank.'
+    if centers:
+        fit.update(centers=centers,interaction_centering={'method':'training_mean','means':dict(zip(features,map(float,raw_centers)))})
     return fit
 
 
 def prediction_sql(fit,features):
     coords=[coordinate(e.finite(name),a,s) for name,a,s in zip(features,fit['anchors'],fit['scales'])]
+    if 'centers' in fit:
+        coords=[_center_coordinate(value,center) for value,center in zip(coords,fit['centers'])]
     pairs=fit.get('pairs',[])
     terms=[*coords,*(f'({coords[i]}*{coords[j]})' for i,j in pairs)]
     normalized='+'.join([e.literal(fit['normalized_intercept']),*(f'({e.literal(beta)}*{x})' for beta,x in zip(fit['normalized_coefficients'],terms) if beta!=0)])
@@ -160,21 +202,42 @@ def hash_partition(connection,source,features,target,hyperparameters,*,reader=e.
     return {'training':training,'testing':testing,'holdout':holdout,'complete_rows':n,'train_rows':ntrain if holdout else n,'test_rows':ntest if holdout else n,'training_target_varies':bool(varies)}
 
 
-def training_variation(connection,source,features,target,*,frame_rows=None,hyperparameters=None):
-    """Check admitted training rows using extrema only, without fitting a model."""
-    expressions=[e.finite(name) for name in [*features,target]]
-    projections=','.join(f'{value} AS ols_value_{i}' for i,value in enumerate(expressions))
-    rows=f'SELECT {projections} FROM ({source})'
-    if frame_rows is not None:
-        import pyarrow as pa
+def _training_source(connection,source,names,frame_rows,hyperparameters):
+    if frame_rows is None or frame_rows<20:
+        return source
+    import pyarrow as pa
 
-        positions=frame_training_positions(np.arange(frame_rows),hyperparameters)
-        connection.register('__ols_preflight_indices',pa.table({'position':positions}))
-        rows=f'SELECT * FROM (SELECT row_number() OVER ()-1 AS position,{projections} FROM ({source})) JOIN __ols_preflight_indices USING(position)'
-    fields=','.join(f'{agg}(ols_value_{i})' for i in range(len(expressions)) for agg in ('min','max'))
-    values=connection.execute(f'SELECT {fields} FROM ({rows})').fetchone()
-    varying=[low!=high for low,high in zip(values[::2],values[1::2])]
-    return any(varying[:-1]),varying[-1]
+    positions=frame_training_positions(np.arange(frame_rows),hyperparameters)
+    connection.register('__ols_preflight_indices',pa.table({'position':positions}))
+    position='__ols_preflight_position'
+    lower_names={name.lower() for name in names}
+    while position in lower_names:
+        position='_'+position
+    columns=','.join(e.ident(name) for name in names)
+    return (f'SELECT numbered.* EXCLUDE ({position}) FROM '
+            f'(SELECT row_number() OVER ()-1 AS {position},{columns} FROM ({source})) AS numbered '
+            f'JOIN __ols_preflight_indices AS training ON numbered.{position}=training.position')
+
+
+def training_design(connection,source,features,target,*,frame_rows=None,hyperparameters,reader=None):
+    """Inspect the same candidate coordinates as fitting, without using target cross-moments."""
+    names=[*features,target]
+    expressions=[e.finite(name) for name in names]
+    rows=_training_source(connection,source,names,frame_rows,hyperparameters)
+    n,lows,highs=_training_bounds(connection,rows,expressions,reader)
+    anchors,scales=map(list,zip(*map(_bounds,lows,highs)))
+    pairs=ols_terms.interaction_pairs(len(features),hyperparameters.regression_interactions)
+    center=bool(pairs and hyperparameters.regression_center_interactions)
+    projected,_=_project_design(connection,rows,expressions,anchors,scales,pairs,center,reader)
+    labels=ols_terms.term_labels(features,pairs)
+    indices=np.triu_indices(len(labels))
+    moments=_aggregate(connection,f'SELECT {",".join(_covariance_terms(indices))} FROM ({projected})',reader)
+    covariance=_covariance_matrix(len(labels),indices,moments,symmetric=True)
+    design=ols_terms.inspect_design(covariance,labels)
+    design.update(complete_training_rows=n,target_varies=lows[-1]!=highs[-1],
+        predictors_vary=any(lo!=hi for lo,hi in zip(lows[:-1],highs[:-1])),
+        residual_degrees_of_freedom=n-design['rank']-1,interaction_centering='training_mean' if center else None)
+    return design
 
 
 def frame_training_positions(positions,hyperparameters):
@@ -238,7 +301,8 @@ def run(connection,source,profile,request,*,partition_column=None):
         ols={'training_rows':fit['rows'],'feature_count':len(features),'rank':fit['rank'],'rank_policy':fit['rank_policy'],'numeric_policy':fit['numeric_policy']},
         notes=[fit['numeric_policy'],'Full complete-row training/evaluation sufficient statistics precede the bounded display; raw coefficient representability is explicit.'])
     if configured:
-        result['applied_parameters']['parameters'].update(regression_selection=h.regression_selection,regression_interactions=h.regression_interactions)
+        result['applied_parameters']['parameters'].update(regression_selection=h.regression_selection,regression_interactions=h.regression_interactions,
+            regression_center_interactions='centers' in fit)
         result['ols']['term_selection']=fit['selection']
         if h.regression_selection!='none':
             result['notes'].append('Terms are selected using BIC on training observations only. Every candidate uses the complete rows defined by the original predictor list.')
@@ -250,7 +314,11 @@ def run(connection,source,profile,request,*,partition_column=None):
             else:
                 result['notes'].append('The starting model remained selected because no candidate step improved BIC.')
         if fit['pairs']:
-            result['notes'].append('Two-way interactions include both parent effects. The coefficient table uses original predictor units and the product of the two original predictors.')
+            if 'interaction_centering' in fit:
+                result['ols']['interaction_centering']=fit['interaction_centering']
+                result['notes'].append('Two-way interactions include both parent effects. Main effects and products use predictors centered at their training means. Coefficients retain the original measurement units.')
+            else:
+                result['notes'].append('Two-way interactions include both parent effects. The coefficient table uses original predictor units and the product of the two original predictors.')
         if fit['rank']<len(fit['selected']):
             result['notes'].append('The selected design is rank deficient. Its coefficients are one minimum-norm solution in normalized coordinates.')
     if partition_column is None:

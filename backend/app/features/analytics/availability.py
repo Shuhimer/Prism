@@ -257,7 +257,9 @@ def evaluate(profile, config=None):
     issues = []
     if config is not None:
         contract, _ = rules[config.method]
-        features = config.features
+        # Older Kaplan–Meier settings mirrored duration in the feature list.
+        # Its executor reads only the two semantic roles.
+        features = [] if config.method == 'kaplan_meier' else config.features
         policy = contract['features']
         if len(features) < policy['minimum'] or policy['maximum'] is not None and len(features) > policy['maximum']:
             issues.append(FEATURE_COUNT)
@@ -266,6 +268,13 @@ def evaluate(profile, config=None):
             value = config.order_keys[0] if role == 'order_column' and config.order_keys else getattr(config, role, '')
             chosen.append(value)
             entry = selected_roles.get(role, {}).get(value)
+            if entry is None:
+                issues.append(MISSING)
+            elif entry['status'] == 'unavailable':
+                issues.extend(entry['reasons'])
+        if METHODS.get(config.method, {}).get('family') == 'optimization' and config.group:
+            chosen.append(config.group)
+            entry = selected_roles['group'].get(config.group)
             if entry is None:
                 issues.append(MISSING)
             elif entry['status'] == 'unavailable':

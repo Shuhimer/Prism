@@ -39,6 +39,11 @@ const readings:Record<string,Reading>={
     'Check the quantity relevant to your method, such as paired differences or regression residuals.',
     'Choose the next method using the study design and the quantity you want to estimate.',
   ]},
+  vif:{summary:'A VIF near 1 indicates little linear overlap with the other selected predictors.',checks:[
+    'Larger values indicate greater inflation of coefficient variance. Consider predictor roles and coefficient precision when interpreting them.',
+    'An unbounded value indicates linear dependence in the selected cohort. Limited rows can force this. A constant predictor has no variation to explain.',
+    'Check the complete observation count and the set of predictors used to compute each factor.',
+  ]},
   relationships:{summary:'Read direction, strength and the shape of the relationship together.',checks:[
     'Inspect the scatter plot for outliers, subgroups and nonlinear patterns.',
     'Check the number of complete observations and the correlation definition.',
@@ -95,7 +100,7 @@ const readings:Record<string,Reading>={
 /** Reading prompts, never conclusions inferred from a p-value or a score. */
 export function ResultReadingGuide({method}:{method:AnalysisMethod}){
   const category=catalog.categories.find(group=>(group.methods as string[]).includes(method))?.id;
-  const special=['binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(method)?method:method==='bootstrap_mean_ci'?'mean_interval':method==='bayesian_mean'?'bayesian_mean':['anova','welch_anova','kruskal','friedman'].includes(method)?'omnibus':['normality','dagostino_normality','anderson_normality'].includes(method)?'normality':undefined;
+  const special=['binomial_test','sign_test','chi_square_gof','poisson_regression','vif'].includes(method)?method:method==='bootstrap_mean_ci'?'mean_interval':method==='bayesian_mean'?'bayesian_mean':['anova','welch_anova','kruskal','friedman'].includes(method)?'omnibus':['normality','dagostino_normality','anderson_normality'].includes(method)?'normality':undefined;
   const reading=readings[special||category||''];
   if(!reading)return null;
   return <details key={method} className="analysis-reading-guide">

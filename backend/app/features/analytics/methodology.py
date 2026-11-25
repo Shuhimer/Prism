@@ -7,7 +7,7 @@ REFERENCE_URL='https://chatgpt.com/s/t_6af1c633ce6c8191adcf518fb7c381e2'
 # Declare the complete display order here; adding parameter metadata cannot reorder it.
 CATEGORIES=[
  {'id': 'descriptive', 'label': 'Descriptive statistics & distributions', 'methods': ['descriptive', 'qq', 'ecdf', 'distribution_fit']},
- {'id': 'relationships', 'label': 'Exploratory analysis & correlation', 'methods': ['correlation', 'kendall']},
+ {'id': 'relationships', 'label': 'Exploratory analysis & correlation', 'methods': ['correlation', 'kendall', 'vif']},
  {'id': 'testing', 'label': 'Statistical inference & tests', 'methods': ['normality', 'onesample_t', 'ttest', 'paired_t', 'anova', 'welch_anova', 'binomial_test', 'chi_square', 'chi_square_gof', 'fisher_exact', 'levene', 'sign_test', 'mannwhitney', 'wilcoxon', 'kruskal', 'mcnemar', 'friedman', 'ks_2samp', 'bootstrap_mean_ci', 'bartlett', 'dagostino_normality', 'anderson_normality', 'bayesian_mean', 'hotelling']},
  {'id': 'prediction', 'label': 'Regression models', 'methods': ['regression', 'polynomial_regression', 'ridge', 'lasso', 'elasticnet', 'poisson_regression', 'decision_tree_regression', 'random_forest_regression', 'knn_regression', 'svr', 'gradient_boosting_regression', 'xgboost_regression', 'lightgbm_regression', 'catboost_regression', 'huber', 'quantile_regression', 'pls_regression', 'bayesian_ridge', 'gam', 'mixed_effects', 'regression_compare']},
  {'id': 'classification', 'label': 'Classification models', 'methods': ['logistic_classification', 'decision_tree_classification', 'gaussian_naive_bayes', 'knn_classification', 'random_forest_classification', 'svm_classification', 'gradient_boosting_classification', 'xgboost_classification', 'lightgbm_classification', 'catboost_classification']},
@@ -33,9 +33,9 @@ def methodology_catalog():
     primary={group['id']:group['methods'] for group in CATEGORIES}
     definitions=[
         ('descriptive','Descriptive statistics',primary['descriptive']),
-        ('eda','Exploratory data analysis',['descriptive','qq','ecdf','normality','correlation','kendall','pca']),
+        ('eda','Exploratory data analysis',['descriptive','qq','ecdf','normality','correlation','kendall','vif','pca']),
         ('inference','Statistical inference & tests',primary['testing']),
-        ('regression','Regression models',[*primary['prediction'],'cox_ph']),
+        ('regression','Regression models',[*primary['prediction'],'vif','cox_ph']),
         ('classification','Classification models',primary['classification']),
         ('clustering','Cluster analysis',primary['clustering']),
         ('time_series','Time series analysis',[*primary['temporal'],'ruptures','cusum','pettitt']),

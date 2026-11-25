@@ -41,6 +41,7 @@ test('strict group defaults and method transitions clear stale nested/time roles
  assert.equal(compatibleAnalysisGroup('ks_2samp','time',columns),'category');
  assert.equal(compatibleAnalysisGroup('ks_2samp','code',columns),'code');
  assert.equal(compatibleAnalysisGroup('ks_2samp','time',columns.slice(0,2)),'');
+ assert.equal(compatibleAnalysisGroup('ks_2samp','time',[columns[1],columns[3]]),'code');
  assert.equal(compatibleAnalysisGroup('anova','array',columns),'array');
 });
 

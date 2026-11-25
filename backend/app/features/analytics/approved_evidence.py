@@ -7,6 +7,7 @@ CLASSIFIERS = frozenset({'logistic_classification', 'random_forest_classificatio
 REGRESSORS = frozenset({'ridge', 'lasso', 'elasticnet', 'huber', 'quantile_regression', 'random_forest_regression',
                         'gradient_boosting_regression', 'svr', 'pls_regression'})
 ARTIFACT_TABLES={
+    'vif': {'Variance inflation factors (VIF)': {'predictor', 'vif', 'vif_status'}},
     'regression_compare': {'Shared holdout comparison': {'model', 'RMSE', 'MAE', 'R2', 'train_n', 'test_n'}},
     'kaplan_meier':{'Kaplan–Meier (up to 1,000 time points)':{'time','at_risk','events','censored','survival','greenwood_se'}},
     'cox_ph':{'Cox PH coefficients (standardized predictors)':{'feature','coefficient','hazard_ratio'}},

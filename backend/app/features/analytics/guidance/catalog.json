@@ -703,7 +703,7 @@
         }
       ],
       "checks": [
-        "Check linearity, residual patterns, outliers and correlated predictors.",
+        "Use pairwise correlations to find overlapping predictors; VIF can reveal dependence on a combination of predictors.",
         "An association or fitted coefficient is not a causal effect without a suitable study design.",
         "The outcome column must not also be a predictor."
       ],
@@ -781,7 +781,8 @@
       ],
       "checks": [
         "Check that predictors would be available when making a real prediction.",
-        "Do not choose the final model from its training score alone."
+        "Do not choose the final model from its training score alone.",
+        "Use pairwise correlations to find overlapping predictors; VIF can reveal dependence on a combination of predictors."
       ],
       "next_steps": [
         "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
@@ -1937,6 +1938,18 @@
     {
       "title": "To Explain or to Predict?",
       "url": "https://doi.org/10.1214/10-STS330"
+    },
+    {
+      "title": "Penn State: Multicollinearity and regression diagnostics",
+      "url": "https://online.stat.psu.edu/stat501/Lesson12"
+    },
+    {
+      "title": "Olvera Astivia and Kroc: Mean centering and interactions",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6713984/"
+    },
+    {
+      "title": "scikit-learn: Data leakage and consistent preprocessing",
+      "url": "https://scikit-learn.org/stable/common_pitfalls.html"
     }
   ]
 }

@@ -63,7 +63,7 @@ def validate_roles(request,columns):
             if not allowed_dtype(dtype(request.target)):fail('Class labels must be scalar text, boolean or numeric codes.')
         elif not e.numeric(dtype(request.target)):fail('The target/RHS must be numeric.')
     if request.method in GROUPED:
-        if request.group not in columns or request.group in features or request.group==request.target or not allowed_dtype(dtype(request.group)):fail('Select a separate scalar grouping column.')
+        if request.group not in columns or request.group in features or request.method in TARGETED and request.group==request.target or not allowed_dtype(dtype(request.group)):fail('Select a separate scalar grouping column.')
     if request.method in FORECASTS:
         if not request.order_column or request.order_column not in columns or request.order_column in features:fail('Select a distinct numeric or typed-time order column.')
         if not(e.numeric(dtype(request.order_column)) or e.temporal(dtype(request.order_column))):fail('Forecast order must be numeric, date or timestamp.')
