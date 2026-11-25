@@ -5342,7 +5342,7 @@
   "interpretationHolm": "이 결론은 요청한 컬럼 검정 {0}개에 대한 Holm 보정 p값을 사용합니다.",
   "interpretationPZero": "보고된 확률은 반올림 또는 언더플로로 0이 되었습니다. 귀무가설의 확률이 0이라는 뜻이 아닙니다.",
   "interpretationPMeaning": "p값은 귀무모형과 자료의 양립 정도를 설명하며, 가설이 참일 확률이나 효과의 크기·실무적 중요도가 아닙니다. 표본 수집과 검정 가정은 별도로 검토해야 합니다.",
-  "Data to choose": "선택할 데이터",
+  "Chart input guide": "차트 입력 안내",
   "How to read this chart": "이 차트 읽는 방법",
   "Compatible columns only": "호환되는 컬럼이 있는 유형만",
   "Matching chart types": "조건에 맞는 차트 유형",

@@ -5342,7 +5342,7 @@
   "interpretationHolm": "This conclusion uses the Holm-adjusted p-value across {0} requested column tests.",
   "interpretationPZero": "The reported probability rounded or underflowed to zero; this does not mean the null hypothesis has zero probability.",
   "interpretationPMeaning": "A p-value describes compatibility with a null model, not the probability that a hypothesis is true or the size or practical importance of an effect. Sampling and test assumptions still need review.",
-  "Data to choose": "Data to choose",
+  "Chart input guide": "Guida ai dati del grafico",
   "How to read this chart": "How to read this chart",
   "Compatible columns only": "Compatible columns only",
   "Matching chart types": "Matching chart types",

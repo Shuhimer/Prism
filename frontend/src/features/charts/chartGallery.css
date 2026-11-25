@@ -15,9 +15,7 @@
 .distribution-data{font-size:11px;margin:6px 12px;color:var(--text-muted)}.distribution-data summary{cursor:pointer}
 
 .chart-gallery-grid button[aria-disabled=true]{opacity:.45;cursor:not-allowed}.chart-gallery-grid button[aria-disabled=true]:hover{border-color:var(--divider);background:var(--surface)}
-.chart-column-recommendations{font-size:12px;line-height:1.5;margin:10px 0}.chart-column-recommendations summary{cursor:pointer}.chart-column-recommendations dl{margin:6px 0}.chart-column-recommendations dl>div{display:flex;gap:8px}.chart-column-recommendations dt{min-width:72px;color:var(--text-muted)}.chart-column-recommendations dd{margin:0;overflow-wrap:anywhere}
 
-.chart-mapping-guide{font-size:12px;line-height:1.5;margin:0 0 14px;padding:10px 12px;border:1px solid var(--divider);border-radius:6px;background:var(--surface-muted);overflow-wrap:anywhere}.chart-mapping-guide strong{font-size:12px}.chart-mapping-guide p{margin:5px 0;color:var(--text-muted)}.chart-mapping-guide summary{cursor:pointer;color:var(--text);font-size:12px}.chart-mapping-guide:not([open]){padding:0;margin:4px 0 12px;border:0;background:transparent}.chart-mapping-guide:not([open])>summary{color:var(--text-muted)}.chart-mapping-guide[open] strong{display:block;margin-block-start:10px}
 .chart-gallery-filter{display:flex;flex-wrap:wrap;gap:5px 10px;justify-content:space-between;align-items:center;font-size:11px;margin:8px 0}.chart-gallery-filter label{display:flex;align-items:center;gap:5px;cursor:pointer}.chart-gallery-filter input{margin:0;accent-color:var(--accent)}.chart-gallery-filter span,.chart-gallery-filter small{color:var(--text-muted);font-size:10px}
 
 /* Keep the chart catalog in its own wide shelf and reserve the inspector for fields. */
@@ -75,3 +73,52 @@
   color:var(--text-muted);
 }
 .builder-layout .config-title h2 { flex-shrink:0; font-size:14px; }
+
+.chart-mapping-disclosure {
+  min-width: 0;
+  margin: 0 0 8px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.chart-mapping-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.chart-mapping-disclosure > summary::-webkit-details-marker { display: none; }
+.chart-mapping-disclosure > summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-inline-end: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.chart-mapping-disclosure[open] > summary::after { transform: rotate(225deg); }
+.chart-mapping-disclosure > summary:hover { background: var(--surface-muted); }
+.chart-mapping-body {
+  display: grid;
+  gap: 6px;
+  padding: 10px 11px;
+  border-top: 1px solid var(--divider);
+  overflow-wrap: anywhere;
+}
+.chart-mapping-body > :is(p,dl,strong) { margin: 0; }
+.chart-mapping-body p { color: var(--text-muted); }
+.chart-mapping-body dl { display: grid; gap: 5px; }
+.chart-mapping-body dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.chart-mapping-body dt { color: var(--text-muted); }
+.chart-mapping-body dd { margin: 0; font-weight: 600; }
+.chart-mapping-body button { justify-self: start; }
