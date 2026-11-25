@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/analytics/columnResults.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
-const {columnComparison,selectedColumnIndex,comparisonPresentation}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const {columnComparison,selectedColumnIndex,comparisonPresentation,initialColumnResultView}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 test('uses the existing persisted comparison without remapping dashboard table indices',()=>{
  const comparison={title:'Per-column results',columns:['column','p-value','p-value (Holm)'],rows:[{column:'a','p-value':.01,'p-value (Holm)':.02}]};
  const grouped={title:'a · Group summary',columns:['group','count'],rows:[{group:'A',count:10}]};
@@ -58,5 +58,24 @@ test('classical ANOVA and independent t use saved group summary with the selecte
  for(const method of ['anova','ttest']) {
    const result={method,parameters:{features:['metric1'],group:'channel'},tables:[{title:'집단별 요약',rows}]};
    assert.deepEqual(groupMeans(result,'metric2'),{feature:'metric2',group:'channel',groups:[{label:'A',count:12,mean:10},{label:'B',count:3,mean:-4.25}]});
+ }
+});
+
+test('multi-column inference keeps the tested family primary even when individual plots exist',()=>{
+ for(const method of ['normality','onesample_t','ttest','paired_t','anova','welch_anova','dagostino_normality','anderson_normality','bootstrap_mean_ci','bayesian_mean','ks_2samp']) {
+   const result={method,column_results:[{column:'a',result:{plot:{kind:'scatter'}}},{column:'b',result:{plot:{kind:'scatter'}}}]};
+   assert.equal(initialColumnResultView(result),'comparison',method);
+   assert.equal(initialColumnResultView({...result,column_results:result.column_results.slice(0,1)}),'column',method);
+ }
+});
+test('plot-focused batches open directly while table-only and wholly failed batches retain their overview',()=>{
+ for(const method of ['qq','ecdf','distribution_fit','seasonal_decompose']) {
+   const result={method,column_results:[{column:'a',result:{plot:{kind:'scatter'}}},{column:'b',status:'failed'}]};
+   assert.equal(initialColumnResultView(result),'column',method);
+ }
+ for(const method of ['descriptive','normality','regression']) {
+   const result={method,column_results:[{column:'a',result:{tables:[]}},{column:'b',result:{tables:[]}}]};
+   assert.equal(initialColumnResultView(result),'comparison',method);
+   assert.equal(initialColumnResultView({...result,column_results:[{status:'failed'},{status:'failed'}]}),'comparison',method);
  }
 });

@@ -5771,5 +5771,6 @@
   "Chart distribution": "Traccia distribuzione",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "I riepiloghi delle colonne e i grafici usano l’intero set di dati. L’intervallo di righe in basso si applica a questa anteprima.",
   "Summarizing before the conversation history limit.": "Riepilogo della conversazione prima di raggiungere il limite della cronologia.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "La schermata attiva, i riferimenti dell’attività e le definizioni degli strumenti superano la finestra di contesto del modello. Riduci l’ambito o scegli un modello con una finestra più ampia."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "La schermata attiva, i riferimenti dell’attività e le definizioni degli strumenti superano la finestra di contesto del modello. Riduci l’ambito o scegli un modello con una finestra più ampia.",
+  "interpretationQQReading": "Confronta i punti con la retta diagonale di riferimento. Curve sistematiche o scostamenti alle estremità suggeriscono differenze rispetto al riferimento normale, soprattutto nelle code. La sola concordanza visiva non dimostra la normalità."
 }

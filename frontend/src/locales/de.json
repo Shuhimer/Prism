@@ -5771,5 +5771,6 @@
   "Chart distribution": "Verteilung darstellen",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Spaltenübersichten und Diagramme verwenden den gesamten Datensatz. Der Zeilenbereich unten gilt für diese Vorschau.",
   "Summarizing before the conversation history limit.": "Vor Erreichen des Verlaufsmaximums wird das Gespräch zusammengefasst.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Der aktuelle Bildschirm, die Aufgabenverweise und die Werkzeugschemata überschreiten das Kontextfenster des Modells. Verkleinern Sie den aktiven Bereich oder wählen Sie ein Modell mit größerem Kontextfenster."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Der aktuelle Bildschirm, die Aufgabenverweise und die Werkzeugschemata überschreiten das Kontextfenster des Modells. Verkleinern Sie den aktiven Bereich oder wählen Sie ein Modell mit größerem Kontextfenster.",
+  "interpretationQQReading": "Vergleichen Sie die Punkte mit der diagonalen Referenzlinie. Systematische Krümmungen oder Abweichungen an den Enden deuten auf Unterschiede zur Normalverteilungsreferenz hin, besonders in den Randbereichen. Visuelle Übereinstimmung allein beweist keine Normalverteilung."
 }

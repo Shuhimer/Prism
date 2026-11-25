@@ -5771,5 +5771,6 @@
   "Chart distribution": "绘制分布图",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列汇总和图表使用完整数据集。下方的行范围仅用于此预览。",
   "Summarizing before the conversation history limit.": "正在达到历史记录上限之前汇总对话。",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "当前画面、任务引用和工具定义超出了模型的上下文窗口。请缩小当前范围或选择上下文窗口更大的模型。"
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "当前画面、任务引用和工具定义超出了模型的上下文窗口。请缩小当前范围或选择上下文窗口更大的模型。",
+  "interpretationQQReading": "将各点与对角参考线比较。系统性弯曲或两端的偏离提示与正态参考分布存在差异，尤其是在尾部。仅凭视觉上的吻合无法证明正态性。"
 }

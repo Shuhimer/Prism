@@ -7,6 +7,11 @@ def select_value(control,value):
     if control.evaluate('(n)=>n.tagName')=='SELECT':
         control.select_option(value)
         return
+    # An auto-focused searchable field can leave its popup over the next field.
+    # Dismiss it as a keyboard user can before selecting a different control.
+    opened=control.page.locator('[role=combobox][aria-expanded=true]')
+    if opened.count() and opened.first.get_attribute('id') != control.get_attribute('id'):
+        opened.first.press('Escape')
     control.click()
     control.fill('')
     identifier=control.get_attribute('aria-controls')

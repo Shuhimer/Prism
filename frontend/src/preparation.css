@@ -176,3 +176,31 @@
  .dag-panel>header{flex-wrap:wrap;gap:8px}
  .dag-panel>header>div{min-width:0;max-width:100%}
 }
+
+/* Keep the workflow controls and a useful canvas together on desktop. */
+.preparation{padding:16px 24px}
+.preparation>.prepare-source{max-width:540px}
+.preparation>.prepare-actions{margin:12px 0;gap:8px}
+.preparation-workbench{--graph-height:max(280px,36dvh)}
+.preparation-workbench[data-expanded=true]{--graph-height:max(360px,78dvh)}
+.preparation>.dag-toolbar{margin-top:8px}
+.preparation-node-body{padding:16px 20px}
+.preparation-node-dialog .dag-inspector>header{margin-bottom:12px}
+.preparation-node-dialog .prepare-steps{margin:12px 0}
+.preparation-node-dialog .prepare-steps>li{padding:14px}
+.preparation-node-dialog .prepare-step-details>summary{margin:4px 0 10px}
+.preparation-node-dialog .prepare-inspect-preview{margin-block:10px}
+@media(max-width:850px){
+ .preparation{padding:16px}
+ .preparation-workbench{--graph-height:max(280px,42dvh)}
+}
+@media(min-width:900px){
+ .preparation-node-dialog .dag-inspector[data-has-preview=true]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
+ .preparation-node-dialog .dag-inspector[data-has-preview=true]>header{grid-column:1/-1}
+ .preparation-node-dialog .dag-inspector[data-has-preview=true]>.preparation-editor-fields,.preparation-node-dialog .dag-inspector[data-has-preview=true]>.prepare-inspect-preview{min-width:0}
+ .preparation-node-dialog .dag-inspector[data-has-preview=true]>.prepare-inspect-preview{margin:0;overflow:auto;max-height:65dvh}
+ .preparation-node-dialog .dag-inspector[data-has-preview=true]>.error-banner,.preparation-node-dialog .dag-inspector[data-has-preview=true]>.prepare-step-hint{grid-column:1/-1}
+}
+@media(min-width:900px){
+ .preparation-node-dialog .dag-inspector[data-has-preview=true] .prepare-formula .prepare-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -5771,5 +5771,6 @@
   "Chart distribution": "Построить распределение",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Сводки по столбцам и графики используют весь набор данных. Диапазон строк ниже применяется к предварительному просмотру.",
   "Summarizing before the conversation history limit.": "Создаётся сводка до достижения лимита истории.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Текущий экран, ссылки задачи и описания инструментов превышают размер окна контекста модели. Сократите объём выбранных данных или выберите модель с большим окном контекста."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Текущий экран, ссылки задачи и описания инструментов превышают размер окна контекста модели. Сократите объём выбранных данных или выберите модель с большим окном контекста.",
+  "interpretationQQReading": "Сравните точки с диагональной опорной линией. Систематические изгибы или отклонения на концах указывают на возможные отличия от нормального распределения, особенно в хвостах. Одно лишь визуальное совпадение не доказывает нормальность."
 }

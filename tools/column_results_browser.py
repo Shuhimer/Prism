@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from playwright.sync_api import sync_playwright,expect
 from browser_inputs import select_value
+from browser_navigation import navigation_item
 ROOT=Path(__file__).resolve().parents[1]
 
 
@@ -39,18 +40,18 @@ def main():
                             if job['status'] in ['succeeded','failed']:break
                             time.sleep(.1)
                         assert job['status']=='succeeded',job
-                        assert [r['status'] for r in job['result']['analysis']['column_results']]==['succeeded','succeeded','succeeded','failed']
+                        assert [r['status'] for r in job['result']['analysis']['column_results']]==['succeeded']*3+['failed' if method=='normality' else 'succeeded']
                         jobs[method]=job
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
-                    page=browser.new_page(viewport={'width':1700,'height':1100},locale='ko-KR');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+                    page=browser.new_page(viewport={'width':1440,'height':900},locale='ko-KR');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                     try:
                         page.goto(url+'/?view=work');page.locator('#library-data-tab').click();page.locator('.dataset-list button').filter(has_text='Column comparison fixture').click()
                         def restore(method):
+                            navigation_item(page,'통계검정' if method=='normality' else '기술통계·분포').click()
                             page.locator('summary[title='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']').click()
                             page.locator('select[aria-label='+json.dumps(L('저장된 분석 실행'),ensure_ascii=False)+']').select_option(jobs[method]['id'])
                             expect(page.locator('.column-analysis-results')).to_be_visible()
-                            page.locator('.column-analysis-results h3').click()
                         restore('normality')
                         area=page.locator('.column-analysis-results')
                         expect(area.get_by_role('grid')).to_have_count(1)
@@ -65,10 +66,11 @@ def main():
                         download.value.save_as(str(args.output/'comparison.csv'))
                         rows=list(csv.DictReader((args.output/'comparison.csv').open(encoding='utf-8-sig')))
                         assert len(rows)==4 and rows[-1]['status']=='failed' and 'p-value (Holm)' in rows[0]
-                        area.locator('summary').filter(has_text=L('Column details')).click()
-                        select_value(area.get_by_label(L('Result column'),exact=True),'3')
-                        expect(area.locator('[role=status]')).to_be_visible()
-                        area.locator('summary').filter(has_text=L('Column details')).click()
+                        area.locator('[data-column-view-button=column]').click()
+                        select_value(area.get_by_role('combobox',name=L('Result column'),exact=True),'3')
+                        expect(area.locator('.column-analysis-selected p[role=status]')).to_be_visible()
+                        area.locator('[data-column-view-button=comparison]').click()
+                        page.locator('.analysis-result-actions select').select_option('table')
                         page.locator('.analysis-result-actions').get_by_role('button',name=L('대시보드로 보내기'),exact=True).click()
                         def saved_widgets(expected):
                             for _ in range(100):
@@ -80,11 +82,27 @@ def main():
                         board=saved_widgets(1)
                         widget=next(w for w in board['widgets'] if w.get('runId')==jobs['normality']['id'])
                         assert widget['view']=='table' and widget['tableIndex']==0 and widget.get('columnIndex') is None
+                        if page.locator('.toast button').is_visible():page.locator('.toast button').click()
+                        if page.locator('.journey-action .icon-button').is_visible():page.locator('.journey-action .icon-button').click()
                         restore('qq')
                         expect(area.locator('.chart-canvas')).to_have_count(1)
-                        select_value(area.get_by_label(L('Result column'),exact=True),'1')
+                        select_value(area.get_by_role('combobox',name=L('Result column'),exact=True),'1')
                         expect(area.locator('.chart-canvas')).to_have_count(1)
+                        chart=area.locator('.column-result-plot .chart-canvas')
+                        expect(chart).to_be_visible()
+                        assert area.locator('.column-result-reading .result-interpretation').count()==1
+                        bounds=chart.bounding_box()
+                        assert bounds['y']>=60 and bounds['y']+bounds['height']<=900, f'Q-Q plot must fit the initial desktop viewport: {bounds}'
+                        assert bounds['width']>=500 and bounds['height']>=280, f'Q-Q plot must retain useful size: {bounds}'
                         page.screenshot(path=str(args.output/'02-selected-qq.png'))
+                        page.set_viewport_size({'width':780,'height':900})
+                        page.wait_for_timeout(150)
+                        reading=area.locator('.column-result-reading').bounding_box()
+                        narrow_chart=chart.bounding_box()
+                        assert narrow_chart['y']>reading['y']+reading['height']-1, 'Narrow column result must stack its chart below the reading'
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Column result caused horizontal overflow'
+                        page.screenshot(path=str(args.output/'02b-selected-qq-narrow.png'))
+                        page.set_viewport_size({'width':1440,'height':900})
                         area.get_by_role('button',name=L('Send selected plot to dashboard'),exact=True).click()
                         board=saved_widgets(2)
                         plotted=next(w for w in board['widgets'] if w.get('runId')==jobs['qq']['id'])
@@ -99,7 +117,7 @@ def main():
                         expect(page.locator('.analysis-widget [role=grid]')).to_have_attribute('aria-rowcount','5')
                         page.screenshot(path=str(args.output/'03-dashboard.png'))
                         assert not errors,errors
-                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1},indent=2))
+                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1,'desktop_plot_bounds':bounds,'narrow_layout_stacks':True},indent=2))
                         print('PASS: normality single comparison, Holm+failure rows, CSV, selected QQ, saved summary table and selected plot, no page errors')
                     except Exception:page.screenshot(path=str(args.output/'failure.png'),full_page=True);raise
                     finally:browser.close()

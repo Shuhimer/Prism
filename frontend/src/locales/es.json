@@ -5771,5 +5771,6 @@
   "Chart distribution": "Graficar distribución",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Los resúmenes de columnas y los gráficos usan todo el conjunto de datos. El intervalo de filas de abajo se aplica a esta vista previa.",
   "Summarizing before the conversation history limit.": "Se está resumiendo la conversación antes de alcanzar el límite del historial.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "La pantalla actual, las referencias de la tarea y las definiciones de herramientas superan la ventana de contexto del modelo. Reduzca el alcance o elija un modelo con una ventana mayor."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "La pantalla actual, las referencias de la tarea y las definiciones de herramientas superan la ventana de contexto del modelo. Reduzca el alcance o elija un modelo con una ventana mayor.",
+  "interpretationQQReading": "Compare los puntos con la línea diagonal de referencia. Las curvas sistemáticas o desviaciones en los extremos sugieren diferencias respecto a la referencia normal, especialmente en las colas. La concordancia visual por sí sola no demuestra normalidad."
 }

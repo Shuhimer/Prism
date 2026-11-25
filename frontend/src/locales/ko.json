@@ -5771,5 +5771,6 @@
   "Chart distribution": "분포 차트 만들기",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "컬럼 요약과 차트는 전체 데이터로 계산합니다. 아래 분포는 선택한 조회 범위의 결과입니다.",
   "Summarizing before the conversation history limit.": "이전 대화가 누락되지 않도록 작업 맥락을 요약합니다.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "현재 화면과 작업 참조, 도구 정보가 모델의 컨텍스트 한도를 초과합니다. 화면 범위를 줄이거나 더 큰 컨텍스트 윈도우의 모델을 선택하세요."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "현재 화면과 작업 참조, 도구 정보가 모델의 컨텍스트 한도를 초과합니다. 화면 범위를 줄이거나 더 큰 컨텍스트 윈도우의 모델을 선택하세요.",
+  "interpretationQQReading": "점들을 대각선 기준선과 비교하세요. 일정한 곡선이나 양쪽 끝의 이탈은 정규분포 기준과의 차이, 특히 꼬리 부분의 차이를 시사합니다. 시각적으로 잘 맞는다는 것만으로 정규성을 입증하지는 못합니다."
 }

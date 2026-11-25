@@ -5771,5 +5771,6 @@
   "Chart distribution": "رسم التوزيع",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "تستخدم ملخصات الأعمدة والرسوم البيانية مجموعة البيانات الكاملة. ينطبق نطاق الصفوف أدناه على هذه المعاينة.",
   "Summarizing before the conversation history limit.": "يجري تلخيص المحادثة قبل الوصول إلى حد السجل.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "تتجاوز الشاشة الحالية ومراجع المهمة وتعريفات الأدوات نافذة سياق النموذج. قلّص النطاق النشط أو اختر نموذجًا بنافذة سياق أكبر."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "تتجاوز الشاشة الحالية ومراجع المهمة وتعريفات الأدوات نافذة سياق النموذج. قلّص النطاق النشط أو اختر نموذجًا بنافذة سياق أكبر.",
+  "interpretationQQReading": "قارن النقاط بالخط المرجعي القطري. تشير الانحناءات المنتظمة أو الانحرافات عند الطرفين إلى اختلافات محتملة عن المرجع الطبيعي، خاصة في الذيلين. التطابق البصري وحده لا يثبت التوزيع الطبيعي."
 }

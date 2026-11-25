@@ -8,3 +8,18 @@
 .sql-parameter>.sql-relative{grid-column:1/-1}.sql-relative small{color:var(--text-muted);line-height:1.5}.sql-relative small[role=alert]{color:var(--danger)}
 
 .incremental-retention{border:1px solid var(--divider);border-radius:8px;padding:12px;display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.incremental-retention>p{grid-column:1/-1}.incremental-retention legend{font-weight:600}@media(max-width:480px){.incremental-retention{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the query and table choices together without narrowing the result preview. */
+@media (min-width: 1101px) {
+ .management-drawer:has(.sql-dataset){width:min(1400px,100%)}
+ .management-drawer:has(.sql-dataset) .modeler-body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+ .sql-query-workspace{display:grid;grid-template-columns:minmax(190px, .8fr) minmax(0, 1.2fr);align-items:start;gap:12px}
+}
+.sql-query-workspace>.field{margin:0}
+.sql-query-workspace .sql-table-browser{max-height:235px;overflow:auto}
+@media (max-width:1100px){.sql-query-workspace{display:grid;gap:12px}}
+@media (min-width: 1101px) {
+ .management-drawer .modeler-settings:has(.sql-dataset){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(100px,.7fr);align-content:start;align-items:start;gap:12px}
+ .management-drawer .modeler-settings:has(.sql-dataset)> .field{margin:0}
+ .management-drawer .modeler-settings:has(.sql-dataset)> .sql-dataset{grid-column:1/-1}
+}

@@ -5771,5 +5771,6 @@
   "Chart distribution": "वितरण का चार्ट",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "कॉलम सारांश और चार्ट पूरे डेटासेट का उपयोग करते हैं। नीचे चुनी गई पंक्तियों की सीमा इस पूर्वावलोकन पर लागू होती है।",
   "Summarizing before the conversation history limit.": "इतिहास की सीमा तक पहुँचने से पहले बातचीत का सारांश बनाया जा रहा है।",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "वर्तमान स्क्रीन, कार्य के संदर्भ और टूल की परिभाषाएँ मॉडल की संदर्भ विंडो से बड़ी हैं। सक्रिय दायरा छोटा करें या बड़ी संदर्भ विंडो वाला मॉडल चुनें।"
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "वर्तमान स्क्रीन, कार्य के संदर्भ और टूल की परिभाषाएँ मॉडल की संदर्भ विंडो से बड़ी हैं। सक्रिय दायरा छोटा करें या बड़ी संदर्भ विंडो वाला मॉडल चुनें।",
+  "interpretationQQReading": "बिंदुओं की तुलना विकर्ण संदर्भ रेखा से करें। व्यवस्थित वक्र या दोनों सिरों पर विचलन सामान्य वितरण के संदर्भ से अंतर का संकेत देते हैं, खासकर पुच्छों में। केवल दृश्य मेल सामान्यता का प्रमाण नहीं है।"
 }

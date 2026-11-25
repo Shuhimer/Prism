@@ -58,6 +58,7 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationShapiroLarge: 'More than 5,000 observations were used; the Shapiro–Wilk p-value calibration needs extra caution at this size.',
   interpretationECDF: 'The empirical distribution describes {0} valid observations of {1}; its height is the fraction at or below a measurement. It does not establish a population distribution.',
   interpretationQQ: 'The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.',
+  interpretationQQReading: "Compare the points with the diagonal reference line. Systematic curves or departures at the lower or upper ends suggest differences from the normal reference, especially in the tails. Visual agreement alone does not prove normality.",
   interpretationDistributionConstant: 'The observed values are constant or contain only one observation, so this plot cannot establish a distributional shape.',
   interpretationDistributionDisplay: 'The display contains {0} points for {1} analyzed observations. Binning or thinning the display does not change the underlying analyzed counts or ranks.',
   interpretationDistributionFit: 'The fitted distribution has a descriptive KS distance of {0} from the selected observations; smaller distances mean closer fitted CDFs on these data. Parameters were fitted to these same data, so this is not a calibrated goodness-of-fit p-value or proof of the distribution.',
@@ -167,6 +168,7 @@ export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string
     const d=object(result.distribution_diagnostic);
     if(!finite(d.selected_rows) || d.selected_rows<1 || typeof d.feature!=='string') return [];
     const lines=[tx(method==='ecdf'?'interpretationECDF':'interpretationQQ',[d.selected_rows,d.feature])];
+    if(method==='qq' && d.constant_or_singleton!==true) lines.push(t('interpretationQQReading'));
     if(d.constant_or_singleton===true) lines.push(t('interpretationDistributionConstant'));
     if(finite(d.displayed_points) && d.displayed_points!==d.selected_rows) lines.push(tx('interpretationDistributionDisplay',[d.displayed_points,d.selected_rows]));
     return lines;

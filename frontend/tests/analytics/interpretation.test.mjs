@@ -155,3 +155,16 @@ test('named group comparisons give a direct answer using the recorded feature, g
  assert.match(invalid[0],/Zero within-group variance/);
  assert.doesNotMatch(invalid[0],/interpretationGroupMeanDifference/);
 });
+
+test('selected Q-Q artifacts explain the recorded cohort and how to read the diagonal and tails',()=>{
+ const child=base('qq',{plot:{kind:'qq'},distribution_diagnostic:{feature:'measurement',selected_rows:7,displayed_points:7,constant_or_singleton:false,display_mode:'all_ranks'}});
+ const result=base('qq',{column_results:[{column:'measurement',status:'succeeded',result:child}]});
+ assert.match(interpretAnalysisResult(result.column_results[0].result).join(' '),/interpretationQQ 7 measurement.*interpretationQQReading/);
+ const constant={...child,distribution_diagnostic:{...child.distribution_diagnostic,constant_or_singleton:true}};
+ const output=interpretAnalysisResult(constant).join(' ');
+ assert.match(output,/interpretationDistributionConstant/);
+ assert.doesNotMatch(output,/interpretationQQReading/);
+ const thinned={...child,distribution_diagnostic:{...child.distribution_diagnostic,displayed_points:4}};
+ assert.match(interpretAnalysisResult(thinned).join(' '),/interpretationDistributionDisplay 4 7/);
+ assert.doesNotMatch(interpretAnalysisResult({...child,distribution_diagnostic:{feature:'measurement'}}).join(' '),/interpretationQQReading/);
+});

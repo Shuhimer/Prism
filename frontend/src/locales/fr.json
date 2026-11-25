@@ -5771,5 +5771,6 @@
   "Chart distribution": "Tracer la distribution",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Les résumés de colonnes et les graphiques utilisent tout le jeu de données. La plage de lignes ci-dessous s’applique à cet aperçu.",
   "Summarizing before the conversation history limit.": "Résumé de la conversation avant d’atteindre la limite de l’historique.",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "L’écran actif, les références de la tâche et les définitions des outils dépassent la fenêtre de contexte du modèle. Réduisez le périmètre ou choisissez un modèle avec une fenêtre plus grande."
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "L’écran actif, les références de la tâche et les définitions des outils dépassent la fenêtre de contexte du modèle. Réduisez le périmètre ou choisissez un modèle avec une fenêtre plus grande.",
+  "interpretationQQReading": "Comparez les points à la droite diagonale de référence. Des courbures systématiques ou des écarts aux extrémités suggèrent des différences avec la référence normale, notamment dans les queues. Un bon accord visuel ne prouve pas à lui seul la normalité."
 }

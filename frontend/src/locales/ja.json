@@ -5771,5 +5771,6 @@
   "Chart distribution": "分布をグラフにする",
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列の要約とグラフはデータセット全体を使用します。下の行範囲はプレビューに適用されます。",
   "Summarizing before the conversation history limit.": "履歴の上限に達する前に会話を要約しています。",
-  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "現在の画面、タスクの参照情報、ツール定義がモデルのコンテキスト上限を超えています。画面の対象範囲を絞るか、より大きなコンテキストウィンドウのモデルを選んでください。"
+  "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "現在の画面、タスクの参照情報、ツール定義がモデルのコンテキスト上限を超えています。画面の対象範囲を絞るか、より大きなコンテキストウィンドウのモデルを選んでください。",
+  "interpretationQQReading": "点を対角の基準線と比較してください。系統的な曲がりや両端のずれは、正規分布の基準、特に裾との違いを示唆します。見た目の一致だけでは正規性は証明できません。"
 }

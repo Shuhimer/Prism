@@ -96,10 +96,10 @@ def run(url,provider,out,rows):
    if USE_PYTHON:assert latest['Prepared Python']['rows']==2940
    info=p.request.get(url+'/api/datasets/'+latest['Prepared join']['id']).json();assert {d['dataset_id'] for d in info['pinned_dependencies']}=={source['id'],lookup['id']}
    # Source choices and downloaded graph can reconstruct every branch.
-   select_value(p.get_by_label('전처리 원본 데이터셋',exact=True),latest['Prepared concat']['id']);p.get_by_role('button',name='원본에서 이 전처리 설정 다시 사용',exact=True).click()
+   select_value(p.get_by_label('전처리 원본 데이터셋',exact=True),latest['Prepared concat']['id']);p.get_by_role('button',name=L('Edit preprocessing workflow'),exact=True).click()
    expect(p.get_by_label('전처리 원본 데이터셋',exact=True)).to_have_attribute('data-value',source['id']);assert len(download()['graph'])==len(config['graph'])
    select(joined);p.get_by_role('button',name='선택 노드 삭제',exact=True).click();after=download();assert all(n['id']!=joined for n in after['graph']);assert next(n for n in after['graph'] if n['id']==high)['parent']==calc
-   select_value(p.get_by_label('전처리 원본 데이터셋',exact=True),latest['Prepared concat']['id']);p.get_by_role('button',name='원본에서 이 전처리 설정 다시 사용',exact=True).click()
+   select_value(p.get_by_label('전처리 원본 데이터셋',exact=True),latest['Prepared concat']['id']);p.get_by_role('button',name=L('Edit preprocessing workflow'),exact=True).click()
    p.get_by_role('button',name='자동 정렬',exact=True).click();p.wait_for_timeout(250);expect(p.locator('.workspace-context strong')).to_have_text(source['name'])
    for theme in ['light','dark']:
     for width in [1600,780,390]:

@@ -26,3 +26,12 @@ export function comparisonPresentation(table:ResultTable,translate:(value:string
     error:row.error?translate(String(row.error)):null}));
   return {...table,columns,rows};
 }
+
+/** Batch inference compares the requested family before drilling into one column.
+ * Table-only batches also start with their aggregate; charts keep their direct view.
+ */
+export function initialColumnResultView(result:AnalysisResult):'comparison'|'column' {
+  const entries=result.column_results||[];
+  const inferenceMethods=new Set(['normality','onesample_t','ttest','paired_t','anova','welch_anova','binomial_test','chi_square','chi_square_gof','fisher_exact','levene','sign_test','mannwhitney','wilcoxon','kruskal','mcnemar','friedman','ks_2samp','bootstrap_mean_ci','bartlett','dagostino_normality','anderson_normality','bayesian_mean','hotelling']);
+  return entries.length>1&&(inferenceMethods.has(result.method)||!entries.some(entry=>entry.result?.plot))?'comparison':'column';
+}
