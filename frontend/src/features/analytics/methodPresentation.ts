@@ -119,12 +119,15 @@ type PresentableMethod = {id:string;label:string;description:string;keywords?:st
 export function methodPurpose(item: Pick<PresentableMethod, 'id'|'description'>): string {
   return analysisMethodPurposes[item.id] || item.description;
 }
-export function presentMethods<T extends PresentableMethod>(items:readonly T[], {value,query='',category=null,expanded=false}:{value:string;query?:string;category?:string|null;expanded?:boolean}) {
+export function presentMethods<T extends PresentableMethod>(items:readonly T[], {value,query='',category=null,expanded=false,previewLimit=8}:{value:string;query?:string;category?:string|null;expanded?:boolean;previewLimit?:number}) {
   const normalized=query.trim().toLocaleLowerCase();
   const searching=!!normalized || !!category;
   const matches=items.filter(item=>(!category||item.category===category)&&`${item.label} ${item.description} ${methodPurpose(item)} ${item.keywords||''} ${item.category} ${item.id}`.toLocaleLowerCase().includes(normalized));
-  const common=items.length<=8?items:items.filter(item=>commonMethodIds.has(item.id)).slice(0,8);
-  const preview=common.length?common:items.slice(0,6);
+  const limit=Math.max(8,Math.floor(previewLimit));
+  const common=items.length<=limit?items:items.filter(item=>commonMethodIds.has(item.id)).slice(0,limit);
+  // Wider workbenches can expose specialized methods after the familiar shortcuts.
+  const extras=limit>8?items.filter(item=>!common.includes(item)).slice(0,Math.max(0,limit-common.length)):[];
+  const preview=limit>8?items.filter(item=>common.includes(item)||extras.includes(item)):common.length?common:items.slice(0,6);
   const visible=searching||expanded?matches:items.filter(item=>preview.includes(item)||item.id===value);
   const selected=items.find(item=>item.id===value);
   return {matches,visible,selected,pinned:selected&&!visible.includes(selected)?selected:undefined,hasMore:preview.length<items.length,searching};

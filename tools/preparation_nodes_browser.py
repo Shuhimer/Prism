@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect,Error
 from browser_navigation import navigation_item
 from browser_inputs import open_node_properties, select_value
-parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--theme',choices=['light','dark'],default='dark');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--theme',choices=['light','dark'],default='dark');parser.add_argument('--screenshot-dir',type=Path,default=Path('docs/images/guide'));args=parser.parse_args()
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  page=browser.new_page(viewport={'width':1440,'height':1100});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -19,22 +19,37 @@ with sync_playwright() as pw:
  expect(palette.get_by_role('searchbox')).to_have_count(0)
  display=page.locator('.dag-panel > header').get_by_role('combobox',name='노드 표시 방식')
  expect(display).to_have_value('grid')
- for mode in ['icons','grid','list']:
-  display.select_option(mode)
-  expect(palette.get_by_role('button',name='계산 컬럼',exact=True)).to_be_visible()
-  assert palette.get_by_role('button',name='계산 컬럼',exact=True).get_attribute('title')
-  if mode=='icons':
-   expect(palette.locator('.preparation-palette-heading')).to_have_count(0)
-   assert palette.bounding_box()['width'] <= 64
-  else:
-   expect(palette.locator('.preparation-palette-heading')).to_be_visible()
-  if mode=='grid':
-   group=palette.locator('.preparation-node-group').first
-   def tracks():return group.evaluate("el=>getComputedStyle(el).gridTemplateColumns.split(' ').length")
-   wide=tracks()
-   page.set_viewport_size({'width':1180,'height':1100})
-   assert tracks()<wide
-   page.set_viewport_size({'width':1440,'height':1100})
+ handle=page.locator('.preparation-palette-resizer')
+ group=palette.locator('.preparation-node-group').first
+ def tracks():return group.evaluate("el=>getComputedStyle(el).gridTemplateColumns.split(' ').length")
+ def width():return palette.bounding_box()['width']
+ expect(handle).to_be_visible();handle.focus();page.keyboard.press('Home')
+ narrow_grid=width();narrow_tracks=tracks()
+ box=handle.bounding_box();page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2);page.mouse.down();page.mouse.move(box['x']+box['width']/2+300,box['y']+box['height']/2,steps=12);page.mouse.up()
+ wide_grid=width();wide_tracks=tracks()
+ assert wide_grid>narrow_grid+100 and wide_tracks>narrow_tracks,(narrow_grid,wide_grid,narrow_tracks,wide_tracks)
+ handle.focus();page.keyboard.press('ArrowLeft');keyboard_grid=width();assert 7<=wide_grid-keyboard_grid<=9,(wide_grid,keyboard_grid)
+ display.select_option('list');expect(handle).to_be_visible();handle.focus();page.keyboard.press('Home')
+ narrow_list=width();item=palette.locator('.preparation-palette-item').first;narrow_height=item.bounding_box()['height']
+ page.keyboard.press('End');wide_list=width();wide_height=item.bounding_box()['height']
+ assert wide_list>narrow_list and wide_height<narrow_height,(narrow_list,wide_list,narrow_height,wide_height)
+ display.select_option('icons');expect(handle).to_have_count(0)
+ expect(palette.locator('.preparation-palette-heading')).to_have_count(0)
+ assert width()<=64
+ scroller=palette.locator('.preparation-palette-groups');last=palette.locator('.preparation-palette-item').last
+ scroller.evaluate('(el)=>el.scrollTop=el.scrollHeight');expect(last).to_be_in_viewport()
+ assert scroller.evaluate('(el)=>el.scrollTop>0 && el.scrollTop+el.clientHeight>=el.scrollHeight-1')
+ assert last.evaluate('(el)=>{const a=el.getBoundingClientRect(), b=el.closest(".preparation-palette-groups").getBoundingClientRect(); return a.top>=b.top-1 && a.bottom<=b.bottom+1}')
+ display.select_option('grid');assert abs(width()-keyboard_grid)<=1,(width(),keyboard_grid)
+ display.select_option('list');assert abs(width()-wide_list)<=1,(width(),wide_list)
+ page.reload();navigation_item(page,'데이터 전처리').click()
+ select_value(page.get_by_label('전처리 원본 데이터셋',exact=True),source['id'])
+ expect(display).to_have_value('list');assert abs(width()-wide_list)<=1,(width(),wide_list)
+ display.select_option('grid');assert abs(width()-keyboard_grid)<=1,(width(),keyboard_grid)
+ page.set_viewport_size({'width':780,'height':1100});assert width()<=keyboard_grid and page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+ page.set_viewport_size({'width':1440,'height':1100});assert abs(width()-keyboard_grid)<=1,(width(),keyboard_grid)
+ display.select_option('list')
+ print(f'Palette measurements: grid {narrow_grid:.0f}->{wide_grid:.0f}px, columns {narrow_tracks}->{wide_tracks}, keyboard {keyboard_grid:.0f}px; list {narrow_list:.0f}->{wide_list:.0f}px, first item height {narrow_height:.0f}->{wide_height:.0f}px; icon scroll reaches last item; widths restored after reload.')
  page.get_by_role('button',name='AI 전처리 추천',exact=True).click()
  chat=page.get_by_role('complementary',name='AI 에이전트',exact=True)
  modes=chat.get_by_role('combobox',name='에이전트 표시 방식')
@@ -66,8 +81,8 @@ with sync_playwright() as pw:
  for width in [1440,780,390]:
   page.set_viewport_size({'width':width,'height':1100});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
  page.set_viewport_size({'width':1440,'height':1100})
- Path('docs/images/guide').mkdir(parents=True,exist_ok=True)
- page.screenshot(path='docs/images/guide/'+('60-preparation-node-settings.png' if args.theme=='dark' else '62-preparation-node-settings-light.png'))
+ args.screenshot_dir.mkdir(parents=True,exist_ok=True)
+ page.screenshot(path=str(args.screenshot_dir/('60-preparation-node-settings.png' if args.theme=='dark' else '62-preparation-node-settings-light.png')))
  dialog.get_by_role('button',name='설정 적용',exact=True).click();expect(dialog).not_to_be_visible()
  page.locator('.dag-card.gui').dblclick();open_node_properties(dialog);dialog.get_by_label('선택한 노드 이름',exact=True).fill('Discarded')
  page.keyboard.press('Escape');expect(page.locator('.dag-card.gui')).to_contain_text('계산 컬럼')
@@ -78,7 +93,7 @@ with sync_playwright() as pw:
  dialog.get_by_role('button',name='설정 적용',exact=True).click()
  page.get_by_role('button',name='자동 정렬',exact=True).click();page.wait_for_timeout(400)
  page.locator('.preparation-palette-groups').evaluate('(el)=>el.scrollTop=0')
- page.locator('.dag-panel').screenshot(path='docs/images/guide/'+('59-preparation-function-nodes.png' if args.theme=='dark' else '61-preparation-function-nodes-light.png'))
+ page.locator('.dag-panel').screenshot(path=str(args.screenshot_dir/('59-preparation-function-nodes.png' if args.theme=='dark' else '61-preparation-function-nodes-light.png')))
  page.get_by_role('button',name='선택 노드까지 미리보기',exact=True).click()
  expect(page.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_contain_text('adjusted',timeout=30000)
  page.get_by_role('button',name='모든 출력 데이터셋 생성',exact=True).click()

@@ -184,3 +184,17 @@
 .comparison-question-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-top:5px; font-size:12px; }
 
 .analysis-layout .field.analysis-persist-option > span { display:flex; align-items:center; justify-content:flex-start; gap:8px; }
+
+/* An expanded CSS viewport buys additional choices and simultaneous outputs. */
+@container(min-width:1050px) {
+  .analysis-workbench .method-picker-direct .picker-grid { grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+}
+.analysis-primary-output { min-width:0; }
+.analysis-primary-plot { min-width:0; }
+.analysis-primary-output>.analysis-result-table { margin-top:20px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0; }
+.analysis-primary-output>.analysis-result-table>.section-heading { flex-wrap:wrap; }
+@container(min-width:1400px) {
+  .analysis-primary-output.has-plot-and-table { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px;margin:20px; }
+  .analysis-primary-output.has-plot-and-table>.analysis-result-table { margin-top:0; }
+  .analysis-primary-output.has-plot-and-table .analysis-axis-limits { margin-top:0; }
+}

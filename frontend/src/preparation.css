@@ -51,15 +51,15 @@
 .preparation-workbench{display:grid;grid-template-columns:190px minmax(0,1fr)}
 .preparation-palette{display:flex;flex-direction:column;gap:6px;padding:12px;border-right:1px solid var(--divider);max-height:550px;overflow:auto;background:var(--surface)}
 .preparation-palette .button{text-align:left;justify-content:flex-start;white-space:normal;cursor:grab;flex-shrink:0}
-.preparation-workbench{--graph-height:clamp(300px,60dvh,760px)}
-.preparation-workbench[data-expanded=true]{--graph-height:clamp(360px,78dvh,1000px)}
+.preparation-workbench{--graph-height:max(300px,60dvh)}
+.preparation-workbench[data-expanded=true]{--graph-height:max(360px,78dvh)}
 .preparation-workbench .dag-canvas{height:var(--graph-height)}
 .preparation-node-backdrop{z-index:1500}
 .preparation-node-dialog{display:flex;flex-direction:column;position:relative;width:min(720px,94vw);max-height:90dvh;padding:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 12px 48px var(--shadow)}
 .preparation-node-body{overflow:auto;min-height:0;padding:20px}
 .preparation-node-dialog .dag-inspector{margin:0;border:0;padding:0}
 .preparation-node-dialog>footer{margin:0;flex-shrink:0;padding:12px 20px;border-top:1px solid var(--divider);justify-content:flex-end}
-@media(max-width:700px){.preparation-workbench{grid-template-columns:1fr}.preparation-palette{max-height:180px;border-right:0;border-bottom:1px solid var(--divider);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.preparation-palette input{grid-column:1/-1}.preparation-node-body{padding:12px}}
+@media(max-width:700px){.preparation-node-body{padding:12px}}
 
 .preparation-palette input[type=search]{flex-shrink:0;min-height:36px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--surface));color:var(--text)}
 /* Function identity is shared by the library, canvas and editor. */
@@ -94,7 +94,7 @@
 .preparation-editor-heading strong{font-size:18px}.preparation-editor-heading span{line-height:1.5}
 .preparation-node-dialog .prepare-steps>li{background:var(--surface-muted);border-color:var(--divider);border-radius:12px}
 .preparation-node-dialog .prepare-formula{background:var(--surface);border:1px solid var(--divider);border-radius:10px}
-@media(max-width:700px){.preparation-workbench{grid-template-columns:1fr}.preparation-palette{display:flex;max-height:250px}.preparation-palette-heading{padding:12px}.preparation-palette-heading>span{display:none}.preparation-palette-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.preparation-node-group h3{margin-top:10px}.preparation-palette-item .prepare-drag-grip{display:none}}
+
 .preparation-editor-heading>.prepare-node-icon{color:var(--node-color,var(--accent))}
 
 /* Hollow ports are available; filled ports have an actual graph connection. */
@@ -104,16 +104,6 @@
 
 /* Respond to the available workbench width, including an open asset/agent panel. */
 .dag-panel{container-type:inline-size}
-@container(max-width:700px){
- .preparation-workbench{grid-template-columns:minmax(0,1fr)}
- .preparation-palette{max-height:240px;border-right:0;border-bottom:1px solid var(--divider)}
- .preparation-palette-heading{padding:12px}
- .preparation-palette-heading>span{display:none}
-
- .preparation-palette-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
- .preparation-node-group h3{margin-top:10px}
- .preparation-palette-item .prepare-drag-grip{display:none}
-}
 
 /* Match the editor width to its task; code and two-source mapping keep room. */
 .preparation-node-dialog[data-wide=true]{width:min(1000px,94vw)}
@@ -153,14 +143,33 @@
 
 /* The display control stays in the graph toolbar so every library mode can be changed. */
 .preparation-palette-mode{min-height:36px;max-width:100%;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
-.preparation-workbench[data-palette-mode=icons]{grid-template-columns:56px minmax(0,1fr)}
-.preparation-workbench[data-palette-mode=icons] .preparation-palette{max-height:var(--graph-height);border-right:1px solid var(--divider);border-bottom:0}
-.preparation-workbench[data-palette-mode=icons] .preparation-palette-groups{display:block;padding:6px 7px;scrollbar-gutter:auto}
+/* Both rich modes keep a draggable boundary and adapt to the measured available width. */
+.preparation-workbench{grid-template-columns:var(--palette-width,190px) 8px minmax(0,1fr);min-width:0}
+.preparation-workbench[data-palette-mode=icons]{grid-template-columns:var(--palette-width,64px) minmax(0,1fr)}
+.preparation-workbench .preparation-palette{display:flex;min-width:0;height:var(--graph-height);max-height:var(--graph-height);border-right:0;border-bottom:0;container:node-palette / inline-size}
+.preparation-workbench .preparation-palette-groups{display:block;flex:1;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;min-width:0;padding:0 8px 14px}
+.preparation-workbench .preparation-node-group h3{overflow-wrap:anywhere}
+.preparation-workbench[data-palette-mode=icons] .preparation-palette{border-right:1px solid var(--divider)}
+.preparation-workbench[data-palette-mode=icons] .preparation-palette-groups{padding:6px 4px;scrollbar-gutter:stable}
 .preparation-workbench[data-palette-mode=icons] .preparation-node-group h3{display:none}
-.preparation-workbench[data-palette-mode=icons] .preparation-node-group{gap:4px;margin-bottom:8px}
-@container(min-width:701px){
- .preparation-workbench .preparation-palette{max-height:var(--graph-height)}
- .preparation-workbench[data-palette-mode=grid]{grid-template-columns:clamp(160px,22cqw,320px) minmax(0,1fr)}
+.preparation-workbench[data-palette-mode=icons] .preparation-node-group{justify-content:center;gap:4px;margin-bottom:8px}
+.preparation-workbench[data-palette-mode=list] .preparation-node-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:4px}
+.preparation-workbench[data-palette-mode=list] .preparation-node-group h3{grid-column:1/-1}
+.preparation-workbench[data-palette-mode=list] .preparation-palette-item{min-width:0;height:auto;align-items:flex-start;margin:0}
+.preparation-workbench .dag-canvas{min-width:0}
+.preparation-palette-resizer{position:relative;cursor:col-resize;touch-action:none;user-select:none;background:var(--surface);border-inline:1px solid var(--divider)}
+.preparation-palette-resizer::after{content:"";position:absolute;top:50%;left:2px;width:2px;height:32px;border-radius:2px;background:var(--text-muted);opacity:.45}
+.preparation-palette-resizer:hover,.preparation-palette-resizer:focus-visible{background:var(--accent-subtle)}
+.preparation-palette-resizer:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+@container node-palette (max-width:220px){
+ .preparation-palette-heading{padding:12px 8px}
+ .preparation-palette-heading>span{display:none}
+ .preparation-palette-item .prepare-drag-grip{display:none}
+ .preparation-palette .preparation-palette-item{gap:6px;padding:6px 3px}
+}
+@container node-palette (max-width:150px){
+ .preparation-palette .preparation-palette-item:has(.palette-item-copy){flex-wrap:wrap}
+ .preparation-palette .palette-item-copy{flex-basis:100%}
 }
 
 @container(max-width:700px){

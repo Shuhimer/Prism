@@ -72,7 +72,8 @@ export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeade
   const pendingFocus=useRef(false);
   const callback = useRef(onViewportChange); callback.current = onViewportChange;
   const [viewport, setViewport] = useState({ measured: false, width: 800, height: Math.min(HEIGHT, HEADER + totalRows * ROW), top: 0, left: 0, logicalTop: undefined as number | undefined });
-  const height = Math.min(HEIGHT, HEADER + Math.max(0, totalRows) * ROW + (totalColumns * COLUMN + INDEX > viewport.width ? 16 : 0));
+  const contentHeight = HEADER + Math.max(0, totalRows) * ROW + (totalColumns * COLUMN + INDEX > viewport.width ? 16 : 0);
+  const height = `min(${contentHeight}px, var(--table-viewport-limit, ${HEIGHT}px))`;
   function measure() {
     const node = scroller.current;
     if (!node) return;

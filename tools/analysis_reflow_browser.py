@@ -63,12 +63,29 @@ def verify_catalog(page, factor):
     print(f'{factor:.0%}: {len(methods)} analysis method settings fit the browser viewport.', flush=True)
 
 
+def visible_summary_rows(page):
+    navigation_item(page, 'Descriptive statistics & distributions').click()
+    page.locator('[data-method-id="descriptive"]:visible').first.click()
+    page.get_by_role('button', name='Run analysis', exact=True).click()
+    table = page.locator('.analysis-results .virtual-table').first
+    table.wait_for()
+    return table.evaluate("""table => {
+        const rect = table.getBoundingClientRect();
+        const headerBottom = table.querySelector('thead').getBoundingClientRect().bottom;
+        return [...table.querySelectorAll('tbody tr')].filter(row => {
+            const bounds = row.getBoundingClientRect();
+            return bounds.top >= headerBottom - 1 && bounds.bottom <= rect.bottom + 1;
+        }).length;
+    }""")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', required=True, help='Disposable server with the production frontend mounted')
     args = parser.parse_args()
     with sync_playwright() as playwright:
-        for factor in (.8, 2):
+        visible = {}
+        for factor in (.8, 2, .5):
             with tempfile.TemporaryDirectory() as profile:
                 default = Path(profile) / 'Default'
                 default.mkdir()
@@ -82,9 +99,16 @@ def main():
                 try:
                     page = context.pages[0]
                     prepare_dataset(page, args.url.rstrip('/'), f'Analysis reflow {os.getpid()} {factor}.csv')
-                    verify_catalog(page, factor)
+                    if factor != .5:
+                        verify_catalog(page, factor)
+                    if factor <= 1:
+                        visible[factor] = visible_summary_rows(page)
+                        if factor == .5:
+                            assert page.evaluate("document.querySelector('.analysis-workbench').closest('main').clientWidth > innerWidth * .85")
                 finally:
                     context.close()
+        assert visible[.5] > visible[.8] > 0, visible
+        print(f"Summary rows fully visible at 80% and 50%: {visible[.8]}, {visible[.5]}")
 
 
 if __name__ == '__main__':

@@ -91,3 +91,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus)!important;box-
  .workspace-body .page-actions{width:auto;flex:0 0 auto;padding:0}
  .app-shell[data-navigation=top] .workspace-resource-picker~.workspace-context{display:none}
 }
+
+/* Data workbenches use the workspace width available at the browser's zoom level. */
+main:has(.analysis-workbench, .preparation-workbench){max-width:none}
+.analysis-results .virtual-table{--table-viewport-limit:max(340px,48dvh);max-height:var(--table-viewport-limit)}

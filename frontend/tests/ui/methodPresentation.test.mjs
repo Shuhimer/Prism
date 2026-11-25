@@ -62,3 +62,17 @@ test('one-sample sign purpose uses the reference median and logistic purpose inc
  assert.match(methodPurpose({id:'hbos',description:''}),/feature histograms/);
  assert.doesNotMatch(methodPurpose({id:'prophet',description:''}),/calendar|holiday/);
 });
+
+test('wider method previews expose additional choices in catalog order without losing the selected method',()=>{
+ const compact=presentMethods(testing,{value:'normality'});
+ const wide=presentMethods(testing,{value:'normality',previewLimit:12});
+ assert.equal(compact.visible.length,8);
+ assert.equal(wide.visible.length,12);
+ for(const item of compact.visible)assert.ok(wide.visible.includes(item));
+ assert.deepEqual(wide.visible,testing.filter(item=>wide.visible.includes(item)));
+ const selected=testing.at(-1);
+ assert.ok(presentMethods(testing,{value:selected.id,previewLimit:12}).visible.includes(selected));
+ assert.deepEqual(presentMethods(testing,{value:'normality',previewLimit:100}).visible,testing);
+ assert.equal(presentMethods(testing,{value:'normality',previewLimit:100}).hasMore,false);
+ assert.deepEqual(presentMethods(testing,{value:'normality',previewLimit:12,query:'hotelling'}).visible.map(item=>item.id),['hotelling']);
+});
