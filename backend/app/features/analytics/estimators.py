@@ -52,7 +52,10 @@ def kmeans_options(request, batch=False):
     return (
         {**common, "batch_size": h.batch_size}
         if batch
-        else {**common, "n_init": h.n_init, "max_iter": h.max_iter, "tol": h.kmeans_tol}
+        else {
+            **common, "n_init": h.n_init, "max_iter": h.max_iter,
+            "tol": h.kmeans_tol, "algorithm": h.kmeans_algorithm,
+        }
     )
 
 
@@ -70,7 +73,24 @@ def isolation_options(request, n):
 
 
 def neighbor_options(h):
-    return {"metric": h.distance_metric, "leaf_size": h.leaf_size, "n_jobs": 1}
+    return {
+        "metric": h.distance_metric, "algorithm": h.neighbor_algorithm,
+        "leaf_size": h.leaf_size, "n_jobs": 1,
+    }
+
+
+def pca_options(h):
+    return {"n_components": h.pca_components, "svd_solver": h.pca_solver, "random_state": h.seed}
+
+
+def validate_incremental_options(request):
+    from fastapi import HTTPException
+
+    h = request.hyperparameters
+    if request.method == "pca" and h.pca_solver != "auto":
+        raise HTTPException(422, "The selected PCA solver requires a non-streaming fit. Select an explicit sample or use the automatic solver for incremental fitting.")
+    if request.method == "kmeans" and h.kmeans_algorithm != "lloyd":
+        raise HTTPException(422, "The selected KMeans algorithm requires a non-streaming fit. Select an explicit sample or use the default algorithm for incremental fitting.")
 
 
 def record(result, model, batch=False, passes=1):
@@ -103,6 +123,15 @@ def record(result, model, batch=False, passes=1):
         result["applied_parameters"]["parameters"]["effective_gamma"] = float(
             model._gamma
         )
+    if hasattr(model, "_fit_svd_solver"):
+        result["applied_parameters"]["parameters"]["effective_svd_solver"] = model._fit_svd_solver
+    if type(model).__name__ == "KernelPCA":
+        params = result["applied_parameters"]["parameters"]
+        if model.kernel != "poly":
+            params.pop("degree", None)
+            params.pop("coef0", None)
+        if model.kernel == "cosine":
+            params.pop("gamma", None)
     return result
 
 
@@ -110,6 +139,9 @@ def validate(request, features):
     from fastapi import HTTPException
 
     h = request.hyperparameters
+    if request.method=='regression':
+        from .ols_terms import interaction_pairs
+        interaction_pairs(len(features),h.regression_interactions)
     if request.method=='hdbscan':
         from .density_hierarchy_policy import validate as validate_density_hierarchy
         validate_density_hierarchy(request,features)

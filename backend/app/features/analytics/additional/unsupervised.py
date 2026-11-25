@@ -47,11 +47,16 @@ def run(frame,request,p,result):
         if method=='spectral_clustering':result['notes'].append('The nearest-neighbor graph may be disconnected; cluster identities are arbitrary and are not validated ground-truth classes.')
     elif family=='embedding':
         count=p.get('components',0) or min(2,d,n-1)
-        if method=='kernel_pca':model=KernelPCA(n_components=count,kernel=p['kernel'],gamma=p['gamma'],eigen_solver='arpack',n_jobs=1,random_state=42)
-        elif method=='fast_ica':model=FastICA(n_components=count,max_iter=p['max_iter'],tol=p['tolerance'],random_state=p['seed'],whiten='unit-variance')
+        if method=='kernel_pca':
+            model=KernelPCA(n_components=count,kernel=p['kernel'],gamma=p['gamma'],degree=p['degree'],
+                            coef0=p['coef0'],eigen_solver='arpack',n_jobs=1,random_state=42)
+        elif method=='fast_ica':
+            model=FastICA(n_components=count,max_iter=p['max_iter'],tol=p['tolerance'],random_state=p['seed'],
+                          whiten='unit-variance',algorithm=p['algorithm'],fun=p['fun'])
         elif method=='nmf':
             x=raw/np.maximum(np.max(np.abs(raw),axis=0),1e-300)
-            model=NMF(n_components=count,init='nndsvda',max_iter=p['max_iter'],random_state=p['seed'])
+            model=NMF(n_components=count,init='nndsvda',max_iter=p['max_iter'],random_state=p['seed'],
+                      solver=p['solver'],tol=p['tolerance'])
             result['notes'].append('NMF uses nonnegative maximum-absolute scaled inputs without centering or negative-value shifts.')
         elif method=='truncated_svd':
             x=raw/np.maximum(np.max(np.abs(raw),axis=0),1e-300)

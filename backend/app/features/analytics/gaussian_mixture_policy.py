@@ -10,7 +10,7 @@ def options(request):
     h=request.hyperparameters
     return {'n_components':h.mixture_components,'covariance_type':h.covariance_type,
             'reg_covar':h.reg_covar,'n_init':h.gmm_n_init,'max_iter':h.max_iter,
-            'tol':h.mixture_tol,'random_state':h.seed}
+            'tol':h.mixture_tol,'init_params':h.mixture_init,'random_state':h.seed}
 
 
 def budget(request,features=None):

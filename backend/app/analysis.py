@@ -268,7 +268,8 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
             result['metrics'] = [{'label': '군집 수', 'value': len(set(labels) - {-1})}, {'label': '노이즈 행', 'value': int((labels == -1).sum())}]
             result['notes'].append('군집 -1은 노이즈입니다. eps는 표준화 공간의 거리입니다.')
         elif request.method == 'pca':
-            model = PCA(n_components=request.hyperparameters.pca_components).fit(scaled)
+            from .features.analytics.estimators import pca_options
+            model = PCA(**pca_options(request.hyperparameters)).fit(scaled)
             projected = model.transform(scaled)
             result['metrics'] = [{'label':f'PC{j+1} 설명 분산','value':v} for j,v in enumerate(model.explained_variance_ratio_)]
             result['tables'] = [table('성분 가중치', pd.DataFrame({'feature':features,**{f'PC{j+1}':v for j,v in enumerate(model.components_)}}))]

@@ -5,10 +5,11 @@ import math
 import numpy as np
 from fastapi import HTTPException
 from .finite_affine import dot
+from .ols_terms import MAX_INTERACTION_PREDICTORS, interaction_pairs
 
 
 def parameters(fit):
-    return {
+    result = {
         'coefficients': fit['coefficients'], 'intercept': fit['intercept'],
         'coefficient_statuses': fit['coefficient_statuses'], 'coefficient_texts': fit['coefficient_texts'],
         'intercept_status': fit['intercept_status'], 'intercept_text': fit['intercept_text'],
@@ -19,18 +20,33 @@ def parameters(fit):
             'target_anchor': fit['target_anchor'], 'target_scale': fit['target_scale'],
         },
     }
+    if 'selection' in fit:
+        result['term_selection']=fit['selection']
+    if fit.get('pairs'):
+        result['normalized_ols']['pairs']=[list(pair) for pair in fit['pairs']]
+    return result
 
 
 def validate(parameters, count):
     def invalid():
         raise HTTPException(409, 'Invalid portable normalized OLS coordinates.')
-    state = parameters.get('normalized_ols')
+    state = parameters.get('normalized_ols') if isinstance(parameters,dict) else None
     if not isinstance(state, dict):
         invalid()
     try:
+        pairs=state.get('pairs',[])
+        if not isinstance(pairs,list):
+            invalid()
+        if pairs:
+            if not 2<=count<=MAX_INTERACTION_PREDICTORS:
+                invalid()
+            expected=[list(pair) for pair in interaction_pairs(count,True)]
+            if pairs!=expected or any(type(index) is not int for pair in pairs for index in pair):
+                invalid()
+        terms=count+len(pairs)
         for name in ['anchor', 'prescale', 'coefficients']:
             array = np.asarray(state[name], dtype=float)
-            if array.shape != (count,) or not np.isfinite(array).all():
+            if array.shape != (terms if name=='coefficients' else count,) or not np.isfinite(array).all():
                 invalid()
             if name == 'prescale' and np.any(array <= 0):
                 invalid()
@@ -46,7 +62,7 @@ def validate(parameters, count):
         if not decimal.is_finite() or float(decimal) != state['intercept']:
             invalid()
         coefficients = parameters['coefficients']
-        if not isinstance(coefficients, list) or len(coefficients) != count:
+        if not isinstance(coefficients, list) or len(coefficients) != terms:
             invalid()
         for value in [*coefficients, parameters['intercept']]:
             if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
@@ -59,13 +75,17 @@ def validate(parameters, count):
 def predict(parameters, values):
     values = np.asarray(values, dtype=float)
     state = validate(parameters, values.shape[1])
-    anchor, scale = np.asarray(state['anchor']), np.asarray(state['prescale'])
-    coefficients = np.asarray(state['coefficients'])
+    anchor, scale = np.asarray(state['anchor'],dtype=float), np.asarray(state['prescale'],dtype=float)
+    coefficients = np.asarray(state['coefficients'],dtype=float)
+    pairs=state.get('pairs',[])
     with np.errstate(over='ignore', invalid='ignore', divide='ignore', under='ignore'):
         difference = values - anchor
         coordinates = np.where(np.isfinite(difference), difference / scale, values / scale - anchor / scale)
         # An unused predictor cannot turn a valid intercept into 0*Infinity.
-        coordinates[:, coefficients == 0] = 0
+        if pairs:
+            products=np.column_stack([coordinates[:,i]*coordinates[:,j] if coefficients[values.shape[1]+k] else np.zeros(len(values)) for k,(i,j) in enumerate(pairs)])
+            coordinates=np.column_stack((coordinates,products))
+        coordinates[:,coefficients==0]=0
         normalized = dot(coordinates,coefficients,state['intercept'])
         predicted = state['target_anchor'] + state['target_scale'] * normalized
     # Only a bounded prediction batch reaches Python. Rare inverse-affine
@@ -75,6 +95,18 @@ def predict(parameters, values):
             context.prec = 1100
             exact = Decimal.from_float(state['target_anchor']) + Decimal.from_float(state['target_scale']) * Decimal.from_float(float(normalized[index]))
         predicted[index] = float(exact)
+    if pairs:
+        for row in np.flatnonzero(~np.isfinite(predicted)):
+            if not np.isfinite(values[row]).all():
+                continue
+            # Products can overflow in Float64 even when the weighted result fits.
+            with localcontext() as context:
+                context.prec=4000
+                raw=[(Decimal.from_float(float(v))-Decimal.from_float(float(a)))/Decimal.from_float(float(s)) for v,a,s in zip(values[row],anchor,scale)]
+                terms=[*raw,*(raw[i]*raw[j] for i,j in pairs)]
+                exact=Decimal(state.get('intercept_text',str(state['intercept'])))+sum(Decimal.from_float(float(beta))*value for beta,value in zip(coefficients,terms))
+                predicted[row]=float(Decimal.from_float(state['target_anchor'])+Decimal.from_float(state['target_scale'])*exact)
+        return predicted
     raw_coefficients = parameters['coefficients']
     if parameters['intercept'] is not None and all(value is not None for value in raw_coefficients):
         with np.errstate(over='ignore', invalid='ignore', under='ignore'):

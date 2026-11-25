@@ -308,11 +308,13 @@ def fit(path,features,request,rows):
     if method=='regression' and request.execution_mode=='exact':
         from .features.analytics.streamed_ols import fit_sql
         with e.session() as conn:
-            fit=fit_sql(conn,f'SELECT * FROM read_parquet({e.literal(path)})',features,request.target)
+            fit=fit_sql(conn,f'SELECT * FROM read_parquet({e.literal(path)})',features,request.target,hyperparameters=request.hyperparameters)
         if fit['rows']<max(5,len(features)+2): raise HTTPException(422,'모델을 저장할 유효 행이 부족합니다.')
         from .features.analytics.portable_linear import parameters
         return parameters(fit),fit['rows'],None
     if incremental:
+        from .features.analytics.estimators import validate_incremental_options
+        validate_incremental_options(request)
         from sklearn.cluster import MiniBatchKMeans
         from sklearn.decomposition import IncrementalPCA
         expressions=[e.finite(name) for name in features]
@@ -348,7 +350,7 @@ def fit(path,features,request,rows):
             from .features.analytics.portable_linear import parameters
             with e.session() as connection:
                 connection.register('portable_selected_training',pa.table({name:data[:,i] for i,name in enumerate([*features,request.target])}))
-                fitted=fit_sql(connection,'SELECT * FROM portable_selected_training',features,request.target)
+                fitted=fit_sql(connection,'SELECT * FROM portable_selected_training',features,request.target,hyperparameters=request.hyperparameters)
             return parameters(fitted),used,None
         scaled,preparation=fit_portable(data)
         conditioning={key:preparation[key] for key in ['anchor','prescale']}
@@ -358,7 +360,8 @@ def fit(path,features,request,rows):
             model=KMeans(**kmeans_options(request)).fit(scaled)
         elif method=='pca':
             from sklearn.decomposition import PCA
-            model=PCA(n_components=request.hyperparameters.pca_components,random_state=request.hyperparameters.seed).fit(scaled)
+            from .features.analytics.estimators import pca_options
+            model=PCA(**pca_options(request.hyperparameters)).fit(scaled)
         elif method=='isolation_forest':
             from sklearn.ensemble import IsolationForest
             model=IsolationForest(**isolation_options(request,len(scaled))).fit(scaled)
@@ -486,6 +489,8 @@ def train(identifier,request):
             'source_definition_sha256':hashlib.sha256(canonical(storage.definition(identifier))).hexdigest(),
             'training':{'mode':request.execution_mode,'used_rows':used,'population_rows':profile['rows'],'sample_size':request.sample_size if request.execution_mode=='sample' else None,'seed':42,'refit':'all valid rows in training scope'},
             'versions':{name:importlib.metadata.version(name) for name in ('numpy','scikit-learn','duckdb')}}
+        if 'term_selection' in parameters:
+            artifact['training']['term_selection']=parameters['term_selection']
         checked_artifact(artifact)
         output,result_names=write_output(path,artifact,row_id,labels)
         snapshot_info=register_file(path,profile['name']+' · 모델 입력 스냅샷','model-input',{'source_dataset_id':identifier,'row_id_column':row_id,'row_id_scope':'materialized_snapshot'})

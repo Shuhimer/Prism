@@ -222,6 +222,22 @@
             "gini",
             "entropy"
           ]
+        },
+        "min_samples_split": {
+          "label": "Minimum split observations",
+          "type": "integer",
+          "default": 2,
+          "minimum": 2,
+          "maximum": 200
+        },
+        "splitter": {
+          "label": "Tree split strategy",
+          "type": "choice",
+          "default": "best",
+          "choices": [
+            "best",
+            "random"
+          ]
         }
       },
       "persist_model": false,
@@ -461,6 +477,22 @@
           "default": 2,
           "minimum": 1,
           "maximum": 100
+        },
+        "min_samples_split": {
+          "label": "Minimum split observations",
+          "type": "integer",
+          "default": 2,
+          "minimum": 2,
+          "maximum": 200
+        },
+        "splitter": {
+          "label": "Tree split strategy",
+          "type": "choice",
+          "default": "best",
+          "choices": [
+            "best",
+            "random"
+          ]
         }
       },
       "persist_model": false,
@@ -718,7 +750,37 @@
           "type": "number",
           "default": 0.1,
           "minimum": 1e-06,
-          "maximum": 100
+          "maximum": 100,
+          "when": {
+            "kernel": [
+              "rbf",
+              "poly"
+            ]
+          }
+        },
+        "degree": {
+          "label": "Polynomial degree",
+          "type": "integer",
+          "default": 3,
+          "minimum": 2,
+          "maximum": 4,
+          "when": {
+            "kernel": [
+              "poly"
+            ]
+          }
+        },
+        "coef0": {
+          "label": "Polynomial kernel offset",
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 5,
+          "when": {
+            "kernel": [
+              "poly"
+            ]
+          }
         }
       },
       "persist_model": false,
@@ -762,6 +824,25 @@
           "default": 42,
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "algorithm": {
+          "label": "ICA algorithm",
+          "type": "choice",
+          "default": "parallel",
+          "choices": [
+            "parallel",
+            "deflation"
+          ]
+        },
+        "fun": {
+          "label": "ICA contrast function",
+          "type": "choice",
+          "default": "logcosh",
+          "choices": [
+            "logcosh",
+            "exp",
+            "cube"
+          ]
         }
       },
       "persist_model": false,
@@ -798,6 +879,22 @@
           "default": 42,
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "solver": {
+          "label": "NMF solver",
+          "type": "choice",
+          "default": "cd",
+          "choices": [
+            "cd",
+            "mu"
+          ]
+        },
+        "tolerance": {
+          "label": "Convergence tolerance",
+          "type": "number",
+          "default": 0.0001,
+          "minimum": 1e-06,
+          "maximum": 0.1
         }
       },
       "persist_model": false,

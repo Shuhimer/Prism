@@ -10,19 +10,19 @@ async function load(file,replace=source=>source){
 }
 const {analysisFeatureLabel}=await load('analysisInputLabels');
 const {primaryControlKeys}=await load('primaryControlKeys');
-const {changedAnalysisSettings}=await load('changedAnalysisSettings',source=>source.replace("import {primaryControlKeys} from './primaryControlKeys';",`const primaryControlKeys=${primaryControlKeys.toString()};`).replace("import {additionalMethods} from './additionalMethods';",`const additionalMethods=${JSON.stringify(catalog.additional_methods)};`).replace("import {t} from '../../i18n';","const t=value=>value;"));
+const {changedAnalysisSettings,resetAnalysisSettings}=await load('changedAnalysisSettings',source=>source.replace("import {primaryControlKeys} from './primaryControlKeys';",`const primaryControlKeys=${primaryControlKeys.toString()};`).replace("import {additionalMethods} from './additionalMethods';",`const additionalMethods=${JSON.stringify(catalog.additional_methods)};`).replace("import {t,tx} from '../../i18n';","const t=value=>value;const tx=(value,args)=>value.replace('{0}',args[0]);"));
 const base={method:'kmeans',features:['x','y'],k:3,eps:.7,min_samples:5,contamination:.05,correlation:'pearson',alpha:1};
 test('restored and agent configurations expose changed active settings without relying on edit history',()=>{
  assert.deepEqual(changedAnalysisSettings(base),[]);
- assert.deepEqual(changedAnalysisSettings({...base,k:7,hyperparameters:{max_iter:250,seed:73}}),['군집 수 (K): 7','Maximum iterations: 250','Random seed: 73']);
+ assert.deepEqual(changedAnalysisSettings({...base,k:7,hyperparameters:{max_iter:250,seed:73}}),['군집 수 (K): 7 (Default: 3)','Maximum iterations: 250 (Default: 100)','Random seed: 73 (Default: 42)']);
  const restored=structuredClone({...base,k:7,tuning:{enabled:true,folds:5},persist_model:true});
- assert.ok(changedAnalysisSettings(restored).some(value=>value==='CV folds: 5'));
+ assert.ok(changedAnalysisSettings(restored).some(value=>value==='CV folds: 5 (Default: 3)'));
  assert.ok(changedAnalysisSettings(restored).some(value=>value.includes('Training-only parameter search')));
 });
 test('a different method does not report retained parameters as current model changes',()=>{
  assert.deepEqual(changedAnalysisSettings({...base,method:'descriptive',k:8,hyperparameters:{n_estimators:180,seed:73}}),[]);
  assert.deepEqual(changedAnalysisSettings({...base,method:'pca',hyperparameters:{pca_components:2,batch_size:8192}}),[]);
- assert.ok(changedAnalysisSettings({...base,method:'pca',hyperparameters:{pca_components:null}}).includes('PCA component count: Automatic'));
+ assert.ok(changedAnalysisSettings({...base,method:'pca',hyperparameters:{pca_components:null}}).includes('PCA component count: Automatic (Default: 2)'));
 });
 test('descriptor defaults are unchanged for every additional model and explicit modifications remain visible',()=>{
  for(const [method,spec] of Object.entries(catalog.additional_methods)){
@@ -86,4 +86,23 @@ test('the editable independent-group question describes the selected test and it
  }
  for(const method of ['paired_t','wilcoxon','friedman','mcnemar','fisher_exact','chi_square','regression','logistic_classification','descriptive'])
   assert.equal(comparisonQuestion(method),undefined,method);
+});
+
+test('new analysis controls show changed values and reset without discarding inputs',()=>{
+ const regression={...base,method:'regression',target:'outcome',hyperparameters:{regression_selection:'stepwise',regression_interactions:true,test_size:.3,seed:8}};
+ assert.deepEqual(changedAnalysisSettings(regression),['Predictor selection: stepwise (Default: none)','Include pairwise interactions: On (Default: Off)','Holdout fraction: 0.3 (Default: 0.25)','Random seed: 8 (Default: 42)']);
+ const reset=resetAnalysisSettings(regression);
+ assert.equal(reset.target,'outcome');assert.deepEqual(reset.features,['x','y']);assert.deepEqual(reset.hyperparameters,{});
+ const forecast={...base,method:'autoregression',hyperparameters:{lags:6,horizon:4,test_size:.3}};
+ assert.deepEqual(resetAnalysisSettings(forecast).hyperparameters,{lags:6,horizon:4});
+ const wilcoxon={...base,method:'wilcoxon',hyperparameters:{wilcoxon_alternative:'less',wilcoxon_correction:false}};
+ assert.deepEqual(changedAnalysisSettings(wilcoxon),['Wilcoxon alternative: less (Default: two-sided)','Continuity correction: Off (Default: On)']);
+ assert.deepEqual(resetAnalysisSettings(wilcoxon).hyperparameters,{});
+});
+test('reset retains descriptor primary values while restoring optional controls',()=>{
+ const config={...base,method:'holt_winters',algorithm_parameters:{horizon:24,period:12,trend:'none',seasonal:'add'}};
+ const reset=resetAnalysisSettings(config);
+ assert.deepEqual(reset.algorithm_parameters,{horizon:24,period:12});
+ assert.deepEqual(reset.features,config.features);
+ assert.ok(changedAnalysisSettings(config).some(value=>value.includes('Default:')));
 });

@@ -22,10 +22,11 @@ def estimator(method,p):
     if method.startswith(('xgboost_','lightgbm_','catboost_')):
         from .boosting import make
         return make(method,p)
-    trees={key:p[key] for key in ['max_depth','min_samples_leaf','seed'] if key in p}
-    if 'seed' in trees:trees['random_state']=trees.pop('seed')
-    if method=='decision_tree_classification':return DecisionTreeClassifier(**trees,criterion=p['criterion'])
-    if method=='decision_tree_regression':return DecisionTreeRegressor(**trees)
+    if method in {'decision_tree_classification','decision_tree_regression'}:
+        trees={key:p[key] for key in ('max_depth','min_samples_leaf','min_samples_split','splitter')}
+        trees['random_state']=p['seed']
+        if method=='decision_tree_classification':return DecisionTreeClassifier(**trees,criterion=p['criterion'])
+        return DecisionTreeRegressor(**trees)
     if method=='svm_classification':return SVC(C=p['C'],kernel=p['kernel'],gamma=p['gamma'],degree=p['degree'],probability=True,random_state=p['seed'],cache_size=64)
     if method in {'knn_classification','knn_regression'}:
         cls=KNeighborsClassifier if method=='knn_classification' else KNeighborsRegressor

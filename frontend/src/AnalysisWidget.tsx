@@ -25,12 +25,11 @@ import {ScopeReceipt} from './features/analytics/ScopeReceipt';
 import { comparisonPresentation } from './features/analytics/columnResults';
 import { supportTable } from './features/analytics/inputSupport';
 import { EvaluationDetails } from './features/analytics/EvaluationDetails';
-import { ResponseSurface } from './features/analytics/ResponseSurface';
 import { useLocale, translateMessage, t, tx } from './i18n';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { api, number } from './api';
 import type {SharedRead} from './lib/async/sharedRead';
-import { ChartView } from './features/charts/ChartView';
+import { AnalysisPlot } from './features/analytics/AnalysisPlot';
 import { chartOption } from './features/charts/localizedChartOptions';
 import {chartRenderKey} from './features/charts/builderContract';
 import { Loading, Table } from './components';
@@ -70,7 +69,7 @@ export const AnalysisWidget=memo(function AnalysisWidget({ widget, reads }: { wi
     {strip&&<div className="analysis-compact-receipt" data-model-strip role="note"><div className="compact-receipt-line"><span>{t('Display strip (not a measured variable)')}</span><details className="compact-receipt-details"><summary>{t('Analysis context')}</summary>{context}</details></div></div>}
     <DiagnosticReceipt result={result} context={context}/><SurvivalReceipt result={result} context={context}/><DistributionDiagnosticReceipt result={result} context={context}/><InferenceEvidence result={result} context={context}/><MixtureReceipt result={result} compact context={context}/><KsReceipt result={result} compact context={context}/><WelchReceipt result={result} context={context}/><DecompositionReceipt result={result} context={context}/><AgglomerativeReceipt result={result} context={context}/><DensityReceipt result={result} context={context}/><BootstrapReceipt result={result} context={context}/>
     <FisherInference result={result} compact estimate={widget.view==='plot'||widget.view==='table'}/>
-    {widget.view === 'plot' && result.plot?.surface ? <ResponseSurface key={widget.runId} data={result.plot.surface}/> : widget.view === 'plot' && option ? <ChartView compact option={option} /> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} cellText={result.diagnostic_key?(column,value,row)=>diagnosticCellText(column,value,row,t):(result.mean_inference||result.hotelling)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders={!!result.mean_inference||!!result.hotelling||!!result?.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result.method)||selectedTable?.title==='Per-column results'} /> : <>
+    {widget.view === 'plot' && result.plot ? <AnalysisPlot compact plot={result.plot} option={option} resultKey={JSON.stringify([widget.runId,widget.columnIndex,widget.diagnosticKey])}/> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} cellText={result.diagnostic_key?(column,value,row)=>diagnosticCellText(column,value,row,t):(result.mean_inference||result.hotelling)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders={selectedTable?.title==='Stepwise selection path'||!!result.mean_inference||!!result.hotelling||!!result?.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result.method)||selectedTable?.title==='Per-column results'} /> : <>
 
 
       {!result.metrics.length && summaryTable && <Table columns={summaryTable.columns} rows={summaryTable.rows} translateHeaders={summaryTable.title==='Per-column results'} />}

@@ -69,6 +69,12 @@ def tree_predict(tree,x):
 
 def predict(state, values):
     kind=state.get('kind')
+    if kind=='normalized_ols':
+        from .portable_linear import predict as predict_ols
+        raw=np.asarray(values,dtype=float)
+        if state.get('version')!=3 or raw.shape!=(len(state['features']),) or not np.isfinite(raw).all():
+            raise HTTPException(422,'Invalid normalized OLS scenario state or predictor values.')
+        return {'prediction':float(predict_ols(state.get('parameters'),raw.reshape(1,-1))[0])}
     if kind=='preconditioned_v2':
         if state.get('version')!=2 or state.get('model_kind') not in {'linear','forest','histogram','svr','cox','spline','polynomial','gaussian_nb','knn','svc','boosted','catboost_numeric','poisson'} or 'preconditioning' not in state:
             raise HTTPException(422,'Invalid preconditioned scenario protocol.')

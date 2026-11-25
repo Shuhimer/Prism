@@ -10,7 +10,7 @@ import {KsReceipt} from './KsReceipt';
 import {ksCellText,ksTablePresentation} from './ksPresentation';
 import {useMemo,useState} from 'react';
 import {ArrowDownToLine} from 'lucide-react';
-import {ChartView} from '../charts/ChartView';
+import {AnalysisPlot} from './AnalysisPlot';
 import {chartOption} from '../charts/localizedChartOptions';
 import {Table,SelectField} from '../../components';
 import {csvText,download} from '../../api';
@@ -50,7 +50,7 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
    <Table columns={displayed.columns} rows={displayed.rows} onRowActivate={row=>{const next=entries.findIndex(item=>item.column===row.column);if(next>=0){selectResult(next);setDetailsOpen(true);}}} selectedCells={{column:'column',values:entry?[entry.column]:[]}} cellText={['onesample_t','ttest','paired_t'].includes(result.method)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders label={t('Column comparison')}/>
    {hasPlots?<div className="column-analysis-selected"><div className="column-result-toolbar">{!meanComparison&&selector}{option&&<button type="button" className="text-button" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}</div>
      {child&&<>{!meanComparison&&<ResultInterpretation result={child}/>}<KsReceipt result={child}/></>}
-     {option&&<ChartView option={option}/>}
+     {child?.plot&&<AnalysisPlot plot={child.plot} option={option} resultKey={String(index)}/>}
      {child?<details><summary>{t('Selected column details')}</summary>{details}</details>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
    </div>:<details className="column-analysis-selected" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Column details')}</summary>{!meanComparison&&selector}{child&&<>{!meanComparison&&<ResultInterpretation result={child}/>}<WelchReceipt result={child}/><BootstrapReceipt result={child}/><InferenceEvidence result={child}/></>} {details}</details>}
  </div>;

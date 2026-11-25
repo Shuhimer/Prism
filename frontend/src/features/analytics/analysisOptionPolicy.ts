@@ -22,5 +22,5 @@ export function activeAdditionalControls(config:AnalysisConfig){
 export function hasOptionalAnalysisSettings(config:AnalysisConfig):boolean{
  const spec=additionalMethods[config.method];
  if(spec){const primary=primaryControlKeys(spec);return activeAdditionalControls(config).some(([key])=>!primary.has(key));}
- return hasCommonModelParameters(config.method)||persistentAnalysisMethods.includes(config.method)||['hdbscan','agglomerative_clustering','gaussian_mixture'].includes(config.method);
+ return hasCommonModelParameters(config.method)||persistentAnalysisMethods.includes(config.method)||['hdbscan','agglomerative_clustering','gaussian_mixture','levene','wilcoxon','mannwhitney'].includes(config.method);
 }

@@ -285,10 +285,10 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     if(xDomain&&xFactor!==1)option.xAxis={...option.xAxis as object,name:`${config.x} (× ${xFactor.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
     if(yDomain&&yFactor!==1)option.yAxis={...option.yAxis as object,name:`${config.y} (× ${yFactor.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
     const maximum = data.reduce((maximum, row) => Math.max(maximum, Math.abs(row.size || 1)), 1);
-    const grouped = new Map<string, ReturnType<typeof item<number[]>>[]>();
+    const grouped = new Map<string, ReturnType<typeof item<(number|null)[]>>[]>();
     data.forEach((row, index) => {
       if (!grouped.has(row.group)) grouped.set(row.group, []);
-      grouped.get(row.group)!.push(typeof row.max_responsibility==='number'?Object.assign(item([row.x,row.y,row.size],index),{membershipRow:row}):payload.coordinate_space?.startsWith('standardized')?Object.assign(item([row.x,row.y,row.size],index),{standardizedRow:row}):rawDisplay?Object.assign(item([row.x/xFactor,row.y/yFactor,row.size],index),{rawCoordinateRow:row}):item([row.x, row.y, row.size], index));
+      grouped.get(row.group)!.push(typeof row.max_responsibility==='number'?Object.assign(item([row.x,row.y,row.size],index),{membershipRow:row}):payload.coordinate_space?.startsWith('standardized')?Object.assign(item([row.x,row.y,row.size],index),{standardizedRow:row}):rawDisplay?Object.assign(item([row.x == null ? null : row.x/xFactor,row.y == null ? null : row.y/yFactor,row.size],index),{rawCoordinateRow:row}):item([row.x, row.y, row.size], index));
     });
     if(payload.coordinate_space?.startsWith('standardized')&&payload.projection_features?.length===1)option.yAxis={...option.yAxis as object,min:-1,max:1,name:undefined,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}};
     if(payload.coordinate_space?.startsWith('standardized')&&payload.projection_features?.length===1)option.tooltip={trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{standardizedRow:Datum}}).data.standardizedRow;return row?[row.group,`${config.x}: ${row.x}`,labels.clusterProjection||'Cluster IDs are arbitrary; this is a standardized fitted-feature projection.'].join('\n'):'';}};

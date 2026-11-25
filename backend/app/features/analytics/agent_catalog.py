@@ -17,12 +17,15 @@ def discover(methods=()):
             'limits':value['limits'],'workflow':value['workflow']}
     if selected:
         controls=value['parameter_controls']
-        result['details']={method:{'input_roles':value['input_roles'].get(method), 'selection_contract':selection_contract(method),
-            'sample_requirement':value['sample_requirements'][method],
-            'feature_policy':value['feature_policies'][method],'automatic_strategy':value['automatic_strategies'][method],
-            'execution_scope':value['execution_scopes'][method],'parameter_controls':controls['methods'][method],
-            'hyperparameter_schema':{key:controls['schema'][key] for key in controls['methods'][method]['hyperparameters'] if key in controls['schema']}}
-            for method in selected}
+        def detail(method):
+            settings=controls['methods'][method]
+            hyperparameters=dict.fromkeys(settings['hyperparameters']+settings.get('batch_hyperparameters',[]))
+            return {'input_roles':value['input_roles'].get(method), 'selection_contract':selection_contract(method),
+                'sample_requirement':value['sample_requirements'][method],
+                'feature_policy':value['feature_policies'][method],'automatic_strategy':value['automatic_strategies'][method],
+                'execution_scope':value['execution_scopes'][method],'parameter_controls':settings,
+                'hyperparameter_schema':{key:controls['schema'][key] for key in hyperparameters}}
+        result['details']={method:detail(method) for method in selected}
     if len(json.dumps(result,ensure_ascii=False).encode())>=64000:
         raise HTTPException(422,'Requested method details exceed the response budget; request fewer methods.')
     return result

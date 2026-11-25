@@ -49,6 +49,48 @@ def test_target_missingness_counts_and_stale_roles():
     assert 'order' not in temporal['selected']
 
 
+def test_wide_regression_interactions_recommendation_uses_requested_model():
+    from app.cluster import operations
+    from app.features.analytics.preflight import check
+
+    frame=pd.DataFrame(np.random.default_rng(12).normal(size=(160,41)),columns=[*(f'x{i}' for i in range(40)),'y'])
+    data=storage.save('Wide interaction candidates',frame)
+    request=AnalysisConfig(method='regression',target='y',hyperparameters={'regression_interactions':True})
+    result=operations.execute('analysis_candidates',{'identifier':data['id'],'spec':request.model_dump()})['value']
+    assert len(result['candidates'])==41
+    assert result['minimum_features']==2
+    assert len(result['selected'])==result['maximum_features']==8
+    assert 'y' not in result['selected']
+    assert check(data['id'],request.model_copy(update={'features':result['selected']}))['valid']
+    ordinary=recommend(data['id'],AnalysisConfig(method='regression',target='y'))
+    assert len(ordinary['selected'])==30
+
+
+@pytest.mark.parametrize(('mode','rows','upper'),[('exact',40,7),('sample',100,4)])
+def test_regression_interaction_recommendation_respects_training_partition(mode,rows,upper):
+    from app.features.analytics.preflight import check
+
+    frame=pd.DataFrame(np.random.default_rng(12).normal(size=(rows,9)),columns=[*(f'x{i}' for i in range(8)),'y'])
+    data=storage.save('Limited interaction training rows',frame)
+    request=AnalysisConfig(method='regression',target='y',execution_mode=mode,sample_size=20,
+                           hyperparameters={'regression_interactions':True,'test_size':.4})
+    result=recommend(data['id'],request)
+    assert 2<=len(result['selected'])<=upper
+    assert len(result['selected'])==result['maximum_features']
+    assert check(data['id'],request.model_copy(update={'features':result['selected']}))['valid']
+
+
+def test_regression_interaction_recommendation_checks_shared_finite_rows():
+    frame=pd.DataFrame({'a':[*range(8),*([np.nan]*8)],'b':[*([np.nan]*8),*range(8)],'y':range(16)})
+    data=storage.save('Disjoint interaction data',frame)
+    request=AnalysisConfig(method='regression',target='y',hyperparameters={'regression_interactions':True})
+    result=recommend(data['id'],request)
+    assert [(item['column'],item['joint_count']) for item in result['candidates'] if item['eligible']]==[('a',8),('b',8)]
+    assert result['minimum_features']==2
+    assert result['maximum_features']==0
+    assert result['selected']==[]
+
+
 def test_scale_invariance_ties_independent_of_column_order_and_survival_roles():
     columns=[{'name':n,'numeric':True,'dtype':'DOUBLE','unique':20,'missing':0} for n in ['z','a']]
     metric={'count':20,'joint_count':20,'unique_count':20,'std':2.,'min':0.,'max':10.,'mean':5.,'non_binary':10}

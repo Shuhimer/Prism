@@ -168,6 +168,7 @@ def run(frame, request, features, result):
                   "log_likelihood": log_likelihood, "AIC": aic, "BIC": bic, "parameter_count": parameters}
     result.update(
         used_rows=n, dropped_rows=len(frame) - n, mixture_model=model_receipt,
+        applied_parameters={"estimator": type(model).__name__, "parameters": settings},
         metrics=[{"label": "AIC (selected standardized cohort)", "value": aic},
                  {"label": "BIC (selected standardized cohort)", "value": bic},
                  {"label": "Mean membership entropy", "value": membership["mean_entropy"]}],

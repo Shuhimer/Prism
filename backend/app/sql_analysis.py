@@ -306,6 +306,8 @@ def regression(connection,source,profile,request):
 
 
 def incremental(connection,source,profile,request):
+    from .features.analytics.estimators import validate_incremental_options
+    validate_incremental_options(request)
     features=request.features
     if len(features)<1: raise HTTPException(422,'한 개 이상의 수치형 변수를 선택해 주세요.')
     values=[e.finite(col) for col in features]

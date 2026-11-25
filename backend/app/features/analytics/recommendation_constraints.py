@@ -4,6 +4,74 @@ import re
 
 
 COUNT_TARGET = 'Requires non-negative integer counts with at least one positive value.'
+INTERACTION_COUNT_WARNING = 'The complete training cohort limits the number of two-way interaction predictors.'
+
+
+def regression_interactions(request):
+    return request.method=='regression' and request.hyperparameters.regression_interactions
+
+
+def _frame_training_rows(complete, test_size):
+    return complete-math.ceil(complete*test_size) if complete>=20 else complete
+
+
+def interaction_capacity(eligible, maximum, request):
+    """Bound feasible interaction width using marginal complete-row upper bounds."""
+    from .ols_terms import required_rows
+
+    h=request.hyperparameters
+    for width in range(min(maximum,len(eligible)),1,-1):
+        complete=min(item['joint_count'] for item in eligible[:width])
+        if request.execution_mode=='sample':
+            complete=min(complete,request.sample_size)
+            # An unknown actual count just below 20 could use resubstitution.
+            complete=max(min(complete,19),_frame_training_rows(complete,h.test_size))
+        if complete>=required_rows(width,h):return width
+    return 0
+
+
+def refine_regression_interactions(identifier, request, profile, result, reader):
+    """Check complete-case counts and native hash holdouts in one source scan."""
+    if not regression_interactions(request) or not result['selected']:
+        return result
+    from ... import engine as e
+    from .ols_terms import required_rows
+    from .streamed_ols import hash_conditions, hash_holdout
+
+    h=request.hyperparameters
+    names=result['selected']
+    target_present=any(column['name']==request.target and column['numeric'] for column in profile['columns'])
+    sampled=request.execution_mode=='sample'
+    native=target_present and not sampled
+    source=e.source(identifier)
+    columns=[*names,request.target] if target_present else names
+    aliases=[f'ols_value_{i}' for i in range(len(columns))]
+    projected=','.join(f'{e.finite(name)} AS {alias}' for name,alias in zip(columns,aliases))
+    aggregates=[]
+    for width in range(2,len(names)+1):
+        values=aliases[:width]+([aliases[-1]] if target_present else [])
+        valid=' AND '.join(f'{value} IS NOT NULL' for value in values)
+        aggregates.append(f'count(*) FILTER (WHERE {valid}) AS n{width}')
+        if native:
+            training,_=hash_conditions(values,h)
+            aggregates.append(f'count(*) FILTER (WHERE {valid} AND {training}) AS train{width}')
+    with e.session() as connection:
+        counts=reader(connection,f'SELECT {",".join(aggregates)} FROM (SELECT {projected} FROM ({source}))')[0]
+    maximum=0
+    for width in range(len(names),1,-1):
+        complete=counts[f'n{width}']
+        training=complete
+        if native:
+            hashed_train=counts[f'train{width}']
+            if hash_holdout(complete,hashed_train,complete-hashed_train,width):training=hashed_train
+        if sampled:training=_frame_training_rows(min(complete,request.sample_size),h.test_size)
+        if training>=required_rows(width,h):
+            maximum=width
+            break
+    if maximum<len(names):
+        result.update(selected=names[:maximum],maximum_features=maximum)
+        result['warnings'].append(INTERACTION_COUNT_WARNING)
+    return result
 
 
 def count_target_domain(dtype, metric):

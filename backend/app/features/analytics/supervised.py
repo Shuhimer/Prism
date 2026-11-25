@@ -73,7 +73,7 @@ def run(frame, request, features, result):
     except ValueError as exc:raise HTTPException(422,'Insufficient observations per class for the selected holdout.') from exc
     weight=None if h.class_weight=='none' else 'balanced'
     model={
-        'logistic_classification':lambda:LogisticRegression(C=request.alpha,max_iter=h.max_iter,class_weight=weight,random_state=h.seed),
+        'logistic_classification':lambda:LogisticRegression(C=request.alpha,max_iter=h.max_iter,class_weight=weight,random_state=h.seed,solver=h.logistic_solver,tol=h.logistic_tol),
         'random_forest_classification':lambda:RandomForestClassifier(**forest_options(h,True),class_weight=weight),
         'gradient_boosting_classification':lambda:HistGradientBoostingClassifier(**boosting_options(h),class_weight=weight),
     }[request.method]()

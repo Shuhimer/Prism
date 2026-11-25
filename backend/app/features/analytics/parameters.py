@@ -59,6 +59,7 @@ def catalog():
     ]:
         controls[m]["settings"] = ["alpha"]
     extras = {
+        "regression": ["regression_selection", "regression_interactions"],
         "lasso": ["max_iter"],
         "elasticnet": ["max_iter", "l1_ratio"],
         "huber": ["max_iter", "epsilon"],
@@ -66,7 +67,7 @@ def catalog():
         "random_forest_classification": trees + ["class_weight"],
         "gradient_boosting_regression": boost,
         "gradient_boosting_classification": boost + ["class_weight"],
-        "logistic_classification": ["max_iter", "class_weight"],
+        "logistic_classification": ["max_iter", "class_weight", "logistic_solver", "logistic_tol"],
         "svr": [
             "svr_kernel",
             "gamma",
@@ -76,8 +77,8 @@ def catalog():
             "svr_max_iter",
         ],
         "pls_regression": ["components"],
-        "pca": ["pca_components"],
-        "kmeans": ["kmeans_init", "max_iter", "kmeans_tol", "n_init", "seed"],
+        "pca": ["pca_components", "pca_solver", "seed"],
+        "kmeans": ["kmeans_init", "max_iter", "kmeans_tol", "n_init", "kmeans_algorithm", "seed"],
         "isolation_forest": [
             "n_estimators",
             "seed",
@@ -85,8 +86,11 @@ def catalog():
             "iforest_max_features",
             "iforest_bootstrap",
         ],
-        "dbscan": ["distance_metric", "leaf_size"],
-        "lof": ["neighbors", "distance_metric", "leaf_size"],
+        "dbscan": ["distance_metric", "neighbor_algorithm", "leaf_size"],
+        "lof": ["neighbors", "distance_metric", "neighbor_algorithm", "leaf_size"],
+        "mannwhitney": ["mannwhitney_alternative", "mannwhitney_continuity"],
+        "wilcoxon": ["wilcoxon_alternative", "wilcoxon_zero_method", "wilcoxon_correction"],
+        "levene": ["levene_center"],
         "autoregression": ["lags", "horizon", "test_size", "seed"],
         "association_rules": ["min_support", "min_confidence", "max_itemset"],
         "cox_ph": ["max_iter", "survival_time"],
@@ -121,7 +125,7 @@ def catalog():
     controls['seasonal_decompose']['settings']=['order_column']
     controls['seasonal_decompose']['display_only_hyperparameters']=['seasonal_component_view']
     controls['ks_2samp']['hyperparameters']=['ks_alternative','ks_p_method']
-    controls['gaussian_mixture']['hyperparameters']=['mixture_components','covariance_type','reg_covar','gmm_n_init','mixture_tol','max_iter','seed']
+    controls['gaussian_mixture']['hyperparameters']=['mixture_components','covariance_type','reg_covar','mixture_init','gmm_n_init','mixture_tol','max_iter','seed']
     controls['fisher_exact']['settings']=['confidence_level']
     controls['mcnemar']['settings']=['positive_category']
     controls['binomial_test']['settings']=['positive_category','null_proportion','test_alternative','confidence_level']
@@ -147,7 +151,8 @@ def catalog():
         "schema": Hyperparameters.model_json_schema()["properties"],
         "notes": [
             "Only listed fields apply to a method. SVR degree applies to poly, coef0 to poly/sigmoid, gamma to nonlinear kernels.",
-            "Batch KMeans/PCA use batch_hyperparameters; partial_fit does not use Lloyd max_iter, n_init or tolerance.",
+            "Batch KMeans/PCA use batch_hyperparameters. Ordinary-fit solver and algorithm options only apply to non-streaming fits.",
+            "Neighbor-search leaf size applies to tree backends. PCA's random seed affects the randomized solver.",
             "One-component PCA uses a display-only zero strip for PC1; otherwise plots show PC1/PC2. All requested components remain in loadings and stored output.",
             "Applied estimator settings report actual fitted values, including CV-selected values.",
         ],

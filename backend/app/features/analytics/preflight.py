@@ -203,6 +203,10 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         except HTTPException as exc:return {'valid':False,'errors':[str(exc.detail)],'warnings':warnings,'valid_rows':None,'scope':scope}
     streamed={'descriptive','regression','kmeans','pca','ttest','anova'} | ({'correlation'} if request.correlation=='pearson' else set())
     require(not(request.execution_mode=='exact' and profile['rows']>100000 and method not in streamed|{'gaussian_mixture','ks_2samp'} and method!='ruptures'), 'This method requires an explicit sample above 100,000 source rows.' if scope['sampling'] else 'Whole-data execution is limited to 100,000 source rows. Prepare a smaller contiguous time window or a scientifically defined cohort; random sampling is not supported.')
+    if request.execution_mode=='exact' and profile['rows']>100000 and method in {'kmeans','pca'}:
+        from .estimators import validate_incremental_options
+        try:validate_incremental_options(request)
+        except HTTPException as exc:errors.append(str(exc.detail))
     require(not(request.persist_model and method=='dbscan' and (request.execution_mode=='sample' or profile['rows']>10000)), 'DBSCAN model storage requires whole-data execution with at most 10,000 source rows. Disable model storage to analyze an explicit sample.')
     if method=='ruptures':
         from .change_points import validate,input_rows
@@ -231,6 +235,11 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         stats=scan(connection,f'SELECT {",".join(aggregates)} FROM {source} WHERE {where}')[0]
         n=stats['n'];effective=min(n,request.sample_size) if request.execution_mode=='sample' else n
         minimum=complete_row_minimum(method,len(features),mixture_components=request.hyperparameters.mixture_components)
+        if method=='regression':
+            from . import ols_terms
+            configured_ols=ols_terms.configured(request.hyperparameters)
+            if configured_ols:
+                minimum=ols_terms.required_rows(len(features),request.hyperparameters)
         if method == 'correlation':
             import itertools, math
             pairs=list(itertools.combinations(features,2))
@@ -304,11 +313,28 @@ def check(identifier,request,source_override=None,profile_override=None,*,_frame
         if method in REGRESSIONS|{'regression','regression_compare'}:
             count=scan(connection,f'SELECT count(DISTINCT {e.ident(request.target)}) AS n FROM {source} WHERE {where}')[0]['n']
             require(count>1,'Target must vary across valid observations.')
-        if method=='regression' and not _frame_ols and not errors:
-            from .streamed_ols import hash_partition
-            partition=hash_partition(connection,f'SELECT * FROM {source} WHERE {where}',features,request.target,request.hyperparameters,reader=scan)
-            ols_details={'ols_partition':{'split':'deterministic_hash_holdout' if partition['holdout'] else 'resubstitution',**{key:partition[key] for key in ['complete_rows','train_rows','test_rows','training_target_varies']}}}
-            require(partition['training_target_varies'],'OLS training target is constant in the recorded hash partition; change the seed/holdout fraction or cohort before Run. No split or estimator fallback is applied.')
+        if method=='regression' and not errors:
+            if not _frame_ols:
+                from .streamed_ols import hash_partition
+                partition=hash_partition(connection,f'SELECT * FROM {source} WHERE {where}',features,request.target,request.hyperparameters,reader=scan)
+                ols_details={'ols_partition':{'split':'deterministic_hash_holdout' if partition['holdout'] else 'resubstitution',**{key:partition[key] for key in ['complete_rows','train_rows','test_rows','training_target_varies']}}}
+                require(partition['training_target_varies'],'OLS training target is constant in the recorded hash partition; change the seed/holdout fraction or cohort before Run. No split or estimator fallback is applied.')
+                train_rows=partition['train_rows']
+            elif configured_ols:
+                import math
+                train_rows=effective-math.ceil(effective*request.hyperparameters.test_size) if effective>=20 else effective
+            if configured_ols:
+                training_minimum=ols_terms.required_rows(len(features),request.hyperparameters,2)
+                require(train_rows>=training_minimum,f'The configured OLS design requires at least {training_minimum} complete training rows; {train_rows} are available.')
+                if not errors and train_rows<effective:
+                    from .streamed_ols import training_variation
+                    training=f'SELECT * FROM {source} WHERE {where}'
+                    if not _frame_ols:
+                        training+=f' AND {partition["training"]}'
+                    predictors_vary,target_varies=training_variation(connection,training,features,request.target,
+                        frame_rows=effective if _frame_ols else None,hyperparameters=request.hyperparameters)
+                    require(predictors_vary,'The configured OLS design requires at least one varying training predictor.')
+                    require(target_varies,'OLS training target is constant in the recorded partition. Change the seed, holdout fraction or cohort before Run.')
         if method=='association_rules':
             binary=' OR '.join(f'{e.ident(c)} NOT IN (0,1)' for c in features)
             invalid=scan(connection,f'SELECT count(*) AS n FROM {source} WHERE ({where}) AND ({binary})')[0]['n']

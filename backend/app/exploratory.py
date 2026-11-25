@@ -38,7 +38,9 @@ def run(frame, request, features, result):
     elif method in {'mannwhitney','kruskal'}:
         if request.group not in frame or request.group in features: raise HTTPException(422,'범주형 집단 열을 선택해 주세요.')
         groups=[]; labels=[]; excluded=[]
-        parts=frame.loc[frame[request.group].notna()].groupby(request.group,sort=False,observed=True)
+        h=request.hyperparameters
+        directional=method=='mannwhitney' and h.mannwhitney_alternative!='two-sided'
+        parts=frame.loc[frame[request.group].notna()].groupby(request.group,sort=directional,observed=True)
         if method=="kruskal" and parts.ngroups>20: raise HTTPException(422,"Kruskal–Wallis supports at most 20 input groups.")
         for label, part in parts:
             group=part[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy()
@@ -50,7 +52,16 @@ def run(frame, request, features, result):
         if method=='kruskal' and len(groups)<2: raise HTTPException(422,'Kruskal–Wallis requires at least two groups with 5 or more valid rows after exclusions.')
         if not 2<=len(groups)<=20 or (method=='mannwhitney' and len(groups)!=2): raise HTTPException(422,'Mann–Whitney는 정확히 2집단, Kruskal–Wallis는 2~20집단이 필요합니다.')
         if np.ptp(np.concatenate(groups))==0: raise HTTPException(422,'모든 관측값이 같아 순위 검정을 계산할 수 없습니다.')
-        test=stats.mannwhitneyu(*groups,alternative='two-sided',method='asymptotic') if method=='mannwhitney' else stats.kruskal(*groups)
+        if method=='mannwhitney':
+            parameters={'alternative':h.mannwhitney_alternative,'method':'asymptotic',
+                        'use_continuity':h.mannwhitney_continuity}
+            test=stats.mannwhitneyu(*groups,**parameters)
+            result['applied_parameters']={'estimator':'Mann–Whitney U','parameters':{
+                **parameters,'first_group':labels[0],'second_group':labels[1]}}
+            result['notes'].append(f'Mann–Whitney U and probability of superiority compare {labels[0]} (first group) with {labels[1]} (second group). The p-value uses a tie-adjusted normal approximation.')
+        else:
+            test=stats.kruskal(*groups)
+            result['notes'].append('Kruskal–Wallis uses a tie correction and an omnibus p-value.')
         result['metrics']=[{'label':'검정 통계량','value':test.statistic},{'label':'p-value','value':test.pvalue}]
         if method=='mannwhitney': result['metrics'].append({'label':'P(A>B)+0.5P(A=B)','value':test.statistic/(len(groups[0])*len(groups[1]))})
         result['tables']=[table('집단별 순위 검정 요약',pd.DataFrame([{'group':label,'count':len(g),'median':np.median(g)} for label,g in zip(labels,groups)]))]
@@ -60,7 +71,7 @@ def run(frame, request, features, result):
                 result['tables'].append(table('Excluded groups',pd.DataFrame(excluded)))
                 result['notes'].append('Groups with fewer than 5 finite observations were excluded: '+', '.join(f"{g['group']} ({g['valid_rows']})" for g in excluded)+'. Results apply only to the included groups, not all original groups.')
         result['used_rows']=sum(map(len,groups));result['dropped_rows']=len(frame)-result['used_rows']
-        result['notes'].append('분포·순위를 비교하며 분포 모양 가정 없이 단순한 중앙값 차이 검정으로 해석할 수 없습니다. 동률 보정 사용; Mann–Whitney는 연속성 보정 점근 양측 검정입니다. Kruskal 유의 결과만으로 차이가 있는 집단 쌍을 특정할 수 없습니다.')
+        result['notes'].append('분포·순위를 비교하며 분포 모양 가정 없이 단순한 중앙값 차이 검정으로 해석할 수 없습니다.')
     else:
         complete=frame[features].replace([np.inf,-np.inf],np.nan).dropna()
         if len(features)<1 or not 5<=len(complete)<=10000 or (complete.nunique()<2).all(): raise HTTPException(422,'LOF requires at least one numeric feature and 5–10,000 complete observations with variation.')

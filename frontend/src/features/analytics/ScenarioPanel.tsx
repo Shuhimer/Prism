@@ -4,21 +4,22 @@ import {HelpTip} from '../inputs/HelpTip';
 import './scenario.css';
 import { JointSupportDetails } from './JointSupportDetails';
 import { supportFields, supportTable, type JointSupport } from './inputSupport';
-import { ResponseSurface, type SurfaceData } from './ResponseSurface';
-import { ChartView } from '../charts/ChartView';
+import type { SurfaceData } from './ResponseSurface';
+import { AnalysisPlot } from './AnalysisPlot';
 import { chartOption } from '../charts/localizedChartOptions';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useMemo,useRef,useState } from 'react';
 import {RotateCcw,X} from 'lucide-react';
 import { api,post,waitJob,number } from '../../api';
-import { t } from '../../i18n';
+import { t, useLocale } from '../../i18n';
 import { uuid } from '../../types';
 import { Table,SelectField } from '../../components';
-import type { AnalysisResult,Job,Widget } from '../../types';
+import type { AnalysisResult,ChartResult,Job,Widget } from '../../types';
 export type ScenarioModel={features:string[];target:string;baseline:number[];minimum:number[];maximum:number[];classes?:string[]};
 type Prediction={prediction:number|string;probabilities?:Record<string,number>;joint_support?:JointSupport};
 type Outcome={surface?:SurfaceData;baseline:Prediction;scenario:Prediction;outside_training_range:string[];curve:Array<{input:number;prediction:number|string;probabilities?:Record<string,number>;extrapolated:boolean;joint_support?:JointSupport}>;notes:string[]};
 export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResult;runId:string;onSave:(w:Widget)=>void;canSave:boolean}) {
   const model=result.simulation!;
+  const language=useLocale();
   const [auto,setAuto]=useState(true),[previewBusy,setPreviewBusy]=useState(false);
   const requestRef=useRef<AbortController|null>(null);
   const saveRequest=useRef<AbortController|null>(null);
@@ -39,6 +40,24 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
   const changeGrid=(patch:Partial<typeof grid>)=>{setGrid({...grid,...patch});setDirty(true);};
   const selectAxis=(axis:'x'|'y',feature:string)=>{const i=model.features.indexOf(feature),other=axis==='x'?'y':'x',previous=model.features.indexOf(grid[axis]);changeGrid({...(feature===grid[other]?{[other]:grid[axis],[other+'_lower']:model.minimum[previous],[other+'_upper']:model.maximum[previous]}:{}),[axis]:feature,[axis+'_lower']:model.minimum[i],[axis+'_upper']:model.maximum[i]});};
   const [outcome,setOutcome]=useState<Outcome|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const previewPlot=useMemo<ChartResult|null>(() => {
+    if(outcome?.surface)return {kind:'heatmap',source_rows:outcome.surface.cells.length,data:[],surface:outcome.surface};
+    if(!outcome?.curve.length)return null;
+    return {
+      kind:'scatter',source_rows:outcome.curve.length,x_label:outcomeVary,
+      y_label:outcome.scenario.probabilities?t('Class probability'):model.target,
+      data:[
+        ...outcome.curve.flatMap(row=>row.probabilities
+          ? Object.entries(row.probabilities).map(([group,y])=>({x:row.input,y,size:1,group}))
+          : typeof row.prediction==='number'?[{x:row.input,y:row.prediction,size:1,group:t('Prediction')}]:[]),
+        ...(typeof outcome.scenario.prediction==='number'
+          ? [{x:outcomeValues[outcomeVary],y:outcome.scenario.prediction,size:8,group:t('Current scenario')}]:[]),
+      ],
+    };
+  },[outcome,outcomeVary,outcomeValues,model.target,language]);
+  const previewOption=useMemo(()=>previewPlot&&!previewPlot.surface
+    ? chartOption({kind:'scatter',color:'#6c5ce7',x:outcomeVary,y:model.target},previewPlot):null,
+    [previewPlot,outcomeVary,model.target]);
   function removePredictor(name:string){
     const next=active.filter(f=>f!==name),i=model.features.indexOf(name);
     setActive(next);setValues({...values,[name]:model.baseline[i]});
@@ -114,9 +133,8 @@ export function ScenarioPanel({result,runId,onSave,canSave}:{result:AnalysisResu
     {!outcome&&<p className="small-note">{t('Adjust predictors and compare predictions to see the result here.')}</p>}
     {outcome&&<><div className="scenario-metrics"><div><span>{t('Baseline')}</span><strong>{typeof outcome.baseline.prediction==='number'?number(outcome.baseline.prediction):outcome.baseline.prediction}</strong></div><div><span>{t('Scenario')}</span><strong>{typeof outcome.scenario.prediction==='number'?number(outcome.scenario.prediction):outcome.scenario.prediction}</strong></div>{typeof outcome.baseline.prediction==='number'&&typeof outcome.scenario.prediction==='number'&&<div><span>{t('Change from baseline')}</span><strong>{number(outcome.scenario.prediction-outcome.baseline.prediction)}</strong></div>}</div>{outcome.outside_training_range.length>0&&<p role="status">{t('Outside training range')}: {outcome.outside_training_range.join(', ')}</p>}
     {outcome.scenario.probabilities&&<details><summary>{t('Class probabilities')}</summary><Table columns={['Class','Baseline probability','Scenario probability']} rows={Object.entries(outcome.scenario.probabilities).map(([label,p])=>({'Class':label,'Baseline probability':outcome.baseline.probabilities?.[label]??null,'Scenario probability':p}))}/></details>}
-    {outcome.surface&&<ResponseSurface data={outcome.surface} onView={view=>setGrid(previous=>({...previous,...view}))}/>}
+    {previewPlot&&<AnalysisPlot plot={previewPlot} option={previewOption} resultKey={JSON.stringify([runId,previewPlot.surface?.x_label||outcomeVary,previewPlot.surface?.y_label])} onSurfaceView={view=>setGrid(previous=>({...previous,...view}))}/>}
     {outcome.surface&&<details><summary>{t('Grid values')}</summary><Table {...supportTable({title:'Two-predictor response grid',columns:['x','y','value','extrapolated','support_status','support_reason','support_distance'],rows:outcome.surface.cells},t)}/></details>}
-    {outcome.curve.length>0&&<ChartView option={chartOption({kind:'scatter',color:'#6c5ce7',x:outcomeVary,y:model.target},{kind:'scatter',source_rows:outcome.curve.length,x_label:outcomeVary,y_label:outcome.scenario.probabilities?t('Class probability'):model.target,data:[...outcome.curve.flatMap(r=>r.probabilities?Object.entries(r.probabilities).map(([label,value])=>({x:r.input,y:value,size:1,group:label})):typeof r.prediction==='number'?[{x:r.input,y:r.prediction,size:1,group:t('Prediction')}]:[]),...(typeof outcome.scenario.prediction==='number'?[{x:outcomeValues[outcomeVary],y:outcome.scenario.prediction,size:8,group:t('Current scenario')}]:[])]})}/>}
     {outcome.curve.length>0&&<details><summary>{t('Sensitivity values')}</summary><Table {...supportTable({title:'Prediction sensitivity',columns:['Input','Prediction','Extrapolated','support_status','support_reason','support_distance'],rows:outcome.curve.map(r=>({'Input':r.input,'Prediction':r.prediction,'Extrapolated':String(r.extrapolated),...supportFields(r.joint_support)}))},t)}/></details>}<JointSupportDetails value={outcome.scenario.joint_support}/></>}
     </div></div>
   </section>;

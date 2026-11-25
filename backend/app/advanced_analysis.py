@@ -46,16 +46,25 @@ def run(frame,request,features,result):
         if len(features)!=2:fail('Paired tests require two matched measurements.')
         a,b=data.iloc[:,0].to_numpy(),data.iloc[:,1].to_numpy()
         if not np.any(a!=b):fail('Wilcoxon requires at least one nonzero paired difference.')
-        test=stats.wilcoxon(a,b,zero_method='wilcox',correction=True,method='approx')
+        h=request.hyperparameters
+        parameters={'alternative':h.wilcoxon_alternative,'zero_method':h.wilcoxon_zero_method,
+                    'correction':h.wilcoxon_correction,'method':'approx'}
+        test=stats.wilcoxon(a,b,**parameters)
         result['metrics']=[metric('검정 통계량',test.statistic),metric('p-value',test.pvalue)]
+        result['applied_parameters']={'estimator':'Wilcoxon signed-rank','parameters':parameters}
+        result['notes'].append(f'Paired differences use {features[0]} minus {features[1]}. The p-value uses a normal approximation.')
     elif method=='levene':
         if request.group not in frame or request.group in features: fail('범주형 집단 열이 필요합니다.')
         groups=[g[features[0]].replace([np.inf,-np.inf],np.nan).dropna().to_numpy() for _,g in frame.loc[frame[request.group].notna()].groupby(request.group,sort=False)]
         if not 2<=len(groups)<=20 or any(len(g)<3 for g in groups): fail('2~20집단, 각 집단 유효 관측 3개 이상이 필요합니다.')
         if all(np.ptp(g)==0 for g in groups): fail('집단 내 변동이 없습니다.')
-        test=stats.levene(*groups,center='median');result['metrics']=[metric('Brown–Forsythe W',test.statistic),metric('p-value',test.pvalue)]
+        center=request.hyperparameters.levene_center
+        test=stats.levene(*groups,center=center)
+        title='Brown–Forsythe' if center=='median' else 'Levene'
+        result['metrics']=[metric(f'{title} W',test.statistic),metric('p-value',test.pvalue)]
+        result['applied_parameters']={'estimator':title,'parameters':{'center':center}}
         result.update(used_rows=sum(map(len,groups)),dropped_rows=len(frame)-sum(map(len,groups)))
-        result['notes'].append('해당 변수의 집단별 분산 동질성을 중앙값 중심 Levene(Brown–Forsythe) 방식으로 검정합니다.')
+        result['notes'].append(f'{title} tests equality of group variances using absolute deviations from each group {center}.')
     elif method=='friedman':
         if len(features)<3 or len(data)<10: fail('Friedman에는 대응 조건 3개 이상, 완전한 블록 10개 이상이 필요합니다.')
         if (data.nunique(axis=1)==1).all(): fail('조건 간 순위 차이가 없습니다.')

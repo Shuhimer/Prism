@@ -87,7 +87,11 @@ def rank(columns, stats, rows, request):
     if method=='kmeans':min_rows=max(min_rows,request.k+1)
     from .additional.catalog import get_spec
     spec=get_spec(method)
-    from .recommendation_constraints import additional_limits,capacity,count_target_domain,COUNT_TARGET
+    from .recommendation_constraints import additional_limits,capacity,count_target_domain,COUNT_TARGET,interaction_capacity,regression_interactions
+    interactions=regression_interactions(request)
+    if interactions:
+        from .ols_terms import MAX_INTERACTION_PREDICTORS
+        minimum=2;maximum=min(maximum,MAX_INTERACTION_PREDICTORS)
     dynamic=additional_limits(request)
     if dynamic:
         min_rows=dynamic['minimum_rows'];minimum=max(minimum,dynamic['minimum_features'])
@@ -157,7 +161,9 @@ def rank(columns, stats, rows, request):
     eligible=[item for item in candidates if item['eligible']]
     # Respect multivariate complete-case degrees of freedom conservatively per column;
     # actual intersections/covariance still belong to preflight, not marginal metadata.
-    if method in SUPERVISED|MINING|{'hotelling'} and eligible:
+    if interactions:
+        maximum=interaction_capacity(eligible,maximum,request)
+    elif method in SUPERVISED|MINING|{'hotelling'} and eligible:
         maximum=min(maximum,max(0,min(min(item['joint_count'],request.sample_size) if request.execution_mode=='sample' else item['joint_count'] for item in eligible[:maximum])-3))
     maximum=capacity(eligible,maximum,request,dynamic)
     selected=[item['column'] for item in eligible[:maximum]]
@@ -196,6 +202,8 @@ def recommend(identifier, request):
                 result=scan(connection,f'SELECT {",".join(expressions)} FROM ({source}) AS candidates')[0]
                 for i,column in enumerate(batch):stats[column['name']]['joint_count']=result[f'n{i}']
     result=rank(columns,stats,profile['rows'],request)
+    from .recommendation_constraints import refine_regression_interactions
+    result=refine_regression_interactions(identifier,request,profile,result,scan)
     from .recommendation_joint import refine
     result=refine(identifier,request,profile,result)
     from .recommendation_categories import refine as category_refine
