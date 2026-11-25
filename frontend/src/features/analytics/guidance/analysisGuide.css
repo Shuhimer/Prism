@@ -11,3 +11,52 @@
 .app-shell:has(.agent-host-slot[data-mode=dock]) .guide-goals{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:1000px){.guide-goals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.guide-question-panel{padding:16px}.guide-question-heading h2{font-size:18px}.guide-goals,.guide-result-notes,.app-shell:has(.agent-host-slot[data-mode=dock]) .guide-goals{grid-template-columns:minmax(0,1fr)}.guide-goals>.guide-option{min-height:82px}.guide-option{padding:14px}.guide-stages{font-size:11px;gap:5px}.guide-result-notes{gap:14px}.guide-bottom{align-items:stretch;flex-direction:column}}
+
+
+/* Keep answered questions available while the next decision remains the main task. */
+.analysis-guide { container-type:inline-size; }
+.guide-workspace { display:grid;gap:16px;min-width:0;align-items:start; }
+.guide-context { min-width:0;padding:14px 16px;background:var(--surface-muted);border:1px solid var(--divider);border-radius:8px; }
+.guide-context>h2 { margin:0;font-size:13px; }
+.guide-context-intro { font-size:12px;line-height:1.6;color:var(--text-muted);margin:8px 0 12px; }
+.guide-context .guide-answer-trail { display:flex;flex-wrap:nowrap;align-items:stretch;overflow:auto;gap:8px;padding:2px;overscroll-behavior:contain; }
+.guide-context .guide-answer-trail>button { display:flex;align-items:flex-start;gap:8px;flex:0 0 210px;padding:10px;border-radius:6px;min-width:0;color:var(--text); }
+.guide-answer-number { display:grid;place-items:center;width:20px;height:20px;flex:none;border:1px solid var(--divider);border-radius:50%;font-size:11px; }
+.guide-answer-content { min-width:0;flex:1;display:grid;gap:4px; }
+.guide-answer-content>small { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.4;color:var(--text-muted); }
+.guide-answer-content>strong { font-size:12px;line-height:1.5;font-weight:600;overflow-wrap:anywhere; }
+.guide-answer-trail>button>svg { flex:none;margin-top:3px;color:var(--text-muted); }
+.guide-answer-trail>button:focus-visible { outline:2px solid var(--focus);outline-offset:1px; }
+.guide-current-step { display:none;margin-top:12px;border-inline-start:2px solid var(--accent);padding-inline-start:10px; }
+.guide-current-step>span { display:block;font-size:11px;color:var(--accent);font-weight:600; }
+.guide-current-step>strong { display:block;margin-top:4px;font-size:12px;line-height:1.5;overflow-wrap:anywhere; }
+.guide-question-position { display:block;font-size:11px;color:var(--accent);font-weight:600;margin-bottom:6px; }
+.guide-context[data-empty=true] { display:none; }
+.guide-context-intro { display:none; }
+.guide-launch-note { margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--text-muted); }
+.guide-candidate-rationale { flex:1; }
+.guide-candidate-rationale>h4 { margin:0 0 6px;font-size:11px;font-weight:600; }
+.guide-candidate-rationale>p { margin:0;font-size:12px;line-height:1.65;color:var(--text-muted); }
+.guide-candidate .guide-candidate-unavailable { flex:none;padding:8px;background:var(--surface-muted);border-radius:4px;font-size:11px; }
+@container(min-width:900px) {
+ .guide-workspace { grid-template-columns:230px minmax(0,1fr);gap:20px; }
+ .guide-context:not([data-empty=true]) { display:block;position:sticky;top:84px;max-height:calc(100dvh - 110px);overflow:auto;overscroll-behavior:contain; }
+ .guide-context-intro { display:block; }
+ .guide-context .guide-answer-trail { display:grid;overflow:visible; }
+ .guide-context .guide-answer-trail>button { flex:auto;width:100%; }
+ .guide-answer-content>small { display:block;overflow:visible; }
+ .guide-current-step { display:block; }
+ .guide-workspace .guide-question-panel { padding:22px; }
+ .guide-workspace .guide-goals { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .guide-workspace .guide-goals>.guide-option { min-height:96px; }
+ .guide-workspace .guide-candidates { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+}
+
+.guide-option-copy { display:grid;gap:6px; }
+.guide-option-copy>strong { font-size:13px;font-weight:600; }
+.guide-option-copy>small { font-size:12px;line-height:1.5;color:var(--text-muted);font-weight:400; }
+.guide-workspace:has(.guide-context[data-empty=true]) { grid-template-columns:minmax(0,1fr); }
+@container(min-width:900px) {
+ .guide-workspace:has(.guide-context[data-empty=true]) .guide-goals { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .guide-workspace:has(.guide-context[data-empty=true]) .guide-goals>.guide-option { min-height:120px; }
+}

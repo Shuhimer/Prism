@@ -120,6 +120,12 @@ def run(review, language='en'):
                 expect(page.locator('[data-guide-method="paired_t"]')).to_be_visible()
                 expect(page.locator('[data-guide-method="ttest"]')).to_have_count(0)
                 review.capture(page, '03-paired-result.png')
+                page.locator('[data-guide-method="paired_t"]').click()
+                expect(page.locator('.analysis-method-choice')).not_to_have_attribute('open', '')
+                expect(page.locator('.feature-selector input:checked')).to_have_count(0)
+                expect(page.get_by_role('button', name='Run analysis', exact=True)).to_be_disabled()
+                page.locator('.page-actions').get_by_role('button', name='Choose by purpose').click()
+                expect(page.locator('[data-guide-method="paired_t"]')).to_be_visible()
 
                 # Unknown design must clarify and offer descriptive exploration.
                 page.locator('.guide-answer-trail button').nth(2).click()
@@ -199,6 +205,9 @@ def run(review, language='en'):
                         saved=page.get_by_role('combobox',name='Saved analysis runs')
                         expect(saved.locator('option').nth(1)).to_be_attached(timeout=15000)
                         saved.select_option(index=1)
+                        # Restoring a run opens its result. Reopen settings to inspect Run.
+                        expect(page.locator('.analysis-meta')).to_be_visible()
+                        page.locator('.analysis-edit-settings').click()
                     else:
                         question.get_by_role('button',name='Confirm these columns').click()
                     expect(execute).to_be_enabled(timeout=30000)

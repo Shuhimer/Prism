@@ -23,11 +23,11 @@ def methods(answers):
     ({'goal': 'compare', 'compare_outcome': 'ordinal', 'ordinal_design': 'paired', 'ordinal_conditions': 'two'}, ['wilcoxon']),
     ({'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'independent', 'categorical_size': 'binary'}, ['chi_square', 'fisher_exact']),
     ({'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'paired', 'categorical_pair': 'binary'}, ['mcnemar']),
-    ({'goal': 'association', 'association_kind': 'numeric'}, ['correlation', 'kendall']),
-    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'understand', 'explanation_outcome': 'numeric'}, ['regression']),
-    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'numeric'}, ['regression', 'ridge', 'random_forest_regression']),
-    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'categorical'}, ['logistic_classification', 'decision_tree_classification', 'random_forest_classification']),
-    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count'}, ['poisson_regression', 'descriptive']),
+    ({'goal': 'association', 'association_kind': 'numeric', 'association_numeric_form': 'linear'}, ['correlation']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'understand', 'explanation_outcome': 'numeric', 'explanation_predictors': 'many'}, ['regression']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'numeric', 'prediction_predictors': 'many'}, ['regression', 'ridge', 'random_forest_regression']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'categorical', 'prediction_categories': 'multiclass'}, ['logistic_classification', 'decision_tree_classification', 'random_forest_classification']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count', 'count_exposure': 'equal'}, ['poisson_regression', 'descriptive']),
     ({'goal': 'time', 'time_goal': 'change'}, ['ruptures', 'pettitt', 'cusum']),
     ({'goal': 'structure', 'structure_goal': 'dimensions'}, ['pca']),
 ])
@@ -38,7 +38,7 @@ def test_question_and_study_design_select_existing_appropriate_candidates(answer
 
 @pytest.mark.parametrize('answers', [
     {'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'unknown'},
-    {'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'complex'},
+    {'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'complex', 'complex_comparison': 'unknown'},
     {'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'unknown'},
     {'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'paired', 'categorical_pair': 'other'},
     {'goal': 'modeling', 'modeling_design': 'time'},
@@ -53,7 +53,7 @@ def test_ambiguous_or_unsupported_design_never_silently_selects_an_inferential_s
 
 def test_count_guidance_explains_equal_exposure_and_poisson_assumptions():
     result = guide({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict',
-                    'prediction_outcome': 'special', 'special_outcome': 'count'})
+                    'prediction_outcome': 'special', 'special_outcome': 'count', 'count_exposure': 'equal'})
     explanation = json.dumps(result, ensure_ascii=False).lower()
     assert 'nonnegative integer' in explanation and 'equal exposure' in explanation
     assert 'offset' in explanation and 'dispersion' in explanation
@@ -143,8 +143,59 @@ def test_explicit_foundation_purposes_preserve_question_first_guidance(purpose, 
     answers = {'goal': 'diagnostics', 'reference_question': purpose}
     result = guide(answers)
     assert methods(answers) == expected
-    assert result['version'] == 2
+    assert result['version'] == 3
     assert result['checks'] and result['next_steps']
     if purpose == 'normality':
         assert 'not a required gate' in ' '.join(result['next_steps'])
         assert 'does not select a test' in ' '.join(result['checks'])
+
+
+@pytest.mark.parametrize(('answers', 'node_id'), [
+    ({'goal': 'association', 'association_kind': 'numeric'}, 'association_numeric_form'),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'numeric'}, 'prediction_predictors'),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'understand', 'explanation_outcome': 'categorical'}, 'explanation_categories'),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count'}, 'count_exposure'),
+])
+def test_valid_existing_prefixes_ask_the_new_design_question(answers, node_id):
+    current = guide(answers)
+    assert current['status'] == 'question'
+    assert current['node_id'] == node_id
+    assert current['answers'] == answers
+    assert current['recommendations'] == []
+
+
+def test_rank_relationship_never_launches_the_default_pearson_configuration():
+    rank = guide({'goal': 'association', 'association_kind': 'numeric', 'association_numeric_form': 'monotonic'})
+    assert [row['method'] for row in rank['recommendations']] == ['kendall']
+    assert 'exactly two' in ' '.join(rank['checks'])
+    assert 'select it explicitly' in ' '.join(rank['next_steps'])
+
+
+@pytest.mark.parametrize(('answers', 'expected'), [
+    ({'goal': 'compare', 'compare_outcome': 'joint_numeric', 'joint_numeric_question': 'reference'}, ['hotelling']),
+    ({'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'reference', 'categorical_reference': 'binary'}, ['binomial_test']),
+    ({'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'reference', 'categorical_reference': 'distribution'}, ['chi_square_gof']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'numeric', 'prediction_predictors': 'one'}, ['regression']),
+    ({'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'categorical', 'prediction_categories': 'binary'}, ['logistic_classification', 'decision_tree_classification', 'random_forest_classification']),
+])
+def test_explicit_supported_structures_recommend_only_existing_native_contracts(answers, expected):
+    assert methods(answers) == expected
+    assert guide(answers)['status'] == 'ready'
+
+
+@pytest.mark.parametrize('answers', [
+    {'goal': 'association', 'association_kind': 'numeric', 'association_numeric_form': 'unknown'},
+    {'goal': 'compare', 'compare_outcome': 'joint_numeric', 'joint_numeric_question': 'groups'},
+    {'goal': 'compare', 'compare_outcome': 'joint_numeric', 'joint_numeric_question': 'paired'},
+    {'goal': 'compare', 'compare_outcome': 'numeric', 'numeric_design': 'complex', 'complex_comparison': 'factors'},
+    {'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'complex', 'categorical_repeated': 'binary'},
+    {'goal': 'compare', 'compare_outcome': 'categorical', 'categorical_design': 'independent', 'categorical_size': 'sparse_larger'},
+    {'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'multiple'},
+    {'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'categorical', 'prediction_categories': 'ordinal'},
+    *[{'goal': 'modeling', 'modeling_design': 'independent', 'modeling_purpose': 'predict', 'prediction_outcome': 'special', 'special_outcome': 'count', 'count_exposure': exposure} for exposure in ['unequal', 'rate', 'unknown']],
+])
+def test_unsupported_joint_repeated_ordinal_or_exposure_designs_are_explicit_clarification(answers):
+    current = guide(answers)
+    assert current['status'] == 'clarify'
+    assert methods(answers) == ['descriptive']
+    assert current['checks'] and current['next_steps']

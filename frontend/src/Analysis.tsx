@@ -89,8 +89,9 @@ const categoricalPair=(method:AnalysisMethod)=>['chi_square','mcnemar','fisher_e
 const regressions = [...additionalIds('regression'),'regression_compare','regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'];
 const changes = ['cusum','pettitt'];
 
-export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=false,reuseComparison,guide,onGuide,onExplore,onChart,category, requestedRun, onRestored, dataset, mining, onResult, initialMethod, onSave, canSave = true, shared = false, onOpenDataset, onConfig }: { initialDescriptiveColumn?:string;initialGuidedComparison?:boolean;reuseComparison?:{id:string;method:AnalysisMethod};guide?:GuidePosition;onGuide?:()=>void;onExplore?:()=>void;onChart?:()=>void;category?:AnalysisCategory; requestedRun?:string; onRestored?:(method:AnalysisMethod)=>void; onConfig?:(config:AnalysisConfig) => void; dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null, reference?:VisibleAnalysisReference) => void; initialMethod?: AnalysisMethod; onSave: (widget: Widget) => void; canSave?: boolean; shared?: boolean; onOpenDataset: (id: string) => Promise<void> }) {
+export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=false,guideSetup,guide,onGuide,onExplore,onChart,category, requestedRun, onRestored, dataset, mining, onResult, initialMethod, onSave, canSave = true, shared = false, onOpenDataset, onConfig }: { initialDescriptiveColumn?:string;initialGuidedComparison?:boolean;guideSetup?:{id:string;method:AnalysisMethod;confirmRoles:boolean};guide?:GuidePosition;onGuide?:()=>void;onExplore?:()=>void;onChart?:()=>void;category?:AnalysisCategory; requestedRun?:string; onRestored?:(method:AnalysisMethod)=>void; onConfig?:(config:AnalysisConfig) => void; dataset: Dataset | null; mining: boolean; onResult: (result: AnalysisResult | null, reference?:VisibleAnalysisReference) => void; initialMethod?: AnalysisMethod; onSave: (widget: Widget) => void; canSave?: boolean; shared?: boolean; onOpenDataset: (id: string) => Promise<void> }) {
   const contextMenu=useContextMenu();
+  const reuseComparison=guideSetup?.confirmRoles?guideSetup:undefined;
   const settingsRef=useRef<HTMLElement>(null);
   const settingsDisclosureRef=useRef<HTMLDetailsElement>(null);
   const runStatusId=useId();
@@ -185,8 +186,12 @@ export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=fals
     const columns=dataset?.columns.filter(col=>col.numeric).map(col=>col.name)||[];
     const chooseRoles=initialGuidedComparison&&initialMethod&&comparisonQuestion(initialMethod);
     descriptiveSelection.current=initialDescriptiveColumn?[initialDescriptiveColumn]:null;
-    const target=columns.at(-1)||'';
-    setConfig(previous=>({...previous,positive_category:'',classification_positive_class:null,gof_expected:[],features:chooseRoles?[]:previous.method==='descriptive'?descriptiveInitialFeatures(dataset?.columns||[],featurePolicies,descriptiveSelection.current):categoricalPair(previous.method)||categoricalSingle(previous.method)?[]:columns.filter(name=>!(regressions.includes(previous.method)||classifiers.includes(previous.method)||previous.method==='cox_ph')||name!==target).slice(0,Math.min(3,analysisFeatureLimit(previous.method,featurePolicies,columns.length))),target:categoricalPair(previous.method)?'':target,group:chooseRoles||categoricalPair(previous.method)||additionalFamily(previous.method)==='optimization'?'':compatibleAnalysisGroup(previous.method,dataset?.columns.find(col=>!col.numeric&&col.unique>=2&&col.unique<=20)?.name||'',dataset?.columns||[])}));
+    const guidedModel=guideSetup?.method===initialMethod && !!initialMethod &&
+      (regressions.includes(initialMethod)||classifiers.includes(initialMethod));
+    const guidedPair=guideSetup?.method===initialMethod && !!initialMethod &&
+      ['paired_t','wilcoxon','friedman','mcnemar'].includes(initialMethod);
+    const target=guidedModel?'':columns.at(-1)||'';
+    setConfig(previous=>({...previous,positive_category:'',classification_positive_class:null,gof_expected:[],...(guidedModel&&guide?.answers.modeling_design==='independent'?{observation_unit:'independent' as const}:{}),features:chooseRoles||guidedModel||guidedPair?[]:previous.method==='descriptive'?descriptiveInitialFeatures(dataset?.columns||[],featurePolicies,descriptiveSelection.current):categoricalPair(previous.method)||categoricalSingle(previous.method)?[]:columns.filter(name=>!(regressions.includes(previous.method)||classifiers.includes(previous.method)||previous.method==='cox_ph')||name!==target).slice(0,Math.min(3,analysisFeatureLimit(previous.method,featurePolicies,columns.length))),target:categoricalPair(previous.method)?'':target,group:chooseRoles||categoricalPair(previous.method)||additionalFamily(previous.method)==='optimization'?'':compatibleAnalysisGroup(previous.method,dataset?.columns.find(col=>!col.numeric&&col.unique>=2&&col.unique<=20)?.name||'',dataset?.columns||[])}));
     setResult(null);onResult(null);
   },[dataset?.id]);
   useEffect(() => {
@@ -197,6 +202,13 @@ export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=fals
     setConfig(previous=>({...previous,method,algorithm_parameters:{},objective:{},integer_features:[],persist_model:false,execution_mode:'auto',group:additionalFamily(method)==='optimization'?'':compatibleAnalysisGroup(method,previous.group,dataset?.columns||[]),features:method==='descriptive'?descriptiveInitialFeatures(dataset?.columns||[],featurePolicies,descriptiveSelection.current):categoricalPair(method)||categoricalSingle(method)?[]:compatibleAnalysisFeatures(method,categoricalPair(previous.method)?numeric.map(column=>column.name).slice(0,3):previous.features,dataset?.columns||[],featurePolicies,analysisRoleColumns({...previous,method})),tuning:{enabled:false},...(['ecdf','qq','onesample_t','ttest','paired_t','hotelling','hdbscan','bootstrap_mean_ci','agglomerative_clustering','welch_anova','seasonal_decompose'].includes(method)?{execution_mode:'auto' as const,persist_model:false}:{}),...(categoricalPair(method)?{execution_mode:'auto' as const,persist_model:false,target:'',group:''}:{})}));
     setResult(null);onResult(null);
   },[category?.id,mining]);
+  const openedGuideSetup=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    if(!guideSetup || requestedRun || config.method!==guideSetup.method || openedGuideSetup.current===guideSetup.id)return;
+    setMethodChoiceOpen(false);
+    const frame=requestAnimationFrame(()=>{openedGuideSetup.current=guideSetup.id;showSettings();});
+    return ()=>cancelAnimationFrame(frame);
+  },[guideSetup?.id,requestedRun,config.method]);
   useEffect(()=>{if(requestedRun)void restore(requestedRun);},[requestedRun]);
   const language=useLocale();
   const option = useMemo(() => result?.plot ? chartOption({ kind: result.plot.kind, color: '#6c5ce7', x: config.method === 'pca' ? 'PC1' : config.features[0], y: config.method === 'pca' ? 'PC2' : config.features[1] }, result.plot) : null, [result,language]);
@@ -283,19 +295,23 @@ export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=fals
   const [classLevelCache,setClassLevelCache]=useState<{key:string;levels:NonNullable<AnalysisPreflight['class_levels']>}|null>(null);
   const previousCategoricalSource=useRef(categoricalSource);
   useEffect(()=>{if(previousCategoricalSource.current!==categoricalSource){previousCategoricalSource.current=categoricalSource;setConfig(previous=>previous.method==='mcnemar'||categoricalSingle(previous.method)?{...previous,positive_category:'',gof_expected:[]}:previous);}},[categoricalSource]);
+  const guidedPrediction=guideSetup?.method===config.method &&
+    (regressions.includes(config.method)||classifiers.includes(config.method));
+  const missingPredictionRole=guidedPrediction&&(!config.target?'target':!config.features.length?'features':null);
+  const targetLabel=classifiers.includes(config.method)?'Category to predict':'Outcome to explain or predict (Y)';
   const validationKey=analysisValidationToken(analysisDatasetToken(dataset),analysisPayload(config));
   const [validationRetry,setValidationRetry]=useState(0),[validationFailed,setValidationFailed]=useState(false);
   const [validatedKey,setValidatedKey]=useState('');
   useEffect(()=>{
     setPreflight(null);setValidationFailed(false);if(!dataset)return;
-    if(missingComparisonRoles){
+    if(missingComparisonRoles||missingPredictionRole){
       setChecking(false);setValidatedKey(validationKey);setPreflight(null);return;
     }
     if(hasIncompleteNumbers(analysisPayload(config))){setChecking(false);setValidatedKey(validationKey);setPreflight({valid:false,errors:[t('Complete numeric model settings before running the analysis.')],warnings:[],valid_rows:null});return;}
     const controller=new AbortController();setChecking(true);
     const timer=setTimeout(()=>{api<AnalysisPreflight>(`/datasets/${dataset.id}/analysis/validate`,{...post(analysisPayload(config)),signal:controller.signal}).then(value=>{if(controller.signal.aborted)return;setPreflight(value);setValidatedKey(validationKey);if(value.class_levels)setClassLevelCache({key:classLevelsKey,levels:value.class_levels});if(value.category_levels)setCategoryLevelCache({key:categoryLevelsKey,levels:value.category_levels});}).catch(error=>{if(!controller.signal.aborted){setValidationFailed(true);setPreflight({valid:false,errors:[error instanceof Error?error.message:t('Input validation failed. Check the configuration or reload the dataset.')],warnings:[],valid_rows:null});}}).finally(()=>{if(!controller.signal.aborted)setChecking(false);});},500);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[dataset?.id,validationKey,validationRetry]);
+  },[dataset?.id,validationKey,validationRetry,missingPredictionRole]);
   useEffect(()=>{
     const scope=validatedKey===validationKey?preflight?.scope:undefined;
     if(!scope||busy||config.execution_mode!=='sample')return;
@@ -361,7 +377,7 @@ export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=fals
   const validationPending=checking||(!validationFailed&&validatedKey!==validationKey);
   const requiredInputs=hasRequiredAnalysisFeatures(config);
   const runReady=!busy&&!comparisonBlocked&&!!dataset&&requiredInputs&&!validationPending&&!!preflight?.valid;
-  const runStatus=busy?t("분석 중…"):missingComparisonRoles?t(!config.group?'Choose a group column':'Choose measurements'):reviewComparison?t('Confirm the group and measurements to run this comparison.'):validationPending?t('Checking analysis inputs…'):runReady?t('분석 준비 완료'):!requiredInputs?t(config.method==='binomial_test'&&config.features[0]?'Success category':config.method==='mcnemar'&&config.features.every(Boolean)?'Positive state':'Select a column'):t("분석 조건을 확인해 주세요");
+  const runStatus=busy?t("분석 중…"):missingPredictionRole?t(missingPredictionRole==='target'?targetLabel:'Predictors'):missingComparisonRoles?t(!config.group?'Choose a group column':'Choose measurements'):reviewComparison?t('Confirm the group and measurements to run this comparison.'):validationPending?t('Checking analysis inputs…'):runReady?t('분석 준비 완료'):!requiredInputs?t(config.method==='binomial_test'&&config.features[0]?'Success category':config.method==='mcnemar'&&config.features.every(Boolean)?'Positive state':'Select a column'):t("분석 조건을 확인해 주세요");
   function focusInputIssue(){
     if(settingsDisclosureRef.current)settingsDisclosureRef.current.open=true;
     if(missingComparisonRoles){editComparisonRole(!config.group?'group':'features');return;}
@@ -372,7 +388,9 @@ export function Analysis({ initialDescriptiveColumn,initialGuidedComparison=fals
     const invalidFeatureCount=inputPolicy&&(featureCount<inputPolicy.minimum||inputPolicy.maximum!=null&&featureCount>inputPolicy.maximum);
     const missingCategoryState=config.method==='binomial_test'&&featureCount===1&&!config.positive_category?'Success category':config.method==='mcnemar'&&featureCount===2&&!config.positive_category?'Positive state':null;
     let target:HTMLElement|null|undefined;
-    if(reviewComparison)target=panel.querySelector<HTMLElement>('.comparison-question-confirm button');
+    if(missingPredictionRole==='target')target=controls.find(control=>control.getAttribute('aria-label')===t(targetLabel));
+    else if(missingPredictionRole==='features')target=panel.querySelector<HTMLElement>('.feature-search input');
+    else if(reviewComparison)target=panel.querySelector<HTMLElement>('.comparison-question-confirm button');
     else if(validationFailed)target=panel.querySelector<HTMLElement>('[data-validation-retry]');
     else {
       target=panel.querySelector<HTMLElement>('[aria-invalid=true],input:invalid');

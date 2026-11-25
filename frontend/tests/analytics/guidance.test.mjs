@@ -69,7 +69,7 @@ test('invalid options, answers outside the active path and cycles reject',()=>{
 });
 
 test('reference and normality purposes are explicit optional branches preserving existing routes',()=>{
- assert.equal(spec.version,2);
+ assert.equal(spec.version,3);
  assert.equal(walkGuide(spec,{goal:'describe'}).node_id,'describe');
  for(const [purpose,expected] of Object.entries({proportion:['binomial_test'],categorical:['chi_square_gof'],median:['sign_test'],normality:['qq','normality']})){
   const position=walkGuide(spec,{goal:'diagnostics',reference_question:purpose});
@@ -88,4 +88,35 @@ test('workflow reflects executable inputs without marking assumptions or inspect
  assert.equal(workflowStage({busy:false,hasResult:false,checking:false,valid:true}),'run');
  assert.equal(workflowStage({busy:true,hasResult:false,checking:false,valid:true}),'run');
  assert.equal(workflowStage({busy:false,hasResult:true,checking:true,valid:false}),'read');
+});
+
+test('relationship form and model structure remain explicit nested questions',()=>{
+ assert.equal(walkGuide(spec,{goal:'association',association_kind:'numeric'}).node_id,'association_numeric_form');
+ const rank=walkGuide(spec,{goal:'association',association_kind:'numeric',association_numeric_form:'monotonic'});
+ assert.deepEqual(rank.node.recommendations.map(item=>item.method),['kendall']);
+ const model={goal:'modeling',modeling_design:'independent',modeling_purpose:'predict'};
+ assert.equal(walkGuide(spec,{...model,prediction_outcome:'numeric'}).node_id,'prediction_predictors');
+ assert.equal(walkGuide(spec,{...model,prediction_outcome:'categorical'}).node_id,'prediction_categories');
+ const count={...model,prediction_outcome:'special',special_outcome:'count'};
+ assert.equal(walkGuide(spec,count).node_id,'count_exposure');
+ for(const exposure of ['unequal','rate','unknown']){
+  const leaf=walkGuide(spec,{...count,count_exposure:exposure}).node;
+  assert.equal(leaf.status,'clarify');assert.deepEqual(leaf.recommendations.map(item=>item.method),['descriptive']);
+ }
+ const revised=answerGuide(spec,{...count,count_exposure:'equal'},'prediction_outcome','categorical');
+ assert.deepEqual(revised,{...model,prediction_outcome:'categorical'});
+});
+
+test('every service-owned guide phrase is available in Korean and English',async()=>{
+ const keys=new Set();
+ for(const node of Object.values(spec.nodes)){
+  keys.add(node.title);if(node.help)keys.add(node.help);
+  for(const option of node.options||[])keys.add(option.label);
+  for(const candidate of node.recommendations||[])keys.add(candidate.reason);
+  for(const text of [...(node.checks||[]),...(node.next_steps||[])])keys.add(text);
+ }
+ for(const language of ['ko','en']){
+  const messages=JSON.parse(await readFile(new URL(`../../src/locales/${language}.json`,import.meta.url),'utf8'));
+  for(const key of keys)assert.ok(typeof messages[key]==='string'&&messages[key].trim(),`${language}: ${key}`);
+ }
 });

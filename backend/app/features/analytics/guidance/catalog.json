@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "start": "goal",
   "nodes": {
     "goal": {
@@ -78,8 +78,13 @@
       "options": [
         {
           "value": "numeric",
-          "label": "A numerical measurement",
+          "label": "Numerical outcomes, compared one at a time",
           "next": "numeric_design"
+        },
+        {
+          "value": "joint_numeric",
+          "label": "Several numerical outcomes as one joint question",
+          "next": "joint_numeric_question"
         },
         {
           "value": "ordinal",
@@ -116,7 +121,7 @@
         {
           "value": "complex",
           "label": "Repeated time points, clusters or several factors",
-          "next": "clarify_design"
+          "next": "complex_comparison"
         },
         {
           "value": "unknown",
@@ -411,19 +416,24 @@
       "help": "For example, different people versus the same people before and after.",
       "options": [
         {
+          "value": "reference",
+          "label": "One categorical outcome and a specified reference",
+          "next": "categorical_reference"
+        },
+        {
           "value": "independent",
-          "label": "Different independent people or units",
+          "label": "Two categorical variables from independent units",
           "next": "categorical_size"
         },
         {
           "value": "paired",
-          "label": "The same units at two occasions",
+          "label": "Two matched occasions for the same units",
           "next": "categorical_pair"
         },
         {
           "value": "complex",
           "label": "Several repeated occasions or clusters",
-          "next": "clarify_design"
+          "next": "categorical_repeated"
         },
         {
           "value": "unknown",
@@ -444,8 +454,13 @@
         },
         {
           "value": "larger",
-          "label": "More categories in either column",
+          "label": "More categories, with adequate expected counts",
           "next": "categorical_larger"
+        },
+        {
+          "value": "sparse_larger",
+          "label": "A larger table with sparse expected counts",
+          "next": "clarify_sparse_categories"
         },
         {
           "value": "unknown",
@@ -547,7 +562,7 @@
         {
           "value": "numeric",
           "label": "Numerical measurements",
-          "next": "association_numeric"
+          "next": "association_numeric_form"
         },
         {
           "value": "ordinal",
@@ -568,16 +583,12 @@
     },
     "association_numeric": {
       "kind": "result",
-      "title": "Explore numerical associations",
-      "status": "ready",
+      "title": "Inspect the numerical relationship first",
+      "status": "clarify",
       "recommendations": [
         {
-          "method": "correlation",
-          "reason": "Summarize linear association with Pearson correlation or choose a supported rank correlation setting."
-        },
-        {
-          "method": "kendall",
-          "reason": "Assess ordinal concordance when an ordered association is the question."
+          "method": "descriptive",
+          "reason": "Inspect the units and pairwise shape before choosing a linear or rank association."
         }
       ],
       "checks": [
@@ -586,8 +597,8 @@
         "An association or fitted coefficient is not a causal effect without a suitable study design."
       ],
       "next_steps": [
-        "Read association strength and direction, not only p-values.",
-        "For many pairs, account for multiple comparisons and avoid selecting only large correlations."
+        "Inspect a scatter plot and decide whether the question concerns a linear or monotonic relationship.",
+        "Return to the relationship question after checking outliers and subgroups."
       ]
     },
     "association_ordinal": {
@@ -661,18 +672,23 @@
       "options": [
         {
           "value": "numeric",
-          "label": "A numerical measurement",
-          "next": "explain_numeric"
+          "label": "One numerical outcome",
+          "next": "explanation_predictors"
         },
         {
           "value": "categorical",
           "label": "A category or yes/no outcome",
-          "next": "explain_category"
+          "next": "explanation_categories"
         },
         {
           "value": "special",
           "label": "A count, censored time or another outcome",
           "next": "special_outcome"
+        },
+        {
+          "value": "multiple",
+          "label": "Several outcomes modeled jointly",
+          "next": "clarify_multiple_targets"
         }
       ]
     },
@@ -698,7 +714,7 @@
     },
     "explain_category": {
       "kind": "result",
-      "title": "Model a categorical outcome",
+      "title": "Model an unordered multiclass outcome",
       "status": "ready",
       "recommendations": [
         {
@@ -709,11 +725,13 @@
       "checks": [
         "This service's classification workflow evaluates prediction; it does not establish causal effects or automatically supply inferential odds-ratio intervals.",
         "An association or fitted coefficient is not a causal effect without a suitable study design.",
-        "Exclude outcome leakage from the predictor columns."
+        "Exclude outcome leakage from the predictor columns.",
+        "Treat class labels as unordered. Review the supported class-count limits and whether each split retains every class."
       ],
       "next_steps": [
         "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
-        "If the question requires inferential effects, confirm that the reported outputs answer it before drawing conclusions."
+        "If the question requires inferential effects, confirm that the reported outputs answer it before drawing conclusions.",
+        "Use per-class confusion and macro-averaged scores; binary probability diagnostics are unavailable for a multiclass result."
       ]
     },
     "prediction_outcome": {
@@ -723,18 +741,23 @@
       "options": [
         {
           "value": "numeric",
-          "label": "A numerical measurement",
-          "next": "predict_numeric"
+          "label": "One numerical outcome",
+          "next": "prediction_predictors"
         },
         {
           "value": "categorical",
           "label": "A category or yes/no outcome",
-          "next": "predict_category"
+          "next": "prediction_categories"
         },
         {
           "value": "special",
           "label": "A count, censored time or another outcome",
           "next": "special_outcome"
+        },
+        {
+          "value": "multiple",
+          "label": "Several outcomes modeled jointly",
+          "next": "clarify_multiple_targets"
         }
       ]
     },
@@ -767,7 +790,7 @@
     },
     "predict_category": {
       "kind": "result",
-      "title": "Predict a category",
+      "title": "Predict an unordered multiclass outcome",
       "status": "ready",
       "recommendations": [
         {
@@ -785,11 +808,13 @@
       ],
       "checks": [
         "Check class balance and whether every selected class has enough valid observations.",
-        "Do not use the outcome or future information as predictors."
+        "Do not use the outcome or future information as predictors.",
+        "Treat class labels as unordered. Review the supported class-count limits and whether each split retains every class."
       ],
       "next_steps": [
         "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
-        "Read per-class errors and confusion patterns rather than accuracy alone."
+        "Read per-class errors and confusion patterns rather than accuracy alone.",
+        "Use per-class confusion and macro-averaged scores; binary probability diagnostics are unavailable for a multiclass result."
       ]
     },
     "modeling_time": {
@@ -843,7 +868,7 @@
         {
           "value": "count",
           "label": "Event counts or rates",
-          "next": "clarify_count"
+          "next": "count_exposure"
         },
         {
           "value": "other",
@@ -1293,6 +1318,606 @@
           "label": "A median against a reference",
           "next": "reference_median"
         }
+      ]
+    },
+    "association_numeric_form": {
+      "kind": "question",
+      "title": "What kind of numerical relationship is the question about?",
+      "help": "Choose the relationship you want to summarize; a normality test does not select the correlation method.",
+      "options": [
+        {
+          "value": "linear",
+          "label": "A linear relationship in the original units",
+          "next": "association_linear"
+        },
+        {
+          "value": "monotonic",
+          "label": "An ordered or monotonic relationship",
+          "next": "association_monotonic"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to inspect the relationship first",
+          "next": "association_numeric"
+        }
+      ]
+    },
+    "association_linear": {
+      "kind": "result",
+      "title": "Summarize a linear numerical relationship",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "correlation",
+          "reason": "Use the Pearson setting to summarize linear association between numeric measurements."
+        }
+      ],
+      "checks": [
+        "Inspect scatter plots for curvature, outliers and distinct subgroups.",
+        "Use independent observation pairs; Pearson correlation alone does not validate an independence assumption."
+      ],
+      "next_steps": [
+        "Read direction and strength alongside the plotted relationship.",
+        "For many column pairs, consider multiplicity and avoid selecting only the strongest observed correlations."
+      ]
+    },
+    "association_monotonic": {
+      "kind": "result",
+      "title": "Summarize a rank relationship",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "kendall",
+          "reason": "Use Kendall tau-b to assess concordance between two ordered numeric variables while accounting for ties."
+        }
+      ],
+      "checks": [
+        "Select exactly two columns with meaningful numerical order.",
+        "A rank association can summarize monotonic structure but does not capture every nonlinear relationship.",
+        "Repeated subjects, time dependence and clusters require a design-aware analysis."
+      ],
+      "next_steps": [
+        "Inspect the pairwise relationship and report the size and direction of tau-b.",
+        "Spearman is also available in correlation settings; select it explicitly rather than accepting the default Pearson setting."
+      ]
+    },
+    "explanation_predictors": {
+      "kind": "question",
+      "title": "What inputs will explain or predict the numerical outcome?",
+      "help": "Count predictors, not the outcome itself. Numeric codes for categories are not automatically quantitative predictors.",
+      "options": [
+        {
+          "value": "one",
+          "label": "One numerical predictor",
+          "next": "explanation_single_numeric"
+        },
+        {
+          "value": "many",
+          "label": "Several numerical predictors",
+          "next": "explain_numeric"
+        },
+        {
+          "value": "factors",
+          "label": "Categorical predictors or experimental factors",
+          "next": "clarify_factor_predictors"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to define the predictors first",
+          "next": "clarify_model_inputs"
+        }
+      ]
+    },
+    "explanation_single_numeric": {
+      "kind": "result",
+      "title": "Model one numerical outcome from one predictor",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "regression",
+          "reason": "Start with a simple linear regression using one numeric predictor and a separate numeric target."
+        }
+      ],
+      "checks": [
+        "Inspect whether a straight-line relationship is appropriate and review residuals and influential observations.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design.",
+        "Keep the outcome out of the predictor selection."
+      ],
+      "next_steps": [
+        "For explanation, interpret the coefficient in its units and inspect the available uncertainty evidence.",
+        "For prediction, evaluate on observations not used for fitting; compare with a simple baseline."
+      ]
+    },
+    "explanation_categories": {
+      "kind": "question",
+      "title": "What kind of categorical outcome is it?",
+      "help": "Two-state outcomes, unordered classes and ordered ratings require different interpretation.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "Two categories, such as yes and no",
+          "next": "explanation_binary"
+        },
+        {
+          "value": "multiclass",
+          "label": "Three or more unordered categories",
+          "next": "explain_category"
+        },
+        {
+          "value": "ordinal",
+          "label": "Ordered categories or ratings",
+          "next": "clarify_ordinal_model"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to inspect the outcome levels",
+          "next": "clarify_outcome"
+        }
+      ]
+    },
+    "explanation_binary": {
+      "kind": "result",
+      "title": "Model a binary outcome",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "logistic_classification",
+          "reason": "Fit a baseline classifier for a categorical outcome using numeric predictors."
+        }
+      ],
+      "checks": [
+        "This service's classification workflow evaluates prediction; it does not establish causal effects or automatically supply inferential odds-ratio intervals.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design.",
+        "Exclude outcome leakage from the predictor columns.",
+        "Select the actual positive class and review class-specific errors; the positive class does not change the fitted model."
+      ],
+      "next_steps": [
+        "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
+        "If the question requires inferential effects, confirm that the reported outputs answer it before drawing conclusions.",
+        "Use binary ROC, precision-recall and probability-reliability diagnostics only with their recorded evaluation data."
+      ]
+    },
+    "prediction_predictors": {
+      "kind": "question",
+      "title": "What inputs will explain or predict the numerical outcome?",
+      "help": "Count predictors, not the outcome itself. Numeric codes for categories are not automatically quantitative predictors.",
+      "options": [
+        {
+          "value": "one",
+          "label": "One numerical predictor",
+          "next": "prediction_single_numeric"
+        },
+        {
+          "value": "many",
+          "label": "Several numerical predictors",
+          "next": "predict_numeric"
+        },
+        {
+          "value": "factors",
+          "label": "Categorical predictors or experimental factors",
+          "next": "clarify_factor_predictors"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to define the predictors first",
+          "next": "clarify_model_inputs"
+        }
+      ]
+    },
+    "prediction_single_numeric": {
+      "kind": "result",
+      "title": "Model one numerical outcome from one predictor",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "regression",
+          "reason": "Start with a simple linear regression using one numeric predictor and a separate numeric target."
+        }
+      ],
+      "checks": [
+        "Inspect whether a straight-line relationship is appropriate and review residuals and influential observations.",
+        "An association or fitted coefficient is not a causal effect without a suitable study design.",
+        "Keep the outcome out of the predictor selection."
+      ],
+      "next_steps": [
+        "For explanation, interpret the coefficient in its units and inspect the available uncertainty evidence.",
+        "For prediction, evaluate on observations not used for fitting; compare with a simple baseline."
+      ]
+    },
+    "prediction_categories": {
+      "kind": "question",
+      "title": "What kind of categorical outcome is it?",
+      "help": "Two-state outcomes, unordered classes and ordered ratings require different interpretation.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "Two categories, such as yes and no",
+          "next": "prediction_binary"
+        },
+        {
+          "value": "multiclass",
+          "label": "Three or more unordered categories",
+          "next": "predict_category"
+        },
+        {
+          "value": "ordinal",
+          "label": "Ordered categories or ratings",
+          "next": "clarify_ordinal_model"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to inspect the outcome levels",
+          "next": "clarify_outcome"
+        }
+      ]
+    },
+    "prediction_binary": {
+      "kind": "result",
+      "title": "Predict a binary outcome",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "logistic_classification",
+          "reason": "Start with a standard linear classification baseline."
+        },
+        {
+          "method": "decision_tree_classification",
+          "reason": "Inspect simple nonlinear decision rules, while controlling tree complexity."
+        },
+        {
+          "method": "random_forest_classification",
+          "reason": "Compare an ensemble when nonlinear relationships matter."
+        }
+      ],
+      "checks": [
+        "Check class balance and whether every selected class has enough valid observations.",
+        "Do not use the outcome or future information as predictors.",
+        "Select the actual positive class and review class-specific errors; the positive class does not change the fitted model."
+      ],
+      "next_steps": [
+        "Evaluate prediction on data not used to fit or tune the model. Respect time and group boundaries when splitting data.",
+        "Read per-class errors and confusion patterns rather than accuracy alone.",
+        "Use binary ROC, precision-recall and probability-reliability diagnostics only with their recorded evaluation data."
+      ]
+    },
+    "count_exposure": {
+      "kind": "question",
+      "title": "Do the counts have equal exposure?",
+      "help": "Exposure means the observation time, area or number of opportunities for an event, before any division into a rate.",
+      "options": [
+        {
+          "value": "equal",
+          "label": "Raw event counts with the same exposure",
+          "next": "clarify_count"
+        },
+        {
+          "value": "unequal",
+          "label": "Counts with different observation exposure",
+          "next": "clarify_count_exposure"
+        },
+        {
+          "value": "rate",
+          "label": "Rates already divided by time or exposure",
+          "next": "clarify_count_exposure"
+        },
+        {
+          "value": "unknown",
+          "label": "I do not know the exposure",
+          "next": "clarify_count_exposure"
+        }
+      ]
+    },
+    "clarify_count_exposure": {
+      "kind": "result",
+      "title": "Clarify exposure before modeling counts",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The supported Poisson workflow accepts raw nonnegative integer counts with equal exposure.",
+        "Exposure offsets and a rate-target model are not supported by this workflow."
+      ],
+      "next_steps": [
+        "Identify the count numerator and each observation exposure.",
+        "Use a suitable offset or rate model when exposure differs; do not treat a rate as an ordinary count."
+      ]
+    },
+    "clarify_ordinal_model": {
+      "kind": "result",
+      "title": "Choose a model that respects ordered categories",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The available classifiers treat labels as nominal; they do not fit an ordinal proportional-odds model.",
+        "Replacing ordered categories with arbitrary numbers does not create an appropriate quantitative target."
+      ],
+      "next_steps": [
+        "Confirm whether order, category probabilities or a different numerical quantity is the target.",
+        "Use a suitable ordinal-model workflow when the ordering is part of the modeling question."
+      ]
+    },
+    "clarify_multiple_targets": {
+      "kind": "result",
+      "title": "Clarify the joint outcome model",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The supported regression and classification setup uses one target at a time.",
+        "Separate target models do not provide a joint multivariate model or a MANOVA test."
+      ],
+      "next_steps": [
+        "Decide whether separate questions are sufficient or whether joint outcome dependence is essential.",
+        "Use a supported single-target path or an appropriate specialist multivariate workflow."
+      ]
+    },
+    "clarify_factor_predictors": {
+      "kind": "result",
+      "title": "Prepare categorical predictors and factors explicitly",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The guided regression and classification methods require numeric predictor columns; category labels need a justified encoding.",
+        "A numeric code does not make a category quantitative. Automated factorial ANOVA or ANCOVA is not provided by the one-way comparison path."
+      ],
+      "next_steps": [
+        "Define reference levels, encoding, interactions and the intended adjusted comparison before fitting.",
+        "Prepare appropriate predictors or use a dedicated factorial-analysis workflow; do not substitute one-way tests for a multi-factor question."
+      ]
+    },
+    "clarify_model_inputs": {
+      "kind": "result",
+      "title": "Define the target and predictors first",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "Predictors must be available at the time the outcome will be explained or predicted.",
+        "The target must not be included among its own predictors."
+      ],
+      "next_steps": [
+        "List one target and the candidate predictor roles before choosing a model.",
+        "Inspect units, missingness and whether observations are independent, repeated or grouped."
+      ]
+    },
+    "joint_numeric_question": {
+      "kind": "question",
+      "title": "What joint numerical comparison do you need?",
+      "help": "Selecting several columns for ordinary group tests runs separate comparisons; it is not a multivariate test.",
+      "options": [
+        {
+          "value": "reference",
+          "label": "One independent sample and a specified mean vector",
+          "next": "joint_mean_reference"
+        },
+        {
+          "value": "groups",
+          "label": "Two or more independent groups",
+          "next": "clarify_joint_groups"
+        },
+        {
+          "value": "paired",
+          "label": "Matched or repeated multivariate outcomes",
+          "next": "clarify_joint_paired"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to clarify the joint comparison",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "joint_mean_reference": {
+      "kind": "result",
+      "title": "Compare one mean vector with a reference",
+      "status": "ready",
+      "recommendations": [
+        {
+          "method": "hotelling",
+          "reason": "Use the supported one-sample Hotelling T-squared test for a numeric mean vector and a prespecified reference vector."
+        }
+      ],
+      "checks": [
+        "Select at least two numeric outcomes from the same independent observational units.",
+        "Specify a reference for each selected feature; the number of complete rows must exceed the number of features.",
+        "Review multivariate assumptions and the full-rank covariance requirement; unavailable inference is reported rather than repaired with a pseudoinverse."
+      ],
+      "next_steps": [
+        "Read the joint mean-vector test and feature-specific reference differences in their original units.",
+        "This path is not a two-sample Hotelling test, MANOVA or an automatic paired multivariate test."
+      ]
+    },
+    "clarify_joint_groups": {
+      "kind": "result",
+      "title": "Use a supported joint group-comparison workflow",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The available Hotelling method is one-sample only; it does not compare two independent group mean vectors.",
+        "Separate ANOVA or t-tests across selected features do not implement MANOVA."
+      ],
+      "next_steps": [
+        "Confirm the group factors, outcome vector and dependence structure.",
+        "Use an appropriate multivariate group-analysis workflow rather than substituting independent univariate tests."
+      ]
+    },
+    "clarify_joint_paired": {
+      "kind": "result",
+      "title": "Clarify the paired multivariate comparison",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The guide does not provide an automatic paired multivariate or repeated-measures MANOVA path.",
+        "Matching and dependence across outcomes and occasions must be represented explicitly."
+      ],
+      "next_steps": [
+        "Identify the unit, occasion and outcome columns before modeling.",
+        "Use an appropriate paired multivariate workflow; equal row counts alone do not establish matching."
+      ]
+    },
+    "complex_comparison": {
+      "kind": "question",
+      "title": "Which part of the comparison design needs more structure?",
+      "help": "One-way and simple paired tests cannot represent every experiment or longitudinal design.",
+      "options": [
+        {
+          "value": "factors",
+          "label": "Several experimental factors or adjusted comparisons",
+          "next": "clarify_factorial"
+        },
+        {
+          "value": "longitudinal",
+          "label": "Irregular repeated times or unbalanced follow-up",
+          "next": "clarify_design"
+        },
+        {
+          "value": "clustered",
+          "label": "Subjects nested in groups or clusters",
+          "next": "clarify_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to clarify the design",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "clarify_factorial": {
+      "kind": "result",
+      "title": "Specify the multi-factor comparison",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "One-way ANOVA and Welch ANOVA use one group column; they are not factorial ANOVA or ANCOVA.",
+        "Separate one-way tests do not estimate the intended interaction or covariate-adjusted effect."
+      ],
+      "next_steps": [
+        "Define the factors, covariates, interactions and intended contrasts.",
+        "Use a suitable factorial or adjusted-model workflow with assumptions and multiplicity handled explicitly."
+      ]
+    },
+    "categorical_reference": {
+      "kind": "question",
+      "title": "What categorical reference is specified?",
+      "help": "Specify the null probability or category distribution before inspecting the result.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "A success probability for a binary outcome",
+          "next": "single_proportion"
+        },
+        {
+          "value": "distribution",
+          "label": "Expected proportions for three or more categories",
+          "next": "categorical_null"
+        },
+        {
+          "value": "unknown",
+          "label": "The reference is not yet specified",
+          "next": "clarify_outcome"
+        }
+      ]
+    },
+    "categorical_repeated": {
+      "kind": "question",
+      "title": "What repeated categorical structure is present?",
+      "help": "An independent contingency-table test does not account for repeated observations.",
+      "options": [
+        {
+          "value": "binary",
+          "label": "Three or more matched binary occasions",
+          "next": "clarify_repeated_binary"
+        },
+        {
+          "value": "multicategory",
+          "label": "Repeated outcomes with more than two states",
+          "next": "clarify_paired_categories"
+        },
+        {
+          "value": "clustered",
+          "label": "Different subjects clustered in groups",
+          "next": "clarify_design"
+        },
+        {
+          "value": "unknown",
+          "label": "I need to identify the repeated structure",
+          "next": "clarify_design"
+        }
+      ]
+    },
+    "clarify_repeated_binary": {
+      "kind": "result",
+      "title": "Use a method for repeated binary outcomes",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "McNemar supports two matched binary occasions only.",
+        "Cochran Q and automatic repeated-binary regression are not implemented in this guide; an independent chi-square test would ignore matching."
+      ],
+      "next_steps": [
+        "Check that each row identifies the same unit across all occasions.",
+        "Use a suitable repeated-binary workflow and plan any paired follow-up comparisons with multiplicity control."
+      ]
+    },
+    "clarify_sparse_categories": {
+      "kind": "result",
+      "title": "Review sparse category tables",
+      "status": "clarify",
+      "recommendations": [
+        {
+          "method": "descriptive",
+          "reason": "Inspect the relevant values and observation structure before selecting a supported analysis."
+        }
+      ],
+      "checks": [
+        "The available Fisher exact method supports 2 by 2 tables only.",
+        "For a sparse larger table, the asymptotic chi-square approximation may be unsuitable; no general larger-table exact test is provided here."
+      ],
+      "next_steps": [
+        "Inspect observed and expected counts and the data-collection design.",
+        "Use an appropriate exact or simulation-based workflow rather than merging categories to obtain a desired result."
       ]
     }
   },
