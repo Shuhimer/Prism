@@ -5,7 +5,6 @@ import httpx
 import numpy as np
 import pandas as pd
 from playwright.sync_api import sync_playwright,expect
-from browser_inputs import select_value
 from browser_navigation import navigation_item
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -33,14 +32,17 @@ def main():
                     frame=pd.DataFrame({'normal':rng.normal(size=600),'skewed':rng.exponential(size=600),'sparse':sparse,'constant':np.ones(600)})
                     response=client.post('/api/datasets',files={'file':('Column comparison fixture.csv',frame.to_csv(index=False).encode())});response.raise_for_status();dataset=response.json()['id']
                     jobs={}
-                    for method in ['normality','qq']:
-                        response=client.post(f'/api/datasets/{dataset}/analysis?background=true',json={'method':method,'features':list(frame.columns)});response.raise_for_status();job=response.json()
+                    wide_columns=[f'measurement_{i:02d}_long_column_name_for_selection' for i in range(24)]
+                    wide_frame=pd.DataFrame({name:rng.normal(size=120) for name in wide_columns})
+                    wide_upload=client.post('/api/datasets',files={'file':('Wide column fixture.csv',wide_frame.to_csv(index=False).encode())});wide_upload.raise_for_status();wide_dataset=wide_upload.json()['id']
+                    for method in ['normality','qq','qq_wide']:
+                        response=client.post(f'/api/datasets/{wide_dataset if method=="qq_wide" else dataset}/analysis?background=true',json={'method':'qq' if method=='qq_wide' else method,'features':wide_columns if method=='qq_wide' else list(frame.columns)});response.raise_for_status();job=response.json()
                         for _ in range(200):
                             job=client.get('/api/jobs/'+job['id']).json()
                             if job['status'] in ['succeeded','failed']:break
                             time.sleep(.1)
                         assert job['status']=='succeeded',job
-                        assert [r['status'] for r in job['result']['analysis']['column_results']]==['succeeded']*3+['failed' if method=='normality' else 'succeeded']
+                        assert [r['status'] for r in job['result']['analysis']['column_results']]==(['succeeded']*24 if method=='qq_wide' else ['succeeded']*3+['failed' if method=='normality' else 'succeeded'])
                         jobs[method]=job
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
@@ -67,7 +69,7 @@ def main():
                         rows=list(csv.DictReader((args.output/'comparison.csv').open(encoding='utf-8-sig')))
                         assert len(rows)==4 and rows[-1]['status']=='failed' and 'p-value (Holm)' in rows[0]
                         area.locator('[data-column-view-button=column]').click()
-                        select_value(area.get_by_role('combobox',name=L('Result column'),exact=True),'3')
+                        area.locator('[role=option][data-column-index="3"]').click()
                         expect(area.locator('.column-analysis-selected p[role=status]')).to_be_visible()
                         area.locator('[data-column-view-button=comparison]').click()
                         page.locator('.analysis-result-actions select').select_option('table')
@@ -86,22 +88,38 @@ def main():
                         if page.locator('.journey-action .icon-button').is_visible():page.locator('.journey-action .icon-button').click()
                         restore('qq')
                         expect(area.locator('.chart-canvas')).to_have_count(1)
-                        select_value(area.get_by_role('combobox',name=L('Result column'),exact=True),'1')
+                        page_scroll=page.evaluate('scrollY')
+                        expect(area.get_by_role('listbox',name=L('Result column'),exact=True)).to_be_visible()
+                        area.locator('[role=option][data-column-index="1"]').click()
+                        expect(area.locator('[role=option][data-column-index="1"]')).to_have_attribute('aria-selected','true')
+                        assert page.evaluate('scrollY')==page_scroll, 'One-click column selection moved the page'
                         expect(area.locator('.chart-canvas')).to_have_count(1)
                         chart=area.locator('.column-result-plot .chart-canvas')
                         expect(chart).to_be_visible()
                         assert area.locator('.column-result-reading .result-interpretation').count()==1
                         bounds=chart.bounding_box()
                         assert bounds['y']>=60 and bounds['y']+bounds['height']<=900, f'Q-Q plot must fit the initial desktop viewport: {bounds}'
-                        assert bounds['width']>=500 and bounds['height']>=280, f'Q-Q plot must retain useful size: {bounds}'
+                        assert bounds['width']>=500 and 280<=bounds['height']<=400, f'Q-Q plot must retain useful size: {bounds}'
                         page.screenshot(path=str(args.output/'02-selected-qq.png'))
+                        page.set_viewport_size({'width':1366,'height':768})
+                        page.wait_for_timeout(150)
+                        laptop_chart=chart.bounding_box()
+                        assert laptop_chart['y']+laptop_chart['height']<=768 and laptop_chart['height']>=280, f'Q-Q plot must fit laptop viewport: {laptop_chart}'
+                        page.screenshot(path=str(args.output/'02a-selected-qq-laptop.png'))
                         page.set_viewport_size({'width':780,'height':900})
                         page.wait_for_timeout(150)
-                        reading=area.locator('.column-result-reading').bounding_box()
+                        selector=area.locator('.column-result-toolbar').bounding_box()
+                        reading=area.locator('.column-result-reading .result-interpretation').bounding_box()
                         narrow_chart=chart.bounding_box()
-                        assert narrow_chart['y']>reading['y']+reading['height']-1, 'Narrow column result must stack its chart below the reading'
+                        assert narrow_chart['y']>=selector['y']+selector['height']-1, 'Place the narrow plot below its column list'
+                        assert reading['y']>=narrow_chart['y']+narrow_chart['height']-1, 'Show the plot before the longer reading on narrow screens'
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Column result caused horizontal overflow'
                         page.screenshot(path=str(args.output/'02b-selected-qq-narrow.png'))
+                        page.set_viewport_size({'width':390,'height':844})
+                        page.wait_for_timeout(150)
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Mobile list caused horizontal overflow'
+                        expect(area.get_by_role('listbox',name=L('Result column'),exact=True)).to_be_visible()
+                        page.screenshot(path=str(args.output/'02c-selected-qq-mobile.png'))
                         page.set_viewport_size({'width':1440,'height':900})
                         area.get_by_role('button',name=L('Send selected plot to dashboard'),exact=True).click()
                         board=saved_widgets(2)
@@ -116,8 +134,43 @@ def main():
                         assert page.locator('.analysis-widget .chart-canvas').bounding_box()['height']>240
                         expect(page.locator('.analysis-widget [role=grid]')).to_have_attribute('aria-rowcount','5')
                         page.screenshot(path=str(args.output/'03-dashboard.png'))
+                        page.goto(url+'/?view=work')
+                        page.locator('#library-data-tab').click()
+                        page.locator('.dataset-list button').filter(has_text='Wide column fixture').click()
+                        restore('qq_wide')
+                        wide_list=area.get_by_role('listbox',name=L('Result column'),exact=True)
+                        expect(wide_list.get_by_role('option')).to_have_count(24)
+                        assert wide_list.evaluate('(node)=>node.scrollHeight>node.clientHeight'), 'Wide list must scroll within its own pane'
+                        page_scroll=page.evaluate('scrollY')
+                        wide_list.get_by_role('option',selected=True).focus()
+                        wide_list.get_by_role('option',selected=True).press('End')
+                        expect(wide_list.locator('[data-column-index="23"]')).to_have_attribute('aria-selected','true')
+                        assert wide_list.evaluate('(node)=>node.scrollTop>0'), 'Keyboard selection must scroll the list pane'
+                        assert page.evaluate('scrollY')==page_scroll, 'Keyboard selection moved the page'
+                        last=wide_list.locator('[data-column-index="23"]').bounding_box();pane=wide_list.bounding_box()
+                        assert last['y']>=pane['y'] and last['y']+last['height']<=pane['y']+pane['height']+1
+                        area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('measurement_12')
+                        expect(wide_list.get_by_role('option')).to_have_count(1)
+                        wide_list.get_by_role('option').click()
+                        expect(wide_list.get_by_role('option')).to_have_attribute('aria-selected','true')
+                        area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('')
+                        expect(wide_list.locator('[data-column-index="12"] .column-result-option-name')).to_have_attribute('title',wide_columns[12])
+                        area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('no_column_matches_this')
+                        expect(area.get_by_text(L('No matching items.'),exact=True)).to_be_visible()
+                        area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('')
+                        page.screenshot(path=str(args.output/'04-wide-column-list.png'))
+                        page.get_by_role('button',name=L('다크 테마'),exact=True).click()
+                        expect(page.locator('html')).to_have_attribute('data-theme','dark')
+                        page.wait_for_timeout(200)  # Measure after the button background transition settles.
+                        selected_contrast=wide_list.get_by_role('option',selected=True).evaluate(r'''node=>{
+                          const style=getComputedStyle(node),rgb=value=>value.match(/[\d.]+/g).slice(0,3).map(Number),lum=value=>rgb(value).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+                          const a=lum(style.color),b=lum(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+                        }''')
+                        assert selected_contrast>=4.5, f'Selected dark list text contrast is too low: {selected_contrast}'
+                        page.screenshot(path=str(args.output/'05-wide-column-list-dark.png'))
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         assert not errors,errors
-                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1,'desktop_plot_bounds':bounds,'narrow_layout_stacks':True},indent=2))
+                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1,'desktop_plot_bounds':bounds,'narrow_layout_stacks':True,'wide_column_count':24,'selection_clicks':1,'keyboard_pane_scroll':True,'selected_dark_text_contrast':selected_contrast},indent=2))
                         print('PASS: normality single comparison, Holm+failure rows, CSV, selected QQ, saved summary table and selected plot, no page errors')
                     except Exception:page.screenshot(path=str(args.output/'failure.png'),full_page=True);raise
                     finally:browser.close()

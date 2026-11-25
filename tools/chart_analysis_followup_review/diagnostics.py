@@ -4,7 +4,7 @@ import json
 import math
 import re
 from playwright.sync_api import expect
-from browser_inputs import select_value
+from browser_inputs import select_value,select_diagnostic
 from .fixtures import supervised
 from .helpers import open_analysis,execute_analysis,no_refit,api_analysis,actual_grid,physical_canvas,wait_render_state
 
@@ -67,15 +67,15 @@ def diagnostic_checks(review,page,url,client,part):
         identifier,result=execute_analysis(page,client)
         assert_components(result,kind)
         original={key:copy.deepcopy(result.get(key)) for key in ('plot','metrics','tables','evaluation','diagnostics')}
-        picker=page.get_by_role('combobox',name='Diagnostic view',exact=True)
-        expect(picker).to_have_value('')
+        picker=page.get_by_role('group',name='Diagnostic view',exact=True)
+        expect(picker.locator('[data-diagnostic-key=""]')).to_have_attribute('aria-pressed','true')
         if result.get('plot') and result['plot']['kind'] in ('heatmap','scatter'):
             default_canvas=page.locator('.analysis-results canvas').first;expect(default_canvas).to_be_visible(timeout=30000)
             wait_render_state(default_canvas,lambda item:any(row['type']==result['plot']['kind'] for row in item['series']))
         saved=[]
         with no_refit(page):
             for index,key in enumerate(KEYS[kind]):
-                select_value(picker,key)
+                select_diagnostic(picker,key)
                 receipt=page.locator(f'[data-diagnostic-receipt="{key}"]')
                 expect(receipt).to_be_visible(timeout=30000)
                 if kind=='classification' and index==0:
@@ -110,7 +110,7 @@ def diagnostic_checks(review,page,url,client,part):
                     selected=next(w for w in reversed(table_saved.value.request.post_data_json['widgets']) if w.get('runId')==identifier and w.get('diagnosticKey')==key and w.get('view')=='table')
                     assert selected.get('tableIndex',0)==table_index
                 if index in (0,2):review.capture(page,f'{"07" if kind=="classification" else "09"}-{key}-same-run-selection.png')
-            select_value(picker,'')
+            select_diagnostic(picker,'')
         current=client.get('/api/jobs/'+identifier);current.raise_for_status()
         latest=current.json()['result']['analysis']
         assert {key:latest.get(key) for key in original}==original
@@ -127,12 +127,12 @@ def diagnostic_checks(review,page,url,client,part):
             select_value(page.get_by_role('combobox',name='Observation unit',exact=True),'independent')
             _,multi=execute_analysis(page,client)
             assert all(multi['diagnostics'][key]['status']=='unavailable' and multi['diagnostics'][key]['plot'] is None for key in KEYS['classification'])
-            chooser=page.get_by_role('combobox',name='Diagnostic view',exact=True)
+            chooser=page.get_by_role('group',name='Diagnostic view',exact=True)
             with no_refit(page):
-                select_value(chooser,'reliability')
+                select_diagnostic(chooser,'reliability')
                 expect(page.locator('.analysis-results [role="alert"]')).to_contain_text(re.compile(r'binary|two recorded classes',re.I))
                 review.capture(page,'08-multiclass-diagnostic-explicitly-unavailable.png')
-                select_value(chooser,'')
+                select_diagnostic(chooser,'')
                 expect(page.locator('.analysis-results canvas').first).to_be_visible(timeout=30000)
             review.check('An actual completed three-class fit keeps its original result while binary probability diagnostics explicitly explain unavailability; switching back recovers the stored default without refit or invented one-vs-rest averaging')
         if kind=='regression':native_checks(review,page,url,client)
@@ -183,7 +183,7 @@ def compact_checks(review,page,url,client):
         for selected_key,artifact in [('roc','table'),('reliability','plot')]:
             first_widget.hover();first_widget.get_by_role('button',name='Edit saved analysis view',exact=True).click()
             dialog=page.get_by_role('dialog',name='Edit saved analysis view',exact=True)
-            select_value(dialog.get_by_role('combobox',name='Diagnostic view',exact=True),selected_key)
+            select_diagnostic(dialog.get_by_role('group',name='Diagnostic view',exact=True),selected_key)
             select_value(dialog.get_by_role('combobox',name='Saved analysis artifact',exact=True),artifact)
             with page.expect_response(lambda r:r.url.endswith('/api/dashboards/followup-diagnostic-compact') and r.request.method=='PUT') as edited:
                 dialog.get_by_role('button',name='Save selected analysis view',exact=True).click()

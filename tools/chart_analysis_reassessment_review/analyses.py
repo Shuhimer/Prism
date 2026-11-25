@@ -4,7 +4,7 @@ import io
 import json
 import math
 from playwright.sync_api import expect
-from browser_inputs import select_value
+from browser_inputs import select_value,select_diagnostic
 from .fixtures import welch_groups,classification
 from .helpers import open_analysis,execute_analysis,no_refit,features
 from .references import welch_family
@@ -93,14 +93,14 @@ def positive_class_checks(review,page,url,client):
     _,automatic=execute_analysis(page,client)
     assert automatic['classification']['positive_class']=='no_event'
     assert automatic['classification']['positive_class_source']=='legacy_class_order'
-    diagnostic=page.get_by_role('combobox',name='Diagnostic view',exact=True)
-    expect(diagnostic.locator('option:checked')).to_have_text('Original result')
+    diagnostic=page.get_by_role('group',name='Diagnostic view',exact=True)
+    expect(diagnostic.locator('[aria-pressed=true]')).to_have_text('Original result')
     with no_refit(page):
         for key in ('reliability','precision_recall','roc'):
-            select_value(diagnostic,key)
+            select_diagnostic(diagnostic,key)
             expect(page.locator(f'[data-diagnostic-receipt="{key}"]').first).to_contain_text('no_event')
-        select_value(diagnostic,'__original_result__')
-        expect(diagnostic.locator('option:checked')).to_have_text('Original result')
+        select_diagnostic(diagnostic,'__original_result__')
+        expect(diagnostic.locator('[aria-pressed=true]')).to_have_text('Original result')
     with page.expect_response(lambda response:response.request.method=='POST'
             and response.url.split('?',1)[0].endswith('/analysis/validate')
             and response.request.post_data_json.get('classification_positive_class')=='event') as validated:

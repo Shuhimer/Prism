@@ -27,3 +27,12 @@ def open_node_properties(scope):
     closed=scope.locator('.prepare-node-metadata:not([open]) > summary')
     if closed.count():
         closed.click()
+
+
+def select_diagnostic(control, value):
+    """Choose a visible recorded diagnostic; retain compatibility with saved-view keys."""
+    key = '' if value == '__original_result__' else value
+    control.locator('[data-diagnostic-key=' + json.dumps(key) + ']').click()
+    evidence = control.page.locator('.analysis-run-details:not([open])')
+    if evidence.count():
+        evidence.locator(':scope > summary').click()

@@ -9,14 +9,15 @@ import {welchTablePresentation,welchCellText} from './welchPresentation';
 import {KsReceipt} from './KsReceipt';
 import {ksCellText,ksTablePresentation} from './ksPresentation';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
-import {ArrowDownToLine,ChevronLeft,ChevronRight} from 'lucide-react';
+import {ArrowDownToLine} from 'lucide-react';
 import {AnalysisPlot} from './AnalysisPlot';
 import {chartOption} from '../charts/localizedChartOptions';
-import {Table,SelectField} from '../../components';
+import {Table} from '../../components';
 import {csvText,download} from '../../api';
 import {t,translateMessage,useLocale} from '../../i18n';
 import {columnComparison,selectedColumnIndex,comparisonPresentation,initialColumnResultView} from './columnResults';
 import type {AnalysisResult} from '../../types';
+import {ResultColumnList} from './ResultColumnList';
 import './columnResults.css';
 
 type Props={result:AnalysisResult;onSelect?:(index:number)=>void;onSave:(index:number,view:'summary'|'plot'|'table',tableIndex?:number)=>void;canSave:boolean};
@@ -31,8 +32,8 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
  const selectedRef=useRef<HTMLElement>(null);
  const language=useLocale();const entries=result.column_results||[];const index=selected<entries.length?selected:selectedColumnIndex(result);
  const entry=entries[index],child=entry?.result;
- const comparison=columnComparison(result);
- const displayed=['onesample_t','ttest','paired_t'].includes(result.method)?inferenceTable(comparisonPresentation(comparison,translateMessage)):result.method==='bootstrap_mean_ci'?bootstrapTablePresentation(comparisonPresentation(comparison,translateMessage)):result.method==='welch_anova'?welchTablePresentation(comparisonPresentation(comparison,translateMessage),t):result.method==='ks_2samp'?ksTablePresentation(comparisonPresentation(comparison,translateMessage),t):comparisonPresentation(comparison,translateMessage);
+ const comparison=useMemo(()=>columnComparison(result),[result]);
+ const displayed=useMemo(()=>['onesample_t','ttest','paired_t'].includes(result.method)?inferenceTable(comparisonPresentation(comparison,translateMessage)):result.method==='bootstrap_mean_ci'?bootstrapTablePresentation(comparisonPresentation(comparison,translateMessage)):result.method==='welch_anova'?welchTablePresentation(comparisonPresentation(comparison,translateMessage),t):result.method==='ks_2samp'?ksTablePresentation(comparisonPresentation(comparison,translateMessage),t):comparisonPresentation(comparison,translateMessage),[result.method,comparison,language]);
  const option=useMemo(()=>child?.plot?chartOption({kind:child.plot.kind,color:'#6c5ce7',x:entry.column,y:''},child.plot):null,[child,language,entry?.column]);
  const meanComparison=comparesGroupMeans(result.method);
  useEffect(()=>{
@@ -43,14 +44,6 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
    }
  },[view,index]);
  function selectResult(next:number){setSelected(next);onSelect?.(next);}
- const selector=<div className="column-result-navigation">
-   <SelectField required searchable label={t('Result column')} value={String(index)} options={entries.map((item,i)=>({value:String(i),label:item.column+(item.status==='failed'?` · ${t('Failed')}`:'')}))} onChange={value=>selectResult(Number(value))}/>
-   <div className="column-result-paging">
-     <button type="button" className="icon-button" aria-label={`${t('Previous')} · ${t('Result column')}`} title={t('Previous')} disabled={index<=0} onClick={()=>selectResult(index-1)}><ChevronLeft size={18}/></button>
-     <span className="column-result-position" role="status" aria-live="polite" aria-atomic="true">{index+1} / {entries.length}</span>
-     <button type="button" className="icon-button" aria-label={`${t('Next')} · ${t('Result column')}`} title={t('Next')} disabled={index>=entries.length-1} onClick={()=>selectResult(index+1)}><ChevronRight size={18}/></button>
-   </div>
- </div>;
  const resultTable=(table:AnalysisResult['tables'][number],i:number,primary=false)=>{
    const shown=(child?.mean_inference||child?.hotelling)?inferenceTable(table):child?.method==='bootstrap_mean_ci'?bootstrapTablePresentation(table):child?.method==='welch_anova'?welchTablePresentation(table,t):child?.method==='ks_2samp'?ksTablePresentation(table,t):table;
    const content=<>
@@ -78,7 +71,7 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
    <section className="column-analysis-selected" ref={selectedRef} tabIndex={-1} aria-labelledby={selectedHeading}>
      <div className={`column-result-focus${child?.plot?' has-plot':''}`}>
        <div className="column-result-reading">
-         <div className="column-result-toolbar">{selector}</div>
+         <div className="column-result-toolbar"><ResultColumnList entries={entries} selected={index} onSelect={selectResult}/></div>
          <h3 id={selectedHeading} className="column-result-heading"><bdi>{entry?.column}</bdi>{entry?.status==='failed'&&<span> · {t('Failed')}</span>}</h3>
          {child?<>
            <ResultInterpretation result={child}/>

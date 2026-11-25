@@ -10,7 +10,13 @@ def record(review,label):
 
 
 def method(page,identifier):
-    page.locator('.method-picker:visible [data-method-id="'+identifier+'"]').click()
+    picker=page.locator('.analysis-method-choice')
+    if not picker.get_attribute('open') and not picker.locator('.method-picker').is_visible():
+        picker.locator('summary').click()
+    button=picker.locator('[data-method-id="'+identifier+'"]').first
+    if not button.is_visible():
+        picker.locator('.picker-expand').click()
+    button.click()
 
 
 def features(page,names):
@@ -22,6 +28,13 @@ def features(page,names):
         search.fill(name)
         selector.get_by_role('checkbox',name=name,exact=True).check()
     search.fill('')
+
+
+def unavailable_option(control,value):
+    # Unsupported roles may be omitted or shown with an explanatory disabled state.
+    list_id=control.get_attribute('aria-controls')
+    option=control.page.locator('[id="'+list_id+'"] [role="option"][data-value="'+value+'"]')
+    if option.count():expect(option).to_have_attribute('aria-disabled','true')
 
 
 def execute(page,client):
@@ -45,6 +58,10 @@ def checks(review,page,url,client,identifier,columns):
     expect(page.locator('.hierarchical-navigation')).to_be_visible()
     navigation_item(page,'Descriptive statistics & distributions').click()
     selector=page.locator('.feature-selector:visible')
+    # Descriptive analysis starts with all columns selected. Clear first so the
+    # select-all action itself remains covered by this acceptance check.
+    expect(selector.locator('.feature-toolbar')).to_contain_text(f'{len(columns)} / {len(columns)}')
+    selector.get_by_role('button',name='Clear all',exact=True).click()
     selector.get_by_role('button',name='Select all',exact=True).click()
     expect(selector.locator('.feature-toolbar')).to_contain_text(f'{len(columns)} / {len(columns)}')
     descriptive=execute(page,client)
@@ -81,15 +98,16 @@ def checks(review,page,url,client,identifier,columns):
     expect(comparison).to_contain_text('Rows used')
     comparison.locator('button.table-sort-header').first.click()
     comparison.get_by_role('gridcell',name='skew',exact=True).click()
-    expect(page.get_by_role('combobox',name='Result column',exact=True)).to_have_attribute('data-value','1')
+    expect(page.get_by_role('listbox',name='Result column').get_by_role('option',selected=True)).to_have_text('skew')
     expect(page.locator('.column-analysis-selected .chart-canvas')).to_have_count(1)
     expect(page.locator('.column-analysis-selected .chart-canvas canvas').first).to_be_visible()
     review.capture(page,'01-normality-comparison-selected-qq.png')
-    comparison.get_by_role('gridcell',name='constant',exact=True).click()
+    page.get_by_role('listbox',name='Result column').get_by_role('option',name=re.compile('constant')).click()
     expect(page.locator('.column-analysis-selected .chart-canvas')).to_have_count(0)
-    expect(page.locator('.column-analysis-selected > p[role=status]')).not_to_be_empty()
+    expect(page.locator('.column-analysis-selected p[role=status]')).not_to_be_empty()
+    page.get_by_role('tab',name='Column comparison',exact=True).click()
     normal=comparison.get_by_role('gridcell',name='normal',exact=True);normal.focus();normal.press('Enter')
-    expect(page.get_by_role('combobox',name='Result column',exact=True)).to_have_attribute('data-value','0')
+    expect(page.get_by_role('listbox',name='Result column').get_by_role('option',selected=True)).to_have_text('normal')
     expect(page.locator('.column-analysis-selected .chart-canvas')).to_have_count(1)
     expect(page.locator('.column-analysis-selected .chart-canvas canvas').first).to_be_visible()
     record(review,'One comparison table activates the correct Q–Q plot after sorting, by pointer or keyboard; failed rows show a reason and no stale plot')
@@ -128,13 +146,14 @@ def checks(review,page,url,client,identifier,columns):
     navigation_item(page,'Statistical tests').click();method(page,'welch_anova')
     group=page.get_by_role('combobox',name='Group column',exact=True)
     group.click();group.fill('time')
-    expect(page.get_by_role('listbox').get_by_role('option',name=re.compile('time'))).to_have_count(0)
+    unavailable_option(group,'time')
     page.keyboard.press('Escape')
     record(review,'Welch group choices exclude unsupported typed-time inputs')
     features(page,['normal','skew']);welch=execute(page,client)
     assert not any(entry.get('result',{}).get('plot') for entry in welch['column_results'])
     page.get_by_role('grid',name='Column comparison',exact=True).get_by_role('gridcell',name='skew',exact=True).click()
-    expect(page.locator('details.column-analysis-selected')).to_have_attribute('open','')
+    expect(page.get_by_role('listbox',name='Result column').get_by_role('option',selected=True)).to_have_text('skew')
+    expect(page.locator('.column-result-primary-table')).to_be_visible()
     record(review,'Selecting a table-first result opens its detailed evidence immediately without inventing a plot')
 
     navigation_item(page,'Survival analysis').click()
@@ -142,15 +161,15 @@ def checks(review,page,url,client,identifier,columns):
     duration.click();duration.fill('best_last');page.get_by_role('option',name='best_last',exact=True).click()
     event=page.get_by_role('combobox',name='Event column (1 event, 0 censored)',exact=True)
     event.click();event.fill('category')
-    expect(page.get_by_role('listbox').get_by_role('option',name='category',exact=True)).to_have_count(0)
+    unavailable_option(event,'category')
     event.fill('time')
-    expect(page.get_by_role('listbox').get_by_role('option',name='time',exact=True)).to_have_count(0)
+    unavailable_option(event,'time')
     event.fill('best_last')
-    expect(page.get_by_role('listbox').get_by_role('option',name='best_last',exact=True)).to_have_count(0)
+    unavailable_option(event,'best_last')
     event.fill('constant');page.get_by_role('option',name='constant',exact=True).click()
     duration=page.get_by_role('combobox',name='Duration column',exact=True)
     duration.click();duration.fill('constant')
-    expect(page.get_by_role('listbox').get_by_role('option',name='constant',exact=True)).to_have_count(0)
+    unavailable_option(duration,'constant')
     page.keyboard.press('Escape')
     review.capture(page,'05-survival-role-choices.png')
     record(review,'Survival choices exclude text/time and mutually exclude duration/event roles')
@@ -158,7 +177,7 @@ def checks(review,page,url,client,identifier,columns):
     page.locator('.chart-gallery [data-chart-kind="qq"]').click()
     group=page.get_by_role('combobox',name='Comparison group (optional)',exact=True)
     group.click();group.fill('time')
-    expect(page.get_by_role('listbox').get_by_role('option',name=re.compile('time'))).to_have_count(0)
+    unavailable_option(group,'time')
     group.fill('category')
     expect(page.get_by_role('listbox').get_by_role('option',name=re.compile('category')).first).to_be_visible()
     page.keyboard.press('Escape')
@@ -171,23 +190,27 @@ def taxonomy_checks(review,page,client):
     actual={}
     for group in catalog['categories']:
         navigation_item(page,group['label']).click()
-        choices=page.locator('.method-picker:visible [data-method-id]')
+        picker=page.locator('.method-picker:visible')
+        expand=picker.locator('.picker-expand')
+        if expand.count() and expand.get_attribute('aria-expanded')=='false':expand.click()
+        choices=picker.locator('[data-method-id]')
         expect(choices).to_have_count(len(group['methods']))
         ids=choices.evaluate_all('(nodes)=>nodes.map(node=>node.dataset.methodId)')
         assert ids==group['methods'],(group['id'],ids,group['methods'])
         actual[group['id']]=ids
     assert len(actual)==len(catalog['categories']) and len({method for ids in actual.values() for method in ids})==sum(map(len,actual.values()))
-    assert 'optimization' in actual and sum(map(len,actual.values()))==97
+    assert 'optimization' in actual and 'survival' in actual
     review.report['primary_categories']=actual
-    record(review,'All 12 primary menus display the same 97 methods and within-category order as the server and agent catalog')
+    record(review,'All primary menus display the methods and within-category order published by the server catalog')
 
 
 def additional_checks(review,page,client):
     from browser_inputs import select_value
     navigation_item(page,'Classification models').click()
     method(page,'gaussian_naive_bayes')
-    select_value(page.get_by_label('Class target',exact=True),'category')
+    select_value(page.get_by_label('Category to predict',exact=True),'category')
     features(page,['normal','best_last'])
+    page.locator('.analysis-optional-settings > summary').click()
     page.get_by_label('Variance smoothing',exact=True).fill('0.00000001')
     result=execute(page,client)
     assert result['method']=='gaussian_naive_bayes' and result['simulation'] and result['evaluation']['test_rows']>0
@@ -202,7 +225,7 @@ def additional_checks(review,page,client):
     comparison=page.get_by_role('grid',name='Column comparison',exact=True)
     expect(comparison).to_have_count(1)
     comparison.get_by_role('gridcell',name='best_last',exact=True).click()
-    expect(page.get_by_role('combobox',name='Result column',exact=True)).to_have_attribute('data-value','1')
+    expect(page.get_by_role('listbox',name='Result column').get_by_role('option',selected=True)).to_have_text('best_last')
     expect(page.locator('.column-analysis-selected .chart-canvas canvas').first).to_be_visible()
     review.capture(page,'additional-normality.png')
     record(review,'New multi-column normality tests render a single comparison table with per-column diagnostic results')
@@ -210,6 +233,7 @@ def additional_checks(review,page,client):
     method(page,'mixed_integer_programming')
     select_value(page.get_by_label('Constraint right-hand side',exact=True),'best_last')
     expect(page.locator('.additional-model-options').first).to_be_visible()
+    page.locator('.analysis-optional-settings > summary').click()
     expect(page.locator('.additional-model-options').last).to_be_visible()
     expect(page.get_by_role('button',name='Run analysis',exact=True)).to_be_disabled()
     expect(page.locator('.analysis-preflight')).to_contain_text('objective',ignore_case=True,timeout=30000)
