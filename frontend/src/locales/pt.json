@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "As {0} observações válidas de {1} são comparadas com os quantis de uma distribuição normal.",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Os resumos de colunas e os gráficos usam todo o conjunto de dados. O intervalo de linhas abaixo se aplica a esta prévia.",
   "Summarizing before the conversation history limit.": "Resumindo a conversa antes de atingir o limite do histórico.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "A tela atual, as referências da tarefa e as definições das ferramentas excedem a janela de contexto do modelo. Reduza o escopo ou selecione um modelo com uma janela maior.",
-  "interpretationQQReading": "Compare os pontos com a linha diagonal de referência. Curvas sistemáticas ou desvios nas extremidades sugerem diferenças em relação à referência normal, especialmente nas caudas. A concordância visual, por si só, não comprova normalidade."
+  "interpretationQQReading": "Observe se os pontos seguem a reta de referência ou se afastam dela nas caudas. A proximidade da reta não comprova a normalidade."
 }

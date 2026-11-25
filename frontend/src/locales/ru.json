@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "Сравниваются {0} допустимых наблюдений переменной {1} и квантили нормального распределения.",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Сводки по столбцам и графики используют весь набор данных. Диапазон строк ниже применяется к предварительному просмотру.",
   "Summarizing before the conversation history limit.": "Создаётся сводка до достижения лимита истории.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Текущий экран, ссылки задачи и описания инструментов превышают размер окна контекста модели. Сократите объём выбранных данных или выберите модель с большим окном контекста.",
-  "interpretationQQReading": "Сравните точки с диагональной опорной линией. Систематические изгибы или отклонения на концах указывают на возможные отличия от нормального распределения, особенно в хвостах. Одно лишь визуальное совпадение не доказывает нормальность."
+  "interpretationQQReading": "Проверьте, следуют ли точки вдоль опорной прямой и есть ли отклонения в хвостах. Близость к прямой сама по себе не доказывает нормальность."
 }

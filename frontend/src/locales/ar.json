@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "يقارن الرسم بين القيم المرصودة الصالحة للمتغير {1} وعددها {0} وبين كميات التوزيع الطبيعي.",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "تستخدم ملخصات الأعمدة والرسوم البيانية مجموعة البيانات الكاملة. ينطبق نطاق الصفوف أدناه على هذه المعاينة.",
   "Summarizing before the conversation history limit.": "يجري تلخيص المحادثة قبل الوصول إلى حد السجل.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "تتجاوز الشاشة الحالية ومراجع المهمة وتعريفات الأدوات نافذة سياق النموذج. قلّص النطاق النشط أو اختر نموذجًا بنافذة سياق أكبر.",
-  "interpretationQQReading": "قارن النقاط بالخط المرجعي القطري. تشير الانحناءات المنتظمة أو الانحرافات عند الطرفين إلى اختلافات محتملة عن المرجع الطبيعي، خاصة في الذيلين. التطابق البصري وحده لا يثبت التوزيع الطبيعي."
+  "interpretationQQReading": "تحقق من مدى تتبع النقاط للخط المرجعي وانحرافها عند الطرفين. قرب النقاط من الخط لا يثبت أن التوزيع طبيعي."
 }

@@ -5435,7 +5435,7 @@
   "Measure": "Measure",
   "Choose an ordered column, a measure and supplied lower and upper bounds.": "Choose an ordered column, a measure and supplied lower and upper bounds.",
   "interpretationFinding_wilcoxon": "a shift in the paired differences from zero",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "Se comparan las {0} observaciones válidas de {1} con los cuantiles de una distribución normal.",
   "interpretationFinding_onesample_t": "a difference between the mean and reference mean",
   "interpretationNull_ks_2samp": "Ties can affect probability calibration; check the reported method and tie status.",
   "Choose two coordinates and an optional numeric size column. Each bubble represents an observation.": "Choose two coordinates and an optional numeric size column. Each bubble represents an observation.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Los resúmenes de columnas y los gráficos usan todo el conjunto de datos. El intervalo de filas de abajo se aplica a esta vista previa.",
   "Summarizing before the conversation history limit.": "Se está resumiendo la conversación antes de alcanzar el límite del historial.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "La pantalla actual, las referencias de la tarea y las definiciones de herramientas superan la ventana de contexto del modelo. Reduzca el alcance o elija un modelo con una ventana mayor.",
-  "interpretationQQReading": "Compare los puntos con la línea diagonal de referencia. Las curvas sistemáticas o desviaciones en los extremos sugieren diferencias respecto a la referencia normal, especialmente en las colas. La concordancia visual por sí sola no demuestra normalidad."
+  "interpretationQQReading": "Observe si los puntos siguen la recta de referencia o se desvían en las colas. La proximidad a la recta no demuestra normalidad."
 }

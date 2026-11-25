@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "Die {0} gültigen Beobachtungen von {1} werden mit den Quantilen einer Normalverteilung verglichen.",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Spaltenübersichten und Diagramme verwenden den gesamten Datensatz. Der Zeilenbereich unten gilt für diese Vorschau.",
   "Summarizing before the conversation history limit.": "Vor Erreichen des Verlaufsmaximums wird das Gespräch zusammengefasst.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Der aktuelle Bildschirm, die Aufgabenverweise und die Werkzeugschemata überschreiten das Kontextfenster des Modells. Verkleinern Sie den aktiven Bereich oder wählen Sie ein Modell mit größerem Kontextfenster.",
-  "interpretationQQReading": "Vergleichen Sie die Punkte mit der diagonalen Referenzlinie. Systematische Krümmungen oder Abweichungen an den Enden deuten auf Unterschiede zur Normalverteilungsreferenz hin, besonders in den Randbereichen. Visuelle Übereinstimmung allein beweist keine Normalverteilung."
+  "interpretationQQReading": "Achten Sie auf Krümmungen und Abweichungen an den Enden. Die Nähe zur Referenzgeraden allein belegt keine Normalverteilung."
 }

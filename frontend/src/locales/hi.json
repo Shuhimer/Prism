@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "{1} के {0} मान्य प्रेक्षणों की तुलना सामान्य बंटन के सैद्धांतिक क्वांटाइल से की जाती है।",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "कॉलम सारांश और चार्ट पूरे डेटासेट का उपयोग करते हैं। नीचे चुनी गई पंक्तियों की सीमा इस पूर्वावलोकन पर लागू होती है।",
   "Summarizing before the conversation history limit.": "इतिहास की सीमा तक पहुँचने से पहले बातचीत का सारांश बनाया जा रहा है।",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "वर्तमान स्क्रीन, कार्य के संदर्भ और टूल की परिभाषाएँ मॉडल की संदर्भ विंडो से बड़ी हैं। सक्रिय दायरा छोटा करें या बड़ी संदर्भ विंडो वाला मॉडल चुनें।",
-  "interpretationQQReading": "बिंदुओं की तुलना विकर्ण संदर्भ रेखा से करें। व्यवस्थित वक्र या दोनों सिरों पर विचलन सामान्य वितरण के संदर्भ से अंतर का संकेत देते हैं, खासकर पुच्छों में। केवल दृश्य मेल सामान्यता का प्रमाण नहीं है।"
+  "interpretationQQReading": "देखें कि बिंदु संदर्भ रेखा के साथ चलते हैं या सिरों पर उससे हटते हैं। रेखा के पास होना अपने आप में सामान्य बंटन का प्रमाण नहीं है।"
 }

@@ -5495,7 +5495,7 @@
   "Choose 2–20 numeric columns for pairwise correlations.": "Choose 2–20 numeric columns for pairwise correlations.",
   "Matrix column": "Matrix column",
   "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.": "Reconstruction error is {0} in the scaled representation. Smaller values mean a closer reconstruction when comparing the same data and scaling.",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "{1} の有効な観測値 {0} 件を正規分布の理論分位数と比較します。",
   "interpretationFinding_sign_test": "an imbalance above versus below the reference median",
   "interpretationFinding_hotelling": "a difference between the mean vector and reference vector",
   "Compare series at the same position on the ordered axis.": "Compare series at the same position on the ordered axis.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列の要約とグラフはデータセット全体を使用します。下の行範囲はプレビューに適用されます。",
   "Summarizing before the conversation history limit.": "履歴の上限に達する前に会話を要約しています。",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "現在の画面、タスクの参照情報、ツール定義がモデルのコンテキスト上限を超えています。画面の対象範囲を絞るか、より大きなコンテキストウィンドウのモデルを選んでください。",
-  "interpretationQQReading": "点を対角の基準線と比較してください。系統的な曲がりや両端のずれは、正規分布の基準、特に裾との違いを示唆します。見た目の一致だけでは正規性は証明できません。"
+  "interpretationQQReading": "点が基準線に沿うか、両端で曲がるかを確認してください。基準線に近いことだけでは正規性は証明できません。"
 }

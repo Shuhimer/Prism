@@ -5517,7 +5517,7 @@
   "The recorded {0} is {1}.": "기록된 {0}은 {1}입니다.",
   "Choose 2–20 numeric columns for pairwise correlations.": "쌍별 상관을 볼 수치 컬럼 2~20개를 선택하세요.",
   "Matrix column": "행렬의 열",
-  "interpretationQQ": "정규 Q–Q 그림은 {1}의 유효 관측값 {0}개를 정렬해 정규 기준 분위수와 비교합니다. 기준선에서 벗어나는 양상을 확인하세요. 이 그림은 정규성 판정을 계산하지 않습니다.",
+  "interpretationQQ": "{1}의 유효 관측값 {0}개를 정규분포의 이론적 분위수와 비교합니다.",
   "interpretationFinding_sign_test": "기준 중앙값 위·아래 비율의 불균형",
   "interpretationFinding_hotelling": "평균 벡터와 기준 벡터의 차이",
   "Compare series at the same position on the ordered axis.": "순서축의 같은 위치에서 시리즈를 비교하세요.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "컬럼 요약과 차트는 전체 데이터로 계산합니다. 아래 분포는 선택한 조회 범위의 결과입니다.",
   "Summarizing before the conversation history limit.": "이전 대화가 누락되지 않도록 작업 맥락을 요약합니다.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "현재 화면과 작업 참조, 도구 정보가 모델의 컨텍스트 한도를 초과합니다. 화면 범위를 줄이거나 더 큰 컨텍스트 윈도우의 모델을 선택하세요.",
-  "interpretationQQReading": "점들을 대각선 기준선과 비교하세요. 일정한 곡선이나 양쪽 끝의 이탈은 정규분포 기준과의 차이, 특히 꼬리 부분의 차이를 시사합니다. 시각적으로 잘 맞는다는 것만으로 정규성을 입증하지는 못합니다."
+  "interpretationQQReading": "점들이 기준선을 따라가는지, 양쪽 꼬리에서 휘어지는지 살펴보세요. 기준선에 가깝다는 사실만으로 정규성을 확정할 수는 없습니다."
 }

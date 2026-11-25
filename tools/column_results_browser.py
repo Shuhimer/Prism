@@ -97,15 +97,28 @@ def main():
                         chart=area.locator('.column-result-plot .chart-canvas')
                         expect(chart).to_be_visible()
                         assert area.locator('.column-result-reading .result-interpretation').count()==1
-                        bounds=chart.bounding_box()
-                        assert bounds['y']>=60 and bounds['y']+bounds['height']<=900, f'Q-Q plot must fit the initial desktop viewport: {bounds}'
-                        assert bounds['width']>=500 and 280<=bounds['height']<=400, f'Q-Q plot must retain useful size: {bounds}'
-                        page.screenshot(path=str(args.output/'02-selected-qq.png'))
-                        page.set_viewport_size({'width':1366,'height':768})
-                        page.wait_for_timeout(150)
-                        laptop_chart=chart.bounding_box()
-                        assert laptop_chart['y']+laptop_chart['height']<=768 and laptop_chart['height']>=280, f'Q-Q plot must fit laptop viewport: {laptop_chart}'
-                        page.screenshot(path=str(args.output/'02a-selected-qq-laptop.png'))
+                        desktop_layouts={}
+                        def desktop_layout(width,height):
+                            page.set_viewport_size({'width':width,'height':height})
+                            page.wait_for_timeout(150)
+                            nav=area.locator('.column-result-toolbar')
+                            reading=area.locator('.column-result-reading')
+                            plot=area.locator('.column-result-plot')
+                            assert nav.evaluate('(node)=>{const content=node.parentElement.querySelector(":scope>.column-result-content");return !!content&&!node.contains(content)&&!!content.querySelector(":scope>.column-result-reading")&&!!content.querySelector(":scope>.column-result-plot");}'), 'Column navigation must be independent of the right content pane'
+                            boxes={name:node.bounding_box() for name,node in [('navigation',nav),('reading',reading),('plot',plot),('chart',chart)]}
+                            n,r,p,c=[boxes[key] for key in ['navigation','reading','plot','chart']]
+                            assert n['x']+n['width']<=min(r['x'],p['x'])+1, f'Navigation must stay left of chart and reading: {boxes}'
+                            assert abs(r['x']-p['x'])<=1 and abs(r['width']-p['width'])<=1, f'Desktop reading and chart must share the right content pane: {boxes}'
+                            assert r['y']+r['height']<=p['y']+1, f'Desktop interpretation must appear above the chart: {boxes}'
+                            assert c['y']>=60 and c['y']+c['height']<=height+1, f'Q-Q plot must fit the initial desktop viewport: {boxes}'
+                            assert c['width']>=480 and 230<=c['height']<=400, f'Q-Q plot must retain useful size: {c}'
+                            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Desktop result caused horizontal overflow'
+                            desktop_layouts[str(width)]=boxes
+                            return boxes
+                        for width,height,name in [(1440,900,'02-selected-qq.png'),(1366,768,'02a-selected-qq-laptop.png'),(1920,1080,'02d-selected-qq-wide.png')]:
+                            desktop_layout(width,height)
+                            page.screenshot(path=str(args.output/name))
+                        bounds=desktop_layouts['1440']['chart']
                         page.set_viewport_size({'width':780,'height':900})
                         page.wait_for_timeout(150)
                         selector=area.locator('.column-result-toolbar').bounding_box()
@@ -140,9 +153,37 @@ def main():
                         restore('qq_wide')
                         wide_list=area.get_by_role('listbox',name=L('Result column'),exact=True)
                         expect(wide_list.get_by_role('option')).to_have_count(24)
+                        wide_anchor_checks=[]
+                        def anchors():
+                            return {name:area.locator(selector).bounding_box() for name,selector in [('chart','.column-result-plot'),('reading','.column-result-reading')]}
+                        def assert_anchors(before,label):
+                            after=anchors()
+                            for pane in before:
+                                for axis in (['x','y','width','height'] if pane=='chart' else ['x','y','width']):
+                                    assert abs(before[pane][axis]-after[pane][axis])<=1, f'{label} moved {pane} {axis}: {before} -> {after}'
+                        for width,height,target in [(1120,900,12),(1366,768,5),(1440,900,17),(1920,1080,23)]:
+                            desktop_layout(width,height)
+                            before=anchors();position=page.evaluate('scrollY')
+                            area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill(f'measurement_{target:02d}')
+                            expect(wide_list.get_by_role('option')).to_have_count(1)
+                            assert_anchors(before,'Filtering columns')
+                            wide_list.get_by_role('option').click()
+                            expect(wide_list.get_by_role('option')).to_have_attribute('aria-selected','true')
+                            assert_anchors(before,'One-click selection')
+                            area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('no_column_matches_this')
+                            expect(area.get_by_text(L('No matching items.'),exact=True)).to_be_visible()
+                            assert_anchors(before,'Empty column search')
+                            area.get_by_role('searchbox',name=L('Search columns'),exact=True).fill('')
+                            assert_anchors(before,'Clearing column search')
+                            assert page.evaluate('scrollY')==position, 'Filtering or selecting moved the desktop page'
+                            wide_anchor_checks.append(width)
+                        page.set_viewport_size({'width':1440,'height':900})
+                        page.wait_for_timeout(150)
                         assert wide_list.evaluate('(node)=>node.scrollHeight>node.clientHeight'), 'Wide list must scroll within its own pane'
                         page_scroll=page.evaluate('scrollY')
                         wide_list.get_by_role('option',selected=True).focus()
+                        wide_list.get_by_role('option',selected=True).press('Home')
+                        expect(wide_list.locator('[data-column-index="0"]')).to_have_attribute('aria-selected','true')
                         wide_list.get_by_role('option',selected=True).press('End')
                         expect(wide_list.locator('[data-column-index="23"]')).to_have_attribute('aria-selected','true')
                         assert wide_list.evaluate('(node)=>node.scrollTop>0'), 'Keyboard selection must scroll the list pane'
@@ -170,7 +211,7 @@ def main():
                         page.screenshot(path=str(args.output/'05-wide-column-list-dark.png'))
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         assert not errors,errors
-                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1,'desktop_plot_bounds':bounds,'narrow_layout_stacks':True,'wide_column_count':24,'selection_clicks':1,'keyboard_pane_scroll':True,'selected_dark_text_contrast':selected_contrast},indent=2))
+                        (args.output/'result.json').write_text(json.dumps({'page_errors':errors,'columns':4,'failed_columns':1,'comparison_tables':1,'simultaneous_plots':1,'csv_rows':len(rows),'comparison_table_index':0,'saved_plot_column_index':1,'desktop_plot_bounds':bounds,'desktop_layouts':desktop_layouts,'stable_anchor_viewports':wide_anchor_checks,'narrow_layout_stacks':True,'wide_column_count':24,'selection_clicks':1,'keyboard_pane_scroll':True,'selected_dark_text_contrast':selected_contrast},indent=2))
                         print('PASS: normality single comparison, Holm+failure rows, CSV, selected QQ, saved summary table and selected plot, no page errors')
                     except Exception:page.screenshot(path=str(args.output/'failure.png'),full_page=True);raise
                     finally:browser.close()

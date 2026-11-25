@@ -70,19 +70,23 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
    {comparisonFirst&&view==='comparison'?<section className="column-comparison-primary">{comparisonContent}</section>:<>
    <section className="column-analysis-selected" ref={selectedRef} tabIndex={-1} aria-labelledby={selectedHeading}>
      <div className={`column-result-focus${child?.plot?' has-plot':''}`}>
-       <div className="column-result-reading">
-         <div className="column-result-toolbar"><ResultColumnList entries={entries} selected={index} onSelect={selectResult}/></div>
-         <h3 id={selectedHeading} className="column-result-heading"><bdi>{entry?.column}</bdi>{entry?.status==='failed'&&<span> · {t('Failed')}</span>}</h3>
-         {child?<>
-           <ResultInterpretation result={child}/>
-           {meanComparison&&<GroupMeans result={child} feature={entry.column} group={result.parameters?.group}/>}
-           {child.plot&&<button type="button" className="text-button column-result-save-plot" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>}
-         </>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
+       <div className="column-result-toolbar"><ResultColumnList entries={entries} selected={index} onSelect={selectResult}/></div>
+       <div className="column-result-content">
+         <div className="column-result-reading">
+           <h3 id={selectedHeading} className="column-result-heading"><bdi>{entry?.column}</bdi>{entry?.status==='failed'&&<span> · {t('Failed')}</span>}</h3>
+           {child?<>
+             <ResultInterpretation result={child}/>
+             {meanComparison&&<GroupMeans result={child} feature={entry.column} group={result.parameters?.group}/>}
+           </>:<p className="small-note" role="status">{translateMessage(entry?.error||'Analysis failed.')}</p>}
+         </div>
+         {child?.plot&&<>
+           <div className="column-result-plot"><AnalysisPlot plot={child.plot} option={option} resultKey={String(index)}/></div>
+           <button type="button" className="text-button column-result-save-plot" disabled={!canSave} onClick={()=>onSave(index,'plot')}>{t('Send selected plot to dashboard')}</button>
+         </>}
+         {child&&!child.plot&&child.tables[0]&&resultTable(child.tables[0],0,true)}
        </div>
-       {child?.plot&&<div className="column-result-plot"><AnalysisPlot plot={child.plot} option={option} resultKey={String(index)}/></div>}
      </div>
      {child&&<>
-       {!child.plot&&child.tables[0]&&resultTable(child.tables[0],0,true)}
        <details className="column-selected-details" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Selected column details')}</summary>{details}</details>
      </>}
    </section>

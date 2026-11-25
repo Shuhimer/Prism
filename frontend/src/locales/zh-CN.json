@@ -5435,7 +5435,7 @@
   "Measure": "Measure",
   "Choose an ordered column, a measure and supplied lower and upper bounds.": "Choose an ordered column, a measure and supplied lower and upper bounds.",
   "interpretationFinding_wilcoxon": "a shift in the paired differences from zero",
-  "interpretationQQ": "The normal Q–Q plot compares the ordered {0} valid observations of {1} with normal-reference quantiles. Inspect departures from the reference line; no normality decision is computed by this plot.",
+  "interpretationQQ": "将 {1} 的 {0} 个有效观测值与正态分布的理论分位数进行比较。",
   "interpretationFinding_onesample_t": "a difference between the mean and reference mean",
   "interpretationNull_ks_2samp": "Ties can affect probability calibration; check the reported method and tie status.",
   "Choose two coordinates and an optional numeric size column. Each bubble represents an observation.": "Choose two coordinates and an optional numeric size column. Each bubble represents an observation.",
@@ -5772,5 +5772,5 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "列汇总和图表使用完整数据集。下方的行范围仅用于此预览。",
   "Summarizing before the conversation history limit.": "正在达到历史记录上限之前汇总对话。",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "当前画面、任务引用和工具定义超出了模型的上下文窗口。请缩小当前范围或选择上下文窗口更大的模型。",
-  "interpretationQQReading": "将各点与对角参考线比较。系统性弯曲或两端的偏离提示与正态参考分布存在差异，尤其是在尾部。仅凭视觉上的吻合无法证明正态性。"
+  "interpretationQQReading": "观察点是否沿参考线分布，以及两端是否出现系统性偏离。接近参考线并不能证明数据服从正态分布。"
 }
