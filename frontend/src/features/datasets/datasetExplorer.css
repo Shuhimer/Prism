@@ -79,6 +79,7 @@
 .exploration-next-actions .button { gap: 6px; white-space: normal; text-align: start; }
 .exploration-toolbar + [role=tabpanel] .distribution-scope-controls { margin-block-start: 14px; }
 .exploration-metadata-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 22px}.exploration-metadata-controls .distribution-column-search{width:min(320px,100%)}
+.data-exploration .dataset-viewport .virtual-table{--table-viewport-limit:max(340px,58dvh);max-height:var(--table-viewport-limit)}
 .distribution-scope-controls .distribution-scope-error{flex-basis:100%;font-size:12px;color:var(--text-muted)}
 .explorer-bin-help{display:flex;align-items:center;gap:4px}.explorer-bin-help .small-note{margin:4px 0}
 .distribution-more{display:inline-flex;align-items:center;gap:5px;margin-top:4px}
