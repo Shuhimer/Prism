@@ -73,7 +73,7 @@ def authorized_mixture_receipt(value):
     if isinstance(params, dict):
         result['applied_parameters'] = {key: item for key, item in params.items()
                                         if key in {'n_components', 'covariance_type', 'reg_covar', 'n_init',
-                                                   'max_iter', 'tol', 'random_state'} and scalar(item)}
+                                                   'max_iter', 'tol', 'random_state', 'init_params'} and scalar(item)}
     return result
 
 

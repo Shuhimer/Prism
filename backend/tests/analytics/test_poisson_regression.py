@@ -72,6 +72,41 @@ def test_training_rank_rejected(kind):
         run_frame(frame,request())
 
 
+@pytest.mark.parametrize('combination',[False,True])
+def test_zero_count_separation_rejected_before_fitting(combination):
+    frame=cohort();frame['count']=(frame['count']>2).astype(int)
+    frame['x']=frame['count']+(frame['z'] if combination else 0)
+    req=request()
+    with pytest.raises(HTTPException,match='separation'):
+        check_frame(frame,req,parameters(req))
+    with e.session() as connection:
+        profile=profile_frame(frame,connection)
+        checked=preflight(connection,'SELECT * FROM additional_analysis_input',req,profile)
+        assert not checked['valid'] and 'separation' in checked['errors'][0]
+
+
+def test_recommendation_avoids_count_alias_and_executes(tmp_path,monkeypatch):
+    from app import storage,sql_analysis
+    from app.features.analytics.feature_candidates import recommend
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'count_alias.sqlite')
+    frame=cohort();frame['count']=(frame['count']>2).astype(int)
+    frame['count_alias']=frame['count']
+    identifier=storage.save('count alias',frame)['id']
+    req=request()
+    recommended=recommend(identifier,req)
+    assert recommended['selected'] and 'count_alias' not in recommended['selected']
+    assert 'count_alias' in recommended['joint_screening']['skipped_columns']
+    result=sql_analysis.run(identifier,req.model_copy(update={'features':recommended['selected']}))
+    assert result['method']=='poisson_regression'
+
+
+def test_positive_row_rank_loss_alone_does_not_imply_separation():
+    frame=cohort();frame['x']=np.resize([0.,-1.,1.],len(frame))
+    frame['count']=(frame['x']==0).astype(int)
+    result=run_frame(frame,request())
+    assert all(np.isfinite(metric['value']) for metric in result['metrics'])
+
+
 def test_nonconvergence_rejected():
     with pytest.raises(HTTPException,match='did not converge'):
         run_frame(cohort(),request(algorithm_parameters={'max_iter':1,'tolerance':1e-12}))

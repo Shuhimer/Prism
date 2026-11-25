@@ -11,6 +11,29 @@ from ..evaluation import enforce, record
 from .contracts import fail
 
 
+def separated(design, y):
+    """Check for a recession direction that sends only zero means to zero.
+
+    Positive-count rows must have zero movement; zero-count rows may have
+    nonpositive movement, with at least one strictly negative movement. Such
+    a direction has no finite Poisson maximum-likelihood estimate.
+    """
+    if not np.any(y==0):return False
+    positive=design[y>0]
+    if not len(positive):return True
+    _,singular,vectors=np.linalg.svd(positive,full_matrices=len(positive)<design.shape[1])
+    tolerance=singular.max()*max(positive.shape)*np.finfo(float).eps
+    rank=np.count_nonzero(singular>tolerance)
+    if rank==design.shape[1]:return False
+    directions=design[y==0]@vectors[rank:].T
+    # Roundoff in a mathematical null space is not a separating direction.
+    if np.max(np.abs(directions),initial=0)<1e-10:return False
+    from scipy.optimize import linprog
+    solution=linprog(directions.sum(axis=0),A_ub=directions,
+                     b_ub=np.zeros(len(directions)),bounds=[(-1,1)]*directions.shape[1],method='highs')
+    return bool(solution.success and solution.fun < -1e-7)
+
+
 def validate(frame, request, p):
     """Cheap preflight checks use exactly the eventual training partition."""
     # Check native scalar identity before Float64 conversion: DECIMAL fractions
@@ -32,6 +55,7 @@ def validate(frame, request, p):
     design=np.c_[np.ones(len(train)),scaled]
     if len(train)<=design.shape[1]:fail('Poisson regression needs more training rows than intercept and predictor coefficients.')
     if np.linalg.matrix_rank(design)<design.shape[1]:fail('Poisson training predictors are rank deficient; remove constant or redundant predictors.')
+    if separated(design,y[train]):fail('Poisson training counts and predictors exhibit separation; remove predictors that isolate zero counts or prepare a supported cohort.')
     return train,test
 
 
