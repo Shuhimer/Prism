@@ -9,7 +9,7 @@ TABLES.update({
  'bartlett':{'Group variance summary':{'group','observations','sample_variance'}},
  'bayesian_mean':{'Normal–inverse-gamma posterior':{'feature','observations','posterior_mean','credible_lower','credible_upper','credible_level','prior_mean','prior_weight','posterior_degrees_of_freedom','numeric_status'}},
  'mixed_effects':{'Standardized fixed effects (random intercept model)':{'term','coefficient','standard_error','p_value','ci_lower','ci_upper'}},
- 'mutual_information':{'Mutual information feature scores':{'feature','mutual_information'}},
+ 'mutual_information':{'Mutual information feature scores':{'feature','mutual_information','eligible_rows','fitted_rows','status'}},
  'fpgrowth':{'FP-Growth association rules':{'antecedent','consequent','support','confidence','lift','transactions'},'Frequent itemsets':{'items','count','support'}},
 })
 TABLES['eclat']={'Eclat association rules':TABLES['fpgrowth']['FP-Growth association rules'],'Frequent itemsets':TABLES['fpgrowth']['Frequent itemsets']}

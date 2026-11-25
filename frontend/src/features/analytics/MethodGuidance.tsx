@@ -44,6 +44,8 @@ export function MethodGuidance({method,description,policy}:{method:AnalysisMetho
     question='What needs a normality check for your question: raw measurements, paired differences or fitted residuals?';
   if(method==='vif')
     question='Choose the predictors that will enter the model together. Keep the outcome out of this diagnostic.';
+  if(method==='mutual_information')
+    question='Which numeric target do you want to screen predictors against?';
   if(method==='mixed_effects')
     question='Which identifier links observations from the same subject or group? Check how many groups and observations per group are available.';
   return <div className="analysis-method-guidance">
@@ -52,7 +54,7 @@ export function MethodGuidance({method,description,policy}:{method:AnalysisMetho
     {method==='fisher_exact'&&<p className="small-note">{t('Independent observations · two categories per column. Fisher p and equal-tailed conditional intervals use different definitions; do not treat them as exact inverses.')}</p>}
     {method==='mcnemar'&&<p className="small-note">{t('Each row is the same subject before and after, using the same state coding. Select the positive state explicitly; either occasion may be constant.')}</p>}
     {method==='chi_square'&&<p className="small-note">{t('Pearson independence test · observed and expected counts; sparse expected cells can make the p-value unreliable.')}</p>}
-    {policy&&<p className="analysis-input-rule"><Info size={14} aria-hidden="true"/>{featurePolicyLabel(policy)}</p>}
+    {policy&&<p className="analysis-input-rule"><Info size={14} aria-hidden="true"/>{method==='mutual_information'?t('Select predictors or assess all numeric predictors'):featurePolicyLabel(policy)}</p>}
     {(guide||policy)&&<details key={method} className="method-help"><summary>{t('Method background and references')}</summary>
       <p className="small-note">{description}</p>
       {question&&<p>{t(question)}</p>}

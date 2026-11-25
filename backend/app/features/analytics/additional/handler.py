@@ -87,6 +87,9 @@ def _single_sql(connection,source,request,profile,preflight=False):
 
 def run_sql(connection,source,request,profile):
     validate_roles(request,{column['name']:column for column in profile['columns']})
+    if request.method=='mutual_information' and request.algorithm_parameters.get('predictor_scope')=='all_numeric':
+        from .mutual_information import run
+        return run(connection,source,request,profile,parameters(request))
     if request.method in INDEPENDENT and len(request.features)>1:
         from ..column_batches import run_columns
         result=run_columns(request,lambda child:_single_sql(connection,source,child,profile))
@@ -104,6 +107,9 @@ def run_frame(frame,request):
 def preflight(connection,source,request,profile):
     try:
         validate_roles(request,{column['name']:column for column in profile['columns']})
+        if request.method=='mutual_information' and request.algorithm_parameters.get('predictor_scope')=='all_numeric':
+            from .mutual_information import preflight as check
+            return check(connection,source,request,profile,parameters(request))
         if request.method in INDEPENDENT and len(request.features)>1:
             checks=[{'column':name,**preflight(connection,source,request.model_copy(update={'features':[name]}),profile)} for name in request.features]
             errors=[item['column']+': '+'; '.join(item['errors']) for item in checks if not item['valid']]

@@ -28,7 +28,7 @@ def create_job(conn,identifier,kind):
 
 def dataset_references(kind,args):
     refs={}
-    if kind in {'analysis_candidates','analysis','pivot','prepare','prepare_preview','distribution'} and args and isinstance(args[0],str): refs['identifier']=args[0]
+    if kind in {'analysis_candidates','feature_screening','analysis','pivot','prepare','prepare_preview','distribution'} and args and isinstance(args[0],str): refs['identifier']=args[0]
     if kind in {'prepare','prepare_preview'} and len(args)>1:
         refs['sources']=[{'dataset_id':n['dataset_id']} for n in args[1].get('graph',[]) if n.get('mode')=='source' and n.get('dataset_id')]
     if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
@@ -122,7 +122,7 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
                         if not managed_sources.finalize(conn,args[0],identifier,result=result): raise HTTPException(409,'오래된 작업 게시를 거부했습니다.')
                         conn.execute('UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=?',('succeeded',now(),json.dumps({'dataset_id':result['id'],'version_id':result['version_id']}),identifier))
                 else:
-                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind in {'analysis_candidates','prepare_preview','report_delivery','distribution','connection_test','connector_query_preview'} else {'dataset_id':result['id']}
+                    payload={'analysis':result} if kind=='analysis' else {'value':result} if kind.startswith('agent_') or kind in {'analysis_candidates','feature_screening','prepare_preview','report_delivery','distribution','connection_test','connector_query_preview'} else {'dataset_id':result['id']}
                     payload['measurements']=timing
                     with storage.connect() as conn: conn.execute("UPDATE jobs SET status=?,updated_at=?,result=? WHERE id=? AND status='running'",('succeeded',now(),json.dumps(payload,allow_nan=False),identifier))
             except BaseException as exc:
@@ -195,14 +195,16 @@ def recover_interrupted():
 
 
 def cancel_agent(identifier):
-    """Stop queued/local agent work at its next cooperative boundary."""
+    """Cancel queued native queries or stop local agent work at a cooperative boundary."""
     job = get(identifier)  # Recheck access in the caller's workspace.
-    if job['kind']=='distribution':
+    if job['kind'] in {'distribution','feature_screening'}:
         with storage.connect() as conn:
             changed=conn.execute("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=? AND status='queued'",(now(),identifier)).rowcount
         if not changed:
             current=get(identifier)
-            if current['status']=='running':raise HTTPException(409,'Running native distribution queries cannot be interrupted; queued work can be cancelled.')
+            if current['status']=='running':
+                operation = 'distribution' if job['kind'] == 'distribution' else 'feature screening'
+                raise HTTPException(409, f'Running native {operation} queries cannot be interrupted; queued work can be cancelled.')
             return current
         with _LOCAL_WORK_LOCK:entry=_LOCAL_WORK.get((str(storage.catalog_path()),identifier))
         if entry:
@@ -211,7 +213,7 @@ def cancel_agent(identifier):
             entry['cleanup']()
         return get(identifier)
     if not job['kind'].startswith('agent_'):
-        raise HTTPException(409, 'Local cancellation is supported for AI agent and queued distribution jobs only.')
+        raise HTTPException(409, 'Local cancellation is supported for AI agent, queued distribution and queued feature screening jobs only.')
     with storage.connect() as conn:
         conn.execute("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=? AND status IN ('queued','running')", (now(), identifier))
     return get(identifier)

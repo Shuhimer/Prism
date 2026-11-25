@@ -4,7 +4,7 @@ from fastapi import APIRouter, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
-from ... import imports, jobs
+from ... import imports, jobs, storage
 from ...analysis import AnalysisConfig
 from ...charts import ChartRequest
 from ...query_models import JoinSpec, PivotSpec, TableQuery, ImportSpec
@@ -15,6 +15,7 @@ from ..tables.wire import dataset_response,table_response
 from .distributions import DistributionRequest, distribution, distribution_job
 from ..visualization.chart_previews import PreviewBatch, run as run_previews
 from ..analytics.availability import AvailabilityRequest, availability
+from ..analytics.feature_screening import FeatureScreeningRequest, screen
 
 router = APIRouter(tags=['datasets'])
 
@@ -97,6 +98,15 @@ def analysis_candidates(identifier: str, config: AnalysisConfig, idempotency_key
 @router.post('/api/datasets/{identifier}/analysis/availability')
 def analysis_availability(identifier: str, request: AvailabilityRequest):
     return availability(identifier, request.config)
+
+
+@router.post('/api/datasets/{identifier}/feature-screening', status_code=202)
+@storage.pinned_entry
+def feature_screening(identifier: str, request: FeatureScreeningRequest, idempotency_key: str | None = Header(default=None)):
+    storage.authorize_payload({'identifier': identifier})
+    if enabled():
+        return enqueue('feature_screening', {'identifier': identifier, 'spec': request.model_dump()}, idempotency_key)
+    return JSONResponse(jobs.submit('feature_screening', screen, identifier, request), status_code=202)
 
 
 @router.post('/api/datasets/{identifier}/analysis/validate')

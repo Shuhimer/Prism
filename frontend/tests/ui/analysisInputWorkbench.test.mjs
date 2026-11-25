@@ -12,6 +12,7 @@ const {analysisFeatureLabel}=await load('analysisInputLabels');
 const {supportTable}=await load('inputSupport');
 const {primaryControlKeys}=await load('primaryControlKeys');
 const {changedAnalysisSettings,resetAnalysisSettings}=await load('changedAnalysisSettings',source=>source.replace("import {primaryControlKeys} from './primaryControlKeys';",`const primaryControlKeys=${primaryControlKeys.toString()};`).replace("import {additionalMethods} from './additionalMethods';",`const additionalMethods=${JSON.stringify(catalog.additional_methods)};`).replace("import {t,tx} from '../../i18n';","const t=value=>value;const tx=(value,args)=>value.replace('{0}',args[0]);"));
+const {analysisPayload,hasRequiredAnalysisFeatures}=await load('categoricalInputs',source=>source.replace("import {additionalFamily,additionalMethods} from './additionalMethods';",`const additionalMethods=${JSON.stringify(catalog.additional_methods)};const additionalFamily=method=>additionalMethods[method]?.family;`));
 const base={method:'kmeans',features:['x','y'],k:3,eps:.7,min_samples:5,contamination:.05,correlation:'pearson',alpha:1};
 test('restored and agent configurations expose changed active settings without relying on edit history',()=>{
  assert.deepEqual(changedAnalysisSettings(base),[]);
@@ -54,14 +55,23 @@ test('VIF presents undefined and unbounded predictors as distinct statuses',()=>
  assert.deepEqual(displayed.rows.map(row=>[row.VIF,row.Status]),[[1,'Finite'],[null,'Unbounded (linear dependence)'],[null,'Undefined (constant predictor)']]);
 });
 
-test('forecast length and optimization meaning stay primary, with no duplication in optional summaries',()=>{
+test('forecast length, optimization meaning and MI predictor scope stay primary',()=>{
  for(const [method,spec] of Object.entries(catalog.additional_methods)){
   const primary=primaryControlKeys(spec);
   if(spec.family==='forecast'){assert.ok(primary.has('horizon'),method);assert.equal(primary.has('period'),'period' in spec.controls,method);}
   else if(spec.family==='optimization')assert.deepEqual([...primary],['direction','lower_bound','use_upper_bound','upper_bound'],method);
+  else if(spec.family==='feature_selection')assert.deepEqual([...primary],['predictor_scope'],method);
   else assert.equal(primary.size,0,method);
  }
  assert.deepEqual(changedAnalysisSettings({...base,method:'linear_programming',algorithm_parameters:{direction:'maximize',lower_bound:-10,use_upper_bound:true,upper_bound:100}}),[]);
+});
+
+test('all MI predictors resolve on the server while selected predictors remain available',()=>{
+ const config={...base,method:'mutual_information',target:'response',algorithm_parameters:{predictor_scope:'all_numeric',neighbors:5}};
+ assert.deepEqual(analysisPayload(config).features,[]);
+ assert.equal(hasRequiredAnalysisFeatures({...config,features:[]}),true);
+ assert.deepEqual(resetAnalysisSettings(config).algorithm_parameters,{predictor_scope:'all_numeric'});
+ assert.deepEqual(analysisPayload({...config,algorithm_parameters:{predictor_scope:'selected'}}).features,['x','y']);
 });
 
 const {hasOptionalAnalysisSettings,activeAdditionalControls}=await load('analysisOptionPolicy',source=>source

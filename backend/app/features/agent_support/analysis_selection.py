@@ -9,9 +9,18 @@ def resolve_features(args):
     if getattr(args, 'feature_selection', 'explicit') == 'explicit':
         return args
     profile = storage.metadata_profile(args.dataset_id)
-    if args.config.method != 'descriptive' or args.config.features:
-        raise InputFailure('analysis_selection_invalid', ['all_columns is supported only for descriptive statistics with an empty features list. Other methods require explicit measured features and semantic roles.'])
-    config = args.config.model_copy(update={'features': [column['name'] for column in profile['columns']]})
+    if args.config.features:
+        raise InputFailure('analysis_selection_invalid', ['Omit the explicit features list when requesting all_columns.'])
+    if args.config.method == 'descriptive':
+        config = args.config.model_copy(update={'features': [column['name'] for column in profile['columns']]})
+    elif args.config.method == 'mutual_information':
+        parameters = dict(args.config.algorithm_parameters)
+        if parameters.get('predictor_scope', 'all_numeric') != 'all_numeric':
+            raise InputFailure('analysis_selection_invalid', ['all_columns requires the all_numeric predictor scope.'])
+        parameters['predictor_scope'] = 'all_numeric'
+        config = args.config.model_copy(update={'algorithm_parameters': parameters})
+    else:
+        raise InputFailure('analysis_selection_invalid', ['all_columns is available for descriptive statistics and mutual information screening. Choose explicit predictors for model fitting.'])
     return args.model_copy(update={'config': config, 'feature_selection': 'explicit'})
 
 

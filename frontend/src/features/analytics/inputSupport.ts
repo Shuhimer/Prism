@@ -26,6 +26,13 @@ export function supportFields(value?: JointSupport) {
   return {support_status:value?.status||'unknown',support_reason:value?.reason||'not_recorded',support_distance:value?.distance??null};
 }
 export function supportTable(table:{title?:string;columns:string[];rows:Record<string,Cell|undefined>[]},translate:(key:string)=>string) {
+  if(table.title==='Mutual information feature scores'){
+    const headers:Record<string,string>={feature:'Predictor column',mutual_information:'Mutual information',eligible_rows:'Eligible rows',fitted_rows:'Fitted rows',status:'Status'};
+    const name=(key:string)=>translate(headers[key]||key);
+    return {columns:table.columns.map(name),rows:table.rows.map(row=>Object.fromEntries(table.columns.map(key=>[
+      name(key),key==='status'&&typeof row[key]==='string'?translate(String(row[key])):row[key]??null,
+    ])))};
+  }
   if(table.title==='Variance inflation factors (VIF)'){
     const headers:Record<string,string>={predictor:'Predictor column',vif:'VIF',vif_status:'Status'};
     const statuses:Record<string,string>={finite:'Finite',unbounded:'Unbounded (linear dependence)',constant:'Undefined (constant predictor)'};

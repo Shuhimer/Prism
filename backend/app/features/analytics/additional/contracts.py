@@ -50,11 +50,16 @@ def roles(request):
 def validate_roles(request,columns):
     from .... import engine as e
     from ..categorical import allowed_dtype
-    spec=METHODS[request.method];parameters(request)
+    spec=METHODS[request.method];p=parameters(request)
     def dtype(name):
         col=columns.get(name,{})
         return col.get('dtype','') if isinstance(col,dict) else str(col)
     features=request.features
+    if request.method=='mutual_information' and p['predictor_scope']=='all_numeric':
+        if features:fail('Use an empty selected predictor list when assessing all numeric predictors.')
+        if not e.numeric(dtype(request.target)):fail('Select a numeric target column.')
+        if not any(name!=request.target and e.numeric(dtype(name)) for name in columns):fail('At least one numeric predictor distinct from the target is required.')
+        return
     if len(set(features))!=len(features) or not spec['minimum_features']<=len(features)<=spec['maximum_features']:fail(f'{spec["label"]} requires {spec["minimum_features"]}–{spec["maximum_features"]} distinct features.')
     if not all(name in columns and e.numeric(dtype(name)) for name in features):fail('Select existing numeric measurement columns; convert numeric text in data preparation first.')
     if request.method in TARGETED:

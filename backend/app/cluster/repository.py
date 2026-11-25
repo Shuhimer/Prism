@@ -11,7 +11,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','chart_previews','query'}
-KINDS={'analysis_candidates','connector_query','connector_query_preview','connection_test','distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','chart_previews','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
+KINDS={'analysis_candidates','feature_screening','connector_query','connector_query_preview','connection_test','distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','chart_previews','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
 
 
 class LostLease(Exception): pass

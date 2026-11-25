@@ -1416,7 +1416,7 @@
   "mutual_information": {
     "label": "Mutual information feature scores",
     "label_ko": "상호정보량 피처 점수",
-    "description": "Continuous numeric predictors and numeric target; nearest-neighbor mutual information, not causal feature importance.",
+    "description": "Estimate dependence with a numeric target. Score up to 30 selected predictors on a shared cohort or assess all numeric predictors on their individual finite pairs.",
     "category": "dimension_reduction",
     "family": "feature_selection",
     "minimum_features": 1,
@@ -1424,6 +1424,12 @@
     "max_rows": 10000,
     "minimum_rows": 20,
     "controls": {
+      "predictor_scope": {
+        "label": "Predictor scope",
+        "type": "choice",
+        "default": "selected",
+        "choices": ["selected", "all_numeric"]
+      },
       "neighbors": {
         "label": "Nearest neighbors",
         "type": "integer",

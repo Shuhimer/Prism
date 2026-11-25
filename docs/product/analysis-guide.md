@@ -59,6 +59,8 @@
 
 ![예시 데이터의 VIF 결과에서 설명변수별 중복 정도를 확인하고 선형 회귀로 이어가는 화면](../images/ko-guide/regression-vif.webp)
 
+후보 열이 수백 개라면 [전체 열에서 설명변수 좁히기](statistics-input-guide.md#1000개-후보-열에서-설명변수-좁히기)로 범위를 정한 뒤 상관행렬과 VIF를 검토할 수 있습니다.
+
 상관행렬과 VIF는 여러 설명변수의 진단 도구입니다. 설명변수가 하나라면 다중공선성 진단을 건너뛸 수 있습니다. 독립·반복 관측 설계와 측정 시점은 컬럼 자료형만으로 판별하기 어려우므로 분석자가 확인합니다. [Penn State 회귀 진단](https://online.stat.psu.edu/stat501/Lesson12) · [상호작용에서 중심화의 효과와 한계](https://pmc.ncbi.nlm.nih.gov/articles/PMC6713984/) · [scikit-learn 데이터 누출 가이드](https://scikit-learn.org/stable/common_pitfalls.html)
 
 ## 4. 관측 단위와 목표를 확인합니다

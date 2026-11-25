@@ -21,6 +21,11 @@ def selection_contract(method):
     }
     mode = policy['mode']
     dtype = 'any' if mode == 'descriptive' else 'none' if mode == 'survival' else 'scalar categorical' if mode in {'categorical_single', 'categorical_pair', 'binary_paired'} else 'numeric'
-    return {'features': {**policy, 'dtype': dtype, 'selection_modes': ['explicit', 'all_columns'] if method == 'descriptive' else ['explicit']}, 'required_roles': roles,
+    features = {**policy, 'dtype': dtype, 'selection_modes': ['explicit']}
+    if method in {'descriptive', 'mutual_information'}:
+        features['selection_modes'].append('all_columns')
+    if method == 'mutual_information':
+        features['all_columns'] = 'Screen every numeric predictor except the specified outcome. The explicit feature count limit does not apply. Do not send predictor names.'
+    return {'features': features, 'required_roles': roles,
             'role_types': {name: role_types[name] for name in roles},
             'selection': 'Discover metadata across the full schema. Choose outcome/group/order from the user objective, not spread ranking. Recommend features after assigning roles; validate the same filters before execution. Ask only if a semantic decision remains ambiguous.'}

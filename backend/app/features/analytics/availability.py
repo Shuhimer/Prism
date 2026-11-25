@@ -261,7 +261,9 @@ def evaluate(profile, config=None):
         # Its executor reads only the two semantic roles.
         features = [] if config.method == 'kaplan_meier' else config.features
         policy = contract['features']
-        if len(features) < policy['minimum'] or policy['maximum'] is not None and len(features) > policy['maximum']:
+        all_predictors = config.method == 'mutual_information' and config.algorithm_parameters.get('predictor_scope') == 'all_numeric'
+        if all_predictors and features or not all_predictors and (
+                len(features) < policy['minimum'] or policy['maximum'] is not None and len(features) > policy['maximum']):
             issues.append(FEATURE_COUNT)
         chosen = list(features)
         for role in contract['required_roles']:

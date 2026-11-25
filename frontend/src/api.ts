@@ -6,7 +6,7 @@ import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message); this.name = 'ApiError'; }
 }
-const interactive = (url: string) => /^\/admin\/connections\/[^/]+\/test$/.test(url) || /\/datasets\/[^/]+\/(chart|chart-previews|query|distribution|analysis\/candidates|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|distribution|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
+const interactive = (url: string) => /^\/admin\/connections\/[^/]+\/test$/.test(url) || /\/datasets\/[^/]+\/(chart|chart-previews|query|distribution|feature-screening|analysis\/candidates|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|distribution|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
 const abortError = () => new DOMException('Aborted', 'AbortError');
 function delay(ms: number, signal?: AbortSignal | null) {
   signal?.throwIfAborted();
@@ -25,7 +25,7 @@ const lanes = {
   auxiliary: { active: 0, limit: 2, waiting: [] as Waiting[] },
   metadata: { active: 0, limit: 4, waiting: [] as Waiting[] },
 };
-const auxiliary = (url: string) => /(?:distribution|agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
+const auxiliary = (url: string) => /(?:distribution|feature-screening|agent-insight|agent-metadata|analysis\/candidates)(?:\?|$)/.test(url) || url.startsWith('/agent/') || url.startsWith('/admin/connections/');
 function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promise<() => void> {
   const waiting = lane.waiting;
   signal?.throwIfAborted();

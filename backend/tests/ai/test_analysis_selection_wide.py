@@ -84,3 +84,21 @@ def test_all_columns_rejects_other_models_and_ambiguous_explicit_features(tmp_pa
         return {'content': 'Use explicit features for this request.'}
     monkeypatch.setattr(agent, 'provider', provider)
     assert not agent.chat(request(identifier))['analysis_jobs']
+
+
+def test_all_numeric_screening_tool_preserves_target_and_scope(tmp_path, monkeypatch):
+    from app.agent import AnalysisExecutionTool
+    from app.features.agent_support.analysis_selection import resolve_features
+    from app.features.analytics.agent_inputs import selection_contract
+
+    monkeypatch.setattr(storage, 'DB_PATH', tmp_path / 'screen.sqlite3')
+    dataset = storage.save('signals', pd.DataFrame({'target': range(20), 'signal': range(20)}))
+    args = AnalysisExecutionTool(dataset_id=dataset['id'], config={
+        'method': 'mutual_information', 'target': 'target',
+        'algorithm_parameters': {'neighbors': 4},
+    }, feature_selection='all_columns')
+
+    assert 'all_columns' in selection_contract('mutual_information')['features']['selection_modes']
+    config = resolve_features(args).config
+    assert config.target == 'target' and config.features == []
+    assert config.algorithm_parameters == {'neighbors': 4, 'predictor_scope': 'all_numeric'}

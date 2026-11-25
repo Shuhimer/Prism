@@ -29,6 +29,9 @@ def _execute(kind,payload):
         from ..analysis import AnalysisConfig
         from ..features.analytics.feature_candidates import recommend
         return {'value':recommend(payload['identifier'], AnalysisConfig(**payload['spec']))}
+    if kind=='feature_screening':
+        from ..features.analytics.feature_screening import FeatureScreeningRequest, screen
+        return {'value': screen(payload['identifier'], FeatureScreeningRequest(**payload['spec']))}
     if kind=='distribution':
         from ..features.datasets.distributions import DistributionRequest, distribution
         return {'value': distribution(payload['identifier'], DistributionRequest(**payload['spec']), worker=True)}
