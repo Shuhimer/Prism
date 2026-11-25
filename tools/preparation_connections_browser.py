@@ -42,6 +42,24 @@ with sync_playwright() as pw:
  # The last intermediate node has no outgoing edge or saved output.
  expect(page.locator(f'.react-flow__node[data-id="{ids[1]}"] .react-flow__handle.source')).not_to_have_class(__import__('re').compile(r'is-connected'))
 
+ # The same graph coordinate should stay under the wheel pointer.
+ canvas=page.locator('.dag-canvas')
+ canvas.scroll_into_view_if_needed()
+ rect=canvas.bounding_box()
+ px,py=round(rect['x']+rect['width']*.68),round(rect['y']+rect['height']*.35)
+ viewport=canvas.locator('.react-flow__viewport')
+ def pointer_in_graph():
+  return viewport.evaluate("""(el,point)=>{
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    const rect=el.closest('.react-flow').getBoundingClientRect();
+    return [(point[0]-rect.x-matrix.e)/matrix.a,(point[1]-rect.y-matrix.f)/matrix.d,matrix.a];
+  }""",[px,py])
+ before=pointer_in_graph()
+ page.mouse.move(px,py);page.mouse.wheel(0,-120)
+ expect(viewport).not_to_have_css('transform','none')
+ page.wait_for_function("(scale)=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.dag-canvas .react-flow__viewport')).transform).a>scale+0.01",arg=before[2])
+ after=pointer_in_graph()
+ assert abs(before[0]-after[0])<2 and abs(before[1]-after[1])<2,(before,after)
  # Check the visible line endpoints against the port centers (including zoom).
  geometry=edge.locator('path.react-flow__edge-path').evaluate('''path => {
  const point=t=>{const p=path.getPointAtLength(t);return new DOMPoint(p.x,p.y).matrixTransform(path.getScreenCTM())};

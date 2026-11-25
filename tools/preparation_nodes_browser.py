@@ -17,11 +17,17 @@ with sync_playwright() as pw:
  palette=page.get_by_role('complementary',name='전처리 노드')
  expect(page.get_by_text('첫 전처리를 연결해 보세요',exact=True)).to_be_visible()
  expect(palette.get_by_role('searchbox')).to_have_count(0)
- display=palette.get_by_role('combobox',name='노드 표시 방식')
+ display=page.locator('.dag-panel > header').get_by_role('combobox',name='노드 표시 방식')
+ expect(display).to_have_value('grid')
  for mode in ['icons','grid','list']:
   display.select_option(mode)
   expect(palette.get_by_role('button',name='계산 컬럼',exact=True)).to_be_visible()
   assert palette.get_by_role('button',name='계산 컬럼',exact=True).get_attribute('title')
+  if mode=='icons':
+   expect(palette.locator('.preparation-palette-heading')).to_have_count(0)
+   assert palette.bounding_box()['width'] <= 64
+  else:
+   expect(palette.locator('.preparation-palette-heading')).to_be_visible()
   if mode=='grid':
    group=palette.locator('.preparation-node-group').first
    def tracks():return group.evaluate("el=>getComputedStyle(el).gridTemplateColumns.split(' ').length")

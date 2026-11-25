@@ -10,17 +10,20 @@
 .scenario-predictor>.scenario-slider,.scenario-predictor>small{grid-column:1/-1;width:100%}
 .scenario-slider{accent-color:var(--accent);cursor:pointer;margin:3px 0;min-height:24px}
 .scenario-predictor>small{color:var(--text-muted);font-size:11px}
-.scenario-controls>.button-row{position:sticky;bottom:0;background:var(--surface);padding:10px 0;margin-top:10px;border-top:1px solid var(--divider);z-index:2}
+.scenario-controls>.button-row{display:flex;flex-wrap:wrap;position:sticky;bottom:0;background:var(--surface);padding:10px 0;margin-top:10px;border-top:1px solid var(--divider);z-index:2}
+.scenario-controls>.button-row>.button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.scenario-controls .prepare-fields{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 .scenario-preview{position:sticky;top:16px;min-width:0}
 .scenario-preview .chart-canvas{height:300px!important}
-@container(max-width:650px){.scenario-workspace{grid-template-columns:1fr}.scenario-controls{max-height:300px}.scenario-preview{position:static}}
+/* Stacked controls use the page scroll so sticky search/actions do not cover the inputs. */
+@container(max-width:650px){.scenario-workspace{grid-template-columns:minmax(0,1fr)}.scenario-controls{max-height:none;overflow:visible;padding-right:0;scrollbar-gutter:auto}.scenario-search,.scenario-controls>.button-row,.scenario-preview{position:static}}
 
 .scenario-controls .field>span:has(input[type=checkbox]){display:flex;align-items:center;justify-content:flex-start;gap:8px}.scenario-controls input[type=checkbox]{width:auto;flex:none}
 
 .scenario-heading{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px}.scenario-heading h2{margin:0}.scenario-heading p{margin:4px 0 0}
 .scenario-auto{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}.scenario-auto input{width:auto}
 .scenario-status{font-size:12px;color:var(--text-muted);min-height:18px;margin:0 0 8px}
-.scenario-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.scenario-metrics>div{padding:12px;background:var(--surface-muted);border:1px solid var(--divider);border-radius:8px;min-width:0}.scenario-metrics span{display:block;font-size:11px;color:var(--text-muted)}.scenario-metrics strong{display:block;font-size:20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:4px}
+.scenario-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;margin-bottom:12px}.scenario-metrics>div{padding:12px;background:var(--surface-muted);border:1px solid var(--divider);border-radius:8px;min-width:0}.scenario-metrics span{display:block;font-size:11px;color:var(--text-muted);overflow-wrap:anywhere}.scenario-metrics strong{display:block;font-size:20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:4px}
 .scenario-changed{font-size:10px;color:var(--accent)}
 .scenario-predictor{position:relative}.scenario-predictor .scenario-slider{width:calc(100% - 34px)}.scenario-reset-one{position:absolute;right:0;top:37px;min-width:24px;height:24px;padding:4px}
 .scenario-preview>details{border-top:1px solid var(--divider);padding:10px 0;margin-top:8px}.scenario-preview>details>summary{font-size:12px;cursor:pointer;color:var(--text-muted)}
