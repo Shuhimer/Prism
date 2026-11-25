@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { locale, t } from './i18n';
 import { Globe, CalendarDays, GitBranch, BarChart3, TrendingUp, AreaChart, AlignHorizontalJustifyCenter, Layers3, ScatterChart, CircleDot, ChartNoAxesColumnIncreasing, ChartCandlestick, PieChart, CircleDashed, Grid2X2, Radar, Filter as Funnel, LayoutGrid, BarChart3 as ChartWaterfall, Sigma, GitCompareArrows, TestTubeDiagonal, Network, ChartSpline, Boxes, ScanSearch, ScanLine, Split } from 'lucide-react';
 import type { ChartKind, AnalysisMethod } from './types';
 export const chartCatalog = [
@@ -48,7 +48,7 @@ export const methods = [
   {method:'binomial_test',get label(){return t('Exact binomial test');},get desc(){return t('Compare a binary success proportion with a specified probability');},icon:TestTubeDiagonal,mining:false},
   {method:'sign_test',get label(){return t('One-sample sign test');},get desc(){return t('Compare each numeric median with a reference, excluding ties');},icon:TestTubeDiagonal,mining:false},
   {method:'chi_square_gof',get label(){return t('Chi-square goodness-of-fit');},get desc(){return t('Compare one categorical distribution with specified proportions');},icon:Grid2X2,mining:false},
-  ...Object.entries(additionalMethods).map(([method,spec])=>({method:method as AnalysisMethod,get label(){return t(spec!.label);},get desc(){return t(spec!.description);},icon:Sigma,mining:['classification','clustering','embedding','anomaly','association','feature_selection'].includes(spec!.family)})),
+  ...Object.entries(additionalMethods).map(([method,spec])=>({method:method as AnalysisMethod,en:spec!.label,get label(){return locale()==='ko' ? spec!.label_ko : t(spec!.label);},get desc(){return spec!.description===spec!.label ? this.label : t(spec!.description);},icon:Sigma,mining:['classification','clustering','embedding','anomaly','association','feature_selection'].includes(spec!.family)})),
   {method:'hdbscan',get label(){return t('HDBSCAN density clustering');},get desc(){return t('Explore variable-density clusters and explicit noise');},icon:ScanSearch,mining:true},
   {method:'bootstrap_mean_ci',get label(){return t('Bootstrap mean confidence interval');},get desc(){return t('Pointwise mean uncertainty from independent-row resampling');},icon:Sigma,mining:false},
   {method:'agglomerative_clustering',get label(){return t('Agglomerative clustering');},get desc(){return t('Explore nested similarity using distance and linkage on a disclosed cohort');},icon:GitBranch,mining:true},

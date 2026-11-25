@@ -48,5 +48,5 @@ export const chartPickerItems = prioritize(chartCatalog,popularCharts,item=>item
 
 export const analysisPickerItems = (mining:boolean,allowed?:readonly string[],categoryLabel?:string)=>prioritize(methods,allowed||popularAnalyses,item=>item.method).filter(item=>allowed?allowed.includes(item.method):item.mining===mining).map(item=>{
  const resultViews=['logistic_classification','random_forest_classification','gradient_boosting_classification'].includes(item.method)?t('Binary evaluation views: probability reliability, Brier score, precision–recall, ROC'):['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'].includes(item.method)?t('Evaluation views: residual versus fitted, residual distribution, residual Q–Q'):undefined;
- return {id:item.method,label:item.label,description:item.desc,keywords:resultViews,resultViews,category:t(categoryLabel||analysisGroups[item.method]||'Analysis'),icon:item.icon};
+ return {id:item.method,label:item.label,description:item.desc,keywords:['en' in item ? item.en : undefined,resultViews].filter(Boolean).join(' '),resultViews,category:t(categoryLabel||analysisGroups[item.method]||'Analysis'),icon:item.icon};
 });

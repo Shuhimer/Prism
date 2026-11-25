@@ -9,7 +9,7 @@ import httpx
 import numpy as np
 from playwright.sync_api import sync_playwright,expect
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import select_value, select_result_table
 ROOT=Path(__file__).resolve().parents[1]
 K=json.loads((ROOT/'frontend/src/locales/ko.json').read_text());L=lambda value:K.get(value,value)
 DOMAINS={12:('descriptive',['descriptive','ecdf','qq','normality']),13:('testing',['onesample_t','ttest','paired_t','anova','mannwhitney','wilcoxon','kruskal','levene','friedman','hotelling']),14:('relationships',['correlation','kendall','association_rules']),15:('prediction',['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression','regression_compare','logistic_classification','random_forest_classification','gradient_boosting_classification']),16:('temporal',['autoregression','cusum','pettitt','ruptures'])}
@@ -64,7 +64,7 @@ def kendall_probe(api,page,out):
  raw='x,z\n'+''.join(f'{i},7\n' for i in range(30));r=api.post('/api/datasets',files={'file':('Kendall constant dimension.csv',raw.encode())});r.raise_for_status();identifier=r.json()['id'];body={'method':'kendall','features':['x','z']}
  validation=api.post(f'/api/datasets/{identifier}/analysis/validate',json=body).json();finding='Kendall accepts one constant dimension and reports null coefficients as a successful result.' if validation['valid'] else None
  page.set_viewport_size({'width':1600,'height':1100});page.goto(str(api.base_url)+'?view=work',wait_until='networkidle');page.locator('.dataset-list button').filter(has_text='Kendall constant dimension.csv').click();navigation_item(page,L(CAT_LABELS['relationships'])).click()
- picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['kendall']);picker.locator('.picker-grid button').first.click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
+ picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['kendall']);picker.locator('[data-method-id="kendall"]').click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
  if clear.is_enabled():clear.click()
  for name in ['x','z']:selector.locator('input[type=search]').fill(name);selector.get_by_role('checkbox',name=name,exact=True).check()
  execute=page.get_by_role('button',name='분석 실행',exact=True)
@@ -81,7 +81,7 @@ def forecast_probe(api,page,out):
  if response.status_code>=400:finding='Timezone-aware autoregression raises TypeError instead of producing a forecast.'
  else:
   result=response_value(api,response);assert result['plot']['x_axis_type']=='time';forecast=result['tables'][-1]['rows'];assert pd.Timestamp(forecast[0]['order'])==dates[-1]+pd.Timedelta(hours=1)
- page.set_viewport_size({'width':1600,'height':1100});page.goto(str(api.base_url)+'?view=work',wait_until='networkidle');page.locator('.dataset-list button').filter(has_text='Timezone forecast.parquet').click();navigation_item(page,L(CAT_LABELS['temporal'])).click();picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['autoregression']);picker.locator('.picker-grid button').first.click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
+ page.set_viewport_size({'width':1600,'height':1100});page.goto(str(api.base_url)+'?view=work',wait_until='networkidle');page.locator('.dataset-list button').filter(has_text='Timezone forecast.parquet').click();navigation_item(page,L(CAT_LABELS['temporal'])).click();picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['autoregression']);picker.locator('[data-method-id="autoregression"]').click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
  if clear.is_enabled():clear.click()
  selector.locator('input[type=search]').fill('x');selector.get_by_role('checkbox',name='x',exact=True).check();select_value(page.get_by_role('combobox',name='1. '+L('Order column'),exact=True),'order');execute=page.get_by_role('button',name='분석 실행',exact=True);expect(execute).to_be_enabled(timeout=30000);execute.click()
  if finding:page.wait_for_timeout(1500)
@@ -101,7 +101,7 @@ def edge_probe(api,page,domain,out,number):
   result=response_value(api,api.post(f'/api/datasets/{identifier}/analysis',json=body));expected=stats.wilcoxon(np.arange(30),np.arange(30)-1,correction=True,method='approx').pvalue
   assert abs(next(m['value'] for m in result['metrics'] if m['label']=='p-value')-expected)<1e-12
  page.set_viewport_size({'width':1600,'height':1100});page.goto(str(api.base_url)+'?view=work',wait_until='networkidle');page.locator('.dataset-list button').filter(has_text='Wilcoxon paired shift.csv').click();navigation_item(page,L(CAT_LABELS['testing'])).click()
- picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['wilcoxon']);picker.locator('.picker-grid button').first.click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
+ picker=page.locator('.method-picker:visible');picker.locator('.picker-search input').fill(LABELS['wilcoxon']);picker.locator('[data-method-id="wilcoxon"]').click();selector=page.locator('.feature-selector');clear=selector.get_by_role('button',name=L('Clear all'),exact=True)
  if clear.is_enabled():clear.click()
  for name in ['x','z']:selector.locator('input[type=search]').fill(name);selector.get_by_role('checkbox',name=name,exact=True).check()
  execute=page.get_by_role('button',name='분석 실행',exact=True)
@@ -201,8 +201,9 @@ def round_run(domain,number,out,dist):
    if number%2==0:page.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))")
    page.locator('.analysis-results').scroll_into_view_if_needed()
    if domain==14:
-    result_table=page.get_by_role('combobox',name=L('분석 결과 테이블'),exact=True)
-    if result_table.count():select_value(result_table,'1');page.get_by_role('grid').first.scroll_into_view_if_needed()
+    result_table=page.locator('.analysis-result-table')
+    if result_table.locator('.result-table-choices,.result-table-search').count():
+     select_result_table(result_table,1);result_table.get_by_role('grid').scroll_into_view_if_needed()
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');page.screenshot(path=str(out/'02-results.png'));assert not errors,errors
    main_viewport=page.viewport_size;edge=edge_probe(api,page,domain,out,number)
    if edge:

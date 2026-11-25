@@ -63,6 +63,33 @@ def main():
                         expect(area.get_by_role('columnheader',name=L('p-value (Holm)'))).to_be_visible()
                         assert area.get_by_role('gridcell').filter(has_text='…').count()==0
                         page.screenshot(path=str(args.output/'01-normality-comparison.png'))
+                        # Sorting, filtering and table scroll must survive a trip to detail and back.
+                        comparison=area.get_by_role('grid',name=L('Column comparison'),exact=True)
+                        first_header=comparison.get_by_role('columnheader').nth(1)
+                        first_header.locator('.table-sort-header').click()
+                        expect(first_header).to_have_attribute('aria-sort','ascending')
+                        first_header.locator('.table-column-filter').click()
+                        filter_dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
+                        filter_dialog.get_by_label(L('Filter value'),exact=True).fill('skew')
+                        filter_dialog.get_by_role('button',name=L('Add filter'),exact=True).click()
+                        filter_dialog.get_by_role('button',name=L('닫기'),exact=True).click()
+                        expect(comparison).to_have_attribute('aria-rowcount','2')
+                        scroller=area.locator('.column-comparison-primary .virtual-table')
+                        scroller.evaluate('(node)=>node.scrollLeft=120')
+                        scroll_before=scroller.evaluate('(node)=>node.scrollLeft')
+                        assert scroll_before>0, 'Fixture must scroll horizontally to exercise restoration'
+                        comparison.get_by_role('gridcell',name='skewed',exact=True).focus()
+                        comparison.get_by_role('gridcell',name='skewed',exact=True).press('Enter')
+                        expect(area.locator('.column-analysis-selected')).to_be_focused()
+                        area.locator('[data-column-view-button=comparison]').click()
+                        expect(first_header).to_have_attribute('aria-sort','ascending')
+                        expect(comparison).to_have_attribute('aria-rowcount','2')
+                        assert scroller.evaluate('(node)=>node.scrollLeft')==scroll_before, 'Comparison scroll position was lost'
+                        page.screenshot(path=str(args.output/'01a-comparison-restored.png'))
+                        # Clear the filter for the remaining saved-table checks.
+                        area.locator('.column-comparison-primary .table-controls-trigger').click()
+                        filter_dialog.get_by_role('button',name=L('Reset table view'),exact=True).click()
+                        filter_dialog.get_by_role('button',name=L('닫기'),exact=True).click()
                         with page.expect_download() as download:
                             area.get_by_role('button',name=L('Export column comparison CSV'),exact=True).click()
                         download.value.save_as(str(args.output/'comparison.csv'))
@@ -88,8 +115,10 @@ def main():
                         if page.locator('.journey-action .icon-button').is_visible():page.locator('.journey-action .icon-button').click()
                         restore('qq')
                         expect(area.locator('.chart-canvas')).to_have_count(1)
-                        page_scroll=page.evaluate('scrollY')
                         expect(area.get_by_role('listbox',name=L('Result column'),exact=True)).to_be_visible()
+                        page.evaluate('window.scrollTo(0,0)')
+                        page.wait_for_timeout(150)
+                        page_scroll=page.evaluate('scrollY')
                         area.locator('[role=option][data-column-index="1"]').click()
                         expect(area.locator('[role=option][data-column-index="1"]')).to_have_attribute('aria-selected','true')
                         assert page.evaluate('scrollY')==page_scroll, 'One-click column selection moved the page'

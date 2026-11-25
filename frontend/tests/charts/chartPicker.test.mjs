@@ -6,7 +6,7 @@ import {additionalModuleInjection,generatedAnalysisCatalog} from '../analytics/c
 const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 // Translate every string deliberately: service keys must never enter this path.
-const localeURL=url(`let locale='ko';export const setLocale=value=>locale=value;export const t=value=>locale+':'+value;export function live(value){return new Proxy(value,{get(target,key,receiver){const item=Reflect.get(target,key,receiver);return typeof item==='string'?t(item):item&&typeof item==='object'?live(item):item;}});}`);
+const localeURL=url(`let current='ko';export const locale=()=>current;export const setLocale=value=>current=value;export const t=value=>current+':'+value;export function live(value){return new Proxy(value,{get(target,key,receiver){const item=Reflect.get(target,key,receiver);return typeof item==='string'?t(item):item&&typeof item==='object'?live(item):item;}});}`);
 const catalog=await readFile(new URL('../../src/catalog.ts',import.meta.url),'utf8');
 const catalogURL=url(compile(additionalModuleInjection(catalog).replace(/import \{[^}]+\} from 'lucide-react';/,'').replace(/icon:\s*\w+/g,'icon:null').replace("'./i18n'",JSON.stringify(localeURL))));
 const purposesURL=url(compile(await readFile(new URL('../../src/features/charts/chartPurposes.ts',import.meta.url),'utf8')));
@@ -49,4 +49,13 @@ test('generated analysis taxonomy drives every category and fallback order',()=>
 test('expert category order takes precedence over the generated fallback order',()=>{
  const allowed=['poisson_regression','regression','ridge'];
  assert.deepEqual(picker.analysisPickerItems(false,allowed,'Regression models').map(item=>item.id),allowed);
+});
+
+test('Korean method cards retain their English search terms',()=>{
+ setLocale('ko');
+ for(const item of picker.analysisPickerItems(false,['polynomial_regression','ets'])){
+  const spec=analysisCatalog.additional_methods[item.id];
+  assert.equal(item.label,spec.label_ko);
+  assert.ok(item.keywords.includes(spec.label));
+ }
 });

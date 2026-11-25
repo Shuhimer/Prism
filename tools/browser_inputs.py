@@ -36,3 +36,11 @@ def select_diagnostic(control, value):
     evidence = control.page.locator('.analysis-run-details:not([open])')
     if evidence.count():
         evidence.locator(':scope > summary').click()
+
+def select_result_table(scope,index):
+    """Use the visible table choices or search a larger collection of tables."""
+    choice=scope.locator(f'.result-table-choices [data-table-index="{index}"]')
+    if choice.count():
+        choice.click()
+    else:
+        select_value(scope.locator('.result-table-search [role=combobox]'),str(index))

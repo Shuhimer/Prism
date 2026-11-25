@@ -5772,5 +5772,6 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "컬럼 요약과 차트는 전체 데이터로 계산합니다. 아래 분포는 선택한 조회 범위의 결과입니다.",
   "Summarizing before the conversation history limit.": "이전 대화가 누락되지 않도록 작업 맥락을 요약합니다.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "현재 화면과 작업 참조, 도구 정보가 모델의 컨텍스트 한도를 초과합니다. 화면 범위를 줄이거나 더 큰 컨텍스트 윈도우의 모델을 선택하세요.",
-  "interpretationQQReading": "점들이 기준선을 따라가는지, 양쪽 꼬리에서 휘어지는지 살펴보세요. 기준선에 가깝다는 사실만으로 정규성을 확정할 수는 없습니다."
+  "interpretationQQReading": "점들이 기준선을 따라가는지, 양쪽 꼬리에서 휘어지는지 살펴보세요. 기준선에 가깝다는 사실만으로 정규성을 확정할 수는 없습니다.",
+  "Coefficient precision and status": "계수 정밀도 및 수치 상태"
 }

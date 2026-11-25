@@ -146,3 +146,38 @@ test('response heatmaps and 3D meshes crop to their own numeric X/Y limits', asy
     assert.doesNotMatch(cropped, /NaN|Infinity/);
   }
 });
+
+test('automatic numeric labels round padded endpoints without changing chart values', () => {
+  const data = [[-3, -2], [3, 6.200 + 0.0001]];
+  const option = { xAxis: { type: 'value' }, yAxis: { type: 'value' }, series: [{ type: 'scatter', data }] };
+  withChart(chart => {
+    const rendered = analysisAxisOption(option, { kind: 'qq' }, {}, 'en');
+    chart.setOption(rendered);
+    const svg = chart.renderToSVGString();
+    assert.doesNotMatch(svg, /6\.610105|6\.61010/);
+    assert.match(svg, /6\.61/);
+    assert.equal(rendered.series[0].data, data);
+  });
+});
+
+test('axis formatting respects ranges, offsets, locale, explicit limits and custom labels', () => {
+  const option = { xAxis: { type: 'value' }, yAxis: { type: 'value' }, series: [{ type: 'scatter', data: [[0, 0], [1, 1]] }] };
+  for (const [min, max, values] of [
+    [1000000000.001, 1000000000.009, [1000000000.002, 1000000000.003]],
+    [1e-10, 9e-10, [2e-10, 3e-10]],
+    [1e15, 1e15 + 100, [1e15 + 20, 1e15 + 40]],
+  ]) {
+    const rendered = analysisAxisOption(option, { kind: 'scatter' }, { y: { min, max } }, 'en');
+    const format = rendered.yAxis.axisLabel.formatter;
+    assert.notEqual(format(values[0]), format(values[1]));
+    assert.equal(rendered.yAxis.min, min);
+    assert.equal(rendered.yAxis.max, max);
+  }
+  const de = analysisAxisOption(option, { kind: 'scatter' }, { y: { min: 0, max: 10 } }, 'de');
+  assert.equal(de.yAxis.axisLabel.formatter(1.25), '1,25');
+  const formatter = value => `custom ${value}`;
+  const custom = { ...option, yAxis: { type: 'value', axisLabel: { formatter } } };
+  assert.equal(analysisAxisOption(custom, { kind: 'scatter' }, {}, 'en').yAxis.axisLabel.formatter, formatter);
+  const time = { ...option, xAxis: { type: 'time', axisLabel: { formatter: '{yyyy}' } } };
+  assert.equal(analysisAxisOption(time, { kind: 'scatter' }, {}, 'en').xAxis.axisLabel.formatter, '{yyyy}');
+});

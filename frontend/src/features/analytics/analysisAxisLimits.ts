@@ -61,12 +61,6 @@ export function editablePlotAxes(option: EChartsOption): PlotAxes {
 export function analysisAxisOption(option: EChartsOption, plot: ChartResult, limits: PlotLimits, language: string): EChartsOption {
   const result = { ...option };
   const axes = editablePlotAxes(option);
-  const standard = new Intl.NumberFormat(language, { maximumSignificantDigits: 15 });
-  const scientific = new Intl.NumberFormat(language, { notation: 'scientific', maximumSignificantDigits: 15 });
-  const format = (value: number) => {
-    const magnitude = Math.abs(value);
-    return (magnitude >= 1e12 || magnitude > 0 && magnitude < 1e-6 ? scientific : standard).format(value);
-  };
   const frequencyPlot = plot.kind === 'histogram' || plot.diagnostic_key === 'residual_distribution';
   for (const dimension of axisDimensions) {
     const type = axes[dimension];
@@ -78,6 +72,25 @@ export function analysisAxisOption(option: EChartsOption, plot: ChartResult, lim
     const bounded = plot.kind === 'ecdf' ? dimension === 'y' : plot.kind !== 'scatter' && plot.kind !== 'bubble';
     const fixedMin = bounded && typeof axis.min === 'number' ? axis.min : undefined;
     const fixedMax = bounded && typeof axis.max === 'number' ? axis.max : undefined;
+    let formatExtent: AxisLimits = { min: config.min, max: config.max };
+    const formatters = new Map<string, Intl.NumberFormat>();
+    const format = (value: number) => {
+      const magnitude = Math.abs(value);
+      const span = (formatExtent.max ?? NaN) - (formatExtent.min ?? NaN);
+      // Keep guard digits beyond the approximate tick interval, including
+      // for large offsets where the range is small relative to the values.
+      const digits = magnitude && span > 0 && Number.isFinite(span)
+        ? Math.max(3, Math.min(17, Math.floor(Math.log10(magnitude)) - Math.floor(Math.log10(span / 5)) + 3))
+        : 15;
+      const notation = magnitude >= 1e12 || magnitude > 0 && magnitude < 1e-6 ? 'scientific' : 'standard';
+      const key = `${notation}:${digits}`;
+      let formatter = formatters.get(key);
+      if (!formatter) {
+        formatter = new Intl.NumberFormat(language, { notation, maximumSignificantDigits: digits });
+        formatters.set(key, formatter);
+      }
+      return formatter.format(value);
+    };
     const autoExtent = (data: Extent) => {
       const padded = paddedAxisExtent(data, type, baseline);
       if (!padded) return fixedMin !== undefined && fixedMax !== undefined ? { min: fixedMin, max: fixedMax } : undefined;
@@ -85,8 +98,8 @@ export function analysisAxisOption(option: EChartsOption, plot: ChartResult, lim
     };
     const bounds = {
       mainType: undefined,
-      min: config.min ?? ((data: Extent) => resolveAxisExtent(autoExtent(data), config, type).min ?? fixedMin),
-      max: config.max ?? ((data: Extent) => resolveAxisExtent(autoExtent(data), config, type).max ?? fixedMax),
+      min: config.min ?? ((data: Extent) => { formatExtent = resolveAxisExtent(autoExtent(data), config, type); return formatExtent.min ?? fixedMin; }),
+      max: config.max ?? ((data: Extent) => { formatExtent = resolveAxisExtent(autoExtent(data), config, type); return formatExtent.max ?? fixedMax; }),
     };
     const updated = axis.type === 'value' ? {
       ...axis,
@@ -94,7 +107,7 @@ export function analysisAxisOption(option: EChartsOption, plot: ChartResult, lim
       scale: true,
       ...(plot.diagnostic_key === 'residual_vs_fitted' && dimension === 'y' ? { dataMin: 0, dataMax: 0 } : {}),
       ...(fixedMin === undefined || fixedMax === undefined
-        ? { axisLabel: { ...axis.axisLabel, formatter: format, hideOverlap: true } } : {}),
+        ? { axisLabel: { ...axis.axisLabel, formatter: axis.axisLabel?.formatter ?? format, hideOverlap: true } } : {}),
     } : { ...axis, ...bounds };
     if (dimension === 'x') result.xAxis = Array.isArray(option.xAxis) ? [updated, ...option.xAxis.slice(1)] : updated;
     else result.yAxis = Array.isArray(option.yAxis) ? [updated, ...option.yAxis.slice(1)] : updated;

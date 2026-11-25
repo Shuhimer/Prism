@@ -1,0 +1,8 @@
+.analysis-result-table .section-heading>.result-table-heading { min-width:0;flex:1;flex-wrap:wrap;gap:8px 12px; }
+.analysis-result-table .section-heading .result-table-actions { flex:none;gap:4px; }
+.result-table-choices { display:flex;flex-wrap:wrap;gap:4px;min-width:0; }
+.result-table-choices .button { min-height:32px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start; }
+.result-table-choices .button[aria-pressed=true] { color:var(--text);font-weight:600;border-color:var(--accent);background:var(--accent-subtle); }
+.result-table-title { font-size:13px;color:var(--text-muted);overflow-wrap:anywhere; }
+.result-table-search { min-width:0;max-width:100%;width:18rem; }
+.result-table-search .field { margin:0; }

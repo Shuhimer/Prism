@@ -949,7 +949,7 @@
   "분산 동질성 검정": "Homogeneity of variance test",
   "분석": "Analysis",
   "분석 결과": "Analysis Results",
-  "분석 결과 테이블": "Analysis of Table.",
+  "분석 결과 테이블": "Result table",
   "분석 결과가 없습니다.": "No analysis results.",
   "분석 결과를 미배치 위젯에 추가했습니다.": "The analysis results have been added to the widget.",
   "분석 결과를 읽을 수 없습니다.": "I cannot read the analysis results.",
@@ -1924,7 +1924,7 @@
   "행. 제외 행 수는 표본 내 결측 행입니다. 전체 데이터의 정확한 모델 결과가 아닙니다.": "The number of lines with the exception is the line of conclusion in the sample. It is not the exact model result of the entire data.",
   "100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.": "Quartiles above 100,000 rows use a t-digest approximation.",
   "정확한 사분위수": "Exact quartiles",
-  "회귀 계수": "The regression.",
+  "회귀 계수": "Regression coefficients",
   "결정적 hash 홀드아웃 약 25% 평가": "Decisive hash hold-out about 25% rating",
   "학습 데이터 평가 · 홀드아웃 표본 부족": "Learning Data Assessment · Hold-out sample lack",
   "전체 유효 행을 8,192행 배치로 처리 · 전체 데이터의 평균/표준편차로 표준화 · 그림은 처음 5,000개 유효 행 · ": "Processing the entire valid line in a 8,192 line position · Standardization to the average/standard deviation of the whole data · Picture first 5,000 valid lines ·",
@@ -5772,5 +5772,6 @@
   "Column summaries and charts use the full dataset. The row scope below applies to this preview.": "Column summaries and charts use the full dataset. The row scope below applies to this preview.",
   "Summarizing before the conversation history limit.": "Summarizing before the conversation history limit.",
   "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.": "Current screen, task references and tool schemas exceed this model context. Reduce the active screen or choose a model with a larger context window.",
-  "interpretationQQReading": "Look for systematic curvature or departures at either tail. Points close to the reference line are consistent with normality but do not prove it."
+  "interpretationQQReading": "Look for systematic curvature or departures at either tail. Points close to the reference line are consistent with normality but do not prove it.",
+  "Coefficient precision and status": "Coefficient precision and status"
 }

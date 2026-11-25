@@ -65,10 +65,10 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
    {comparisonFirst&&<div className="column-result-view-tabs" role="tablist" aria-label={t('Column comparison')} onKeyDown={event=>{
      const next=event.key==='ArrowRight'||event.key==='ArrowLeft'?(view==='comparison'?'column':'comparison'):event.key==='Home'?'comparison':event.key==='End'?'column':null;
      if(!next)return;event.preventDefault();setView(next);event.currentTarget.querySelector<HTMLButtonElement>(`[data-column-view-button="${next}"]`)?.focus();
-   }}>{(['comparison','column'] as const).map(value=><button type="button" key={value} id={`${viewId}-${value}`} role="tab" data-column-view-button={value} aria-selected={view===value} aria-controls={`${viewId}-panel`} tabIndex={view===value?0:-1} onClick={()=>setView(value)}>{t(value==='comparison'?'Column comparison':'Result column')}</button>)}</div>}
-   <div id={`${viewId}-panel`} role={comparisonFirst?'tabpanel':undefined} aria-labelledby={comparisonFirst?`${viewId}-${view}`:undefined}>
-   {comparisonFirst&&view==='comparison'?<section className="column-comparison-primary">{comparisonContent}</section>:<>
-   <section className="column-analysis-selected" ref={selectedRef} tabIndex={-1} aria-labelledby={selectedHeading}>
+   }}>{(['comparison','column'] as const).map(value=><button type="button" key={value} id={`${viewId}-${value}`} role="tab" data-column-view-button={value} aria-selected={view===value} aria-controls={`${viewId}-${value}-panel`} tabIndex={view===value?0:-1} onClick={()=>setView(value)}>{t(value==='comparison'?'Column comparison':'Result column')}</button>)}</div>}
+   {comparisonFirst&&<section id={`${viewId}-comparison-panel`} role="tabpanel" aria-labelledby={`${viewId}-comparison`} hidden={view!=='comparison'} className="column-comparison-primary">{comparisonContent}</section>}
+   <div id={comparisonFirst?`${viewId}-column-panel`:undefined} role={comparisonFirst?'tabpanel':undefined} aria-labelledby={comparisonFirst?`${viewId}-column`:undefined} hidden={comparisonFirst&&view!=='column'}>
+   {(!comparisonFirst||view==='column')&&<section className="column-analysis-selected" ref={selectedRef} tabIndex={-1} aria-labelledby={selectedHeading}>
      <div className={`column-result-focus${child?.plot?' has-plot':''}`}>
        <div className="column-result-toolbar"><ResultColumnList entries={entries} selected={index} onSelect={selectResult}/></div>
        <div className="column-result-content">
@@ -89,8 +89,7 @@ export function ColumnResults({result,onSelect,onSave,canSave}:Props){
      {child&&<>
        <details className="column-selected-details" open={detailsOpen} onToggle={event=>setDetailsOpen(event.currentTarget.open)}><summary>{t('Selected column details')}</summary>{details}</details>
      </>}
-   </section>
-   </>}
+   </section>}
    </div>
    {!comparisonFirst&&<details className="column-comparison-details">
      <summary>{t('Column comparison')} <span className="column-comparison-count">({entries.length})</span></summary>

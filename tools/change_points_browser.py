@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from playwright.sync_api import sync_playwright, expect
 from browser_navigation import navigation_item
-from browser_inputs import select_value
+from browser_inputs import select_value, select_result_table
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,11 +119,15 @@ def main():
                     )
                     try:
                         page.goto(url + "/?view=work")
-                        navigation_item(page, "시계열·변화 탐지").click()
-                        page.locator(".method-picker").get_by_role(
-                            "button", name="다중 변화점 탐지 (ruptures)", exact=True
-                        ).click()
+                        navigation_item(page, "이상·변화 탐지").click()
+                        page.locator('.method-picker [data-method-id="ruptures"]').click()
                         panel = page.locator(".change-point-options")
+                        for key in ["time", "sequence"]:
+                            checkbox = page.locator(".feature-selector").get_by_role(
+                                "checkbox", name=key, exact=True
+                            )
+                            if checkbox.is_checked():
+                                checkbox.uncheck()
                         select_value(
                             panel.get_by_role(
                                 "combobox", name="1. 순서 컬럼", exact=True
@@ -258,9 +262,9 @@ def main():
                         ], run["result"]["segmentation"]
                         for view in ["plot", "summary", "table"]:
                             if view == "table":
-                                page.get_by_role(
-                                    "combobox", name="분석 결과 테이블", exact=True
-                                ).select_option("1")
+                                select_result_table(page.locator('.analysis-result-table'),1)
+                                page.locator('.result-table-actions').get_by_role('button',name='선택한 표를 대시보드로',exact=True).click()
+                                continue
                             page.get_by_role(
                                 "combobox", name="대시보드 결과 종류", exact=True
                             ).select_option(view)
