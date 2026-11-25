@@ -9,11 +9,16 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
-def capture(identifier, mode, settings, result):
-    pins = {'version':storage.resolve_identifier(identifier), 'definition':storage.definition(identifier)}
+def input_snapshot(identifier):
+    version = storage.resolve_identifier(identifier)
+    return version, digest({'version': version, 'definition': storage.definition(identifier)})
+
+
+def capture(identifier, mode, settings, result, *, snapshot=None):
+    _, input_token = snapshot or input_snapshot(identifier)
     filters = settings.get('cross_filters', settings.get('filters', []))
     return {'schema_version': 1, 'mode': mode,
-            'input_token': digest(pins), 'conditions_token': digest(settings),
+            'input_token': input_token, 'conditions_token': digest(settings),
             'computed_at': datetime.now(timezone.utc).isoformat(),
             'source_as_of': None, 'filter_count': len(filters) + sum(len(v.get('filters',[])) for v in settings.get('related_filters',[])) + len(settings.get('table_filters', [])) + int(bool(settings.get('filter_column') and settings.get('filter_value'))),
             'source_rows': result.get('source_rows', result.get('total_rows')),

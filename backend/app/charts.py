@@ -32,11 +32,11 @@ class ChartConfig(BaseModel):
         if not isinstance(value,dict):return value
         if value.get('kind')=='qq':
             if value.get('metric') is not None:raise ValueError('Normal QQ uses ordinary native measurements; saved metric formulas are unsupported.')
-            active={'kind','title','y','group','color','max_points','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value'}
+            active={'kind','title','y','group','color','max_points','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only'}
             return {key:item for key,item in value.items() if key in active}
         if value.get('kind')!='network':return value
         if value.get('metric') is not None:raise ValueError('Network uses ordinary edge rows/weight columns; saved metric formulas are unsupported.')
-        active={'kind','title','x','group','y','color','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value'}
+        active={'kind','title','x','group','y','color','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only'}
         result={key:item for key,item in value.items() if key in active}
         if result.get('y') is None:result['y']=''
         result['aggregation']='sum' if result.get('y') else 'count'
@@ -91,6 +91,20 @@ class ChartConfig(BaseModel):
     filter_op: Literal['contains', 'eq', 'gt', 'lt'] = 'contains'
     filter_value: str = ''
     cross_filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+
+    @property
+    def include_selections(self):
+        return True
+
+
+class ChartRequest(ChartConfig):
+    """Rendering options specific to a chart computation request."""
+
+    preview_only: bool = False
+
+    @property
+    def include_selections(self):
+        return not self.preview_only
 
 
 def axis_type(config, columns):

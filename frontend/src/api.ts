@@ -6,7 +6,7 @@ import type { Job } from './types';
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message); this.name = 'ApiError'; }
 }
-const interactive = (url: string) => /^\/admin\/connections\/[^/]+\/test$/.test(url) || /\/datasets\/[^/]+\/(chart|query|distribution|analysis\/candidates|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|distribution|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
+const interactive = (url: string) => /^\/admin\/connections\/[^/]+\/test$/.test(url) || /\/datasets\/[^/]+\/(chart|chart-previews|query|distribution|analysis\/candidates|agent-insight|agent-metadata)(?:\?|$)/.test(url) || /\/shared-dashboards\/[^/]+\/widgets\/[^/]+\/(chart|table|distribution|agent-insight)(?:\?|$)/.test(url) || url === '/agent/chat' || url === '/agent/prompts';
 const abortError = () => new DOMException('Aborted', 'AbortError');
 function delay(ms: number, signal?: AbortSignal | null) {
   signal?.throwIfAborted();
@@ -53,23 +53,24 @@ function acquire(lane: typeof lanes.visual, signal?: AbortSignal | null): Promis
   });
 }
 export async function api<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
+  const scopedUrl=scopedApiUrl(url);
   const waitingSince=performance.now();
   const metadata = (!init?.method || init.method.toUpperCase()==='GET') && /^\/datasets\/[^/?]+(?:\/schema)?(?:\?|$)/.test(url);
   const release = metadata || interactive(url) ? await acquire(metadata ? lanes.metadata : auxiliary(url) ? lanes.auxiliary : lanes.visual, init?.signal) : undefined;
   recordMeasurement('client_queue',performance.now()-waitingSince);
   const started=performance.now();
-  try { const value=await request<T>(url, init);
+  try { const value=await request<T>(url, init, scopedUrl);
     const metrics=(value as {measurements?:Record<string,number>})?.measurements;
     if(metrics?.compute_ms!=null)recordMeasurement('server_compute',metrics.compute_ms);
     return value; }
   finally { recordMeasurement('request_and_job_wait',performance.now()-started);release?.(); }
 }
-async function request<T>(url: string, init?: RequestInit & {onJob?:(job:Job)=>void}): Promise<T> {
+async function request<T>(url: string, init: (RequestInit & {onJob?:(job:Job)=>void}) | undefined, scopedUrl: string): Promise<T> {
   let response: Response;
   for (let attempt = 0; ; attempt++) {
     init?.signal?.throwIfAborted();
     const {onJob: _onJob, ...fetchInit} = init || {};
-    response = await fetch(scopedApiUrl(url), fetchInit);
+    response = await fetch(scopedUrl, fetchInit);
     const retryable = response.status === 429 || (response.status === 503 && response.headers.get('X-Prism-Error-Code') === 'queue_capacity');
     if (!retryable || attempt >= 4) break;
     const retry = Number(response.headers.get('Retry-After'));

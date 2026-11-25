@@ -149,3 +149,66 @@ def test_membership_contract_bounds():
     from pydantic import ValidationError
     for values in [[],['x']*51,['x'*1001]]:
         with pytest.raises(ValidationError):TableQuery(table_filters=[{'column':'c','operator':'in','values':values}])
+
+
+@pytest.mark.parametrize('engine', ['polars', 'duckdb'])
+def test_filtered_total_reuses_only_the_same_authorized_snapshot(source, monkeypatch, engine):
+    from app import assets
+    from app.features.tables import paging
+
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE', engine)
+    calls = []
+    filtered_total = paging.filtered_total
+
+    def track_count(key, *, offset, limit, page_size, count):
+        def tracked():
+            calls.append(offset)
+            return count()
+        return filtered_total(key, offset=offset, limit=limit, page_size=page_size, count=tracked)
+
+    monkeypatch.setattr(paging, 'filtered_total', track_count)
+    identifier = source['id']
+    spec = TableQuery(
+        columns=['id'], limit=2,
+        table_filters=[{'column': 'label', 'operator': 'eq', 'value': 'Alpha'}],
+    )
+    first = execution.query(identifier, spec)
+    assert (first['rows'], first['total_rows']) == ([{'id': 1}, {'id': 3}], 60)
+    second = execution.query(identifier, spec.model_copy(update={'offset': 4, 'columns': ['amount']}))
+    assert (second['rows'], second['total_rows']) == ([{'amount': 991}, {'amount': 989}], 60)
+    assert calls == [0]
+
+    # A different physical snapshot and different filter must count separately.
+    new = storage.save('new snapshot', pd.DataFrame({'id': range(5), 'label': ['Alpha'] * 5}))
+    assert execution.query(new['id'], spec)['total_rows'] == 5
+    other_filter = spec.table_filters[0].model_copy(update={'value': 'Beta'})
+    assert execution.query(identifier, spec.model_copy(update={'table_filters': [other_filter]}))['total_rows'] == 59
+    assert calls == [0, 0, 0]
+
+    visible = assets.visible
+
+    def denied(kind, requested):
+        if kind == 'dataset' and requested == identifier:
+            raise HTTPException(410, 'Dataset has been trashed.')
+        return visible(kind, requested)
+
+    monkeypatch.setattr(assets, 'visible', denied)
+    with pytest.raises(HTTPException) as exc:
+        execution.query(identifier, spec)
+    assert exc.value.status_code == 410
+
+
+@pytest.mark.parametrize('engine', ['polars', 'duckdb'])
+def test_filtered_total_distinguishes_last_page_from_offset_past_end(source, monkeypatch, engine):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE', engine)
+    spec = TableQuery(
+        columns=['id'], limit=2, offset=100,
+        table_filters=[{'column': 'id', 'operator': 'gt', 'value': '115'}],
+    )
+    result = execution.query(source['id'], spec)
+    assert (result['total_rows'], result['rows'], result['has_more']) == (4, [], False)
+
+    # A short final page can provide an exact total even on the first request.
+    condition = spec.table_filters[0].model_copy(update={'value': '114'})
+    result = execution.query(source['id'], spec.model_copy(update={'offset': 4, 'table_filters': [condition]}))
+    assert (result['total_rows'], result['rows'], result['has_more']) == (5, [{'id': 119}], False)

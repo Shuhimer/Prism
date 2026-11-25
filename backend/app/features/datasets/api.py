@@ -6,13 +6,14 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from ... import imports, jobs
 from ...analysis import AnalysisConfig
-from ...charts import ChartConfig
+from ...charts import ChartRequest
 from ...query_models import JoinSpec, PivotSpec, TableQuery, ImportSpec
 from ...cluster.context import enabled
 from ...api.jobs import enqueue
 from . import service
 from ..tables.wire import dataset_response,table_response
 from .distributions import DistributionRequest, distribution, distribution_job
+from ..visualization.chart_previews import PreviewBatch, run as run_previews
 from ..analytics.availability import AvailabilityRequest, availability
 
 router = APIRouter(tags=['datasets'])
@@ -68,11 +69,20 @@ def dataset_schema(identifier: str):
 
 
 @router.post('/api/datasets/{identifier}/chart')
-def chart(identifier: str, config: ChartConfig, idempotency_key: str | None = Header(default=None)):
+def chart(identifier: str, config: ChartRequest, idempotency_key: str | None = Header(default=None)):
     if enabled():
         service.get(identifier)
-        return enqueue('chart', {'identifier': identifier, 'spec': config.model_dump()}, idempotency_key)
+        exclude = {'preview_only'} if config.include_selections else None
+        return enqueue('chart', {'identifier': identifier, 'spec': config.model_dump(exclude=exclude)}, idempotency_key)
     return service.chart(identifier, config)
+
+
+@router.post('/api/datasets/{identifier}/chart-previews')
+def chart_previews(identifier: str, batch: PreviewBatch, idempotency_key: str | None = Header(default=None)):
+    if enabled():
+        service.check_read_access(identifier)
+        return enqueue('chart_previews', {'identifier': identifier, 'spec': batch.model_dump()}, idempotency_key)
+    return run_previews(identifier, batch)
 
 
 @router.post('/api/datasets/{identifier}/analysis/candidates')
@@ -159,7 +169,7 @@ def pivot_dataset(identifier: str, spec: PivotSpec, background: bool = False, id
 @router.post('/api/datasets/{identifier}/query')
 def query_dataset(identifier: str, spec: TableQuery, idempotency_key: str | None = Header(default=None)):
     if enabled():
-        service.get(identifier)
+        service.check_read_access(identifier)
         return enqueue('query', {'identifier': identifier, 'spec': spec.model_dump()}, idempotency_key)
     return table_response(service.query(identifier, spec))
 

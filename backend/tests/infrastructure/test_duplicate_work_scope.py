@@ -29,7 +29,7 @@ def source(tmp_path, monkeypatch):
 
 
 def counters(monkeypatch, get=True):
-    counts = {'connect': 0, 'get': []}
+    counts = {'connect': 0, 'get': [], 'dimensions': []}
     original_connect = sqlite.sqlite3.connect
     original_get = storage.get
 
@@ -37,9 +37,11 @@ def counters(monkeypatch, get=True):
         counts['connect'] += 1
         return original_connect(*args, **kwargs)
 
-    def counted_get(identifier):
+    def counted_get(identifier, **kwargs):
         counts['get'].append(identifier)
-        return original_get(identifier)
+        if kwargs.get('dimensions_only'):
+            counts['dimensions'].append(identifier)
+        return original_get(identifier, **kwargs)
 
     monkeypatch.setattr(sqlite.sqlite3, 'connect', counted_connect)
     if get:
@@ -59,6 +61,7 @@ def test_table_queries_use_one_catalog_profile(source, monkeypatch, backend, fil
     result = execution.query(source, TableQuery(filters=filters))
     assert result['total_rows'] == expected
     assert counts['get'] == [source]
+    assert counts['dimensions'] == [source]
     assert counts['connect'] == 1
 
 
@@ -75,6 +78,7 @@ def test_polars_join_query_reads_each_parent_profile_once(source, tmp_path, monk
     result = execution.query(joined['id'], TableQuery())
     assert result['total_rows'] == 6
     assert sorted(counts['get']) == sorted([joined['id'], source, right])
+    assert counts['dimensions'] == [joined['id']]
     assert counts['connect'] == 1
 
 

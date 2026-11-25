@@ -160,7 +160,7 @@ def definition(identifier):
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
-        return dataset_row(identifier)["definition"]
+        return dataset_row(identifier, projection='definition')['definition']
     with connect() as connection:
         row = connection.execute('SELECT definition, content FROM datasets WHERE id=?',(identifier,)).fetchone()
     if not row: raise HTTPException(404, '데이터셋이 없습니다.')
@@ -305,13 +305,16 @@ def numeric_profile(profile):
     return {**profile,'columns':[{**column,'numeric':engine.numeric(column['dtype'])} for column in profile.get('columns',[])]}
 
 
-def get(identifier):
+def get(identifier, *, dimensions_only=False):
     from . import managed_sources,assets
+    from .infrastructure.persistence.metadata_cache import profile_copy, table_dimensions
     assets.visible('dataset',identifier)
     resolved,managed=managed_sources.resolve(identifier)
     if managed:
         pins=_pins.get()
         if pins is not None: resolved=pins.setdefault(identifier,resolved)
+        if dimensions_only:
+            return get(resolved, dimensions_only=True)
         item=get(resolved)
         # Metadata describes the version actually selected by this request. A
         # concurrent pointer update must not label old profile data as new.
@@ -320,10 +323,13 @@ def get(identifier):
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
-        row=dataset_row(identifier)
+        row=dataset_row(identifier, projection='dimensions') if dimensions_only else dataset_row(identifier)
         if row['definition']['kind'] in {'join','pivot'} or row['definition'].get('preparation'): authorize_payload({'identifier':identifier})
+        profile=row['profile'] or {}
+        if dimensions_only:
+            return table_dimensions(profile)
         from .features.tables.preview import ensure_decimal_preview
-        profile=ensure_decimal_preview(identifier,row['profile'] or {})
+        profile=ensure_decimal_preview(identifier,profile)
         return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(profile),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}
     with connect() as connection:
         row=connection.execute('SELECT name,created_at,profile_json,definition,content FROM datasets WHERE id=?',(identifier,)).fetchone()
@@ -332,8 +338,7 @@ def get(identifier):
     item=_local_definition(identifier,row[3:])
     if item['kind'] in {'join','pivot'} or item.get('preparation'): authorize_payload({'identifier':identifier})
     if row[2]:
-        from .infrastructure.persistence.metadata_cache import profile_copy
-        profile=profile_copy(row[2])
+        profile=profile_copy(row[2], dimensions_only=dimensions_only)
     else:
         from . import execution
         from .features.datasets.statistics import local_lock
@@ -345,6 +350,10 @@ def get(identifier):
             else:
                 profile=execution.profile(identifier)
                 with connect() as connection: connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',(json.dumps(profile,ensure_ascii=False,allow_nan=False),identifier))
+        if dimensions_only:
+            return table_dimensions(profile)
+    if dimensions_only:
+        return profile
     from .features.tables.preview import ensure_decimal_preview
     profile=ensure_decimal_preview(identifier,profile)
     return {'id':identifier,'name':row[0],'created_at':row[1],'kind':item['kind'],**numeric_profile(profile),'pinned_dependencies':item.get('pinned_dependencies',[]),'preparation':item.get('preparation')}

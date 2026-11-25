@@ -1,10 +1,11 @@
+import { containsViewport, type RetainedWindow } from './retainedWindow';
 import type {HeaderSummary,HeaderSummaryOptions} from './headerSummary';
 import { deferredRequest } from '../../lib/async/deferredRequest';
 import type { TableViewport } from './VirtualTable';
 import { emptyTableView, type TableView } from './tableView';
 import { t } from '../../i18n';
 import { useDatasetVersion } from '../../DatasetVersions';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, post } from '../../api';
 import { Table } from '../../components';
 import type { Cell, Dataset } from '../../types';
@@ -20,31 +21,40 @@ export function DatasetTable({ dataset }: { dataset: Dataset }) {
   const dataVersion = useDatasetVersion(dataset.id);
   const columns = useMemo(() => dataset.columns.map(column => column.name), [dataset.columns]);
   const columnTypes = useMemo(() => Object.fromEntries(dataset.columns.map(column=>[column.name,column.dtype])), [dataset.columns]);
-  const [viewport, setViewport] = useState<Viewport>({ rowStart: 0, rowEnd: Math.min(16, dataset.rows), columnStart: 0, columnEnd: Math.min(10, columns.length) });
+  const [viewport, setViewport] = useState<Viewport>({ rowStart: 0, rowEnd: 0, columnStart: 0, columnEnd: 0 });
   const [page, setPage] = useState<Page>({ rows: [], offset: 0, columns: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const retained = useRef<RetainedWindow | null>(null);
   const changeViewport = useCallback((next: Viewport) => setViewport(previous =>
     Object.keys(next).every(key => next[key as keyof Viewport] === previous[key as keyof Viewport]) ? previous : next), []);
+  const key = useMemo(() => JSON.stringify([dataset.id, dataVersion, columns, view, retry]), [dataset.id, dataVersion, columns, view, retry]);
   useEffect(() => {
-    const names = columns.slice(viewport.columnStart, viewport.columnEnd);
+    if (viewport.columnEnd <= viewport.columnStart) return;
+    const cached = retained.current;
+    if (containsViewport(cached, key, viewport)) { setError(''); setLoading(false); return; }
+    const rowStart = Math.max(0, viewport.rowStart - 20);
+    const rowEnd = Math.max(viewport.rowEnd, rowStart + 1) + 20;
+    const columnStart = Math.max(0, viewport.columnStart - 2);
+    const columnEnd = Math.min(columns.length, viewport.columnEnd + 2);
+    const names = columns.slice(columnStart, columnEnd);
     if (!names.length) { setLoading(false); return; }
     setLoading(true); setError('');
     return deferredRequest(
       signal => api<{ rows: Record<string, Cell>[]; total_rows: number }>(`/datasets/${dataset.id}/query`, {
-        ...post({ ...view, columns: names, offset: viewport.rowStart, limit: Math.max(1, Math.min(1000, viewport.rowEnd - viewport.rowStart)) }), signal,
+        ...post({ ...view, columns: names, offset: rowStart, limit: Math.max(1, Math.min(1000, rowEnd - rowStart)) }), signal,
       }),
       {
-        success: result => { setTotal(result.total_rows); setPage({ rows: result.rows, offset: viewport.rowStart, columns: names }); },
+        success: result => { retained.current = { key, rowStart, rowEnd: rowStart + result.rows.length, columnStart, columnEnd }; setTotal(result.total_rows); setPage({ rows: result.rows, offset: rowStart, columns: names }); },
         failure: reason => setError(reason instanceof Error ? reason.message : t("데이터 조회에 실패했습니다.")),
         settled: () => setLoading(false),
-      }, 100,
+      }, cached?.key === key ? 100 : 0,
     );
   }, [dataset.id, dataVersion, columns, viewport, retry, view]);
   const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal,options?:HeaderSummaryOptions)=>api<HeaderSummary>(`/datasets/${dataset.id}/distribution`,{...post({column,top_n:options?50:10,category_offset:options?.offset,category_search:options?.search,mode:'auto',row_limit:10000,table_filters:current.table_filters}),signal}),[dataset.id,dataVersion]);
   return <div className="dataset-viewport" aria-busy={loading}>
-    <Table loadHeaderSummary={loadHeaderSummary} summaryRevision={`${dataset.id}:${dataVersion}`} columnTypes={columnTypes} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
+    <Table loadHeaderSummary={loadHeaderSummary} summaryRevision={`${dataset.id}:${dataVersion}`} columnTypes={columnTypes} errorMessage={error} view={view} onViewChange={value => { retained.current = null; setView(value); setPage({ rows: [], offset: 0, columns: [] }); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 16 })); }} columns={columns} rows={page.rows} rowOffset={page.offset} totalRows={total} loading={loading} onViewportChange={changeViewport} />
     {(error||loading)&&<div className="chart-caption" role="status">{error ? <>{error} <button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button></> : t("표시 영역을 불러오는 중…")}</div>}
   </div>;
 }

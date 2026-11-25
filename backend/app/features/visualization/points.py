@@ -24,7 +24,8 @@ def run(source,result):
     if not rows:raise HTTPException(422,'No complete finite coordinate rows.')
     result['dimensions']=[{'name':name,'type':'time' if e.temporal(source.columns[name]) else 'value','time_zone':'UTC' if source.columns[name]=='DATE' else c.time_zone} for name in dimensions]
     result['data']=[{'x':row['v0'],'y':row['v1'],'values':[row[f'v{i}'] for i in range(len(dimensions))],'group':row['group'],'size':1 if row['size'] is None else row['size']} for row in rows]
-    result['selections']=[selection(' · '.join(f'{name}: {source.format_value(name,row[f"v{i}"])}' for i,name in enumerate(dimensions)),*[range_condition(name,row[f'v{i}'],row[f'v{i}']) for i,name in enumerate(dimensions)]) for row in rows]
+    if c.include_selections:
+        result['selections']=[selection(' · '.join(f'{name}: {source.format_value(name,row[f"v{i}"])}' for i,name in enumerate(dimensions)),*[range_condition(name,row[f'v{i}'],row[f'v{i}']) for i,name in enumerate(dimensions)]) for row in rows]
     result.update(x_axis_type=result['dimensions'][0]['type'],y_axis_type=result['dimensions'][1]['type'],time_zone=result['dimensions'][0]['time_zone'],y_time_zone=result['dimensions'][1]['time_zone'])
     result.update(point_mode=c.point_mode,displayed_rows=len(rows))
     result['note']+=' · '+note(c,len(rows),result['truncated'])

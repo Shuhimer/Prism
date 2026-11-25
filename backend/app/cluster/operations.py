@@ -13,7 +13,7 @@ def _execute(kind,payload):
     accounts.assert_active()
     from ..features.datasets import service as datasets
     from ..query_models import JoinSpec,PivotSpec,TableQuery,CrossFilter
-    from ..charts import ChartConfig
+    from ..charts import ChartRequest
     from . import blobs
     if kind in {'connector_query','connector_query_preview'}:
         from ..features.connections.query.execution import run
@@ -22,6 +22,9 @@ def _execute(kind,payload):
     if kind=='connection_test':
         from ..features.connections.probes import run
         return {'value':run(payload)}
+    if kind=='chart_previews':
+        from ..features.visualization.chart_previews import PreviewBatch, run
+        return {'value': run(payload['identifier'], PreviewBatch(**payload['spec']))}
     if kind=='analysis_candidates':
         from ..analysis import AnalysisConfig
         from ..features.analytics.feature_candidates import recommend
@@ -52,7 +55,7 @@ def _execute(kind,payload):
     elif kind=='join': result=datasets.join(JoinSpec(**payload['spec']))
     elif kind=='pivot': result=datasets.pivot(payload['identifier'],PivotSpec(**payload['spec']))
     elif kind in {'chart','query'}:
-        result=datasets.chart(payload['identifier'],ChartConfig(**payload['spec'])) if kind=='chart' else datasets.query(payload['identifier'],TableQuery(**payload['spec']))
+        result=datasets.chart(payload['identifier'],ChartRequest(**payload['spec'])) if kind=='chart' else datasets.query(payload['identifier'],TableQuery(**payload['spec']))
         if kind=='query':
             from ..features.tables.wire import table_response
             result=table_response(result)

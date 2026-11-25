@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowDownToLine,Plus,Pencil} from 'lucide-react';
-import {api,post} from '../../api';
+import {requestChartPreview} from './previewScheduler';
 import {t} from '../../i18n';
 import {ChartView,exportImage,type ChartInstance} from './ChartView';
 import {chartOption} from './localizedChartOptions';
@@ -28,11 +28,11 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
  useEffect(()=>{
   if(!visible||issueKey||result)return;
   const controller=new AbortController();setLoading(true);setError('');
-  const timer=setTimeout(()=>{api<ChartResult>(`/datasets/${encodeURIComponent(dataset.id)}/chart`,{...post(computation),signal:controller.signal})
+  requestChartPreview(dataset,version,config,computation,controller.signal)
    .then(value=>{if(!controller.signal.aborted)setComputed({key,value});})
    .catch(reason=>{if(!controller.signal.aborted)setError(reason.message);})
-   .finally(()=>{if(!controller.signal.aborted)setLoading(false);});},250);
-  return()=>{controller.abort();clearTimeout(timer);};
+   .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  return()=>{controller.abort();};
  },[visible,key,issueKey,retry,result,computation]);
  useEffect(()=>{if(!visible&&computed&&(computed.key!==key||computed.value.data.length>10000))setComputed(null);},[visible,computed,key]);
  const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,renderKey,language]);

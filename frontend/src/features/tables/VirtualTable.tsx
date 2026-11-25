@@ -71,13 +71,13 @@ export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeade
   const [focusedCell,setFocusedCell]=useState({row:0,column:0});
   const pendingFocus=useRef(false);
   const callback = useRef(onViewportChange); callback.current = onViewportChange;
-  const [viewport, setViewport] = useState({ width: 800, height: Math.min(HEIGHT, HEADER + totalRows * ROW), top: 0, left: 0, logicalTop: undefined as number | undefined });
+  const [viewport, setViewport] = useState({ measured: false, width: 800, height: Math.min(HEIGHT, HEADER + totalRows * ROW), top: 0, left: 0, logicalTop: undefined as number | undefined });
   const height = Math.min(HEIGHT, HEADER + Math.max(0, totalRows) * ROW + (totalColumns * COLUMN + INDEX > viewport.width ? 16 : 0));
   function measure() {
     const node = scroller.current;
     if (!node) return;
     if (anchor.current && Math.abs(node.scrollTop - anchor.current.physical) > .25) anchor.current = null;
-    const next = { width: node.clientWidth, height: node.clientHeight, top: node.scrollTop, left: node.scrollLeft, logicalTop: anchor.current?.logical };
+    const next = { measured: true, width: node.clientWidth, height: node.clientHeight, top: node.scrollTop, left: node.scrollLeft, logicalTop: anchor.current?.logical };
     setViewport(current => Object.keys(next).every(key => next[key as keyof typeof next] === current[key as keyof typeof next]) ? current : next);
   }
   useLayoutEffect(() => {
@@ -117,8 +117,9 @@ export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeade
   const { start: rowStart, end: rowEnd } = vertical;
   const { start: columnStart, end: columnEnd } = horizontal;
   useEffect(() => {
+    if (!viewport.measured) return;
     callback.current?.({ rowStart, rowEnd, columnStart, columnEnd });
-  }, [rowStart, rowEnd, columnStart, columnEnd]);
+  }, [viewport.measured, rowStart, rowEnd, columnStart, columnEnd]);
   const visibleRows = Array.from({ length: Math.max(0, rowEnd - rowStart) }, (_, i) => rowStart + i);
   const visibleColumns = Array.from({ length: Math.max(0, columnEnd - columnStart) }, (_, i) => columnStart + i);
   const tabCell={row:Math.max(rowStart,Math.min(rowEnd-1,focusedCell.row)),column:Math.max(columnStart,Math.min(columnEnd-1,focusedCell.column))};

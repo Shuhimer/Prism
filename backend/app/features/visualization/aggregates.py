@@ -37,7 +37,8 @@ def run(source,result):
             if c.kind=='interval' and (datum['lower'] is None or datum['upper'] is None):continue
             details.append({'index':len(data),'x':row['x'],'group':datum['group'],'measure':name,'source_count':datum['source_count'],'contributing_count':datum['contributing_count'],'excluded_count':datum['excluded_count'],**fields(raw)})
             data.append(datum);weights.append(raw)
-            choices.append(selection(source.label(row)+(f' · {row["group"]}' if group else ''),source.choice(row),*([value_condition(group,row['group'])] if group else [])))
+            if c.include_selections:
+                choices.append(selection(source.label(row)+(f' · {row["group"]}' if group else ''),source.choice(row),*([value_condition(group,row['group'])] if group else [])))
     receipt['groups']=details;receipt['displayed_rows']=len(data)
     receipt.update(coordinate_rows=receipt['source_rows'],excluded_coordinate_rows=result['source_rows']-receipt['source_rows'],source_rows=result['source_rows'],excluded_rows=result['source_rows']-receipt['contributing_rows'])
     result.update(data=data,selections=choices,aggregation=receipt,x_axis_type=source.axis,time_zone=source.zone,time_unit=source.unit)
@@ -103,17 +104,22 @@ def hierarchy(source,result):
         if visited!=len(degree):raise HTTPException(422,'Sankey requires acyclic source→target flows; remove self-links and cycles.')
         result['nodes']=[{'name':key} for key in degree]
         result['data']=[{'source':token(r['d0']),'target':token(r['d1']),'value':r['value']} for r in rows]
-        result['selections']=[selection(f'{r["d0"]} → {r["d1"]}',value_condition(c.x,r['d0']),value_condition(c.group,r['d1'])) for r in rows]
+        if c.include_selections:
+            result['selections']=[selection(f'{r["d0"]} → {r["d1"]}',value_condition(c.x,r['d0']),value_condition(c.group,r['d1'])) for r in rows]
     else:
         tree=[]
         for row in rows:
             children=tree;conditions=[]
             for i,name in enumerate(dimensions):
-                conditions.append(value_condition(name,row[f'd{i}']))
+                if c.include_selections:
+                    conditions.append(value_condition(name,row[f'd{i}']))
                 label=token(row[f'd{i}'])
                 node=next((n for n in children if n['name']==label),None)
                 if node is None:
-                    node={'name':label,'value':0,'children':[],'linkedSelection':selection(' / '.join(str(row[f'd{j}']) for j in range(i+1)),*conditions.copy())};children.append(node)
+                    node={'name':label,'value':0,'children':[]}
+                    if c.include_selections:
+                        node['linkedSelection']=selection(' / '.join(str(row[f'd{j}']) for j in range(i+1)),*conditions)
+                    children.append(node)
                 node['value']+=row['value'] or 0;children=node['children']
         result['data']=tree
     return result

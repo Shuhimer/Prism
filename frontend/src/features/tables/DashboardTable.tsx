@@ -1,3 +1,4 @@
+import { containsViewport, type RetainedWindow } from './retainedWindow';
 import type {HeaderSummary,HeaderSummaryOptions} from './headerSummary';
 import type {RelatedFilter} from '../relationships/model';
 import { WidgetHeading } from '../dashboards/WidgetHeading';
@@ -6,7 +7,7 @@ import { emptyTableView, type TableView } from './tableView';
 import type { ResultBasis } from '../../types';
 import { t, tr } from '../../i18n';
 import { DatasetVersions, useDatasetVersion } from '../../DatasetVersions';
-import { useCallback, useContext, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useDialogFocus } from '../../useDialogFocus';
 import { ListOrdered, Pencil, Trash2, X } from 'lucide-react';
 import { api, post } from '../../api';
@@ -28,28 +29,37 @@ export function TableWidget({ relationVersionKey,widget, filters, relatedFilters
   const versions=useContext(DatasetVersions);
   const relatedVersion=relatedFilters.length?(relationVersionKey??JSON.stringify(versions)):"";
   const columns = useMemo(() => widget.tableColumns || [], [widget.tableColumns]);
-  const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 20, columnStart: 0, columnEnd: 6 });
+  const [viewport, setViewport] = useState<TableViewport>({ rowStart: 0, rowEnd: 0, columnStart: 0, columnEnd: 0 });
   const [page, setPage] = useState<{ rows: Record<string, Cell>[]; offset: number; total: number;columnTypes?:Record<string,string>;basis?:ResultBasis } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const retained = useRef<RetainedWindow | null>(null);
   const filterKey = JSON.stringify(filters);
   const relatedKey=JSON.stringify([relatedFilters,relationshipRevision]);
-  useEffect(()=>{setPage(null);setViewport(previous=>({...previous,rowStart:0,rowEnd:20}));},[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
+  useEffect(()=>{retained.current = null; setPage(null);setViewport(previous=>({...previous,rowStart:0,rowEnd:20}));},[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
   const changeViewport = useCallback((next: TableViewport) => setViewport(previous => Object.keys(next).every(key => next[key as keyof TableViewport] === previous[key as keyof TableViewport]) ? previous : next), []);
+  const key = useMemo(() => JSON.stringify([widget.sharedBoardId, widget.id, widget.datasetId, columns, filterKey, relatedKey, relatedVersion, dataVersion, view, retry]), [widget.sharedBoardId, widget.id, widget.datasetId, columns, filterKey, relatedKey, relatedVersion, dataVersion, view, retry]);
   useEffect(() => {
-    const names = columns.slice(viewport.columnStart, viewport.columnEnd);
+    if (viewport.columnEnd <= viewport.columnStart) return;
+    const cached = retained.current;
+    if (containsViewport(cached, key, viewport)) { setError(''); setLoading(false); return; }
+    const rowStart = Math.max(0, viewport.rowStart - 20);
+    const rowEnd = Math.max(viewport.rowEnd, rowStart + 1) + 20;
+    const columnStart = widget.sharedBoardId ? 0 : Math.max(0, viewport.columnStart - 2);
+    const columnEnd = widget.sharedBoardId ? columns.length : Math.min(columns.length, viewport.columnEnd + 2);
+    const names = columns.slice(columnStart, columnEnd);
     if (!names.length) { setLoading(false); return; }
     setLoading(true); setError('');
     const endpoint = widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/table` : `/datasets/${widget.datasetId}/query`;
-    const body = { ...view, filters: JSON.parse(filterKey), related_filters:relatedFilters, relationship_revision:relationshipRevision, offset: viewport.rowStart, limit: Math.max(1, Math.min(1000, viewport.rowEnd - viewport.rowStart)) };
+    const body = { ...view, filters: JSON.parse(filterKey), related_filters:relatedFilters, relationship_revision:relationshipRevision, offset: rowStart, limit: Math.max(1, Math.min(1000, rowEnd - rowStart)) };
     return deferredRequest(
       signal => api<QueryResult>(endpoint, { ...post(widget.sharedBoardId ? body : { ...body, columns: names }), signal }),
       {
-        success: result => setPage({ rows: result.rows, offset: viewport.rowStart, total: result.total_rows, basis: result.basis, columnTypes:result.column_types }),
+        success: result => { retained.current = { key, rowStart, rowEnd: rowStart + result.rows.length, columnStart, columnEnd }; setPage({ rows: result.rows, offset: rowStart, total: result.total_rows, basis: result.basis, columnTypes:result.column_types }); },
         failure: reason => setError(reason instanceof Error ? reason.message : t("표를 조회하지 못했습니다.")),
         settled: () => setLoading(false),
-      }, 120,
+      }, cached?.key === key ? 120 : 0,
     );
   }, [widget.sharedBoardId, widget.id, widget.datasetId, columns, viewport, filterKey, relatedKey, relatedVersion, retry, dataVersion, view]);
   const loadHeaderSummary=useCallback((column:string,current:TableView,signal:AbortSignal,options?:HeaderSummaryOptions)=>api<HeaderSummary>(widget.sharedBoardId?`/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/distribution`:`/datasets/${widget.datasetId}/distribution`,{...post({column,top_n:options?50:10,category_offset:options?.offset,category_search:options?.search,table_filters:current.table_filters,filters:JSON.parse(filterKey),related_filters:relatedFilters,relationship_revision:relationshipRevision}),signal}),[widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion]);
@@ -61,7 +71,7 @@ export function TableWidget({ relationVersionKey,widget, filters, relatedFilters
   }
   return <section className="panel dashboard-widget dashboard-table-widget" data-widget-id={widget.id} aria-label={widget.config.title}>
     <WidgetHeading widget={widget}><button className="icon-button" aria-label={t("행 이동")} title={t("행 이동")} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}><ListOrdered size={14}/></button>{selected && <button className="icon-button" onClick={() => onSelect(null)} aria-label={t("표 선택 해제")}><X size={14} /></button>}{editable && <><button className="icon-button" onClick={onEdit} aria-label={t("표 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={onRemove} aria-label={t("표 삭제")}><Trash2 size={14} /></button></>}</WidgetHeading>
-    <VirtualTable loadHeaderSummary={loadHeaderSummary} summaryRevision={JSON.stringify([widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion])} columnTypes={page?.columnTypes} compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
+    <VirtualTable loadHeaderSummary={loadHeaderSummary} summaryRevision={JSON.stringify([widget.sharedBoardId,widget.id,widget.datasetId,filterKey,relatedKey,relatedVersion,dataVersion])} columnTypes={page?.columnTypes} compact={!navigationOpen} errorMessage={error} view={view} onViewChange={value => { retained.current = null; setView(value); setPage(previous => previous ? { ...previous, rows: [], offset: 0 } : null); setViewport(previous => ({ ...previous, rowStart: 0, rowEnd: 20 })); }} columns={columns} rows={page?.rows || []} totalRows={page?.total ?? 1000} rowOffset={page?.offset || 0} onViewportChange={changeViewport} label={tr`${widget.config.title} 데이터 표`} loading={loading} onCellClick={linking ? selectCell : undefined} selectedCells={chosen} />
     {error && <div className="widget-status" role="alert">{error}<button className="text-button" onClick={() => setRetry(n=>n+1)}>{t("다시 시도")}</button></div>}
     {(selected || filters.length>0 || relatedFilters.length>0) && <div className="widget-status" role="status">{t("연동 필터 적용")}</div>}
   </section>;

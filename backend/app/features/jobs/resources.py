@@ -14,7 +14,7 @@ HEAVY = {'join', 'pivot', 'prepare', 'upload', 'import', 'managed_refresh', 'con
 
 
 def units(kind):
-    return 1 if kind in LIGHT or kind.startswith('agent_') or kind in {'chart','query'} else 4 if kind in HEAVY else 2
+    return 1 if kind in LIGHT or kind.startswith('agent_') or kind in {'chart','chart_previews','query'} else 4 if kind in HEAVY else 2
 
 
 def limit(name, default):

@@ -199,13 +199,12 @@ def impact(identifier):
 
 
 def chart_config(value, config):
-    from ...charts import ChartConfig
     if config.kind not in SUPPORTED_CHARTS or config.measures:
         raise HTTPException(422, 'Saved metrics support a single measure on aggregate charts. Detach the metric for distributions, points, or multiple measures.')
     filters = [*value['filters'], *[x.model_dump() for x in config.cross_filters]]
     if len(filters)>100:
         raise HTTPException(422, 'Metric and interactive filters together must not exceed 100 conditions.')
-    return ChartConfig(**{**config.model_dump(), 'y': value['measure'], 'aggregation': 'count' if value.get('calculation')=='distinct_count' else value['aggregation'],
+    return type(config)(**{**config.model_dump(), 'y': value['measure'], 'aggregation': 'count' if value.get('calculation')=='distinct_count' else value['aggregation'],
         'cross_filters': filters, 'filter_column': value['filter_column'], 'filter_op': value['filter_op'], 'filter_value': value['filter_value']})
 
 

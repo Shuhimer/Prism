@@ -59,7 +59,8 @@ def prepare(identifier: str, config: ChartConfig):
                 data=e.rows(connection,f'SELECT * FROM ({points}) USING SAMPLE reservoir({cap} ROWS) REPEATABLE(42)')
                 result['truncated']=True
             result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note=note(config,len(data),result['truncated']))
-            result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
+            if config.include_selections:
+                result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
         elif config.kind=='histogram':
             bounds=e.rows(connection,f'SELECT min({measure}) AS lo,max({measure}) AS hi FROM ({sql})')[0]
             low,high=bounds['lo'],bounds['hi']
@@ -106,6 +107,7 @@ def prepare(identifier: str, config: ChartConfig):
                 data.append(datum)
             receipt.update(coordinate_rows=receipt['source_rows'],excluded_coordinate_rows=count-receipt['source_rows'],source_rows=count,excluded_rows=count-receipt['contributing_rows'])
             result.update(data=data,aggregation=receipt,truncated=receipt['omitted_groups']>0,note='Full filtered aggregate population; bounded category prefix with explicit source/contribution/omission receipts; no hidden source sample.')
-            result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
+            if config.include_selections:
+                result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,row['label'],result['x_axis_type']),*([value_condition(config.group,row['group'])] if config.kind=='stacked' else [])) for row in result['data']]
         if not result.get('data'): raise HTTPException(422,'차트로 표시할 유효 데이터가 없습니다.')
         return finish_axes(result,config)

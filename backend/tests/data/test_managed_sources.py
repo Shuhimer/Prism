@@ -51,14 +51,18 @@ def test_refresh_keeps_logical_id_old_snapshot_and_schema_guard(source):
 def test_pin_scope_derived_and_analysis_submission(source,monkeypatch):
     state=create();identifier=state['id'];assert refresh(identifier)['status']=='succeeded'
     first=m.detail(identifier)['current_version_id']
+    filtered=TableQuery(limit=1, table_filters=[{'column':'value','operator':'gt','value':'2.5'}])
     with storage.pin_scope():
         old=query(identifier)
+        assert execution.query(identifier,filtered)['total_rows']==1
         with sqlite3.connect(source) as conn: conn.execute('UPDATE facts SET value=42')
         assert refresh(identifier)['status']=='succeeded'
         assert query(identifier)==old
+        assert execution.query(identifier,filtered)['total_rows']==1
         info=storage.get(identifier)
         assert info['version_id']==info['managed_source']['current_version_id']==first
     assert query(identifier)!=old
+    assert execution.query(identifier,filtered)['total_rows']==2
     pivot=relational.create_pivot(identifier,PivotSpec(rows=['id'],column='category',value='value',aggregation='sum'))
     definition=storage.definition(pivot['id'])
     assert definition['source_id']==m.detail(identifier)['current_version_id']

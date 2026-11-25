@@ -49,20 +49,29 @@ def _chart(identifier,config):
 def _query(identifier,spec):
     if backend()=='polars':
         from . import polars_engine as p
-        from .relational import describe
         if not (spill_reason() or p.unsafe_reason(identifier)):
-            columns=describe(identifier)
+            from .features.tables import operations as table_operations, paging
+            profile=storage.metadata_profile(identifier) if spec.related_filters else storage.get(identifier, dimensions_only=True)
+            columns={column['name']:column['dtype'] for column in profile['columns']}
             selected,limit,window=engine.query_window(columns,spec)
-            kind=storage.definition(identifier)['kind']
+            definition=storage.definition(identifier)
+            kind=definition['kind']
             row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
-            from .features.tables import operations as table_operations
             frame=table_operations.polars_filter(p.source(identifier),spec,columns)
-            total_rows=storage.metadata_profile(identifier)['rows'] if not (spec.filters or spec.related_filters or spec.table_filters) else int(p.collect(frame.select(p.pl.len())).item())
+            ordered=frame
             if spec.sort or kind!='file':
                 names,descending=table_operations.ordering(spec,columns)
-                frame=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
+                ordered=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
                 if spec.sort: row_order='user_sorted'
-            data=p.rows(frame.select(selected).slice(spec.offset,limit+1),exact_decimals=True) if selected else []
+            filtered=bool(spec.filters or spec.related_filters or spec.table_filters)
+            key=paging.count_key(identifier,spec,definition,'polars') if filtered else None
+            data=p.rows(ordered.select(selected).slice(spec.offset,limit+1),exact_decimals=True) if selected else []
+            total_rows=profile['rows']
+            if filtered:
+                total_rows = paging.filtered_total(
+                    key, offset=spec.offset, limit=limit, page_size=len(data) if selected else None,
+                    count=lambda: int(p.collect(frame.select(p.pl.len())).item()),
+                )
             return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
     from .relational import table_query
     return {**table_query(identifier,spec),'engine':'duckdb'}
@@ -81,12 +90,22 @@ def chart(identifier,config):
                 result=sql_charts.prepare(identifier,effective)
                 result['note']+=' · Typed KPI aggregate (DuckDB spill); zero denominator is missing'
             else:result=_chart(identifier,effective)
-        result['provenance']={'dataset_id':identifier,'version_id':storage.resolve_identifier(identifier)}
-        if metric:
-            result['metric']={key:metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
-            result['metric'].update({key:metric.get(key) for key in ('created_at','calculation','denominator','denominator_aggregation')})
-        from .result_basis import capture
-        result['basis'] = capture(identifier,'current_query',effective.model_dump(),result)
+        return finish_chart(identifier,effective,result,metric)
+
+
+def finish_chart(identifier, config, result, metric=None, *, snapshot=None):
+    from .result_basis import capture, input_snapshot
+
+    snapshot = snapshot or input_snapshot(identifier)
+
+    result = result.copy()
+    if not config.include_selections:
+        result.pop('selections', None)
+    result['provenance'] = {'dataset_id': identifier, 'version_id': snapshot[0]}
+    if metric:
+        result['metric'] = {key: metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
+        result['metric'].update({key: metric.get(key) for key in ('created_at','calculation','denominator','denominator_aggregation')})
+    result['basis'] = capture(identifier, 'current_query', config.model_dump(exclude={'preview_only'}), result, snapshot=snapshot)
     return result
 
 

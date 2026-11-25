@@ -2,7 +2,7 @@
 import os
 from ..features.jobs.resources import units, limit as configured_limit
 
-INTERACTIVE = {'chart','query'}
+INTERACTIVE = {'chart','chart_previews','query'}
 
 
 def lane(kind): return 'interactive' if kind in INTERACTIVE else 'batch'
@@ -63,7 +63,7 @@ def dispatch_rows(conn,limit=20):
     candidate_sql='''
       WITH pending AS (
         SELECT o.id AS outbox_id,j.workspace,j.actor,j.kind,j.id AS job_id,o.queue,j.created_at,
-          CASE WHEN j.kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END AS lane,
+          CASE WHEN j.kind IN ('chart','chart_previews','query') THEN 'interactive' ELSE 'batch' END AS lane,
           row_number() OVER (PARTITION BY j.workspace,o.queue,j.actor,j.kind ORDER BY o.id) AS rank
         FROM prism_outbox o JOIN prism_jobs j ON j.id=o.job_id
         WHERE o.delivered_at IS NULL AND o.available_at<=now() AND j.available_at<=now()
@@ -84,7 +84,7 @@ def dispatch_rows(conn,limit=20):
         for candidate in pages():
             if len(rows)>=limit: break
             held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
-              (CASE WHEN kind IN ('chart','query') THEN 'interactive' ELSE 'batch' END)=%s AND
+              (CASE WHEN kind IN ('chart','chart_previews','query') THEN 'interactive' ELSE 'batch' END)=%s AND
               ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
                 (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',(candidate['workspace'],candidate['lane'])).fetchall()
             if units(candidate['kind'])>resource_capacity(candidate['kind']):

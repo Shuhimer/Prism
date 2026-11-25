@@ -10,8 +10,8 @@ from psycopg import Rollback
 from . import db,cache,scheduling
 from .context import identity,attempt
 
-INTERACTIVE={'chart','query'}
-KINDS={'analysis_candidates','connector_query','connector_query_preview','connection_test','distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
+INTERACTIVE={'chart','chart_previews','query'}
+KINDS={'analysis_candidates','connector_query','connector_query_preview','connection_test','distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','chart_previews','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
 
 
 class LostLease(Exception): pass
@@ -204,13 +204,18 @@ def recover_expired():
         return len(rows)+len(waiting)
 
 
-def dataset_row(identifier, *, dataset_reader=None):
+def dataset_row(identifier, *, dataset_reader=None, projection='full'):
     from .. import storage,assets
     assets.visible('dataset',identifier)
     identifier=storage.resolve_identifier(identifier, **({'dataset_reader': dataset_reader} if dataset_reader is not None else {}))
     current=attempt()
+    fields = {
+        'full': '*',
+        'definition': 'definition',
+        'dimensions': "definition,jsonb_build_object('rows',profile->'rows','columns',profile->'columns') AS profile",
+    }[projection]
     with db.connection() as conn:
-        row=conn.execute('SELECT * FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()
+        row=conn.execute(f'SELECT {fields} FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()
     if not row: raise HTTPException(404,'데이터셋이 없습니다.')
     return row
 

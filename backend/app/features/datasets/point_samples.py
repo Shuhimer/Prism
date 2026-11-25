@@ -47,12 +47,21 @@ def location(identifier,config,implementation):
     validate(config,columns)
     # The extended implementation has its own entry: do not store it twice.
     if implementation!='extended' and extended(config,columns):return None
-    settings=config.model_dump_json(exclude={'title','color'})
-    key={'version':VERSION,'workspace':identity().workspace,'catalog':str(storage.catalog_path().resolve()),
-         'physical':storage.resolve_identifier(identifier),'definition':definition,
-         'cap':budget(config),'implementation':implementation}
+    return snapshot_location(
+        config, implementation, cap=budget(config), workspace=identity().workspace,
+        catalog=storage.catalog_path(), physical=storage.resolve_identifier(identifier), definition=definition,
+    )
+
+
+def snapshot_location(config, implementation, *, cap, workspace, catalog: Path, physical, definition):
+    """Build a cache key from an already authorized snapshot and validated chart."""
+    excluded={'title','color'}
+    if config.include_selections:excluded.add('preview_only')
+    settings=config.model_dump_json(exclude=excluded)
+    key={'version':VERSION,'workspace':workspace,'catalog':str(catalog.resolve()),
+         'physical':physical,'definition':definition,'cap':cap,'implementation':implementation}
     digest=hashlib.sha256(json.dumps(key,sort_keys=True,ensure_ascii=False).encode()+b'\0'+settings.encode()).hexdigest()
-    return storage.catalog_path().parent/'point-samples',digest
+    return catalog.parent/'point-samples',digest
 
 
 def read(path,maximum):

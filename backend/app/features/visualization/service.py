@@ -40,7 +40,7 @@ def prepare(identifier,config):
         elif config.kind in {'scatter','bubble','parallel','scatter_matrix','geo'}:result=points.run(source,result)
         elif config.kind=='qq':
             from . import normal_qq
-            result=normal_qq.run(source,result)
+            result=normal_qq.run(source,result,include_selections=config.include_selections)
         elif config.kind=='network':
             from . import network
             result=network.run(source,result)

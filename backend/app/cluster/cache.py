@@ -40,13 +40,15 @@ def fingerprint(conn,kind,payload):
     if payload.get('spec',{}).get('related_filters'): return None
     if kind not in {'chart','query'} or int(os.environ.get('PRISM_QUERY_CACHE_SECONDS','60'))<=0:
         return None
-    from ..charts import ChartConfig
+    from ..charts import ChartRequest
     from ..query_models import TableQuery
-    spec=(ChartConfig if kind=='chart' else TableQuery)(**payload['spec']).model_dump()
     if kind=='chart':
+        chart=ChartRequest(**payload['spec'])
+        spec=chart.model_dump(exclude={'preview_only'} if chart.include_selections else None)
         spec.pop('title',None);spec.pop('color',None)
         spec['cross_filters']=canonical_filters(spec['cross_filters'])
     else:
+        spec=TableQuery(**payload['spec']).model_dump()
         spec['filters']=canonical_filters(spec['filters'])
     row=conn.execute('SELECT definition FROM prism_datasets WHERE workspace=%s AND id=%s AND published',(identity().workspace,payload.get('_dataset_pins',{}).get(payload['identifier'],payload['identifier']))).fetchone()
     if not row:

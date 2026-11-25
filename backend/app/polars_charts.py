@@ -141,9 +141,10 @@ def prepare(identifier,config):
             for key in list(row):
                 if key.startswith('__'):row.pop(key)
         result.update(source_rows=count,data=data[:limit],truncated=False,aggregation=receipt,note='Polars streaming · full finite contributions and explicit aggregate accounting')
-        native_labels=([row['label'] for row in result['data']] if continuous else p._canonical_float_selection_labels(columns[config.x],[row['label'] for row in result['data']]))
-        native_groups=p._canonical_float_selection_labels(columns[config.group],[row['group'] for row in result['data']]) if config.kind=='stacked' else []
-        result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,native_labels[i],result['x_axis_type']),*([value_condition(config.group,native_groups[i])] if config.kind=='stacked' else [])) for i,row in enumerate(result['data'])]
+        if config.include_selections:
+            native_labels=([row['label'] for row in result['data']] if continuous else p._canonical_float_selection_labels(columns[config.x],[row['label'] for row in result['data']]))
+            native_groups=p._canonical_float_selection_labels(columns[config.group],[row['group'] for row in result['data']]) if config.kind=='stacked' else []
+            result['selections']=[selection(f'{config.x}: {row["label"]}'+(f' · {config.group}: {row["group"]}' if config.kind=='stacked' else ''),axis_selection(config,native_labels[i],result['x_axis_type']),*([value_condition(config.group,native_groups[i])] if config.kind=='stacked' else [])) for i,row in enumerate(result['data'])]
     else:
         count=int(p.collect(frame.select(pl.len())).item()) if config.cross_filters or config.related_filters or (config.filter_column and config.filter_value) else profile['rows']
         result['source_rows']=count
@@ -177,7 +178,8 @@ def prepare(identifier,config):
                     data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(cap,by='__hash').drop('__row','__hash'))
                     result['truncated']=True
             result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note='Polars streaming · '+note(config,len(data),result['truncated']))
-            result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
+            if config.include_selections:
+                result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
         elif config.kind=='histogram':
             bounds=p.rows(frame.select(measure.min().alias('lo'),measure.max().alias('hi')))[0]
             low,high=bounds['lo'],bounds['hi']

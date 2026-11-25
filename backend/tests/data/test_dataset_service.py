@@ -66,7 +66,7 @@ def test_admission_rechecks_access_before_submitting_and_preserves_key(dataset, 
     def deny(_):
         raise HTTPException(403, 'revoked')
 
-    monkeypatch.setattr(service, 'get', deny)
+    monkeypatch.setattr(service, 'check_read_access', deny)
     with pytest.raises(HTTPException) as exc:
         api.query_dataset(dataset, spec, 'another-request')
     assert exc.value.status_code == 403

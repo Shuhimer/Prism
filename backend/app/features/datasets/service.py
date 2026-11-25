@@ -16,6 +16,10 @@ def get(identifier):
     return storage.get(identifier)
 
 
+def check_read_access(identifier):
+    storage.get(identifier, dimensions_only=True)
+
+
 def public_definition(identifier):
     definition = storage.definition(identifier)
     return {key: value for key, value in definition.items()
