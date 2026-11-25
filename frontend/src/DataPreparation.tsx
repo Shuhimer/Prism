@@ -5,7 +5,9 @@ import {NodeIcon} from './features/preparation/nodeAppearance';
 import { PreparationNodeDialog } from './PreparationNodeDialog';
 import { IconAction } from './features/inputs/IconAction';
 import { live, t, tr, tx } from './i18n';
-import { useEffect, useRef, useState } from 'react';
+import {createPortal} from 'react-dom';
+import {PreparationChatHost} from './features/ai/preparationChatHost';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Code2, Trash2, Sparkles, Settings2, Eye, Play } from 'lucide-react';
 import { api, download, number, post, waitJob } from './api';
 import { SelectField, Table } from './components';
@@ -38,7 +40,10 @@ const payloadSteps = (steps:Step[]) => steps.map(({id: _id,outlier_method,outlie
 
 export function DataPreparation({recipeToEdit,clearRecipeToEdit,datasets,selectedId,onCreated,refreshDatasets,onSource}:{recipeToEdit?:string;clearRecipeToEdit?:()=>void;datasets:DatasetInfo[];selectedId:string;onCreated:(d:Dataset)=>Promise<void>;refreshDatasets:()=>Promise<void>;onSource?:(id:string)=>void}) {
   const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
-  const [agentOpen,setAgentOpen]=useState(false),[sqlAdvice,setSqlAdvice]=useState<AgentProposal|null>(null);
+  const chatHost=useContext(PreparationChatHost);
+  const closeChat=chatHost?.close;
+  useEffect(()=>closeChat,[closeChat]);
+  const [sqlAdvice,setSqlAdvice]=useState<AgentProposal|null>(null);
   const [sourceId,setSourceId]=useState(selectedId || datasets[0]?.id || '');
   const version=useDatasetVersion(sourceId);
   const [source,setSource]=useState<Dataset|null>(null),[mode,setMode]=useState<Mode>('gui');
@@ -152,12 +157,12 @@ export function DataPreparation({recipeToEdit,clearRecipeToEdit,datasets,selecte
   async function applyAgent(proposal:AgentProposal){
     if(busy)throw new Error(t("실행 중에는 설정을 변경할 수 없습니다."));
     if(proposal.dataset_id!==sourceId||proposal.preparationBaseline!==JSON.stringify(agentContext.preparation))throw new Error(t("전처리 설정이 변경되었습니다. 최신 그래프로 다시 요청하세요."));
-    if(proposal.type==='sql_tuning'){setSqlAdvice(proposal);setAgentOpen(false);return;}
+    if(proposal.type==='sql_tuning'){setSqlAdvice(proposal);closeChat?.();return;}
     if(!proposal.recipe||!Array.isArray(proposal.recipe.graph)||!proposal.recipe.graph.length)throw new Error(t("유효한 DAG 제안이 필요합니다."));
     if(proposal.recipe.expected_version!==physical)throw new Error(t("원본 버전이 변경되었습니다."));
     const proposed=(proposal.recipe.graph as Node[]).map(n=>({...graphDefaults,...n,steps:n.steps.map(s=>({...s,id:uuid(),value:typeof s.value==='string'?s.value:JSON.stringify(s.value)}))}));
     for(const n of proposed)pathTo(proposed,n.id);
-    selectNode(proposed.find(n=>n.id===proposal.recipe?.target)||proposed[0],proposed);setPreview(null);setResult(null);setAgentOpen(false);setStatus(t("AI 전처리 초안을 적용했습니다. 미리보기 후 실행하세요."));
+    selectNode(proposed.find(n=>n.id===proposal.recipe?.target)||proposed[0],proposed);setPreview(null);setResult(null);closeChat?.();setStatus(t("AI 전처리 초안을 적용했습니다. 미리보기 후 실행하세요."));
   }
   function restore(){
     if(!history)return;
@@ -234,7 +239,7 @@ export function DataPreparation({recipeToEdit,clearRecipeToEdit,datasets,selecte
     <InputStatus datasetId={sourceId} version={version}/>
     {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("Edit preprocessing workflow")}</button></div>}
     <PreparationGraph palette={[...kinds.filter(([kind])=>!['fill_null','outliers_to_null'].includes(kind)).map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');setPreview(null);setResult(null);setPreviewColumns([]);setError('');setStatus('');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,...boundedNodePosition(x,y)}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
-    <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>setAgentOpen(true)}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
+    <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>chatHost?.open()}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
     <details className="prepare-help"><summary>{t("Workflow help")}</summary><p className="small-note">{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</p></details>
     {editing&&selected&&<PreparationNodeDialog wide={!!preview||mode==='join'||mode==='python'} busy={busy} invalid={!!nodeIssue(selected,columnsAt)} cancel={()=>closeEditor()} apply={()=>closeEditor(true)}><section className="dag-inspector" aria-label={t("선택 노드 설정")}><header className="preparation-editor-heading"><NodeIcon kind={mode==='gui'&&steps.length===1?steps[0].kind:mode} size={22}/><div><strong>{selected.name}</strong><span>{tx("{0} 설정",[modeName[selected.mode]])}</span></div></header><div className="prepare-fields">
     <label className="field"><span>{t("선택한 노드 이름")}</span><input value={selected.name} maxLength={120} disabled={busy} onChange={e=>patchNode({name:e.target.value})}/></label>
@@ -278,7 +283,7 @@ export function DataPreparation({recipeToEdit,clearRecipeToEdit,datasets,selecte
     {outputs.map(d=><div className="dag-created" key={d.id}><div><strong>{d.name}</strong><span>{tx("{0}행 · {1}개 컬럼",[number(d.rows),d.columns.length])}</span></div><button className="button" onClick={()=>setResult(d)}>{t("데이터 확인")}</button><button className="button" onClick={()=>void onCreated(d)}>{t("차트 만들기")}</button></div>)}
 
     {sqlAdvice&&<section className="prepare-python"><h3>{sqlAdvice.title}</h3><p>{sqlAdvice.reason}</p><p className="small-note">{tx("{0} 원본 SQL 및 새로고침 설정은 변경하지 않습니다.",[sqlAdvice.validation])}</p><label className="field"><span>{t("SQL 튜닝 초안")}</span><textarea aria-label={t("SQL 튜닝 초안")} className="prepare-code" readOnly value={sqlAdvice.sql}/></label><button className="button" onClick={()=>download(sqlAdvice.sql||'','preparation-tuning.sql')}>{t("SQL 초안 다운로드")}</button></section>}
-    {agentOpen&&<PreparationAgent turns={agentTurns} setTurns={setAgentTurns} context={agentContext} close={()=>setAgentOpen(false)} apply={applyAgent} busy={busy}/>}
+    {chatHost?.visible&&chatHost.shell.current&&createPortal(<PreparationAgent turns={agentTurns} setTurns={setAgentTurns} context={agentContext} close={()=>closeChat?.()} apply={applyAgent} busy={busy}/>,chatHost.shell.current)}
     {status&&<p role="status">{status}</p>}{error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>{if(listRefreshFailed)void retryDatasetList();else setMetadataRetry(v=>v+1);}}>{listRefreshFailed?t("목록 새로고침"):t("원본 정보 다시 읽기")}</button></div>}
     {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><Table columns={preview.columns} rows={preview.rows} columnTypes={Object.fromEntries(preview.schema.map(column=>[column.name,column.dtype]))} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
     {result&&<section className="prepare-preview"><h3>{tx("{0} · {1}행",[result.name,number(result.rows)])}</h3><DatasetTable dataset={result}/><button className="button primary" onClick={()=>onCreated(result)}>{t("생성한 데이터로 차트 만들기")}</button></section>}

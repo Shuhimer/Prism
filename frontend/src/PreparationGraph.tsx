@@ -1,9 +1,9 @@
-import {matchesNode,NodeIcon,nodeAppearance,nodeGroups,nodeGroupLabel} from './features/preparation/nodeAppearance';
+import {nodeDescription,NodeIcon,nodeAppearance,nodeGroups,nodeGroupLabel} from './features/preparation/nodeAppearance';
 import { IconAction } from './features/inputs/IconAction';
 import { useLocale, t, tx } from './i18n';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, useNodeConnections, type Node, type NodeProps, type NodeChange } from '@xyflow/react';
-import { ChevronDown, GripVertical, Search, LayoutGrid, Workflow } from 'lucide-react';
+import { ChevronDown, GripVertical, LayoutGrid, Workflow } from 'lucide-react';
 import { canConnect, layoutGraph, inputs } from './preparationGraph';
 import '@xyflow/react/dist/style.css';
 
@@ -29,7 +29,11 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   const flow=useReactFlow();
   const paletteId=useId();
   const [paletteOpen,setPaletteOpen]=useState(true);
-  const [expanded,setExpanded]=useState(false),[search,setSearch]=useState('');
+  const [expanded,setExpanded]=useState(false);
+  const [paletteMode,setPaletteMode]=useState(()=>{
+    try{const saved=localStorage.getItem('prism.preparation.palette');if(saved==='icons'||saved==='grid')return saved;}catch{}
+    return 'list';
+  });
   // Controlled nodes must retain measured dimensions when the recipe recreates them.
   const [measurements,setMeasurements]=useState<Record<string,{width:number;height:number}>>({});
   function measure(changes:NodeChange<Card>[]) {
@@ -50,7 +54,6 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   const fit=useRef(flow.fitView);fit.current=flow.fitView;
   const outputCount=items.filter(n=>n.output_name).length;
   useEffect(()=>{const timer=setTimeout(()=>void fit.current({padding:.2,duration:150,maxZoom:1}),100);return()=>clearTimeout(timer);},[items.length,outputCount]);
-  const matches=palette.filter(item=>matchesNode(item.value,item.label,search));
   const language=useLocale();
   const nodes=useMemo<Card[]>(()=>[
     {id:'source',type:'preparation' as const,position:{x:0,y:70},draggable:false,selected:active==='source',data:{title:sourceName||t("원본 데이터셋"),subtitle:t("원본 · 읽기 전용"),kind:'source'}},
@@ -64,10 +67,11 @@ function Graph({items,active,sourceName,busy,states,onSelect,onMove,onConnect,on
   ]);
   return <section className="dag-panel" aria-label={t("전처리 DAG")}>
     <header><div><Workflow size={18}/><strong>{t("전처리 그래프")}</strong><span>{tx("{0}개 소스 · {1}개 변환 · {2}개 출력",[1+items.filter(n=>n.mode==='source').length,items.filter(n=>n.mode!=='source').length,items.filter(n=>n.output_name).length])}</span></div><div className="button-row"><IconAction label={t(expanded?"Collapse graph":"Expand graph")} icon={expanded?"collapse":"expand"} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}/><button className="button" disabled={busy} onClick={()=>{onLayout(layoutGraph(items));setTimeout(()=>void flow.fitView({padding:.2,maxZoom:1}),50);}}><LayoutGrid size={15} aria-hidden="true"/>{t("자동 정렬")}</button><IconAction label={t("전체 보기")} icon="fit" onClick={()=>void flow.fitView({padding:.2,maxZoom:1})}/></div></header>
-    <div className="preparation-workbench" data-palette-open={paletteOpen}><aside className="preparation-palette" aria-label={t('Workflow nodes')}>
-      <div className="preparation-palette-heading"><button type="button" className="preparation-palette-toggle" aria-expanded={paletteOpen} aria-controls={paletteId} onClick={()=>setPaletteOpen(value=>!value)}><strong>{t('Workflow nodes')}</strong><ChevronDown size={16} aria-hidden="true"/></button><span>{t('Drag or click to add')}</span><label className="preparation-node-search" hidden={!paletteOpen}><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search nodes')} placeholder={t('Search nodes')} value={search} onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==='Enter'&&matches.length===1&&!busy&&items.length<40){event.preventDefault();onAdd(matches[0].value);}if(event.key==='Escape'&&search){event.stopPropagation();setSearch('');}}} onChange={e=>setSearch(e.target.value)}/></label></div>
-      <div id={paletteId} className="preparation-palette-groups" hidden={!paletteOpen}>{nodeGroups.map(group=>{const groupItems=matches.filter(item=>nodeAppearance(item.value).group===group);return groupItems.length>0&&<section className="preparation-node-group" key={group}><h3>{nodeGroupLabel(group)}</h3>{groupItems.map(item=><button className="button preparation-palette-item" key={item.value} disabled={busy||items.length>=40} draggable={!busy&&items.length<40} onDragStart={event=>{event.dataTransfer.setData('application/prism-preparation-node',item.value);event.dataTransfer.effectAllowed='copy';}} onClick={()=>onAdd(item.value)}><NodeIcon kind={item.value}/><span>{item.label}</span><GripVertical className="prepare-drag-grip" size={14} aria-hidden="true"/></button>)}</section>})}
-      {!matches.length&&<p className="small-note" role="status">{t('No matching nodes')}</p>}</div></aside><div onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();const kind=event.dataTransfer.getData('application/prism-preparation-node');if(!busy&&items.length<40&&palette.some(item=>item.value===kind))onAdd(kind,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));}} className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{maxZoom:1,padding:.2}} minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
+    <div className="preparation-workbench" data-palette-open={paletteOpen} data-palette-mode={paletteMode}><aside className="preparation-palette" aria-label={t('Workflow nodes')}>
+      <div className="preparation-palette-heading"><button type="button" className="preparation-palette-toggle" aria-expanded={paletteOpen} aria-controls={paletteId} onClick={()=>setPaletteOpen(value=>!value)}><strong>{t('Workflow nodes')}</strong><ChevronDown size={16} aria-hidden="true"/></button><span>{t('Drag or click to add')}</span><select hidden={!paletteOpen} aria-label={t('Node display')} value={paletteMode} onChange={e=>{setPaletteMode(e.target.value);try{localStorage.setItem('prism.preparation.palette',e.target.value);}catch{}}}>
+        <option value="list">{t('Detailed list')}</option><option value="icons">{t('Single icon column')}</option><option value="grid">{t('Adaptive icon grid')}</option></select></div>
+      <div id={paletteId} className="preparation-palette-groups" hidden={!paletteOpen}>{nodeGroups.map(group=>{const groupItems=palette.filter(item=>nodeAppearance(item.value).group===group);return groupItems.length>0&&<section className="preparation-node-group" key={group}><h3>{nodeGroupLabel(group)}</h3>{groupItems.map(item=><button className="button preparation-palette-item" key={item.value} aria-label={item.label} aria-description={nodeDescription(item.value)} title={item.label+' — '+nodeDescription(item.value)} disabled={busy||items.length>=40} draggable={!busy&&items.length<40} onDragStart={event=>{event.dataTransfer.setData('application/prism-preparation-node',item.value);event.dataTransfer.effectAllowed='copy';}} onClick={()=>onAdd(item.value)}><NodeIcon kind={item.value}/><span className="palette-item-copy">{item.label}<small>{nodeDescription(item.value)}</small></span><GripVertical className="prepare-drag-grip" size={14} aria-hidden="true"/></button>)}</section>})}
+      </div></aside><div onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();const kind=event.dataTransfer.getData('application/prism-preparation-node');if(!busy&&items.length<40&&palette.some(item=>item.value===kind))onAdd(kind,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));}} className={`dag-canvas ${expanded?"expanded":"compact"}`}><ReactFlow nodes={nodes} onNodesChange={measure} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{maxZoom:1,padding:.2}} minZoom={.2} maxZoom={1.8} nodesDraggable={!busy} nodesConnectable={!busy} elementsSelectable={!busy} deleteKeyCode={null}
       onNodeDoubleClick={(event,n)=>{if((event.target as Element).closest('.react-flow__handle'))return;if(!busy&&n.id!=='source')onEdit(n.id.replace(/^output:/,''));}}
       onNodeClick={(event,n)=>{if((event.target as Element).closest('.react-flow__handle'))return;if(!busy)onSelect(n.id.startsWith('output:')?n.id.slice(7):n.id);}}
       onConnect={c=>{if(c.source&&c.target)onConnect(c.source,c.target,c.targetHandle==='right'?'right':'left');}}

@@ -14,6 +14,7 @@ import './features/workbench/workbench.css';
 import {DataManagement} from './features/datasets/DataManagement';
 import {DataExploration} from './features/datasets/DataExploration';
 import {distributionChart} from './features/datasets/distributionChart';
+import {PreparationChatHost} from './features/ai/preparationChatHost';
 import {AgentHost} from './features/ai/AgentHost';
 import {DeleteBoardDialog} from './features/dashboards/DeleteBoardDialog';
 import { DeleteDatasetDialog } from './features/datasets/DeleteDatasetDialog';
@@ -101,7 +102,11 @@ export function WorkspaceApp() {
   const [chartDisplayScope,setChartDisplayScope]=useState<ChartDisplayScope>();
   const [agentWidgetId,setAgentWidgetId] = useState<string>();
   const [agentFilter,setAgentFilter] = useState<{datasetId:string;filters:CrossFilter[];nonce:number;widgetId?:string;boardId:string}>();
-  const [agentOpen,setAgentOpen] = useState(false);
+  const [chatSurface,setChatSurface]=useState<'workspace'|'preparation'|null>(null);
+  const agentOpen=chatSurface==='workspace';
+  const setAgentOpen=useCallback((open:boolean)=>setChatSurface(open?'workspace':null),[]);
+  const closePreparationChat=useCallback(()=>setChatSurface(current=>current==='preparation'?null:current),[]);
+  const shell=useRef<HTMLDivElement>(null);
   const [autoAgent,setAutoAgent] = useState(() => localStorage.getItem('prism.agent.auto') === 'true');
   const [recommendation,setRecommendation] = useState<{id:string;name:string;nonce:number}>();
   const [availableRecommendation,setAvailableRecommendation] = useState<number>();
@@ -487,7 +492,7 @@ export function WorkspaceApp() {
     ? <HierarchicalNavigation position={navigationPosition} page={page} category={analysisCategory}
         categories={categories} onPage={go} onAnalysis={goAnalysis} error={catalogError} retry={retryCatalog}/>
     : null;
-  return <DatasetVersions.Provider value={versions}><div data-navigation={navigationPosition} data-library={showLibrary} className={`app-shell ${page === 'dashboard' ? 'report-workspace' : ''} ${presenting ? 'presenting' : ''}`}>
+  return <DatasetVersions.Provider value={versions}><PreparationChatHost.Provider value={{shell,visible:chatSurface==='preparation',open:()=>setChatSurface('preparation'),close:closePreparationChat}}><div ref={shell} data-navigation={navigationPosition} data-library={showLibrary} className={`app-shell ${page === 'dashboard' ? 'report-workspace' : ''} ${presenting ? 'presenting' : ''}`}>
     {!presenting&&<button data-library-shown={showLibrary} data-open={mobileMenu} className="library-edge-handle" aria-label={t("Show dataset and dashboard lists")} title={t("Show dataset and dashboard lists")} aria-expanded={false} onClick={()=>changeLibraryVisibility(true)}><ChevronRight size={17}/></button>}
     <a className="skip-link" href="#main-content">{t("Skip to main content")}</a>
     <input ref={fileInput} hidden tabIndex={-1} type="file" accept=".csv,.json,.jsonl,.ndjson,.parquet,.xlsx,.xls" onChange={upload} aria-label={t("데이터 파일 업로드")} disabled={busy || mode === 'loading'} />
@@ -524,8 +529,8 @@ export function WorkspaceApp() {
             <Search size={16} aria-hidden="true"/><span>{t('검색')}</span>
             <kbd aria-hidden="true">{searchShortcut}</kbd>
           </button>
-          <button className="button workspace-agent" disabled={!!board.shared && page === 'dashboard'} aria-label={t('AI 에이전트')} title={board.shared ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t('AI 에이전트')} aria-expanded={agentOpen} onClick={() => {
-            if(agentOpen){setAgentOpen(false);return;}
+          <button className="button workspace-agent" disabled={!!board.shared && page === 'dashboard'} aria-label={t('AI 에이전트')} title={board.shared ? t("외부 공유에서는 저장된 AI 인사이트만 조회할 수 있습니다.") : t('AI 에이전트')} aria-expanded={!!chatSurface} onClick={() => {
+            if(chatSurface){setAgentOpen(false);return;}
             setAgentWidgetId(undefined);
             if(page === 'dashboard' && !board.widgets.some(w => w.datasetId === selectedId)){
               const target=board.widgets.find(w => w.datasetId);
@@ -601,6 +606,6 @@ export function WorkspaceApp() {
       else { if (next === 'builder') setEditing(null); go(next); }
       requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
     }}/>}
-  </div></DatasetVersions.Provider>;
+  </div></PreparationChatHost.Provider></DatasetVersions.Provider>;
 }
 function ColumnsIcon() { return <span className="columns-icon">▥</span>; }
