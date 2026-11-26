@@ -27,7 +27,13 @@ async def analyze(file: UploadFile):
 
 @router.get('/api/jobs/{identifier}')
 def get_job(identifier: str):
-    return jobs.get(identifier)
+    job=jobs.get(identifier)
+    if job['kind']=='agent_chat':
+        value=(job['result'] or {}).get('value') or {}
+        if '_continue_now' in value or '_retry_after' in value:
+            job['result']={**job['result'],'value':{key:item for key,item in value.items()
+                                                    if key not in {'_continue_now','_retry_after'}}}
+    return job
 
 
 @router.get('/api/jobs')

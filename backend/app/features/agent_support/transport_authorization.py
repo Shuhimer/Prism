@@ -53,7 +53,8 @@ def authorize_transport(kind,payload,result,identifier):
             # which could recursively read this same transport job.
             from ... import agent_runs
             with agent_runs.connection() as conn:checkpoint=agent_runs.read(conn,payload['_agent_run'])
-            specs.append(checkpoint['request']);replies.append(checkpoint['reply'])
+            specs.append({key:value for key,value in checkpoint['request'].items() if key!='_continuation_checkpoint'})
+            replies.append(checkpoint['reply'])
         ledger=merge_references(*(value.get('task_references') for value in [*specs,*replies]))
         storage.authorize_payload({'specs':specs,'replies':replies,'_dataset_pins':payload.get('_dataset_pins',{})})
         board_ids=set()

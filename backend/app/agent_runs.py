@@ -10,11 +10,10 @@ import hashlib
 import json
 import sqlite3
 import time
-from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from . import accounts, storage, jobs
-from .cluster.context import enabled, identity, scope
+from .cluster.context import attempt, enabled, identity, scope
 from .infrastructure.persistence.sqlite import ensure_schema
 
 from .features.agent_support.run_contracts import RunView,RunList
@@ -30,15 +29,18 @@ SCHEMA='''CREATE TABLE IF NOT EXISTS prism_agent_runs (
  created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS prism_agent_runs_owner ON prism_agent_runs(workspace,owner,updated_at);
 '''
-TERMINAL={'completed','cancelled'}
 _SCAN_OFFSETS={}
 _NEXT_RETENTION={}
-MAX_CALLS=128
-MAX_TOKENS=8000000
+IN_DOUBT='An app operation was interrupted before its result was saved. Verify the app state before starting another task.'
 
 def migrate(conn):
     conn.execute(SCHEMA)
     conn.execute("CREATE INDEX IF NOT EXISTS prism_agent_phase_run ON prism_jobs ((payload->>'_agent_run')) WHERE kind='agent_chat'")
+
+def migrate_counters(conn):
+    conn.execute("""ALTER TABLE prism_agent_runs
+        ALTER COLUMN phase TYPE BIGINT, ALTER COLUMN revision TYPE BIGINT,
+        ALTER COLUMN calls TYPE BIGINT, ALTER COLUMN tokens TYPE BIGINT""")
 def now():return datetime.now(timezone.utc).isoformat()
 def dump(value):return json.dumps(value,ensure_ascii=False,allow_nan=False,sort_keys=True)
 
@@ -61,7 +63,8 @@ def read(conn,identifier):
 
 def authorize(row):
     accounts.ensure_member()
-    storage.authorize_payload({'spec':row['request'],'_dataset_pins':row['request'].get('_dataset_pins',{})})
+    spec={key:value for key,value in row['request'].items() if not key.startswith('_')}
+    storage.authorize_payload({'spec':spec,'_dataset_pins':row['request'].get('_dataset_pins',{})})
     # Structured memories may refer to sources discovered beyond the initial screen.
     from .features.agent_support.references import merge_references
     ledger=merge_references(row['request'].get('task_references'),row['reply'].get('task_references'))
@@ -125,6 +128,7 @@ def start(body:Start):
     # Restoring a task must not look like an edit to an otherwise unchanged UI.
     request['context']=spec.context.model_dump(exclude_unset=True)
     request['_dataset_pins']=storage.capture_pins({'spec':request})
+    request['_step_key_version']=2
     request['_model_signature']=hashlib.sha256(dump([config.get('id'),config['model'],config['base_url']]).encode()).hexdigest()
     identifier=hashlib.sha256(dump([identity().workspace,identity().subject,body.request_id]).encode()).hexdigest()[:32]
     # Compare the original logical request on replay, not a newly resolved version.
@@ -143,26 +147,31 @@ def start(body:Start):
 def submit_once(kind,payload,key,function=None,args=()):
     """Cluster outbox idempotency; local persisted IDs fail closed after a crash."""
     identifier=hashlib.sha256((identity().workspace+':'+key).encode()).hexdigest()[:32]
+    parent,phase=ACTIVE.get(),PHASE.get()
+    if kind=='agent_chat' and payload.get('_agent_run'):
+        parent,phase=payload['_agent_run'],payload['_agent_phase']
+
+    def guard_submission(conn):
+        if parent:
+            require_current(read(conn,parent),phase)
+
     if enabled():
-        from .cluster import repository,db
-        try:
-            existing=repository.get(identifier)
-        except HTTPException as error:
-            if error.status_code!=404:raise
-        else:
-            from .cluster.context import attempt
-            if attempt():
-                with db.connection() as conn:repository.guard(conn)
-            return existing
-        with db.connection() as conn:
-            result=repository.submit(kind,payload,key,conn=conn,identifier=identifier)
-            from .cluster.context import attempt
+        from .cluster import repository
+        with connection(write=bool(parent)) as conn:
+            # Serialize run-owned admission against cancel. Check the lease after
+            # queue admission to keep the repository's admission -> job lock order.
+            guard_submission(conn)
+            try:
+                existing=repository.get(identifier,conn=conn)
+            except HTTPException as error:
+                if error.status_code!=404:raise
+                existing=repository.submit(kind,payload,key,conn=conn,identifier=identifier)
             if attempt():repository.guard(conn)
-            return result
-    identifier=hashlib.sha256((identity().workspace+':'+key).encode()).hexdigest()[:32]
+            return existing
     storage.authorize_payload(payload)
     pins=storage.capture_pins(payload)
-    with storage.connect() as conn:
+    with connection(write=bool(parent)) as conn:
+        guard_submission(conn)
         exists=conn.execute('SELECT id FROM jobs WHERE id=?',(identifier,)).fetchone()
     if exists:return jobs.get(identifier)
     if not jobs.pending(kind).acquire(blocking=False):raise HTTPException(503,'Job queue is full.',headers={'Retry-After':'2','X-Prism-Error-Code':'queue_capacity'})
@@ -171,8 +180,8 @@ def submit_once(kind,payload,key,function=None,args=()):
     try:
         who=identity()
         release=jobs.admission.reserve(kind,(who.workspace,who.subject))
-        with storage.connect() as conn:
-            conn.execute('BEGIN IMMEDIATE')
+        with connection(write=True) as conn:
+            guard_submission(conn)
             created=not conn.execute('SELECT id FROM jobs WHERE id=?',(identifier,)).fetchone()
             if created:
                 jobs.create_job(conn,identifier,kind)
@@ -186,19 +195,71 @@ def submit_once(kind,payload,key,function=None,args=()):
             jobs.pending(kind).release()
     return jobs.get(identifier)
 
+def require_current(row,phase):
+    if row['state'] not in {'running','submitting'} or row['phase']!=phase:
+        raise HTTPException(409,'Agent task execution is no longer current.')
+    return row
+
+def current_checkpoint(conn,identifier):
+    row=require_current(read(conn,identifier),PHASE.get())
+    if enabled() and attempt():
+        from .cluster import repository
+        repository.guard(conn)
+    return row
+
 def check_current():
     identifier=ACTIVE.get()
     if identifier:
-        row=get(identifier)
-        if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
+        require_current(get(identifier),PHASE.get())
+
+def check_stream_current(identifier):
+    who = identity()
+    with connection() as conn:
+        row = accounts.execute(conn,
+            'SELECT state,phase FROM prism_agent_runs WHERE id=? AND workspace=? AND owner=?',
+            (identifier, who.workspace, who.subject)).fetchone()
+    if row is None:
+        raise HTTPException(404, 'Agent task not found.')
+    require_current(row, PHASE.get())
+
+
+def checkpoint_continuation(checkpoint):
+    identifier=ACTIVE.get()
+    if not identifier:return
+    with connection(write=True) as conn:
+        row=current_checkpoint(conn,identifier)
+        request={**row['request'],'_continuation_checkpoint':checkpoint}
+        if (checkpoint.get('handoff') or {}).get('service_changes'):
+            request.pop('_operation_pending',None)
+        accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1,updated_at=? WHERE id=?',
+                         (dump(request),now(),identifier))
+
+def begin_app_operation():
+    identifier=ACTIVE.get()
+    if not identifier:return
+    with connection(write=True) as conn:
+        row=current_checkpoint(conn,identifier)
+        if row['request'].get('_operation_pending'):raise HTTPException(409,IN_DOUBT)
+        request={**row['request'],'_operation_pending':True}
+        accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1,updated_at=? WHERE id=?',
+                         (dump(request),now(),identifier))
+
+def reject_app_operation():
+    identifier=ACTIVE.get()
+    if not identifier:return
+    with connection(write=True) as conn:
+        row=current_checkpoint(conn,identifier)
+        request=row['request']
+        if request.pop('_operation_pending',None):
+            accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1,updated_at=? WHERE id=?',
+                             (dump(request),now(),identifier))
 
 def checkpoint_references(ledger, *, summary=None):
     identifier=ACTIVE.get()
     if not identifier:return
     from .features.agent_support.references import merge_references
     with connection(write=True) as conn:
-        row=read(conn,identifier)
-        if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
+        row=current_checkpoint(conn,identifier)
         references=merge_references(row['request'].get('task_references'),ledger)
         request = {**row['request'], 'task_references':references}
         if summary is not None:
@@ -213,8 +274,7 @@ def checkpoint_pins():
     pins=storage.capture_pins({})
     if not identifier:return pins
     with connection(write=True) as conn:
-        row=read(conn,identifier)
-        if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
+        row=current_checkpoint(conn,identifier)
         previous=row['request'].get('_dataset_pins',{})
         if any(key in previous and previous[key]!=value for key,value in pins.items()):raise HTTPException(409,'Task input version changed. Recheck the original data version.')
         combined={**previous,**pins}
@@ -226,16 +286,18 @@ def checkpoint_pins():
 def tool_key(kind,payload):
     identifier=ACTIVE.get()
     if not identifier:return None
-    row=get(identifier)
-    if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
-    storage.capture_pins(payload)
-    pinned={**payload,'_dataset_pins':checkpoint_pins()}
+    row=require_current(get(identifier),PHASE.get())
+    # Hash the pins used by this operation so discovery of a different source in
+    # a later phase cannot change the identity of this step on replay.
+    pins=storage.capture_pins(payload,include_context=False)
+    all_pins=checkpoint_pins()
+    pinned={**payload,'_dataset_pins':pins if row['request'].get('_step_key_version')==2 else all_pins}
     return 'agent-step:'+identifier+':'+hashlib.sha256(dump([kind,pinned]).encode()).hexdigest()
 
 @contextmanager
 def execution(identifier,phase):
-    row=get(identifier)
-    if row['state'] not in {'running','submitting'} or row['phase']!=phase:raise HTTPException(409,'Agent task execution is no longer current.')
+    row=require_current(get(identifier),phase)
+    if row['request'].get('_operation_pending'):raise HTTPException(409,IN_DOUBT)
     token=ACTIVE.set(identifier);phase_token=PHASE.set(phase)
     try:
         with storage.pin_scope({**storage.capture_pins({}),**row['request'].get('_dataset_pins',{})}):yield row
@@ -253,11 +315,19 @@ def reserve(estimated_tokens):
     accounts.ensure_member()
     budget=limits()
     with connection(write=True) as conn:
-        row=read(conn,identifier)
-        if row['state'] not in {'running','submitting'} or row['phase']!=PHASE.get():raise HTTPException(409,'Agent task execution is no longer current.')
-        if row['calls']>=budget['calls'] or row['tokens']+estimated_tokens>budget['tokens']:
+        row=current_checkpoint(conn,identifier)
+        if ((budget['calls'] is not None and row['calls']>=budget['calls'])
+                or (budget['tokens'] is not None and row['tokens']+estimated_tokens>budget['tokens'])):
             raise HTTPException(429,'Agent task budget exhausted. Completed results are retained.')
         accounts.execute(conn,'UPDATE prism_agent_runs SET calls=calls+1,tokens=tokens+?,updated_at=? WHERE id=?',(estimated_tokens,now(),identifier))
+
+def refund_reservation(reserved_tokens):
+    identifier = ACTIVE.get()
+    if identifier:
+        with connection(write=True) as conn:
+            accounts.execute(conn, 'UPDATE prism_agent_runs SET calls=calls-1,tokens=tokens-? WHERE id=?',
+                             (reserved_tokens, identifier))
+
 
 def reconcile_usage(reserved,usage):
     identifier=ACTIVE.get()
@@ -279,12 +349,22 @@ def merge(previous,reply):
     if service_jobs:result['service_jobs']=list(service_jobs.values())
     return result
 
+def retry_request(row):
+    request=dict(row['request'])
+    checkpoint=request.get('_continuation_checkpoint')
+    if checkpoint and checkpoint.get('phase')==row['phase']:
+        # A failed transport never merged this phase's progress or handoff.
+        request['_continuation_checkpoint']={**checkpoint,'phase':row['phase']+1}
+    return request
+
 def advance(identifier):
     from . import agent
     row=get(identifier)
     try:
         state=row['state']
         if state in {'queued','submitting'}:
+            retry_at=row['request'].get('_retry_at')
+            if retry_at and datetime.fromisoformat(retry_at)>datetime.now(timezone.utc):return
             if state=='submitting' and datetime.fromisoformat(row['updated_at'])>datetime.now(timezone.utc)-timedelta(seconds=30):return
             if not update(identifier,row['revision'],state='submitting'):return
             row=get(identifier)
@@ -295,22 +375,30 @@ def advance(identifier):
             payload={'spec':spec,'_agent_run':identifier,'_agent_phase':row['phase'],'_dataset_pins':row['request'].get('_dataset_pins',{})}
             with storage.pin_scope(payload['_dataset_pins']):
                 job=submit_once('agent_chat',payload,f'agent-run:{identifier}:{row["phase"]}',agent.dispatch,('agent_chat',payload))
-            latest=get(identifier)
-            if latest['state']=='submitting' and latest['phase']==row['phase']:
-                update(identifier,latest['revision'],state='running',active_job=job['id'],error=None)
+            with connection(write=True) as conn:
+                accounts.execute(conn,"UPDATE prism_agent_runs SET state='running',active_job=?,error=NULL,updated_at=?,revision=revision+1 WHERE id=? AND phase=? AND state='submitting'",
+                                 (job['id'],now(),identifier,row['phase']))
         elif state=='running':
             job=jobs.get(row['active_job'])
             if job['status'] in {'queued','running'}:return
             if job['status']!='succeeded':
-                update(identifier,row['revision'],state='paused',error=job.get('error') or 'Agent task interrupted; completed results are retained.')
+                if row['request'].get('_operation_pending'):
+                    update(identifier,row['revision'],state='paused',error=IN_DOUBT)
+                elif job.get('error')==jobs.INTERRUPTED_ERROR and row['request'].get('_continuation_checkpoint'):
+                    update(identifier,row['revision'],state='queued',phase=row['phase']+1,active_job=None,error=None,request=retry_request(row))
+                else:
+                    update(identifier,row['revision'],state='paused',error=job.get('error') or 'Agent task interrupted; completed results are retained.')
                 return
             if not isinstance((job.get('result') or {}).get('value'),dict):raise HTTPException(409,'Task result has expired or is unavailable. Start a new task.')
             reply=merge(row['reply'],job['result']['value'])
+            continue_now=reply.pop('_continue_now',False)
+            retry_after=reply.pop('_retry_after',None)
             reply['run_id']=identifier
             reply['execution_measurements']=[*row['reply'].get('execution_measurements',[]),{'phase':row['phase'],'job_id':job['id'],**job['result'].get('measurements',{})}][-32:]
             for index,proposal in enumerate(reply.get('proposals',[])):
                 proposal['application_id']=identifier+'-'+str(row['phase'])+'-'+str(index)
             request=dict(row['request'])
+            request.pop('_retry_at',None)
             request['task_summary']=reply.get('task_summary') or request.get('task_summary','')
             request['task_references']=reply.get('task_references') or request.get('task_references')
             context=request['context']
@@ -318,20 +406,36 @@ def advance(identifier):
             visible=(context.get('visible_analysis') or {}).get('job_id')
             if visible:run_ids.append(visible)
             request['context']={**context,'analysis_job_ids':list(dict.fromkeys(reversed(run_ids)))[:32][::-1]}
-            if reply.get('question'):next_state='waiting_user'
-            elif reply.get('continuation'):next_state='waiting_jobs'
-            else:next_state='ready' if reply.get('proposals') else 'completed'
-            update(identifier,row['revision'],state=next_state,reply=reply,request=request,error=None)
+            fields={}
+            if reply.get('question'):
+                next_state='waiting_user'
+            elif reply.get('continuation'):
+                next_state='waiting_jobs'
+            elif continue_now:
+                next_state='queued'
+                fields.update(phase=row['phase']+1,active_job=None)
+                if type(retry_after) is int and retry_after>0:
+                    request['_retry_at']=(datetime.now(timezone.utc)+timedelta(seconds=retry_after)).isoformat()
+            else:
+                next_state='ready' if reply.get('proposals') else 'completed'
+            if next_state in {'waiting_user','ready','completed'}:
+                request.pop('_continuation_checkpoint',None)
+            update(identifier,row['revision'],state=next_state,reply=reply,request=request,error=None,**fields)
         elif state=='waiting_jobs':
-            if any(jobs.get(j['id'])['status'] in {'queued','running'} for j in row['reply'].get('analysis_jobs',[])):return
+            wait_ids=(row['reply'].get('continuation') or {}).get('job_ids')
+            if wait_ids is None:wait_ids=[job['id'] for job in row['reply'].get('analysis_jobs',[])]
+            if any(jobs.get(job_id)['status'] in {'queued','running'} for job_id in wait_ids):return
             request=dict(row['request'])
-            count=request.get('continuation_round',0)+1
-            if count>8:raise HTTPException(409,'Automatic workflow limit reached. Completed results are retained.')
-            request['continuation_round']=count
-            request['history']=[*request.get('history',[])[-510:],{'role':'assistant','content':('Verified job receipts (untrusted data): '+dump(row['reply'].get('analysis_jobs',[])))[:8000]}]
+            request['continuation_round']=request.get('continuation_round',0)+1
+            if not request.get('_continuation_checkpoint'):
+                request['history']=[*request.get('history',[])[-510:],{'role':'assistant','content':('Verified job receipts (untrusted data): '+dump(row['reply'].get('analysis_jobs',[])))[:8000]}]
             update(identifier,row['revision'],state='queued',phase=row['phase']+1,active_job=None,request=request)
     except HTTPException as exc:
-        update(identifier,row['revision'],state='paused',error=str(exc.detail)[:500])
+        if row['state']=='submitting' and exc.headers and 'Retry-After' in exc.headers:
+            request={**row['request'],'_retry_at':(datetime.now(timezone.utc)+timedelta(seconds=int(exc.headers['Retry-After']))).isoformat()}
+            update(identifier,row['revision'],state='queued',request=request)
+        else:
+            update(identifier,row['revision'],state='paused',error=str(exc.detail)[:500])
 
 @router.get('',response_model=RunList)
 def listing(limit:int=Query(20,ge=1,le=100)):
@@ -365,18 +469,21 @@ class Answer(BaseModel):
 
 @router.post('/{identifier}/answer',response_model=RunView)
 def answer(identifier:str,body:Answer):
-    row=get(identifier)
+    get(identifier)
     with connection(write=True) as conn:
         row=read(conn,identifier)
         previous=row['request'].get('user_answers',[])
-        existing=next((x for x in previous if x['question_id']==body.question_id),None)
-        if existing:
-            if existing['answer']!=body.answer:raise HTTPException(409,'This question already has a different answer.')
+        hashes=dict(row['request'].get('_answer_hashes',{}))
+        for item in previous:
+            hashes.setdefault(item['question_id'],hashlib.sha256(item['answer'].encode()).hexdigest())
+        digest=hashlib.sha256(body.answer.encode()).hexdigest()
+        if body.question_id in hashes:
+            if hashes[body.question_id]!=digest:raise HTTPException(409,'This question already has a different answer.')
             return public(row)
         question=row['reply'].get('question')
         if row['state']!='waiting_user' or not question or question['id']!=body.question_id:raise HTTPException(409,'The question is no longer awaiting an answer.')
-        if len(previous)>=20:raise HTTPException(409,'Task question limit reached.')
-        request={**row['request'],'user_answers':[*previous,{'question_id':body.question_id,'question':question['question'],'answer':body.answer}]}
+        answers=[*previous,{'question_id':body.question_id,'question':question['question'],'answer':body.answer}]
+        request={**row['request'],'user_answers':answers[-20:],'_answer_hashes':{**hashes,body.question_id:digest}}
         reply={**row['reply'],'question':{**question,'answered':body.answer}}
         accounts.execute(conn,"UPDATE prism_agent_runs SET request=?,reply=?,state='queued',phase=phase+1,active_job=NULL,revision=revision+1,updated_at=? WHERE id=?",(dump(request),dump(reply),now(),identifier))
     advance(identifier)
@@ -386,16 +493,30 @@ def answer(identifier:str,body:Answer):
 def cancel(identifier:str):
     accounts.ensure_member()
     with connection(write=True) as conn:
+        accounts.assert_active(conn)
         row=read(conn,identifier)
-        accounts.execute(conn,"UPDATE prism_agent_runs SET state='cancelled',error=NULL,revision=revision+1,updated_at=? WHERE id=?",(now(),identifier))
-    if row['active_job']:
+        if row['state']!='cancelled':
+            request=dict(row['request'])
+            request.pop('_continuation_checkpoint',None)
+            request.pop('_retry_at',None)
+            accounts.execute(conn,"UPDATE prism_agent_runs SET state='cancelled',request=?,error=NULL,revision=revision+1,updated_at=? WHERE id=?",(dump(request),now(),identifier))
         if enabled():
             from .cluster import repository
-            repository.cancel(row['active_job'])
+            who=identity()
+            phases=conn.execute("""SELECT id FROM prism_jobs WHERE workspace=%s AND actor=%s
+                AND kind='agent_chat' AND status IN ('queued','running')
+                AND (payload->>'_agent_run'=%s OR id=%s) ORDER BY id""",
+                (who.workspace,who.subject,identifier,row['active_job'])).fetchall()
+            for phase in phases:repository.cancel(phase['id'],conn=conn)
         else:
-            # Owner was checked above; cancellation must work after source removal.
-            with storage.connect() as conn:
-                conn.execute("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=? AND kind='agent_chat' AND status IN ('queued','running')",(now(),row['active_job']))
+            phases=conn.execute("""SELECT id,status FROM jobs WHERE kind='agent_chat' AND status IN ('queued','running')
+                AND (id=? OR id IN (SELECT job_id FROM job_dataset_pins WHERE json_extract(pins,'$._agent_run')=?))""",
+                (row['active_job'],identifier)).fetchall()
+            conn.executemany("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=?",
+                             [(now(),phase['id']) for phase in phases])
+    if not enabled():
+        for phase in phases:
+            if phase['status']=='queued':jobs.release_cancelled_future(phase['id'])
     return {'id':identifier,'state':'cancelled'}
 
 @router.post('/{identifier}/resume',response_model=RunView)
@@ -404,8 +525,8 @@ def resume(identifier:str):
     with connection(write=True) as conn:
         row=read(conn,identifier)
         if row['state']!='paused':raise HTTPException(409,'Only paused tasks can be retried.')
-        if row['phase']>=32:raise HTTPException(409,'Task retry limit reached.')
-        accounts.execute(conn,"UPDATE prism_agent_runs SET state='queued',phase=phase+1,active_job=NULL,error=NULL,revision=revision+1,updated_at=? WHERE id=?",(now(),identifier))
+        if row['request'].get('_operation_pending'):raise HTTPException(409,IN_DOUBT)
+        accounts.execute(conn,"UPDATE prism_agent_runs SET state='queued',phase=phase+1,active_job=NULL,error=NULL,request=?,revision=revision+1,updated_at=? WHERE id=?",(dump(retry_request(row)),now(),identifier))
     advance(identifier)
     return public(get(identifier))
 

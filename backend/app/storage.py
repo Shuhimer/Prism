@@ -43,8 +43,8 @@ def resolve_identifier(identifier, *, dataset_reader=None):
     return resolved
 
 
-def capture_pins(value):
-    pins = dict(_pins.get() or {})
+def capture_pins(value, *, include_context=True):
+    pins = dict(_pins.get() or {}) if include_context else {}
     def visit(item, key=None):
         if hasattr(item, 'model_dump'): item=item.model_dump()
         if isinstance(item, dict):

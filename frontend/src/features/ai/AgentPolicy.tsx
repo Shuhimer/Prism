@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { t } from '../../i18n';
 
-type Policy = { allow_personal_models:boolean; restrict_destinations:boolean; approved_origins:string[]; revision:number; run_retention_days:number; run_max_calls:number; run_max_tokens:number; can_manage:boolean };
+type Policy = { allow_personal_models:boolean; restrict_destinations:boolean; approved_origins:string[]; revision:number; run_retention_days:number; run_max_calls:number|null; run_max_tokens:number|null; can_manage:boolean };
 
 export function AgentPolicy({onChanged}:{onChanged?:()=>void}) {
   const [policy,setPolicy]=useState<Policy|null>(null);
@@ -14,7 +14,7 @@ export function AgentPolicy({onChanged}:{onChanged?:()=>void}) {
   function discard(){if(baseline.current){setPolicy(baseline.current.policy);setOrigins(baseline.current.origins);}setMessage('');setFailed(false);}
   useSettingsDraft({dirty,busy,discard});
   const validNumber=(value:number,min:number,max:number)=>Number.isInteger(value)&&value>=min&&value<=max;
-  const valid=!!policy&&validNumber(policy.run_retention_days,1,3650)&&validNumber(policy.run_max_calls,1,1000)&&validNumber(policy.run_max_tokens,10000,100000000);
+  const valid=!!policy&&validNumber(policy.run_retention_days,1,3650)&&(policy.run_max_calls===null||validNumber(policy.run_max_calls,1,1000))&&(policy.run_max_tokens===null||validNumber(policy.run_max_tokens,10000,100000000));
   const [message,setMessage]=useState('');
   const [failed,setFailed]=useState(false);
   const [reload,setReload]=useState(0);
@@ -44,8 +44,8 @@ export function AgentPolicy({onChanged}:{onChanged?:()=>void}) {
       {policy.restrict_destinations&&<label className="field"><span>{t('Approved origins')}</span><textarea rows={3} value={origins} maxLength={205000} placeholder={'https://models.example.com\nhttp://inference.internal:8000'} onChange={event=>setOrigins(event.target.value)}/><small>{t('One exact HTTP/HTTPS origin per line, including a custom port. No API path or wildcard. An empty list blocks all AI destinations.')}</small></label>}
       <div className="agent-models-form-row">
         <label className="field"><span>{t('Agent history retention (days)')}</span><input type="number" min={1} max={3650} aria-invalid={!validNumber(policy.run_retention_days,1,3650)||undefined} required value={policy.run_retention_days} onChange={event=>setPolicy({...policy,run_retention_days:Number(event.target.value)})}/></label>
-        <label className="field"><span>{t('Maximum model calls per run')}</span><input type="number" min={1} max={1000} aria-invalid={!validNumber(policy.run_max_calls,1,1000)||undefined} required value={policy.run_max_calls} onChange={event=>setPolicy({...policy,run_max_calls:Number(event.target.value)})}/></label>
-        <label className="field"><span>{t('Maximum tokens per run')}</span><input type="number" min={10000} max={100000000} aria-invalid={!validNumber(policy.run_max_tokens,10000,100000000)||undefined} required value={policy.run_max_tokens} onChange={event=>setPolicy({...policy,run_max_tokens:Number(event.target.value)})}/></label>
+        <label className="field"><span>{t('Maximum model calls per run')}</span><input type="number" min={1} max={1000} aria-invalid={!(policy.run_max_calls===null||validNumber(policy.run_max_calls,1,1000))||undefined} placeholder={t('Unlimited')} value={policy.run_max_calls??''} onChange={event=>setPolicy({...policy,run_max_calls:event.target.value===''?null:Number(event.target.value)})}/></label>
+        <label className="field"><span>{t('Maximum tokens per run')}</span><input type="number" min={10000} max={100000000} aria-invalid={!(policy.run_max_tokens===null||validNumber(policy.run_max_tokens,10000,100000000))||undefined} placeholder={t('Unlimited')} value={policy.run_max_tokens??''} onChange={event=>setPolicy({...policy,run_max_tokens:event.target.value===''?null:Number(event.target.value)})}/></label>
       </div><p className="agent-models-note">{t('Run budgets include summarization. History retention applies to inactive runs; active runs are excluded.')}</p>
       {policy.can_manage&&<button type="button" className="button" onClick={()=>void save()} disabled={busy||loading||!valid}>{t('Save AI policy')}</button>}
     </fieldset>

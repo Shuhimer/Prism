@@ -65,6 +65,8 @@ class Operation:
     cluster_only:bool=False
     requires_apply:bool=False
 
+class AppOperationUncertain(RuntimeError):pass
+
 def with_spec(name,model):
     return create_model(name,__base__=Identifier,spec=(model,...))
 
@@ -260,7 +262,7 @@ def _secrets(value):
     return isinstance(value,list) and any(_secrets(item) for item in value)
 
 def execute(args, *, apply_changes):
-    from ... import accounts
+    from ... import accounts, agent_runs
     accounts.ensure_member()
     operation=registry().get(args.operation)
     if operation is None:raise ValueError('Unknown app operation')
@@ -268,14 +270,27 @@ def execute(args, *, apply_changes):
     if (operation.write or operation.requires_apply) and not apply_changes:raise HTTPException(403,'Requested app changes are disabled.')
     if _secrets(args.arguments):raise ValueError('Enter credentials in the settings UI, never through agent tools.')
     value=operation.model.model_validate(args.arguments)
-    result=operation.call(value)
-    if isinstance(result,BaseModel):result=result.model_dump(mode='json')
     # Service endpoints return public settings/asset metadata; never serialize responses/credentials.
     from starlette.responses import Response
-    if isinstance(result,Response):
-        if result.status_code>=300:raise HTTPException(result.status_code if result.status_code>=400 else 502,'The app operation did not succeed.')
-        import json
-        result=json.loads(result.body) if result.body else None
+    durable_write=operation.write and agent_runs.ACTIVE.get() is not None
+    if durable_write:agent_runs.begin_app_operation()
+    try:
+        result=operation.call(value)
+        if isinstance(result,BaseModel):result=result.model_dump(mode='json')
+        if isinstance(result,Response):
+            if result.status_code>=300:raise HTTPException(result.status_code if result.status_code>=400 else 502,'The app operation did not succeed.')
+            import json
+            result=json.loads(result.body) if result.body else None
+    except HTTPException as error:
+        if durable_write:
+            if error.status_code<500 or (error.headers or {}).get('X-Prism-Error-Code')=='queue_capacity':
+                agent_runs.reject_app_operation()
+            else:
+                raise AppOperationUncertain() from error
+        raise
+    except Exception as error:
+        if durable_write:raise AppOperationUncertain() from error
+        raise
     return {'operation':args.operation,'changed':operation.write,'result':result}
 
 def workspace_metadata(args):

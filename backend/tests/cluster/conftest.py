@@ -73,8 +73,8 @@ def cluster(tmp_path_factory):
             process=subprocess.Popen([sys.executable,*args],cwd=ROOT/'backend',env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
             processes.append(process);return process
         # The disposable AI registry/provider fixture binds exactly this loopback
-        # host. Scope its explicit SSRF exception to API/worker test subprocesses;
-        # production defaults, dispatcher and test-process policy stay unchanged.
+        # host. Scope access to API, worker and run-coordinating dispatcher test processes;
+        # the parent test process retains its own policy.
         from cryptography.fernet import Fernet
         provider_fixture={'PRISM_AI_ALLOWED_HOSTS':'127.0.0.1','PRISM_AI_ENCRYPTION_KEY':Fernet.generate_key().decode('ascii')}
         def worker(name,delay='0',queues='prism.interactive,prism.batch'):
@@ -82,8 +82,8 @@ def cluster(tmp_path_factory):
         api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'],provider_fixture)
         api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'],provider_fixture)
         workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
-        dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'])
-        dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'])
+        dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'],provider_fixture)
+        dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'],provider_fixture)
         def token(workspace,subject='user'):
             return jwt.encode({'sub':subject,'workspace':workspace,'iss':config['PRISM_JWT_ISSUER'],'aud':config['PRISM_JWT_AUDIENCE'],'exp':int(time.time())+600},key,algorithm='RS256')
         def client(workspace,port=18080): return httpx.Client(base_url=f'http://127.0.0.1:{port}',headers={'Authorization':'Bearer '+token(workspace)},timeout=20,trust_env=False)

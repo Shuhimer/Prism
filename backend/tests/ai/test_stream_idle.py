@@ -17,7 +17,7 @@ def isolated_catalog(tmp_path,monkeypatch):
 
 @pytest.fixture
 def provider_server():
-    state={'events':[],'payload':None}
+    state={'events':[],'payload':None,'closed':threading.Event()}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def do_POST(self):
@@ -27,6 +27,7 @@ def provider_server():
                 for delay,data in state['events']:
                     time.sleep(delay);self.wfile.write(data);self.wfile.flush()
             except (BrokenPipeError,ConnectionResetError):pass
+            finally:state['closed'].set()
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     yield state,f'http://127.0.0.1:{server.server_port}/v1'
     server.shutdown();server.server_close();thread.join(timeout=2)

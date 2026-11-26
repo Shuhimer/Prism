@@ -15,6 +15,7 @@ PREVIEW_EXECUTOR=ThreadPoolExecutor(max_workers=1,thread_name_prefix='prism-prev
 PREVIEW_PENDING=threading.BoundedSemaphore(4)
 _LOCAL_WORK={}
 _LOCAL_WORK_LOCK=threading.Lock()
+INTERRUPTED_ERROR='서버가 재시작되어 작업이 중단되었습니다. 다시 실행해 주세요.'
 
 def pending(kind): return PREVIEW_PENDING if kind in LIGHT else PENDING
 
@@ -92,7 +93,7 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
     # Persist scope for post-completion reads, not only the worker context.
     refs={**dataset_references(kind,args),'_dataset_pins':pins or {}}
     with storage.connect() as conn:
-        conn.execute('INSERT OR REPLACE INTO job_dataset_pins VALUES (?,?)',(identifier,json.dumps(refs)))
+        conn.execute('INSERT OR IGNORE INTO job_dataset_pins VALUES (?,?)',(identifier,json.dumps(refs)))
     from .cluster.context import identity, scope
     who=identity()
     if kind=='managed_refresh': args[0]['job_id']=identifier
@@ -191,7 +192,15 @@ def recover_interrupted():
     # This local queue is designed for one API process. It does not pretend to
     # resume a native query after its process has exited.
     with storage.connect() as connection:
-        connection.execute("UPDATE jobs SET status='failed',updated_at=?,error=? WHERE status IN ('queued','running')",(now(),'서버가 재시작되어 작업이 중단되었습니다. 다시 실행해 주세요.'))
+        connection.execute("UPDATE jobs SET status='failed',updated_at=?,error=? WHERE status IN ('queued','running')",(now(),INTERRUPTED_ERROR))
+
+
+def release_cancelled_future(identifier):
+    """Release reservations for a job cancelled while it was still queued."""
+    with _LOCAL_WORK_LOCK:entry=_LOCAL_WORK.get((str(storage.catalog_path()),identifier))
+    if entry:
+        if entry['future'] is not None:entry['future'].cancel()
+        entry['cleanup']()
 
 
 def cancel_agent(identifier):
@@ -206,11 +215,7 @@ def cancel_agent(identifier):
                 operation = 'distribution' if job['kind'] == 'distribution' else 'feature screening'
                 raise HTTPException(409, f'Running native {operation} queries cannot be interrupted; queued work can be cancelled.')
             return current
-        with _LOCAL_WORK_LOCK:entry=_LOCAL_WORK.get((str(storage.catalog_path()),identifier))
-        if entry:
-            future=entry['future']
-            if future is not None:future.cancel()
-            entry['cleanup']()
+        release_cancelled_future(identifier)
         return get(identifier)
     if not job['kind'].startswith('agent_'):
         raise HTTPException(409, 'Local cancellation is supported for AI agent, queued distribution and queued feature screening jobs only.')

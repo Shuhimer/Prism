@@ -1,4 +1,5 @@
 {
+  "Unlimited": "제한 없음",
   "Use ranked predictors in linear regression": "순위가 높은 변수로 선형 회귀 열기",
   "This opens a new setup on the current dataset. Review the predictors and evaluate on data kept separate from screening.": "현재 데이터셋에 새 회귀 설정을 엽니다. 변수를 검토하고 선별에 쓰지 않은 별도 데이터로 모델을 평가하세요.",
   "Evaluate the final model on data kept separate from screening.": "최종 모델은 변수 선별에 쓰지 않은 별도 데이터로 평가하세요.",

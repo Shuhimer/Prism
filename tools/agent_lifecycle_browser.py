@@ -19,7 +19,7 @@ def run(url,provider,out,rows):
   def run_value(identifier,state,value,request=None):return {'id':identifier,'state':state,'request':request or source,'reply':value}
   def history(route):
    if route.request.method=='GET':
-    route.fulfill(json={'runs':[run_value('live-1','paused' if reads['live-1']>=3 else 'running',{})]});return
+    route.fulfill(json={'runs':[run_value('live-1','paused' if reads['live-1']>=3 else 'running',{}),run_value('reopened-1','running',{})]});return
    body=route.request.post_data_json['request'];submitted.append(body['message'])
    if body['message']=='질문해줘':
     route.fulfill(json=run_value('question-1','waiting_user',reply(question={'id':'q','question':'분석 범위를 선택하세요.','options':['전체 데이터'],'reason':''}),body))
@@ -32,23 +32,34 @@ def run(url,provider,out,rows):
    if identifier=='live-1':
     if reads[identifier]==2:route.fulfill(status=503,json={'detail':'transient observation failure'});return
     route.fulfill(json=run_value(identifier,'paused' if reads[identifier]>=3 else 'running',reply(message='자료 확인 결과를 보존했습니다.' if reads[identifier]>=3 else '',progress=[plan])))
+   elif identifier=='reopened-1':route.fulfill(json=run_value(identifier,'running',reply(progress=[plan])))
    else:route.fulfill(json=run_value(identifier,'completed',reply(message='한 번만 실행한 응답입니다.')))
-  p.route('**/api/agent/runs/live-1',read);p.route('**/api/agent/runs/new-1',read)
+  p.route('**/api/agent/runs/live-1',read);p.route('**/api/agent/runs/new-1',read);p.route('**/api/agent/runs/reopened-1',read)
   def cancel(route):
-   cancelled.append(route.request.url.split('/')[-2]);route.fulfill(json={'state':'cancelled'})
+   identifier=route.request.url.split('/')[-2];cancelled.append(identifier)
+   if identifier=='reopened-1' and cancelled.count(identifier)==1:route.fulfill(status=503,json={'detail':'Stop failed'});return
+   route.fulfill(json={'id':identifier,'state':'cancelled'})
   p.route('**/api/agent/runs/*/cancel',cancel)
   def answer(route):answers.append(route.request.post_data_json);route.fulfill(status=409,json={'detail':'No pending question'})
   p.route('**/api/agent/runs/*/answer',answer)
   p.goto(url+'/?view=work',wait_until='networkidle');p.get_by_role('button',name='AI 에이전트',exact=True).click()
   panel=p.locator('.agent-panel');composer=panel.get_by_role('textbox',name='에이전트에게 질문',exact=True)
   panel.locator('.agent-task-history>summary').click()
-  panel.get_by_role('button',name='진행 보기',exact=True).click()
+  panel.locator('[data-run-id="live-1"]').get_by_role('button',name='진행 보기',exact=True).click()
   expect(panel.get_by_text(plan['summary'],exact=True)).to_be_visible()
   p.screenshot(path=str(out/'01-live-restoration.png'))
   expect(panel.get_by_text('작업이 일시 중단되었습니다. 완료된 결과는 보존됩니다.',exact=True)).to_be_visible(timeout=15000)
   expect(panel.get_by_text('자료 확인 결과를 보존했습니다.',exact=True)).to_be_visible()
   expect(panel.locator('.agent-turn-error')).to_have_count(0)
   assert reads['live-1']==3
+  panel.locator('[data-run-id="reopened-1"]').get_by_role('button',name='진행 보기',exact=True).click()
+  stop=panel.locator('form').get_by_role('button',name='작업 중단',exact=True)
+  expect(stop).to_be_enabled();stop.click()
+  expect(panel.get_by_text('Stop failed',exact=True)).to_be_visible();expect(stop).to_be_enabled()
+  assert cancelled==['reopened-1']
+  stop.click();expect(panel.get_by_text('작업이 취소되었습니다. 완료된 결과는 보존됩니다.',exact=True)).to_be_visible()
+  expect(panel.locator('form').get_by_role('button',name='보내기',exact=True)).to_be_visible()
+  assert cancelled==['reopened-1','reopened-1']
   panel.locator('.agent-task-history>summary').click()
   p.screenshot(path=str(out/'02-paused-evidence.png'))
   composer.fill('중복 전송 검사')
@@ -59,13 +70,13 @@ def run(url,provider,out,rows):
   expect(panel.get_by_text('분석 범위를 선택하세요.',exact=True)).to_be_visible()
   panel.get_by_role('button',name='질문 취소',exact=True).click()
   expect(panel.locator('.agent-question-options')).to_have_count(0)
-  assert cancelled==['question-1']
+  assert cancelled==['reopened-1','reopened-1','question-1']
   composer.fill('실행 중 취소 검사')
   with p.expect_response(lambda response:response.url.endswith('/api/agent/runs') and response.request.method=='POST'):composer.press('Enter')
   expect(panel.locator('.agent-thinking')).to_be_visible()
-  panel.get_by_role('button',name='취소',exact=True).click()
+  panel.get_by_role('button',name='작업 중단',exact=True).click()
   expect(panel.get_by_text('작업이 취소되었습니다. 완료된 결과는 보존됩니다.',exact=True)).to_be_visible()
-  assert cancelled==['question-1','cancel-1'] and not answers
+  assert cancelled==['reopened-1','reopened-1','question-1','cancel-1'] and not answers
   composer.fill('백그라운드 제출 확인');composer.press('Enter')
   expect(panel.get_by_text('백그라운드 작업을 제출했습니다.',exact=True)).to_be_visible()
   expect(panel.get_by_text('요청한 앱 작업을 반영했습니다.',exact=True)).to_have_count(0)

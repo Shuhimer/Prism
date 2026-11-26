@@ -28,3 +28,9 @@ test('unchanged polls do not announce a new response or replace the transcript r
  await observeAgentRun(initial,new AbortController().signal,reply=>changes.push(reply),{read:async()=>({...initial,state:++reads<3?'running':'completed'}),delay:async()=>{},retryable:()=>false});
  assert.equal(reads,3);assert.equal(changes.length,1);
 });
+
+test('long-running runs remain observable until a terminal state',async()=>{
+ let reads=0;
+ const result=await observeAgentRun(initial,new AbortController().signal,()=>{},{read:async()=>({...initial,state:++reads<1200?'running':'completed'}),delay:async()=>{},retryable:()=>false});
+ assert.equal(reads,1200);assert.equal(result.run_id,'run');
+});

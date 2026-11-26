@@ -10,11 +10,21 @@ def migrate(conn): conn.execute(SCHEMA)
 
 def reserve():
     limit=max(1,int(os.environ.get('PRISM_AI_HOURLY_CALL_LIMIT','100')))
-    window=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H')
+    now = datetime.now(timezone.utc)
+    window = now.strftime('%Y-%m-%dT%H')
     with accounts.connection(write=True) as conn:
-        row=accounts.execute(conn,'SELECT "window",calls FROM prism_ai_call_budget WHERE workspace=?',(identity().workspace,)).fetchone()
-        used=row['calls'] if row and row['window']==window else 0
-        if used>=limit: raise HTTPException(429,'AI hourly workspace call budget exhausted.')
-        accounts.execute(conn,'''INSERT INTO prism_ai_call_budget VALUES (?,?,?) ON CONFLICT(workspace)
-          DO UPDATE SET "window"=excluded."window",calls=excluded.calls''',(identity().workspace,window,used+1))
-    return {'window':window,'call':used+1,'limit':limit}
+        row = accounts.execute(conn, """
+            INSERT INTO prism_ai_call_budget(workspace, "window", calls) VALUES (?, ?, 1)
+            ON CONFLICT(workspace) DO UPDATE SET "window"=excluded."window",
+                calls=CASE WHEN prism_ai_call_budget."window"=excluded."window"
+                           THEN prism_ai_call_budget.calls+1 ELSE 1 END
+            WHERE prism_ai_call_budget."window"<excluded."window"
+                OR (prism_ai_call_budget."window"=excluded."window" AND prism_ai_call_budget.calls<?)
+            RETURNING calls
+        """, (identity().workspace, window, limit)).fetchone()
+        if row is None:
+            retry_seconds = 3600 - now.minute * 60 - now.second
+            raise HTTPException(429, 'AI hourly workspace call budget exhausted.', headers={
+                'Retry-After': str(retry_seconds), 'X-Prism-Error-Code': 'ai_hourly_limit',
+            })
+    return {'window':window,'call':row['calls'],'limit':limit}

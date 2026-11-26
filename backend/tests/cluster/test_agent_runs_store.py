@@ -102,3 +102,26 @@ def test_pg_stale_parent_cannot_commit_child_or_outbox(cluster, monkeypatch):
     with db.connection() as conn:
         assert conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE workspace=%s AND idempotency_key='fenced-child'", (workspace,)).fetchone()['n'] == 1
         assert conn.execute('SELECT count(*) AS n FROM prism_outbox WHERE job_id=%s', (first['id'],)).fetchone()['n'] == 1
+
+
+def test_pg_cancel_before_phase_is_attached_revokes_durable_outbox(cluster, monkeypatch):
+    from app.cluster import db, repository
+    prepare(monkeypatch)
+    workspace = 'agent-cancel-phase-' + uuid4().hex
+    with scope('owner', workspace):
+        run = runs.start(runs.Start(request_id='request', request={'message': 'Report', 'context': {'page': 'builder'}}))
+        assert runs.update(run['id'], run['revision'], state='submitting', tokens=3_000_000_000)
+        payload = {'spec': run['request'], '_agent_run': run['id'], '_agent_phase': run['phase']}
+        with db.connection() as conn:
+            job = runs.submit_once('agent_chat', payload, 'agent-run:' + run['id'] + ':0')
+            conn.execute("UPDATE prism_jobs SET available_at=now()+interval '1 minute' WHERE id=%s", (job['id'],))
+        assert repository.get(job['id'])['status'] == 'queued'
+        assert runs.get(run['id'])['active_job'] is None
+        assert runs.cancel(run['id'])['state'] == 'cancelled'
+        with pytest.raises(HTTPException) as cancelled:
+            runs.submit_once('agent_chat', payload, 'agent-run:' + run['id'] + ':0')
+        assert cancelled.value.status_code == 409
+        assert runs.get(run['id'])['tokens'] == 3_000_000_000
+        assert repository.get(job['id'])['status'] == 'cancelled'
+    with db.connection() as conn:
+        assert conn.execute('SELECT count(*) AS n FROM prism_outbox WHERE job_id=%s', (job['id'],)).fetchone()['n'] == 0

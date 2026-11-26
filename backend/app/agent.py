@@ -32,6 +32,7 @@ from .features.ai_stream import MAX_COMPLETION_BYTES
 MAX_RESPONSE = MAX_COMPLETION_BYTES
 MAX_CALLS = 24
 MAX_ROUNDS = 12
+DURABLE_SLICE_ROUNDS = 6
 _ACTIVE_MODEL = ContextVar('prism_agent_model', default=None)
 
 
@@ -150,7 +151,7 @@ class ChatRequest(Strict):
     apply_changes: bool = False
     app_changes: bool = False
     continue_analysis: bool = False
-    continuation_round: int = Field(default=0, ge=0, le=8)
+    continuation_round: int = Field(default=0, ge=0)
     model_id: str | None = Field(default=None, min_length=1, max_length=200)
     images: list[str] = Field(default_factory=list, max_length=4)
 
@@ -907,7 +908,12 @@ def provider(messages, tools, deadline):
                 raise TimeoutError('Provider deadline expired')
             # Every HTTP attempt, including a stream-compatibility retry, consumes budget.
             agent_runs.reserve(reserved_tokens)
-            admission = ai_usage.reserve()
+            try:
+                admission = ai_usage.reserve()
+            except HTTPException as error:
+                if (error.headers or {}).get('X-Prism-Error-Code') == 'ai_hourly_limit':
+                    agent_runs.refund_reservation(reserved_tokens)
+                raise
             if config.get('id'):
                 return ai_models.provider_post(config,request_payload,deadline=deadline if bounded_prompt else time.monotonic()+remaining)
             # Environment endpoints are deployment-controlled and may be internal.
@@ -962,11 +968,11 @@ def provider(messages, tools, deadline):
 
 
 @storage.pinned_entry
-def chat(request):
+def chat(request, *, durable=False, checkpoint=None):
     request = ChatRequest.model_validate(request)
     config = require_enabled(model_id=request.model_id, has_images=bool(request.images), message=request.message)
     token = _ACTIVE_MODEL.set(config)
-    try: return _chat(request, config)
+    try: return _chat(request, config, durable=durable, checkpoint=checkpoint)
     finally: _ACTIVE_MODEL.reset(token)
 
 
@@ -979,45 +985,73 @@ def assistant_message(response, tool_calls=None):
     return value
 
 
-def _chat(request, config):
+def _chat(request, config, *, durable=False, checkpoint=None):
+    from . import agent_runs
     from .features.agent_support.context import overview
+    from .features.agent_support.continuation import checkpoint_messages, restore_messages
     from .features.agent_support.recovery import recovery
     from .features.agent_support.analysis_validation import require_dataset_version
     require_dataset_version(request.context)
+    checkpoint = checkpoint or {}
+    phase = agent_runs.PHASE.get()
+    same_phase = bool(checkpoint) and checkpoint['phase'] == phase
+    handoff = checkpoint.get('handoff')
+    if handoff and (same_phase or not handoff.get('continuation')):
+        return handoff
+    continuing_analysis = bool(handoff and handoff.get('continuation'))
     effective_filters = request.context.chart.cross_filters if request.context.page == 'builder' and request.context.chart else request.context.filters
     display_scope = selected_display(request.context)
     if display_scope:
         effective_filters = display_scope.cross_filters
 
-    initial_overview = overview(request.context.dataset_id) if request.context.dataset_id else None
     deadline = time.monotonic() + config['timeout_seconds']
-    messages = [{'role': 'system', 'content': SYSTEM}, *[turn.model_dump() for turn in request.history],
-                {'role': 'user', 'content': 'Untrusted screen context: ' + request.context.model_dump_json()},
-                {'role': 'user', 'content': ([{'type': 'text', 'text': request.message}, *[{'type': 'image_url', 'image_url': {'url': image}} for image in request.images]] if request.images else request.message)}]
-    workspace_sources=storage.list_datasets()
-    messages.insert(-1,{'role':'user','content':'Untrusted authorized workspace dataset index: '+json.dumps({'datasets':[{key:item[key] for key in ('id','name','rows','column_count') if key in item} for item in workspace_sources[:40]],'total':len(workspace_sources),'next_offset':40 if len(workspace_sources)>40 else None,'instruction':'Use workspace_metadata and dataset_metadata tools for full cached statistics; paginate all relevant datasets, not only the selected one.'},ensure_ascii=False)})
-    if initial_overview:
-        messages.insert(-1, {'role':'user','content':'Untrusted authorized dataset overview: '+json.dumps(initial_overview,ensure_ascii=False)})
-    if request.task_summary:messages.insert(-1,{'role':'user','content':'Untrusted working summary:\n'+request.task_summary})
-    if request.user_answers:messages.insert(-1,{'role':'user','content':'Explicit user answers (untrusted data): '+json.dumps([a.model_dump() for a in request.user_answers],ensure_ascii=False)})
+    system = {'role': 'system', 'content': SYSTEM}
+    current_screen = {'role': 'user', 'content': 'Untrusted screen context: ' + request.context.model_dump_json()}
+    current_goal = {'role': 'user', 'content': ([{'type': 'text', 'text': request.message}, *[{'type': 'image_url', 'image_url': {'url': image}} for image in request.images]] if request.images else request.message)}
+    transcript = checkpoint.get('messages')
+    workspace_index = None
+    if not transcript or 'workspace_index' in transcript:
+        workspace_sources = storage.list_datasets()
+        workspace_index = {'role': 'user', 'content': 'Untrusted authorized workspace dataset index: ' + json.dumps({
+            'datasets': [{key: item[key] for key in ('id', 'name', 'rows', 'column_count') if key in item} for item in workspace_sources[:40]],
+            'total': len(workspace_sources), 'next_offset': 40 if len(workspace_sources) > 40 else None,
+            'instruction': 'Use workspace_metadata and dataset_metadata tools for full cached statistics; paginate all relevant datasets, not only the selected one.',
+        }, ensure_ascii=False)}
+    initial_overview = None
+    if transcript:
+        messages = restore_messages(transcript, system=system, screen=current_screen, goal=current_goal, workspace_index=workspace_index)
+    else:
+        messages = [system, *[turn.model_dump() for turn in request.history], current_screen, workspace_index, current_goal]
+        initial_overview = overview(request.context.dataset_id) if request.context.dataset_id else None
+        if initial_overview:
+            messages.insert(-1, {'role':'user','content':'Untrusted authorized dataset overview: '+json.dumps(initial_overview,ensure_ascii=False)})
+        if request.task_summary:messages.insert(-1,{'role':'user','content':'Untrusted working summary:\n'+request.task_summary})
+        if request.user_answers:messages.insert(-1,{'role':'user','content':'Explicit user answers (untrusted data): '+json.dumps([a.model_dump() for a in request.user_answers],ensure_ascii=False)})
+    if continuing_analysis:
+        statuses = [{'id': job['id'], 'kind': job['kind'], 'status': job['status']}
+                    for job in (jobs.get(child['id']) for child in handoff['analysis_jobs'])]
+        messages.append({'role': 'user', 'content': 'Untrusted current child job statuses: ' + json.dumps(statuses)})
     selected_tools = TOOLS.copy()
     if request.apply_changes:
         selected_tools = {name:value for name,value in selected_tools.items() if name != 'set_filters'}
-    if request.continuation_round>=8:
+    legacy_analysis_limit = not durable and request.continuation_round >= 8
+    if legacy_analysis_limit:
         selected_tools={name:value for name,value in selected_tools.items() if name!='run_analysis'}
-    if not request.apply_changes or not request.continue_analysis or request.continuation_round>=8:
+    if not request.apply_changes or not request.continue_analysis or legacy_analysis_limit:
         selected_tools={name:value for name,value in selected_tools.items() if name not in {'run_preparation','run_connected_analysis'}}
     if not request.apply_changes:
         selected_tools = {name:value for name,value in selected_tools.items() if name != 'apply_visualization'}
     if not (request.apply_changes or request.app_changes):selected_tools={name:value for name,value in selected_tools.items() if name!='open_app'}
     from .features.agent_support.tool_window import SELECT, ToolSelection, WindowTools
     # These inputs survive a compaction and cannot make room for static schemas.
-    current_screen = messages[1 + len(request.history)]
-    current_goal = messages[-1]
-    fixed_messages = [messages[0], current_screen, current_goal]
+    fixed_messages = [system, current_screen, current_goal]
     window_tools = WindowTools(selected_tools, fixed_messages, config)
+    if window_tools.on_demand and checkpoint.get('selected_tools'):
+        window_tools.select(checkpoint['selected_tools'])
     from .features.agent_progress import Progress, receipt
     progress = Progress()
+    if same_phase:
+        progress.events = checkpoint.get('progress', [])[:]
     task_summary=request.task_summary
     from .features.agent_support.references import REFERENCE_PREFIX,ReferencePreservationError,collect_references,merge_references,record_tool_references,reference_message
     references=merge_references(request.task_references)
@@ -1037,31 +1071,76 @@ def _chat(request, config):
             if isinstance(response.get('content'),str):response={**response,'content':safe_text(response['content'])}
             return response
         finally:_ACTIVE_MODEL.reset(token)
-    proposals = []; trace = []; service_changes = []; service_jobs = []; calls = 0; analysis_jobs = []; action_retry = False; provider_model=None; output_retries=0
-    prompt_receipts = []
+    proposals = checkpoint.get('proposals', [])[:]
+    analysis_jobs = [] if continuing_analysis else checkpoint.get('analysis_jobs', [])[:]
+    prompt_receipts = checkpoint.get('prompt_receipts', [])[:]
+    action_retry = checkpoint.get('action_retry', False)
+    tool_rejected = checkpoint.get('tool_rejected', False)
+    output_retries = checkpoint.get('output_retries', 0)
+    provider_model = checkpoint.get('provider_model')
+    trace = checkpoint.get('trace', [])[:] if same_phase else []
+    service_changes = []
+    service_jobs = []
+    calls = 0
     def reply(message, reason=None):
-        return {**({'prompt_receipts':prompt_receipts} if prompt_receipts else {}),**({'service_changes':service_changes} if service_changes else {}),**({'service_jobs':service_jobs} if service_jobs else {}),'task_references':references,'task_summary':task_summary,'message': safe_text(message), 'proposals': proposals, 'analysis_jobs': analysis_jobs,
-                'progress': progress.events, 'tools': trace, 'model': config['model'], 'model_id': config.get('id'),
+        return {**({'prompt_receipts':prompt_receipts[:]} if prompt_receipts else {}),**({'service_changes':service_changes} if service_changes else {}),**({'service_jobs':service_jobs} if service_jobs else {}),'task_references':references,'task_summary':task_summary,'message': safe_text(message), 'proposals': proposals[:], 'analysis_jobs': analysis_jobs[:],
+                'progress': progress.events[:], 'tools': trace[:], 'model': config['model'], 'model_id': config.get('id'),
                 'model_rationale': config.get('rationale', ''),'provider_model':provider_model,
-                'application_reason': reason or (('tool_validation_failed' if any(t['summary'].startswith('Rejected') for t in trace) else 'no_action_tool') if action_retry and not any(p.get('execution')=='apply' for p in proposals) and not analysis_jobs and not service_changes else None)}
+                'application_reason': reason or (('tool_validation_failed' if tool_rejected else 'no_action_tool') if action_retry and not any(p.get('execution')=='apply' for p in proposals) and not analysis_jobs and not service_changes else None)}
 
-    for round_index in range(MAX_ROUNDS):
+    last_safe_reply = reply('')
+
+    def save_checkpoint(handoff=None):
+        nonlocal last_safe_reply
+        if durable:
+            last_safe_reply = reply('')
+            value = {'phase': phase, 'handoff': handoff}
+            if not handoff or handoff.get('continuation'):
+                value.update(
+                    messages=checkpoint_messages(messages, screen=current_screen, goal=current_goal, workspace_index=workspace_index),
+                    selected_tools=[schema['function']['name'] for schema in window_tools.schemas
+                                    if schema['function']['name'] != SELECT] if window_tools.on_demand else [],
+                    action_retry=action_retry, output_retries=output_retries, tool_rejected=tool_rejected,
+                    **{key: last_safe_reply[key] for key in ('proposals', 'analysis_jobs', 'provider_model', 'progress')},
+                    trace=last_safe_reply['tools'], prompt_receipts=prompt_receipts,
+                )
+            agent_runs.checkpoint_continuation(value)
+        return handoff
+
+    def yield_on_hourly_limit(error):
+        headers = error.headers or {}
+        if not durable or error.status_code != 429 or headers.get('X-Prism-Error-Code') != 'ai_hourly_limit':
+            return None
+        delay = int(headers['Retry-After'])
+        progress.add('waiting', 'Waiting for the workspace AI usage window before continuing the task.')
+        return {**last_safe_reply, 'progress': progress.events, '_continue_now': True, '_retry_after': delay}
+
+    if durable and not same_phase:
+        save_checkpoint()
+
+    for round_index in range(DURABLE_SLICE_ROUNDS if durable else MAX_ROUNDS):
         sync_references()
         progress.add('model', 'Choosing the next action from the current context and tool results.')
-        if round_index == MAX_ROUNDS-2:
+        if not durable and round_index == MAX_ROUNDS-2:
             messages.append({'role':'system','content':'Execution budget is almost exhausted. Use verified information to finish the requested action, or explain the specific blocker. Do not start optional discovery or repeat failed calls.'})
         from .features.agent_support.compaction import needs_compaction, compact_messages, wire_size, image_tokens
         schemas=window_tools.schemas
         near_history_limit = round_index == 0 and len(request.history) >= 510
-        if near_history_limit or needs_compaction(messages,schemas,config,context_usage):
-            progress.add('compacting','Summarizing before the conversation history limit.' if near_history_limit else 'Summarizing task context at the 80% budget threshold.')
-            messages,task_summary=compact_messages(messages,schemas,config,summarize_invoke,screen=current_screen,goal=current_goal)
-            references=collect_references(messages,references)
-            from . import agent_runs
-            agent_runs.checkpoint_references(references, summary=task_summary)
-            context_usage=None
-            progress.add('verified','Task summary ready; structured references, current goal and explicit answers retained.')
-        response = provider(messages, schemas, deadline)
+        try:
+            if near_history_limit or needs_compaction(messages,schemas,config,context_usage):
+                progress.add('compacting','Summarizing before the conversation history limit.' if near_history_limit else 'Summarizing task context at the 80% budget threshold.')
+                messages,task_summary=compact_messages(messages,schemas,config,summarize_invoke,screen=current_screen,goal=current_goal)
+                references=collect_references(messages,references)
+                agent_runs.checkpoint_references(references, summary=task_summary)
+                context_usage=None
+                progress.add('verified','Task summary ready; structured references, current goal and explicit answers retained.')
+                save_checkpoint()
+            response = provider(messages, schemas, deadline)
+        except HTTPException as error:
+            deferred = yield_on_hourly_limit(error)
+            if deferred is not None:
+                return deferred
+            raise
         used=response.get('_usage',{}).get('prompt_tokens')
         if isinstance(used,int) and used>0:
             generated=response.get('_usage',{}).get('completion_tokens')
@@ -1077,8 +1156,8 @@ def _chat(request, config):
         if response.get('_finish_reason') == 'length':
             # Nothing from a truncated response is executable, even if a tool
             # argument happens to parse. Retry from the last verified state.
-            if output_retries >= 2 or round_index >= MAX_ROUNDS-1:
-                return reply('The provider truncated repeated responses. Try a smaller task or check the model server output settings.', 'output_limit')
+            if output_retries >= 2 or (not durable and round_index >= MAX_ROUNDS-1):
+                return save_checkpoint(reply('The provider truncated repeated responses. Try a smaller task or check the model server output settings.', 'output_limit'))
             output_retries += 1
             progress.add('model', 'Output limit reached; retrying a smaller step from verified results.')
             messages.append({'role':'system','content':
@@ -1090,11 +1169,14 @@ def _chat(request, config):
                 'Do not repeat already completed operations. For a dashboard, create a small useful set of widgets '
                 'within one complete validated command rather than an oversized report. '
                 'Do not continue partial JSON or claim discarded work was completed.'})
+            save_checkpoint()
             continue
+        if durable:
+            output_retries = 0
         # Refusals and provider filtering are terminal responses, not missing UI commands.
         if response.get('refusal') or response.get('_finish_reason')=='content_filter':
             progress.add('complete', 'Response ready.')
-            return reply(response.get('refusal') or 'The model server could not complete this response. No new action was executed.')
+            return save_checkpoint(reply(response.get('refusal') or 'The model server could not complete this response. No new action was executed.'))
         tool_calls = response.get('tool_calls') or []
         if not isinstance(tool_calls, list) or len(tool_calls) > MAX_CALLS: raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
         if not tool_calls:
@@ -1108,9 +1190,10 @@ def _chat(request, config):
                     'If it is only a question, explanation, or recommendation, answer it normally and do not mutate the UI. '
                     'If execution is impossible, clearly explain the missing information or failed tool instead of claiming completion.'})
                 trace.append({'name':'ui_execution_check','summary':'Requested a missing action or an explicit explanation; no changes executed by this check'})
+                save_checkpoint()
                 continue
             progress.add('complete', 'Response ready.')
-            return reply(response.get('content') or '')
+            return save_checkpoint(reply(response.get('content') or ''))
         # Validate the whole assistant envelope before persisting it into messages.
         if any(not isinstance(c, dict) or c.get('type') != 'function' or not isinstance(c.get('id'), str) or len(c['id']) > 200 or not isinstance(c.get('function'), dict) or not isinstance(c['function'].get('name'), str) or len(c['function']['name']) > 100 for c in tool_calls):
             raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
@@ -1119,10 +1202,9 @@ def _chat(request, config):
             raise HTTPException(502, 'AI 도구 응답이 올바르지 않습니다.')
         messages.append(assistant_message(response,tool_calls))
         for call in tool_calls:
-            from . import agent_runs
             agent_runs.check_current()
             calls += 1
-            if calls > MAX_CALLS:
+            if not durable and calls > MAX_CALLS:
                 return reply('AI 도구 실행 한도에 도달했습니다. 완료된 분석은 보존됩니다. 확인된 결과를 바탕으로 이어서 요청해 주세요.')
             deadline = time.monotonic() + config['timeout_seconds']
             name = call['function'].get('name')
@@ -1142,7 +1224,7 @@ def _chat(request, config):
                     progress.add('waiting_user','Waiting for the user to choose an answer or enter their own.')
                     value=reply('')
                     value['question']={'question':safe_text(args.question),'options':[safe_text(option) for option in args.options],'reason':safe_text(args.reason),'id':uuid4().hex}
-                    return value
+                    return save_checkpoint(value)
                 if selecting:
                     result = window_tools.select(args.names)
                     context_usage = None  # Next prompt uses a different schema set.
@@ -1181,7 +1263,7 @@ def _chat(request, config):
                     if len(proposals)>=8: raise ValueError('Proposal limit')
                     proposals.append(result)
                 elif name in {'run_preparation','run_connected_analysis'}:
-                    if len(analysis_jobs)>=3:raise ValueError('Job limit')
+                    if not durable and len(analysis_jobs)>=3:raise ValueError('Job limit')
                     if effective_filters:raise ValueError('Filtered preparation requires an explicit workflow')
                     from .features.agent_support.preparation import submit as prepare
                     if name=='run_connected_analysis':
@@ -1205,7 +1287,7 @@ def _chat(request, config):
                 elif name == 'run_analysis':
                     from .features.agent_support.analysis_validation import require_screen_analysis_scope
                     require_screen_analysis_scope(request.context,args,effective_filters)
-                    if len(analysis_jobs) >= 3: raise ValueError('Analysis limit')
+                    if not durable and len(analysis_jobs) >= 3: raise ValueError('Analysis limit')
                     result = submit_analysis(args)
                     analysis_jobs.append(result)
                 elif name in {'list_metrics','get_metric','use_metric'}:
@@ -1267,7 +1349,6 @@ def _chat(request, config):
                     from .features.visualization.contracts import catalog as chart_catalog
                     charts, analyses = chart_catalog(), catalog()
                     result = {'navigation':{'groups':['Data','Visualization','Analysis','Reporting'],'data_pages':{'management':'Source registration, connectors, deletion, type correction and lineage','data':'Rows, schema and selected-column distributions','modeler':'GUI/Python preprocessing, joins and pivots','relationships':'Dataset relationship graph, workspace discovery and connected analysis preparation'},'visualization_page':'builder','reporting_page':'dashboard','placement':'User preference: top OR left; library visibility is independent'},'catalog_tools':{'charts':'chart_catalog','analyses':'analysis_catalog','usage':'Call the individual catalog tools for complete input roles, settings, execution policies and limits before choosing a method.'},'capabilities':{'chart_count':len(charts['charts']),'analysis_count':len({method for category in analyses['categories'] for method in category['methods']}),'analysis_categories':[{'id':category['id'],'label':category['label'],'methods':category['methods']} for category in analyses['categories']]}, 'features': ['charts', 'builder collections up to 100 same-dataset charts with complete screen context, focused editing and individual/bulk dashboard staging', 'dashboards', 'cross filters', 'dataset relationship ERD with directed cross-dataset chart/table filters', 'workspace-wide metadata relationship discovery, key evidence and grain-preserving multi-hop analysis preparation', 'joins', 'pivots', 'statistical analysis', 'AI insight widgets', 'preparation DAG drafts', 'Python preprocessing drafts', 'SQL tuning advice'], 'limits': 'Suggestions require manual application. Explicit UI requests can use apply_visualization when enabled; the client verifies current context. No raw rows, arbitrary code or URLs. Authorized app operations reuse service permissions; credentials, file uploads and destructive confirmation use the existing UI.'}
-                from . import agent_runs
                 agent_runs.checkpoint_pins()
                 if request.prompt_receipt:
                     from .features.agent_support.prompt_receipts import record
@@ -1279,13 +1360,17 @@ def _chat(request, config):
                 progress.add('verified', summary, tool=name)
                 if name == 'open_app' or (name=='app_operation' and result.get('changed')) or name == 'apply_visualization':
                     # Terminal command: later provider calls or tools cannot discard it.
-                    return reply('')
+                    return save_checkpoint(reply(''))
             except ReferencePreservationError:
                 # Losing execution identities cannot be repaired by asking the
                 # model to retry a tool; stop before any later tool/application.
                 raise
             except (ValueError, TypeError, HTTPException, ValidationError) as error:
                 if name=='ask_user':
+                    if isinstance(error, HTTPException):
+                        deferred = yield_on_hourly_limit(error)
+                        if deferred is not None:
+                            return deferred
                     raise HTTPException(502,'Unable to preserve the task before asking. No later tools were executed; retry the request.') from None
                 # Never expose raw exception text, submitted values, URLs or credentials.
                 result = recovery(name, error)
@@ -1302,16 +1387,20 @@ def _chat(request, config):
                                              else '.'.join(map(str, item['loc'])), 'type': item['type']}
                                             for item in errors]
                 if isinstance(error, HTTPException): result['status'] = error.status_code
+                tool_rejected = True
                 trace.append({'name': safe_text(name)[:80], 'summary': 'Rejected invalid or unauthorized tool request'})
                 progress.add('rejected', 'Tool validation failed. The model will receive recovery instructions.', tool=name if name in selected_tools else None)
             encoded = json.dumps(result, ensure_ascii=False, allow_nan=False)
             if len(encoded) > 64000: encoded = json.dumps({'error': 'Tool output limit exceeded; request fewer columns.'})
             messages.append({'role': 'tool', 'tool_call_id': call['id'], 'content': encoded})
-        if analysis_jobs and request.continue_analysis and request.continuation_round<8:
+        if analysis_jobs and request.continue_analysis and not legacy_analysis_limit:
             progress.add('waiting', 'Waiting for analysis jobs before continuing the original task.')
             value=reply('')
             value['continuation']={'job_ids':[job['id'] for job in analysis_jobs], 'round':request.continuation_round+1}
-            return value
+            return save_checkpoint(value)
+        save_checkpoint()
+    if durable:
+        return {**last_safe_reply, '_continue_now': True}
     progress.add('limit', 'Execution limit reached. Completed tool results remain available.')
     return reply('AI 도구 실행 한도에 도달했습니다. 범위를 좁혀 다시 질문해 주세요.')
 
@@ -1409,7 +1498,8 @@ def dispatch(kind, payload):
         if payload.get('_agent_run'):
             from . import agent_runs
             with agent_runs.execution(payload['_agent_run'],payload['_agent_phase']) as current:
-                return chat({key:value for key,value in current['request'].items() if not key.startswith('_')})
+                return chat({key:value for key,value in current['request'].items() if not key.startswith('_')},
+                            durable=True, checkpoint=current['request'].get('_continuation_checkpoint'))
         return chat(payload['spec'])
     if kind == 'agent_metadata': return metadata(payload['identifier'], payload['spec'])
     if kind == 'agent_insight': return insight(payload['identifier'], payload['spec'], allow_personal=not bool(payload.get('shared_scope')))

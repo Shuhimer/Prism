@@ -35,6 +35,9 @@ def normalize_message(value):
 
 
 def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES, *, hard_deadline=None):
+    from .. import agent_runs
+    run_id = agent_runs.ACTIVE.get()
+    next_run_check = 0
     raw=getattr(response,'raw',None)
     # Compatible gateways sometimes omit or mislabel Content-Type. Inspect bytes.
     events=None
@@ -104,7 +107,13 @@ def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES, *, hard_
         elif value.startswith(b'data:'):data_lines.append(value[5:].lstrip(b' '))
         if sum(map(len,data_lines))>limit:raise ValueError('Provider event exceeds limit')
     for chunk in chunks():
-        if time.monotonic()>=expires:raise TimeoutError('AI response stalled')
+        now = time.monotonic()
+        if run_id and now >= next_run_check:
+            # A long stream may never reach the next tool boundary. Read only
+            # the run state here; full asset authorization occurs at tool entry.
+            agent_runs.check_stream_current(run_id)
+            next_run_check = now + 1
+        if now>=expires:raise TimeoutError('AI response stalled')
         wire_size+=len(chunk)
         if wire_size>min(limit*64,MAX_WIRE_BYTES):raise ValueError('Provider response exceeds limit')
         pending.extend(chunk)

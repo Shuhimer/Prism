@@ -13,12 +13,8 @@ def retained_dataset_ids(conn):
         r['name'] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if 'prism_agent_runs' not in names:
         return set()
-    from ...ai_policy import Policy
-    days = Policy().run_retention_days
-    if 'prism_ai_policy' in names:
-        row = accounts.execute(conn, 'SELECT settings FROM prism_ai_policy WHERE workspace=?', (identity().workspace,)).fetchone()
-        if row:
-            days = Policy(**json.loads(row['settings'])).run_retention_days
+    from ...ai_policy import Policy, read
+    days = (read(conn) if 'prism_ai_policy' in names else Policy()).run_retention_days
     cutoff = (activity.now() - timedelta(days=days)).isoformat()
     query = "SELECT request,reply FROM prism_agent_runs WHERE workspace=? AND (state IN ('queued','submitting','running','waiting_jobs') OR updated_at>=?)"
     identifiers = set()

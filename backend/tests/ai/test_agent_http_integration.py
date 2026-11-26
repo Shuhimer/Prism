@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app import storage
 from app.main import app
+from .test_stream_idle import event, provider_server
 
 
 @pytest.fixture
@@ -303,3 +304,57 @@ def test_assistant_reuses_the_manually_opened_analysis_in_its_report(local_clien
     evidence = next(json.loads(m['content']) for m in messages if m.get('tool_call_id') == 'visible')
     assert evidence['id'] == job_id and evidence['tables'][0]['rows'][0]['mean'] == 20
     assert 'raw-private-note' not in json.dumps(provider.requests)
+
+
+def test_durable_run_finishes_after_old_tool_and_round_limits(local_client, fake_provider, monkeypatch):
+    provider = fake_provider()
+    monkeypatch.setenv('PRISM_AI_BASE_URL', provider.url)
+    monkeypatch.setenv('PRISM_AI_API_KEY', 'local-test-provider-key')
+    monkeypatch.setenv('PRISM_AI_MODEL', 'local-text-model')
+    dataset = storage.save('Long analysis', pd.DataFrame({'x': range(10)}))['id']
+    args = {'dataset_id': dataset, 'columns': ['x']}
+    for step in range(14):
+        provider.replies.append(completion(calls=[
+            (f'meta-{step}-a', 'dataset_metadata', args), (f'meta-{step}-b', 'dataset_metadata', args),
+        ]))
+    provider.replies.append(completion('Finished the long analysis'))
+    started = local_client.post('/api/agent/runs', json={'request_id': 'long-run',
+        'request': {'message': 'Review this dataset', 'context': {'page': 'data', 'dataset_id': dataset}}})
+    assert started.status_code == 200, started.text
+    url = '/api/agent/runs/' + started.json()['id']
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        response = local_client.get(url)
+        assert response.status_code == 200, response.text
+        run = response.json()
+        if run['state'] not in ('running', 'submitting', 'queued'):
+            break
+        time.sleep(.1)
+    assert run['state'] in ('ready', 'completed'), (run['state'], run['error'])
+    assert run['reply']['message'] == 'Finished the long analysis'
+    assert run['phase'] > 0
+    assert len(provider.requests) == 15
+    assert run['calls'] == 15
+    assert all(not key.startswith('_') for key in run['request'])
+
+
+def test_stop_running_task_disconnects_stream_and_keeps_it_cancelled(local_client, provider_server, monkeypatch):
+    state, url = provider_server
+    monkeypatch.setenv('PRISM_AI_BASE_URL', url)
+    monkeypatch.setenv('PRISM_AI_API_KEY', 'local-test-provider-key')
+    monkeypatch.setenv('PRISM_AI_MODEL', 'local-text-model')
+    state['events'] = [(.05, event({'content': 'working'}))] * 200
+    started = local_client.post('/api/agent/runs', json={'request_id': 'stop-stream',
+        'request': {'message': 'Explain the data', 'context': {'page': 'data'}}})
+    assert started.status_code == 200, started.text
+    path = '/api/agent/runs/' + started.json()['id']
+    deadline = time.monotonic() + 10
+    while state['payload'] is None and time.monotonic() < deadline:
+        time.sleep(.05)
+    assert state['payload'] is not None
+    stopped = local_client.post(path + '/cancel')
+    assert stopped.status_code == 200 and stopped.json()['state'] == 'cancelled'
+    assert state['closed'].wait(4), 'Worker continued consuming a cancelled provider stream'
+    run = local_client.get(path).json()
+    assert run['state'] == 'cancelled'
+    assert run['calls'] == 1 and run['phase'] == 0

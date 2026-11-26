@@ -1,6 +1,7 @@
 """Durable run state, ownership, concurrency and local job recovery contracts."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 import threading
 import time
 
@@ -87,6 +88,27 @@ def test_question_duplicate_answer_is_atomic_and_reloaded(run_source, monkeypatc
 @pytest.mark.parametrize('answer',[' ', '\t\n'])
 def test_run_answer_rejects_whitespace_only(answer):
     with pytest.raises(ValidationError):runs.Answer(question_id='q1',answer=answer)
+
+
+def test_later_answers_keep_replay_idempotency_outside_active_window(run_source, monkeypatch):
+    row = seed(run_source, monkeypatch)
+    identifier = row['id']
+    monkeypatch.setattr(runs, 'advance', lambda *_: None)
+    for index in range(24):
+        row = runs.get(identifier)
+        question_id = f'question-{index}'
+        reply = {'question': {'id': question_id, 'question': question_id, 'options': []}}
+        assert runs.update(identifier, row['revision'], state='waiting_user', reply=reply)
+        result = runs.answer(identifier, runs.Answer(question_id=question_id, answer=f'Answer {index}'))
+        assert result['phase'] == index + 1
+    assert len(result['request']['user_answers']) == 20
+    assert result['request']['user_answers'][0]['question_id'] == 'question-4'
+    assert '_answer_hashes' not in result['request']
+    replay = runs.answer(identifier, runs.Answer(question_id='question-0', answer='Answer 0'))
+    assert replay['revision'] == result['revision']
+    with pytest.raises(HTTPException) as conflict:
+        runs.answer(identifier, runs.Answer(question_id='question-0', answer='Other answer'))
+    assert conflict.value.status_code == 409
 
 def test_live_progress_retains_previous_phase_without_duplicate_events(run_source,monkeypatch):
     plan={'id':'plan','phase':'plan','summary':'Inspect then analyze'}
@@ -204,6 +226,159 @@ def test_local_worker_restores_run_context_and_completes(run_source, monkeypatch
         restored = wait(finished, 'run completion')
     assert seen and all(item == (result['id'], 'analyst', 'local') for item in seen)
     assert restored['reply']['message']
+
+
+def test_scheduler_continues_slices_without_browser_and_keeps_checkpoint_private(run_source, monkeypatch):
+    from app.api.system import get_job
+    calls = []
+    def dispatch(_kind, payload):
+        with runs.execution(payload['_agent_run'], payload['_agent_phase']) as row:
+            phase = row['phase']
+            calls.append(phase)
+            if phase:
+                assert row['request']['_continuation_checkpoint'] == {'phase': phase - 1}
+            runs.checkpoint_continuation({'phase': phase})
+            progress = [{'id': str(phase), 'summary': 'Verified'}]
+            return {'_continue_now': True, 'progress': progress} if phase < 10 else {'message': 'Done', 'progress': progress}
+    monkeypatch.setattr(agent, 'dispatch', dispatch)
+    started = runs.start(request(run_source))
+    first_job = started['active_job']
+    def finished():
+        runs.tick()
+        completed = runs.get(started['id'])
+        return completed if completed['state'] == 'completed' else None
+    completed = wait(finished, 'background completion')
+    assert calls == list(range(11))
+    assert [event['id'] for event in completed['reply']['progress']] == list(map(str, calls))
+    assert '_continuation_checkpoint' not in runs.public(completed)['request']
+    assert '_continue_now' not in get_job(first_job)['result']['value']
+
+
+def test_deferred_phase_releases_worker_and_waits_for_retry_window(run_source, monkeypatch):
+    calls = []
+    def dispatch(_kind, payload):
+        calls.append(payload['_agent_phase'])
+        if len(calls) == 1:
+            return {'_continue_now': True, '_retry_after': 600}
+        return {'message': 'Done'}
+    monkeypatch.setattr(agent, 'dispatch', dispatch)
+    started = runs.start(request(run_source))
+    def deferred():
+        runs.tick()
+        row = runs.get(started['id'])
+        return row if row['state'] == 'queued' else None
+    queued = wait(deferred, 'deferred queue')
+    assert queued['active_job'] is None
+    assert datetime.fromisoformat(queued['request']['_retry_at']) > datetime.now(timezone.utc)
+    for _ in range(3):runs.tick()
+    assert calls == [0]
+    queued['request']['_retry_at'] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    assert runs.update(queued['id'], queued['revision'], request=queued['request'])
+    runs.tick()
+    wait(lambda: calls == [0, 1], 'post-window dispatch')
+
+
+def test_queue_pressure_keeps_run_eligible_for_automatic_admission(run_source, monkeypatch):
+    original = runs.submit_once
+    def full(*_args, **_kwargs):
+        raise HTTPException(503, 'Queue is full', headers={'Retry-After': '2'})
+    monkeypatch.setattr(runs, 'submit_once', full)
+    start = runs.start(request(run_source))
+    assert start['state'] == 'queued' and start['phase'] == 0 and start['error'] is None
+    assert start['active_job'] is None
+    monkeypatch.setattr(runs, 'submit_once', original)
+    monkeypatch.setattr(agent, 'dispatch', lambda *_: {'message': 'Done'})
+    row = runs.get(start['id'])
+    row['request']['_retry_at'] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    assert runs.update(row['id'], row['revision'], request=row['request'])
+    def finished():
+        runs.tick()
+        return runs.get(start['id'])['state'] == 'completed'
+    wait(finished, 'admission after queue pressure')
+
+
+@pytest.mark.parametrize('admitted', [False, True])
+def test_cancel_serializes_with_phase_creation_before_active_job_is_attached(run_source, monkeypatch, admitted):
+    pending = threading.Event()
+    release = threading.Event()
+    finish = threading.Event()
+    submitted = {}
+    original = runs.submit_once
+    def submit(kind, payload, *args):
+        submitted['run'] = payload['_agent_run']
+        if admitted:
+            submitted['job'] = original(kind, payload, *args)['id']
+        pending.set()
+        assert release.wait(5)
+        return {'id': submitted['job']} if admitted else original(kind, payload, *args)
+    def dispatch(*_args):
+        assert finish.wait(5)
+        return {'message': 'Late completion'}
+    monkeypatch.setattr(runs, 'submit_once', submit)
+    monkeypatch.setattr(agent, 'dispatch', dispatch)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        start = pool.submit(runs.start, request(run_source))
+        try:
+            assert pending.wait(5)
+            assert runs.get(submitted['run'])['active_job'] is None
+            assert runs.cancel(submitted['run'])['state'] == 'cancelled'
+            if admitted:
+                assert jobs.get(submitted['job'])['status'] == 'cancelled'
+            else:
+                with storage.connect() as conn:
+                    assert conn.execute("SELECT count(*) FROM jobs WHERE kind='agent_chat'").fetchone()[0] == 0
+        finally:
+            release.set()
+            finish.set()
+        assert start.result(timeout=5)['state'] == 'cancelled'
+
+
+def test_cancel_blocks_later_tool_admission_and_preserves_admitted_children(run_source, monkeypatch):
+    row = seed(run_source, monkeypatch, state='running')
+    with runs.execution(row['id'], row['phase']):
+        child = runs.submit_once('prepare', {'identifier': run_source}, 'first-child', lambda: {'id': run_source})
+        assert runs.cancel(row['id'])['state'] == 'cancelled'
+        with pytest.raises(HTTPException) as cancelled:
+            runs.submit_once('prepare', {'identifier': run_source}, 'late-child', lambda: pytest.fail('Cancelled run admitted work'))
+        assert cancelled.value.status_code == 409
+    wait(lambda: jobs.get(child['id'])['status'] == 'succeeded', 'already admitted child')
+
+
+@pytest.mark.parametrize('operation_pending', [False, True])
+def test_local_restart_only_requeues_verified_checkpoints(run_source, monkeypatch, operation_pending):
+    row = seed(run_source, monkeypatch)
+    with storage.connect() as conn:
+        jobs.create_job(conn, 'interrupted', 'agent_chat')
+        conn.execute("UPDATE jobs SET status='running' WHERE id='interrupted'")
+    row['request']['_continuation_checkpoint'] = {'phase': 0}
+    if operation_pending:
+        row['request']['_operation_pending'] = True
+    assert runs.update(row['id'], row['revision'], state='running', active_job='interrupted', request=row['request'])
+    jobs.recover_interrupted()
+    runs.advance(row['id'])
+    restored = runs.get(row['id'])
+    if operation_pending:
+        assert restored['state'] == 'paused'
+        assert restored['error'] == runs.IN_DOUBT
+    else:
+        assert restored['state'] == 'queued'
+        assert restored['phase'] == 1 and restored['active_job'] is None
+        assert restored['request']['_continuation_checkpoint'] == {'phase': 1}
+
+
+def test_app_operation_clears_pending_only_after_verified_receipt(run_source, monkeypatch):
+    from app.features.agent_support import app_tools
+    row = seed(run_source, monkeypatch, state='running')
+    def change(_value):
+        assert runs.get(row['id'])['request']['_operation_pending']
+        return {'scope': 'fixture'}
+    monkeypatch.setattr(app_tools, 'registry', lambda: {'change': app_tools.Operation(app_tools.Empty, change, write=True)})
+    with runs.execution(row['id'], row['phase']):
+        receipt = app_tools.execute(app_tools.OperationRequest(operation='change'), apply_changes=True)
+        assert receipt['changed']
+        assert runs.get(row['id'])['request']['_operation_pending']
+        runs.checkpoint_continuation({'phase': row['phase'], 'handoff': {'service_changes': ['change']}})
+    assert '_operation_pending' not in runs.get(row['id'])['request']
 
 
 def test_cancel_cannot_be_lost_to_concurrent_advance(run_source, monkeypatch):

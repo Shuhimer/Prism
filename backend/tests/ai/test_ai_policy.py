@@ -25,7 +25,7 @@ def make(**kwargs):
 
 
 def test_compatible_default_and_revision_conflict():
-    assert policy.get_policy()=={'allow_personal_models':True,'restrict_destinations':False,'approved_origins':[],'revision':0,'can_manage':True,'run_retention_days':30,'run_max_calls':128,'run_max_tokens':8000000}
+    assert policy.get_policy()=={'allow_personal_models':True,'restrict_destinations':False,'approved_origins':[],'revision':0,'can_manage':True,'run_retention_days':30,'run_max_calls':None,'run_max_tokens':None}
     saved=save_policy(restrict_destinations=True,approved_origins=['https://MODELS.example:443/','http://internal:8000'])
     assert saved['approved_origins']==['https://models.example','http://internal:8000']
     assert saved['revision']==1
@@ -147,3 +147,17 @@ def test_stream_compatibility_retry_is_a_second_budgeted_call(monkeypatch):
     assert result['_usage']=={'prompt_tokens':10}
     assert result['_admission']['call']==2
     assert reconciled[0][1]=={'prompt_tokens':10}
+
+
+def test_legacy_budget_defaults_and_explicit_new_limits():
+    # Simulate the JSON persisted by the old policy editor.
+    import json
+    save_policy(run_max_calls=128, run_max_tokens=8000000)
+    assert policy.read().run_max_calls == 128
+    with policy.accounts.connection(write=True) as conn:
+        policy.accounts.execute(conn, 'UPDATE prism_ai_policy SET settings=? WHERE workspace=?',
+            (json.dumps({'run_max_calls':128, 'run_max_tokens':200000}), policy.identity().workspace))
+    assert policy.read().run_max_calls is None
+    assert policy.read().run_max_tokens == 200000
+    save_policy(run_max_calls=None, run_max_tokens=None)
+    assert policy.read().run_max_tokens is None

@@ -5,8 +5,8 @@ from pydantic import BaseModel,Field
 RunState=Literal['queued','submitting','running','waiting_jobs','waiting_user','ready','completed','paused','cancelled']
 
 class RunLimits(BaseModel):
-    calls:int=Field(ge=1)
-    tokens:int=Field(ge=1)
+    calls:int|None=Field(ge=1)
+    tokens:int|None=Field(ge=1)
     retention_days:int=Field(ge=1)
 
 class RunView(BaseModel):
