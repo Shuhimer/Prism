@@ -39,3 +39,6 @@
 .regression-sequence-trail li+li::before { content:'›';color:var(--text-muted); }
 .regression-sequence-trail [aria-current=step] { color:var(--text);font-weight:650; }
 [dir=rtl] .regression-sequence-trail li+li::before { content:'‹'; }
+
+.workflow-chooser { display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px; }
+.workflow-chooser button[aria-pressed="true"] { border-color:var(--accent);color:var(--accent);background:var(--surface-muted); }

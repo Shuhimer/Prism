@@ -1,4 +1,5 @@
 {
+  "Select the outcome to explain or predict (Y).": "请选择要解释或预测的结果变量（Y）。",
   "The browser session disconnected. This task was stopped.": "与启动任务的标签页的连接已断开，任务已停止。",
   "Unlimited": "无限制",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",

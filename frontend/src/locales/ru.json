@@ -1,4 +1,5 @@
 {
+  "Select the outcome to explain or predict (Y).": "Выберите зависимую переменную (Y) для объяснения или прогноза.",
   "The browser session disconnected. This task was stopped.": "Соединение с исходной вкладкой потеряно. Задача остановлена.",
   "Unlimited": "Без ограничений",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",

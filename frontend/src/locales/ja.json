@@ -1,4 +1,5 @@
 {
+  "Select the outcome to explain or predict (Y).": "説明または予測する目的変数（Y）を選択してください。",
   "The browser session disconnected. This task was stopped.": "開始元のタブとの接続が切れたため、タスクを停止しました。",
   "Unlimited": "無制限",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",

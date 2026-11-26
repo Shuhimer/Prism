@@ -1,4 +1,5 @@
 {
+  "Select the outcome to explain or predict (Y).": "Wählen Sie die zu erklärende oder vorherzusagende Zielvariable (Y).",
   "The browser session disconnected. This task was stopped.": "Die Verbindung zum ursprünglichen Tab wurde unterbrochen. Die Aufgabe wurde gestoppt.",
   "Unlimited": "Unbegrenzt",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",

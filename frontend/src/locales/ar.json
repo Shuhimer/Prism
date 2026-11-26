@@ -1,4 +1,5 @@
 {
+  "Select the outcome to explain or predict (Y).": "اختر متغير النتيجة (Y) الذي تريد تفسيره أو التنبؤ به.",
   "The browser session disconnected. This task was stopped.": "انقطع الاتصال بعلامة التبويب التي بدأت المهمة، فتوقفت المهمة.",
   "Unlimited": "بلا حد",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",

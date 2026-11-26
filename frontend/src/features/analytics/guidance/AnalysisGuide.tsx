@@ -9,20 +9,24 @@ import {ExplainedButton} from '../../inputs/ExplainedButton';
 import {methodSampleReason} from './methodAvailability';
 import {useAnalysisAvailability} from '../useAnalysisAvailability';
 import {unavailableReason} from '../analysisAvailability';
-import {RegressionSequenceGuide} from './RegressionSequence';
+import {AnalysisSequences} from './AnalysisSequences';
+import type {AnalysisSequence} from './analysisSequencesState';
 import type {RegressionSequenceInputs,RegressionSequenceMethod} from './regressionSequenceState';
 import './analysisGuide.css';
 
 const spec=(generated as unknown as {guidance:GuideSpec}).guidance;
 const goalExamples:Record<string,string>={describe:'What are typical sales and how much data is missing?',compare:'Did the same people’s scores change before and after?',association:'Do temperature and usage move together?',modeling:'Can I predict a new customer’s purchase amount?',time:'How do weekly visits change over time?',structure:'Which customers behave similarly?',diagnostics:'How do observations differ from a chosen reference?'};
 const goalIcons:Record<string,typeof Compass>={describe:BarChart3,compare:Scale,association:Network,modeling:TrendingUp,time:Clock3,structure:Shapes};
-export function AnalysisGuide({dataset,answers,onChange,onContext,onChoose,onExplore,onManage,onRegressionSequence,catalogReady,availableMethods}:{dataset:Dataset|null;answers:GuideAnswers;onChange:(answers:GuideAnswers)=>void;onContext:(context:GuideContext)=>void;onChoose:(method:AnalysisMethod)=>void;onExplore:()=>void;onManage:()=>void;onRegressionSequence:(method:RegressionSequenceMethod,inputs:RegressionSequenceInputs)=>void;catalogReady:boolean;availableMethods:readonly string[]}){
+export function AnalysisGuide({dataset,answers,onChange,onContext,onChoose,onExplore,onManage,onRegressionSequence,onAnalysisSequence,catalogReady,availableMethods}:{dataset:Dataset|null;answers:GuideAnswers;onChange:(answers:GuideAnswers)=>void;onContext:(context:GuideContext)=>void;onChoose:(method:AnalysisMethod)=>void;onExplore:()=>void;onManage:()=>void;onRegressionSequence:(method:RegressionSequenceMethod,inputs:RegressionSequenceInputs)=>void;onAnalysisSequence:(sequence:AnalysisSequence)=>void;catalogReady:boolean;availableMethods:readonly string[]}){
   const current=useMemo(()=>walkGuide(spec,answers),[answers]);
   const availability=useAnalysisAvailability(dataset,null);
   const heading=useRef<HTMLHeadingElement>(null),previousNode=useRef(current.node_id);
   useEffect(()=>{onContext({node_id:current.node_id,answers:current.answers});},[current,onContext]);
   useEffect(()=>{if(previousNode.current!==current.node_id){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'nearest'});previousNode.current=current.node_id;}},[current.node_id]);
   const root=current.node_id===spec.start,result=current.node.kind==='result'?current.node:null;
+  const recommendations=result?.recommendations.map(candidate=>candidate.method)||[];
+  const comparisonDesign=recommendations.includes('paired_t')?'paired':recommendations.includes('anova')?'many_groups':recommendations.includes('ttest')?'two_groups':undefined;
+  const sequenceKind=comparisonDesign?'comparison':recommendations.some(method=>['autoregression','seasonal_decompose'].includes(method))?'time':recommendations.some(method=>['regression','correlation'].includes(method))?'regression':'descriptive';
   function methodReason(method:AnalysisMethod){
     return !dataset?t('Select a dataset to configure a method.'):!catalogReady?t('Loading analysis menu…'):!availableMethods.includes(method)?t('Not available on this server'):methodSampleReason(method,dataset.rows)||unavailableReason(availability?.methods[method],t);
   }
@@ -53,7 +57,7 @@ export function AnalysisGuide({dataset,answers,onChange,onContext,onChoose,onExp
       </>}
     </div>
     </div>
-    {(root||result?.recommendations.some(candidate=>candidate.method==='correlation'||candidate.method==='regression'))&&<RegressionSequenceGuide key={dataset?.id} dataset={dataset} reason={methodReason} onLaunch={onRegressionSequence}/>}
+    <AnalysisSequences key={`${dataset?.id}:${current.node_id}`} initialKind={sequenceKind} initialDesign={comparisonDesign} dataset={dataset} reason={methodReason} onLaunch={onAnalysisSequence} onRegressionSequence={onRegressionSequence}/>
     <div className="guide-bottom"><button type="button" className="text-button" onClick={dataset?onExplore:onManage}><BarChart3 size={15}/>{t(dataset?'Inspect data and distributions':'Add or select data')}</button><details className="guide-sources"><summary>{t('How methods are suggested')}</summary><p>{t('Suggestions follow your question and study design. Column types and a normality test cannot determine the right method on their own.')}</p><ul>{spec.sources.map(source=><li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{t(source.title)}</a></li>)}</ul></details></div>
   </section>;
 }
