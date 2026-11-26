@@ -17,8 +17,8 @@ import type {DistributionEntry} from './distributionPool';
 import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
 import './datasetExplorer.css';
-type ColumnActions = {onSummarize:(column:string)=>void;onChart:(column:string)=>void};
-export function DatasetExplorer({dataset,onSummarize,onChart,onFocus}:{dataset:Dataset;onFocus?:(focus:ExplorationFocus)=>void}&ColumnActions){
+type ColumnActions = {onPrepare?:(column:string)=>void;onSummarize:(column:string)=>void;onChart:(column:string)=>void};
+export function DatasetExplorer({dataset,onPrepare,onSummarize,onChart,onFocus}:{dataset:Dataset;onFocus?:(focus:ExplorationFocus)=>void}&ColumnActions){
   const version=useDatasetVersion(dataset.id);
   const [selection,setSelection]=useState<{datasetId:string;column:string;explicit:boolean}>({datasetId:dataset.id,column:dataset.columns[0]?.name||'',explicit:false});
   const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
@@ -27,7 +27,7 @@ export function DatasetExplorer({dataset,onSummarize,onChart,onFocus}:{dataset:D
   const setScope=(scope:DistributionScope)=>setScopeSelection({datasetId:dataset.id,scope});
   useEffect(()=>{onFocus?.({datasetId:dataset.id,tab:'distribution',selection:column?(selection.datasetId===dataset.id&&selection.explicit?'explicit':'default'):'none',column:column||undefined,scope});},[dataset.id,column,selection.datasetId,selection.explicit,scope.mode,scope.row_limit,onFocus]);
   const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id,scope]);
-  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column,explicit:true})} onSummarize={onSummarize} onChart={onChart}/></>;
+  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column,explicit:true})} onPrepare={onPrepare} onSummarize={onSummarize} onChart={onChart}/></>;
 }
 function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onApply:(scope:DistributionScope)=>void}){
   const [mode,setMode]=useState(scope.mode),[limit,setLimit]=useState(String(scope.row_limit));
@@ -41,15 +41,15 @@ function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onAp
     {mode!=='all'&&!valid&&<span className="distribution-scope-error" role="status">{t('Use 1–1,000,000 rows. If N exceeds the dataset size, all rows are used.')}</span>}
   </form>;
 }
-function DistributionBrowser({dataset,column,onColumn,scope,onSummarize,onChart}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}&ColumnActions){
+function DistributionBrowser({dataset,column,onColumn,scope,onPrepare,onSummarize,onChart}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}&ColumnActions){
   const root=useRef<HTMLDivElement>(null);
   function choose(name:string,reveal=false){onColumn(name);if(reveal&&window.matchMedia('(max-width:600px)').matches)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));}
   function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
   const [visible,setVisible]=useState<string[]>([]);
   const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean),scope);
-  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} scope={scope} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)} onSummarize={onSummarize} onChart={onChart}/></div>;
+  return <div ref={root} className="dataset-explorer distribution-browser"><DistributionColumnList columns={dataset.columns} selected={column} onSelect={choose} onVisible={setVisible} get={cache.get}/><DistributionDetail key={column} scope={scope} dataset={dataset} column={column} entry={cache.get(column)} onBack={back} retry={()=>cache.retry(column)} onPrepare={onPrepare} onSummarize={onSummarize} onChart={onChart}/></div>;
 }
-function DistributionDetail({dataset,column,entry,retry,onBack,scope,onSummarize,onChart}:{scope:DistributionScope;dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}&ColumnActions){
+function DistributionDetail({dataset,column,entry,retry,onBack,scope,onPrepare,onSummarize,onChart}:{scope:DistributionScope;dataset:Dataset;column:string;entry?:DistributionEntry<Distribution>;retry:()=>void;onBack:()=>void}&ColumnActions){
   const captionId=useId(),scopeHintId=useId();
   const key=column;
   const [more,setMore]=useState(false);
@@ -69,6 +69,7 @@ function DistributionDetail({dataset,column,entry,retry,onBack,scope,onSummarize
     <button type="button" className="text-button distribution-back" onClick={onBack}><ChevronUp size={14}/>{t('Back to columns')}</button>
     <header className="explorer-detail-heading"><h3>{column}</h3><span>{field?.dtype}</span>
       {field&&<div className="distribution-column-actions">
+        {onPrepare&&<button type="button" className="button" onClick={()=>onPrepare(column)}>{t('Prepare this column')}</button>}
         <button type="button" className="button" aria-describedby={explainScope?scopeHintId:undefined} onClick={()=>onSummarize(column)}><Calculator size={15} aria-hidden="true"/>{t('Summarize column')}</button>
         <button type="button" className="button" aria-describedby={explainScope?scopeHintId:undefined} disabled={!!chartIssue} title={chartIssue} onClick={()=>onChart(column)}><ChartNoAxesColumn size={15} aria-hidden="true"/>{t('Chart distribution')}</button>
       </div>}

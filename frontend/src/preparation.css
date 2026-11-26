@@ -204,3 +204,12 @@
 @media(min-width:900px){
  .preparation-node-dialog .dag-inspector[data-has-preview=true] .prepare-formula .prepare-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.prepare-by-column { padding:8px 12px;border:1px solid var(--divider);border-radius:6px;color:var(--text); }
+.prepare-by-column summary { cursor:pointer;font-size:13px;font-weight:600; }
+.prepare-column-plan { display:flex;align-items:end;gap:8px 18px;flex-wrap:wrap;margin:10px 0 2px; }
+.prepare-column-plan>.field { width:min(100%,300px);margin:0; }
+.prepare-column-evidence,.prepare-column-intents { display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0; }
+.prepare-column-evidence { font-size:12px;color:var(--text-muted);overflow-wrap:anywhere; }
+.prepare-column-intents { flex-basis:100%; }
+.prepare-column-evidence code { white-space:pre-wrap;overflow-wrap:anywhere; }

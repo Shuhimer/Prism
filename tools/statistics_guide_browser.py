@@ -134,14 +134,32 @@ def run(review, language='en'):
                 expect(page.locator('[data-guide-method="descriptive"]')).to_be_visible()
                 review.capture(page, '04-unknown-design-clarification.png')
 
-                # Data exploration entry preserves the uploaded dataset context.
-                page.get_by_role('button', name=label(language, 'Start over')).click()
+                # A category can start a study question before picking a named test.
+                jobs = []
+                page.on('request', lambda request: jobs.append(request.url)
+                        if '/analysis?background=true' in request.url else None)
                 page.goto(url + '/?view=work')
+                navigation_item(page, 'Statistical inference & tests').click()
+                page.locator('.analysis-purpose-entry [data-purpose-id="compare"]').click()
+                expect(page.locator('.guide-question-heading h2')).to_have_text('What kind of value are you comparing?')
+                expect(page.locator('.guide-answer-trail button')).to_have_count(1)
+
+                # The Explorer's explicit distribution column follows the dataset into descriptive setup.
                 navigation_item(page, 'Explore data').click()
+                page.get_by_role('tab', name='Distribution').click()
+                page.locator('.distribution-column-card').filter(has=page.get_by_text('group', exact=True)).click()
                 page.get_by_role('button', name=label(language, 'Choose an analysis')).click()
-                expect(page.locator('.analysis-guide')).to_be_visible()
                 expect(page.locator('.workspace-context')).to_contain_text('second-study.csv')
+                expect(page.locator('.guide-answer-trail button')).to_have_count(0)
                 review.capture(page, '05-data-explore-to-guide.png')
+                choose(page, 'describe')
+                expect(page.locator('.guide-explored-column')).to_contain_text('group')
+                page.locator('[data-guide-method="descriptive"]').click()
+                expect(page.get_by_role('checkbox', name='group', exact=True)).to_be_checked()
+                expect(page.locator('.feature-selector input:checked')).to_have_count(1)
+                assert not jobs, 'Selecting a purpose or column queued an analysis'
+                page.locator('.page-actions').get_by_role('button', name='Choose by purpose').click()
+                page.get_by_role('button', name=label(language, 'Start over')).click()
 
                 # A dataset change clears the current path; it does not leak answers.
                 choose(page, 'compare')
@@ -164,9 +182,6 @@ def run(review, language='en'):
                 page.set_viewport_size({'width': 1440, 'height': 1050})
                 page.get_by_role('button', name=label(language, 'Start over')).click()
                 result_path(page)
-                jobs = []
-                page.on('request', lambda request: jobs.append(request.url)
-                        if '/analysis?background=true' in request.url else None)
                 page.locator('[data-guide-method="ttest"]').click()
                 expect(page.get_by_role('button', name='Run analysis', exact=True)).to_be_visible()
                 assert not jobs, f'Guide launched analysis before explicit Run analysis: {jobs}'

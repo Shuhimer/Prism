@@ -66,3 +66,31 @@
 @container(min-width:1800px) {
  .guide-workspace:has(.guide-context[data-empty=true]) .guide-goals { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
+
+.analysis-purpose-entry {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 12px;
+  padding:10px 16px;
+  border-bottom:1px solid var(--divider);
+}
+.analysis-purpose-entry strong,.analysis-purpose-action { display:inline-flex;align-items:center;gap:6px;font-size:12px; }
+.analysis-purpose-entry strong { color:var(--text); }
+.analysis-purpose-entry strong svg,.analysis-purpose-action svg { flex:none; }
+.analysis-purpose-action {
+  min-height:30px;
+  max-width:100%;
+  padding:4px 7px;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  color:var(--accent);
+  text-align:start;
+  cursor:pointer;
+}
+.analysis-purpose-action:hover,.analysis-purpose-action:focus-visible { background:var(--accent-subtle); }
+.analysis-purpose-action:focus-visible { outline:2px solid var(--focus); }
+.analysis-purpose-action[aria-disabled=true] { color:var(--text-muted);cursor:help; }
+.guide-explored-column { margin:4px 0;font-size:12px;overflow-wrap:anywhere; }

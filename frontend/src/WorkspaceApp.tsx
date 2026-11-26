@@ -26,6 +26,7 @@ import { useAnalysisCatalog } from './features/navigation/WorkspaceNavigation';
 import { AnalysisHistory } from './features/analytics/AnalysisHistory';
 import {comparisonQuestion} from './features/analytics/guidance/comparisonMethods';
 import {walkGuide,type GuideAnswers,type GuideContext} from './features/analytics/guidance/guideGraph';
+import {exploredGuideColumn} from './features/analytics/guidance/purposeEntry';
 import type {RegressionSequenceInputs,RegressionSequenceMethod} from './features/analytics/guidance/regressionSequenceState';
 import './features/analytics/guidance/analysisGuide.css';
 import analysisCatalog from './features/analytics/analysisCatalog.generated.json';
@@ -126,6 +127,7 @@ export function WorkspaceApp() {
   const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
   const [deleteTarget,setDeleteTarget]=useState<DatasetInfo|null>(null);
   const [selectedId, setSelectedId] = useState('');
+  const [prepColumn,setPrepColumn]=useState<{datasetId:string;name:string}>();
   const [recipeToEdit,setRecipeToEdit]=useState<string>();
   const [importedDatasetId,setImportedDatasetId] = useState<string>();
   const [dataset, setDataset] = useState<Dataset | null>(null);
@@ -149,13 +151,15 @@ export function WorkspaceApp() {
     setGuideSetup(review => review?.datasetId === selectedId ? review : undefined);
     setAnalysisLaunch(launch => (launch?.guidedComparison||launch?.sequence) && launch.datasetId !== selectedId ? undefined : launch);
   }, [selectedId]);
-  const [guideSession,setGuideSession]=useState<{datasetId:string;answers:GuideAnswers}>({datasetId:'',answers:{}});
+  const [guideSession,setGuideSession]=useState<{datasetId:string;answers:GuideAnswers;column?:string}>({datasetId:'',answers:{}});
   useEffect(()=>{
     if(selectedId)setGuideSession(session=>!session.datasetId&&Object.keys(session.answers).length
       ? {datasetId:selectedId,answers:session.answers} : session);
   },[selectedId]);
   const [guideContext,setGuideContext]=useState<(GuideContext&{datasetId:string})>();
   const guideAnswers=guideSession.datasetId===selectedId?guideSession.answers:EMPTY_GUIDE_ANSWERS;
+  const guideColumn=guideSession.datasetId===selectedId && dataset?.id===selectedId && dataset.columns.some(item=>item.name===guideSession.column)
+    ? guideSession.column : undefined;
   const recordGuideContext=useCallback((context:GuideContext)=>setGuideContext(previous=>previous?.datasetId===selectedId&&previous.node_id===context.node_id&&JSON.stringify(previous.answers)===JSON.stringify(context.answers)?previous:{...context,datasetId:selectedId}),[selectedId]);
   const [builderSelection,setBuilderSelection]=useState<BuilderSelection|null>(null);
   const [config, setConfig] = useState<ChartConfig>(initialChart);
@@ -217,18 +221,30 @@ export function WorkspaceApp() {
     isBoardSaved(board) ? chartPromptEvidence : undefined, [agentOpen, page, chartPromptEvidence, board, isBoardSaved]);
   const agentSessionKey = conversationKey(profile?.workspace,profile?.subject,board.id,agentWidgetId);
   const goAnalysis=(id:string)=>{setGuideSetup(undefined);setRequestedRun(undefined);setAnalysisCategory(id);go('statistics');};
-  const chooseGuidedAnalysis=(method:AnalysisMethod,datasetId=selectedId)=>{
+  function openGuideFromData(){
+    const column=page==='data'?exploredGuideColumn(dataset,explorationFocus):undefined;
+    setGuideSession({datasetId:selectedId,answers:column?{}:guideAnswers,column});
+    goAnalysis('guide');
+  }
+  function startPurpose(answers:GuideAnswers){
+    setGuideSession({datasetId:selectedId,answers});
+    goAnalysis('guide');
+  }
+  const chooseGuidedAnalysis=(method:AnalysisMethod,datasetId=selectedId,exploredColumn?:string)=>{
     if(!datasetId)return;
     const target=categories.find(item=>item.methods.includes(method));
     if(!target){setNotice(t('This method is not available on the connected server.'),'warning');return;}
     const grouped=Boolean(comparisonQuestion(method));
-    const reuse=datasetId===selectedId&&dataset?.id===datasetId&&analysisConfig?.method===method;
+    const column=method==='descriptive'?exploredColumn:undefined;
+    // An explicit Explorer handoff starts a fresh setup even if an older saved run used this column.
+    const reuse=!column&&datasetId===selectedId&&dataset?.id===datasetId&&analysisConfig?.method===method;
+    if(column)setGuideSession(session=>session.datasetId===datasetId?{...session,column:undefined}:session);
     setGuideSetup({datasetId,method,id:uuid(),confirmRoles:reuse&&grouped});
     if(reuse){
       setRequestedRun(undefined);setAnalysisCategory(target.id);go('statistics');return;}
-    if(analysisConfig)setNotice(t('Starting a different method resets its settings. Completed runs remain in analysis history.'));
+    if(analysisConfig&&analysisConfig.method!==method)setNotice(t('Starting a different method resets its settings. Completed runs remain in analysis history.'));
     setRequestedRun(undefined);setResult(null);setAnalysisConfig(undefined);
-    setAnalysisLaunch({datasetId,method,nonce:uuid(),guidedComparison:grouped});setAnalysisCategory(target.id);go('statistics');
+    setAnalysisLaunch({datasetId,method,nonce:uuid(),guidedComparison:grouped,column});setAnalysisCategory(target.id);go('statistics');
   };
   const launchRegressionSequence=(method:RegressionSequenceMethod,inputs:RegressionSequenceInputs)=>{
     if(!dataset||dataset.id!==selectedId)return;
@@ -248,22 +264,28 @@ export function WorkspaceApp() {
     setGuideSetup(undefined);setRequestedRun(undefined);setResult(null);setAnalysisConfig(undefined);
     setAnalysisLaunch({datasetId:dataset.id,method,nonce:uuid(),workflow});setAnalysisCategory(category.id);go('statistics');
   };
-  const activeAnalysis=useRef({selectedId,page,analysisCategory});
-  activeAnalysis.current={selectedId,page,analysisCategory};
+  const activeAnalysis=useRef({selectedId,page,analysisCategory,analysisLaunch});
+  activeAnalysis.current={selectedId,page,analysisCategory,analysisLaunch};
   async function analyzePreparedDataset(id:string,preparedConfig:AnalysisConfig,sourceId:string){
+    const origin=activeAnalysis.current;
+    if(origin.selectedId!==sourceId||(origin.page!=='statistics'&&origin.page!=='mining'))return;
     const items=await api<DatasetInfo[]>('/datasets');
     setDatasets(items);
-    if(!items.some(item=>item.id===id))throw new Error(t('Could not open the prepared dataset.'));
+    const prepared=items.find(item=>item.id===id);
+    const source=items.find(item=>item.id===sourceId);
+    if(!prepared)throw new Error(t('Could not open the prepared dataset.'));
     const active=activeAnalysis.current;
-    if(active.selectedId!==sourceId||active.page!==page||active.analysisCategory!==analysisCategory||
-       (active.page!=='statistics'&&active.page!=='mining'))return;
+    if(active.selectedId!==origin.selectedId||active.page!==origin.page||active.analysisCategory!==origin.analysisCategory)return;
     setRequestedRun(undefined);
     setGuideSetup(undefined);
     setResult(null);
     setAnalysisLaunch({datasetId:id,method:preparedConfig.method,nonce:uuid(),preparedConfig,
-      ...(currentAnalysisLaunch?.method===preparedConfig.method?{workflow:currentAnalysisLaunch.workflow,sequence:currentAnalysisLaunch.sequence}:{})});
+      ...(active.analysisLaunch?.method===preparedConfig.method?{workflow:active.analysisLaunch.workflow,sequence:active.analysisLaunch.sequence}:{})});
     setSelectedId(id);
-    setNotice(t('Prepared dataset selected. Review the inputs and run the analysis.'));
+    const rowsKnown=typeof source?.rows==='number'&&Number.isFinite(source.rows)&&typeof prepared.rows==='number'&&Number.isFinite(prepared.rows);
+    setNotice(rowsKnown
+      ?tr`Prepared dataset “${prepared.name}”: ${number(source!.rows)} rows before, ${number(prepared.rows)} rows after. Review the inputs before running the analysis.`
+      :tr`Prepared dataset “${prepared.name}” is ready. Review the inputs before running the analysis.`);
   }
   const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>{setGuideSetup(undefined);setAgentOpen(false);setSelectedId(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});go('statistics');};
   const resetWorkspaceScroll=useWorkspaceScrollReset();
@@ -274,7 +296,7 @@ export function WorkspaceApp() {
       url.searchParams.delete('shared');
       window.history.replaceState(window.history.state, '', url);
     }
-    if(next!=='modeler')setRecipeToEdit(undefined);
+    if(next!=='modeler'){setRecipeToEdit(undefined);setPrepColumn(undefined);}
     resetWorkspaceScroll();
     setAnalysisOrigin(undefined);
     pageTouched.current = true;
@@ -638,7 +660,7 @@ export function WorkspaceApp() {
           </div>
           <div className="page-actions">
             {analysisPage && analysisCategory !== 'guide' && <button type="button" className="text-button" onClick={()=>goAnalysis('guide')}><CircleHelp size={15}/>{t('Choose by purpose')}</button>}
-            {(page === 'data' || page === 'management') && dataset?.id===selectedId && !!selectedId && <button type="button" className="text-button" onClick={() => goAnalysis('guide')}><FlaskConical size={15}/>{t('Choose an analysis')}</button>}
+            {(page === 'data' || page === 'management') && dataset?.id===selectedId && !!selectedId && <button type="button" className="text-button" onClick={openGuideFromData}><FlaskConical size={15}/>{t('Choose an analysis')}</button>}
             {page !== 'relationships' && (page !== 'management' || !!dataset) && !(analysisPage && analysisCategory === 'guide') && exportControl}
           </div>
         </header>}
@@ -654,11 +676,11 @@ export function WorkspaceApp() {
       {page === 'data' && dataset && <div className="overview"><div className="overview-source"><span className="overview-icon"><Database size={20} /></span><div><span className="tiny-label">{t("선택한 데이터")}</span><strong title={dataset?.name}>{dataset?.name || t("데이터를 선택하세요")}</strong><span className="dataset-status">{dataset ? <>{dataset.managed_source ? t("SQL 마지막 반영본 · 최신성 미확인") : <><span className="status-dot" />{t("분석 준비 완료")}</>}</> : 'CSV · Parquet · JSON · Excel'}</span></div></div><div className="overview-stat"><span>{t("전체 행")}<Table2 size={13} /></span><strong>{dataset ? number(dataset.rows) : '—'}<small>{t("행")}</small></strong></div><div className="overview-stat"><span>{t("컬럼")}<ColumnsIcon /></span><strong>{dataset?.columns.length ?? '—'}<small>{t("개 컬럼")}</small></strong></div><div className="overview-stat"><span>{t("데이터 완전성")}<CheckCircle2 size={13} /></span><strong>{dataset ? `${completeness.toFixed(1)}%` : '—'}<small className="green">{dataset ? tr`결측값 ${number(missing)}개` : t("결측값 기준")}</small></strong></div></div>}
       {page !== 'dashboard' && !!dataset?.pinned_dependencies?.length && <details className="source-pin-note"><summary>{t("생성 시점의 원본 버전에 고정된 파생 데이터셋")}</summary><p>{t("원본 SQL 데이터셋이 갱신되어도 이 전처리·결합·가상 피벗 결과는 자동 갱신되지 않습니다. 새 데이터를 반영하려면 다시 생성하세요.")}</p><details><summary>{tx("고정된 원본 버전 {0}개",[dataset.pinned_dependencies.length])}</summary>{dataset.pinned_dependencies.map(item => <p key={`${item.dataset_id}:${item.version_id}`}>{datasets.find(source => source.id === item.dataset_id)?.name || item.dataset_id} · {item.version_id}</p>)}</details></details>}
       {page === 'dashboard' && !board.shared && datasets.some(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)) && <details className="board-source-status"><summary>{tx("이 대시보드의 SQL 데이터 반영 상태 · 위젯별 조회 시점이 다를 수 있습니다{0}",[datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <span key={item.id} className={`badge ${item.managed_source?.status === 'failed' ? 'warning' : 'neutral'}`}>{item.name} · {sourceStatus(item.managed_source!)}</span>)])}</summary>{datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <ManagedSourcePanel key={item.id} source={item.managed_source!} onUpdated={refreshList} />)}</details>}
-      {analysisPage&&analysisCategory==='guide'&&<DeferredView><AnalysisGuide dataset={dataset?.id===selectedId?dataset:null} answers={guideAnswers} onChange={answers=>setGuideSession({datasetId:selectedId,answers})} onContext={recordGuideContext} onChoose={chooseGuidedAnalysis} onExplore={inspectFromAnalysis} onManage={()=>go('management')} onRegressionSequence={launchRegressionSequence} onAnalysisSequence={launchAnalysisSequence} catalogReady={categories.length>0} availableMethods={availableAnalysisMethods} /></DeferredView>}
+      {analysisPage&&analysisCategory==='guide'&&<DeferredView><AnalysisGuide dataset={dataset?.id===selectedId?dataset:null} answers={guideAnswers} descriptiveColumn={guideColumn} onChange={answers=>setGuideSession({datasetId:selectedId,answers,column:guideColumn})} onContext={recordGuideContext} onChoose={method=>chooseGuidedAnalysis(method,selectedId,guideColumn)} onExplore={inspectFromAnalysis} onManage={()=>go('management')} onRegressionSequence={launchRegressionSequence} onAnalysisSequence={launchAnalysisSequence} catalogReady={categories.length>0} availableMethods={availableAnalysisMethods} /></DeferredView>}
       {dataset&&analysisPage&&analysisCategory==='history'&&<AnalysisHistory datasetId={dataset.id} onOpen={openAnalysis}/>}
-      {dataset&&<RetainedPanel key={dataset.id} active={analysisPage&&analysisCategory!=='history'&&analysisCategory!=='guide'}><DeferredView><Analysis initialPreparedConfig={currentAnalysisLaunch?.preparedConfig} onAnalyzePreparedDataset={analyzePreparedDataset} initialDescriptiveColumn={currentAnalysisLaunch?.column} initialGuidedComparison={currentAnalysisLaunch?.guidedComparison} initialRegressionSequence={currentAnalysisLaunch?.sequence} initialAnalysisSequence={currentAnalysisLaunch?.workflow} onAnalysisSequence={launchAnalysisSequence} availableMethods={availableAnalysisMethods} onRegressionSequence={launchRegressionSequence} guideSetup={guideSetup?.datasetId===dataset.id?guideSetup:undefined} guide={walkGuide(analysisCatalog.guidance as GuideSpec,guideAnswers)} onGuide={()=>goAnalysis('guide')} onExplore={inspectFromAnalysis} onChart={()=>{setEditing(null);go('builder');}} onConfig={setAnalysisConfig} key={`${dataset.id}:${currentAnalysisLaunch?.nonce??'default'}`} initialMethod={currentAnalysisLaunch?.method} category={category} requestedRun={requestedRun?.datasetId===dataset?.id?requestedRun.id:undefined} onRestored={method=>setAnalysisCategory(categories.find(c=>c.methods.includes(method))?.id||analysisCategory)} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); setEditing(null); setSelectedId(id); go('builder'); }} onSave={widget => { if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setDestination({boardId:board.id,widgetId:widget.id}); setNotice(tr`${widget.config.title} 결과를 ${board.name}의 미배치 위젯에 보냈습니다.`); }} /></DeferredView></RetainedPanel>}
+      {dataset&&<RetainedPanel key={dataset.id} active={analysisPage&&analysisCategory!=='history'&&analysisCategory!=='guide'}><DeferredView><Analysis initialPreparedConfig={currentAnalysisLaunch?.preparedConfig} onAnalyzePreparedDataset={analyzePreparedDataset} initialDescriptiveColumn={currentAnalysisLaunch?.column} initialGuidedComparison={currentAnalysisLaunch?.guidedComparison} initialRegressionSequence={currentAnalysisLaunch?.sequence} initialAnalysisSequence={currentAnalysisLaunch?.workflow} onAnalysisSequence={launchAnalysisSequence} availableMethods={availableAnalysisMethods} onRegressionSequence={launchRegressionSequence} guideSetup={guideSetup?.datasetId===dataset.id?guideSetup:undefined} guide={walkGuide(analysisCatalog.guidance as GuideSpec,guideAnswers)} onGuide={()=>goAnalysis('guide')} onPurpose={startPurpose} onExplore={inspectFromAnalysis} onChart={()=>{setEditing(null);go('builder');}} onConfig={setAnalysisConfig} key={`${dataset.id}:${currentAnalysisLaunch?.nonce??'default'}`} initialMethod={currentAnalysisLaunch?.method} category={category} requestedRun={requestedRun?.datasetId===dataset?.id?requestedRun.id:undefined} onRestored={method=>setAnalysisCategory(categories.find(c=>c.methods.includes(method))?.id||analysisCategory)} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); setEditing(null); setSelectedId(id); go('builder'); }} onSave={widget => { if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setDestination({boardId:board.id,widgetId:widget.id}); setNotice(tr`${widget.config.title} 결과를 ${board.name}의 미배치 위젯에 보냈습니다.`); }} /></DeferredView></RetainedPanel>}
       {relationshipsOpened&&profile&&<div hidden={page!=='relationships'}><DeferredView><RelationshipModel key={JSON.stringify([profile?.workspace,profile?.subject])} datasets={datasets} active={page==='relationships'} onManage={()=>go('management')} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);go('builder');setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`);}}/></DeferredView></div>}
-      {page === 'management' ? <DataManagement importedDatasetId={importedDatasetId} onImportRevealed={()=>setImportedDatasetId(undefined)} onSummarize={summarizeDataset} onConnections={profile?.can_manage_accounts?()=>{openSettings('connections');}:undefined} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={id=>{setEditing(null);setSelectedId(id);}} onUpload={()=>fileInput.current?.click()} onFile={uploadDatasetFile} onDelete={setDeleteTarget} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);setImportedDatasetId(value.id);setNotice(tr`${value.name} 데이터셋이 준비되었습니다.`);}} onExplore={id=>{setSelectedId(id);go('data');}} onPrepare={(id,edit)=>{setRecipeToEdit(edit?id:undefined);setSelectedId(id);go('modeler');}} shared={mode==='cluster'} refreshDatasets={refreshList} canDelete={!!profile?.can_manage_accounts} busy={busy||mode==='loading'}/> : page === 'relationships' ? null : page === 'modeler' ? <DeferredView><Modeler recipeToEdit={recipeToEdit} clearRecipeToEdit={()=>setRecipeToEdit(undefined)} onSource={setSelectedId} shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`); }} /></DeferredView> : page === 'dashboard' ? <Dashboard onDestinationConsumed={id=>setDestination(current=>current?.boardId===board.id && current.widgetId===id ? null : current)} key={JSON.stringify([profile?.workspace,profile?.subject])} exportControl={exportControl} onDelete={()=>setDeleteBoardTarget(board)} destination={destination?.boardId===board.id?destination.widgetId:undefined} onSchedule={()=>{openSettings('reports');}} agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} agentWidgetId={agentWidgetId} onChartDisplayScope={setChartDisplayScope} onPromptEvidence={setChartPromptEvidence} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : analysisPage&&analysisCategory==='guide' ? null : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">{t("데이터로 시작하기")}</span><h2>{t("첫 번째 데이터를 불러오세요")}</h2><p>{t("파일을 올리고, 시각화하고, 분석하세요.")}<br />{t("CSV · JSON · Parquet · Excel을 지원합니다.")}</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />{t("데이터 업로드")}</button><button className="button" onClick={()=>go('management')}>{t('Paste data or choose a connection')}</button></div><small>{t("파일 업로드 최대 5 GiB · 대용량은 서버 파일 가져오기 권장")}</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} selection={builderSelection} onSelectionChange={setBuilderSelection} onSave={saveChart} onSaveBatch={saveChartBatch} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : analysisPage ? null : dataset && <DataExploration key={dataset.id} dataset={dataset} onFocus={setExplorationFocus} onManage={()=>go('management')} onSummarize={column=>summarizeDataset(dataset.id,column)} onChart={openExplorationChart} onReturnToAnalysis={analysisOrigin?.datasetId===dataset.id ? resumeAnalysis : undefined}/>}
+      {page === 'management' ? <DataManagement importedDatasetId={importedDatasetId} onImportRevealed={()=>setImportedDatasetId(undefined)} onSummarize={summarizeDataset} onConnections={profile?.can_manage_accounts?()=>{openSettings('connections');}:undefined} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={id=>{setEditing(null);setSelectedId(id);}} onUpload={()=>fileInput.current?.click()} onFile={uploadDatasetFile} onDelete={setDeleteTarget} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);setImportedDatasetId(value.id);setNotice(tr`${value.name} 데이터셋이 준비되었습니다.`);}} onExplore={id=>{setSelectedId(id);go('data');}} onPrepare={(id,edit)=>{setRecipeToEdit(edit?id:undefined);setSelectedId(id);go('modeler');}} shared={mode==='cluster'} refreshDatasets={refreshList} canDelete={!!profile?.can_manage_accounts} busy={busy||mode==='loading'}/> : page === 'relationships' ? null : page === 'modeler' ? <DeferredView><Modeler initialColumn={prepColumn?.datasetId===selectedId?prepColumn.name:undefined} onAnalyze={value=>{setSelectedId(value.id);setGuideSession({datasetId:value.id,answers:{}});goAnalysis('guide');}} recipeToEdit={recipeToEdit} clearRecipeToEdit={()=>setRecipeToEdit(undefined)} onSource={setSelectedId} shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`); }} /></DeferredView> : page === 'dashboard' ? <Dashboard onDestinationConsumed={id=>setDestination(current=>current?.boardId===board.id && current.widgetId===id ? null : current)} key={JSON.stringify([profile?.workspace,profile?.subject])} exportControl={exportControl} onDelete={()=>setDeleteBoardTarget(board)} destination={destination?.boardId===board.id?destination.widgetId:undefined} onSchedule={()=>{openSettings('reports');}} agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} agentWidgetId={agentWidgetId} onChartDisplayScope={setChartDisplayScope} onPromptEvidence={setChartPromptEvidence} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /> : analysisPage&&analysisCategory==='guide' ? null : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">{t("데이터로 시작하기")}</span><h2>{t("첫 번째 데이터를 불러오세요")}</h2><p>{t("파일을 올리고, 시각화하고, 분석하세요.")}<br />{t("CSV · JSON · Parquet · Excel을 지원합니다.")}</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />{t("데이터 업로드")}</button><button className="button" onClick={()=>go('management')}>{t('Paste data or choose a connection')}</button></div><small>{t("파일 업로드 최대 5 GiB · 대용량은 서버 파일 가져오기 권장")}</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <Builder dataset={dataset} config={config} setConfig={setConfig} selection={builderSelection} onSelectionChange={setBuilderSelection} onSave={saveChart} onSaveBatch={saveChartBatch} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /> : analysisPage ? null : dataset && <DataExploration onPrepare={name=>{setPrepColumn({datasetId:dataset.id,name});setRecipeToEdit(undefined);go('modeler');}} key={dataset.id} dataset={dataset} onFocus={setExplorationFocus} onManage={()=>go('management')} onSummarize={column=>summarizeDataset(dataset.id,column)} onChart={openExplorationChart} onReturnToAnalysis={analysisOrigin?.datasetId===dataset.id ? resumeAnalysis : undefined}/>}
       </main>
     </div>
     {settingsOpen&&profile&&<DeferredView fallback={<SettingsLoading error="" retry={()=>{}} close={closeSettings}/>}><Settings initial={settingsInitial} onTabChange={onSettingsTabChange} canLeaveRef={canLeaveRef} reportBoardId={settingsInitial==='reports'?board.id:undefined} profile={profile} close={closeSettings} onSaved={saveProfile} onModelsChanged={()=>setModelsVersion(n=>n+1)}/></DeferredView>}

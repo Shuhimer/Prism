@@ -297,3 +297,10 @@
 }
 .regression-coefficient-details{padding:12px 20px;border-top:1px solid var(--divider)}
 .regression-coefficient-details summary{cursor:pointer}
+.analysis-follow-ups{display:grid;gap:10px;margin:14px 0;padding:14px;border:1px solid var(--border,#d8dce5);border-radius:12px;background:var(--surface-soft,#f7f8fb)}
+.analysis-follow-ups h3{margin:0;font-size:1rem}
+.analysis-follow-up-list{display:grid;gap:8px}
+.analysis-follow-up{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px;border-radius:9px;background:var(--surface,#fff)}
+.analysis-follow-up p{margin:4px 0 0;color:var(--muted,#626b7a);font-size:.9rem}
+.analysis-follow-up-method{display:block;margin-top:2px;color:var(--muted,#626b7a);font-size:.82rem}
+@media(max-width:600px){.analysis-follow-up{align-items:flex-start;flex-direction:column}}
