@@ -122,7 +122,7 @@ def run(review, language='en'):
                 review.capture(page, '03-paired-result.png')
                 page.locator('[data-guide-method="paired_t"]').click()
                 expect(page.locator('.analysis-method-choice')).not_to_have_attribute('open', '')
-                expect(page.locator('.feature-selector input:checked')).to_have_count(0)
+                expect(page.locator('.analysis-workbench:visible .feature-list input:checked:visible')).to_have_count(0)
                 expect(page.get_by_role('button', name='Run analysis', exact=True)).to_be_disabled()
                 page.locator('.page-actions').get_by_role('button', name='Choose by purpose').click()
                 expect(page.locator('[data-guide-method="paired_t"]')).to_be_visible()
@@ -159,6 +159,7 @@ def run(review, language='en'):
                                          request.post_data_json.get('method') == 'descriptive' and
                                          request.post_data_json.get('features') == ['group']):
                     page.locator('[data-guide-method="descriptive"]').click()
+                expect(page.locator('#main-content .analysis-workbench')).to_have_count(1)
                 fields = page.get_by_role('group', name='Columns to summarize', exact=True)
                 expect(fields.get_by_role('checkbox', name='group', exact=True)).to_be_checked()
                 expect(fields.get_by_role('checkbox', checked=True)).to_have_count(1)
@@ -193,24 +194,24 @@ def run(review, language='en'):
                 expect(page.locator('.analysis-guide')).to_have_count(0)
                 from browser_inputs import select_value
                 execute = page.get_by_role('button', name='Run analysis', exact=True)
-                question = page.locator('.comparison-question')
+                question = page.locator('.comparison-question:visible')
                 group_select = page.get_by_role('combobox', name='Group column', exact=True)
                 expect(execute).to_be_disabled()
                 expect(group_select).to_have_value('')
-                expect(page.locator('.feature-selector input[type=checkbox]:checked')).to_have_count(0)
+                expect(page.locator('.analysis-workbench:visible .feature-list input[type=checkbox]:checked:visible')).to_have_count(0)
                 question.get_by_role('button', name='Choose a group column').click()
                 expect(group_select).to_be_focused()
                 select_value(group_select, 'group')
                 expect(execute).to_be_disabled()
                 question.get_by_role('button', name='Choose measurements').click()
-                expect(page.locator('.feature-selector input[type=search]')).to_be_focused()
+                expect(page.locator('.analysis-workbench:visible .feature-selector input[type=search]:visible')).to_be_focused()
                 page.get_by_role('checkbox',name='score',exact=True).check()
                 expect(question).to_contain_text('Across group, do the means of score differ?')
                 expect(execute).to_be_enabled(timeout=30000)
                 review.capture(page, '09-method-setup-no-auto-run.png')
                 # Execute the actual Welch-backed UI method after the explicit click.
                 execute_analysis(page, client)
-                expect(page.locator('.analysis-results')).to_be_visible()
+                expect(page.locator('.analysis-results:visible')).to_be_visible()
                 review.capture(page, '10-welch-result-reading.png')
                 # Reusing settings from the guide preserves the selection and historical output.
                 # It is an explicit choice to rerun those retained roles for the current question.
@@ -221,17 +222,17 @@ def run(review, language='en'):
                     expect(question).to_contain_text('Across group, do the means of score differ?')
                     expect(execute).to_be_disabled()
                     if restore_saved:
-                        page.locator('summary[aria-label="Saved analysis runs"]').click()
+                        page.locator('summary[aria-label="Saved analysis runs"]:visible').click()
                         saved=page.get_by_role('combobox',name='Saved analysis runs')
                         expect(saved.locator('option').nth(1)).to_be_attached(timeout=15000)
                         saved.select_option(index=1)
                         # Restoring a run opens its result. Reopen settings to inspect Run.
-                        expect(page.locator('.analysis-meta')).to_be_visible()
-                        page.locator('.analysis-edit-settings').click()
+                        expect(page.locator('.analysis-meta:visible')).to_be_visible()
+                        page.locator('.analysis-edit-settings:visible').click()
                     else:
                         question.get_by_role('button',name='Confirm these columns').click()
                     expect(execute).to_be_enabled(timeout=30000)
-                    expect(page.locator('.analysis-results')).to_be_visible()
+                    expect(page.locator('.analysis-results:visible')).to_be_visible()
                 assert len(jobs)==1
                 page.get_by_role('button', name=label(language, 'Send to dashboard'), exact=True).click()
                 place = page.get_by_role('button', name=label(language, 'Place in dashboard'), exact=True)
