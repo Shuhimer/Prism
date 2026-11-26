@@ -42,3 +42,49 @@ def test_long_task_finishes_on_remote_workers_after_client_disconnect(cluster, f
     assert run['state'] == 'completed', (run['state'], run['error'])
     assert run['phase'] > 0 and run['calls'] == 15
     assert run['reply']['message'] == 'Long task complete'
+
+
+def test_browser_heartbeat_and_expiry_across_api_replicas(cluster):
+    """Only the creating tab can renew a waiting task, even across dispatchers."""
+    from datetime import datetime, timedelta, timezone
+    from app.cluster import db
+
+    workspace = 'browser-lease-' + uuid4().hex
+    identifier, session = uuid4().hex, str(uuid4())
+    stamp = datetime.now(timezone.utc)
+    expiry = (stamp + timedelta(seconds=30)).isoformat()
+    path = '/api/agent/runs/' + identifier
+    heartbeat = '/api/agent/runs/browser-heartbeat'
+    with cluster['client'](workspace) as first, cluster['client'](workspace, 18081) as second:
+        assert first.get('/api/me').status_code == 200
+        with db.connection() as conn:
+            conn.execute("""INSERT INTO prism_agent_runs
+                (id,workspace,owner,request,reply,state,phase,revision,calls,tokens,created_at,updated_at)
+                VALUES(%s,%s,'user','{}','{}','waiting_user',1,1,0,0,%s,%s)""",
+                (identifier, workspace, stamp.isoformat(), stamp.isoformat()))
+            conn.execute('INSERT INTO prism_agent_browser_leases VALUES(%s,%s,%s,%s,%s)',
+                         (identifier, workspace, 'user', session, expiry))
+
+        def deadline():
+            with db.connection() as conn:
+                return conn.execute('SELECT expires_at FROM prism_agent_browser_leases WHERE run_id=%s',
+                                    (identifier,)).fetchone()['expires_at']
+
+        assert first.post(heartbeat, json={'browser_session': str(uuid4())}).status_code == 204
+        assert deadline() == expiry
+        assert second.post(heartbeat, json={'browser_session': session}).status_code == 204
+        assert deadline() > expiry
+        with db.connection() as conn:
+            conn.execute('UPDATE prism_agent_browser_leases SET expires_at=%s WHERE run_id=%s',
+                         ((stamp - timedelta(seconds=1)).isoformat(), identifier))
+        # The dispatcher must perform cancellation without the browser polling.
+        end = time.monotonic() + 12
+        while time.monotonic() < end:
+            with db.connection() as conn:
+                state = conn.execute('SELECT state FROM prism_agent_runs WHERE id=%s', (identifier,)).fetchone()['state']
+            if state == 'cancelled':
+                break
+            time.sleep(.1)
+        assert state == 'cancelled'
+        assert second.post(heartbeat, json={'browser_session': session}).status_code == 204
+        assert first.get(path).json()['state'] == 'cancelled'

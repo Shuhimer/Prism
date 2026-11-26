@@ -10,7 +10,8 @@ import hashlib
 import json
 import sqlite3
 import time
-from fastapi import APIRouter, HTTPException, Query
+from uuid import UUID
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from . import accounts, storage, jobs
 from .cluster.context import attempt, enabled, identity, scope
@@ -29,6 +30,15 @@ SCHEMA='''CREATE TABLE IF NOT EXISTS prism_agent_runs (
  created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS prism_agent_runs_owner ON prism_agent_runs(workspace,owner,updated_at);
 '''
+BROWSER_SCHEMA='''CREATE TABLE IF NOT EXISTS prism_agent_browser_leases (
+ run_id TEXT PRIMARY KEY REFERENCES prism_agent_runs(id) ON DELETE CASCADE,
+ workspace TEXT NOT NULL,owner TEXT NOT NULL,browser_session TEXT NOT NULL,expires_at TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS prism_agent_browser_expiry ON prism_agent_browser_leases(expires_at,run_id);
+ CREATE INDEX IF NOT EXISTS prism_agent_browser_owner ON prism_agent_browser_leases(workspace,owner,browser_session);
+'''
+ACTIVE_STATES={'queued','submitting','running','waiting_jobs','waiting_user'}
+BROWSER_GRACE=timedelta(seconds=120)
+BROWSER_DISCONNECTED='The browser session disconnected. This task was stopped.'
 _SCAN_OFFSETS={}
 _NEXT_RETENTION={}
 IN_DOUBT='An app operation was interrupted before its result was saved. Verify the app state before starting another task.'
@@ -41,6 +51,10 @@ def migrate_counters(conn):
     conn.execute("""ALTER TABLE prism_agent_runs
         ALTER COLUMN phase TYPE BIGINT, ALTER COLUMN revision TYPE BIGINT,
         ALTER COLUMN calls TYPE BIGINT, ALTER COLUMN tokens TYPE BIGINT""")
+
+def migrate_browser_leases(conn):
+    conn.execute(BROWSER_SCHEMA)
+
 def now():return datetime.now(timezone.utc).isoformat()
 def dump(value):return json.dumps(value,ensure_ascii=False,allow_nan=False,sort_keys=True)
 
@@ -51,13 +65,15 @@ def connection(write=False):
     else:
         with storage.connect() as conn:
             conn.row_factory=sqlite3.Row
-            ensure_schema(conn,'agent-runs-v1',SCHEMA+"CREATE INDEX IF NOT EXISTS agent_phase_run ON job_dataset_pins(json_extract(pins,'$._agent_run'));")
+            ensure_schema(conn,'agent-runs-v1',SCHEMA+BROWSER_SCHEMA+"CREATE INDEX IF NOT EXISTS agent_phase_run ON job_dataset_pins(json_extract(pins,'$._agent_run'));")
             if write:conn.execute('BEGIN IMMEDIATE')
             yield conn
 
 def read(conn,identifier):
     who=identity()
-    row=accounts.execute(conn,'SELECT * FROM prism_agent_runs WHERE id=? AND workspace=? AND owner=?',(identifier,who.workspace,who.subject)).fetchone()
+    row=accounts.execute(conn,'''SELECT r.*,l.browser_session,l.expires_at AS browser_expires_at
+        FROM prism_agent_runs r LEFT JOIN prism_agent_browser_leases l ON l.run_id=r.id
+        WHERE r.id=? AND r.workspace=? AND r.owner=?''',(identifier,who.workspace,who.subject)).fetchone()
     if row is None:raise HTTPException(404,'Agent task not found.')
     return {**dict(row),'request':json.loads(row['request']),'reply':json.loads(row['reply'])}
 
@@ -103,7 +119,10 @@ def update(identifier,revision,**fields):
     for key in ('request','reply'):
         if key in fields:fields[key]=dump(fields[key])
     with connection(write=True) as conn:
-        result=accounts.execute(conn,'UPDATE prism_agent_runs SET '+','.join(k+'=?' for k in fields)+',revision=revision+1 WHERE id=? AND workspace=? AND owner=? AND revision=?',(*fields.values(),identifier,identity().workspace,identity().subject,revision))
+        result=accounts.execute(conn,'UPDATE prism_agent_runs SET '+','.join(k+'=?' for k in fields)+
+            ''',revision=revision+1 WHERE id=? AND workspace=? AND owner=? AND revision=?
+            AND NOT EXISTS (SELECT 1 FROM prism_agent_browser_leases l WHERE l.run_id=prism_agent_runs.id AND l.expires_at<=?)''',
+            (*fields.values(),identifier,identity().workspace,identity().subject,revision,now()))
         return bool(result.rowcount)
 
 def public(row):
@@ -113,6 +132,27 @@ class Start(BaseModel):
     model_config=ConfigDict(extra='forbid')
     request_id:str=Field(min_length=1,max_length=100,pattern=r'^[a-zA-Z0-9_-]+$')
     request:dict
+    browser_session:UUID|None=None
+
+
+class BrowserHeartbeat(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    browser_session:UUID
+
+
+@router.post('/browser-heartbeat',status_code=204,response_class=Response)
+def browser_heartbeat(body:BrowserHeartbeat):
+    accounts.ensure_member()
+    who=identity()
+    with connection(write=True) as conn:
+        accounts.assert_active(conn)
+        stamp=datetime.now(timezone.utc)
+        renewed=accounts.execute(conn,'''UPDATE prism_agent_browser_leases SET expires_at=?
+            WHERE workspace=? AND owner=? AND browser_session=? AND expires_at>?
+            AND EXISTS (SELECT 1 FROM prism_agent_runs r WHERE r.id=prism_agent_browser_leases.run_id
+                        AND r.state IN ('queued','submitting','running','waiting_jobs','waiting_user','paused'))''',
+            ((stamp+BROWSER_GRACE).isoformat(),who.workspace,who.subject,str(body.browser_session),stamp.isoformat())).rowcount
+    return Response(status_code=204,headers={'X-Prism-Browser-Runs':str(renewed)})
 
 @router.post('',response_model=RunView)
 def start(body:Start):
@@ -141,6 +181,10 @@ def start(body:Start):
         else:
             stamp=now()
             accounts.execute(conn,'INSERT INTO prism_agent_runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(identifier,identity().workspace,identity().subject,dump(request),'{}','queued',0,None,1,0,0,None,stamp,stamp))
+            if body.browser_session:
+                expiry=(datetime.now(timezone.utc)+BROWSER_GRACE).isoformat()
+                accounts.execute(conn,'INSERT INTO prism_agent_browser_leases VALUES (?,?,?,?,?)',
+                                 (identifier,identity().workspace,identity().subject,str(body.browser_session),expiry))
     advance(identifier)
     return public(get(identifier))
 
@@ -195,9 +239,18 @@ def submit_once(kind,payload,key,function=None,args=()):
             jobs.pending(kind).release()
     return jobs.get(identifier)
 
+def browser_expired(row):
+    expiry=row['browser_expires_at']
+    return bool(expiry and expiry<=now())
+
+def require_browser_live(row):
+    if browser_expired(row):
+        raise HTTPException(409,BROWSER_DISCONNECTED)
+
 def require_current(row,phase):
     if row['state'] not in {'running','submitting'} or row['phase']!=phase:
         raise HTTPException(409,'Agent task execution is no longer current.')
+    require_browser_live(row)
     return row
 
 def current_checkpoint(conn,identifier):
@@ -216,7 +269,9 @@ def check_stream_current(identifier):
     who = identity()
     with connection() as conn:
         row = accounts.execute(conn,
-            'SELECT state,phase FROM prism_agent_runs WHERE id=? AND workspace=? AND owner=?',
+            '''SELECT r.state,r.phase,l.expires_at AS browser_expires_at
+            FROM prism_agent_runs r LEFT JOIN prism_agent_browser_leases l ON l.run_id=r.id
+            WHERE r.id=? AND r.workspace=? AND r.owner=?''',
             (identifier, who.workspace, who.subject)).fetchone()
     if row is None:
         raise HTTPException(404, 'Agent task not found.')
@@ -360,6 +415,9 @@ def retry_request(row):
 def advance(identifier):
     from . import agent
     row=get(identifier)
+    if row['state'] in ACTIVE_STATES and browser_expired(row):
+        expire_browser_run(identifier)
+        return
     try:
         state=row['state']
         if state in {'queued','submitting'}:
@@ -376,6 +434,8 @@ def advance(identifier):
             with storage.pin_scope(payload['_dataset_pins']):
                 job=submit_once('agent_chat',payload,f'agent-run:{identifier}:{row["phase"]}',agent.dispatch,('agent_chat',payload))
             with connection(write=True) as conn:
+                if browser_expired(read(conn,identifier)):
+                    return
                 accounts.execute(conn,"UPDATE prism_agent_runs SET state='running',active_job=?,error=NULL,updated_at=?,revision=revision+1 WHERE id=? AND phase=? AND state='submitting'",
                                  (job['id'],now(),identifier,row['phase']))
         elif state=='running':
@@ -482,6 +542,7 @@ def answer(identifier:str,body:Answer):
             return public(row)
         question=row['reply'].get('question')
         if row['state']!='waiting_user' or not question or question['id']!=body.question_id:raise HTTPException(409,'The question is no longer awaiting an answer.')
+        require_browser_live(row)
         answers=[*previous,{'question_id':body.question_id,'question':question['question'],'answer':body.answer}]
         request={**row['request'],'user_answers':answers[-20:],'_answer_hashes':{**hashes,body.question_id:digest}}
         reply={**row['reply'],'question':{**question,'answered':body.answer}}
@@ -495,29 +556,40 @@ def cancel(identifier:str):
     with connection(write=True) as conn:
         accounts.assert_active(conn)
         row=read(conn,identifier)
-        if row['state']!='cancelled':
-            request=dict(row['request'])
-            request.pop('_continuation_checkpoint',None)
-            request.pop('_retry_at',None)
-            accounts.execute(conn,"UPDATE prism_agent_runs SET state='cancelled',request=?,error=NULL,revision=revision+1,updated_at=? WHERE id=?",(dump(request),now(),identifier))
-        if enabled():
-            from .cluster import repository
-            who=identity()
-            phases=conn.execute("""SELECT id FROM prism_jobs WHERE workspace=%s AND actor=%s
-                AND kind='agent_chat' AND status IN ('queued','running')
-                AND (payload->>'_agent_run'=%s OR id=%s) ORDER BY id""",
-                (who.workspace,who.subject,identifier,row['active_job'])).fetchall()
-            for phase in phases:repository.cancel(phase['id'],conn=conn)
-        else:
-            phases=conn.execute("""SELECT id,status FROM jobs WHERE kind='agent_chat' AND status IN ('queued','running')
-                AND (id=? OR id IN (SELECT job_id FROM job_dataset_pins WHERE json_extract(pins,'$._agent_run')=?))""",
-                (row['active_job'],identifier)).fetchall()
-            conn.executemany("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=?",
-                             [(now(),phase['id']) for phase in phases])
-    if not enabled():
-        for phase in phases:
-            if phase['status']=='queued':jobs.release_cancelled_future(phase['id'])
+        queued=cancel_locked(conn,row)
+    for job_id in queued:jobs.release_cancelled_future(job_id)
     return {'id':identifier,'state':'cancelled'}
+
+def cancel_locked(conn,row,reason=None):
+    identifier=row['id']
+    if row['state']!='cancelled':
+        request=dict(row['request'])
+        request.pop('_continuation_checkpoint',None)
+        request.pop('_retry_at',None)
+        accounts.execute(conn,"UPDATE prism_agent_runs SET state='cancelled',request=?,error=?,revision=revision+1,updated_at=? WHERE id=?",
+                         (dump(request),reason,now(),identifier))
+    if enabled():
+        from .cluster import repository
+        phases=conn.execute("""SELECT id FROM prism_jobs WHERE workspace=%s AND actor=%s
+            AND kind='agent_chat' AND status IN ('queued','running')
+            AND (payload->>'_agent_run'=%s OR id=%s) ORDER BY id""",
+            (row['workspace'],row['owner'],identifier,row['active_job'])).fetchall()
+        for phase in phases:repository.cancel(phase['id'],conn=conn)
+        return []
+    phases=conn.execute("""SELECT id,status FROM jobs WHERE kind='agent_chat' AND status IN ('queued','running')
+        AND (id=? OR id IN (SELECT job_id FROM job_dataset_pins WHERE json_extract(pins,'$._agent_run')=?))""",
+        (row['active_job'],identifier)).fetchall()
+    conn.executemany("UPDATE jobs SET status='cancelled',updated_at=?,error=NULL WHERE id=?",
+                     [(now(),phase['id']) for phase in phases])
+    return [phase['id'] for phase in phases if phase['status']=='queued']
+
+def expire_browser_run(identifier):
+    with connection(write=True) as conn:
+        row=read(conn,identifier)
+        if row['state'] not in ACTIVE_STATES or not browser_expired(row):
+            return
+        queued=cancel_locked(conn,row,BROWSER_DISCONNECTED)
+    for job_id in queued:jobs.release_cancelled_future(job_id)
 
 @router.post('/{identifier}/resume',response_model=RunView)
 def resume(identifier:str):
@@ -525,6 +597,7 @@ def resume(identifier:str):
     with connection(write=True) as conn:
         row=read(conn,identifier)
         if row['state']!='paused':raise HTTPException(409,'Only paused tasks can be retried.')
+        require_browser_live(row)
         if row['request'].get('_operation_pending'):raise HTTPException(409,IN_DOUBT)
         accounts.execute(conn,"UPDATE prism_agent_runs SET state='queued',phase=phase+1,active_job=NULL,error=NULL,request=?,revision=revision+1,updated_at=? WHERE id=?",(dump(retry_request(row)),now(),identifier))
     advance(identifier)
@@ -582,11 +655,28 @@ def delete(identifier:str):
         if row['state'] in {'queued','submitting','running','waiting_jobs'}:raise HTTPException(409,'Cancel the active task before deleting its history.')
         from .features.agent_support.run_retention import redact_run
         redact_run(conn,identifier)
+        accounts.execute(conn,'DELETE FROM prism_agent_browser_leases WHERE run_id=?',(identifier,))
         accounts.execute(conn,'DELETE FROM prism_agent_runs WHERE id=?',(identifier,))
     return {'deleted':True}
 
+def expire_browser_runs():
+    # Expiry has its own indexed scan so deferred and unanswered tasks do not
+    # depend on an HTTP read or the rotating orchestration cursor.
+    with connection() as conn:
+        expired=accounts.execute(conn,'''SELECT l.run_id,l.workspace,l.owner
+            FROM prism_agent_browser_leases l JOIN prism_agent_runs r ON r.id=l.run_id
+            WHERE l.expires_at<=? AND r.state IN ('queued','submitting','running','waiting_jobs','waiting_user')
+            ORDER BY l.expires_at,l.run_id LIMIT 100''',(now(),)).fetchall()
+    for item in expired:
+        try:
+            with scope(item['owner'],item['workspace']):
+                expire_browser_run(item['run_id'])
+        except HTTPException as error:
+            if error.status_code!=404:raise
+
 def tick():
     """Scheduler owns orchestration even with no connected browser."""
+    expire_browser_runs()
     scan_key='cluster' if enabled() else identity().workspace
     offset=_SCAN_OFFSETS.get(scan_key,0)
     if enabled():
@@ -600,7 +690,11 @@ def tick():
         except HTTPException:
             # No content is exposed: revoked inputs/owners leave the active scan.
             with scope(item['owner'],item['workspace']),connection(write=True) as conn:
-                accounts.execute(conn,"UPDATE prism_agent_runs SET state='paused',error=?,updated_at=?,revision=revision+1 WHERE id=? AND state IN ('queued','submitting','running','waiting_jobs')",('Task access changed. Recheck access before resuming.',now(),item['id']))
+                stamp=now()
+                accounts.execute(conn,'''UPDATE prism_agent_runs SET state='paused',error=?,updated_at=?,revision=revision+1
+                    WHERE id=? AND state IN ('queued','submitting','running','waiting_jobs')
+                    AND NOT EXISTS (SELECT 1 FROM prism_agent_browser_leases l WHERE l.run_id=prism_agent_runs.id AND l.expires_at<=?)''',
+                    ('Task access changed. Recheck access before resuming.',stamp,item['id'],stamp))
     with connection() as conn:
         total=accounts.execute(conn,"SELECT count(*) AS n FROM prism_agent_runs WHERE state IN ('queued','submitting','running','waiting_jobs')").fetchone()['n']
     _SCAN_OFFSETS[scan_key]=offset+len(rows) if offset+len(rows)<total else 0
@@ -624,6 +718,7 @@ def purge_expired():
                 rows=accounts.execute(conn,"SELECT r.id FROM prism_agent_runs r WHERE r.workspace=? AND r.state IN ('completed','cancelled','paused','ready','waiting_user') AND r.updated_at<? AND NOT EXISTS ("+active+") ORDER BY r.updated_at,r.id LIMIT 100",(tenant['workspace'],cutoff)).fetchall()
                 for row in rows:
                     redact_run(conn,row['id'])
+                    accounts.execute(conn,'DELETE FROM prism_agent_browser_leases WHERE run_id=?',(row['id'],))
                     accounts.execute(conn,'DELETE FROM prism_agent_runs WHERE id=?',(row['id'],))
 
 

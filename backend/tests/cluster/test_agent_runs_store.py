@@ -125,3 +125,31 @@ def test_pg_cancel_before_phase_is_attached_revokes_durable_outbox(cluster, monk
         assert repository.get(job['id'])['status'] == 'cancelled'
     with db.connection() as conn:
         assert conn.execute('SELECT count(*) AS n FROM prism_outbox WHERE job_id=%s', (job['id'],)).fetchone()['n'] == 0
+
+
+def test_pg_browser_heartbeat_and_expiry_are_owner_scoped_and_durable(cluster, monkeypatch):
+    from app.cluster import db
+    prepare(monkeypatch)
+    workspace = 'agent-browser-' + uuid4().hex
+    browser_session = uuid4()
+    request = dict(request_id='request', request={'message': 'Report', 'context': {'page': 'builder'}})
+    with scope('owner', workspace):
+        attached = runs.start(runs.Start(**request, browser_session=browser_session))
+        assert runs.update(attached['id'], attached['revision'], state='waiting_user')
+    with scope('other', workspace):
+        detached = runs.start(runs.Start(**request))
+        assert runs.update(detached['id'], detached['revision'], state='waiting_user')
+        heartbeat = runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=browser_session))
+        assert heartbeat.headers['X-Prism-Browser-Runs'] == '0'
+    with scope('owner', workspace):
+        heartbeat = runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=browser_session))
+        assert heartbeat.headers['X-Prism-Browser-Runs'] == '1'
+    with db.connection() as conn:
+        conn.execute("UPDATE prism_agent_browser_leases SET expires_at='2000-01-01T00:00:00+00:00' WHERE run_id=%s",
+                     (attached['id'],))
+    runs.expire_browser_runs()
+    with scope('owner', workspace):
+        saved = runs.get(attached['id'])
+        assert saved['state'] == 'cancelled' and saved['error'] == runs.BROWSER_DISCONNECTED
+    with scope('other', workspace):
+        assert runs.get(detached['id'])['state'] == 'waiting_user'

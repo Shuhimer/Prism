@@ -1,4 +1,5 @@
 {
+  "The browser session disconnected. This task was stopped.": "작업을 시작한 탭과의 연결이 끊겨 작업을 중단했습니다.",
   "Unlimited": "제한 없음",
   "Use ranked predictors in linear regression": "순위가 높은 변수로 선형 회귀 열기",
   "This opens a new setup on the current dataset. Review the predictors and evaluate on data kept separate from screening.": "현재 데이터셋에 새 회귀 설정을 엽니다. 변수를 검토하고 선별에 쓰지 않은 별도 데이터로 모델을 평가하세요.",

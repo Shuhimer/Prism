@@ -1,4 +1,5 @@
 {
+  "The browser session disconnected. This task was stopped.": "La connexion avec l’onglet d’origine a été perdue. La tâche a été arrêtée.",
   "Unlimited": "Sans limite",
   "The complete training cohort limits the number of two-way interaction predictors.": "The complete training cohort limits the number of two-way interaction predictors.",
   "Stepwise selection path": "Stepwise selection path",

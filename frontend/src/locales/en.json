@@ -1,4 +1,5 @@
 {
+  "The browser session disconnected. This task was stopped.": "The browser session disconnected. This task was stopped.",
   "Unlimited": "Unlimited",
   "Use ranked predictors in linear regression": "Use ranked predictors in linear regression",
   "This opens a new setup on the current dataset. Review the predictors and evaluate on data kept separate from screening.": "This opens a new setup on the current dataset. Review the predictors and evaluate on data kept separate from screening.",

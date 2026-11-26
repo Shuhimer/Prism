@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import threading
 import time
+from uuid import uuid4
 
 import pandas as pd
 import pytest
@@ -37,6 +38,22 @@ def seed(dataset, monkeypatch, **fields):
     return runs.get(result['id'])
 
 
+def browser_run(dataset, monkeypatch, *, session, request_id='browser-run', **fields):
+    with monkeypatch.context() as patch:
+        patch.setattr(runs, 'advance', lambda *_: None)
+        result = runs.start(request(dataset, request_id).model_copy(update={'browser_session': session}))
+    if fields:
+        assert runs.update(result['id'], result['revision'], **fields)
+    return runs.get(result['id'])
+
+
+def set_expiry(identifier, seconds):
+    stamp = (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+    with runs.connection(write=True) as conn:
+        conn.execute("UPDATE prism_agent_browser_leases SET expires_at=? WHERE run_id=?", (stamp, identifier))
+    return stamp
+
+
 def wait(predicate, message='condition', timeout=10):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -64,6 +81,100 @@ def test_start_replay_owner_scope_and_payload_conflict(run_source, monkeypatch):
                 runs.get(first['id'])
             assert hidden.value.status_code == 404
             assert runs.listing(20)['runs'] == []
+
+
+def test_browser_heartbeat_renews_only_own_workspace_and_tab(run_source, monkeypatch):
+    session = uuid4()
+    with scope('owner', 'local'):
+        first = browser_run(run_source, monkeypatch, session=session, state='waiting_user')
+        other_tab = browser_run(run_source, monkeypatch, session=uuid4(), request_id='other-tab', state='waiting_user')
+    with scope('other', 'local'):
+        other_owner = browser_run(run_source, monkeypatch, session=session, state='waiting_user')
+    with scope('owner', 'other'):
+        other_workspace = browser_run(run_source, monkeypatch, session=session, state='waiting_user')
+    for row in (first, other_tab, other_owner, other_workspace):
+        row['browser_expires_at'] = set_expiry(row['id'], 5)
+    with scope('owner', 'local'):
+        heartbeat = runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=session))
+        assert heartbeat.status_code == 204 and heartbeat.headers['X-Prism-Browser-Runs'] == '1'
+        renewed = runs.get(first['id'])
+        assert renewed['browser_expires_at'] > first['browser_expires_at']
+        assert renewed['revision'] == first['revision']
+        assert 'browser_session' not in runs.public(renewed)
+        assert runs.get(other_tab['id'])['browser_expires_at'] == other_tab['browser_expires_at']
+    with scope('other', 'local'):
+        assert runs.get(other_owner['id'])['browser_expires_at'] == other_owner['browser_expires_at']
+    with scope('owner', 'other'):
+        assert runs.get(other_workspace['id'])['browser_expires_at'] == other_workspace['browser_expires_at']
+
+
+@pytest.mark.parametrize('state', ['queued','submitting','running','waiting_jobs','waiting_user','paused','ready','completed'])
+def test_browser_expiry_is_independent_and_preserves_inactive_states(run_source, monkeypatch, state):
+    session = uuid4()
+    attached = browser_run(run_source, monkeypatch, session=session, state=state)
+    detached = browser_run(run_source, monkeypatch, session=None, request_id='detached', state='waiting_user')
+    expired_at = set_expiry(attached['id'], -1)
+    assert runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=session)).headers['X-Prism-Browser-Runs'] == '0'
+    assert runs.get(attached['id'])['browser_expires_at'] == expired_at
+    runs.tick()
+    saved = runs.get(attached['id'])
+    if state in {'queued','submitting','running','waiting_jobs','waiting_user'}:
+        assert saved['state'] == 'cancelled'
+        assert saved['error'] == runs.BROWSER_DISCONNECTED
+    else:
+        assert saved['state'] == state
+    assert runs.get(detached['id'])['state'] == 'waiting_user'
+
+
+def test_browser_expiry_blocks_worker_and_child_admission_before_scheduler_tick(run_source, monkeypatch):
+    row = browser_run(run_source, monkeypatch, session=uuid4(), state='running')
+    with runs.execution(row['id'], row['phase']):
+        set_expiry(row['id'], -1)
+        for action in (
+            lambda: runs.reserve(100),
+            lambda: runs.check_stream_current(row['id']),
+            lambda: runs.submit_once('prepare', {'identifier': run_source}, 'expired-child',
+                                     lambda: pytest.fail('Expired run admitted work')),
+        ):
+            with pytest.raises(HTTPException) as expired:
+                action()
+            assert expired.value.detail == runs.BROWSER_DISCONNECTED
+    assert runs.get(row['id'])['state'] == 'running'
+    runs.expire_browser_runs()
+    assert runs.get(row['id'])['state'] == 'cancelled'
+
+
+def test_browser_expiry_rechecks_lease_before_cancelling(run_source, monkeypatch):
+    session = uuid4()
+    row = browser_run(run_source, monkeypatch, session=session, state='running')
+    expiring = set_expiry(row['id'], 10)
+    actual_now = runs.now
+    scan_time = (datetime.now(timezone.utc) + timedelta(seconds=20)).isoformat()
+    timestamps = iter((scan_time,))
+    monkeypatch.setattr(runs, 'now', lambda: next(timestamps, actual_now()))
+    expire = runs.expire_browser_run
+    def renew_before_commit(run_id):
+        runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=session))
+        expire(run_id)
+    monkeypatch.setattr(runs, 'expire_browser_run', renew_before_commit)
+    runs.expire_browser_runs()
+    saved = runs.get(row['id'])
+    assert saved['state'] == 'running'
+    assert saved['browser_expires_at'] > expiring
+
+
+def test_browser_lease_cannot_be_renewed_or_resumed_after_expiry(run_source, monkeypatch):
+    session = uuid4()
+    row = browser_run(run_source, monkeypatch, session=session, state='paused')
+    expired_at = set_expiry(row['id'], -1)
+    assert runs.browser_heartbeat(runs.BrowserHeartbeat(browser_session=session)).headers['X-Prism-Browser-Runs'] == '0'
+    with pytest.raises(HTTPException) as expired:
+        runs.resume(row['id'])
+    assert expired.value.status_code == 409
+    assert runs.get(row['id'])['browser_expires_at'] == expired_at
+    assert runs.delete(row['id']) == {'deleted': True}
+    with runs.connection() as conn:
+        assert conn.execute('SELECT 1 FROM prism_agent_browser_leases WHERE run_id=?', (row['id'],)).fetchone() is None
 
 
 def test_question_duplicate_answer_is_atomic_and_reloaded(run_source, monkeypatch):
