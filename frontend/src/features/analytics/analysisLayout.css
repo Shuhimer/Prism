@@ -123,7 +123,7 @@
 
 @container(min-width:740px){
  .analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
- .analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-settings-heading,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.regression-sequence-step,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-preflight,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-optional-settings,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-changed-settings { grid-column:1/-1; }
+ .analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-settings-heading,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.regression-sequence-step,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-missing-preparation,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-preflight,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-optional-settings,.analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>.analysis-changed-settings { grid-column:1/-1; }
  .analysis-layout.is-configuring>.analysis-settings-disclosure>.config-panel>div.config-section { border-right:1px solid var(--border); }
 }
 
@@ -213,6 +213,7 @@
  .analysis-settings-disclosure>.config-panel { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
  .analysis-settings-disclosure>.config-panel>.analysis-settings-heading,
  .analysis-settings-disclosure>.config-panel>.regression-sequence-step,
+ .analysis-settings-disclosure>.config-panel>.analysis-missing-preparation,
  .analysis-settings-disclosure>.config-panel>.analysis-preflight,
  .analysis-settings-disclosure>.config-panel>.analysis-optional-settings,
  .analysis-settings-disclosure>.config-panel>.analysis-changed-settings { grid-column:1/-1; }

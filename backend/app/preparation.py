@@ -187,6 +187,18 @@ def gui_plan(frame, steps, *, original=None):
                     raise HTTPException(422, '평균·중앙값 대치는 수치형 컬럼을 선택하세요.')
                 col=pl.col(step.column)
                 finite=col.is_finite()
+                if dtype in {pl.Int64,pl.UInt64}:
+                    # These statistics are Float64. Check only wide integers,
+                    # and combine the missing/precision probes into one scan.
+                    limit=9_007_199_254_740_992
+                    unsafe=(col>limit) if dtype==pl.UInt64 else ((col>limit)|(col < -limit))
+                    flags=frame.select(
+                        (~finite).fill_null(True).any().alias('_needs_fill'),
+                        unsafe.fill_null(False).any().alias('_unsafe_integer'),
+                    ).collect().row(0,named=True)
+                    if not flags['_needs_fill']: continue
+                    if flags['_unsafe_integer']:
+                        raise HTTPException(422, '평균·중앙값 대치가 Float64에서 정밀도 손실을 일으킬 수 있는 큰 정수 값을 포함합니다. 정밀도를 보존할 자료형으로 명시적으로 변환한 뒤 다시 시도하세요.')
                 values=col.filter(finite)
                 stat=values.median() if step.kind=='fill_median' else values.mean()
                 frame=frame.with_columns(pl.when(finite).then(col).otherwise(stat).alias(step.column))
@@ -213,7 +225,9 @@ def gui_plan(frame, steps, *, original=None):
                         dtype=frame.collect_schema()[step.column]
                         if step.value is None: raise HTTPException(422,'채울 값을 입력하세요.')
                         value=pl.when(present(value,dtype)).then(value).otherwise(pl.lit(step.value).cast(dtype,strict=True))
-                    elif step.kind=='fill_null': value=value.fill_null(pl.lit(step.value).cast(frame.collect_schema()[step.column],strict=True))
+                    elif step.kind=='fill_null':
+                        if step.value is None: raise HTTPException(422,'채울 값을 입력하세요.')
+                        value=value.fill_null(pl.lit(step.value).cast(frame.collect_schema()[step.column],strict=True))
                     elif step.kind=='cast':
                         source_type=frame.collect_schema()[step.column]
                         if step.dtype in {'date','datetime'} and not source_type.is_temporal():

@@ -1,3 +1,4 @@
+import {PrepareAnalysisMissing} from './features/analytics/PrepareAnalysisMissing';
 import {AnalysisSequenceStep} from './features/analytics/guidance/AnalysisSequences';
 import type {AnalysisSequence} from './features/analytics/guidance/analysisSequencesState';
 import {isRegressionCoefficientTable, regressionCoefficientTable, regressionCoefficientDetails} from './features/analytics/regressionPresentation';
@@ -98,6 +99,8 @@ const changes = ['cusum','pettitt'];
 type AnalysisProps = {
   initialDescriptiveColumn?: string;
   initialGuidedComparison?: boolean;
+  initialPreparedConfig?: AnalysisConfig;
+  onAnalyzePreparedDataset: (id:string, config:AnalysisConfig, sourceId:string)=>void|Promise<void>;
   initialRegressionSequence?: RegressionSequenceInputs;
   initialAnalysisSequence?: AnalysisSequence;
   onAnalysisSequence: (sequence:AnalysisSequence)=>void;
@@ -122,7 +125,7 @@ type AnalysisProps = {
   onOpenDataset: (id:string) => Promise<void>;
 };
 
-export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false,initialRegressionSequence,initialAnalysisSequence,onAnalysisSequence,availableMethods,onRegressionSequence,guideSetup,guide,onGuide,onExplore,onChart,category,requestedRun,onRestored,dataset,mining,onResult,initialMethod,onSave,canSave=true,shared=false,onOpenDataset,onConfig}:AnalysisProps) {
+export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false,initialPreparedConfig,onAnalyzePreparedDataset,initialRegressionSequence,initialAnalysisSequence,onAnalysisSequence,availableMethods,onRegressionSequence,guideSetup,guide,onGuide,onExplore,onChart,category,requestedRun,onRestored,dataset,mining,onResult,initialMethod,onSave,canSave=true,shared=false,onOpenDataset,onConfig}:AnalysisProps) {
   const contextMenu=useContextMenu();
   const reuseComparison=guideSetup?.confirmRoles?guideSetup:undefined;
   const settingsRef=useRef<HTMLElement>(null);
@@ -139,7 +142,7 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const [featurePolicies,setFeaturePolicies]=useState<Record<string,FeaturePolicy>>({});
   useEffect(()=>{const controller=new AbortController();api<{feature_policies:typeof featurePolicies}>('/analysis-runs/catalog?view=inputs',{signal:controller.signal}).then(value=>setFeaturePolicies(value.feature_policies||{})).catch(()=>{});return()=>controller.abort();},[]);
 
-  const [config, setConfig] = useState<AnalysisConfig>(()=>({ method: initialMethod || (analysisPickerItems(mining,category?.methods,category?.label)[0]?.id as AnalysisMethod) || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'auto', sample_size: 50000, persist_model: false }));
+  const [config, setConfig] = useState<AnalysisConfig>(()=>initialPreparedConfig?structuredClone(initialPreparedConfig):({ method: initialMethod || (analysisPickerItems(mining,category?.methods,category?.label)[0]?.id as AnalysisMethod) || (mining ? 'kmeans' : 'descriptive'), features: [], target: '', group: '', k: 3, eps: .7, min_samples: 5, contamination: .05, correlation: 'pearson', execution_mode: 'auto', sample_size: 50000, persist_model: false }));
   const [sequence,setSequence]=useState(initialRegressionSequence);
   const [workflow,setWorkflow]=useState(initialAnalysisSequence);
   const sequenceMethod=config.method==='correlation'||config.method==='vif'||config.method==='regression'?config.method:undefined;
@@ -157,6 +160,7 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const plottedColumnBatch=!!result?.column_results&&initialColumnResultView(result)==='column';
   useEffect(()=>{setDiagnosticKey('');setTableIndex('0');},[storedResult]);
   const [busy, setBusy] = useState(false);
+  const [preparingDataset,setPreparingDataset]=useState(false);
   const [restoring,setRestoring]=useState(false);
   const [activeJob,setActiveJob]=useState<Job|null>(null);
   const [cancelling,setCancelling]=useState(false),[cancelError,setCancelError]=useState('');
@@ -223,6 +227,9 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const numeric = dataset?.columns.filter(col => col.numeric) || [];
   useEffect(() => {
     const columns=dataset?.columns.filter(col=>col.numeric).map(col=>col.name)||[];
+    if(initialPreparedConfig){
+      setConfig(structuredClone(initialPreparedConfig));setResult(null);onResult(null);return;
+    }
     if(initialAnalysisSequence){
       const names=new Set((dataset?.columns||[]).map(column=>column.name));
       const numericNames=new Set(columns);
@@ -332,7 +339,7 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
     target?.scrollIntoView({block:'center',behavior:'instant'});
   }
   async function execute() {
-    if (submission.current||busy||comparisonBlocked||!dataset||checking||validatedKey!==validationKey||!preflight?.valid||!hasRequiredAnalysisFeatures(config))return;
+    if (submission.current||busy||preparingDataset||comparisonBlocked||!dataset||checking||validatedKey!==validationKey||!preflight?.valid||!hasRequiredAnalysisFeatures(config))return;
     submission.current=true;
     const controller = new AbortController(); pending.current?.abort(); pending.current = controller;
     setRestoring(false);setBusy(true);setActiveJob(null);setCancelling(false);setCancelError('');setError(''); setResult(null); onResult(null); setRunId('');
@@ -441,8 +448,8 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const changedSettings=hasOptionalSettings?changedAnalysisSettings(config):[];
   const validationPending=checking||validatedKey!==validationKey;
   const requiredInputs=hasRequiredAnalysisFeatures(config);
-  const runReady=!busy&&!comparisonBlocked&&!!dataset&&requiredInputs&&!validationPending&&!!preflight?.valid;
-  const runStatus=busy?t("분석 중…"):missingPredictionRole?t(missingPredictionRole==='target'?(config.method==='regression'?'Select the outcome to explain or predict (Y).':targetLabel):'Predictors'):missingComparisonRoles?t(!config.group?'Choose a group column':'Choose measurements'):reviewComparison?t('Confirm the group and measurements to run this comparison.'):validationPending?t('Checking analysis inputs…'):runReady?t('분석 준비 완료'):!requiredInputs?t(config.method==='binomial_test'&&config.features[0]?'Success category':config.method==='mcnemar'&&config.features.every(Boolean)?'Positive state':'Select a column'):t("분석 조건을 확인해 주세요");
+  const runReady=!busy&&!preparingDataset&&!comparisonBlocked&&!!dataset&&requiredInputs&&!validationPending&&!!preflight?.valid;
+  const runStatus=busy?t("분석 중…"):preparingDataset?t("Preparing dataset…"):missingPredictionRole?t(missingPredictionRole==='target'?(config.method==='regression'?'Select the outcome to explain or predict (Y).':targetLabel):'Predictors'):missingComparisonRoles?t(!config.group?'Choose a group column':'Choose measurements'):reviewComparison?t('Confirm the group and measurements to run this comparison.'):validationPending?t('Checking analysis inputs…'):runReady?t('분석 준비 완료'):!requiredInputs?t(config.method==='binomial_test'&&config.features[0]?'Success category':config.method==='mcnemar'&&config.features.every(Boolean)?'Positive state':'Select a column'):t("분석 조건을 확인해 주세요");
   function focusInputIssue(){
     if(settingsDisclosureRef.current)settingsDisclosureRef.current.open=true;
     if(missingComparisonRoles){editComparisonRole(!config.group?'group':'features');return;}
@@ -481,13 +488,14 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
     onDiagnostic={key=>{chooseDiagnostic(key);resultsRef.current?.focus({preventScroll:true});}}
   />;
   const analysisSettings=(<details ref={settingsDisclosureRef} className="panel analysis-settings-disclosure" open={!result}><summary><Settings2 size={16} aria-hidden="true"/>{t("분석 설정")}<span>{method.label}</span></summary><aside ref={settingsRef} tabIndex={-1} className="config-panel"><header className="analysis-settings-heading"><h2><Settings2 size={17} aria-hidden="true"/>{t("분석 설정")}</h2>
-        <div className="analysis-run-action"><div id={runStatusId} className={`analysis-run-readiness ${runReady?'is-ready':''}`} role="status" aria-live="polite">{runReady?<><Check size={14} aria-hidden="true"/>{runStatus}</>:busy||validationPending?<span>{runStatus}</span>:<button type="button" className="text-button" onClick={focusInputIssue}><Info size={14} aria-hidden="true"/>{runStatus}</button>}</div><button type="button" className="button primary" onClick={execute} disabled={!runReady} aria-describedby={runStatusId}><Play size={15} />{busy ? t("분석 중…") : t("분석 실행")}</button></div>
+        <div className="analysis-run-action"><div id={runStatusId} className={`analysis-run-readiness ${runReady?'is-ready':''}`} role="status" aria-live="polite">{runReady?<><Check size={14} aria-hidden="true"/>{runStatus}</>:busy||preparingDataset||validationPending?<span>{runStatus}</span>:<button type="button" className="text-button" onClick={focusInputIssue}><Info size={14} aria-hidden="true"/>{runStatus}</button>}</div><button type="button" className="button primary" onClick={execute} disabled={!runReady} aria-describedby={runStatusId}><Play size={15} />{busy ? t("분석 중…") : t("분석 실행")}</button></div>
       </header>
       {workflow&&!storedResult&&<AnalysisSequenceStep sequence={workflow} config={config} hasResult={false} reason={method=>!availableMethods.includes(method)?t('Not available on this server'):methodSampleReason(method,dataset?.rows)||unavailableReason(availability?.methods[method],t)} onLaunch={onAnalysisSequence}/>}
       {sequence&&!storedResult&&sequenceStep}
       {question&&<ComparisonQuestion question={question} group={config.group||''} measurements={config.features}
         disabled={busy} needsConfirmation={reviewComparison} onEdit={editComparisonRole} onConfirm={()=>setConfirmedComparison(reuseComparison?.id)}/>}
       <div className="analysis-preflight" tabIndex={-1} role="status" aria-live="polite">{validationPending&&dataset&&!missingComparisonRoles&&!missingPredictionRole?<p>{t('Checking analysis inputs…')}</p>:validatedKey===validationKey&&preflight&&<>{preflight.errors.map(message=><p className="error-banner" data-preflight-severity="error" key={message}>{translateMessage(message)}</p>)}{preflight.warnings.filter(message=>config.method!=='welch_anova'||!/^Test will be unavailable_(group_size|zero_variance|numerical);/.test(message)).map(message=><p className="small-note analysis-preflight-warning" data-preflight-severity="warning" key={message}><Info size={13} aria-label={t('Warning')}/><span>{translateMessage(message)}</span></p>)}{config.method==='fisher_exact'&&preflight.inference_budget&&<p className="small-note" data-inference-budget="true">{t(!preflight.inference_budget.p_available?'The sample lost a population level. Observed counts remain available; inference is unavailable.':preflight.inference_budget.effects_available?'Conditional effects are within the component budget; the solver still has a time limit.':'Full counts remain available; conditional effects exceed the component budget. Choose an explicit sample to reduce the cohort.')}</p>}{config.method==='bootstrap_mean_ci'&&validatedKey===validationKey&&<BootstrapPreflight value={preflight.cohort_validation} checks={preflight.column_checks}/>} {config.method==='hdbscan'&&validatedKey===validationKey&&<DensityPreflight value={preflight.cohort_validation}/>} {config.method==='agglomerative_clustering'&&validatedKey===validationKey&&<AgglomerativePreflight value={preflight.cohort_validation}/>} {(config.method==='seasonal_decompose'||additionalFamily(config.method)==='forecast')&&validatedKey===validationKey&&<SeriesPreflight cohort={preflight.series_cohort}/>} {config.method==='welch_anova'&&preflight.contrast_family&&<p className="small-note" data-contrast-preflight>{t('Requested pairwise comparisons')}: {preflight.contrast_family.requested_comparisons??'—'} · {t('Holm across all selected features and group pairs')} · {t('Pointwise mean interval')}</p>} {config.method==='welch_anova'&&validatedKey===validationKey&&<WelchPreflight checks={preflight.column_checks||[{column:config.features[0]||'',test_status:preflight.test_status,group_summaries:preflight.group_summaries}]}/>} {config.method==='ks_2samp'&&validatedKey===validationKey&&<KsGroupOrder checks={preflight.column_checks||[{column:config.features[0]||'',group_counts:preflight.group_counts}]}/>}<ScopeReceipt value={preflight.automatic_selection}/>{validationFailed&&<button type="button" data-validation-retry className="text-button" onClick={()=>setValidationRetry(value=>value+1)}>{t("다시 조회")}</button>}</>}</div>
+      {dataset&&<PrepareAnalysisMissing key={dataset.id} dataset={dataset} config={config} disabled={busy} onPrepared={onAnalyzePreparedDataset} onBusyChange={setPreparingDataset}/>}
 <div className="config-section"><span className="config-label">{method.label}</span><MethodGuidance method={config.method} description={method.desc} policy={inputPolicy}/>{additionalMethods[config.method]&&<fieldset disabled={busy} className="analysis-role-settings"><AdditionalModelOptions config={config} dataset={dataset} rolesOnly change={next=>{if(busy)return;setConfig(next);setResult(null);onResult(null);}}/></fieldset>}{['welch_anova','ttest', 'anova', 'mannwhitney', 'kruskal', 'levene','ks_2samp'].includes(config.method) && <><div data-comparison-group><SelectField searchable label={t("집단 구분 열")} value={config.group} onChange={value => change('group', value)} disabled={busy} options={columnOptions('group',['welch_anova','ks_2samp'].includes(config.method)?'category':'any')} /></div><div className="context-help">{t("집단 구분 열")}<HelpTip label={t("집단 구분 열")}>{t("Numeric codes and text values can be group labels. The group column must differ from measured features. Each feature is tested separately; Welch t and Mann–Whitney require two groups.")}</HelpTip></div></>}
         {regressions.includes(config.method) && !additionalMethods[config.method] && <><SelectField searchable disabled={busy} label={t("Outcome to explain or predict (Y)")} value={config.target} onChange={value=>change('target',value)} options={columnOptions('target','numeric')} /><div className="context-help">{t('Predictors')}<HelpTip label={t('Predictors')}>{t('Exclude the target from predictors. Adjust the holdout and seed in model parameters.')}</HelpTip></div></>}
         {changes.includes(config.method)&&<fieldset disabled={busy} className="analysis-order-settings"><OrderColumns config={config} dataset={dataset} change={next=>{setConfig(next);setResult(null);onResult(null);}}/></fieldset>}

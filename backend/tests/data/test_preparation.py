@@ -503,6 +503,23 @@ def test_median_imputation_and_stable_null_last_sort():
     assert prep.gui_plan(empty.lazy(),[prep.Step(kind='fill_median',column='x')]).collect()['x'].to_list()==[None,None]
 
 
+@pytest.mark.parametrize('kind',['fill_median','fill_mean'])
+def test_integer_imputation_guards_float64_precision_risk_and_skips_complete_columns(kind):
+    exact_limit=2**53
+    safe=pl.DataFrame({'x':[1,3,None]})
+    filled=prep.gui_plan(safe.lazy(),[prep.Step(kind=kind,column='x')]).collect()
+    assert filled['x'].dtype==pl.Float64 and filled['x'].to_list()==[1.,3.,2.]
+
+    complete=pl.DataFrame({'x':[exact_limit+1,exact_limit+3]})
+    unchanged=prep.gui_plan(complete.lazy(),[prep.Step(kind=kind,column='x')]).collect()
+    assert unchanged['x'].dtype==pl.Int64
+    assert unchanged['x'].to_list()==[exact_limit+1,exact_limit+3]
+
+    partial=pl.DataFrame({'x':[exact_limit+1,None]})
+    with pytest.raises(HTTPException,match='Float64'):
+        prep.gui_plan(partial.lazy(),[prep.Step(kind=kind,column='x')])
+
+
 @pytest.mark.parametrize('method,limit',[('iqr',1.5),('zscore',2),('mad',3.5),('percentile',10)])
 @pytest.mark.parametrize('action',['missing','remove','clip','median'])
 def test_outlier_methods_and_treatments(method,limit,action):
@@ -523,6 +540,12 @@ def test_cleaning_missing_mean_and_whitespace_constant():
     frame=pl.DataFrame({'x':[2.,4.,None,float('nan')],'label':['','  ','A',None]})
     plan=prep.gui_plan(frame.lazy(),[prep.Step(kind='fill_mean',column='x'),prep.Step(kind='fill_missing',column='label',value='unknown')])
     assert plan.collect().to_dict(as_series=False)=={'x':[2.,4.,3.,3.],'label':['unknown','unknown','A','unknown']}
+
+
+def test_fill_null_requires_a_non_null_replacement():
+    frame=pl.DataFrame({'x':[None,1]}).lazy()
+    with pytest.raises(HTTPException,match='채울 값을 입력하세요'):
+        prep.gui_plan(frame,[prep.Step(kind='fill_null',column='x',value=None)])
 
 
 def test_preview_before_is_actual_parent_after_upstream_transform(source):
