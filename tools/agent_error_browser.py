@@ -62,7 +62,7 @@ with sync_playwright() as pw:
  expect(composer).to_have_value('유지할 초안');assert transcript.evaluate('(e)=>e.scrollTop')<2
  page.set_viewport_size({'width':1200,'height':900})
  toggle.click();expect(panel).to_have_count(0);toggle.click()
- panel.locator('.agent-display-options>summary').click()
+ panel.locator('.agent-display-options>button').click()
  with page.expect_popup() as opened:panel.locator('.agent-display-mode').select_option('window')
  child=opened.value;expect(child.get_by_role('button',name='에이전트 닫기')).to_be_visible();child.close()
  expect(page.locator('.agent-host-slot')).to_have_count(0,timeout=5000)

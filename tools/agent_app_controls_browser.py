@@ -56,12 +56,12 @@ def run(url,provider,out,rows):
   expect(panel.locator('header').get_by_role('button',name='AI 모델 관리',exact=True)).to_have_count(0)
   choice=panel.locator('form').get_by_role('combobox',name='AI 응답 모델',exact=True)
   choice.select_option(model['id']);expect(choice).to_have_value(model['id'])
-  panel.locator('.agent-scope>summary').click()
+  panel.locator('.agent-scope>button').click()
   expect(panel.locator('.agent-scope>div')).to_contain_text('제품 비용.csv')
   expect(panel.locator('.agent-scope>div')).to_contain_text('활성 필터: 0')
   p.screenshot(path=str(out/'00-current-context.png'))
-  panel.locator('.agent-scope>summary').press('Escape')
-  expect(panel.locator('.agent-scope')).not_to_have_attribute('open','')
+  panel.locator('.agent-scope>button').press('Escape')
+  expect(panel.locator('.agent-scope>button')).to_have_attribute('aria-expanded','false')
   expect(panel).to_be_visible()
   divider=p.get_by_role('separator',name='채팅 패널 너비 조절')
   slot=p.locator('.agent-host-slot')
@@ -75,18 +75,20 @@ def run(url,provider,out,rows):
   panel.get_by_role('button',name='에이전트 닫기',exact=True).click()
   p.get_by_role('button',name='AI 에이전트',exact=True).click()
   assert abs(slot.bounding_box()['width']-width-70)<=2
-  panel.locator('.agent-display-options summary').click()
+  panel.locator('.agent-display-options>button').click()
   display=panel.locator('select.agent-display-mode')
   display.select_option('float')
   expect(slot).to_have_attribute('data-mode','float')
+  panel.locator('.agent-display-options>button').click()
   with p.expect_popup() as opened:
    display.select_option('window')
   popup=opened.value
   expect(popup.locator('.agent-panel')).to_be_visible()
+  popup.locator('.agent-display-options>button').click()
   popup.locator('select.agent-display-mode').select_option('dock')
   expect(slot).to_have_attribute('data-mode','dock')
   assert abs(slot.bounding_box()['width']-width-70)<=2
-  if panel.locator('.agent-display-options[open]').count():panel.locator('.agent-display-options summary').click()
+  if panel.locator('.agent-display-options>button[aria-expanded=true]').count():panel.locator('.agent-display-options>button').click()
   def send(text):
    assert composer.aria_snapshot();composer.fill(text);composer.press('Enter')
   send('전체 데이터셋을 살펴봐줘')
@@ -131,9 +133,9 @@ def run(url,provider,out,rows):
   for width in [780,390]:
    p.set_viewport_size({'width':width,'height':900});expect(choice).to_be_in_viewport();expect(composer).to_be_in_viewport()
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
-   panel.locator('.agent-scope>summary').click()
+   panel.locator('.agent-scope>button').click()
    bounds=panel.locator('.agent-scope>div').bounding_box();assert bounds and bounds['x']>=0 and bounds['x']+bounds['width']<=width
-   panel.locator('.agent-scope>summary').press('Escape');expect(panel).to_be_visible()
+   panel.locator('.agent-scope>button').press('Escape');expect(panel).to_be_visible()
    p.screenshot(path=str(out/f'04-composer-{width}.png'))
   p.set_viewport_size({'width':1440,'height':1000})
   panel.get_by_role('button',name='에이전트 닫기',exact=True).click()

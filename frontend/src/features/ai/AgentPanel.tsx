@@ -1,3 +1,4 @@
+import {dismissOnOutsideInteraction} from './dismissComposerPopup';
 import {AgentObservationError} from './agentRunLifecycle';
 import {AgentServiceReceipt} from './AgentServiceReceipt';
 import {refreshAgentServices,acknowledgeAgentActions,canApplyAgentReply,hasPromptReceipt} from './agentReceipts';
@@ -134,6 +135,13 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
     setInsertFailed(false);
     if(restoreFocus)promptToggle.current?.focus();
   }
+  useEffect(()=>{
+    const toggle=promptToggle.current;
+    if(!suggestionsVisible||!canShowPrompts||!toggle)return;
+    const popup=toggle.ownerDocument.getElementById(promptId);
+    if(!popup)return;
+    return dismissOnOutsideInteraction(toggle,path=>path.includes(toggle)||path.includes(popup),()=>closeSuggestions(false));
+  },[suggestionsVisible,canShowPrompts,promptId]);
   function choosePrompt(item:PromptItem){
     const input=composer.current;
     if(!input||!canShowPrompts||composing)return;
