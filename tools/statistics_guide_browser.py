@@ -154,9 +154,14 @@ def run(review, language='en'):
                 review.capture(page, '05-data-explore-to-guide.png')
                 choose(page, 'describe')
                 expect(page.locator('.guide-explored-column')).to_contain_text('group')
-                page.locator('[data-guide-method="descriptive"]').click()
-                expect(page.get_by_role('checkbox', name='group', exact=True)).to_be_checked()
-                expect(page.locator('.feature-selector input:checked')).to_have_count(1)
+                with page.expect_request(lambda request: request.method == 'POST' and
+                                         '/analysis/validate' in request.url and
+                                         request.post_data_json.get('method') == 'descriptive' and
+                                         request.post_data_json.get('features') == ['group']):
+                    page.locator('[data-guide-method="descriptive"]').click()
+                fields = page.get_by_role('group', name='Columns to summarize', exact=True)
+                expect(fields.get_by_role('checkbox', name='group', exact=True)).to_be_checked()
+                expect(fields.get_by_role('checkbox', checked=True)).to_have_count(1)
                 assert not jobs, 'Selecting a purpose or column queued an analysis'
                 page.locator('.page-actions').get_by_role('button', name='Choose by purpose').click()
                 page.get_by_role('button', name=label(language, 'Start over')).click()
