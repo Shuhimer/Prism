@@ -12,7 +12,8 @@ import {t} from '../../i18n';
 import {selectedWorkspace} from '../home/workspaceUrl';
 import type {Dataset} from '../../types';
 import type {ExplorationFocus} from '../ai/agentContext';
-import {defaultDistributionScope,distributionBasis,distributionColumnType,distributionRows,type Distribution,type DistributionScope} from './distribution';
+import {categoryValuePresentation,defaultDistributionScope,distributionBasis,distributionColumnType,distributionRows,type Distribution,type DistributionScope} from './distribution';
+import {categoryValueLabel} from './categoryValueLabel';
 import type {DistributionEntry} from './distributionPool';
 import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
@@ -64,7 +65,7 @@ function DistributionDetail({dataset,column,entry,retry,onBack,scope,onPrepare,o
   const rows = result?.status === 'ready' ? distributionRows(result) : [];
   const values = rows.filter(row => row.role === 'value' || row.role === 'other');
   const peak = Math.max(1, ...values.map(row => row.count));
-  const label = (row: (typeof rows)[number]) => row.role === 'value' ? result?.kind === 'categorical' ? JSON.stringify(row.label) : row.label : t(row.label);
+  const label = (row: (typeof rows)[number]) => row.role === 'value' ? result?.kind === 'categorical' ? categoryValueLabel(categoryValuePresentation(row.label)).display : row.label : t(row.label);
   return <section className="distribution-detail" aria-label={t('Column distributions')}>
     <button type="button" className="text-button distribution-back" onClick={onBack}><ChevronUp size={14}/>{t('Back to columns')}</button>
     <header className="explorer-detail-heading"><h3>{column}</h3><span>{field?.dtype}</span>
@@ -88,7 +89,7 @@ function DistributionDetail({dataset,column,entry,retry,onBack,scope,onPrepare,o
             <div className="explorer-histogram" role="img" aria-label={t('Numeric histogram. Exact bin bounds and counts are available in the distribution values table.')} aria-describedby={captionId}>
               {values.map((row, index) => <div key={index} className="explorer-bin" title={`${row.label}: ${row.count}`}><div className="explorer-bin-track"><span className="explorer-bin-count" style={{bottom:`${row.count / peak * 100}%`}}>{number(row.count)}</span><span className="explorer-bin-bar" style={{ height: `${row.count / peak * 100}%` }}/></div><small>{summaryTick(result.bins[index]?.lower??0,locale())}</small></div>)}
             </div><div className="explorer-bin-help"><span className="small-note">{t('Final upper bound')}: {summaryTick(result.bins.at(-1)?.upper??0,locale())}</span><HelpTip label={t('Numeric histogram')}>{t('Bins include their lower bound and exclude their upper bound, except the final bin which includes both.')}</HelpTip></div>
-          </> : <div className="explorer-categories" aria-describedby={captionId}>{values.map((row, index) => <div className="explorer-category" key={index}><span className="explorer-category-label">{label(row)}</span><span className="explorer-category-track" aria-hidden="true"><span style={{ width: `${row.percentage}%` }}/></span><span>{number(row.count)} ({number(row.percentage)}%)</span></div>)}</div>}
+          </> : <div className="explorer-categories" aria-describedby={captionId}>{values.map((row, index) => {const presentation=row.role==='value'&&result.kind==='categorical'?categoryValueLabel(categoryValuePresentation(row.label)):undefined;return <div className="explorer-category" key={index}><span className="explorer-category-label" aria-label={presentation?.accessibleLabel} title={row.role==='value'?row.label:undefined}>{label(row)}{presentation?.note&&<small>{presentation.note}</small>}</span><span className="explorer-category-track" aria-hidden="true"><span style={{ width: `${row.percentage}%` }}/></span><span>{number(row.count)} ({number(row.percentage)}%)</span></div>;})}</div>}
         </>}
         {result.kind==='categorical'&&result.other_count>0&&<button type="button" className="text-button distribution-more" aria-label={tr`More distribution: ${column}`} onClick={()=>setMore(true)}><Ellipsis size={16}/>{t('More distribution')}</button>}
         {more&&<CategoryDistributionDialog column={column} revision={JSON.stringify(scope)} close={()=>setMore(false)} load={(signal,options)=>api<Distribution>(`/datasets/${encodeURIComponent(dataset.id)}/distribution`,{...post({column,...scope,top_n:50,category_offset:options.offset,category_search:options.search}),signal})}/>}

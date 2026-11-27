@@ -173,3 +173,16 @@ def test_multi_measure_view_does_not_rank_incompatible_units(sales):
         read(EvidenceRequest(order='highest'),context)
     result = read(EvidenceRequest(),context)
     assert {item['measure'] for item in result['items']} == {'orders','sales'}
+
+
+def test_chart_chat_uses_saved_and_live_filters_for_same_chart_and_draft(sales):
+    region = {'column': 'region', 'operator': 'in', 'values': ['North']}
+    high = {'column': 'sales', 'operator': 'range', 'lower': 5}
+    chart = {'kind': 'bar', 'x': 'region', 'y': 'sales', 'aggregation': 'sum', 'cross_filters': [region]}
+    context = agent.ScreenContext(page='dashboard', dataset_id=sales, board_id='board', widget_id='w', chart=chart,
+        board={'id':'board','name':'Report','widgets':[{'id':'w','datasetId':sales,'config':chart}]},
+        chart_display_scope={'board_id':'board','widget_id':'w','dataset_id':sales,'cross_filters':[high],'related_filters':[]})
+    for query in (EvidenceRequest(), EvidenceRequest.model_validate(draft(sales))):
+        result = read(query, context)
+        assert result['source_rows'] == 3
+        assert [(item['label'], item['value']) for item in result['items']] == [('North', 20)]

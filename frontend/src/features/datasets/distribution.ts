@@ -28,6 +28,18 @@ export type Distribution = {
   categories: { value: string; count: number; percentage: number }[]; other_count: number;
 };
 export type DistributionRow = { label: string; count: number; percentage: number; role: 'value' | 'other' | 'missing' | 'invalid' };
+const whitespaceMarker=(character:string)=>({ ' ':'␠','\t':'⇥','\n':'↵','\r':'␍','\f':'␌','\v':'␋','\u00a0':'⍽' } as Record<string,string>)[character]||'␠';
+/** Make boundary whitespace visible while retaining a separate exact value for labels and filters. */
+export function categoryValuePresentation(value:string){
+ const characters=[...value];let start=0,end=characters.length;
+ while(start<end&&/\s/u.test(characters[start]))start++;
+ if(start<end)while(end>start&&/\s/u.test(characters[end-1]))end--;
+ const leading=characters.slice(0,start),trailing=characters.slice(end);
+ const markerCounts=(boundary:string[])=>{const counts=new Map<string,number>();for(const character of boundary){const marker=whitespaceMarker(character);counts.set(marker,(counts.get(marker)||0)+1);}return [...counts].map(([marker,count])=>`${marker}×${count}`).join('');};
+ const core=characters.slice(start,end).join(''),hasBoundary=leading.length>0||trailing.length>0;
+ const visible=[markerCounts(leading),core,markerCounts(trailing)].join('');
+ return {display:hasBoundary?visible:value===''?'""':value,core,leadingCount:leading.length,trailingCount:trailing.length};
+}
 /** Percentages always use all analyzed rows, including missing/invalid values. */
 export function distributionRows(result: Distribution): DistributionRow[] {
   const row = (label: string, count: number, role: DistributionRow['role'] = 'value'): DistributionRow => ({

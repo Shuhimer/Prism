@@ -16,6 +16,8 @@ const js = ts.transpileModule(source.replace("'./forestOptions'",JSON.stringify(
 const { chartOption,solidTextColor,candleTime } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const selectionJS=ts.transpileModule(await readFile(new URL('../../src/features/analytics/diagnosticSelection.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const {selectDiagnostic}=await import(`data:text/javascript;base64,${Buffer.from(selectionJS).toString('base64')}`);
+const correlationSource=ts.transpileModule(await readFile(new URL('../../src/features/analytics/correlationPresentation.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {correlationPlot,correlationCellText}=await import(`data:text/javascript;base64,${Buffer.from(correlationSource).toString('base64')}`);
 test('saved regression axes and tooltip dimensions describe observed target and prediction',()=>{
   for(const method of ['regression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression']){
     const saved={method,parameters:{target:'monthly_spend_usd',features:['age_years','annual_income_usd']},plot:{kind:'scatter',data:[{x:100,y:110,group:'Prediction',size:1}]}};
@@ -496,4 +498,20 @@ test('repeated axis ticks reuse number formatting without changing compact label
  const format=option.yAxis.axisLabel.formatter,Native=Intl.NumberFormat;
  Intl.NumberFormat=class {constructor(){throw Error('Axis ticks must reuse the formatter');}};
  try {for(const value of [0,1,12.345,1000,1e9,-1e9])assert.equal(format(value),new Native('en',{notation:'compact',maximumFractionDigits:2}).format(value));}finally{Intl.NumberFormat=Native;}
+});
+
+test('correlation heatmap keeps r as the color dimension and exposes pairwise n in cells',()=>{
+ const payload={kind:'heatmap',correlation_matrix:true,labels:['a','b'],data:[[0,0,1,10],[1,0,.25,7],[0,1,.25,7],[1,1,1,9]]};
+ const option=chartOption({kind:'heatmap'},payload);
+ assert.equal(option.visualMap.dimension,2);
+ assert.match(option.tooltip.formatter({value:[1,0,.25,7]}),/r: 0\.250[\s\S]*n: 7/);
+ assert.match(option.series[0].label.formatter({value:[1,0,.25,7]}),/0\.25[\s\S]*n=7/);
+});
+
+test('saved legacy correlation results derive pairwise counts from their recorded count table',()=>{
+ const result={method:'correlation',plot:{kind:'heatmap',labels:['a','b'],data:[[0,0,1],[1,0,.4],[0,1,.4],[1,1,1]]},tables:[{title:'상관계수',columns:['column','a','b'],rows:[{column:'a',a:1,b:.4},{column:'b',a:.4,b:1}]},{title:'Pairwise observation counts',columns:['column','a','b'],rows:[{column:'a',a:12,b:8},{column:'b',a:8,b:10}]}]};
+ assert.deepEqual(correlationPlot(result).data,[[0,0,1,12],[1,0,.4,8],[0,1,.4,8],[1,1,1,10]]);
+ assert.equal(correlationPlot(result).correlation_matrix,true);
+ assert.equal(correlationCellText(result,result.tables[0],'b',.4,{column:'a'},value=>Number(value).toFixed(2)),'0.40 (n=8)');
+ assert.equal(correlationCellText(result,result.tables[0],'a',null,{column:'a'},value=>String(value)),'— (n=12)');
 });

@@ -54,6 +54,8 @@ def test_actual_bump_full_rank_ties_gaps_replay_and_public_receipt(tmp_path, mon
 def test_shared_bump_rejects_measure_and_rank_filters(monkeypatch):
     widget = {'id': 'ranks', 'datasetId': 'data', 'config': {
         'kind': 'bump', 'x': 'period', 'group': 'entity', 'y': 'measure'}}
+    saved_filter = {'column': 'measure', 'operator': 'range', 'lower': 10, 'upper': 100}
+    widget['config']['cross_filters'] = [saved_filter]
     board = {'grant_id': 'grant', 'widgets': [widget], 'owner_subject': 'owner', 'workspace': 'source', 'revision': 1}
     columns = {'period': 'BIGINT', 'entity': 'VARCHAR', 'measure': 'DOUBLE', 'rank': 'BIGINT'}
     assert shared.selectable_columns(board['widgets'], 'data', columns) == {'period': {'range'}, 'entity': {'in'}}
@@ -77,3 +79,6 @@ def test_shared_bump_rejects_measure_and_rank_filters(monkeypatch):
             {'column': 'period', 'operator': 'range', 'lower': 1, 'upper': 1},
             {'column': 'entity', 'operator': 'in', 'values': ['A']}]))
     assert submitted[0]['spec']['rank_order'] == 'high'
+    filters = submitted[0]['spec']['cross_filters']
+    assert [(item['column'], item['operator']) for item in filters] == [('measure', 'range'), ('period', 'range'), ('entity', 'in')]
+    assert filters[0]['lower'] == 10 and filters[0]['upper'] == 100

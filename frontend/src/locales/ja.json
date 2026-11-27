@@ -1,4 +1,5 @@
 {
+  "Shared explanation is a saved snapshot; its original filter conditions are private.": "共有された説明は保存時点の結果です。元のフィルター条件は非公開です。",
   "Select the outcome to explain or predict (Y).": "説明または予測する目的変数（Y）を選択してください。",
   "The browser session disconnected. This task was stopped.": "開始元のタブとの接続が切れたため、タスクを停止しました。",
   "Unlimited": "無制限",

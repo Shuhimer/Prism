@@ -247,10 +247,11 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                 row={'column':col};pair_counts={'column':col}
                 for j,other in enumerate(features):
                     value=record[f'c{min(i,j)}_{max(i,j)}'];value=min(1.,max(-1.,value)) if value is not None and math.isfinite(value) else None
-                    row[other]=value;pair_counts[other]=record[f'n{min(i,j)}_{max(i,j)}'];plot.append([j,i,value])
+                    n=record[f'n{min(i,j)}_{max(i,j)}']
+                    row[other]=value;pair_counts[other]=n;plot.append([j,i,value,n])
                 rows.append(row);counts.append(pair_counts)
             result['tables']=[table('상관계수',rows),table('Pairwise observation counts',counts)]
-            result['plot']={'kind':'heatmap','labels':features,'data':plot}
+            result['plot']={'kind':'heatmap','correlation_matrix':True,'labels':features,'data':plot}
             result['notes']=['전체 행의 열 쌍별 유효 관측값 · Pearson 상관계수 · 유효 쌍 3개 미만 또는 상수 변수는 null']
             return clean(result)
         if request.method=='anova':

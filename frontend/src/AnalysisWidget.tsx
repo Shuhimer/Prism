@@ -31,6 +31,7 @@ import { api, number } from './api';
 import type {SharedRead} from './lib/async/sharedRead';
 import { AnalysisPlot } from './features/analytics/AnalysisPlot';
 import { chartOption } from './features/charts/localizedChartOptions';
+import {correlationCellText,correlationPlot} from './features/analytics/correlationPresentation';
 import {chartRenderKey} from './features/charts/builderContract';
 import { Loading, Table } from './components';
 import type { AnalysisRun, Widget } from './types';
@@ -51,7 +52,7 @@ export const AnalysisWidget=memo(function AnalysisWidget({ widget, reads }: { wi
   const result=chosen.result;
   const language=useLocale();
   const renderKey=useMemo(()=>chartRenderKey(widget.config),[widget.config]);
-  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, result.plot,false,true) : null, [result,renderKey,language]);
+  const option = useMemo(() => result?.plot ? chartOption({ ...widget.config, kind: result.plot.kind }, correlationPlot(result)||result.plot,false,true) : null, [result,renderKey,language]);
   if (error||chosen.error) return <p role="alert" className="inline-error">{error||t(chosen.error||'')}</p>;
   if (!result) return <Loading text={t("저장된 분석 결과를 불러옵니다…")} />;
   const selectedTable = result.tables[widget.sharedBoardId ? 0 : widget.tableIndex || 0];
@@ -69,7 +70,7 @@ export const AnalysisWidget=memo(function AnalysisWidget({ widget, reads }: { wi
     {strip&&<div className="analysis-compact-receipt" data-model-strip role="note"><div className="compact-receipt-line"><span>{t('Display strip (not a measured variable)')}</span><details className="compact-receipt-details"><summary>{t('Analysis context')}</summary>{context}</details></div></div>}
     <DiagnosticReceipt result={result} context={context}/><SurvivalReceipt result={result} context={context}/><DistributionDiagnosticReceipt result={result} context={context}/><InferenceEvidence result={result} context={context}/><MixtureReceipt result={result} compact context={context}/><KsReceipt result={result} compact context={context}/><WelchReceipt result={result} context={context}/><DecompositionReceipt result={result} context={context}/><AgglomerativeReceipt result={result} context={context}/><DensityReceipt result={result} context={context}/><BootstrapReceipt result={result} context={context}/>
     <FisherInference result={result} compact estimate={widget.view==='plot'||widget.view==='table'}/>
-    {widget.view === 'plot' && result.plot ? <AnalysisPlot compact plot={result.plot} option={option} resultKey={JSON.stringify([widget.runId,widget.columnIndex,widget.diagnosticKey])}/> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} cellText={result.diagnostic_key?(column,value,row)=>diagnosticCellText(column,value,row,t):(result.mean_inference||result.hotelling)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):undefined} translateHeaders={selectedTable?.title==='Stepwise selection path'||!!result.mean_inference||!!result.hotelling||!!result?.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result.method)||selectedTable?.title==='Per-column results'} /> : <>
+    {widget.view === 'plot' && result.plot ? <AnalysisPlot compact plot={correlationPlot(result)||result.plot} option={option} resultKey={JSON.stringify([widget.runId,widget.columnIndex,widget.diagnosticKey])}/> : widget.view === 'table' && table ? <Table columns={table.columns} rows={table.rows} cellText={result.diagnostic_key?(column,value,row)=>diagnosticCellText(column,value,row,t):(result.mean_inference||result.hotelling)?inferenceCellText:result.method==='bootstrap_mean_ci'?bootstrapCellText:result.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):selectedTable?(column,value,row)=>correlationCellText(result,selectedTable,column,value,row,number):undefined} translateHeaders={selectedTable?.title==='Stepwise selection path'||!!result.mean_inference||!!result.hotelling||!!result?.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result.method)||selectedTable?.title==='Per-column results'} /> : <>
 
 
       {!result.metrics.length && summaryTable && <Table columns={summaryTable.columns} rows={summaryTable.rows} translateHeaders={result.method!=='vif'&&result.tables[0]?.title==='Per-column results'} />}

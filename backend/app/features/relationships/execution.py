@@ -89,7 +89,7 @@ def polars(identifier,base):
 
 
 def prepare_payload(kind,payload):
-    if kind not in {'chart','query'} or not payload.get('spec',{}).get('related_filters'):return payload
+    if kind not in {'chart','query','agent_insight'} or not payload.get('spec',{}).get('related_filters'):return payload
     from ...query_models import RelatedFilter
     plans,profiles=plan(payload['identifier'],[RelatedFilter(**v) for v in payload['spec']['related_filters']],payload['spec'].get('relationship_revision'))
     return {**payload,'_relationship_inputs':[{'dataset_id':v} for v in profiles]}

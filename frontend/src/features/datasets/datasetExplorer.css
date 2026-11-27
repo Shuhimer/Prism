@@ -93,3 +93,4 @@
 .distribution-column-actions { display:flex; flex-wrap:wrap; gap:6px; margin-inline-start:auto; }
 .distribution-column-actions .button { display:inline-flex; gap:5px; align-items:center; }
 @media(max-width:600px) { .distribution-column-actions { width:100%; margin-inline-start:0; } }
+.explorer-category-label small{display:block;color:var(--text-muted);font-size:10px;line-height:1.4}

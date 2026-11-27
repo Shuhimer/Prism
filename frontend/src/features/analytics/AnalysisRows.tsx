@@ -3,12 +3,12 @@ import {ScopeReceipt} from './ScopeReceipt';
 import {number} from '../../api';
 import {t} from '../../i18n';
 import type {AnalysisResult} from '../../types';
-import {analysisRowCounts} from './rowCounts';
+import {analysisRowCounts,pairwiseRowRange} from './rowCounts';
 export function AnalysisRows({result}:{result:AnalysisResult}){
  const counts=analysisRowCounts(result,number,t('Unknown'));
  return <div className="analysis-meta">
   <span><b>{number(result.source_rows)}</b> {t('전체 행')}</span>
-  {!(result.method==='mutual_information'&&result.automatic_selection?.strategy==='per_column')&&<>
+  {result.method==='correlation'?<span><b>{pairwiseRowRange(result,number,t('Unknown'))}</b> {t('Pairwise observation counts')}</span>:!(result.method==='mutual_information'&&result.automatic_selection?.strategy==='per_column')&&<>
   <span><b>{counts.used}</b> {t(counts.perColumn?'Rows used per successful column':'사용 행')}</span>
   <span><b>{counts.excluded}</b> {t(counts.perColumn?'Rows excluded per successful column':'제외 행')}</span>
   </>}

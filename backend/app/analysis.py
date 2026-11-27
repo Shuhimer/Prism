@@ -206,8 +206,9 @@ def _run(frame: pd.DataFrame, request: AnalysisConfig):
         corr = data.corr(method=request.correlation, min_periods=3)
         result['tables'] = [table('상관계수', corr.reset_index(names='column'))]
         observed=data.notna().astype('int64')
-        result['tables'].append(table('Pairwise observation counts',observed.T.dot(observed).reset_index(names='column')))
-        result['plot'] = {'kind': 'heatmap', 'labels': features, 'data': [[i, j, clean(corr.iloc[j, i])] for i in range(len(features)) for j in range(len(features))]}
+        pair_counts=observed.T.dot(observed)
+        result['tables'].append(table('Pairwise observation counts',pair_counts.reset_index(names='column')))
+        result['plot'] = {'kind': 'heatmap', 'correlation_matrix':True, 'labels': features, 'data': [[i, j, clean(corr.iloc[j, i]),int(pair_counts.iloc[j,i])] for i in range(len(features)) for j in range(len(features))]}
         result['notes'] = ['각 열 쌍의 유효값을 사용합니다. 표본이 3개 미만이거나 상수인 열 쌍은 상관계수를 계산하지 않습니다.']
         result['used_rows'] = len(frame)
         result['dropped_rows'] = 0

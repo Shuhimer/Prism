@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ... import execution, storage
 from ...charts import ChartConfig
 from ...query_models import CrossFilter, RelatedFilter
+from ..dashboards.chart_scope import combined_chart_filters
 from .recovery import InputFailure
 
 
@@ -43,12 +44,20 @@ GROUPED = {'bar', 'horizontal', 'area', 'line', 'grouped', 'stacked', 'multi_lin
            'stacked_area', 'pie', 'donut', 'funnel', 'radar', 'waterfall', 'pareto', 'calendar'}
 
 
-def selected_display(context):
+def selected_display(context, saved=None):
+    """Resolve interactive selections against the saved chart, supplied by the server for prompt receipts."""
     scope = context.chart_display_scope
-    if (context.page == 'dashboard' and scope and scope.widget_id == context.widget_id
+    if not (context.page == 'dashboard' and scope and scope.widget_id == context.widget_id
             and scope.board_id == context.board_id and scope.dataset_id == context.dataset_id):
+        return None
+    if saved is None:
+        widget = next((item for item in context.board.widgets if item.id == scope.widget_id
+                       and item.datasetId == scope.dataset_id), None) if context.board else None
+        saved = widget.config if widget else context.chart
+    if saved is None:
         return scope
-    return None
+    filters = combined_chart_filters(saved, scope.cross_filters, scope.related_filters, scope.relationship_revision)
+    return scope.model_copy(update=filters)
 
 
 def chart_for(args, context):

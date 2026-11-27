@@ -21,7 +21,7 @@ from .charts import ChartConfig
 from .preparation_agent import PreparationContext, PreparationProposal, Sources
 from .features.analytics.diagnostic_contract import DiagnosticKey
 from .analysis import AnalysisConfig
-from .query_models import CrossFilter
+from .query_models import CrossFilter, RelatedFilter
 from .features.agent_support.chart_evidence import DisplayScope, EvidenceRequest as ChartEvidenceRequest, selected_display
 from .features.agent_support.analysis_guidance import AnalysisGuidanceAnswers
 from .features.agent_support.app_tools import CapabilityRequest,OperationRequest,WorkspaceMetadata,OpenApp
@@ -216,6 +216,8 @@ class MetadataRequest(Strict):
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=20, ge=1, le=32)
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+    related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
+    relationship_revision: int | None = Field(default=None, ge=0)
 
 
 class InsightRequest(Strict):
@@ -223,6 +225,8 @@ class InsightRequest(Strict):
     columns: list[str] = Field(min_length=1, max_length=32)
     prompt: str = Field(default='Explain the selected statistics and current filters.', min_length=1, max_length=4000)
     filters: list[CrossFilter] = Field(default_factory=list, max_length=100)
+    related_filters: list[RelatedFilter] = Field(default_factory=list, max_length=20)
+    relationship_revision: int | None = Field(default=None, ge=0)
 
 
 class MetadataTool(MetadataRequest):
@@ -333,7 +337,8 @@ def validate_columns(identifier, columns):
 @storage.pinned_entry
 def metadata(identifier, request, *, deadline=None):
     request = MetadataRequest.model_validate(request)
-    if request.filters:
+    filtered = bool(request.filters or request.related_filters)
+    if filtered:
         profile = storage.get(identifier)
     else:
         from .features.datasets.statistics import ensure
@@ -342,14 +347,15 @@ def metadata(identifier, request, *, deadline=None):
     candidates = [c for c in available if request.search.casefold() in c.casefold()]
     selected = request.columns if request.columns is not None else candidates[request.offset:request.offset + request.limit]
     validate_columns(identifier, selected)
-    clause = engine.where(request.filters, available)
+    clause = engine.where(request.filters, available) if request.filters else 'TRUE'
     result = {'dataset_id': identifier, 'physical_version_id': storage.resolve_identifier(identifier), 'total_columns': len(available), 'matched_columns': len(candidates),
               'offset': request.offset, 'has_more': request.columns is None and request.offset + len(selected) < len(candidates),
-              'source_rows': profile['rows'], 'filters': [f.model_dump() for f in request.filters], 'columns': [],
+              'source_rows': profile['rows'], 'filters': [f.model_dump() for f in request.filters],
+              'related_filter_count': sum(len(f.filters) for f in request.related_filters), 'columns': [],
               'approximation': {'median': 'bounded t-digest of finite values for populations over 100000 rows',
                                 'distinct': 'approx_count_distinct for populations over 100000 rows'},
               'scope': 'Filtered population; sample values and raw rows are never returned.'}
-    if not request.filters:
+    if not filtered:
         cached = {column['name']: column for column in profile['columns']}
         summaries = {item['column']: item for item in profile['summary']}
         result.update(rows=profile['rows'], statistics_source='persisted_dataset_version', statistics_version=profile['statistics_version'])
@@ -363,24 +369,24 @@ def metadata(identifier, request, *, deadline=None):
                 item['statistics_scope'] = 'unfiltered population'
             result['columns'].append(item)
         return result
-    source = engine.source(identifier)
-    with engine.session(timeout_seconds=max(.001, deadline - time.monotonic()) if deadline is not None else settings()['timeout_seconds']) as connection:
-        count = int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0]) if request.filters else profile['rows']
+    from .features.relationships.execution import scope
+    with scope(identifier, request.related_filters, request.relationship_revision), engine.session(
+        timeout_seconds=max(.001, deadline - time.monotonic()) if deadline is not None else settings()['timeout_seconds']) as connection:
+        source = engine.source(identifier)
+        count = int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0])
         result['rows'] = count
         cached_cols = {c['name']: c for c in profile['columns']}
         cached_summary = {s['column']: s for s in profile['summary']}
         terms = []
         for i, name in enumerate(selected):
             col = engine.ident(name)
-            if request.filters:
-                distinct = f'approx_count_distinct({col})' if count > 100000 else f'count(DISTINCT {col})'
-                terms.extend([f'count(*)-count({col}) AS m{i}', f'{distinct} AS u{i}'])
+            distinct = f'approx_count_distinct({col})' if count > 100000 else f'count(DISTINCT {col})'
+            terms.extend([f'count(*)-count({col}) AS m{i}', f'{distinct} AS u{i}'])
             if engine.numeric(available[name]):
                 val = engine.finite(name)
                 median = f'approx_quantile({val},0.5)' if count > 100000 else f'median({val})'
                 terms.extend([f'stddev_samp({val}) AS s{i}', f'{median} AS d{i}'])
-                if request.filters:
-                    terms.extend([f'count({val}) AS n{i}', f'avg({val}) AS a{i}', f'min({val}) AS l{i}', f'max({val}) AS h{i}'])
+                terms.extend([f'count({val}) AS n{i}', f'avg({val}) AS a{i}', f'min({val}) AS l{i}', f'max({val}) AS h{i}'])
         from duckdb import OutOfRangeException
         from .features.datasets.profile_numeric import needs_recovery, recover_chunk
         filtered_sql=f'SELECT * FROM ({source}) AS metadata_input WHERE {clause}'
@@ -395,11 +401,11 @@ def metadata(identifier, request, *, deadline=None):
             cached = cached_cols[name]
             item = {k: cached[k] for k in ('name', 'dtype', 'numeric', 'missing', 'unique')}
             item['unique_approximate'] = count > 100000
-            if request.filters: item.update(missing=stats[f'm{i}'], unique=stats[f'u{i}'])
+            item.update(missing=stats[f'm{i}'], unique=stats[f'u{i}'])
             if engine.numeric(available[name]):
                 summary = cached_summary.get(name, {})
                 item.update({k: summary.get(k) for k in ('count', 'mean', 'min', 'max')})
-                if request.filters: item.update(count=stats[f'n{i}'], mean=stats[f'a{i}'], min=stats[f'l{i}'], max=stats[f'h{i}'])
+                item.update(count=stats[f'n{i}'], mean=stats[f'a{i}'], min=stats[f'l{i}'], max=stats[f'h{i}'])
                 item.update(std=stats[f's{i}'], median=stats[f'd{i}'], median_approximate=count > 100000,
                             statistics_scope='filtered population', std_ddof=1)
                 if f'a{i}_status' in stats:item['statistics_recovery']='bounded_duckdb_numeric_moments'
@@ -1416,13 +1422,14 @@ def insight(identifier, request, *, allow_personal=True):
 
 def _insight(identifier, request, config):
     deadline = time.monotonic() + config['timeout_seconds']
-    stats = metadata(identifier, MetadataRequest(columns=request.columns, filters=request.filters), deadline=deadline)
+    stats = metadata(identifier, MetadataRequest(columns=request.columns, filters=request.filters,
+        related_filters=request.related_filters, relationship_revision=request.relationship_revision), deadline=deadline)
     response = provider([{'role': 'system', 'content': SYSTEM + ' Explain only this aggregate metadata. Do not request tools.'},
                          {'role': 'user', 'content': json.dumps({'prompt': request.prompt, 'metadata': {k: v for k, v in stats.items() if k != 'dataset_id'}}, ensure_ascii=False)}], [], deadline)
     if response.get('tool_calls'): raise HTTPException(502, 'AI 설명 응답이 올바르지 않습니다.')
     from .result_basis import capture
     basis = capture(identifier,'fixed_ai',request.model_dump(),{'source_rows':stats.get('source_rows'),'used_rows':stats.get('rows'),'dropped_rows':stats.get('source_rows',0)-stats.get('rows',0)})
-    return {'basis':basis,'scope':{'dataset_id':identifier,'columns':request.columns,'prompt':request.prompt,'filters':[f.model_dump() for f in request.filters]},'usage':response.get('_usage'), 'admission':response.get('_admission'), 'text': safe_text(response.get('content') or ''), 'metadata': stats, 'model': config['model'], 'generated_at': datetime.now(timezone.utc).isoformat(), 'model_id': config.get('id'), 'model_rationale': config.get('rationale', '')}
+    return {'basis':basis,'scope':{'dataset_id':identifier,'columns':request.columns,'prompt':request.prompt,'filters':[f.model_dump() for f in request.filters], 'related_filters':[f.model_dump() for f in request.related_filters], 'relationship_revision':request.relationship_revision},'usage':response.get('_usage'), 'admission':response.get('_admission'), 'text': safe_text(response.get('content') or ''), 'metadata': stats, 'model': config['model'], 'generated_at': datetime.now(timezone.utc).isoformat(), 'model_id': config.get('id'), 'model_rationale': config.get('rationale', '')}
 
 
 def authorize_prompt_model(request):
@@ -1572,6 +1579,9 @@ def post_insight(identifier: str, body: InsightRequest):
     config=require_enabled(model_id=body.model_id,task='insight', message=body.prompt)
     if config.get('id'):body=body.model_copy(update={'model_id':config['id']})
     validate_columns(identifier, body.columns)
+    if body.related_filters:
+        from .features.relationships.execution import plan
+        plan(identifier, body.related_filters, body.relationship_revision)
     return enqueue('agent_insight', {'identifier': identifier, 'spec': body.model_dump()})
 
 

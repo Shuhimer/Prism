@@ -159,10 +159,11 @@ def _dashboard(request):
     storage.authorize_payload({'dataset_id': identifier})
     target = {'dataset_id': identifier, 'board_id': context.board_id, 'widget_id': context.widget_id,
               'board_revision': board['revision']}
-    scope = selected_display(context)
+    saved = ChartConfig.model_validate(widget['config'])
+    scope = selected_display(context, saved)
     if not scope:
         return _evidence('unconfirmed', target)
-    chart = ChartConfig.model_validate(widget['config']).model_copy(update={
+    chart = saved.model_copy(update={
         'cross_filters': scope.cross_filters, 'related_filters': scope.related_filters,
         'relationship_revision': scope.relationship_revision,
     })

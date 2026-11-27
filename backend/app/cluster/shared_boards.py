@@ -6,6 +6,7 @@ Expensive charts stay on workers; scoped polling rechecks revocation/revision.
 """
 import copy
 import hashlib
+from ..features.dashboards.chart_scope import combined_chart_filters
 from ..query_models import TableOrdering, table_sorts
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
@@ -187,6 +188,38 @@ def scoped_job(job, grant_id):
     return allowed
 
 
+def public_correlation_plot(plot, tables):
+    """Retain only pair counts attached to cells in the public correlation matrix."""
+    if not isinstance(plot, dict) or plot.get('kind') != 'heatmap':
+        return plot
+    counts = next((table for table in tables if table.get('title') == 'Pairwise observation counts'), None)
+    if not counts:
+        return plot
+    rows = {str(row.get('column')): row for row in counts.get('rows', [])}
+    labels = plot.get('labels') or []
+    data = []
+    for cell in plot.get('data', []):
+        if not isinstance(cell, (list, tuple)) or len(cell) < 3:
+            data.append(cell)
+            continue
+        x, y, coefficient = cell[:3]
+        n = cell[3] if len(cell) > 3 else None
+        if n is None and isinstance(x, int) and isinstance(y, int) and 0 <= x < len(labels) and 0 <= y < len(labels):
+            n = rows.get(str(labels[y]), {}).get(str(labels[x]))
+        data.append([x, y, coefficient, n])
+    return {**plot, 'correlation_matrix': True, 'data': data}
+
+
+def public_correlation_pair_counts(coefficient_table, count_tables):
+    """Bound shared pair-count evidence to the coefficient table's displayed dimensions."""
+    counts = next((table for table in count_tables if table.get('title') == 'Pairwise observation counts'), None)
+    if not counts:
+        return None
+    names = [name for name in coefficient_table.get('columns', []) if name != 'column']
+    rows = {str(row.get('column')): row for row in counts.get('rows', [])}
+    return {name: {other: rows.get(name, {}).get(other) for other in names} for name in names}
+
+
 @router.post('/{grant_id}/widgets/{widget_id}/chart')
 def chart(grant_id: str, widget_id: str, body: ChartBody):
     cluster_only()
@@ -199,15 +232,8 @@ def chart(grant_id: str, widget_id: str, body: ChartBody):
         if any(condition.operator not in permitted.get(condition.column, set()) for condition in body.cross_filters):
             raise HTTPException(422, '공유 차트에 표시된 열로만 연동 필터를 적용할 수 있습니다.')
         config = ChartConfig(**widget.get('config', {}))
-        if len(config.cross_filters) + len(body.cross_filters) > 100:
-            raise HTTPException(422, '연동 필터는 저장된 조건을 포함해 100개 이하여야 합니다.')
-        related = [*config.related_filters, *related_conditions(board, body)]
-        if len(related) > 20:
-            raise HTTPException(422, 'Relationship filters including saved conditions must not exceed 20.')
-        if config.related_filters and body.relationship_revision not in {None, config.relationship_revision}:
-            raise HTTPException(409, 'The shared chart relationship revision changed. Ask its owner to update the chart.')
-        revision = config.relationship_revision if config.related_filters else body.relationship_revision
-        config = ChartConfig(**{**config.model_dump(), 'cross_filters': [*config.cross_filters, *body.cross_filters], 'related_filters': related, 'relationship_revision': revision})
+        filters = combined_chart_filters(config, body.cross_filters, related_conditions(board, body), body.relationship_revision)
+        config = config.model_copy(update=filters)
         with scope(board['owner_subject'], board['workspace']):
             job = repository.submit('chart', {'identifier': widget['datasetId'], 'spec': config.model_dump(),
                 'shared_scope': f'{grant_id}:{widget_id}:{board["revision"]}'}, conn=conn)
@@ -408,6 +434,8 @@ def analysis(grant_id: str, widget_id: str):
         if applied is not None:result['applied_parameters']=applied
         if view == 'plot':
             result['plot'] = source.get('plot')
+            if source.get('method') == 'correlation':
+                result['plot'] = public_correlation_plot(result['plot'], source.get('tables', []))
             from ..features.analytics.scenario_receipts import is_scenario,public_plot
             from ..features.analytics.approved_evidence import CLASSIFIERS,public_confusion_plot
             if is_scenario(source):
@@ -422,6 +450,10 @@ def analysis(grant_id: str, widget_id: str):
             if not isinstance(index, int) or not 0 <= index < len(source.get('tables', [])):
                 raise HTTPException(404, '공유 분석 테이블이 없습니다.')
             result['tables'] = [source['tables'][index]]
+            if source.get('method') == 'correlation' and index == 0:
+                pair_counts = public_correlation_pair_counts(result['tables'][0], source.get('tables', []))
+                if pair_counts is not None:
+                    result['tables'][0] = {**result['tables'][0], 'pairwise_counts': pair_counts}
             if source['tables'][index].get('title')=='Welch pairwise contrasts' and source.get('method')=='welch_anova':
                 from ..features.analytics.contrast_receipts import contrast_table
                 result['tables']=[contrast_table(source['tables'][index])]
@@ -519,5 +551,8 @@ def public_insight(value):
     from ..result_basis import public
     result={k:copy.deepcopy(value[k]) for k in ('text','model','generated_at') if k in value}
     result['basis']=public(value.get('basis'))
-    result['metadata']={k:copy.deepcopy(v) for k,v in value.get('metadata',{}).items() if k in {'source_rows','rows','total_columns','matched_columns','offset','has_more','filters','columns','approximation','scope'}}
+    result['metadata']={k:copy.deepcopy(v) for k,v in value.get('metadata',{}).items() if k in {'source_rows','rows','total_columns','matched_columns','offset','has_more','columns','approximation','scope'}}
+    # Guests cannot see private dataset identifiers, filter values, or graph
+    # revisions, so the client must present this as a saved snapshot.
+    result['scope']={'redacted':True}
     return result

@@ -124,7 +124,8 @@ def test_widget_receipt_matches_saved_chart_and_exact_filter(dataset, monkeypatc
     assert error.value.status_code == 410
 
 
-def test_related_chart_revalidates_indirect_inputs_and_relationship_revision(dataset):
+@pytest.mark.parametrize('saved_relation', [False, True])
+def test_related_chart_revalidates_indirect_inputs_and_relationship_revision(dataset, saved_relation):
     source = storage.save('Filter source', pd.DataFrame({'group': ['a', 'b'], 'region': ['east', 'west']}))['id']
     intermediate = storage.save('Relation bridge', pd.DataFrame({'group': ['a', 'b']}))['id']
     keys = [{'source': 'group', 'target': 'group'}]
@@ -133,11 +134,13 @@ def test_related_chart_revalidates_indirect_inputs_and_relationship_revision(dat
         {'id': 'b', 'source': intermediate, 'target': dataset, 'keys': keys},
     ]))
     chart = {'kind': 'bar', 'title': 'Orders', 'x': 'group', 'y': 'x'}
-    assets.save_local('board', 'Dashboard', [{'id': 'widget', 'datasetId': dataset, 'config': chart}], None)
     related = [{'dataset_id': source, 'filters': [{'column': 'region', 'operator': 'in', 'values': ['east']}]}]
-    result = execution.chart(dataset, ChartRequest(**chart, related_filters=related,
-                                                    relationship_revision=graph.revision, prompt_evidence=True))
-    query = dashboard_request(dataset, result['prompt_evidence'], related=related, revision=graph.revision)
+    rendered = {**chart, 'related_filters': related, 'relationship_revision': graph.revision}
+    assets.save_local('board', 'Dashboard', [{'id': 'widget', 'datasetId': dataset,
+                                              'config': rendered if saved_relation else chart}], None)
+    result = execution.chart(dataset, ChartRequest(**rendered, prompt_evidence=True))
+    query = dashboard_request(dataset, result['prompt_evidence'], related=[] if saved_relation else related,
+                              revision=None if saved_relation else graph.revision)
     evidence = resolve_prompt_evidence(query)
     assert evidence['state'] == 'ready'
     assert evidence['facts']['source_rows'] == 2
@@ -210,3 +213,20 @@ def test_v2_job_transport_verifies_local_actor_and_model_policy(dataset, monkeyp
         conn.execute("UPDATE jobs SET status='running',result=NULL WHERE id='suggestions'")
     with scope('owner', 'local'):
         assert jobs.get('suggestions')['status'] == 'running'
+
+
+def test_widget_prompt_accepts_only_the_saved_and_interactive_population(dataset):
+    saved = {'column': 'group', 'operator': 'in', 'values': ['a']}
+    live = {'column': 'x', 'operator': 'range', 'lower': 2}
+    chart = {'kind': 'bar', 'x': 'group', 'y': 'x', 'aggregation': 'sum'}
+    assets.save_local('board', 'Sales', [{'id': 'widget', 'datasetId': dataset,
+                                         'config': {**chart, 'cross_filters': [saved]}}], None)
+
+    def evidence(filters):
+        rendered = execution.chart(dataset, ChartRequest(**chart, cross_filters=filters, prompt_evidence=True))
+        return resolve_prompt_evidence(dashboard_request(dataset, rendered['prompt_evidence'], filters=[live]))
+
+    full_scope = evidence([saved, live])
+    assert full_scope['state'] == 'ready' and full_scope['facts']['source_rows'] == 1
+    assert evidence([live])['state'] == 'unconfirmed'
+    assert evidence([saved])['state'] == 'unconfirmed'

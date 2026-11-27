@@ -1,4 +1,5 @@
 {
+  "Shared explanation is a saved snapshot; its original filter conditions are private.": "La spiegazione condivisa mostra il risultato al momento del salvataggio. Le condizioni di filtro originali sono private.",
   "Select the outcome to explain or predict (Y).": "Seleziona la variabile da spiegare o prevedere (Y).",
   "The browser session disconnected. This task was stopped.": "La connessione con la scheda di origine è stata persa. L’attività è stata interrotta.",
   "Unlimited": "Senza limiti",

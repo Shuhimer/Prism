@@ -65,6 +65,12 @@ def test_pearson_pairwise_observation_counts_match_dataframe_path(engine,monkeyp
         counts={row['column']:row for row in table['rows']}
         assert counts['a']['a']==5 and counts['b']['b']==5
         assert counts['a']['b']==counts['b']['a']==4
+        coefficient={row['column']:row for row in result['tables'][0]['rows']}
+        assert coefficient['a']['b']==pytest.approx(1.)
+        cells={(cell[0],cell[1]):cell for cell in result['plot']['data']}
+        assert result['plot']['correlation_matrix'] is True
+        assert cells[(0,1)][2]==pytest.approx(1.) and cells[(0,1)][3]==4
+        assert cells[(1,0)][2]==pytest.approx(1.) and cells[(1,0)][3]==4
 
 
 def test_pearson_constant_pairs_remain_unavailable_with_positive_counts():

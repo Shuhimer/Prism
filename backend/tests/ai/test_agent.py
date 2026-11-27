@@ -25,6 +25,26 @@ def test_metadata_exact_filtered_and_no_rows(dataset):
     assert empty['rows'] == 0 and empty['columns'][0]['median'] is None
 
 
+def test_metadata_uses_dashboard_relationship_filters_and_revision(dataset):
+    from app.features.relationships import service
+    from app.features.relationships.schemas import Graph
+    dimension = storage.save('regions', pd.DataFrame({'area': ['a', 'b']}))['id']
+    graph = service.save(Graph(relationships=[{'id': 'area-target', 'source': dimension, 'target': dataset,
+        'keys': [{'source': 'area', 'target': 'group'}]}]))
+    result = agent.metadata(dataset, {'columns': ['x'], 'related_filters': [
+        {'dataset_id': dimension, 'filters': [{'column': 'area', 'operator': 'in', 'values': ['b']}]}
+    ], 'relationship_revision': graph.revision})
+    assert result['rows'] == 2
+    assert result['columns'][0]['mean'] == 3
+    assert result['related_filter_count'] == 1
+    assert result['filters'] == [] and 'related_filters' not in result
+    with pytest.raises(HTTPException) as error:
+        agent.metadata(dataset, {'columns': ['x'], 'related_filters': [
+            {'dataset_id': dimension, 'filters': [{'column': 'area', 'operator': 'in', 'values': ['b']}]}
+        ], 'relationship_revision': graph.revision - 1})
+    assert error.value.status_code == 409
+
+
 def test_builder_batch_context_is_bounded_and_active_index_is_valid(dataset):
     chart={'kind':'bar','x':'group','y':'x'}
     context=agent.BuilderBatchContext(charts=[chart]*100,active_index=99)
@@ -181,9 +201,17 @@ def test_shared_sanitizer_and_job_redaction():
     board = {'grant_id': 'grant', 'id': 'owner', 'name': 'board', 'revision': 3, 'widgets': [{'id': 'a', 'kind': 'agent', 'datasetId': 'secret-dataset', 'config': {'title': 'Insight'}, 'agentColumns': ['x'], 'agentPrompt': 'Explain'}]}
     sanitized = shared_boards.sanitized(board)
     assert 'secret-dataset' not in json.dumps(sanitized)
-    job = dict(id='job', kind='agent_insight', status='succeeded', created_at='', updated_at='', error=None, result={'value': {'metadata': {'dataset_id': 'secret-dataset', 'rows': 4}, 'text': 'ok'}})
+    private = {'dataset_id':'secret-dataset','rows':4,'filters':[{'column':'region','operator':'in','values':['private-direct']}],
+        'related_filter_count':1,'columns':[{'name':'amount','mean':4}]}
+    scope={'dataset_id':'secret-dataset','filters':[{'column':'region','operator':'in','values':['private-direct']}],
+        'related_filters':[{'dataset_id':'secret-dimension','filters':[{'column':'area','operator':'in','values':['private-related']}]}]}
+    job = dict(id='job', kind='agent_insight', status='succeeded', created_at='', updated_at='', error=None, result={'value': {'metadata': private, 'scope':scope,'text': 'ok'}})
     result = shared_boards.scoped_job(job, 'grant')
     assert 'dataset_id' not in result['result']['value']['metadata']
+    assert result['result']['value']['metadata']['rows']==4
+    assert result['result']['value']['metadata']['columns']==[{'name':'amount','mean':4}]
+    assert result['result']['value']['scope']=={'redacted':True}
+    assert 'private-direct' not in json.dumps(result) and 'private-related' not in json.dumps(result) and 'secret-dimension' not in json.dumps(result)
     assert job['result']['value']['metadata']['dataset_id'] == 'secret-dataset'
     assert result['poll_url'] == '/shared-dashboards/grant/jobs/job'
 

@@ -14,3 +14,21 @@ export function analysisRowCounts(result:Pick<AnalysisResult,'used_rows'|'droppe
  };
  return {perColumn,used:display('used_rows'),excluded:display('dropped_rows')};
 }
+
+/** Self-correlations use one column and are not part of the between-variable range. */
+export function pairwiseRowRange(result:Pick<AnalysisResult,'tables'>, format:(n:number)=>string, unknown:string){
+ const counts=result.tables.find(table=>table.title==='Pairwise observation counts');
+ if(!counts)return unknown;
+ let minimum=Infinity, maximum=-Infinity;
+ for(const row of counts.rows){
+  for(const column of counts.columns){
+   if(column==='column'||column===row.column)continue;
+   const count=row[column];
+   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)return unknown;
+   minimum=Math.min(minimum,count);
+   maximum=Math.max(maximum,count);
+  }
+ }
+ if(maximum<0)return unknown;
+ return minimum===maximum?format(minimum):`${format(minimum)}–${format(maximum)}`;
+}
