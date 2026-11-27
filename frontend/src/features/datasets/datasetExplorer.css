@@ -103,3 +103,6 @@
   .dataset-overview .overview-stat:nth-child(n){display:block}
   .dataset-overview .overview-stat:nth-child(3){border-inline-start:0}
 }
+
+.exploration-empty{padding:20px 12px;text-align:center;color:var(--text-muted)}
+.exploration-empty p{margin:0 0 6px}

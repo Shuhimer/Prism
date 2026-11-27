@@ -70,7 +70,13 @@ def run(url,provider,out,rows):
    expect(page.get_by_role('button',name=label('Sort by {0}').replace('{0}',label('Median')),exact=True)).to_have_count(1)
    expect(page.get_by_role('button',name=label('Sort by {0}').replace('{0}',label('Standard deviation')),exact=True)).to_have_count(1)
    shot('04-cached-statistics.png');assert len(requests)==before
-   tab('컬럼 정보');search.fill('TIMESTAMP');expect(page.get_by_role('gridcell').filter(has_text='recorded_at')).to_have_count(1);shot('05-schema-search.png')
+   tab('컬럼 정보');expect(search).to_have_value('')
+   search.fill('no-column-matches-this');panel=page.locator('.data-exploration [role=tabpanel]')
+   expect(panel.locator('.exploration-empty [role=status]')).to_have_text(label('No matching columns.'))
+   tab('기술 통계');expect(search).to_have_value('amount')
+   tab('컬럼 정보');panel.get_by_role('button',name=label('Clear search')).click()
+   expect(search).to_have_value('');expect(search).to_be_focused()
+   search.fill('TIMESTAMP');expect(page.get_by_role('gridcell').filter(has_text='recorded_at')).to_have_count(1);shot('05-schema-search.png')
    # Arrow keys switch tabs with correct selected state.
    distribution_start=len(distributions())
    page.get_by_role('tab',name='컬럼 정보',exact=True).press('ArrowLeft');expect(page.get_by_role('tab',name='분포',exact=True)).to_have_attribute('aria-selected','true')
@@ -140,6 +146,16 @@ def run(url,provider,out,rows):
    child=page.request.get(url+'/api/datasets/'+corrected['id']).json()
    assert next(c for c in child['columns'] if c['name']=='recorded_at')['dtype']=='DATE'
    assert corrected['lineage']['parents'][0]['id']==identifier
+   text_file='Explorer categories only.csv'
+   uploaded=page.request.post(url+'/api/datasets',multipart={'file':{'name':text_file,'mimeType':'text/csv','buffer':b'region,channel\nNorth,web\nSouth,phone\n'}})
+   assert uploaded.ok,uploaded.text()
+   page.goto(url+'/?view=work');page.locator('#library-data-tab').click()
+   page.locator('.dataset-list button').filter(has_text=text_file).click()
+   navigation_item(page,'데이터 탐색').click();tab('기술 통계')
+   panel=page.locator('.data-exploration [role=tabpanel]')
+   expect(panel.get_by_text(label('This dataset has no numeric columns to summarize.'),exact=True)).to_be_visible()
+   panel.get_by_role('button',name=label('View distributions')).click()
+   expect(page.get_by_role('tab',name='분포',exact=True)).to_have_attribute('aria-selected','true')
    assert not errors,errors
    (out/'result.json').write_text(json.dumps({'rows':n,'columns':300,'lazy_unique_columns':len({r['body']['column'] for r in distributions()}),'source_order_keyboard':True,'decimal_distribution':True,'scope_validation':True,'category_paging_search':True,'popup_preserves_first_basis':True,'explicit_retry':True,'metadata_no_source_queries':True,'typed_cell_filter':True,'header_multi_sort':True,'auto_type_preview':True,'manual_type_roundtrip':True,'source_unchanged':True,'responsive_widths':[1600,780,390],'page_errors':errors},indent=2)+'\n')
    print('PASS: 300 columns; lazy distribution, decimal, cached metadata, table sorting/filtering, keyboard, scope, category paging/search, retry, light/dark responsive')

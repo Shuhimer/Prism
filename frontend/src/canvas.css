@@ -170,3 +170,7 @@
 .shelf-thumb.widget-glyph small{color:var(--text-muted);font-size:8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .shelf-placement-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px 12px;flex-wrap:wrap}.shelf-placement-actions>span{color:var(--text-muted);font-size:12px}.shelf-placement-actions button{display:inline-flex;align-items:center;gap:6px}
+
+.dashboard-widget .dashboard-chart-empty { flex:1; min-height:0; justify-content:safe center; overflow:auto; padding:12px; }
+.dashboard-chart-empty p { max-width:100%; }
+.empty-filter-value { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

@@ -1,4 +1,7 @@
 {
+  "No numeric summaries are available for this dataset.": "이 데이터셋에는 조회할 수치 요약 통계가 없습니다.",
+  "This dataset has no numeric columns to summarize.": "이 데이터셋에는 기술 통계를 계산할 수치형 컬럼이 없습니다.",
+  "View distributions": "분포 보기",
   "Show all columns": "전체 컬럼 보기",
   "Source updates are not applied automatically to this dataset.": "원본 변경 사항은 이 데이터셋에 자동 반영되지 않습니다.",
   "Missing cells": "결측 셀",
@@ -6198,5 +6201,8 @@
   "Selects the largest measure value within each group.": "그룹별로 가장 큰 측정값을 구합니다.",
   "Rows matching filters: {0} of {1}": "필터 적용 행 수 · 전체 {1}행 중 {0}행",
   "Showing {0} points": "표시한 점 {0}개",
-  "Sampled points: {0}": "표본 점 {0}개"
+  "Sampled points: {0}": "표본 점 {0}개",
+  "No matching rows": "조건에 맞는 행이 없습니다",
+  "Saved chart filters apply.": "차트에 저장된 필터가 적용되어 있습니다.",
+  "Clear linked selections for this chart": "이 차트에 전달된 선택 해제"
 }

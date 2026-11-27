@@ -17,17 +17,24 @@ export type DataExplorationProps = {
   dataset: Dataset; onPrepare?:(column:string)=>void; onFocus?: (focus:ExplorationFocus)=>void; onManage: () => void; onSummarize: (column?: string) => void; onChart: (column?: string) => void; onReturnToAnalysis?: () => void;
 };
 export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,onChart,onReturnToAnalysis}:DataExplorationProps){
-  const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
+  const [tab,setTab]=useState<Tab>('preview');
+  const [searches,setSearches]=useState({datasetId:dataset.id,schema:'',summary:''});
+  const searchField=useRef<HTMLInputElement>(null);
+  const query=searches.datasetId===dataset.id&&(tab==='schema'||tab==='summary')?searches[tab]:'';
+  function setQuery(section:'schema'|'summary',value:string){
+    setSearches(previous=>({...(previous.datasetId===dataset.id?previous:{datasetId:dataset.id,schema:'',summary:''}),[section]:value}));
+  }
   useEffect(()=>{if(tab!=='distribution')onFocus?.({datasetId:dataset.id,tab,selection:'none'});},[dataset.id,tab,onFocus]);
   const id=useId(),list=useRef<HTMLDivElement>(null);
   const [missingDataset,setMissingDataset]=useState<string>();
   const missingOnly=missingDataset===dataset.id;
+  const metadataCount=tab==='summary'?dataset.summary.length:dataset.columns.length;
   const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query,missingOnly):{columns:[],rows:[]},[dataset,tab,query,missingOnly]);
-  function focusSchemaTab(){
-    list.current?.querySelector<HTMLButtonElement>(`[id="${id}-schema"]`)?.focus();
+  function focusTab(target:Tab){
+    list.current?.querySelector<HTMLButtonElement>(`[id="${id}-${target}"]`)?.focus();
   }
   function inspectMissing(){
-    setMissingDataset(dataset.id);setQuery('');setTab('schema');focusSchemaTab();
+    setMissingDataset(dataset.id);setQuery('schema','');setTab('schema');focusTab('schema');
   }
   return <><DatasetOverview dataset={dataset} onInspectMissing={inspectMissing}/><section className="panel data-exploration" aria-label={t('데이터 탐색')}>
     <div className="exploration-toolbar">
@@ -44,8 +51,17 @@ export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
       {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer onPrepare={onPrepare} key={dataset.id} dataset={dataset} onFocus={onFocus} onSummarize={onSummarize} onChart={onChart}/>:<>
-        <div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(event.target.value)}/></label>{tab==='schema'&&missingOnly&&<button type="button" className="button" onClick={()=>{setMissingDataset(undefined);focusSchemaTab();}} aria-label={t('Show all columns')}>{t('Columns with missing values')} <X size={13} aria-hidden="true"/></button>}<span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,tab==='summary'?dataset.summary.length:dataset.columns.length])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>
-        <Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/>
+        {metadataCount>0&&<div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input ref={searchField} type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(tab,event.target.value)}/></label>{tab==='schema'&&missingOnly&&<button type="button" className="button" onClick={()=>{setMissingDataset(undefined);focusTab('schema');}} aria-label={t('Show all columns')}>{t('Columns with missing values')} <X size={13} aria-hidden="true"/></button>}<span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,metadataCount])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>}
+        {metadataCount>0&&<div hidden={!metadata.rows.length}><Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/></div>}
+        {!metadata.rows.length&&<div className="exploration-empty">
+          {tab==='summary'&&!dataset.summary.length ? <>
+            <p role="status">{t(dataset.columns.some(column=>column.numeric)?'No numeric summaries are available for this dataset.':'This dataset has no numeric columns to summarize.')}</p>
+            {dataset.columns.length>0&&<button type="button" className="text-button" onClick={()=>{setTab('distribution');focusTab('distribution');}}>{t('View distributions')}</button>}
+          </> : <>
+            <p role="status">{t('No matching columns.')}</p>
+            {query.trim()&&<button type="button" className="text-button" onClick={()=>{setQuery(tab,'');searchField.current?.focus();}}>{t('Clear search')}</button>}
+          </>}
+        </div>}
       </>}
     </div>
     <div className="explorer-management-link"><button type="button" className="text-button" onClick={onManage}>{t('Manage source and column types')}</button></div>

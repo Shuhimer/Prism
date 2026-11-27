@@ -1,4 +1,7 @@
 {
+  "No numeric summaries are available for this dataset.": "No numeric summaries are available for this dataset.",
+  "This dataset has no numeric columns to summarize.": "This dataset has no numeric columns to summarize.",
+  "View distributions": "View distributions",
   "Show all columns": "Show all columns",
   "Source updates are not applied automatically to this dataset.": "Source updates are not applied automatically to this dataset.",
   "Missing cells": "Missing cells",
@@ -6198,5 +6201,8 @@
   "Selects the largest measure value within each group.": "Selects the largest measure value within each group.",
   "Rows matching filters: {0} of {1}": "Rows matching filters: {0} of {1}",
   "Showing {0} points": "Showing {0} points",
-  "Sampled points: {0}": "Sampled points: {0}"
+  "Sampled points: {0}": "Sampled points: {0}",
+  "No matching rows": "No matching rows",
+  "Saved chart filters apply.": "Saved chart filters apply.",
+  "Clear linked selections for this chart": "Clear linked selections for this chart"
 }
