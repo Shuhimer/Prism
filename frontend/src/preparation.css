@@ -41,7 +41,7 @@
 .prepare-formula .prepare-fields>button{grid-column:1/-1;justify-self:start}
 @container(max-width:620px){.prepare-fields,.prepare-source,.prepare-formula .prepare-fields{grid-template-columns:minmax(0,1fr)}}
 
-.prepare-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.prepare-quick>span{flex-basis:100%;color:var(--text-muted);font-size:12px}.prepare-step-details>summary{cursor:pointer;font-weight:600;margin:10px 0 16px;overflow-wrap:anywhere}.prepare-step-heading{flex-wrap:wrap}.prepare-step-hint{padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-muted);font-size:12px}.prepare-help{margin:12px 0;color:var(--text-muted)}.prepare-help summary{cursor:pointer;font-size:12px}
+.prepare-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.prepare-quick>span{flex-basis:100%;color:var(--text-muted);font-size:12px}.prepare-step-details>summary{cursor:pointer;font-weight:600;margin:10px 0 16px;overflow-wrap:anywhere}.prepare-step-heading{flex-wrap:wrap}.prepare-step-hint{padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-muted);font-size:12px}
 
 
 

@@ -74,40 +74,13 @@
 }
 .builder-layout .config-title h2 { flex-shrink:0; font-size:14px; }
 
-.chart-mapping-disclosure {
-  min-width: 0;
-  margin: 0 0 8px;
-  border: 1px solid var(--divider);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.chart-mapping-disclosure > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
-  padding: 6px 11px;
-  border-radius: inherit;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
-}
-.chart-mapping-disclosure > summary::-webkit-details-marker { display: none; }
-.chart-mapping-disclosure > summary::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  flex: none;
-  margin-inline-end: 2px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
-}
-.chart-mapping-disclosure[open] > summary::after { transform: rotate(225deg); }
-.chart-mapping-disclosure > summary:hover { background: var(--surface-muted); }
+.chart-column-recommendations { min-width:0; margin-block-end:8px; font-size:12px; }
+.chart-recommendation-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; }
+.chart-recommendation-actions button[aria-expanded] { color:var(--text-muted); }
+.chart-recommendation-actions button[aria-expanded=true] svg { transform:rotate(180deg); }
+.chart-preview-title { display:flex; align-items:center; min-width:0; }
+.chart-preview-title h2, .chart-preview-title h3 { min-width:0; overflow-wrap:anywhere; }
+.chart-caption .chart-row-scope { display:inline-flex; align-items:center; flex-wrap:wrap; }
 .chart-mapping-body {
   display: grid;
   gap: 6px;
@@ -121,4 +94,4 @@
 .chart-mapping-body dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .chart-mapping-body dt { color: var(--text-muted); }
 .chart-mapping-body dd { margin: 0; font-weight: 600; }
-.chart-mapping-body button { justify-self: start; }
+.chart-mapping-body[hidden] { display:none; }

@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "El modo local no tiene autenticación. Cualquier persona que acceda a este servicio tiene permisos de administrador.",
+  "Use authenticated cluster mode for shared deployments.": "Para implementaciones compartidas, usa el modo de clúster autenticado.",
+  "Shared deployment guidance": "Orientación para implementaciones compartidas",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "La explicación compartida refleja el resultado guardado. Las condiciones de filtro originales son privadas.",
   "Select the outcome to explain or predict (Y).": "Selecciona la variable de resultado (Y) que quieres explicar o predecir.",
   "The browser session disconnected. This task was stopped.": "Se perdió la conexión con la pestaña de origen. La tarea se ha detenido.",

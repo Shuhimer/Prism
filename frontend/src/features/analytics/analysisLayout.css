@@ -57,6 +57,8 @@
 
 .analysis-settings-fields{border:0;margin:0;min-width:0}
 .analysis-role-settings{border:0;margin:0;padding:0;min-width:0}
+.analysis-model-parameters{margin-top:12px}
+.analysis-model-parameters>h3{font-size:12px;font-weight:600;margin:0 0 8px}
 .analysis-results{scroll-margin-top:84px}
 .analysis-results:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .analysis-progress{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:240px;padding:28px 20px;text-align:center;overflow-wrap:anywhere}

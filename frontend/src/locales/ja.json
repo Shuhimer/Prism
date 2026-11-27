@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "ローカルモードでは認証されません。このサービスにアクセスできる人は誰でも管理者権限を持ちます。",
+  "Use authenticated cluster mode for shared deployments.": "共有環境では、認証付きのクラスター モードを使用してください。",
+  "Shared deployment guidance": "共有環境向けの案内",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "共有された説明は保存時点の結果です。元のフィルター条件は非公開です。",
   "Select the outcome to explain or predict (Y).": "説明または予測する目的変数（Y）を選択してください。",
   "The browser session disconnected. This task was stopped.": "開始元のタブとの接続が切れたため、タスクを停止しました。",

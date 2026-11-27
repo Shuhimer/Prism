@@ -1,5 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowDownToLine,Plus,Pencil} from 'lucide-react';
+import {HelpTip} from '../inputs/HelpTip';
+import {chartGuidance} from './chartGuidance';
 import {requestChartPreview} from './previewScheduler';
 import {t} from '../../i18n';
 import {ChartView,exportImage,type ChartInstance} from './ChartView';
@@ -38,7 +40,7 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
  const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,renderKey,language]);
  const title=(showTitle||config.auto_title)&&config.title ? config.title : `${config.x} × ${config.y}`;
  return <article ref={node} className="panel batch-chart-card" aria-label={title}>
-  <div className="preview-heading"><h3 title={config.title}>{title}</h3><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${title}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
+  <div className="preview-heading"><div className="chart-preview-title"><h3 title={config.title}>{title}</h3><HelpTip label={t('How to read this chart')}>{t(chartGuidance[config.kind].read)}</HelpTip></div><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${title}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
    <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${title}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>
    <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${title}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
   </div></div>

@@ -10,7 +10,8 @@
 .metric-information-body dd { margin:0; overflow-wrap:anywhere; }
 .metric-information-body code { white-space:normal; overflow-wrap:anywhere; }
 .metric-information-body>p { margin-top:18px; }
-.metric-information-body details { font-size:12px; margin-top:14px; }
-.metric-information-body summary { cursor:pointer; font-weight:600; padding-block:8px; }
-.metric-information-body details p { overflow-wrap:anywhere; }
+.metric-calculation-scope { margin-top:14px; }
+.metric-calculation-scope h3 { margin:0; font-size:13px; }
+.metric-calculation-scope code { display:block; margin-top:6px; }
+.metric-calculation-scope p { margin:6px 0 0; overflow-wrap:anywhere; line-height:1.5; font-size:12px; }
 @media(max-width:420px){.metric-information-body dl{grid-template-columns:minmax(0,1fr);gap:5px}.metric-information-body dd{margin-bottom:12px}}

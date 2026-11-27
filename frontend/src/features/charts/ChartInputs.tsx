@@ -20,14 +20,7 @@ export function ChartInputs({dataset,config,setConfig,issues,ySelection}:{ySelec
   const validation=issues||chartInputIssues(config,dataset);
   const yInput=!noY.has(kind)&&select(aggregate&&config.aggregation==='count'?t('Counted column'):guide.y?t(guide.y):kind==='forest'?t('Supplied estimate'):['pacf','acf'].includes(kind)?t('Measured column (numeric)'):kind==='bump'?t('Ranked measure'):kind==='bland_altman'?t('Second measurement (B)'):kind==='candlestick'?t('Open price'):kind==='dumbbell'?t('Starting measure (A)'):kind==='geo'?t('Latitude'):['qq','ecdf'].includes(kind)?t('Measured column (numeric)'):t('Y · measure / coordinate'),'y',kind==='bump'||config.aggregation!=='count'||!aggregate,pointKinds.has(kind));
   return <>
-    <details key={kind} open={validation.length>0} className="chart-mapping-guide chart-mapping-disclosure" data-chart-guide={kind}>
-      <summary>{t('Chart input guide')}</summary>
-      <div className="chart-mapping-body">
-      <p>{t(guide.inputs)}</p>
-      <strong>{t('How to read this chart')}</strong>
-      <p>{t(guide.read)}</p>
-      </div>
-    </details>
+    {!!validation.length&&<p className="small-note" data-chart-guide={kind}>{t(guide.inputs)}</p>}
     {kind==='missingness'&&<><SelectField label={t('Missingness view')} value={config.missingness_view||'patterns'} options={[{value:'patterns',label:t('NULL patterns')},{value:'co_missing',label:t('Co-missing matrix')}]} onChange={value=>change('missingness_view',value as ChartConfig['missingness_view'])}/><FeatureSelector label={t('Columns to audit')} options={columns.map(column=>column.name)} value={config.dimensions||[]} limit={config.missingness_view==='co_missing'?20:8} onChange={value=>change('dimensions',value)}/><p className="small-note">{t('NULL-only policy')}. {t('Numeric nonfinite values and blank text are not treated as NULL. Pattern cells are informational and do not filter source rows.')}</p></>}
     {!noX.has(kind)&&select(guide.x?t(guide.x):kind==='forest'?t('Estimate label'):kind==='gantt'?t('Start time'):['pacf','acf'].includes(kind)?t('Order column'):kind==='bump'?t('Period column'):kind==='bland_altman'?t('First measurement (A)'):kind==='candlestick'?t('Candle time'):kind==='mosaic'?t('First category'):kind==='dumbbell'?t('Category'):kind==='geo'?t('Longitude'):['network','sankey'].includes(kind)?t('Source node'):['box','violin'].includes(kind)?t('Group / time bucket (optional)'):t('X · category, numeric or time'),'x',pointKinds.has(kind)||kind==='geo'||kind==='bland_altman',pointKinds.has(kind),t('컬럼을 선택하세요'))}
     {ySelection?<FeatureSelector label={t('Y columns')} options={batchColumns(dataset,config)} value={ySelection.value} limit={MAX_BATCH_CHARTS} onChange={ySelection.onChange}/>:yInput}

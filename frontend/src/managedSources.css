@@ -2,3 +2,6 @@
 .managed-opt-in{display:flex;align-items:center;gap:8px;line-height:1.6}.managed-opt-in input{accent-color:var(--accent)}.board-source-status{margin-bottom:16px}.board-source-status>summary{cursor:pointer;padding:12px 0;color:var(--text-muted);font-size:12px}.board-source-status .managed-source{margin-top:10px}.managed-source .managed-source{padding:12px 0 0;border:0;margin-top:10px;box-shadow:none}
 .board-source-status>summary .badge{margin-left:10px}
 .managed-source .badge,.board-source-status>summary .badge{white-space:normal;overflow-wrap:anywhere}.managed-source .small-note,.managed-source .modeler-error{overflow-wrap:anywhere}.managed-source .source-schedule input{width:100%;min-width:140px}
+
+.source-pin-note>details>summary{width:fit-content;cursor:pointer}
+.source-pin-note>details p{overflow-wrap:anywhere}

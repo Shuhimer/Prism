@@ -27,7 +27,7 @@ with sync_playwright() as pw:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
             if name=='builder':
                 expect(page.locator('main .overview')).to_have_count(0)
-                assert page.locator('.page-help').get_attribute('open') is None
+                expect(page.locator('.page-intro .help-tip-trigger')).to_have_attribute('aria-expanded','false')
                 expect(page.locator('.data-preview [role="grid"]')).to_have_count(0)
                 preview=page.locator('.data-preview').get_by_role('button',name=L('펼치기'),exact=False)
                 preview.click();expect(page.locator('.data-preview [role="grid"]')).to_be_visible(timeout=15000)

@@ -136,34 +136,6 @@ html[dir=rtl] .navigation-left .navigation-category > svg:last-child { transform
 .workspace-page-heading .page-intro { display: flex; align-items: center; gap: 7px; }
 .workspace-page-heading .page-intro h1 { margin: 0; font-size: clamp(20px, 1.7vw, 26px); line-height: 1.32; }
 .workspace-page-heading .page-actions { padding: 0; }
-.workspace-page-heading .page-help { position: relative; margin: 0; }
-.workspace-page-heading .page-help > summary {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 32px;
-  color: var(--text-muted);
-  border-radius: 5px;
-  list-style: none;
-}
-.workspace-page-heading .page-help > summary::-webkit-details-marker { display: none; }
-.workspace-page-heading .page-help > summary:hover { color: var(--accent); background: var(--accent-subtle); }
-.workspace-page-heading .page-help > summary:focus-visible { outline: 2px solid var(--focus); }
-.workspace-page-heading .page-help[open] > p {
-  position: absolute;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-start: 0;
-  z-index: 25;
-  width: max-content;
-  max-width: min(300px, 52vw);
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--divider);
-  border-radius: 6px;
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: 0 4px 16px var(--shadow);
-}
 .workspace-page-heading .workspace-context {
   display: flex;
   align-items: center;
@@ -180,13 +152,6 @@ html[dir=rtl] .navigation-left .navigation-category > svg:last-child { transform
 .workspace-context > strong { font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
 .workspace-context > small { padding-inline-start: 7px; border-inline-start: 1px solid var(--divider); }
 @media (max-width: 700px) {
-  .workspace-page-heading .page-help { position: static; }
-  .workspace-body .workspace-page-heading { position: relative; }
-  .workspace-page-heading .page-help[open] > p {
-    inset: calc(100% + 4px) 0 auto;
-    width: auto;
-    max-width: 100%;
-  }
   .app-shell[data-navigation=top] .workspace-page-heading .workspace-context,
   .app-shell[data-library=false] .workspace-page-heading .workspace-context { display: none; }
 }

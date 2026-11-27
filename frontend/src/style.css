@@ -79,7 +79,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus)!important;box-
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:auto;scrollbar-color:var(--text-muted) var(--surface-muted)}}
 
 /* Progressive disclosure keeps working content above the fold. */
-.page-help,.method-help{font-size:12px;color:var(--text-muted);margin-top:6px}.page-help summary,.method-help summary{cursor:pointer;width:fit-content}.page-help[open] p{max-width:720px;margin:8px 0 0;line-height:1.6}.page-heading{margin-bottom:18px}.workspace-context{min-height:32px;margin-bottom:12px;padding-block:6px}.workspace-context small{color:var(--text-muted)}
+.method-help{font-size:12px;color:var(--text-muted);margin-top:6px}.method-help summary{cursor:pointer;width:fit-content}.page-heading{margin-bottom:18px}.workspace-context{min-height:32px;margin-bottom:12px;padding-block:6px}.workspace-context small{color:var(--text-muted)}
 .method-picker:not([open])>summary{padding-block:12px}.chart-selector>.section-heading .muted{display:none}.chart-selector>.section-heading{margin-bottom:4px}
 .canvas-add-menu{margin:8px 0}.canvas-add-menu>summary{display:list-item;cursor:pointer;width:fit-content;border:1px solid var(--border);border-radius:6px;padding:7px 12px;color:var(--text);background:var(--surface)}.canvas-add-menu .canvas-addbar{padding:10px 0;flex-wrap:wrap}
 

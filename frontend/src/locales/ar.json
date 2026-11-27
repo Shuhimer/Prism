@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "الوضع المحلي بلا مصادقة. لكل من يستطيع الوصول إلى هذه الخدمة صلاحيات المسؤول.",
+  "Use authenticated cluster mode for shared deployments.": "للنشر المشترك، استخدم وضع المجموعة مع المصادقة.",
+  "Shared deployment guidance": "إرشادات النشر المشترك",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "يعرض الشرح المشترك النتائج وقت الحفظ. شروط التصفية الأصلية خاصة.",
   "Select the outcome to explain or predict (Y).": "اختر متغير النتيجة (Y) الذي تريد تفسيره أو التنبؤ به.",
   "The browser session disconnected. This task was stopped.": "انقطع الاتصال بعلامة التبويب التي بدأت المهمة، فتوقفت المهمة.",

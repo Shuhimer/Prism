@@ -13,6 +13,8 @@ def run_settings(url,out,datasets):
   source=datasets[0];board={'name':'Settings report review','widgets':[{'id':'a','kind':'chart','datasetId':source['id'],'config':{'kind':'bar','x':'region','y':'amount','aggregation':'sum','title':'Revenue'},'placed':True,'layout':{'x':0,'y':0,'w':650,'h':350,'z':1}},{'id':'b','kind':'table','datasetId':source['id'],'config':{'title':'Details'},'tableColumns':['id','region','amount'],'placed':True,'layout':{'x':670,'y':0,'w':650,'h':350,'z':2}}]}
   r=p.request.put(url+'/api/dashboards/settings-review',data=board);assert r.ok,r.text()
   p.goto(url+'/?view=work');p.get_by_role('button',name='설정 열기',exact=True).click();d=p.get_by_role('dialog',name='설정',exact=True)
+  warning=d.locator('.settings-local-warning');expect(warning).to_contain_text('로컬 모드에는 인증이 없습니다.')
+  warning.get_by_role('button',name='공유 배포 안내 · 도움말',exact=True).click();expect(p.get_by_role('tooltip')).to_contain_text('공유 배포에는 인증된 클러스터 모드를 사용하세요.');p.screenshot(path=str(out/'00-local-mode-warning.png'));p.keyboard.press('Escape')
   def tab(label):d.locator('nav').get_by_role('button',name=label,exact=True).click()
   def shot(name):
    expect(d.locator('p[role=status]').filter(has_text='처리 중…')).to_have_count(0,timeout=30000)

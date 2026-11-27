@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "В локальном режиме нет аутентификации. Любой пользователь с доступом к службе имеет права администратора.",
+  "Use authenticated cluster mode for shared deployments.": "Для совместного развертывания используйте кластерный режим с аутентификацией.",
+  "Shared deployment guidance": "Рекомендации для совместного развертывания",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "Общее пояснение отражает результат на момент сохранения. Исходные условия фильтрации скрыты.",
   "Select the outcome to explain or predict (Y).": "Выберите зависимую переменную (Y) для объяснения или прогноза.",
   "The browser session disconnected. This task was stopped.": "Соединение с исходной вкладкой потеряно. Задача остановлена.",

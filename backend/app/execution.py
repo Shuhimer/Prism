@@ -88,7 +88,9 @@ def chart(identifier,config):
             if metric and metric.get('calculation','aggregate')!='aggregate':
                 from . import sql_charts
                 result=sql_charts.prepare(identifier,effective)
-                result['note']+=' · Typed KPI aggregate (DuckDB spill); zero denominator is missing'
+                result['note'] += ' · Typed KPI aggregate (DuckDB spill)'
+                if metric['calculation'] == 'ratio':
+                    result['note'] += '; zero denominator is missing'
             else:result=_chart(identifier,effective)
         result = finish_chart(identifier,effective,result,metric)
         if getattr(config, 'prompt_evidence', False) and config.include_selections:

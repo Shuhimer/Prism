@@ -44,9 +44,31 @@ def _row(conn, identifier, version=None):
                            (identity().workspace, identifier, number)).fetchone()
     if not row:
         raise HTTPException(404, 'The pinned metric version is unavailable. Select an existing version explicitly.')
-    return {**json.loads(row['definition']), 'id': identifier, 'version': number,
+    definition = json.loads(row['definition'])
+    return {**definition, 'scope_note': _scope_note(definition), 'id': identifier, 'version': number,
             'latest_version': head['latest_version'], 'archived': bool(head['archived']),
             'owner': head['owner'], 'created_by': row['created_by'], 'created_at': row['created_at']}
+
+
+def _scope_note(definition):
+    calculation = definition.get('calculation', 'aggregate')
+    aggregation = definition['aggregation']
+    if calculation == 'distinct_count':
+        operation = 'Distinct non-null measure values.'
+    elif calculation == 'ratio':
+        operation = 'Ratio of aggregate numerator to aggregate denominator; zero denominator is missing.'
+    else:
+        operation = {
+            'count': 'Count counts non-null measure values.',
+            'sum': 'Adds measure values within each group.',
+            'mean': 'Calculates the arithmetic mean within each group.',
+            'median': 'Finds the middle measure value within each group.',
+            'min': 'Selects the smallest measure value within each group.',
+            'max': 'Selects the largest measure value within each group.',
+        }[aggregation]
+    grain = ('Declared row grain keys were checked within the fixed metric population.' if definition.get('grain_columns')
+             else 'Source-row grain; business entity uniqueness has not been verified.')
+    return f'Fixed source version. {operation} Relationships describe filter paths and never join rows. {grain}'
 
 
 def _authorized(value):
@@ -147,9 +169,7 @@ def _prepare(spec):
             relation_revision = graph.revision
         return {**spec.model_dump(), 'physical_version_id': physical, 'dataset_pins': pins,
                 'relationship_snapshot': relationships, 'relationship_revision': relation_revision,
-                'grain_verified': bool(spec.grain_columns),
-                'scope_note': 'Fixed source version. '+({'distinct_count':'Distinct non-null measure values. ','ratio':'Ratio of aggregate numerator to aggregate denominator; zero denominator is missing. '}.get(spec.calculation,'Count counts non-null measure values. '))+'Relationships describe filter paths and never join rows. '+
-                    ('Declared row grain keys were checked within the fixed metric population.' if spec.grain_columns else 'Source-row grain; business entity uniqueness has not been verified.')}
+                'grain_verified': bool(spec.grain_columns)}
 
 
 def save(spec, identifier=None, expected_version=None):

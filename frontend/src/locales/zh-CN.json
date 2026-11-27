@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "本地模式没有身份验证。任何能够访问此服务的人都拥有管理员权限。",
+  "Use authenticated cluster mode for shared deployments.": "共享部署请使用经过身份验证的集群模式。",
+  "Shared deployment guidance": "共享部署指南",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "共享说明反映保存时的结果。原始筛选条件不公开。",
   "Select the outcome to explain or predict (Y).": "请选择要解释或预测的结果变量（Y）。",
   "The browser session disconnected. This task was stopped.": "与启动任务的标签页的连接已断开，任务已停止。",

@@ -2,12 +2,13 @@
 
 Uses the existing isolated server harness; no external model or user data needed.
 """
-import io,json,shutil,re
+import io,json,shutil
 from datetime import datetime,timedelta
 import polars as pl
 from playwright.sync_api import sync_playwright,expect
 import agent_questions_browser as harness
 from browser_inputs import select_value
+from browser_navigation import navigation_item
 
 ROOT=harness.ROOT
 LABELS=json.loads((ROOT/'frontend/src/locales/ko.json').read_text())
@@ -29,21 +30,47 @@ def run_browser(url,provider,output,rows):
   buffer=io.BytesIO();frame.write_parquet(buffer)
   response=page.request.post(url+'/api/datasets',multipart={'file':{'name':'Builder review.parquet','mimeType':'application/octet-stream','buffer':buffer.getvalue()}})
   assert response.ok,response.text()
-  page.goto(url+'/?view=work');expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
+  page.goto(url+'/?view=work');navigation_item(page,'차트 빌더').click()
+  expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
+  before=len(requests)
+  for key in ['Chart input guide','How to read this chart','Calculation basis']:
+   tip=page.get_by_role('button',name=L(key)+' · '+L('Help'),exact=True)
+   tip.focus();expect(page.get_by_role('tooltip')).to_be_visible();tip.press('Escape')
+   expect(page.get_by_role('tooltip')).to_have_count(0)
+  review=page.get_by_role('button',name=L('Recommended columns'),exact=True)
+  review.click();expect(page.locator('.chart-mapping-body dl')).to_be_visible();review.click()
+  expect(page.locator('.chart-mapping-body dl')).not_to_be_visible()
+  expect(page.locator('.distribution-data .virtual-table-container')).to_have_count(0)
+  assert len(requests)==before,'Chart help and column review recomputed source'
+
+  # Apply requires no secondary review, and updates the actual request mapping.
+  with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('x')=='time'):
+   select_value(page.get_by_label(L('Category'),exact=True),'time')
+  auto=page.get_by_role('button',name=L('Auto configure'),exact=True)
+  expect(auto).to_be_enabled();expect(review).to_have_attribute('aria-expanded','false')
+  with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('x')!='time') as restored:
+   auto.click()
+  assert restored.value.ok
+  expect(page.locator('.chart-preview canvas').first).to_be_visible()
   title=page.locator('.config-panel').get_by_label('차트 제목',exact=True)
   before=len(requests);title.fill('Verified custom report title');page.wait_for_timeout(650)
   assert len(requests)==before,'Title edit recomputed source'
   page.locator('.advanced-settings summary').click()
   page.get_by_label('사용자 지정 색상',exact=True).fill('#245ca6');page.wait_for_timeout(650)
   assert len(requests)==before,'Color edit recomputed source'
+  filter_column=page.get_by_label(L('필터 열'),exact=True)
+  select_value(filter_column,'region')
+  with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('filter_value')=='East') as east:
+   page.get_by_placeholder(L('비어 있으면 전체 데이터'),exact=True).fill('East')
+  assert east.value.json()['source_rows']==n//2
+  expect(page.locator('.chart-row-scope')).to_contain_text(L('Rows matching filters: {0} of {1}').replace('{0}','720').replace('{1}','1,440'))
+  with page.expect_response(lambda r:r.url.endswith('/chart') and not r.request.post_data_json.get('filter_column')):
+   select_value(filter_column,'')
   page.locator('.advanced-settings summary').click()
   search=page.get_by_label(L('Search chart types'),exact=True)
   for kind in KINDS:
    search.fill(kind)
-   source=(ROOT/'frontend/src/catalog.ts').read_text()
-   match=re.search(r"kind:\s*['\"]"+kind+r"['\"].*?return t\(['\"]([^'\"]+)",source)
-   assert match,kind
-   button=page.locator('.chart-gallery-grid button').filter(has=page.get_by_text(L(match.group(1)),exact=True))
+   button=page.locator(f'.chart-gallery-grid [data-chart-kind="{kind}"]')
    expect(button).to_be_visible()
    with page.expect_response(lambda response: response.url.endswith('/chart') and response.request.post_data_json.get('kind')==kind) as computed:
     button.click()
@@ -52,6 +79,11 @@ def run_browser(url,provider,output,rows):
    assert requests[-1]['kind']==kind,(kind,requests[-1]['kind'])
    assert page.locator('.inline-error').count()==0,kind
    expect(title).to_have_value('Verified custom report title')
+   if kind=='scatter':
+    with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('max_points')==12) as limited:
+     page.get_by_label(L('Maximum displayed points'),exact=True).fill('12')
+    assert len(limited.value.json()['data'])==12
+    expect(page.locator('.chart-caption .badge')).to_have_text(L('Showing {0} points').replace('{0}','12'))
   search.fill('');before=len(requests)
   page.locator('.chart-gallery-grid button[aria-pressed=true]').click();page.wait_for_timeout(650)
   assert len(requests)==before,'Reselect reset mapping'
@@ -62,13 +94,14 @@ def run_browser(url,provider,output,rows):
   zone=page.get_by_label(L('Time zone (IANA)'),exact=True)
   before=len(requests);zone.fill('Not/A_Zone');page.wait_for_timeout(650)
   assert len(requests)==before,'Invalid timezone reached the server'
+  expect(page.locator('[data-chart-guide=calendar]')).to_be_visible()
   expect(page.locator('.chart-input-issues')).to_contain_text(L('Use a valid IANA time zone.'))
   expect(page.get_by_role('button',name='대시보드로 보내기',exact=True)).to_be_disabled()
   zone.fill('Asia/Seoul');expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   search.fill('line')
   page.locator('.chart-gallery-grid button').filter(has=page.get_by_text(L('선'),exact=True)).click()
   expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
-  select_value(page.get_by_label(L('X · category, numeric or time'),exact=True),'time')
+  select_value(page.get_by_label(L('Ordered column'),exact=True),'time')
   with page.expect_response(lambda response: response.url.endswith('/chart') and response.request.post_data_json.get('time_unit')=='day'):
    select_value(page.get_by_label(L('Time aggregation'),exact=True),'day')
   expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)

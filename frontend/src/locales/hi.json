@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "लोकल मोड में प्रमाणीकरण नहीं है। इस सेवा तक पहुँच रखने वाले किसी भी व्यक्ति के पास व्यवस्थापक अधिकार हैं।",
+  "Use authenticated cluster mode for shared deployments.": "साझा परिनियोजन के लिए प्रमाणीकृत क्लस्टर मोड का उपयोग करें।",
+  "Shared deployment guidance": "साझा परिनियोजन के लिए मार्गदर्शन",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "साझा व्याख्या सहेजे जाने के समय का परिणाम दिखाती है। मूल फ़िल्टर शर्तें निजी हैं।",
   "Select the outcome to explain or predict (Y).": "समझाने या पूर्वानुमान लगाने के लिए परिणाम चर (Y) चुनें।",
   "The browser session disconnected. This task was stopped.": "जिस टैब से कार्य शुरू हुआ था उससे कनेक्शन टूट गया। कार्य रोक दिया गया है।",

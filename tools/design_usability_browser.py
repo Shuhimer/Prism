@@ -33,10 +33,9 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='설정 열기',exact=True).click()
  expect(page.locator('html')).to_have_css('overflow','hidden')
  assert 'settings=profile' in page.url,page.url
- assert page.locator('.settings-local-note').get_attribute('open') is None
- page.locator('.settings-local-note summary').click()
- expect(page.locator('.settings-local-note p')).to_be_visible()
- page.locator('.settings-local-note summary').click()
+ expect(page.locator('.settings-local-warning')).to_contain_text('로컬 모드에는 인증이 없습니다.')
+ page.locator('.settings-local-warning').get_by_role('button',name='공유 배포 안내 · 도움말',exact=True).click()
+ expect(page.get_by_role('tooltip')).to_contain_text('공유 배포에는 인증된 클러스터 모드를 사용하세요.')
  page.locator('.settings-nav-group').get_by_role('button',name='화면·분석 설정',exact=True).click()
  expect(page.locator('.settings-content h3').first).to_have_text('화면·분석 설정')
  assert 'settings=preferences' in page.url,page.url

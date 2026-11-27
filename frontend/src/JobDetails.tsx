@@ -30,9 +30,9 @@ export function JobDetails({id,close,openDataset}:{id:string;close:()=>void;open
        {analysis && <div className="job-result"><ResultBasisView basis={analysis.basis}/>{analysis.notes.map(n => <p className="small-note" key={n}>{t(n)}</p>)}{analysis.tables.map((table,i) => <section key={i}><h3>{table.title}</h3><Table columns={table.columns} rows={table.rows}/></section>)}</div>}
        {insight && <div className="job-result"><ResultBasisView basis={insight.basis}/>{insight.text&&<AgentMarkdown>{insight.text}</AgentMarkdown>}</div>}
      </>}
-     <DetailSection title={t("Inputs and job reference")}>
+     {!!inputs.length&&<section className="job-inputs"><h3>{t("Inputs and job reference")}</h3><div className="context-actions">{inputs.map((v,i) => v.id ? <button key={v.id} disabled={opening} className="button" onClick={() => void open(v.id!)}>{v.name || v.id}</button> : <span key={i}>{t("Input unavailable")}</span>)}</div></section>}
+     <DetailSection title={t("Run details")}>
        <dl className="context-facts"><dt>{t("Job ID")}</dt><dd><code>{id}</code></dd></dl>
-       <div className="context-actions">{inputs.map((v,i) => v.id ? <button key={v.id} disabled={opening} className="button" onClick={() => void open(v.id!)}>{v.name || v.id}</button> : <span key={i}>{t("Input unavailable")}</span>)}</div>
      </DetailSection>
      {error && <div className="context-status error" role="alert">{error}<button type="button" className="button" onClick={()=>setVersion(value=>value+1)}>{t("다시 시도")}</button></div>}
    </div>

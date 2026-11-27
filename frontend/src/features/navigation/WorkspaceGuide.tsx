@@ -31,10 +31,10 @@ export function WorkspaceGuide({hasDataset, sharedWorkspace, close, navigate}: P
           <ChevronRight size={16} aria-hidden="true"/>
         </button>
       )}</div>
-      <p className="small-note">{t('데이터셋과 대시보드는 워크스페이스 서버에 보관합니다.')}</p>
-      <details><summary>{t('내보내기')}</summary>
-        <p>{tx('{0} JSON 대시보드 내보내기는 설정이며 데이터 파일은 별도로 내보내세요.',[sharedWorkspace ? t('같은 워크스페이스의 사용자는 데이터와 대시보드를 공유합니다. 동시에 수정하면 충돌을 알려드립니다.') : t('현재는 개인 로컬 개발용 워크스페이스입니다.')])}</p>
-      </details>
+      <p className="small-note">{t('데이터셋과 대시보드는 워크스페이스 서버에 보관합니다.')} {sharedWorkspace ? t('같은 워크스페이스의 사용자는 데이터와 대시보드를 공유합니다. 동시에 수정하면 충돌을 알려드립니다.') : t('현재는 개인 로컬 개발용 워크스페이스입니다.')}</p>
+      <div className="workspace-guide-export"><strong>{t('내보내기')}</strong>
+        <p>{tx('{0} JSON 대시보드 내보내기는 설정이며 데이터 파일은 별도로 내보내세요.',[''])}</p>
+      </div>
     </div>
   </div>;
 }

@@ -136,6 +136,7 @@
 }
 .settings-local-note summary {display: list-item; cursor: pointer;}
 .settings-local-note p {max-width: 70ch; margin: 8px 0 0; line-height: 1.6;}
+.settings-local-warning {border-inline-start:4px solid var(--warning);background:var(--warning-subtle);padding:14px 16px;border-radius:8px;}
 .settings-identity {display: grid; grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); gap: 14px; padding: 20px 0; border-block: 1px solid var(--divider);}
 .settings-identity dt {color: var(--text-muted);}
 .settings-identity dd {margin: 0; overflow-wrap: anywhere;}
@@ -152,6 +153,7 @@
 .settings-confirm button {margin-block: 8px 0; margin-inline-end: 8px;}
 .settings-success {color: var(--success);}
 .settings-note {background: var(--surface-muted); padding: 16px; border-radius: 8px; line-height: 1.8;}
+.settings-capacity-warning {background:var(--warning-subtle);color:var(--warning);border-inline-start:4px solid var(--warning);}
 .audit-event {display: block; overflow-wrap: anywhere;}
 .audit-event span, .audit-event time {display: block; color: var(--text-muted); font-size: 12px; margin-top: 6px;}
 .audit-event pre {white-space: pre-wrap; font-size: 12px;}

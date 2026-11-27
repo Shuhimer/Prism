@@ -20,3 +20,6 @@
 .metric-editor .button-row { flex-wrap:wrap; }
 .metric-editor .text-button { min-height:32px; padding-inline:8px; }
 .metric-input-issue { color:var(--warning,var(--text)); margin:0; }
+
+.metric-base-filters { min-width:0; margin:14px 0 6px; padding:0; border:0; }
+.metric-base-filters legend { padding:0; font-weight:600; }

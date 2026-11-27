@@ -1,4 +1,7 @@
 {
+  "Local mode has no authentication. Anyone who can access this service has administrator access.": "Im lokalen Modus gibt es keine Authentifizierung. Jede Person mit Zugriff auf diesen Dienst hat Administratorrechte.",
+  "Use authenticated cluster mode for shared deployments.": "Verwenden Sie für gemeinsam genutzte Bereitstellungen den authentifizierten Cluster-Modus.",
+  "Shared deployment guidance": "Hinweise zu gemeinsam genutzten Bereitstellungen",
   "Shared explanation is a saved snapshot; its original filter conditions are private.": "Die geteilte Erläuterung zeigt den gespeicherten Stand. Die ursprünglichen Filterbedingungen sind privat.",
   "Select the outcome to explain or predict (Y).": "Wählen Sie die zu erklärende oder vorherzusagende Zielvariable (Y).",
   "The browser session disconnected. This task was stopped.": "Die Verbindung zum ursprünglichen Tab wurde unterbrochen. Die Aufgabe wurde gestoppt.",

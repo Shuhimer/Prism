@@ -22,6 +22,7 @@ import { auditActionLabel } from './uiLabels';
 import { ReportSettings } from './ReportSettings';
 import { AssetSettings } from './AssetSettings';
 import { ActivitySettings } from './ActivitySettings';
+import { HelpTip } from './features/inputs/HelpTip';
 type Member=Pick<Profile,'subject'|'display_name'|'role'|'status'|'revision'|'bootstrap_admin'>&{last_seen_at?:string|null};
 type Audit={id:string;actor:string;target:string;action:string;created_at:string;detail:unknown};
 type SettingsProps = {
@@ -33,8 +34,9 @@ type SettingsProps = {
   onTabChange: (tab: string) => void;
   canLeaveRef: RefObject<(() => boolean) | null>;
   reportBoardId?: string;
+  onOpenJobs?: () => void;
 };
-export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabChange,canLeaveRef,reportBoardId}: SettingsProps) {
+export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabChange,canLeaveRef,reportBoardId,onOpenJobs}: SettingsProps) {
   const section = settingsSection(initial, profile.can_manage_accounts, profile.mode === 'cluster');
   const tab = section.key;
   useEffect(() => { if (initial !== tab) onTabChange(tab); }, [initial, tab, onTabChange]);
@@ -130,10 +132,11 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabCha
         });
       }}
     />}
-    {tab==='profile'&&profile.mode==='local'&&<details className="settings-local-note">
-      <summary>{t('Local mode: no authentication, administrator access')}</summary>
-      <p>{t('Local mode has no authentication. Anyone who can access this service has administrator access. Use authenticated cluster mode for shared deployments.')}</p>
-    </details>}
+    {tab==='profile'&&profile.mode==='local'&&<div className="settings-local-note settings-local-warning" role="note">
+      <strong>{t('Local mode: no authentication, administrator access')}</strong>
+      <p>{t('Local mode has no authentication. Anyone who can access this service has administrator access.')}</p>
+      <HelpTip label={t('Shared deployment guidance')}>{t('Use authenticated cluster mode for shared deployments.')}</HelpTip>
+    </div>}
     {tab==='preferences'&&<Diagnostics/>}
     {tab==='accounts'&&profile.can_manage_accounts&&<><h3>{t("계정 관리")}</h3>{profile.mode==='cluster'&&<p className="small-note">{t("인증 서비스의 계정 ID를 이 워크스페이스에 등록합니다. 계정 생성·비밀번호 발급·초대 메일 발송은 인증 서비스에서 처리합니다. 유효한 워크스페이스 인증을 가진 사용자는 첫 접속 시 구성원으로 등록됩니다.")}</p>}{profile.mode==='cluster'?<form className="account-create" onSubmit={e=>{e.preventDefault();void act(async()=>{await api('/admin/accounts',post({subject,display_name:newName,role:newRole}));setSubject('');setNewName('');setRevision(v=>v+1);setMessage(t("계정을 등록했습니다."));});}}><label className="field"><span>{t("등록할 계정 ID")}</span><input required value={subject} maxLength={200} onChange={e=>setSubject(e.target.value)} disabled={busy}/></label><label className="field"><span>{t("등록할 표시 이름")}</span><input required value={newName} maxLength={80} onChange={e=>setNewName(e.target.value)} disabled={busy}/></label><SelectField label={t("등록할 역할")} value={newRole} options={[{value:'member',label:t("구성원")},{value:'admin',label:t("관리자")}]} onChange={v=>setNewRole(v as typeof newRole)} disabled={busy}/><button className="button primary" disabled={busy||!subject.trim()||!newName.trim()}>{t("계정 등록")}</button></form>:<p className="settings-note">{t("로컬 모드는 한 명의 사용자만 사용합니다. 다중 계정 관리는 서버 모드에서 제공됩니다.")}</p>}
     <label className="field"><span>{t("계정 검색")}</span><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setOffset(0);}} placeholder={t("계정 ID 또는 표시 이름")}/></label><p className="small-note">{tx("전체 {0}명 · 한 번에 30명 표시",[total])}</p>{loading?<p role="status">{t("계정을 불러오는 중…")}</p>:!members.length?<p>{t("조건에 맞는 계정이 없습니다.")}</p>:<div className="account-list">{members.map(member=><article key={member.subject}><div><strong>{member.display_name}</strong><small>{member.subject}</small><small>{tx("최종 접속: {0}",[formatDate(member.last_seen_at)])}</small><span className={`badge ${member.status==='active'?'neutral':'warning'}`}>{member.role==='admin'?t("관리자"):t("구성원")} · {member.status==='active'?t("이용 중"):t("이용 중지")}</span></div>{member.subject===profile.subject||member.bootstrap_admin?<span className="small-note">{member.subject===profile.subject?t("내 계정"):t("초기 관리자")}</span>:<div className="button-row"><button className="button" disabled={busy} onClick={()=>setPending({member,role:member.role==='admin'?'member':'admin',status:member.status})}>{member.role==='admin'?t("구성원으로 변경"):t("관리자로 변경")}</button><button className="button" disabled={busy} onClick={()=>setPending({member,role:member.role,status:member.status==='active'?'suspended':'active'})}>{member.status==='active'?t("이용 중지"):t("이용 재개")}</button></div>}</article>)}</div>}
@@ -147,7 +150,7 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabCha
     {tab==='assets'&&profile.can_manage_accounts&&<AssetSettings/>}
     {['activity','retention'].includes(tab)&&profile.can_manage_accounts&&<ActivitySettings key={tab} retention={tab==='retention'}/>}
     {tab==='environment'&&profile.can_manage_accounts&&<><h3>{t("실행 환경")}</h3><p className="small-note">{t("이 워크스페이스에 허용된 데이터 연결과 실행 환경입니다. 접속 주소·비밀번호는 표시하지 않습니다.")}</p>{loading?<p role="status">{t("환경을 확인하는 중…")}</p>:environment&&<><dl className="settings-identity"><dt>{t("격리 Python")}</dt><dd>{environment.python_enabled?t("사용 가능"):t("운영 설정 필요")}</dd><dt>{t("AI 인증정보 저장")}</dt><dd>{environment.ai_credentials_ready?t("암호화 키 설정됨"):t("운영 설정 필요")}</dd></dl>{environment.connections.length?environment.connections.map(item=><article className="audit-event" key={item.name}><strong>{item.name}</strong><span>{tx("{0} · 허용 테이블 {1}개",[item.kind.toUpperCase(),item.table_count])}</span></article>):<p>{t("등록된 데이터 연결이 없습니다.")}</p>}<p className="settings-note">{t("Workspace administrators manage connection credentials. Deployment operators manage JDBC drivers, encryption keys, Python images and sign-in.")}</p></>}</>}
-    {tab==='operations'&&(profile.can_manage_accounts||profile.mode==='cluster')&&<>{profile.mode==='cluster'?<Operations/>:<h3>{t('운영 상태')}</h3>}{profile.can_manage_accounts&&<CapacityStatus initiallyOpen={profile.mode==='local'}/>}</>}
+    {tab==='operations'&&(profile.can_manage_accounts||profile.mode==='cluster')&&<>{profile.mode==='cluster'?<Operations onOpenJobs={onOpenJobs}/>:<h3>{t('운영 상태')}</h3>}{profile.can_manage_accounts&&<CapacityStatus initiallyOpen={profile.mode==='local'}/>}</>}
     {!personal&&message&&<p className="settings-success" role="status">{message}</p>}{!personal&&error&&<p className="error-banner" role="alert">{error}</p>}
     </div></div></div></SettingsDraftContext.Provider></section>{discard&&<DiscardSettingsDialog cancel={()=>setDiscard(null)} discard={()=>{const destination=discard;setDiscard(null);setDraft(profile);for(const draft of drafts.current.values())if(draft.dirty)draft.discard();if(destination==='close')close();else if(typeof destination==='object'&&destination){onTabChange(destination.tab);}else void act(async()=>{const fresh=await api<Profile>('/me');setDraft(fresh);onSaved(fresh);setMessage(t("설정을 다시 읽었습니다."));});}}/>}</div>;
 }

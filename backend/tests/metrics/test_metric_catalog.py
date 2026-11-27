@@ -68,6 +68,19 @@ def test_definition_revisions_never_change_existing_chart_and_impact_is_visible(
     assert client.post(f'/api/datasets/{data}/chart',json=config).status_code==404
 
 
+@pytest.mark.parametrize(('calculation','aggregation','operation'), [
+    ('aggregate','sum','Adds measure values'), ('aggregate','count','Count counts non-null'),
+    ('distinct_count','count','Distinct non-null'), ('ratio','sum','zero denominator is missing'),
+])
+def test_pinned_metric_receipt_matches_its_operation(data,calculation,aggregation,operation):
+    metric=save(data,calculation=calculation,aggregation=aggregation,denominator='revenue' if calculation=='ratio' else '')
+    assert operation in metric['scope_note']
+    chart=client.post(f'/api/datasets/{data}/chart',json={'kind':'bar','x':'region','metric':{'id':metric['id'],'version':1}})
+    assert chart.is_success,chart.text
+    assert operation in chart.json()['metric']['scope_note']
+    assert ('zero denominator is missing' in chart.json()['note']) == (calculation=='ratio')
+
+
 def test_workspace_owner_and_missing_source_boundaries(data):
     metric=save(data)
     with scope('reader','local'):

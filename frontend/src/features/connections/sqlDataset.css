@@ -28,3 +28,4 @@
  .management-drawer:has(.sql-dataset){width:calc(100% - 64px)}
  .management-drawer:has(.sql-dataset) .modeler-body{grid-template-columns:minmax(0,min(48%,900px)) minmax(0,1fr)}
 }
+.sql-form-guidance{display:flex;align-items:center;gap:6px;margin:0 0 10px}.sql-form-guidance p{margin:0}
