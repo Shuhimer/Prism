@@ -14,12 +14,16 @@ test('single-step preparation keeps its operation selector outside collapsed ste
  assert.ok(source.includes('<HelpTiplabel={t("Workflowhelp")}>'),'workflow guidance is available from a contextual help tip');
  assert.ok(!source.includes('<detailsclassName="prepare-help">'),'short workflow instructions are not buried in a disclosure');
  assert.ok(source.includes('<HelpTiplabel={t(\'Pythonexecution\')}>'),'Python constraints are available beside the editor');
+ assert.ok(source.includes('python&&<pclassName="prepare-python-scope"role="note">'),'isolated execution scope is visible when the runtime is available');
+ assert.ok(source.includes('t(\'Pythoncoderunsinanisolatedcontainer.Inputsareread-only;networkaccessandpackageinstallationareunavailable.\')'),'the visible Python scope includes its input and network constraints');
 });
 
 test('SQL setup guidance is concise while query and test controls remain available',async()=>{
  const sql=compact(await read('features/connections/SqlDatasetForm.tsx'));
  assert.ok(sql.includes("t('ChooseatableorwriteSQL.')"),'the visible setup note is short');
  assert.ok(sql.includes('<HelpTiplabel={t(\'SQLsetup\')}>'),'the full sequence is available on demand');
+ assert.ok(sql.includes('<smallclassName="sql-query-scope"role="note">{t(\'Onlyread-onlySELECTqueriesareallowed.Thisconnectioncannotchangesourcedata.\')}'),'read-only query scope is visible at the SQL editor');
+ assert.ok(sql.includes('<HelpTiplabel={t(\'SQL\')}>{t(\'Use:nameparameterswithoutquotes.Onlynamedparametersaresupported.\')}'),'parameter syntax remains available in contextual help');
  assert.ok(sql.includes("t('TestSQL')")&&sql.includes("t('Reviewregistration')"),'test and registration actions remain direct controls');
  const settings=compact(await read('features/connections/ConnectionSettings.tsx'));
  const help=settings.indexOf('<detailsclassName="connection-help">');
@@ -52,8 +56,12 @@ test('dataset context stays secondary while modeler tabs and SQL controls remain
 test('new short guidance labels have English and Korean translations',async()=>{
  for(const language of ['en','ko']){
   const messages=JSON.parse(await readFile(new URL(`../../src/locales/${language}.json`,import.meta.url),'utf8'));
-  for(const key of ['Choose a table or write SQL.','SQL setup','Python execution','df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only source file is /input/source.parquet. Network access and package installation are unavailable; use lazy Polars operations for large datasets.']){
+  for(const key of ['Choose a table or write SQL.','SQL setup','Python execution','Python code runs in an isolated container. Inputs are read-only; network access and package installation are unavailable.','df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only input file is available at /input/source.parquet. Lazy Polars operations help limit memory use on large datasets.','Only read-only SELECT queries are allowed. This connection cannot change source data.','Use :name parameters without quotes. Only named parameters are supported.','Choose a table or write SQL, test to preview up to 100 rows, then review registration. Changing SQL or parameters requires another test.']){
    assert.ok(typeof messages[key]==='string'&&messages[key].trim(),`${language} has ${key}`);
   }
  }
+ const preparationDocs=await readFile(new URL('../../../docs/product/preparation-python.md',import.meta.url),'utf8');
+ const queryDocs=await readFile(new URL('../../../docs/product/query-datasets.md',import.meta.url),'utf8');
+ assert.ok(preparationDocs.includes('격리 컨테이너')&&preparationDocs.includes('입력 파일은 읽기 전용')&&preparationDocs.includes('네트워크 접근과 실행 중 패키지 설치'),'Python documentation states the visible execution scope');
+ assert.ok(queryDocs.includes('읽기 전용 SELECT'),'SQL import documentation states the read-only query restriction');
 });

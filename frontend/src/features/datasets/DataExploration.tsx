@@ -1,5 +1,5 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
-import {Database,ChartNoAxesColumn,Columns3,Calculator,Search,ArrowLeft} from 'lucide-react';
+import {Database,ChartNoAxesColumn,Columns3,Calculator,Search,ArrowLeft,X} from 'lucide-react';
 import {Table} from '../../components';
 import {DatasetSemantics} from '../../DatasetContext';
 import {t,tx} from '../../i18n';
@@ -7,6 +7,7 @@ import type {Dataset} from '../../types';
 import type {ExplorationFocus} from '../ai/agentContext';
 import {DatasetTable} from '../tables/DatasetTable';
 import {HelpTip} from '../inputs/HelpTip';
+import {DatasetOverview} from './DatasetOverview';
 import {DatasetExplorer} from './DatasetExplorer';
 import {explorationMetadata} from './explorationMetadata';
 import './datasetExplorer.css';
@@ -19,8 +20,16 @@ export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,
   const [tab,setTab]=useState<Tab>('preview'),[query,setQuery]=useState('');
   useEffect(()=>{if(tab!=='distribution')onFocus?.({datasetId:dataset.id,tab,selection:'none'});},[dataset.id,tab,onFocus]);
   const id=useId(),list=useRef<HTMLDivElement>(null);
-  const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query):{columns:[],rows:[]},[dataset,tab,query]);
-  return <section className="panel data-exploration" aria-label={t('데이터 탐색')}>
+  const [missingDataset,setMissingDataset]=useState<string>();
+  const missingOnly=missingDataset===dataset.id;
+  const metadata=useMemo(()=>tab==='schema'||tab==='summary'?explorationMetadata(dataset,tab,query,missingOnly):{columns:[],rows:[]},[dataset,tab,query,missingOnly]);
+  function focusSchemaTab(){
+    list.current?.querySelector<HTMLButtonElement>(`[id="${id}-schema"]`)?.focus();
+  }
+  function inspectMissing(){
+    setMissingDataset(dataset.id);setQuery('');setTab('schema');focusSchemaTab();
+  }
+  return <><DatasetOverview dataset={dataset} onInspectMissing={inspectMissing}/><section className="panel data-exploration" aria-label={t('데이터 탐색')}>
     <div className="exploration-toolbar">
       <div ref={list} className="exploration-tabs" role="tablist" aria-label={t('데이터 탐색')} onKeyDown={event=>{
         const index=tabs.findIndex(item=>item[0]===tab);
@@ -35,11 +44,11 @@ export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
       {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer onPrepare={onPrepare} key={dataset.id} dataset={dataset} onFocus={onFocus} onSummarize={onSummarize} onChart={onChart}/>:<>
-        <div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(event.target.value)}/></label><span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,tab==='summary'?dataset.summary.length:dataset.columns.length])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>
+        <div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(event.target.value)}/></label>{tab==='schema'&&missingOnly&&<button type="button" className="button" onClick={()=>{setMissingDataset(undefined);focusSchemaTab();}} aria-label={t('Show all columns')}>{t('Columns with missing values')} <X size={13} aria-hidden="true"/></button>}<span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,tab==='summary'?dataset.summary.length:dataset.columns.length])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>
         <Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/>
       </>}
     </div>
     <div className="explorer-management-link"><button type="button" className="text-button" onClick={onManage}>{t('Manage source and column types')}</button></div>
     <DatasetSemantics key={`semantics-${dataset.id}`} dataset={dataset}/>
-  </section>;
+  </section></>;
 }

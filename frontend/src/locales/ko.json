@@ -1,4 +1,12 @@
 {
+  "Show all columns": "전체 컬럼 보기",
+  "Source updates are not applied automatically to this dataset.": "원본 변경 사항은 이 데이터셋에 자동 반영되지 않습니다.",
+  "Missing cells": "결측 셀",
+  "Non-missing cells: {0} of {1} ({2}%).": "전체 {1}개 셀 중 값이 있는 셀은 {0}개({2}%)입니다.",
+  "View {0} affected columns": "{0}개 컬럼 보기",
+  "No missing values": "결측값 없음",
+  "Missing counts unavailable": "결측 통계 미확인",
+  "No data cells": "데이터 셀 없음",
   "Inspect rows, column distributions and missing values in the selected dataset.": "선택한 데이터셋의 행을 조회하고 컬럼별 분포와 결측값을 확인하세요.",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "로컬 모드에는 인증이 없습니다. 이 서비스에 접근할 수 있는 사람은 누구나 관리자 권한을 가집니다.",
   "Use authenticated cluster mode for shared deployments.": "공유 배포에는 인증된 클러스터 모드를 사용하세요.",
@@ -4604,7 +4612,9 @@
   "Fitting scope": "Fitting scope",
   "Recommendation screening minimum at these settings: {0} valid observations.": "Recommendation screening minimum at these settings: {0} valid observations.",
   "Configured fitting window: {0} rows.": "Configured fitting window: {0} rows.",
-  "Forecast window": "Forecast window",
+  "Forecast window": "예측에 사용한 구간",
+  "Forecast window · {0} rows": "예측에 사용한 구간 · {0}행",
+  "Earlier rows excluded: {0}": "이전 행 제외: {0}",
   "Unable to load this screen. Reload and try again.": "Unable to load this screen. Reload and try again.",
   "Reload": "Reload",
   "Charts per row": "행당 차트 수",
@@ -5795,6 +5805,11 @@
   "SQL setup": "SQL 설정",
   "Python execution": "Python 실행",
   "df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only source file is /input/source.parquet. Network access and package installation are unavailable; use lazy Polars operations for large datasets.": "df는 이전 노드의 결과인 Polars LazyFrame입니다. 최종 표를 result에 지정하세요. 읽기 전용 원본 파일은 /input/source.parquet입니다. 네트워크와 패키지 설치는 지원하지 않습니다. 대용량에는 Polars lazy 연산을 사용하세요.",
+  "Use :name parameters without quotes. Only named parameters are supported.": ":name 매개변수는 따옴표로 감싸지 마세요. 이름이 지정된 매개변수만 지원합니다.",
+  "Only read-only SELECT queries are allowed. This connection cannot change source data.": "읽기 전용 SELECT 조회만 허용합니다. 이 연결로 원본 데이터를 변경할 수 없습니다.",
+  "Choose a table or write SQL, test to preview up to 100 rows, then review registration. Changing SQL or parameters requires another test.": "테이블을 선택하거나 SQL을 작성하고 테스트해 최대 100행을 확인한 뒤 등록 내용을 검토하세요. SQL이나 매개변수를 바꾸면 다시 테스트해야 합니다.",
+  "Python code runs in an isolated container. Inputs are read-only; network access and package installation are unavailable.": "Python 코드는 격리된 컨테이너에서 실행됩니다. 입력은 읽기 전용이며 네트워크와 패키지 설치는 사용할 수 없습니다.",
+  "df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only input file is available at /input/source.parquet. Lazy Polars operations help limit memory use on large datasets.": "df는 이전 노드의 결과인 Polars LazyFrame입니다. 최종 표를 result에 지정하세요. 읽기 전용 입력 파일은 /input/source.parquet에 있습니다. 대용량에는 메모리를 아끼는 Polars lazy 연산을 사용하세요.",
   "File and clipboard import": "파일·클립보드 가져오기",
   "Drop one file at a time.": "파일은 한 번에 하나씩 놓으세요.",
   "CSV, JSON, JSONL, Parquet and Excel · one file up to 5 GiB": "CSV, JSON, JSONL, Parquet, Excel · 파일 1개, 최대 5 GiB",
@@ -6182,5 +6197,6 @@
   "Selects the smallest measure value within each group.": "그룹별로 가장 작은 측정값을 구합니다.",
   "Selects the largest measure value within each group.": "그룹별로 가장 큰 측정값을 구합니다.",
   "Rows matching filters: {0} of {1}": "필터 적용 행 수 · 전체 {1}행 중 {0}행",
-  "Showing {0} points": "표시한 점 {0}개"
+  "Showing {0} points": "표시한 점 {0}개",
+  "Sampled points: {0}": "표본 점 {0}개"
 }

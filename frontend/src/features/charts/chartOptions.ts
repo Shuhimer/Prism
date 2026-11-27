@@ -35,7 +35,12 @@ export function candleTime(value:number,zone='UTC',compact=false):string {
 }
 type Datum = { label: string; value: number | null; x: number; y: number; size: number; group: string; values: number[]; outliers: number[];max_responsibility?:number;entropy?:number };
 
-export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'|'secondary_y'|'lower'|'upper'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
+/** The configured cap alone does not prove that any eligible points were omitted. */
+export function hasPointSample(payload:ChartResult):boolean {
+  return payload.truncated===true && payload.point_mode==='sample' && (payload.kind==='scatter'||payload.kind==='bubble');
+}
+
+export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'|'secondary_y'|'lower'|'upper'|'group'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
   const primary=config.color||palette[0],seriesColors=[primary,...palette.filter(color=>color!==primary)];
   if(payload.aggregation&&config.kind==='waterfall'){
     let running=0,low=0,high=0;let reason='';
@@ -276,7 +281,15 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     option.xAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : config.x, nameLocation: 'middle', nameGap: 30, splitLine: { lineStyle: { color: '#f0f1f6' } } };
     option.yAxis = { type: 'value', name: config.y, splitLine: { lineStyle: { color: '#f0f1f6' } } };
     option.tooltip = { trigger: 'item', confine: true };
-    option.legend = { bottom: 0, type: 'scroll' };
+    option.legend = { bottom: 0, type: 'scroll', ...(payload.point_mode&&!config.group&&config.y
+      ? {formatter:(name:string)=>name==='전체'?config.y:name} : {}) };
+    if (hasPointSample(payload)) {
+      const template=labels.translate?.('Sampled points: {0}')||'Sampled points: {0}';
+      const sample=template.replace('{0}',String(data.length));
+      option.graphic=[{id:'point-sample',type:'text',right:12,top:4,silent:true,
+        style:{text:sample,fill:'#535b67',fontSize:11}}];
+      option.aria={enabled:true,label:{general:{withoutTitle:sample+'. '}}};
+    }
     if (interactive) option.brush = { xAxisIndex: 0, yAxisIndex: 0, brushMode: 'single', transformable: true, removeOnClick: false, brushStyle: { borderColor: color, color: `${color}18` }, outOfBrush: { colorAlpha: .2 } };
     // Only display coordinates are scaled; native click predicates remain server-owned.
     const rawDisplay=!payload.coordinate_space?.startsWith('standardized');

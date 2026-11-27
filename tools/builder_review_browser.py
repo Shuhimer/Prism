@@ -2,7 +2,7 @@
 
 Uses the existing isolated server harness; no external model or user data needed.
 """
-import io,json,shutil
+import io,json,shutil,re
 from datetime import datetime,timedelta
 import polars as pl
 from playwright.sync_api import sync_playwright,expect
@@ -83,7 +83,12 @@ def run_browser(url,provider,output,rows):
     with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('max_points')==12) as limited:
      page.get_by_label(L('Maximum displayed points'),exact=True).fill('12')
     assert len(limited.value.json()['data'])==12
-    expect(page.locator('.chart-caption .badge')).to_have_text(L('Showing {0} points').replace('{0}','12'))
+    sample_label=re.compile(re.escape(L('Sampled points: {0}').replace('{0}','12')))
+    expect(page.locator('.chart-preview .chart-canvas')).to_have_attribute('aria-label',sample_label)
+    page.get_by_role('button',name=L('Multiple charts'),exact=True).click()
+    expect(page.locator('.batch-chart-card .chart-canvas').first).to_have_attribute('aria-label',sample_label)
+    page.get_by_role('button',name=L('Single chart'),exact=True).click()
+    expect(page.locator('.chart-preview .chart-canvas')).to_have_attribute('aria-label',sample_label)
   search.fill('');before=len(requests)
   page.locator('.chart-gallery-grid button[aria-pressed=true]').click();page.wait_for_timeout(650)
   assert len(requests)==before,'Reselect reset mapping'

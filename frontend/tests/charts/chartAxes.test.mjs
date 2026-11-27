@@ -515,3 +515,28 @@ test('saved legacy correlation results derive pairwise counts from their recorde
  assert.equal(correlationCellText(result,result.tables[0],'b',.4,{column:'a'},value=>Number(value).toFixed(2)),'0.40 (n=8)');
  assert.equal(correlationCellText(result,result.tables[0],'a',null,{column:'a'},value=>String(value)),'— (n=12)');
 });
+
+test('scatter and bubble exports identify only actual samples and preserve grouped data',()=>{
+ const rows=[{x:1,y:2,size:3,group:'A'},{x:2,y:3,size:4,group:'B'}];
+ for(const kind of ['scatter','bubble']){
+  for(const compact of [true,false]){
+   for(const [point_mode,truncated,expected] of [['sample',true,true],['sample',false,false],['full',false,false],[undefined,true,false]]){
+    const config={kind,x:'visits',y:'sales',color:'#3569ae'};
+    const result={kind,source_rows:15,point_mode,truncated,data:rows,x_axis_type:'value'};
+    const option=chartOption(config,result,false,compact,{translate:s=>s==='Sampled points: {0}'?'표본 점 {0}개':s});
+    assert.deepEqual(option.series.map(s=>s.name),['A','B']);
+    if(point_mode){
+     assert.equal(option.legend.formatter('전체'),'sales');
+     assert.equal(option.legend.formatter('A'),'A');
+     assert.equal(chartOption({...config,group:'city'},result,false,compact).legend.formatter,undefined);
+    }
+    const view=echarts.init(null,null,{renderer:'svg',ssr:true,width:360,height:240});
+    try{
+     view.setOption(option);
+     assert.equal(view.renderToSVGString().includes('표본 점 2개'),expected);
+     assert.equal(option.aria?.label?.general?.withoutTitle?.includes('표본 점 2개')||false,expected);
+    }finally{view.dispose();}
+   }
+  }
+ }
+});

@@ -16,6 +16,7 @@ import {MosaicData} from './features/charts/MosaicData';
 import {ComparisonData} from './features/charts/ComparisonData';
 import {DistributionData} from './features/charts/DistributionData';
 import {canAddWidget,MAX_BOARD_WIDGETS} from './features/dashboards/widgetPolicy';
+import {hasPointSample} from './features/charts/chartOptions';
 import {chartGuidance} from './features/charts/chartGuidance';
 import {HelpTip} from './features/inputs/HelpTip';
 import {recommendChartColumns} from './features/charts/chartRecommendations';
@@ -122,8 +123,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
               : <>{t('Source rows')} · {number(result.source_rows)}</>}
             {result.note&&<HelpTip label={t('Calculation basis')}>{t(result.note)}</HelpTip>}
           </span>
-          {result.truncated&&<span className="badge warning">{['scatter','bubble'].includes(result.kind)
-            ? tx('Showing {0} points',[number(result.data.length)]) : t("일부 결과 표시")}</span>}
+          {result.truncated&&!hasPointSample(result)&&<span className="badge warning">{t("일부 결과 표시")}</span>}
         </div>}
         {result?.distribution&&<DistributionData result={result}/>}
         {result?.comparison&&<ComparisonData result={result}/>}

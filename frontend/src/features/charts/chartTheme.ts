@@ -15,6 +15,9 @@ function components(value: any, update: (value: Style) => Style): any {
 }
 export function themedChartOption(source: EChartsOption, theme: ChartTheme): EChartsOption {
   const option: Style = { ...source, backgroundColor: theme.surface, textStyle: { ...source.textStyle, color: theme.text } };
+  if (Array.isArray(source.graphic) && source.graphic.some(item=>item.id==='point-sample')) {
+    option.graphic=source.graphic.map(item=>item.id==='point-sample'&&'style' in item?{...item,style:{...item.style,fill:theme.muted}}:item);
+  }
   option.tooltip = components(option.tooltip, item => ({ ...item, backgroundColor: theme.surface, borderColor: theme.border, textStyle: { ...item.textStyle, color: theme.text }, axisPointer: { ...item.axisPointer, lineStyle: { ...item.axisPointer?.lineStyle, color: theme.muted }, crossStyle: { ...item.axisPointer?.crossStyle, color: theme.muted }, label: { ...item.axisPointer?.label, color: theme.surface, backgroundColor: theme.text } } }));
   for (const key of ['xAxis', 'yAxis', 'angleAxis', 'radiusAxis', 'parallelAxis']) if (option[key]) option[key] = components(option[key], item => ({ ...item,
     nameTextStyle: { ...item.nameTextStyle, color: theme.muted }, axisLabel: { ...item.axisLabel, color: theme.muted },

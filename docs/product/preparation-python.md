@@ -6,6 +6,8 @@
 
 Python은 배포 운영자가 별도 실행 이미지를 활성화한 환경에서 제공한다. 앱 서버나 Celery 프로세스 안에서 사용자 Python 코드를 실행하는 fallback은 없다.
 
+코드 편집기 옆에도 실행 범위를 표시한다. Python 코드는 격리 컨테이너에서 실행하며 입력 파일은 읽기 전용이다. 네트워크 접근과 실행 중 패키지 설치는 사용할 수 없다. pandas·Polars 및 추가 라이브러리는 배포 운영자가 실행 이미지에 제공해야 한다.
+
 `df`는 앞 노드 결과(첫 노드이면 원본)의 읽기 전용 Parquet를 참조하는 Polars `LazyFrame`이고, `pl`, `pd`가 제공된다. 최종 결과를 **`result`**에 지정한다. Polars `LazyFrame`/`DataFrame`과 pandas `DataFrame`을 지원한다.
 
 ```python

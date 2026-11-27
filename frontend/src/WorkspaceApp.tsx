@@ -47,7 +47,7 @@ import { Settings2 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { toPng } from 'html-to-image';
-import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, Search, Menu, Sparkles, Table2, Upload, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, BarChart3, Check, CheckCircle2, Info, TriangleAlert, ChevronDown, ChevronRight, CircleHelp, Database, FileSpreadsheet, FlaskConical, Search, Menu, Sparkles, Upload, X } from 'lucide-react';
 import {usePromptPilot} from './features/ai/usePromptPilot';
 import { api, download, downloadJSON, number, waitJob, exportDataset } from './api';
 import { Builder } from './Builder';
@@ -550,8 +550,6 @@ export function WorkspaceApp() {
       assertCurrent();const a = document.createElement('a'); a.download = `${board.name}.png`; a.href = uri; a.click(); setNotice(t("대시보드 PNG를 내보냈습니다."));
     } catch (error) { setNotice(error instanceof Error ? error.message : t("이미지를 내보내지 못했습니다. 차트 로딩이 끝난 후 다시 시도해 주세요."),'warning'); } finally {exportBusy.current=false;setExportPending(false);}
   }
-  const missing = dataset?.columns.reduce((sum, col) => sum + col.missing, 0) || 0;
-  const completeness = dataset && dataset.rows > 0 ? 100 * (1 - missing / (dataset.rows * dataset.columns.length)) : 0;
   useEffect(()=>{
     const navigate=(event:Event)=>{event.preventDefault();const {proposal,resolve,reject}=(event as CustomEvent).detail;void applyProposal(proposal,'current').then(resolve,reject);};
     const refresh=(event:Event)=>{event.preventDefault();const {operations,resolve,reject}=(event as CustomEvent).detail;void (async()=>{saveProfile(await api<Profile>('/me'));if(operations.some((value:string)=>value.startsWith('language.')))await api<LanguagePolicy>('/language').then(setLanguagePolicy);await refreshList();await reloadBoards();setModelsVersion(value=>value+1);window.dispatchEvent(new Event('prism:connections-changed'));})().then(resolve,reject);};
@@ -671,9 +669,8 @@ export function WorkspaceApp() {
       {syncError && <div className="error-banner" role="alert"><span>{syncError}</span><button className="button" onClick={retrySync}>{t("저장 재시도")}</button><button className="button" onClick={reloadBoards}>{t("초안 보존 후 서버본 불러오기")}</button></div>}
       {error && <div className="error-banner" role="alert"><span>{error}</span><button className="icon-button" onClick={() => setError('')} aria-label={t("오류 닫기")}><X size={15} /></button></div>}
       {busy && <div className="busy-banner" role="status"><span className="pulse-dot" />{t("데이터를 불러오고 있습니다…")}</div>}
-      {page === 'data' && dataset && <div className="overview"><div className="overview-source"><span className="overview-icon"><Database size={20} /></span><div><span className="tiny-label">{t("선택한 데이터")}</span><strong title={dataset?.name}>{dataset?.name || t("데이터를 선택하세요")}</strong><span className="dataset-status">{dataset ? <>{dataset.managed_source ? t("SQL 마지막 반영본 · 최신성 미확인") : <><span className="status-dot" />{t("분석 준비 완료")}</>}</> : 'CSV · Parquet · JSON · Excel'}</span></div></div><div className="overview-stat"><span>{t("전체 행")}<Table2 size={13} /></span><strong>{dataset ? number(dataset.rows) : '—'}<small>{t("행")}</small></strong></div><div className="overview-stat"><span>{t("컬럼")}<ColumnsIcon /></span><strong>{dataset?.columns.length ?? '—'}<small>{t("개 컬럼")}</small></strong></div><div className="overview-stat"><span>{t("데이터 완전성")}<CheckCircle2 size={13} /></span><strong>{dataset ? `${completeness.toFixed(1)}%` : '—'}<small className="green">{dataset ? tr`결측값 ${number(missing)}개` : t("결측값 기준")}</small></strong></div></div>}
       {page !== 'dashboard' && !!dataset?.pinned_dependencies?.length && <section className="source-pin-note">
-        <div className="context-help"><strong>{t("생성 시점의 원본 버전에 고정된 파생 데이터셋")}</strong>
+        <div className="context-help"><strong>{t('Source updates are not applied automatically to this dataset.')}</strong>
           <HelpTip label={t("생성 시점의 원본 버전에 고정된 파생 데이터셋")}>{t("원본 SQL 데이터셋이 갱신되어도 이 전처리·결합·가상 피벗 결과는 자동 갱신되지 않습니다. 새 데이터를 반영하려면 다시 생성하세요.")}</HelpTip>
         </div>
         <details><summary>{tx("고정된 원본 버전 {0}개",[dataset.pinned_dependencies.length])}</summary>
@@ -712,4 +709,3 @@ export function WorkspaceApp() {
     }}/>}
   </div></PreparationChatHost.Provider></DatasetVersions.Provider>;
 }
-function ColumnsIcon() { return <span className="columns-icon">▥</span>; }

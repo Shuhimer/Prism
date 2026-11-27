@@ -5,6 +5,7 @@ import {retainSnapshot} from './lib/async/retainSnapshot';
 import {AnalysisDialog} from './features/analytics/AnalysisDialog';
 import {dashboardChartQuery,interactiveChartFilters} from './features/dashboards/chartFilters';
 import {canAddWidget,canPlaceWidget} from './features/dashboards/widgetPolicy';
+import {hasPointSample} from './features/charts/chartOptions';
 import {chartComputation,chartQueryKey} from './features/charts/builderContract';
 import {HelpTip} from './features/inputs/HelpTip';
 import {MetricInformation} from './features/metrics/MetricInformation';
@@ -62,6 +63,7 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   const requestKey=JSON.stringify([widget.sharedBoardId,sharedRevision,widget.id,widget.kind,widget.datasetId,computationKey,relatedVersion,dataVersion,issue]);
   const [outcome,setOutcome]=useState<ChartOutcome>(()=>cache.get(widget.id)||{key:''});
   const data=outcome.key===requestKey?outcome.data||null:null;
+  const otherLimit=data?.truncated&&!hasPointSample(data);
   const error=issue?t(issue):outcome.key===requestKey?outcome.error||'':'';
   useEffect(() => {
     if (widget.kind === 'analysis'||issue) return;
@@ -98,7 +100,7 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
     {linking && brushNotice && <p role="status" className="small-note">{t('Choose a smaller range or a single item. Empty ranges, over 200 categories and disjoint time buckets cannot be combined into one filter.')}</p>}
     {linking && selected && !canSelect && <button className="text-button" onClick={()=>onSelect(null)}>{t('Clear chart selection')}</button>}
     {canSelect && selectorOpen && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? t("축 항목 선택") : t("항목 선택")}</span><select aria-label={tr`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(event.target.value === '' ? null : selections[+event.target.value], false)}><option value="">{t("선택 없음 · 전체 항목")}</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={tr`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
-    {(data?.truncated || data?.basis?.sampled || selected || (filters.length > 0 || relatedFilters.length > 0) || widget.kind==='analysis') && <div className="widget-status" role="status">{data?.basis?.sampled && <span>{t("Sampled result")}</span>}{data?.truncated && <span>{t("일부 결과 표시")}</span>}{widget.kind==='analysis' && <span title={t("저장된 실행 결과 · 연동 필터와 독립적")}>{t("Snapshot")}</span>}{widget.kind!=='analysis' && (selected ? <span>{t("선택 시작 차트")}</span> : (filters.length > 0 || relatedFilters.length > 0) ? <span>{t("연동 필터 적용")}</span> : null)}</div>}
+    {(otherLimit || data?.basis?.sampled || selected || (filters.length > 0 || relatedFilters.length > 0) || widget.kind==='analysis') && <div className="widget-status" role="status">{data?.basis?.sampled && <span>{t("Sampled result")}</span>}{otherLimit && <span>{t("일부 결과 표시")}</span>}{widget.kind==='analysis' && <span title={t("저장된 실행 결과 · 연동 필터와 독립적")}>{t("Snapshot")}</span>}{widget.kind!=='analysis' && (selected ? <span>{t("선택 시작 차트")}</span> : (filters.length > 0 || relatedFilters.length > 0) ? <span>{t("연동 필터 적용")}</span> : null)}</div>}
   </section>;
 }
 

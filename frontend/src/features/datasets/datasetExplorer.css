@@ -94,3 +94,12 @@
 .distribution-column-actions .button { display:inline-flex; gap:5px; align-items:center; }
 @media(max-width:600px) { .distribution-column-actions { width:100%; margin-inline-start:0; } }
 .explorer-category-label small{display:block;color:var(--text-muted);font-size:10px;line-height:1.4}
+
+.dataset-overview .overview-stat>span{min-height:24px}
+.dataset-overview .dataset-missing-stat .help-tip-trigger{height:24px;width:24px;margin:0}
+.dataset-overview .dataset-missing-stat small{font-size:11px}
+@media(max-width:950px){
+  .dataset-overview.overview{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
+  .dataset-overview .overview-stat:nth-child(n){display:block}
+  .dataset-overview .overview-stat:nth-child(3){border-inline-start:0}
+}
