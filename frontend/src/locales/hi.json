@@ -1,4 +1,22 @@
 {
+  "Bar chart actions": "Bar chart actions",
+  "Sort by value ascending": "Sort by value ascending",
+  "Sort by value descending": "Sort by value descending",
+  "Switch to horizontal bars": "Switch to horizontal bars",
+  "Switch to vertical bars": "Switch to vertical bars",
+  "Swap X and Y": "Swap X and Y",
+  "Same and related datasets": "समान और संबंधित डेटासेट",
+  "Filter impact": "फ़िल्टर का प्रभाव",
+  "Filter targets ({0})": "फ़िल्टर लक्ष्य ({0})",
+  "Same dataset": "एक ही डेटासेट",
+  "Via dataset relationship": "डेटासेट के संबंध से",
+  "Dashboard filters disabled": "डैशबोर्ड फ़िल्टर बंद हैं",
+  "Saved analysis result": "सहेजा गया विश्लेषण परिणाम",
+  "Regenerate the insight to apply": "लागू करने के लिए इनसाइट दोबारा बनाएँ",
+  "No filter path": "फ़िल्टर का कोई मार्ग नहीं",
+  "Selection source": "चयन का स्रोत",
+  "이미지를 내보내지 못했습니다.": "Could not export the image.",
+  "Receive dashboard filters": "डैशबोर्ड फ़िल्टर प्राप्त करें",
   "Reference line": "संदर्भ रेखा",
   "Reference value": "संदर्भ मान",
   "Label (optional)": "लेबल (वैकल्पिक)",
@@ -5891,4 +5909,5 @@
   "Align right": "दाएँ संरेखित करें",
   "Align left": "बाएँ संरेखित करें",
   "Reference widget": "संदर्भ विजेट",
-  "Align with another widget": "दूसरे विजेट के साथ संरेखित करें"}
+  "Align with another widget": "दूसरे विजेट के साथ संरेखित करें"
+}

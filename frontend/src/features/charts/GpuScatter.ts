@@ -8,8 +8,13 @@ export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpi
 type Series = { symbol?:unknown;coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object };
 /** This shader draws filled circles only; preserve other semantic glyphs in Canvas. */
 export function gpuScatterEligible(option: EChartsOption, interacting = false, threshold = GPU_SCATTER_THRESHOLD) {
+  if (interacting) return false;
   const series = (Array.isArray(option.series) ? option.series : [option.series]).filter(Boolean) as Series[];
-  return !interacting && series.length > 0 && series.every(item => item.type === 'scatter' && (item.symbol===undefined||item.symbol==='circle') && !(item.data||[]).some(value=>value&&typeof value==='object'&&!Array.isArray(value)&&'symbol' in value&&(value as {symbol?:unknown}).symbol!=='circle') && (!item.coordinateSystem || item.coordinateSystem==='cartesian2d') && !item.xAxisIndex && !item.yAxisIndex) && series.reduce((n, item) => n + (item.data?.length || 0), 0) >= threshold;
+  const points = series.reduce((n, item) => n + (item.data?.length || 0), 0);
+  return series.length > 0 && points >= threshold && series.every(item => item.type === 'scatter'
+    && (!item.coordinateSystem || item.coordinateSystem==='cartesian2d') && !item.xAxisIndex && !item.yAxisIndex
+    && (item.symbol===undefined||item.symbol==='circle')
+    && !item.data?.some(value=>value&&typeof value==='object'&&!Array.isArray(value)&&'symbol' in value&&(value as {symbol?:unknown}).symbol!=='circle'));
 }
 // Isolate ECharts internals behind feature checks. Its own affine matrix is
 // absent for nonlinear/broken scales; unknown renderer versions use public APIs.
@@ -143,20 +148,34 @@ export class GpuScatter {
   };
   private out = () => {if(!this.hovered)return;this.hovered=null;this.requestHover();};
   private lost = (event: Event) => { this.hoverTask?.cancel(); event.preventDefault(); this.failed = true; this.active = false; this.started = performance.now(); this.canvas.style.display = 'none'; this.host.dataset.renderer = 'canvas'; this.onRenderer?.('canvas'); if (this.option) this.chart.setOption(originalChartOption(this.chart), { notMerge: true }); };
-  apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
+  private canRender(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
+    if (interacting || mode === 'canvas' || this.failed || (mode === 'auto' && this.software)) return false;
+    if (!gpuScatterEligible(option, false, mode === 'webgl' ? 1 : GPU_SCATTER_THRESHOLD)) return false;
+    if (!this.program) this.initialize(mode);
+    return Boolean(this.gl && this.program && !this.failed);
+  }
+  private renderOption(option: EChartsOption, active: boolean) {
     this.hoverTask?.cancel();this.outline=null;
     this.started = performance.now();
     originals.set(this.chart, option); this.option = option;
-    const eligible = mode !== 'canvas' && gpuScatterEligible(option, interacting, mode === 'webgl' ? 1 : GPU_SCATTER_THRESHOLD);
-    if (eligible && !this.program && !this.failed) this.initialize(mode);
     this.geometry = null;
-    this.active = Boolean(this.gl && this.program && !this.failed && eligible && (mode === 'webgl' || !this.software));
+    this.active = active;
     this.host.dataset.renderer = this.active ? 'webgl' : 'canvas';
     this.onRenderer?.(this.active ? 'webgl' : 'canvas');
     this.canvas.style.display = this.active ? 'block' : 'none';
     if (!this.active) return option;
     const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
     return { ...option, series: series.map(item => ({ ...item, itemStyle: { ...item.itemStyle, opacity: 0 }, emphasis: { ...item.emphasis, itemStyle: { opacity: 0 } } })) } as EChartsOption;
+  }
+  apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
+    return this.renderOption(option, this.canRender(option, interacting, mode));
+  }
+  updateRenderer(interacting: boolean, mode: ChartRendererMode) {
+    if (!this.option) return null;
+    const active = this.canRender(this.option, interacting, mode);
+    if (active === this.active) return null;
+    // A renderer transition preserves the chart's current legend and zoom state.
+    return this.renderOption(originalChartOption(this.chart), active);
   }
   private draw = () => {
     if (!this.active || !this.gl || !this.program || !this.option) return;

@@ -28,6 +28,7 @@ def put_dashboard(identifier: str, body: BoardBody):
         validate_widget_config(widget)
         if 'placed' in widget and type(widget['placed']) is not bool: raise HTTPException(422, '객체 배치 상태를 확인해 주세요.')
         if 'showTitle' in widget and type(widget['showTitle']) is not bool: raise HTTPException(422, 'Widget title visibility must be boolean.')
+        if 'receiveLinkedFilters' in widget and type(widget['receiveLinkedFilters']) is not bool: raise HTTPException(422, 'Widget filter reception must be boolean.')
         validate_canvas_layout(widget)
         if validate_canvas_widget(widget): continue
         if not isinstance(widget.get('datasetId'),str) or not isinstance(widget.get('id'),str): raise HTTPException(422,'차트의 데이터셋과 ID를 확인해 주세요.')

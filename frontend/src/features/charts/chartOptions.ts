@@ -40,7 +40,7 @@ export function hasPointSample(payload:ChartResult):boolean {
   return payload.truncated===true && payload.point_mode==='sample' && (payload.kind==='scatter'||payload.kind==='bubble');
 }
 
-export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'|'secondary_y'|'lower'|'upper'|'group'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
+export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | 'y'> & Partial<Pick<ChartConfig, 'size'|'secondary_y'|'lower'|'upper'|'group'|'sort_by'>>, payload: ChartResult, interactive = false, compact = false, labels: ChartLabels = { size: 'Size', outliers: 'Outliers' }): EChartsOption {
   const primary=config.color||palette[0],seriesColors=[primary,...palette.filter(color=>color!==primary)];
   if(payload.aggregation&&config.kind==='waterfall'){
     let running=0,low=0,high=0;let reason='';
@@ -259,7 +259,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
   if (continuous) option.xAxis = { type: axisType, scale: payload.x_axis_scale === true, name: axisType === 'time' ? `${config.x} (UTC)` : config.x, nameLocation: 'middle', nameGap: 30, axisLabel: { hideOverlap: true } };
   if (['bar', 'line', 'area', 'horizontal', 'histogram'].includes(config.kind)) {
     const horizontal = config.kind === 'horizontal';
-    if (horizontal) { option.yAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : undefined, ...(continuous ? {} : { data: data.map(row => row.label) }), axisTick: { show: false }, axisLine: { lineStyle: { color: '#e7eaf1' } }, axisLabel: { width: 100, overflow: 'truncate' } }; option.xAxis = { type: 'value', splitLine: { lineStyle: { color: '#eff0f6' } } }; option.grid = { left: 120, right: 35, top: 20, bottom: 40 }; }
+    if (horizontal) { option.yAxis = { type: axisType, name: axisType === 'time' ? `${config.x} (UTC)` : undefined, ...(continuous ? {} : { data: data.map(row => row.label), inverse: config.sort_by === 'value' }), axisTick: { show: false }, axisLine: { lineStyle: { color: '#e7eaf1' } }, axisLabel: { width: 100, overflow: 'truncate' } }; option.xAxis = { type: 'value', splitLine: { lineStyle: { color: '#eff0f6' } } }; option.grid = { left: 120, right: 35, top: 20, bottom: 40 }; }
     option.series = [{ type: config.kind === 'line' || config.kind === 'area' ? 'line' : 'bar', name: config.y, data: data.map((row, index) => item(continuous ? (horizontal ? [value(row.value), xCoordinate(row.x)] : [xCoordinate(row.x), value(row.value)]) : value(row.value), index)), smooth: false, step: payload.step, symbolSize: 6, barMaxWidth: 56, itemStyle: { borderRadius: config.kind === 'histogram' ? 0 : [5, 5, 0, 0] }, ...(config.kind === 'area' ? { areaStyle: { opacity: .13 } } : {}) }];
   } else if (config.kind === 'stacked') {
     const labels = [...new Set(data.map(row => row.label))];

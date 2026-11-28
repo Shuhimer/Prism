@@ -4,8 +4,19 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {chartXAxis,changeChartInput,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey,chartRenderKey,chartAvailability,chartColumnAllowed}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {chartXAxis,changeChartInput,swapChartAxes,categoryBarShortcuts,rankCategoryBars,rotateCategoryBars,chartInputIssues,chartDefaults,chartComputation,chartQueryKey,chartResultKey,chartRenderKey,chartAvailability,chartColumnAllowed}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const config={kind:'bar',title:'Revenue',color:'#123456',x:'group',y:'value',aggregation:'sum',cross_filters:[{column:'region',operator:'in',values:['East']}]};
+test('point axis swap moves coordinates and their presentation settings together',()=>{
+ for(const kind of ['scatter','bubble','density2d']){
+  const original={...config,kind,x:'time',y:'value',x_type:'time',time_unit:'raw',presentation:{axis_limits:{x:{min:1},y:{max:10}},reference_line:{axis:'y',value:5},hide_gridlines:true}};
+  const swapped=swapChartAxes(original);
+  assert.equal(swapped.x,'value');assert.equal(swapped.y,'time');assert.equal(swapped.x_type,'auto');
+  assert.deepEqual(swapped.presentation,{axis_limits:{x:{max:10},y:{min:1}},reference_line:{axis:'x',value:5},hide_gridlines:true});
+  assert.notEqual(chartQueryKey(original),chartQueryKey(swapped));
+  assert.deepEqual(swapChartAxes(swapped).presentation,original.presentation);
+ }
+ for(const invalid of [config,{...config,kind:'scatter',x:''},{...config,kind:'scatter',x:'value'},{...config,kind:'scatter',metric:{id:'m',version:1}}])assert.equal(swapChartAxes(invalid),invalid);
+});
 test('canvas identity excludes the heading but includes every present and future display setting',()=>{
  assert.equal(chartRenderKey(config),chartRenderKey({...config,title:'Edited'}));
  assert.equal(chartRenderKey(config),chartRenderKey(Object.fromEntries(Object.entries(config).reverse())));
@@ -37,6 +48,16 @@ test('specialized chart queries preserve the relationship revision in request an
  }
 });
 const dataset={columns:[['group','VARCHAR',false],['region','VARCHAR',false],['time','TIMESTAMP',false],['value','DOUBLE',true],['other','DOUBLE',true],['low','DOUBLE',true],['high','DOUBLE',true],['target','DOUBLE',true]].map(([name,dtype,numeric])=>({name,dtype,numeric}))};
+test('bar preview shortcuts rank and rotate category bars while preserving the mapping',()=>{
+ const original={...config,presentation:{axis_limits:{y:{min:0,max:10}},reference_line:{axis:'y',value:5}}};
+ assert.equal(categoryBarShortcuts(original,dataset),true);
+ for(const patch of [{kind:'line'},{x:'time'},{kind:'horizontal',x:'time'},{x:'value',x_type:'value'},{x:'missing'}])assert.equal(categoryBarShortcuts({...original,...patch},dataset),false);
+ const ranked=rankCategoryBars(original);assert.equal(ranked.sort_by,'value');assert.equal(ranked.sort_desc,true);
+ assert.equal(rankCategoryBars(ranked).sort_desc,false);
+ const horizontal=rotateCategoryBars(ranked);assert.equal(horizontal.kind,'horizontal');assert.equal(horizontal.x,original.x);assert.equal(horizontal.y,original.y);assert.equal(horizontal.sort_desc,true);assert.deepEqual(horizontal.cross_filters,original.cross_filters);
+ assert.deepEqual(horizontal.presentation,{axis_limits:{x:{min:0,max:10}},reference_line:{axis:'x',value:5}});
+ assert.deepEqual(rotateCategoryBars(horizontal),ranked);
+});
 const allKinds=(await readFile(new URL('../../src/types.ts',import.meta.url),'utf8')).match(/export const chartKinds = \[([^\]]+)/)[1].match(/'[^']+'/g).map(value=>value.slice(1,-1));
 test('all 47 structural availability contracts use cached schema and coverage without raw rows',()=>{
  assert.equal(allKinds.length,47);

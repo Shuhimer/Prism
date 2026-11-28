@@ -1,4 +1,22 @@
 {
+  "Bar chart actions": "Bar chart actions",
+  "Sort by value ascending": "Sort by value ascending",
+  "Sort by value descending": "Sort by value descending",
+  "Switch to horizontal bars": "Switch to horizontal bars",
+  "Switch to vertical bars": "Switch to vertical bars",
+  "Swap X and Y": "Swap X and Y",
+  "Same and related datasets": "同じデータセットと関連データセット",
+  "Filter impact": "フィルターの適用範囲",
+  "Filter targets ({0})": "適用対象 ({0})",
+  "Same dataset": "同じデータセット",
+  "Via dataset relationship": "データセット間の関連経由",
+  "Dashboard filters disabled": "連動フィルターは無効",
+  "Saved analysis result": "保存済みの分析結果",
+  "Regenerate the insight to apply": "インサイトを再生成すると適用",
+  "No filter path": "フィルターの伝達経路なし",
+  "Selection source": "選択元",
+  "이미지를 내보내지 못했습니다.": "Could not export the image.",
+  "Receive dashboard filters": "ダッシュボードのフィルターを適用",
   "Reference line": "基準線",
   "Reference value": "基準値",
   "Label (optional)": "ラベル（任意）",
@@ -5891,4 +5909,5 @@
   "Align right": "右揃え",
   "Align left": "左揃え",
   "Reference widget": "基準ウィジェット",
-  "Align with another widget": "別のウィジェットに合わせる"}
+  "Align with another widget": "別のウィジェットに合わせる"
+}

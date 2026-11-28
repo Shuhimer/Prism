@@ -63,7 +63,8 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
       const indexes=groupIndexes.get(group)!;
       if(row.x===row.x&&!indexes.has(row.x))indexes.set(row.x,index);
     });
-    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:[axis==='category'?keyIndex(x):x,null]}:item(rows[i],i,[coordinate(rows[i]),value(rows[i].value)]);})}));
+    const barCoordinates=(position:unknown,measure:unknown)=>kind==='horizontal'?[measure,position]:[position,measure];
+    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:barCoordinates(axis==='category'?keyIndex(x):x,null)}:item(rows[i],i,barCoordinates(coordinate(rows[i]),value(rows[i].value)));})}));
     if(kind==='percent_stacked'){option.yAxis.max=100;option.yAxis.name='%';}
     if(kind==='combo'||kind==='pareto'){
       const second=kind==='combo'?'secondary':'cumulative';
@@ -72,7 +73,7 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     }
     if(kind==='horizontal'){
       [option.xAxis,option.yAxis]=[option.yAxis,option.xAxis];
-      option.series[0].data=rows.map((r,i)=>item(r,i,[value(r.value),coordinate(r)]));
+      if(axis==='category'&&config.sort_by==='value')option.yAxis.inverse=true;
     }
     if(kind==='bullet'){
       option.series[0].barWidth=16;

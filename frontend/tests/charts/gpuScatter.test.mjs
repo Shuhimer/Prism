@@ -36,6 +36,52 @@ test('automatic selection identifies software renderers without rejecting hardwa
   assert.equal(isSoftwareRenderer('ANGLE (NVIDIA RTX)'), false);
 });
 
+test('renderer-only updates replay options only when the actual renderer changes', () => {
+  const savedDocument = globalThis.document;
+  let rendererReads = 0, optionReads = 0;
+  const gl = {
+    getExtension(){return null;},
+    getParameter(){rendererReads++;return 'SwiftShader';},
+    createShader(){return {};}, shaderSource(){}, compileShader(){}, getShaderParameter(){return true;}, deleteShader(){},
+    createProgram(){return {};}, attachShader(){}, linkProgram(){}, getProgramParameter(){return true;}, createBuffer(){return {};},
+    deleteProgram(){}, deleteBuffer(){},
+  };
+  const canvas = {style:{}, setAttribute(){}, addEventListener(){}, removeEventListener(){}, remove(){}, getContext(){return gl;}};
+  globalThis.document = {createElement(){return canvas;}};
+  const current = {dataZoom:[{start:25,end:75}],legend:[{selected:{sample:false}}]};
+  const chart = {on(){}, off(){}, getOption(){optionReads++;return current;}};
+  const host = {dataset:{}, appendChild(){}};
+  const gpu = new GpuScatter(chart,host);
+  const original = option(5000);
+  try {
+    assert.equal(gpu.apply(original),original);
+    assert.equal(host.dataset.renderer,'canvas');
+    assert.equal(gpu.updateRenderer(true,'auto'),null);
+    assert.equal(gpu.updateRenderer(false,'auto'),null);
+    assert.equal(gpu.updateRenderer(false,'canvas'),null);
+    assert.equal(rendererReads,1);
+    assert.equal(optionReads,0);
+
+    const webgl = gpu.updateRenderer(false,'webgl');
+    assert.equal(host.dataset.renderer,'webgl');
+    assert.equal(webgl.series[0].itemStyle.opacity,0);
+    assert.equal(webgl.series[0].data,original.series[0].data);
+    assert.equal(webgl.dataZoom,current.dataZoom);
+    assert.equal(webgl.legend,current.legend);
+    assert.equal(gpu.updateRenderer(false,'webgl'),null);
+
+    const brushed = gpu.updateRenderer(true,'webgl');
+    assert.equal(host.dataset.renderer,'canvas');
+    assert.equal(brushed.series,original.series);
+    assert.equal(gpu.updateRenderer(true,'webgl'),null);
+    assert.equal(optionReads,2);
+  } finally {
+    gpu.dispose();
+    if (savedDocument === undefined) delete globalThis.document;
+    else globalThis.document = savedDocument;
+  }
+});
+
 test('geo and scatter matrices stay on their own coordinate systems',()=>{
  for(const extra of [{coordinateSystem:'geo'},{xAxisIndex:1},{yAxisIndex:1}])assert.equal(gpuScatterEligible({series:[{...option(1000).series[0],...extra}]}),false);
 });

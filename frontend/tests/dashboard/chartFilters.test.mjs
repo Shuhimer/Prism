@@ -37,3 +37,27 @@ test('saved relationship filters retain their revision; mixed graph revisions an
  assert.ok(dashboardChartQuery({...stored,cross_filters:Array(100).fill(east)},interactiveChartFilters([product],[])).issue);
  assert.ok(dashboardChartQuery({...config,related_filters:Array(20).fill(saved)},interactiveChartFilters([],[active],5)).issue);
 });
+
+test('target receipt follows incoming routes and keeps a fixed benchmark available as a source',async()=>{
+  const source=await readFile(new URL('../../src/features/dashboards/filterTargets.ts',import.meta.url),'utf8');
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+  const {indexFilterRoutes,dashboardFilterTargets}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+  const widget=(id,datasetId,kind,extra={})=>({id,datasetId,kind,...extra});
+  const widgets=[widget('benchmark','sales','chart',{receiveLinkedFilters:false}),widget('orders','sales','table'),
+    widget('return-reason','returns','chart'),widget('memo','returns','analysis'),widget('advice','returns','agent'),
+    widget('disconnected','inventory','chart'),widget('draft','sales','table',{placed:false})];
+  const active=[{widgetId:'benchmark',datasetId:'sales',selection:{conditions:[east]}},
+    {widgetId:'return-reason',datasetId:'returns',selection:{conditions:[product]}}];
+  const routes=indexFilterRoutes([{source:'sales',target:'returns'}]);
+  const targets=dashboardFilterTargets(widgets,active,routes);
+  assert.deepEqual(targets.get('orders').direct,[east]);
+  assert.deepEqual(targets.get('orders').related,[]);
+  assert.equal(targets.get('benchmark').reason,'fixed');
+  assert.equal(targets.get('benchmark').sources.size,0);
+  assert.deepEqual(targets.get('return-reason').related,[{dataset_id:'sales',filters:[east]}]);
+  assert.deepEqual([...targets.get('return-reason').sources],['benchmark']);
+  assert.equal(targets.get('memo').reason,'saved');
+  assert.equal(targets.get('advice').reason,'manual');
+  assert.equal(targets.get('disconnected').reason,'unrelated');
+  assert.ok(!targets.has('draft'));
+});

@@ -1,4 +1,22 @@
 {
+  "Bar chart actions": "Bar chart actions",
+  "Sort by value ascending": "Sort by value ascending",
+  "Sort by value descending": "Sort by value descending",
+  "Switch to horizontal bars": "Switch to horizontal bars",
+  "Switch to vertical bars": "Switch to vertical bars",
+  "Swap X and Y": "Swap X and Y",
+  "Same and related datasets": "同一数据集及关联数据集",
+  "Filter impact": "筛选影响范围",
+  "Filter targets ({0})": "筛选目标 ({0})",
+  "Same dataset": "同一数据集",
+  "Via dataset relationship": "通过数据集关系",
+  "Dashboard filters disabled": "已关闭联动筛选",
+  "Saved analysis result": "已保存的分析结果",
+  "Regenerate the insight to apply": "重新生成洞察以应用筛选",
+  "No filter path": "无筛选路径",
+  "Selection source": "选择来源",
+  "이미지를 내보내지 못했습니다.": "Could not export the image.",
+  "Receive dashboard filters": "接收仪表板筛选条件",
   "Reference line": "参考线",
   "Reference value": "参考值",
   "Label (optional)": "标签（可选）",
@@ -5891,4 +5909,5 @@
   "Align right": "右对齐",
   "Align left": "左对齐",
   "Reference widget": "参考小组件",
-  "Align with another widget": "与另一个小组件对齐"}
+  "Align with another widget": "与另一个小组件对齐"
+}

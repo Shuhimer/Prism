@@ -1,4 +1,22 @@
 {
+  "Bar chart actions": "Bar chart actions",
+  "Sort by value ascending": "Sort by value ascending",
+  "Sort by value descending": "Sort by value descending",
+  "Switch to horizontal bars": "Switch to horizontal bars",
+  "Switch to vertical bars": "Switch to vertical bars",
+  "Swap X and Y": "Swap X and Y",
+  "Same and related datasets": "Conjuntos de dados iguais e relacionados",
+  "Filter impact": "Alcance do filtro",
+  "Filter targets ({0})": "Destinos do filtro ({0})",
+  "Same dataset": "Mesmo conjunto de dados",
+  "Via dataset relationship": "Por relação entre conjuntos de dados",
+  "Dashboard filters disabled": "Filtros do painel desativados",
+  "Saved analysis result": "Resultado de análise salvo",
+  "Regenerate the insight to apply": "Gere a análise novamente para aplicar",
+  "No filter path": "Sem caminho de filtragem",
+  "Selection source": "Origem da seleção",
+  "이미지를 내보내지 못했습니다.": "Could not export the image.",
+  "Receive dashboard filters": "Receber filtros do painel",
   "Reference line": "Linha de referência",
   "Reference value": "Valor de referência",
   "Label (optional)": "Rótulo (opcional)",
@@ -5891,4 +5909,5 @@
   "Align right": "Alinhar à direita",
   "Align left": "Alinhar à esquerda",
   "Reference widget": "Widget de referência",
-  "Align with another widget": "Alinhar com outro widget"}
+  "Align with another widget": "Alinhar com outro widget"
+}

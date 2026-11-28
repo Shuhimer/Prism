@@ -6,14 +6,14 @@ import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisE
 import world from '../../assets/maps/world.json';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart } from 'echarts/charts';
 import { GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
-import { GpuScatter, gpuScatterEligible, GPU_SCATTER_THRESHOLD, originalChartOption, type ChartRendererMode } from './GpuScatter';
+import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuScatter';
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
@@ -38,14 +38,10 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   const awake=useChartActivation(container,defer);
   const instance = useRef<ChartInstance | null>(null);
   const gpu = useRef<GpuScatter | null>(null);
-  const previousOption = useRef<EChartsOption | null>(null);
+  const submitted = useRef<{ chart: ChartInstance; option: EChartsOption; language: string } | null>(null);
   const interacting = useRef(false);
   const interactionActive = Boolean(selection || rangeSelection);
   interacting.current = interactionActive;
-  // Selection is an action, not a data update. Only a GPU-capable scatter needs
-  // an option resubmission to switch to Canvas for brush/point interactions.
-  const interactionChangesRenderer=useMemo(()=>rendererMode!=='canvas'&&gpuScatterEligible(option,false,rendererMode==='webgl'?1:GPU_SCATTER_THRESHOLD),[option,rendererMode]);
-  const rendererInteraction=interactionChangesRenderer&&interactionActive;
   const hadSelection = useRef(false);
   const appliedTheme = useRef('');
   const callbacks = useRef({ onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange });
@@ -112,18 +108,29 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
-    const source = previousOption.current === option ? originalChartOption(chart) : option;
-    previousOption.current = option;
-    const theme=readChartTheme();appliedTheme.current=JSON.stringify(theme);
-    const themed = pointerTooltipOption(themedChartOption(source, theme));
+    const previous = submitted.current;
+    const sameOption = previous?.chart === chart && previous.option === option;
     const started=performance.now();
+    let rendered: EChartsOption;
+    if (sameOption && previous.language === language) {
+      const changed = gpu.current?.updateRenderer(interactionActive, rendererMode);
+      if (!changed) return;
+      rendered = changed;
+    } else {
+      const source = sameOption ? originalChartOption(chart) : option;
+      const theme = readChartTheme();
+      appliedTheme.current = JSON.stringify(theme);
+      const themed = pointerTooltipOption(themedChartOption(source, theme));
+      rendered = gpu.current?.apply(themed, interactionActive, rendererMode) || themed;
+      submitted.current = { chart, option, language };
+    }
     if(container.current)container.current.dataset.chartReady='false';
-    chart.setOption(gpu.current?.apply(themed, interacting.current, modeRef.current) || themed, { notMerge: true });
+    chart.setOption(rendered, { notMerge: true });
     recordMeasurement('chart_option_submission',performance.now()-started);
     const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
     // Next-frame latency includes scheduling; it is not GPU completion time.
     return () => cancelAnimationFrame(painted);
-  }, [awake, language, option, rendererInteraction, rendererMode]);
+  }, [awake, language, option, interactionActive, rendererMode]);
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;

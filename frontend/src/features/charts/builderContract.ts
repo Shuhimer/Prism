@@ -220,6 +220,31 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
  return [...new Set(issues)];
 }
 
+/** Move coordinate-specific display settings with their measured columns. */
+function rotatedPresentation(config:ChartConfig):ChartConfig['presentation'] {
+ const presentation=config.presentation;
+ const limits=presentation?.axis_limits;
+ const reference=presentation?.reference_line;
+ return presentation?{...presentation,
+   ...(limits?{axis_limits:{...(limits.y?{x:limits.y}:{}),...(limits.x?{y:limits.x}:{})}}:{}),
+   ...(reference?{reference_line:{...reference,axis:reference.axis==='x'?'y':'x'}}:{})}:presentation;
+}
+export function swapChartAxes(config:ChartConfig):ChartConfig {
+ if(!pointKinds.has(config.kind)||config.metric||!config.x||!config.y||config.x===config.y)return config;
+ return {...config,x:config.y,y:config.x,x_type:'auto',time_unit:'raw',...(config.presentation?{presentation:rotatedPresentation(config)}:{})};
+}
+export function categoryBarShortcuts(config:ChartConfig,dataset:Dataset|null):boolean {
+ const column=dataset?.columns.find(column=>column.name===config.x);
+ return !!column&&!temporal(column.dtype)&&['bar','horizontal'].includes(config.kind)&&chartXAxis(config,dataset)==='category';
+}
+export function rankCategoryBars(config:ChartConfig):ChartConfig {
+ return {...config,sort_by:'value',sort_desc:!(config.sort_by==='value'&&config.sort_desc)};
+}
+export function rotateCategoryBars(config:ChartConfig):ChartConfig {
+ if(!['bar','horizontal'].includes(config.kind))return config;
+ return {...config,kind:config.kind==='bar'?'horizontal':'bar',...(config.presentation?{presentation:rotatedPresentation(config)}:{})};
+}
+
 export function changeChartInput<K extends keyof ChartConfig>(config:ChartConfig,dataset:Dataset|null,key:K,value:ChartConfig[K]):ChartConfig {
  const next={...config,[key]:value};
  if(config.kind==='network'&&key==='y')next.aggregation=value?'sum':'count';

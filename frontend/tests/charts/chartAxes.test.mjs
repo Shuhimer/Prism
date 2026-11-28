@@ -540,3 +540,14 @@ test('scatter and bubble exports identify only actual samples and preserve group
   }
  }
 });
+
+test('horizontal value ranking starts at the top and preserves each bar selection',()=>{
+ const data=[{x:'A',label:'A',value:500},{x:'B',label:'B',value:200}];
+ const selections=data.map(row=>({conditions:[{column:'product',operator:'in',values:[row.x]}]}));
+ for(const extended of [false,true]){
+   const option=chartOption({kind:'horizontal',x:'product',y:'amount',sort_by:'value'},{kind:'horizontal',extended,data,selections},true);
+   assert.equal(option.yAxis.inverse,true);
+   assert.deepEqual(option.yAxis.data,['A','B']);
+   assert.deepEqual(option.series[0].data.map(point=>point.linkedSelection),selections);
+ }
+});

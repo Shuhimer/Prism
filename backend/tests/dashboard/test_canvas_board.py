@@ -69,3 +69,30 @@ def test_dashboard_size_limit_counts_utf8_bytes(monkeypatch):
     with pytest.raises(HTTPException) as error:service.put_dashboard('byte-limit',BoardBody(name='Bytes',widgets=widgets))
     assert error.value.status_code==413
     assert not saved
+
+
+@pytest.mark.parametrize('value', [True, False])
+def test_filter_reception_persists_and_is_projected_for_shared_boards(monkeypatch, value):
+    from app.features.dashboards import service
+    from app.features.dashboards.schemas import BoardBody
+    widgets = [
+        {'id': 'chart', 'datasetId': 'data', 'config': {'title': 'Chart'}, 'receiveLinkedFilters': value},
+        {'id': 'table', 'kind': 'table', 'datasetId': 'data', 'config': {'title': 'Table'}, 'tableColumns': ['region'], 'receiveLinkedFilters': value},
+    ]
+    monkeypatch.setattr(service, 'enabled', lambda: False)
+    monkeypatch.setattr(service.storage, 'get', lambda _: {'columns': [{'name': 'region'}]})
+    monkeypatch.setattr(service.assets, 'save_local', lambda identifier, name, saved, revision: saved)
+    saved = service.put_dashboard('board', BoardBody(name='Board', widgets=widgets))
+    assert [widget['receiveLinkedFilters'] for widget in saved] == [value, value]
+    board = {'grant_id': 'grant', 'name': 'Board', 'revision': 1, 'widgets': saved}
+    assert [widget['receiveLinkedFilters'] for widget in sanitized(board)['widgets']] == [value, value]
+
+
+@pytest.mark.parametrize('value', ['false', 0, None, []])
+def test_filter_reception_rejects_non_boolean_values(value):
+    from app.features.dashboards import service
+    from app.features.dashboards.schemas import BoardBody
+    widget = {'id': 'chart', 'datasetId': 'data', 'config': {'title': 'Chart'}, 'receiveLinkedFilters': value}
+    with pytest.raises(HTTPException) as error:
+        service.put_dashboard('board', BoardBody(name='Board', widgets=[widget]))
+    assert error.value.status_code == 422
