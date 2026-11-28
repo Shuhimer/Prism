@@ -15,6 +15,10 @@ test('GPU threshold applies only to scatter and yields to selection/brush', () =
   assert.equal(gpuScatterEligible(option(1000)),true);
   assert.equal(gpuScatterEligible(option(5000),true),false);
   assert.equal(gpuScatterEligible({series:[...option(1000).series,{type:'bar',data:[]}]}),false);
+  const overlay={type:'line',silent:true,showSymbol:false,z:1,data:[[1,2],[3,4]]};
+  assert.equal(gpuScatterEligible({series:[...option(999).series,overlay]}),false);
+  assert.equal(gpuScatterEligible({series:[...option(1000).series,overlay]}),true);
+  assert.equal(gpuScatterEligible({series:[...option(1000).series,{...overlay,silent:false}]}),false);
 });
 test('small charts allocate no WebGL context; unavailable GPU keeps original colors and hit data', () => {
   let contexts=0;
@@ -116,7 +120,9 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
   try {
     const count=100000;
     const data=Array.from({length:count},(_,i)=>[i===0?-1:10,20]);
-    gpu.apply({series:[{type:'scatter',data,symbolSize:8}]},false,'webgl');
+    const overlay={type:'line',silent:true,showSymbol:false,z:1,data:[[10,20],[30,40]]};
+    const mixed=gpu.apply({series:[{type:'scatter',data,symbolSize:8},overlay]},false,'webgl');
+    assert.equal(mixed.series[1],overlay);
     handlers.finished();
     assert.equal(uploads.length,1);
     assert.equal(uploads[0].length,(count-1)*7);

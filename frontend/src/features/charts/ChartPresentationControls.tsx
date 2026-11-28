@@ -1,4 +1,5 @@
 import type {EChartsOption} from 'echarts';
+import {useId} from 'react';
 import {SelectField} from '../../components';
 import {t} from '../../i18n';
 import type {ChartConfig,ChartPresentation,Dataset} from '../../types';
@@ -6,9 +7,19 @@ import {ReferenceLineEditor} from './ReferenceLineEditor';
 import {AxisLimitsEditor} from '../analytics/AxisLimitsEditor';
 import {chartXAxis,temporal} from './builderContract';
 import {batchChartKinds} from './batchCharts';
-import {measurementAxes,presentationControls} from './chartPresentation';
+import {measurementAxes,presentationControls,updateChartPresentation} from './chartPresentation';
 
 type Props={config:ChartConfig;dataset:Dataset|null;preview:EChartsOption|null;batch:boolean;onChange:(value:ChartConfig)=>void};
+
+export function ScatterLineControl({config,onChange}:Pick<Props,'config'|'onChange'>){
+ const noteId=useId();
+ if(config.kind!=='scatter')return null;
+ return <div className="chart-presentation-controls">
+  <label><input type="checkbox" aria-describedby={noteId} checked={config.presentation?.scatter_line==='x_mean'}
+   onChange={event=>onChange(updateChartPresentation(config,{scatter_line:event.target.checked?'x_mean':undefined}))}/>{t('Connect mean Y at each X')}</label>
+  <p id={noteId} className="small-note">{t('The line uses only displayed points, including when sampling is enabled.')}</p>
+ </div>;
+}
 
 export function ChartPresentationControls({config,dataset,preview,batch,onChange}:Props){
  // A multi-chart preview loads only visible cards. Its shared controls must
@@ -27,10 +38,7 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
  const horizontal=config.kind==='horizontal';
  const axes=measurementAxes(config.kind,preview??{grid:{},xAxis:{type:horizontal?yType:xType},yAxis:{type:horizontal?xType:yType}});
  const settings=config.presentation||{};
- const update=(patch:ChartPresentation)=>{
-  const next={...settings,...patch};
-  onChange({...config,presentation:next.category_label_angle!=null||next.hide_gridlines||next.hide_legend||next.axis_limits||next.reference_line?next:undefined});
- };
+ const update=(patch:ChartPresentation)=>onChange(updateChartPresentation(config,patch));
  return <div className="config-section chart-presentation-controls">
   <span className="config-label">{t('Chart display')}</span>
   {controls.category&&<SelectField label={t('Category label angle')} value={String(settings.category_label_angle??'')} empty={t('Automatic')}

@@ -11,7 +11,7 @@ async function moduleUrl(path,rewrite=js=>js) {
 }
 const limits=await moduleUrl('../../src/features/analytics/analysisAxisLimits.ts');
 const presentation=await moduleUrl('../../src/features/charts/chartPresentation.ts',js=>js.replace('../analytics/analysisAxisLimits',limits));
-const {applyChartPresentation,presentationControls,measurementAxes}=await import(presentation);
+const {applyChartPresentation,presentationControls,measurementAxes,updateChartPresentation}=await import(presentation);
 const categories=['Long product family','Another product family'];
 const cartesian={grid:{bottom:32},legend:{bottom:0},xAxis:{type:'category',data:categories},yAxis:{type:'value',splitLine:{lineStyle:{color:'red'}}},series:[{type:'bar',name:'Storefront',data:[8,16]}]};
 
@@ -90,4 +90,50 @@ test('reference lines follow numeric physical axes, honor manual bounds, and pre
   graph.setOption(withLine(cartesian,'bar','y',27));
   assert.ok(graph.getModel().getComponent('yAxis').axis.scale.getExtent()[1]>=27);
  }finally{graph.dispose();}
+});
+
+test('scatter lines connect the mean at each sorted displayed X, per legend group',()=>{
+ const start=Date.UTC(2026,0,1),next=start+864e5,end=next+864e5;
+ const selection={conditions:[{column:'x',operator:'range',lower:end,upper:end}]};
+ const source={
+  ...cartesian,color:['#1461ce','#228045','#9e221e'],tooltip:{trigger:'item'},brush:{xAxisIndex:0,yAxisIndex:0},
+  xAxis:{type:'time'},yAxis:{type:'value',prismDataScale:1e200},
+  series:[
+   {type:'scatter',name:'East',data:[{value:[end,4],linkedSelection:selection},{value:[start,1]},{value:[start,3]},{value:[next,7]},{value:[next,null]}]},
+   {type:'scatter',name:'West',data:[[end,8],[start,4],[end,12]]},
+   {type:'scatter',name:'One date',data:[[start,19],[start,21]]},
+  ],
+ };
+ const settings={scatter_line:'x_mean'};
+ const option=applyChartPresentation(source,settings,'scatter','Mean Y by X (sampled points)');
+ assert.deepEqual(option.series.slice(0,3),source.series);
+ assert.equal(option.series[0],source.series[0]);
+ assert.equal(option.series[0].data[0].linkedSelection,selection);
+ assert.equal(option.brush,source.brush);
+ assert.deepEqual(option.series.slice(3).map(s=>[s.name,s.data]),[['East',[[start,2],[next,7],[end,4]]],['West',[[start,4],[end,10]]]]);
+ assert.ok(option.series.slice(3).every(series=>series.silent&&!series.showSymbol&&!series.tooltip.show));
+ assert.equal(applyChartPresentation(source,settings,'bubble').series,source.series);
+ assert.equal(applyChartPresentation(source,{},'scatter').series,source.series);
+ assert.equal(applyChartPresentation({...source,yAxis:{...source.yAxis,show:false}},settings,'scatter').series,source.series);
+ const graph=echarts.init(null,null,{renderer:'svg',ssr:true,width:520,height:330});
+ try{
+  graph.setOption(source);
+  const extent=graph.getModel().getComponent('yAxis').axis.scale.getExtent();
+  graph.setOption(option,{notMerge:true});
+  const svg=graph.renderToSVGString();
+  assert.match(svg,/Mean Y by X \(sampled points\)/);
+  assert.match(svg,/<path[^>]+stroke="#1461ce"[^>]+stroke-dasharray=/);
+  assert.match(svg,/<path[^>]+stroke="#228045"[^>]+stroke-dasharray=/);
+  assert.deepEqual(graph.getModel().getComponent('yAxis').axis.scale.getExtent(),extent);
+  graph.dispatchAction({type:'legendUnSelect',name:'East'});
+  assert.deepEqual(graph.getModel().getSeries().filter(series=>!graph.getModel().isSeriesFiltered(series)).map(series=>series.name),['West','One date','West']);
+  assert.doesNotMatch(graph.renderToSVGString(),/<path[^>]+stroke="#1461ce"[^>]+stroke-dasharray=/);
+ }finally{graph.dispose();}
+});
+
+test('scatter means retain small contributions and display edits preserve other settings',()=>{
+ const chart={...cartesian,xAxis:{type:'value'},series:{type:'scatter',data:[[1,1e150],[1,1],[1,-1e150],[2,8]]}};
+ assert.deepEqual(applyChartPresentation(chart,{scatter_line:'x_mean'},'scatter').series[1].data,[[1,1/3],[2,8]]);
+ assert.equal(updateChartPresentation({presentation:{scatter_line:'x_mean'}},{scatter_line:undefined}).presentation,undefined);
+ assert.deepEqual(updateChartPresentation({presentation:{combo_points:true,category_label_angle:0}},{hide_legend:undefined}).presentation,{combo_points:true,category_label_angle:0,hide_legend:undefined});
 });

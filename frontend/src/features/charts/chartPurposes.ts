@@ -5,7 +5,7 @@ export const chartPurpose:Record<ChartKind,string>={
  bar:'Compare aggregated values across categories.',horizontal:'Compare category values with space for long labels.',
  line:'Follow aggregated values over an ordered axis; optionally compare series.',area:'Follow values over an ordered axis with a filled baseline.',
  stacked:'Compare additive category totals and their components.',grouped:'Compare series side by side within each category.',percent_stacked:'Compare nonnegative component shares within each category.',
- stacked_area:'Follow additive component totals across an ordered axis.',multi_line:'Compare multiple measured series across an ordered axis.',combo:'Compare supplied bar and line measures with explicit units.',
+ stacked_area:'Follow additive component totals across an ordered axis.',multi_line:'Compare multiple measured series across an ordered axis.',combo:'Compare two aggregated measures using separate axes.',
  scatter:'Inspect the relationship between two measured coordinates.',bubble:'Inspect two coordinates and an additional size measure.',histogram:'Inspect measurement frequencies across bins.',
  box:'Compare quartiles, whiskers and bounded displayed outliers.',violin:'Compare smoothed measurement distributions and their spread.',kde:'Compare smoothed probability density curves in measurement units.',
  pie:'Compare nonnegative parts of a category total.',donut:'Compare nonnegative parts of a category total in a ring.',

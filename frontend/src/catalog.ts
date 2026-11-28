@@ -19,7 +19,7 @@ export const chartCatalog = [
   {kind:'percent_stacked',get label(){return t('100% stacked bars');},en:'100% stacked bars',icon:Layers3},
   {kind:'stacked_area',get label(){return t('Stacked area');},en:'Stacked area',icon:AreaChart},
   {kind:'multi_line',get label(){return t('Multiple lines');},en:'Multiple lines',icon:TrendingUp},
-  {kind:'combo',get label(){return t('Bar and line');},en:'Bar and line',icon:ChartSpline},
+  {kind:'combo',get label(){return t('Bar or scatter + line');},en:'Bar or scatter + line (combo)',icon:ChartSpline},
   {kind:'matrix_heatmap',get label(){return t('Aggregate heatmap');},en:'Aggregate heatmap',icon:Grid2X2},
   {kind:'density2d',get label(){return t('2D density');},en:'2D density',icon:Grid2X2},
   {kind:'violin',get label(){return t('Violin distribution');},en:'Violin distribution',icon:ChartCandlestick},

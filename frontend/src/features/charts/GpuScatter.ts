@@ -5,15 +5,21 @@ import type { EChartsOption } from 'echarts';
 export const GPU_SCATTER_THRESHOLD = 1000;
 export type ChartRendererMode = 'auto' | 'webgl' | 'canvas';
 export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpipe|software|microsoft basic|warp/i.test(name);
-type Series = { symbol?:unknown;coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object };
+type Series = { symbol?:unknown;coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object; silent?:boolean; showSymbol?:boolean; z?:number };
+// Such lines render behind the points in Canvas and do not own hit targets.
+const isPassiveLine = (series:Series) => series.type==='line'&&series.silent&&series.showSymbol===false&&series.z===1;
+const isCartesianScatter = (series:Series) => series.type==='scatter'&&(!series.coordinateSystem||series.coordinateSystem==='cartesian2d')&&!series.xAxisIndex&&!series.yAxisIndex;
+const getSeries = (option:EChartsOption) => (Array.isArray(option.series)?option.series:[option.series]).filter(Boolean) as Series[];
+export function hasScatterRenderer(option:EChartsOption){
+ const series=getSeries(option);
+ return series.some(isCartesianScatter)&&series.every(item=>isCartesianScatter(item)||isPassiveLine(item));
+}
 /** This shader draws filled circles only; preserve other semantic glyphs in Canvas. */
 export function gpuScatterEligible(option: EChartsOption, interacting = false, threshold = GPU_SCATTER_THRESHOLD) {
-  if (interacting) return false;
-  const series = (Array.isArray(option.series) ? option.series : [option.series]).filter(Boolean) as Series[];
+  if (interacting||!hasScatterRenderer(option)) return false;
+  const series = getSeries(option).filter(isCartesianScatter);
   const points = series.reduce((n, item) => n + (item.data?.length || 0), 0);
-  return series.length > 0 && points >= threshold && series.every(item => item.type === 'scatter'
-    && (!item.coordinateSystem || item.coordinateSystem==='cartesian2d') && !item.xAxisIndex && !item.yAxisIndex
-    && (item.symbol===undefined||item.symbol==='circle')
+  return points >= threshold && series.every(item => (item.symbol===undefined||item.symbol==='circle')
     && !item.data?.some(value=>value&&typeof value==='object'&&!Array.isArray(value)&&'symbol' in value&&(value as {symbol?:unknown}).symbol!=='circle'));
 }
 // Isolate ECharts internals behind feature checks. Its own affine matrix is
@@ -164,8 +170,7 @@ export class GpuScatter {
     this.onRenderer?.(this.active ? 'webgl' : 'canvas');
     this.canvas.style.display = this.active ? 'block' : 'none';
     if (!this.active) return option;
-    const series = (Array.isArray(option.series) ? option.series : [option.series]) as Series[];
-    return { ...option, series: series.map(item => ({ ...item, itemStyle: { ...item.itemStyle, opacity: 0 }, emphasis: { ...item.emphasis, itemStyle: { opacity: 0 } } })) } as EChartsOption;
+    return { ...option, series: getSeries(option).map(item => item.type==='scatter'?{ ...item, itemStyle: { ...item.itemStyle, opacity: 0 }, emphasis: { ...item.emphasis, itemStyle: { opacity: 0 } } }:item) } as EChartsOption;
   }
   apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
     return this.renderOption(option, this.canRender(option, interacting, mode));
@@ -186,7 +191,7 @@ export class GpuScatter {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.geometry = null; this.canvas.width = w; this.canvas.height = h; }
     this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`;
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const series = (Array.isArray(this.option.series) ? this.option.series : [this.option.series]) as Series[];
+    const series = getSeries(this.option);
     const ctx = this.colorContext ||= document.createElement('canvas').getContext('2d')!;
     const colors = new Map<string, Uint8ClampedArray>();
     const maxSize = this.pointSizeLimit ??= gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
@@ -194,11 +199,11 @@ export class GpuScatter {
     const geometryChanged = !this.geometry;
     if (!this.geometry) {
     const legends = legendSelections(this.chart);
-    const points = new Float32Array(series.reduce((count, item) => count + (item.data?.length || 0), 0) * 7);
+    const points = new Float32Array(series.reduce((count, item) => count + (item.type==='scatter'?item.data?.length||0:0), 0) * 7);
     let pointCount = 0;
-    this.indices = series.map(item => new Int32Array(item.data?.length || 0).fill(-1));
+    this.indices = series.map(item => new Int32Array(item.type==='scatter'?item.data?.length||0:0).fill(-1));
     series.forEach((item, seriesIndex) => {
-      if (item.name && legends?.some(legend => legend.selected?.[item.name!] === false)) return;
+      if (item.type!=='scatter'||item.name&&legends?.some(legend => legend.selected?.[item.name!] === false)) return;
       const access = scatterAccess(this.chart, seriesIndex);
       item.data?.forEach((datum, dataIndex) => {
       const record = datum as { value?: number[]; itemStyle?: { color?: string; opacity?: number } };

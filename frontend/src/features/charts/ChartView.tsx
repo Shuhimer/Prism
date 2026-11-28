@@ -13,7 +13,7 @@ import { GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, L
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
-import { GpuScatter, originalChartOption, type ChartRendererMode } from './GpuScatter';
+import { GpuScatter, hasScatterRenderer, originalChartOption, type ChartRendererMode } from './GpuScatter';
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
@@ -33,7 +33,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' ? saved : 'auto'; } catch { return 'auto'; } });
   const [activeRenderer, setActiveRenderer] = useState<'canvas' | 'webgl'>('canvas');
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
-  const scatter = (Array.isArray(option.series) ? option.series : [option.series]).every(series => series?.type === 'scatter' && (!series.coordinateSystem || series.coordinateSystem==='cartesian2d') && !series.xAxisIndex && !series.yAxisIndex);
+  const scatter = hasScatterRenderer(option);
   const container = useRef<HTMLDivElement>(null);
   const awake=useChartActivation(container,defer);
   const instance = useRef<ChartInstance | null>(null);

@@ -1,0 +1,7 @@
+.quick-axis{display:flex;align-items:stretch;gap:4px;min-width:0;margin:-3px 0 8px}
+.quick-axis-candidates{display:flex;gap:4px;min-width:0;overflow-x:auto}
+.quick-axis button{font:inherit;font-size:11px;line-height:1.3;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:4px 7px;cursor:pointer}
+.quick-axis-candidates button{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.quick-axis button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-subtle);color:var(--accent);font-weight:600}
+.quick-axis button:disabled{opacity:.45;cursor:not-allowed}
+.quick-axis-step{flex:none}

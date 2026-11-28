@@ -66,6 +66,9 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     const barCoordinates=(position:unknown,measure:unknown)=>kind==='horizontal'?[measure,position]:[position,measure];
     option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:barCoordinates(axis==='category'?keyIndex(x):x,null)}:item(rows[i],i,barCoordinates(coordinate(rows[i]),value(rows[i].value)));})}));
     if(kind==='percent_stacked'){option.yAxis.max=100;option.yAxis.name='%';}
+    if(kind==='combo'&&config.presentation?.combo_points){
+      for(const series of option.series){series.type='scatter';series.symbolSize=8;}
+    }
     if(kind==='combo'||kind==='pareto'){
       const second=kind==='combo'?'secondary':'cumulative';
       option.yAxis=[option.yAxis,{type:'value',name:kind==='combo'?config.secondary_y:'Cumulative %',position:'right',...(kind==='pareto'?{min:0,max:100}:{}),splitLine:{show:false}}];

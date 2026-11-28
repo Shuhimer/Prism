@@ -34,7 +34,7 @@ def test_reuses_sample_but_filters_and_full_mode_keep_population(source,monkeypa
     config=ChartConfig(kind='scatter',x='x',y='y',max_points=10,x_type='value' if extended else 'auto')
     first=execution.chart(source,config)
     assert first['truncated'] and first['source_rows']==1000 and len(first['data'])==10
-    recolored=execution.chart(source,config.model_copy(update={'presentation':ChartPresentation(hide_legend=True,axis_limits={'y':{'min':0,'max':10}}),'title':'Changed','color':'#123456'}))
+    recolored=execution.chart(source,config.model_copy(update={'presentation':ChartPresentation(hide_legend=True,axis_limits={'y':{'min':0,'max':10}},scatter_line='x_mean'),'title':'Changed','color':'#123456'}))
     assert recolored['data']==first['data'] and len(calls)==1
     selected=execution.chart(source,config.model_copy(update={'cross_filters':[CrossFilter(column='x',operator='range',lower=900,upper=999)]}))
     assert selected['source_rows']==100 and all(row['x']>=900 for row in selected['data']) and len(calls)==2
@@ -134,3 +134,25 @@ def test_reference_line_requires_finite_coordinates_known_axis_and_short_label(l
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         ChartConfig(kind='scatter',presentation={'reference_line':line})
+
+
+@pytest.mark.parametrize(('kind','presentation'),[
+    ('scatter',{'scatter_line':'x_mean'}),
+    ('combo',{'combo_points':True}),
+    ('combo',{'combo_points':False}),
+])
+def test_composite_marks_survive_saved_configs_without_affecting_query_identity(kind,presentation):
+    from app.features.agent_support import prompt_chart_receipts
+    base={'kind':kind,'x':'x','y':'y'}
+    config=ChartConfig(**base,presentation=presentation)
+    saved=ChartConfig.model_validate(config.model_dump())
+    assert saved.presentation.model_dump(include=set(presentation))==presentation
+    assert 'presentation' not in ChartRequest(**saved.model_dump()).model_dump()
+    assert prompt_chart_receipts.query_key(saved)==prompt_chart_receipts.query_key(ChartConfig(**base))
+
+
+@pytest.mark.parametrize('presentation',[{'scatter_line':'loess'},{'combo_points':'true'},{'combo_points':1}])
+def test_composite_marks_require_supported_values(presentation):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        ChartConfig(kind='scatter',presentation=presentation)

@@ -551,3 +551,18 @@ test('horizontal value ranking starts at the top and preserves each bar selectio
    assert.deepEqual(option.series[0].data.map(point=>point.linkedSelection),selections);
  }
 });
+
+test('combo can replace its bars with selectable points while retaining a separate line measure',()=>{
+ const data=[{x:1,label:'1',value:200,secondary:5},{x:2,label:'2',value:300,secondary:7}];
+ const selections=data.map(row=>({conditions:[{column:'day',operator:'in',values:[row.x]}]}));
+ const payload={kind:'combo',extended:true,x_axis_type:'value',data,selections};
+ const config={kind:'combo',x:'day',y:'sales',secondary_y:'returns'};
+ for(const points of [false,true]){
+   const option=chartOption({...config,presentation:{combo_points:points}},payload,true);
+   assert.deepEqual(option.series.map(series=>series.type),[points?'scatter':'bar','line']);
+   assert.equal(option.series[1].yAxisIndex,1);
+   assert.deepEqual(option.series[0].data.map(point=>point.value),[[1,200],[2,300]]);
+   assert.deepEqual(option.series[1].data.map(point=>point.value),[[1,5],[2,7]]);
+   assert.deepEqual(option.series[0].data.map(point=>point.linkedSelection),selections);
+ }
+});

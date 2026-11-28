@@ -1,8 +1,14 @@
 import type {EChartsOption} from 'echarts';
-import type {ChartKind,ChartPresentation,ChartReferenceLine} from '../../types';
+import type {ChartConfig,ChartKind,ChartPresentation,ChartReferenceLine} from '../../types';
 import {axisDimensions,paddedAxisExtent,resolveAxisExtent,type AxisLimits,type PlotAxes} from '../analytics/analysisAxisLimits';
 
 type Axis=Exclude<NonNullable<EChartsOption['xAxis']|EChartsOption['yAxis']>,unknown[]>;
+
+export function updateChartPresentation(config:ChartConfig,patch:ChartPresentation):ChartConfig {
+ const presentation={...config.presentation,...patch};
+ const hasSettings=Object.values(presentation).some(value=>value!=null&&value!==false);
+ return {...config,presentation:hasSettings?presentation:undefined};
+}
 
 function styleAxis<T extends Axis>(value:T|T[]|undefined,hideGrid:boolean,angle?:0|45|90){
  if(!value||(!hideGrid&&angle==null))return value;
@@ -83,6 +89,51 @@ function addReferenceLine(option:EChartsOption,kind:ChartKind|undefined,settings
  }];
 }
 
+function scatterMeanLine(points:readonly unknown[]):[number,number][] {
+ const means=new Map<number,{sum:number;correction:number;count:number;min:number;max:number}>();
+ for(const point of points){
+  const value=Array.isArray(point)?point:(point as {value?:unknown[]}|null)?.value;
+  if(!Array.isArray(value))continue;
+  const [x,y]=value;
+  if(typeof x!=='number'||typeof y!=='number'||!Number.isFinite(x)||!Number.isFinite(y))continue;
+  const mean=means.get(x);
+  if(!mean){means.set(x,{sum:y,correction:0,count:1,min:y,max:y});continue;}
+  // The plotted values already use the scatter axis scale. Compensate the sum
+  // for cancellation, and keep roundoff inside the extent of the source points.
+  const sum=mean.sum+y;
+  mean.correction+=Math.abs(mean.sum)>=Math.abs(y)?(mean.sum-sum)+y:(y-sum)+mean.sum;
+  mean.sum=sum;
+  mean.count++;
+  mean.min=Math.min(mean.min,y);
+  mean.max=Math.max(mean.max,y);
+ }
+ if(means.size<2)return [];
+ return [...means].sort(([a],[b])=>a-b).map(([x,{sum,correction,count,min,max}])=>[x,Math.min(max,Math.max(min,(sum+correction)/count))]);
+}
+
+function addScatterMeanLines(option:EChartsOption,label:string){
+ const {xAxis,yAxis,series}=option;
+ if(!xAxis||Array.isArray(xAxis)||!['time','value'].includes(xAxis.type||'')||!yAxis||Array.isArray(yAxis)
+  ||!['time','value'].includes(yAxis.type||'')||yAxis.show===false||yAxis.axisLabel?.show===false||!series)return;
+ const points=Array.isArray(series)?series:[series];
+ const lines=points.flatMap((point,index)=>{
+  if(point.type!=='scatter'||!Array.isArray(point.data))return [];
+  const data=scatterMeanLine(point.data);
+  if(!data.length)return [];
+  // Share the series name so its existing legend item toggles points and line.
+  return [{id:`prism-scatter-mean-${index}`,type:'line' as const,name:point.name,encode:{x:0,y:1},
+   silent:true,showSymbol:false,tooltip:{show:false},emphasis:{disabled:true},z:1,
+   lineStyle:{type:'dashed' as const,width:2},data}];
+ });
+ if(!lines.length)return;
+ option.series=[...points,...lines];
+ const graphics=option.graphic?(Array.isArray(option.graphic)?option.graphic:[option.graphic]):[];
+ option.graphic=[...graphics,{id:'scatter-mean-note',type:'text',right:12,top:graphics.some(item=>item.id==='point-sample')?17:4,
+  silent:true,style:{text:label,fill:'#535b67',fontSize:11}}];
+ const aria=option.aria,labelOptions=aria?.label,general=labelOptions?.general;
+ option.aria={...aria,label:{...labelOptions,general:{...general,withoutTitle:`${general?.withoutTitle||''}${label}. `}}};
+}
+
 type Extent={min:number;max:number};
 function withLimits<T extends Axis>(axis:T,raw:AxisLimits,zeroBaseline:boolean):T{
  // Coordinates may be expressed in engineering units while saved limits
@@ -95,7 +146,7 @@ function withLimits<T extends Axis>(axis:T,raw:AxisLimits,zeroBaseline:boolean):
  return {...axis,min:limits.min??((data:Extent)=>automatic(data).min),max:limits.max??((data:Extent)=>automatic(data).max)};
 }
 
-export function applyChartPresentation(option:EChartsOption,settings:ChartPresentation,kind?:ChartKind):EChartsOption {
+export function applyChartPresentation(option:EChartsOption,settings:ChartPresentation,kind?:ChartKind,scatterMeanLabel='Mean Y by X (displayed points)'):EChartsOption {
  const controls=presentationControls(option);
  const result={...option};
  if(controls.legend&&settings.hide_legend){
@@ -112,6 +163,7 @@ export function applyChartPresentation(option:EChartsOption,settings:ChartPresen
   // plot frame. Bound long names to avoid squeezing a compact report widget.
   result.grid={...option.grid,containLabel:true};
  }
+ if(kind==='scatter'&&settings.scatter_line==='x_mean')addScatterMeanLines(result,scatterMeanLabel);
  if(settings.reference_line)addReferenceLine(result,kind,settings);
  if(settings.axis_limits){
   const axes=measurementAxes(kind,result);

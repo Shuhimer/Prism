@@ -128,7 +128,10 @@ def test_new_charts_use_joined_sources(dataset):
 def test_catalog_contract_is_complete():
     response=client.get('/api/chart-catalog')
     assert response.status_code==200
-    assert {item['kind'] for item in response.json()['charts']}==set(get_args(ChartKind))
+    kinds={item['kind']:item for item in response.json()['charts']}
+    assert set(kinds)==set(get_args(ChartKind))
+    assert kinds['scatter']['presentation_options']['scatter_line']['value']=='x_mean'
+    assert kinds['combo']['presentation_options']['combo_points']['value'] is True
     from app.agent import TOOLS
     assert 'chart_catalog' in TOOLS
 

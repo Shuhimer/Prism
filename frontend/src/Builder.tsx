@@ -20,7 +20,8 @@ import {hasPointSample} from './features/charts/chartOptions';
 import {chartGuidance} from './features/charts/chartGuidance';
 import {HelpTip} from './features/inputs/HelpTip';
 import {rankChartColumns,recommendChartColumns} from './features/charts/chartRecommendations';
-import {ChartPresentationControls} from './features/charts/ChartPresentationControls';
+import {updateChartPresentation} from './features/charts/chartPresentation';
+import {ChartPresentationControls,ScatterLineControl} from './features/charts/ChartPresentationControls';
 import {ColumnRecommendations} from './features/charts/ColumnRecommendations';
 import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,chartAvailabilityFromProfile,chartAvailabilityProfile,categoryBarShortcuts,rankCategoryBars,rotateCategoryBars,temporal} from './features/charts/builderContract';
 import {BuilderSectionNavigation,useBuilderSections} from './features/charts/BuilderSectionNavigation';
@@ -165,6 +166,12 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
         {customBatch&&<button type="button" className="text-button" onClick={()=>{setBatchSelection(null);onConfigChange(config);}}>{t('Open selected chart only')}</button>}
         {!customBatch&&!editing&&!config.metric&&batchChartKinds.has(config.kind)&&<div className="batch-mode-control" role="group" aria-label={t('Chart creation mode')}><button type="button" className={!batchMode?'active':''} aria-pressed={!batchMode} onClick={()=>setBatchSelection(null)}>{t('Single chart')}</button><button type="button" className={batchMode?'active':''} aria-pressed={batchMode} onClick={()=>{if(!batchMode)setBatchSelection({scope:batchScope,names:[...new Set([config.y,...(config.measures||[])])].filter(Boolean)});}}>{t('Multiple charts')}</button></div>}
         {columnRecommendation&&<ColumnRecommendations key={config.kind} recommendation={columnRecommendation} sharedY={batchMode&&!customBatch} onApply={next=>setConfig(batchMode&&!customBatch?{...next,y:config.y}:next)}/>}
+        {config.kind==='scatter'&&<ScatterLineControl config={config} onChange={setConfig}/>}
+        {config.kind==='combo'&&<label className="chart-mark-toggle">
+          <input type="checkbox" checked={!!config.presentation?.combo_points}
+            onChange={event=>setConfig(updateChartPresentation(config,{combo_points:event.target.checked?true:undefined}))}/>
+          {t('Show primary measure as points')}
+        </label>}
         <ChartInputs ySelection={batchMode&&!customBatch?{value:batchNames,onChange:names=>{setBatchSelection({scope:batchScope,names});if(names[0]&&names[0]!==config.y)setConfig(changeChartInput(config,mappingDataset,'y',names[0]));}}:undefined} issues={batchMode?[]:inputIssues} dataset={mappingDataset} config={config} setConfig={setConfig} />
         {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{[...new Set(batchIssues)].map(message=><li key={message}>{t(message)}</li>)}</ul>}
       </div>

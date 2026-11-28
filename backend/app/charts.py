@@ -3,7 +3,7 @@ import math
 import sys
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, field_validator, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, StrictBool, field_validator, model_validator
 
 
 ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq','missingness','pacf','forest']
@@ -52,6 +52,8 @@ class ChartPresentation(BaseModel):
     category_label_angle: Literal[0,45,90] | None = None
     hide_legend: bool = False
     hide_gridlines: bool = False
+    scatter_line: Literal['x_mean'] | None = None
+    combo_points: StrictBool | None = None
 
 
 class ChartConfig(BaseModel):
