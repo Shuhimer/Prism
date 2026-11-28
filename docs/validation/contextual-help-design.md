@@ -27,7 +27,7 @@
 
 
 
-[수정 후: 입력과 문맥 도움말 중심](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/contextual-help/incremental-retention.png)
+[수정 후: 입력과 문맥 도움말 중심](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/contextual-help/incremental-retention.png)
 
 
 

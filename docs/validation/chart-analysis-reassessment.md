@@ -65,18 +65,18 @@ R08 백엔드 수정 상태에서 전체 게이트를 실행했습니다. 그 �
 
 브라우저 실행 기록과 JSON 원문에 빌드 해시·개별 검사·실패 후 수정·재촬영 범위가 있습니다. 전체 18항목 실행 후 영향을 받는 경로를 변경 빌드별로 재검사했습니다. 마지막 R04 승인 UI는 `693d40910183f7b6c605ea4eadb5262ea667e95d2e076dc30da195cbf9d7778f`이며, 이전 촬영을 이 해시로 바꿔 적지 않았습니다.
 
-- [추정치·원본 행·기준선](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
-- [Welch 대비·보정 가족](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
-- [양성 클래스 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
+- [추정치·원본 행·기준선](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/01-reported-intervals-native-rows-and-reference.png)
+- [Welch 대비·보정 가족](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/04-welch-pointwise-contrasts-global-holm-family.png)
+- [양성 클래스 설정](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/06-explicit-positive-class-and-recorded-orientation.png)
 - 밀도·원래 단위 필터
 - 다크 테마 밀도
 - PCA 설명 분산 비율과 같은 실행
 - 최대 수치·열린 툴팁·원본 선택
-- [작은 위젯의 실제 표시 영역](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
+- [작은 위젯의 실제 표시 영역](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r04-final/08-physical400-supplied-survival-and-pca.png)
 
 R05 화면 검증은 검색·선택·필터 해제 4개 맥락, 같은 실행의 PCA 비율 표현, 상수 축 밀도 4개 변형을 각각 실제 API로 확인했습니다. 마지막 `b7b4d480e4486a9ce9896048a5ecef9a4bd87c32d887178b6e1462da013c6ed8` 빌드에서는 다크 테마의 최대 수치 위젯을 다시 검증했습니다. 툴팁이 보이고 `pointer-events:none`인 상태에서 실제 클릭·드래그 모두 원본 10행을 조회했고, 그리기는 1픽셀·클릭 영역은 6픽셀·유용한 표시 높이는 182픽셀입니다. 테마 반복이나 작은 축 표현 재촬영을 새로운 기능 수로 세지 않습니다. 12개 언어의 키·인자 정합성은 각 4,319개 기준입니다.
 
-R06에서는 서로 가까운 큰 값의 실제 구간 4/8건, 가운데 범위 4건·전체 범위 12건, 다른 위젯 필터로 원점이 바뀐 뒤에도 같은 원본 조건의 8건과 선택 사각형 0–2를 확인했습니다. 마지막 칩 보정 빌드 `e326068b`에서도 원본 경계 `10000000000000002–10000000000000004`를 구분합니다. 요청 구간 20·유효 구간 X2/Y1과 원래 경계 표는 빌더의 접힌 상세 정보에서 확인합니다. 현재 언어 키는 12개 언어 × 4,322개입니다. 실제 재생 화면과 [현재 PCA 가이드 화면](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)을 함께 참조하세요.
+R06에서는 서로 가까운 큰 값의 실제 구간 4/8건, 가운데 범위 4건·전체 범위 12건, 다른 위젯 필터로 원점이 바뀐 뒤에도 같은 원본 조건의 8건과 선택 사각형 0–2를 확인했습니다. 마지막 칩 보정 빌드 `e326068b`에서도 원본 경계 `10000000000000002–10000000000000004`를 구분합니다. 요청 구간 20·유효 구간 X2/Y1과 원래 경계 표는 빌더의 접힌 상세 정보에서 확인합니다. 현재 언어 키는 12개 언어 × 4,322개입니다. 실제 재생 화면과 [현재 PCA 가이드 화면](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/examples/chart-analysis-reassessment/ui/r06-copy-pca-label/18-pca-workbench-explained-variance-ratio.png)을 함께 참조하세요.
 
 R07에서는 구간·선·영역·막대의 실제 도형, 히스토그램 3가지 경계 사례, 안전한 누적 막대의 실제 마우스 선택을 검증했습니다. 최종 `37a8170f`에서는 코어 구성요소 등록 누락을 수정한 뒤 범위 초과 안내가 실제로 그려지는 화면을 확인했습니다. ARIA 문구만 있고 그림은 빈 초기 상태를 성공으로 세지 않았습니다. 기존 null 스택 값을 0으로 바꾸던 동작도 수정하되 없는 범주 조합의 0은 유지합니다. 최신 전체 프런트엔드는 70개 테스트 파일·타입 검사·다국어 검사·빌드를 통과했습니다.
 

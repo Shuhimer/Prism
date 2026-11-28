@@ -43,13 +43,13 @@
 ### 다중 Y 차트와 기술통계 표시 순서
 
 - 다중 차트는 공통 X 하나와 여러 Y를 선택해 Y별 별도 차트를 생성합니다. 숫자·시간 입력 조건, 시간 집계와 지연 조회, 개별/일괄 대시보드 전송, 에이전트 편집을 함께 조정했습니다.
-- 기술통계의 결과 행은 선택 이력 대신 원본 컬럼 순서로 반환합니다. 표에서 사용자가 선택하는 정렬은 그대로 적용합니다. [입력·정렬·대시보드 연결 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/multi-y-descriptive-order.md)을 보강했습니다.
+- 기술통계의 결과 행은 선택 이력 대신 원본 컬럼 순서로 반환합니다. 표에서 사용자가 선택하는 정렬은 그대로 적용합니다. [입력·정렬·대시보드 연결 검증](https://github.com/Shuhimer/prism/blob/main/docs/validation/multi-y-descriptive-order.md)을 보강했습니다.
 
 ### 서비스 기능별 화면·동작 점검
 
 - 정기 보고 저장 후 예약·사용 여부와 서버 버전을 입력 폼에 유지하며, 같은 예약 재저장과 삭제 후 초기화를 검증했습니다.
 - 다중 컬럼 분석 비교표에서 성공·실패 상태를 컬럼명 바로 옆에 표시합니다. 저장된 원본 결과와 대시보드 연결은 유지합니다.
-- 지연 로딩·테마 전환·반응형 크기 갱신을 기다리는 브라우저 검증을 보강하고 Markdown 위젯의 편집·저장·재조회 시나리오를 추가했습니다. [5차 점검과 조기 종료 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/service-feature-review.md)을 남겼습니다.
+- 지연 로딩·테마 전환·반응형 크기 갱신을 기다리는 브라우저 검증을 보강하고 Markdown 위젯의 편집·저장·재조회 시나리오를 추가했습니다. [5차 점검과 조기 종료 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/service-feature-review.md)을 남겼습니다.
 
 ### 다중 차트와 분석 컬럼 선택
 
@@ -64,21 +64,21 @@
 - 원본 행별 추정치·구간을 표시하는 forest를 추가했습니다. 기존 Welch ANOVA 안에서 전체 집단 쌍 대비·점별 구간·전체 컬럼×쌍 Holm 보정을 선택합니다. 불필요한 별도 진단 모델 ID는 늘리지 않았습니다.
 - 분류의 양성 클래스, 같은 분석 범위의 KM 계단·검열·위험 집합, 1차원 군집·이상치·1성분 PCA, ECDF/Q–Q 전수 분포와 기술적 입력 조건을 보강했습니다.
 - 수치 집계·비율·ANOVA·OLS 정밀도, KDE 단위·집단 식별, 상자그림 이상치 생략, 목적 검색·작은 위젯·안전한 Agent 결과 조회와 저장·공유를 정리했습니다.
-- [사용법과 화면](docs/product/chart-analysis-reassessment.md) · [분리된 라운드 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-reassessment.md).
+- [사용법과 화면](docs/product/chart-analysis-reassessment.md) · [분리된 라운드 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-reassessment.md).
 
 ### 개수 할당 없는 차트·분석 보강
 
 - 공동 결측 패턴/행렬과 PACF 차트를 추가했습니다. 기존 분류의 신뢰도·PR·ROC와 회귀의 잔차·분포·Q–Q 진단은 같은 평가 결과에서 선택·저장·공유합니다.
 - 세 평균 검정의 요청 신뢰수준·대응 구간, Hotelling 변수별 기준, 에이전트의 기존 평가/집계 근거와 안전한 진단 선택을 보강했습니다.
 - 극단 수치의 등록·메타데이터·SQL 평균/잔차 순서, 결측 집계 비용, 작은 위젯 표시와 병렬 공유 조회의 중첩 DB 연결 경합을 수정했습니다. 기존 지표 순서·표 필드와 권한 경계를 유지합니다.
-- [사용법과 화면](docs/product/diagnostics.md) · [추가5라운드 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-followup.md).
+- [사용법과 화면](docs/product/diagnostics.md) · [추가5라운드 검증](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-followup.md).
 
 ### 차트·분석 확장
 
 - 차트 빌더에 ECDF·Dumbbell·모자이크·OHLC·Bland–Altman·Bump·ACF·Gantt·방향 네트워크·정규 Q–Q를 추가했습니다. 원본 전체 계산과 표시 제한을 구별하며 네이티브 선택·연동·내보내기·대시보드 저장을 지원합니다.
 - Pearson 카이제곱·McNemar·Fisher·두 표본 KS·Welch ANOVA·부트스트랩 평균 구간·고전적 계절분해·Gaussian mixture·계층적 군집·HDBSCAN을 추가했습니다. 입력 정책·설정·처리 예산·실행 전 검증·AI 도구·공유 스냅샷을 연결했습니다.
 - 큰 오프셋에서의 표준화·평균 계산, 네이티브 시간·실수 필터의 엔진 간 재생, 카탈로그 도구 응답 크기, 작은 분석 위젯의 지표·그림 표시를 개선했습니다.
-- [사용법과 실제 화면](docs/product/chart-analysis-expansion.md), [10사이클 토론과 검증 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-expansion.md)을 추가했습니다.
+- [사용법과 실제 화면](docs/product/chart-analysis-expansion.md), [10사이클 토론과 검증 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-expansion.md)을 추가했습니다.
 
 - 데이터 탐색에 자동·수동 자료형 보정과 미리보기/새 데이터셋 저장을 추가했습니다. GUI 전처리는 작업 바로 추가, 단계 복제·접기, 상수 계산, 필수 입력 안내와 간결한 노드 메뉴를 제공합니다.
 - AI 응답은 SSE 진행 기준 비활성 타임아웃으로 전환했습니다. 모델이 답변·추론·도구 인자를 보내는 동안 갱신하며, AI 작업의 Celery 전체 시간 제한은 제거하고 일반 작업·도구 실행 제한은 유지합니다.

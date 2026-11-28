@@ -69,6 +69,6 @@ POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest backend/t
 
 최종 Chromium 1,600×1,100 환경에서 다음 11개 흐름이 통과했습니다: 혼합형 전체 기술통계, 뒤쪽 컬럼까지 포함한 추천, 단일 정규성 비교표의 정렬·포인터·키보드 선택·부분 실패, 선택 child의 대시보드 저장·배치, 대응 분석 2개 제한, 범주형 쌍 추천, Welch 그룹 자료형, 표 중심 결과 펼침, 생존 기간/이벤트 분리, Q–Q 그룹 자료형, 11메뉴의 52개 전체 순서 일치. 페이지 JavaScript 오류는 없었습니다.
 
-당시 공개 가이드의 스크린샷 한 장을 교체해 전체 211장을 유지했습니다. 반복 테스트의 이미지·JSON·로그는 임시 경로에 보관했습니다. [검증 당시 컬럼별 분석 화면](https://github.com/Shuhimer/data-viz-service/blob/433667ab35b2d1a3ff9787ecacd122889e19e3b6/docs/images/guide/67-analysis-per-column.png)
+당시 공개 가이드의 스크린샷 한 장을 교체해 전체 211장을 유지했습니다. 반복 테스트의 이미지·JSON·로그는 임시 경로에 보관했습니다. [검증 당시 컬럼별 분석 화면](https://github.com/Shuhimer/prism/blob/433667ab35b2d1a3ff9787ecacd122889e19e3b6/docs/images/guide/67-analysis-per-column.png)
 
 archive 계약은 설치 대상 1,104개 파일에서 새 런타임 `analysisCatalog.generated.json`, 서버 registry와 generator 포함을 확인했습니다. 검증 raw payload는 포함되지 않습니다. 사용자·개발 가이드도 새 분류·순서와 컬럼 선택/진단에 맞춰 갱신했습니다. 최종 production build는 통과했고 기존 Vite 대형 chunk 경고는 남아 있습니다.

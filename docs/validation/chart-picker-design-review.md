@@ -50,7 +50,7 @@
 
 브라우저에서 전체 34종 접근, 관계 분류 7종, 검색 실패·초기화, Enter 선택, 선택 상태, 분류/유형 변경 후 미리보기 시작 위치 유지, 1440/780/390px 가로 넘침, 라이트·다크를 검증했다. 프런트엔드 테스트 35개, 빌드, 다국어·문서 링크 검사도 통과했다. 스크린리더 전체 낭독과 실제 사용자 이해도는 별도 검증 대상이다.
 
-[구현된 갤러리](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/direct-picker/01-charts.png)
+[구현된 갤러리](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/direct-picker/01-charts.png)
 
 
 

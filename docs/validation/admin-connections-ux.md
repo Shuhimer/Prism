@@ -31,7 +31,7 @@
 
 
 
-[모바일 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/45-connections-mobile.png) · [다크 테마 연결 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/43-connections-dark.png)
+[모바일 설정](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/45-connections-mobile.png) · [다크 테마 연결 설정](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/43-connections-dark.png)
 
 ## 기능·보안 검증
 
@@ -72,7 +72,7 @@ SQLite·DuckDB는 업로드한 서비스 소유 스냅샷의 일반 테이블만
 
 2026-11-05: 같은 연결의 파일 교체 및 자동 관리형 데이터셋 갱신을 추가했습니다. 설정에서 새 파일을 선택하고 저장합니다. 기존 허용 테이블과 연결 별칭을 유지하고 변경 revision을 검사합니다. 새 파일은 별도 immutable 경로/object로 저장하며 이전 파일을 덮어쓰지 않습니다. dispatcher가 연결 revision과 마지막 시도 revision을 비교하므로 실행 중 업로드도 다음 시도에서 감지합니다. 같은 소스의 여러 데이터셋은 기존 admission 규칙으로 순차 갱신합니다.
 
-검증: 백엔드 관련 **68 passed, 3 skipped**(외부 클러스터 opt-in). 실제 SQLite·DuckDB 교체, 2개 관리형 데이터셋 자동 갱신, 이전 버전 유지, 누락 테이블/오래된 revision 거부, 로컬 24시간 유예 정리, 스키마 변경 시 이전 게시본 유지 및 무한 재시도 방지를 검사했습니다. 프런트엔드 **27개 테스트 파일**, 프로덕션 build 통과. Chromium에서 관리자 UI 파일 교체 후 동일 데이터셋 ID가 1행에서 3행으로 자동 갱신되는 것을 확인했습니다. `tools/file_database_refresh_browser.py`로 재현하며 [캡처](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/53-database-file-refresh.png)를 갱신했습니다. 실 Kubernetes 배포 검증은 별도입니다.
+검증: 백엔드 관련 **68 passed, 3 skipped**(외부 클러스터 opt-in). 실제 SQLite·DuckDB 교체, 2개 관리형 데이터셋 자동 갱신, 이전 버전 유지, 누락 테이블/오래된 revision 거부, 로컬 24시간 유예 정리, 스키마 변경 시 이전 게시본 유지 및 무한 재시도 방지를 검사했습니다. 프런트엔드 **27개 테스트 파일**, 프로덕션 build 통과. Chromium에서 관리자 UI 파일 교체 후 동일 데이터셋 ID가 1행에서 3행으로 자동 갱신되는 것을 확인했습니다. `tools/file_database_refresh_browser.py`로 재현하며 [캡처](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/53-database-file-refresh.png)를 갱신했습니다. 실 Kubernetes 배포 검증은 별도입니다.
 
 기존 고정 스냅샷은 자동으로 관리형 데이터셋으로 변환하지 않습니다. 사용자는 같은 SQL로 관리형 데이터셋을 등록하고 자산의 데이터셋 연결을 변경해야 합니다.
 

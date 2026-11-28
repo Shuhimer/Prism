@@ -32,7 +32,7 @@ R4에서 새 개선이 나왔으므로 R2·R3의 clean 결과로 종료하지 �
 
 
 
-**26은 7라운드에서 종료했다.** R4의 캡처 기반 새 개선 후 카운터를 초기화하고 R5·R6·R7 세 번의 전체 재검토에서 새 개선이 없어 종료했다. 최종3회는 실제 cluster fixture 한 세션에서 순차 실행했으며 `3 passed in 96.08s`로 완료했다. 전체 frontend TypeScript 검사도 통과했다. 실제 라운드별 JSON은 [증거 폴더](evidence/audit36-sharing/)에 보관한다.
+**26은 7라운드에서 종료했다.** R4의 캡처 기반 새 개선 후 카운터를 초기화하고 R5·R6·R7 세 번의 전체 재검토에서 새 개선이 없어 종료했다. 최종3회는 실제 cluster fixture 한 세션에서 순차 실행했으며 `3 passed in 96.08s`로 완료했다. 전체 frontend TypeScript 검사도 통과했다.
 
 
 

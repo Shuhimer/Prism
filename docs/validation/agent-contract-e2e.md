@@ -47,7 +47,7 @@ npm run build --prefix frontend
 - `test_agent_run_security.py` 3개 및 `test_agent_run_metrics.py` 1개를 같은 임시 PostgreSQL에서 추가 실행해 **3개 모듈·총 7개 계약**을 통과했다. 개인 Agent job 내용의 owner 격리, 요청/결과에서 발견한 데이터셋 접근 권한 재검사, 실행 이력 삭제 시 해당 phase만 정리, workspace별 운영 집계 격리를 확인했다. 운영 집계는 실제 JWT 검증을 거치는 API 요청으로 검사했다.
 - 최신 모델 등록 폼에서 최대 컨텍스트 기본값 **1,000,000**을 확인하고 사용자 가이드 캡처를 갱신했다.
 
-[서버에 보관된 작업 질문](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-questions/01-question.png)
+[서버에 보관된 작업 질문](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-questions/01-question.png)
 
 
 

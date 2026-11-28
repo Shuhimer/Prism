@@ -2,7 +2,9 @@
 
 Prism은 브라우저에서 데이터를 준비하고, 분석 결과를 대시보드로 공유하는 서비스입니다. 파일을 올리거나 데이터베이스를 연결한 뒤, 컬럼의 분포를 살펴보고 차트와 통계·머신러닝 모델로 질문을 검토할 수 있습니다.
 
-[설치 가이드](docs/install/README.md) · [사용자 가이드](docs/product/user-guide.md) · [전체 문서](docs/README.md)
+**처음 설치한다면** 개인 PC용 소스·Docker와 팀용 Kubernetes 중 환경을 고르세요. [설치 방식 선택](docs/install/README.md)
+
+**이미 설치했다면** 예제 매출 CSV를 올리고 지역별 매출을 클릭해 월별 추이가 바뀌는 첫 대시보드를 만들어 보세요. [첫 대시보드 실습](docs/product/guide/first-dashboard.md) · [사용자 가이드](docs/product/user-guide.md)
 
 ![한국어 PC 화면에서 본 Prism 대시보드](docs/images/ko-guide/dashboard-report.webp)
 
@@ -18,6 +20,8 @@ Prism은 브라우저에서 데이터를 준비하고, 분석 결과를 대시�
 AI 모델을 연결하면 현재 워크스페이스의 데이터를 바탕으로 전처리, 차트 구성, 분석, 대시보드 작성을 자연어로 요청할 수 있습니다.
 
 ## 문서 목차
+
+이미지 빌드부터 Kubernetes 배포, AI·Python·메일 연동까지 순서대로 진행할 때는 [전체 기능 설치](docs/install/08-full-service.md)를 따르세요. [전체 문서 목차](docs/README.md)
 
 | 읽는 목적 | 시작할 곳 |
 | --- | --- |

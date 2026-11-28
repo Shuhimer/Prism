@@ -22,7 +22,7 @@
 
 
 
-[정렬 우선순위 편집](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/table-interactions/04-five-sort-priorities.png)
+[정렬 우선순위 편집](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/table-interactions/04-five-sort-priorities.png)
 
 
 

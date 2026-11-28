@@ -18,15 +18,15 @@
 
 
 
-[검증 당시 데이터 탐색 화면](https://github.com/Shuhimer/data-viz-service/blob/f1657ad914063d6506e78e19c3b5b3341c13dbb6/docs/images/guide/02-data.png?raw=true)
+[검증 당시 데이터 탐색 화면](https://github.com/Shuhimer/prism/blob/f1657ad914063d6506e78e19c3b5b3341c13dbb6/docs/images/guide/02-data.png?raw=true)
 
-[차트 빌더](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/04-chart.png)
+[차트 빌더](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/04-chart.png)
 
-[분석](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/05-analysis.png)
+[분석](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/05-analysis.png)
 
-[대시보드 보고](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/08-report.png)
+[대시보드 보고](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/08-report.png)
 
-[프로필 설정](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/10-profile.png)
+[프로필 설정](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/guide/10-profile.png)
 
 
 

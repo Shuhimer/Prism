@@ -1,6 +1,6 @@
 # 통계·예측 입력과 결과 확인
 
-[목적별 분석 가이드](analysis-guide.md) · [사용자 가이드](user-guide.md) · [이전 분석 방법 입력·결과 검토 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/analysis-model-input-result-review.md) · [기존 화면 검토](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/audit36-statistics.md)
+[목적별 분석 가이드](analysis-guide.md) · [사용자 가이드](user-guide.md) · [이전 분석 방법 입력·결과 검토 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/analysis-model-input-result-review.md) · [기존 화면 검토](https://github.com/Shuhimer/prism/blob/main/docs/validation/audit36-statistics.md)
 
 이 문서는 입력 조건과 결과 해석이 가까운 방법을 함께 설명하므로, 아래 절 제목은 분석 메뉴의 주분류와 일대일 대응하지 않을 수 있습니다.
 

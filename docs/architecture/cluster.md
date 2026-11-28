@@ -102,7 +102,7 @@ Docker 기반 PostgreSQL 17, RabbitMQ 4.1, SeaweedFS 3.85 S3 호환 서비스를
 
 통합 테스트는 두 API 프로세스, 두 Celery worker, 두 dispatcher가 서로 다른 작업 디렉터리에서 동작하는 동안 파일 입력·query·차트·Join·Pivot·통계·내보내기, workspace 격리, dashboard revision 충돌, idempotency, 오래된 lease의 쓰기 차단, worker 프로세스 그룹 SIGKILL 후 재시도, RabbitMQ stop/start 중 접수 보존을 검사한다. Kubernetes 실클러스터 배포, 노드 장애·broker quorum 유실, 동시 사용자 부하의 p95/SLA 검증은 별도 운영 검증이다.
 
-기존 로컬 SQLite·파일 데이터는 cluster 저장소로 자동 이전하지 않는다. 새 workspace로 파일을 재입력하고 대시보드 참조를 다시 구성해야 한다. 기존 로컬 사용은 그대로 가능하다. 1억+ 행 단일 worker 성능 검증은 [별도 보고서](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)에 있으며 이번 클러스터 기능 테스트와 측정 범위가 다르다.
+기존 로컬 SQLite·파일 데이터는 cluster 저장소로 자동 이전하지 않는다. 새 workspace로 파일을 재입력하고 대시보드 참조를 다시 구성해야 한다. 기존 로컬 사용은 그대로 가능하다. 1억+ 행 단일 worker 성능 검증은 [별도 보고서](https://github.com/Shuhimer/prism/blob/main/docs/validation/scale.md)에 있으며 이번 클러스터 기능 테스트와 측정 범위가 다르다.
 
 ## 이번 변경 검증 기록
 

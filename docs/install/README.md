@@ -28,6 +28,20 @@ Windows에서는 WSL2의 Bash를 사용하세요. ZIP에서 푼 스크립트도 
 | 데이터 원본·선택 기능 연결 | [DB·API·스토리지 연결](04-connectors.md) · [AI·Python·메일 설정](05-options.md) |
 | 인수·모니터링·장애 복구 | [운영 인수와 증상별 확인](06-operations.md) · [업그레이드·복구](reference/upgrade-recovery.md) |
 
-## GitHub ZIP과 개발용 checkout
+## 소스 받기
 
-**Code → Download ZIP**에는 설치 소스, 의존성 잠금 파일, Dockerfile, Helm 구성, 가이드와 가이드에서 사용하는 이미지가 들어 있습니다. 테스트·벤치마크·검증 기록이 필요한 개발자는 저장소를 `git clone`으로 받으세요.
+[Prism 저장소](https://github.com/Shuhimer/prism)에서 **Code → Download ZIP**을 선택하고 압축을 풉니다. 터미널에서 압축을 푼 디렉터리 중 `scripts/install.sh`와 `Dockerfile`이 있는 최상위 디렉터리로 이동하세요. 예를 들어 `main` 브랜치 ZIP을 현재 디렉터리에 풀었다면 다음과 같습니다.
+
+```bash
+unzip prism-main.zip
+cd prism-main
+```
+
+ZIP 파일과 디렉터리 이름은 브랜치에 따라 달라집니다. 설치 소스, 잠금 파일, Dockerfile, Helm 구성과 가이드가 포함됩니다. 운영 점검·백업 복구·Python 격리 확인 도구도 들어 있습니다. 개발 테스트·벤치마크·브라우저 QA 도구와 검증 기록은 제외됩니다. 이를 포함한 개발용 checkout은 다음과 같이 받습니다.
+
+```bash
+git clone https://github.com/Shuhimer/prism.git
+cd prism
+```
+
+어느 방법으로 받든 저장소 루트에서 [개인용 설치](01-local.md) 또는 [팀 서비스 설치](02-cluster.md)를 시작하세요. 개인용으로 먼저 확인한 뒤 AI·Python·메일을 포함한 다중 사용자 서비스를 구축하려면 [전체 기능 설치](08-full-service.md)를 따릅니다.

@@ -53,7 +53,7 @@ UI 지문은 화면 변경 감지용입니다. 데이터 접근 권한과 저장
 
 30,000행·300컬럼 합성 데이터로 실제 통계 작업을 실행하고 결과를 검증했습니다. 차트 6개·분석 1개·Markdown 1개를 저장하고 재접속했습니다. 모델의 도구 선택은 로컬 OpenAI 호환 제공자가 결정적으로 응답합니다.
 
-[실제 분석과 보고서 저장](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-rounds20-20261108/04-report.png)
+[실제 분석과 보고서 저장](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-rounds20-20261108/04-report.png)
 
 Lifecycle 결과 · 보고서 결과 · 앱 제어 결과
 

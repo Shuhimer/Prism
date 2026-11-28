@@ -65,4 +65,4 @@ AI 에이전트는 `dataset_relationships`·`recommend_relationships`와 워크�
 - 저장 중에는 관계·키·노드 위치를 수정할 수 없습니다. 연속 클릭해도 저장 요청은 한 번만 보냅니다.
 - 버전 충돌이나 저장 실패 시 초안은 유지됩니다. **다시 불러오기 → 변경 버리기**를 선택하면 서버의 최신 모델로 돌아갑니다. **계속 편집**은 현재 초안을 유지하며 다른 편집자의 변경을 자동으로 덮어쓰지 않습니다.
 
-[반복 점검 결과·테스트와 화면](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/relationships-fifty-round-review-20261108.md)에서 현재 검증 범위를 확인할 수 있습니다.
+[반복 점검 결과·테스트와 화면](https://github.com/Shuhimer/prism/blob/main/docs/validation/relationships-fifty-round-review-20261108.md)에서 현재 검증 범위를 확인할 수 있습니다.

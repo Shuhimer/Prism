@@ -43,6 +43,15 @@ def test_installation_archive_keeps_runtime_and_guide_assets():
         process.stdout.close()
         if process.poll() is None:process.kill();process.wait()
     assert {'Dockerfile','frontend/package-lock.json','frontend/src/main.tsx','frontend/src/WorkspaceApp.tsx','backend/requirements-runtime.lock','backend/app/main.py','deploy/python-preparation/Dockerfile','docs/install/README.md','docs/product/user-guide.md'}<=files
+    assert {
+        'docs/product/examples/sales-demo.csv', 'scripts/install.sh', 'scripts/run-local.sh',
+        'scripts/cluster_install_config.py', 'tools/backup_restore.py',
+        'tools/production_preflight.py', 'tools/python_isolation_smoke.py',
+    } <= files
+    assert {path for path in files if path.startswith('tools/')} == {
+        'tools/backup_restore.py', 'tools/production_preflight.py', 'tools/python_isolation_smoke.py',
+    }
+    assert not any(path.endswith('-qa.py') for path in files)
     assert not any(path.startswith(('.github/','backend/tests/','frontend/tests/','backend/benchmarks/','docs/research/')) for path in files)
     assert not any(path.startswith('docs/validation/') and Path(path).suffix.lower() not in {'.png','.jpg','.jpeg','.svg','.webp'} for path in files)
     assets=archive.guide_assets(archive.tracked())

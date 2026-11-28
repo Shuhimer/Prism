@@ -4,7 +4,7 @@
 
 ## CI 확인
 
-배포할 커밋의 [GitHub Actions](https://github.com/Shuhimer/data-viz-service/actions)를 확인합니다. 두 엔진·프런트엔드·실제 cluster·격리 복원·이미지 smoke·Helm 검사와 별도 대용량 측정을 구분하세요. 실패하거나 건너뛴 항목은 환경 인수 기록에 남깁니다.
+배포할 커밋의 [GitHub Actions](https://github.com/Shuhimer/prism/actions)를 확인합니다. 두 엔진·프런트엔드·실제 cluster·격리 복원·이미지 smoke·Helm 검사와 별도 대용량 측정을 구분하세요. 실패하거나 건너뛴 항목은 환경 인수 기록에 남깁니다.
 
 ## 배포 입력 준비
 

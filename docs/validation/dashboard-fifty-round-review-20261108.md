@@ -51,13 +51,13 @@
 1. **배치·편집 — 통과.** 취소 동작·키보드·이미지 초안을 검사하고 서버 저장 결과로 확인했다. 제목 표시·팝업·차트/표 필터와 셀 선택도 검사했다.
 2. **보고·연동 — 통과.** 여러 차트와 표를 가로폭에 배치하고 전환 후 추가 계산이 없는 것을 확인했다. 저장한 배치 정의는 읽기 보기로 바꾸지 않는다.
 
-[9개 객체의 보고 화면](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-light-1600.png)
+[9개 객체의 보고 화면](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-light-1600.png)
 
-[다크](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-dark-1600.png) · [태블릿](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-light-780.png) · 표 셀에서 차트로 연동
+[다크](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-dark-1600.png) · [태블릿](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-light-780.png) · 표 셀에서 차트로 연동
 
 3. **저장·충돌·복구·삭제 — 통과.** 서버본을 덮어쓰지 않으며 초안의 이름·콘텐츠를 별도 보드로 보존한다.
 
-[복구 초안](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/recovered-draft.png)
+[복구 초안](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/recovered-draft.png)
 
 4. **PNG — 통과.** 미완료 차트가 포함된 이미지는 다운로드하지 않는다. 이미지 준비·크기 확인·출력 전용 좌표·스타일 정리를 검사했다.
 
@@ -65,7 +65,7 @@
 
 5. **반응형·키보드 — 통과.** 좁은 화면은 읽기 보기를 기본 제공하고, 원하면 캔버스로 바꿀 수 있다. 가로 넘침과 도구·표 배치도 검사했다.
 
-라이트 모바일 · [다크 모바일](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-dark-390.png)
+라이트 모바일 · [다크 모바일](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/dashboard-review50-20261108/report-dark-390.png)
 
 ## 재현
 

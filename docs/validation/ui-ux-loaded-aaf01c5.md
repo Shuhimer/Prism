@@ -14,7 +14,7 @@
 
 ## 현재 화면
 
-[표의 조건과 정렬](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-loaded-aaf01c5/04-applied-conditions.png)
+[표의 조건과 정렬](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/ux-loaded-aaf01c5/04-applied-conditions.png)
 
 
 

@@ -1,5 +1,7 @@
 # 응답 시간 목표와 측정
 
+아래 브라우저 측정 명령은 개발 도구가 포함된 [Git checkout](../install/README.md#소스-받기)에서 실행하세요.
+
 일상적인 탐색·차트 변경은 **3초 안에 유용한 결과를 보여주는 것**을 목표로 합니다. 클릭 피드백, 서버 조회, 브라우저 렌더링, 장기 분석의 완료 시간을 나누어 측정하세요. 이 목표는 모든 데이터 크기·분석 모델에 대한 실행 시간 보증이 아닙니다.
 
 | 사용자 작업 | 측정 구간 | 운영 인수 목표 |
@@ -74,4 +76,4 @@ Prism API는 브라우저가 gzip을 허용하면 8KiB 이상인 데이터셋 �
 - 큰 분석은 [모델별 처리 범위](../product/analysis-scope.md)를 사용합니다. 표본·최근 구간·전체 집계는 통계적 의미가 다르므로 임의로 바꾸지 않습니다.
 - 내보내기는 화면 밖 위젯까지 활성화해 준비를 기다립니다. 지연 렌더링을 활성화한 뒤 실제 이미지·예약 보고서에도 모든 객체가 포함되는지 검증합니다.
 
-[2026-11-16 점검·측정 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/latency-ux-review-20261116.md) · [운영 배포 인수](production-readiness.md)
+[2026-11-16 점검·측정 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/latency-ux-review-20261116.md) · [운영 배포 인수](production-readiness.md)

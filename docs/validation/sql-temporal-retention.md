@@ -41,4 +41,4 @@ PRISM_RUN_CLUSTER_TESTS=1 PYTHONPATH=backend POLARS_MAX_THREADS=2 \
 
 
 
-[증분 기준·보관 한도](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/sql-retention/incremental-retention.png)
+[증분 기준·보관 한도](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/sql-retention/incremental-retention.png)

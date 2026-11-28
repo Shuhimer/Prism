@@ -16,7 +16,7 @@
 
 ## 통계·마이닝과 대용량 처리 범위
 
-새 군집 방법의 안정적인 표준 좌표는 `features/analytics/stable_coordinates.py`의 순수 계산 함수로 분리합니다. GMM·계층 군집만 이 함수를 공유하며, 유한한 차이를 먼저 계산한 뒤 스케일을 조정하고 원래 단위의 affine 계수를 보존합니다. 기존 다른 모델의 전처리 정책을 일괄 변경하지 않습니다. 방법별 입력·계산 예산과 독립 과학 검사는 [확장 가이드](../product/chart-analysis-expansion.md)와 [검증 장부](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-expansion.md)를 참고하세요.
+새 군집 방법의 안정적인 표준 좌표는 `features/analytics/stable_coordinates.py`의 순수 계산 함수로 분리합니다. GMM·계층 군집만 이 함수를 공유하며, 유한한 차이를 먼저 계산한 뒤 스케일을 조정하고 원래 단위의 affine 계수를 보존합니다. 기존 다른 모델의 전처리 정책을 일괄 변경하지 않습니다. 방법별 입력·계산 예산과 독립 과학 검사는 [확장 가이드](../product/chart-analysis-expansion.md)와 [검증 장부](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-expansion.md)를 참고하세요.
 
 | 방법 | 대용량 실행 방식 |
 | --- | --- |

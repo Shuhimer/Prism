@@ -2,6 +2,12 @@
 # Source checkout retains tests and guide images; generated receipts are not versioned.
 # GitHub Download ZIP / git archive is installation-oriented.
 /.github export-ignore
+/tools/** export-ignore
+/tools/backup_restore.py -export-ignore
+/tools/production_preflight.py -export-ignore
+/tools/python_isolation_smoke.py -export-ignore
+/scripts/*-qa.py export-ignore
+/scripts/ui-copy-audit.mjs export-ignore
 /backend/tests export-ignore
 /backend/benchmarks export-ignore
 /frontend/tests export-ignore

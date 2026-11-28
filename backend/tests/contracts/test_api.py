@@ -62,13 +62,13 @@ def test_dimensions_and_preview_limit():
 
 
 def test_included_sample_matches_documented_results():
-    sample = Path(__file__).resolve().parents[3] / "data" / "sample.csv"
+    sample = Path(__file__).resolve().parents[3] / "docs/product/examples/sales-demo.csv"
     response = upload(sample.read_bytes())
     assert response.status_code == 200
     result = response.json()
-    assert result["rows"] == 6
-    assert len(result["columns"]) == 3
+    assert result["rows"] == 1440
+    assert len(result["columns"]) == 6
     assert len(result["summary"]) == 2
     stats = {item["column"]: item for item in result["summary"]}
-    assert stats["revenue"]["mean"] == 1_640_000
-    assert stats["orders"]["mean"] == pytest.approx(155.8333)
+    assert stats["매출"]["mean"] == pytest.approx(109.8225)
+    assert stats["이익"]["mean"] == pytest.approx(27.0448611111, abs=0.00005)

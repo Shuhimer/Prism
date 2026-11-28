@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 설치 스크립트 실행 호스트 | Bash, GNU Make, 아래 Python·Node·npm | Bash, Docker CLI와 실행 중인 Docker 엔진 | Bash, Python 3, Helm 3, kubectl, 대상 클러스터 접속 권한 |
 | 운영체제 | Linux 권장, Windows는 WSL2 | Linux 컨테이너 실행 가능한 Docker | Linux 노드, 대상 아키텍처와 이미지 일치 |
-| Python | 3.12 기준 검증, 프로젝트 선언은 3.12 이상 | 호스트에 불필요 | 노드에 불필요, 이미지에 포함 |
+| Python | 설치 스크립트는 정확히 3.12 필요 | 호스트에 불필요 | 노드에 불필요, 이미지에 포함 |
 | Node.js / npm | Node.js 22 기준, `npm ci` | 빌드 단계에 포함 | 런타임에 불필요 |
 | 소스 또는 이미지 | 저장소를 clone하거나 GitHub ZIP 압축 해제 | Dockerfile이 있는 소스 또는 ZIP | 빌드 머신에서 이미지를 준비하거나 배포 레지스트리 사용 |
 | Docker / BuildKit | 자유 Python 코드 실행 시 필요 | 필수, Dockerfile frontend 1.7의 secret mount 지원 | CI/빌드 머신에 필요; 노드 런타임은 containerd 등 가능 |
@@ -30,7 +30,7 @@
 
 Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `networking.k8s.io/v1`을 사용한다. 오래된 EOL 클러스터를 설치 기준으로 삼지 않는다. HPA에는 metrics-server, KEDA 옵션에는 KEDA CRD/controller가 먼저 필요하다. Helm chart가 PostgreSQL·RabbitMQ·S3·IdP·Ingress controller·CSI를 자동 설치하지는 않는다.
 
-저장소의 `deploy/local/`에는 실행용 Compose 구성이 없다. 단일 컨테이너는 [최소 실행 문서](01-local.md)의 `docker run`, 다중 사용자 설치는 [Kubernetes 문서](02-cluster.md)를 사용한다. `make cluster-up`은 개발용 일회성 인프라 도구이며 운영 설치 명령이 아니다.
+저장소의 `deploy/local/`에는 실행용 Compose 구성이 없다. 단일 컨테이너는 [개인용 설치 문서](01-local.md)의 Docker 실행 스크립트, 다중 사용자 설치는 [Kubernetes 문서](02-cluster.md)를 사용한다. `make cluster-up`은 개발용 일회성 인프라 도구이며 운영 설치 명령이 아니다.
 
 ## 패키지와 시스템 라이브러리
 
@@ -68,7 +68,7 @@ Kubernetes chart는 `apps/v1`, `batch/v1`, `autoscaling/v2`, `policy/v1`, `netwo
 
 현재 Parquet 조회는 S3 **범위 읽기**로 필요한 바이트를 읽는다. 객체 크기만큼 로컬 캐시를 반드시 확보하는 구조가 아니다. 다만 업로드 변환·일부 커넥터·내보내기·spill의 전체 파일 공간은 여전히 필요하다. 범위 캐시는 프로세스별 기본 64 MiB이며 디코딩/계산 메모리와 별도다. Pod 증설은 동시 작업 수를 늘리며 단일 작업을 여러 Pod로 분산하지 않는다.
 
-1억 행 검증은 4컬럼의 압축이 잘 되는 합성 데이터에서 수행했다. 300컬럼 운영 데이터의 자원 보장으로 해석하지 않는다. [측정 조건과 결과](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)를 참고한다.
+1억 행 검증은 4컬럼의 압축이 잘 되는 합성 데이터에서 수행했다. 300컬럼 운영 데이터의 자원 보장으로 해석하지 않는다. [측정 조건과 결과](https://github.com/Shuhimer/prism/blob/main/docs/validation/scale.md)를 참고한다.
 
 ## 네트워크·인증정보 준비
 

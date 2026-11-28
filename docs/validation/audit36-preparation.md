@@ -21,7 +21,7 @@
 사용자 동작: 출력 생성 후 목록만 실패하면 ‘생성됨’ 안내의 **목록 새로고침**으로 목록을 다시 읽는다. 이 동작은 출력을 다시 계산하거나 서버 작업을 재제출하지 않는다. 여러 출력 중 실패한 가지의 설명도 유지한다.
 
 
-[R3 목록 복구 후 성공 출력 보존](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-preparation/07-r03-list-recovery.png)
+[R3 목록 복구 후 성공 출력 보존](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-preparation/07-r03-list-recovery.png)
 
 
 ## 08 Python 전처리
@@ -54,7 +54,7 @@ GUI DAG의 Join/Concat과 별도로 virtual Join/Pivot 생성, 입력 검사, �
 
 **09는 4라운드에서 종료한다.** R2·R3·R4의 전체 UI 재검토와 자동 검사에서 새 개선이 없어 연속3회 조건을 만족했다. R4 자동 검사는 제한 sandbox 실행이 대기하여 중단하고 명시적 loopback network 권한으로 다시 수행했으며, 중단된 실행은 통과로 세지 않는다.
 
-[정밀도 손실 Join 사전 차단](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-preparation/09-r02-precision-guard.png)
+[정밀도 손실 Join 사전 차단](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/audit36-preparation/09-r02-precision-guard.png)
 
 
 허용 범위는 정수 family 내 폭 차이, float family 내 폭 차이, 동일 Decimal 선언이다. 모든 값이 결측인 키는 기존 동작을 유지한다. 정수↔float 또는 서로 다른 Decimal precision/scale은 사용자가 전처리에서 같은 타입으로 명시적으로 정렬한다. 현재 실행기가 손실 없이 자동 변환할 수 없는 조합을 조용히 Float64로 바꾸지 않는다. 이 변경은 다른 SQL DB 공급자의 암묵 캐스팅 규칙까지 바꾸는 것은 아니다. 과거 버전에서 이미 저장한 혼합 타입 virtual Join을 자동 수정/삭제하지 않으므로, 해당 자산은 키 타입을 명시적으로 맞춘 뒤 재생성해야 할 수 있다.
@@ -90,4 +90,4 @@ GUI DAG의 Join/Concat과 별도로 virtual Join/Pivot 생성, 입력 검사, �
 - local mode UI 검사는 다중 사용자 인증을 입증하지 않는다. 권한/버전 계약은 소스 검토 및 해당 자동 검사와 함께 확인하며 실제 cluster의 최종 권한 통합은 상위 검증에 별도로 연결한다.
 - 작은 합성 데이터의 기능/실패 검사이며 1억 행 성능·운영 K8s/CNI/RWX 적합성·스크린리더 인증은 아니다.
 
-각 유효 라운드의 JSON 결과는 [증거 폴더](evidence/audit36-preparation/)에 보관한다. R1 재현용 probe-only는 전체 라운드로 추가 집계하지 않는다. 07~10은 각각5·3·4·4회, 총16회의 새 전체 라운드로 종료했다.
+R1 재현용 probe-only는 전체 라운드로 추가 집계하지 않는다. 07~10은 각각5·3·4·4회, 총16회의 새 전체 라운드로 종료했다.

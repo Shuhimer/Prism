@@ -43,7 +43,7 @@
 
 3. **화면 이동:** `open_app` 결과를 받아 기존 프로필 설정을 엽니다.
 
-[프로필 설정 열기](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-app-control/03-open-settings.png)
+[프로필 설정 열기](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/agent-app-control/03-open-settings.png)
 
 4. **작은 화면:** 390/780px에서 모델 선택·입력창·닫기 버튼이 보이고 문서 가로 넘침이 없습니다.
 

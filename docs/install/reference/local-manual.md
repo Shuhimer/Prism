@@ -16,8 +16,8 @@
 Python lock은 Python 3.12 Linux 기준이며 Node는 저장소 `.nvmrc`와 같은 22를 사용한다. 최신 Python/Node로 임의 변경하지 않는다. Windows에서는 WSL2 Linux 환경을 권장한다. 저장소가 private이면 GitHub 읽기 권한이 필요하다. 다운로드를 위해 Git 저장소·PyPI·npm registry에 접근할 수 있어야 한다.
 
 ```bash
-git clone https://github.com/Shuhimer/data-viz-service.git
-cd data-viz-service
+git clone https://github.com/Shuhimer/prism.git
+cd prism
 make setup PYTHON=python3.12
 .venv/bin/python -m pip check
 make api
@@ -26,7 +26,7 @@ make api
 다른 터미널에서:
 
 ```bash
-cd data-viz-service
+cd prism
 make web
 ```
 
@@ -89,7 +89,7 @@ docker start prism-local
 
 ## 실제 cluster 경로를 로컬에서 시험
 
-개발용 PostgreSQL·RabbitMQ·S3를 Docker로 띄우는 통합 시험 도구가 있다. **운영 설치용이 아니며 종료 도구가 컨테이너와 볼륨을 삭제한다.**
+전체 Git checkout에서 실행하는 개발 검증입니다. 개발용 PostgreSQL·RabbitMQ·S3를 Docker로 띄우는 통합 시험 도구가 있다. **운영 설치용이 아니며 종료 도구가 컨테이너와 볼륨을 삭제한다.**
 
 ```bash
 make cluster-up

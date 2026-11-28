@@ -16,9 +16,9 @@
 | 8 | 1초 제한의 큰 교차 집계 | 실제 statement timeout으로 약 **1.09초**에 실패. 이후 정상 쿼리 성공 |
 | 9 | 잘못된 비밀번호 | 안전한 오류, 비밀번호·DSN 노출 없음. 시험용 실패 연결은 제거 |
 
-[실제 연결 테스트 성공](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/postgres-connector/01-postgres-connection.png)
+[실제 연결 테스트 성공](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/postgres-connector/01-postgres-connection.png)
 
-[날짜 파라미터와 SQL 미리보기](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/postgres-connector/02-postgres-sql-preview.png)
+[날짜 파라미터와 SQL 미리보기](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/postgres-connector/02-postgres-sql-preview.png)
 
 
 

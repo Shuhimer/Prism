@@ -35,9 +35,9 @@ node scripts/extract-i18n.mjs --check
 
 촬영 조건·해시는 로컬 API·프로덕션 프런트엔드 빌드의 실제 실행을 기록합니다.
 
-1. **설정 — 통과.** [설정 화면](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/01-configuration.png). 변화점 탐지와 개별 이상치 탐지의 목적을 구분합니다. 알고리즘에 맞게 페널티/분할 수, 커널/비용 함수, 윈도우 설정을 바꾸며 고급 탐색 설정은 접어 둡니다. 각 입력은 연결된 label을 사용하고 복합 순서는 기존 검색·추가·이동 컨트롤을 재사용합니다.
-2. **실행 결과 — 통과.** [결과 화면](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/02-result.png). 20,100행의 원본에서 최근 240행을 선택한 실제 PELT 실행으로 구간 내 80/160 경계를 탐지합니다. 원본 전체 요구 시 실행 중단과 최근 구간 정책 복귀도 검사합니다. 브라우저 점검에서 발견한 MarkLineComponent 등록 누락을 수정하여 경계를 점선으로 표시합니다. 구간 통계 표 헤더와 관측 축은 한국어로 표시하며 CSV의 원래 필드 키는 유지합니다.
-3. **대시보드 연결 — 통과.** [라이트](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/03-dashboard.png)·[다크](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/04-dashboard-dark.png). 같은 실행의 그림·요약·6행 구간 통계를 실제 저장하고 새로고침 후 표시합니다. 위젯 제목의 표 이름·지표도 번역합니다. 일반 런타임에서 경계선 컴포넌트 누락 경고와 JavaScript 페이지 오류가 없는지 확인합니다.
+1. **설정 — 통과.** [설정 화면](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/01-configuration.png). 변화점 탐지와 개별 이상치 탐지의 목적을 구분합니다. 알고리즘에 맞게 페널티/분할 수, 커널/비용 함수, 윈도우 설정을 바꾸며 고급 탐색 설정은 접어 둡니다. 각 입력은 연결된 label을 사용하고 복합 순서는 기존 검색·추가·이동 컨트롤을 재사용합니다.
+2. **실행 결과 — 통과.** [결과 화면](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/02-result.png). 20,100행의 원본에서 최근 240행을 선택한 실제 PELT 실행으로 구간 내 80/160 경계를 탐지합니다. 원본 전체 요구 시 실행 중단과 최근 구간 정책 복귀도 검사합니다. 브라우저 점검에서 발견한 MarkLineComponent 등록 누락을 수정하여 경계를 점선으로 표시합니다. 구간 통계 표 헤더와 관측 축은 한국어로 표시하며 CSV의 원래 필드 키는 유지합니다.
+3. **대시보드 연결 — 통과.** [라이트](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/03-dashboard.png)·[다크](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/change-points/04-dashboard-dark.png). 같은 실행의 그림·요약·6행 구간 통계를 실제 저장하고 새로고침 후 표시합니다. 위젯 제목의 표 이름·지표도 번역합니다. 일반 런타임에서 경계선 컴포넌트 누락 경고와 JavaScript 페이지 오류가 없는지 확인합니다.
 
 화면 캡처만으로 키보드·스크린리더의 모든 조합, 색상 대비 전체 규격 준수, 모바일 전체 흐름을 보장하지 않습니다. 좁은 표는 공통 가상 테이블의 가로 스크롤로 나머지 컬럼을 조회합니다. 사용자는 위젯 크기를 늘릴 수 있습니다. 차트는 첫 측정 컬럼만 표시하고 모든 컬럼의 값은 구간 통계에서 확인합니다.
 

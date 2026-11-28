@@ -45,13 +45,13 @@
 4. **저장·충돌 복구 — 개선 후 정상**: 매핑 적용 후 모델 저장. 실패하면 초안을 유지하며 재조회 때 버리기 확인. 메뉴 왕복도 현재 편집을 유지한다.
 5. **대시보드 연동 — 정상**: 실제 고객·주문·상품 3개 데이터셋, 6개 차트와 표 1개로 확인. 세미조인·복합 키·여러 원본의 AND·방향·NULL·공유 컬럼 제한은 양 엔진/서버 검사도 포함한다.
 
-[관계 다이어그램](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/01-diagram-light.png)
-[복합 키 중복 안내](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/02-key-validation.png)
-[충돌 후 재조회 확인](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/03-conflict-recovery.png)
+[관계 다이어그램](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/01-diagram-light.png)
+[복합 키 중복 안내](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/02-key-validation.png)
+[충돌 후 재조회 확인](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/03-conflict-recovery.png)
 
 
 
-[서로 다른 데이터셋의 대시보드 필터](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/07-linked-dashboard.png)
+[서로 다른 데이터셋의 대시보드 필터](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/relationships-review50-20261108/07-linked-dashboard.png)
 
 접근성: 컬럼 목록은 키보드 포커스를 받을 수 있고 검색·관계 추가 폼으로 드래그를 대신할 수 있다. 키 삭제 이름을 번호로 구분한다. 전체 스크린리더·접근성 적합성 인증을 수행한 것은 아니다. 드래그 중 확대 비율에 따라 실제 포인터 대상 크기는 달라진다.
 

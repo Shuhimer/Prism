@@ -4,7 +4,7 @@
 
 1. **첫 화면 — 정상:** 화면의 표와 헤더 요약을 확인했습니다. 10만 행 초과이므로 요약에는 무작위 10,000행을 사용합니다. 원천 100만 행은 화면 상단에 표시하고 요약 표본 수는 툴팁·접근성 설명에서 확인합니다. 요약에는 값 X축을 표시하며 표본 수 캡션은 반복하지 않습니다.
 
-[100만 행·300컬럼 헤더 요약](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/header-summary-large/01-million-rows-300-columns.png)
+[100만 행·300컬럼 헤더 요약](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/header-summary-large/01-million-rows-300-columns.png)
 
 2. **마지막 컬럼 — 정상:** 가로 스크롤로 300번째 컬럼에 접근한 뒤 해당 분포를 조회했습니다. 전체 컬럼을 한 번에 렌더링하지 않습니다.
 

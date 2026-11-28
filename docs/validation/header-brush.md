@@ -12,7 +12,7 @@
 | 역방향 드래그 | 선택 중, 적용 후 800행 |
 | 키보드 | Home/화살표/Shift/Enter로 400행 선택, Escape로 선택 취소 |
 | 문자 다중 선택 | 상위 막대 3개 드래그 후 96행. 캡처 |
-| 더보기 | 75개 범주 중 첫 50개, 다음 페이지 25개. [팝업](https://github.com/Shuhimer/data-viz-service/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/header-brush-7684db9/06-category-distribution-popup.png) |
+| 더보기 | 75개 범주 중 첫 50개, 다음 페이지 25개. [팝업](https://github.com/Shuhimer/prism/blob/865ae1e68d45ce5f109357c776ebeff4258679f9/docs/images/header-brush-7684db9/06-category-distribution-popup.png) |
 | 검색·페이지 간 선택 | 다른 페이지에서 고른 항목 50과 검색한 항목 74의 선택을 유지. 검색, 64행 필터 결과 |
 | 테마·작은 화면 | 다크, 모바일. 표 내부 가로 스크롤 유지 |
 

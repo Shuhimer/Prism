@@ -29,7 +29,7 @@ flowchart LR
 
 표는 가상화 외에도 자료형 판정·숫자 포맷·무조건 조회의 반복 계산을 줄입니다. 브라우저 metadata 요청은 별도 lane에서 최대 4개를 처리하고 차트와 AI 요청의 기존 lane을 유지합니다. 동일 polling 응답은 하위 화면 갱신을 유발하지 않습니다.
 
-PostgreSQL 카탈로그 목록은 전체 profile 대신 필요한 행/컬럼 수를 투영합니다. 범주형 분포는 페이지 총수를 window 집계로 함께 구하고, 캐시·버전 pin·권한 검사는 유지합니다. 접속 이력은 기존 60초 정밀도를 유지하면서 불필요한 정책 초기화 질의를 줄입니다. [23라운드 성능 점검](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/performance-review.md)은 로컬 측정이며 운영 SLA를 대신하지 않습니다.
+PostgreSQL 카탈로그 목록은 전체 profile 대신 필요한 행/컬럼 수를 투영합니다. 범주형 분포는 페이지 총수를 window 집계로 함께 구하고, 캐시·버전 pin·권한 검사는 유지합니다. 접속 이력은 기존 60초 정밀도를 유지하면서 불필요한 정책 초기화 질의를 줄입니다. [23라운드 성능 점검](https://github.com/Shuhimer/prism/blob/main/docs/validation/performance-review.md)은 로컬 측정이며 운영 SLA를 대신하지 않습니다.
 
 ## 구현 경계와 검토 결과
 
@@ -102,16 +102,16 @@ PostgreSQL 카탈로그 목록은 전체 profile 대신 필요한 행/컬럼 수
 
 Parquet 조회·프로파일링은 Polars와 DuckDB 모두 S3 범위 읽기를 사용한다. 버전·ETag 조건과 응답 범위를 검증하고, 객체 전체를 로컬 디스크에 저장하지 않는다. 블록 캐시는 기본 프로세스별 64 MiB다. Polars는 필요한 컬럼을 읽은 뒤 배치별로 원래 식을 적용하며, DuckDB는 자체 Parquet 조건 최적화를 유지한다. 따라서 최초 필터의 정확한 결과를 위해 필요한 값은 여전히 읽으며, 임의 필터의 전체 비용이 사라졌다는 의미는 아니다.
 
-실제 PostgreSQL·RabbitMQ·S3에서 마이그레이션, 작업 복구, 브로커 장애, 스케줄러 후보 선택, 보관 커서와 두 엔진의 범위 읽기를 검증했다. 1억 행·4컬럼 기준 벤치마크는 정확한 집계와 기존 2 GiB RSS 기준을 통과했다(최대 1,025.98 MiB). 별도 4개 사용자 흐름/2개 프로세스 조회도 통과했다. 상세 조건과 실패→수정 기록은 [규모 검증](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/scale.md)을 따른다. 이 결과를 임의의 300컬럼 운영 데이터·HTTP·다중 Pod 처리량 보장으로 확대하지 않는다.
+실제 PostgreSQL·RabbitMQ·S3에서 마이그레이션, 작업 복구, 브로커 장애, 스케줄러 후보 선택, 보관 커서와 두 엔진의 범위 읽기를 검증했다. 1억 행·4컬럼 기준 벤치마크는 정확한 집계와 기존 2 GiB RSS 기준을 통과했다(최대 1,025.98 MiB). 별도 4개 사용자 흐름/2개 프로세스 조회도 통과했다. 상세 조건과 실패→수정 기록은 [규모 검증](https://github.com/Shuhimer/prism/blob/main/docs/validation/scale.md)을 따른다. 이 결과를 임의의 300컬럼 운영 데이터·HTTP·다중 Pod 처리량 보장으로 확대하지 않는다.
 
 Kubernetes 실행은 로컬 중첩 환경에서 overlay mount 제약과 `/dev/kmsg` 부재 때문에 kubelet을 시작하지 못했다. Docker의 실제 격리·출력 전달 테스트와 Kubernetes Job 설정/전달 코드 검증은 통과했지만, 실제 Kubernetes/CNI, IAM 및 외부 AI 제공자 연동은 대상 환경의 인수 항목이다.
 
 
-최신 차트·분석 확장과 카탈로그47종/52종의 실제 실행·공유·UI 검증은 [추가 확장 검증 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-followup.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신47종 전체의 단일 실행으로 재명명하지 않는다.
+최신 차트·분석 확장과 카탈로그47종/52종의 실제 실행·공유·UI 검증은 [추가 확장 검증 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-followup.md)에 별도로 기록한다. 위의 기존34종 브라우저 결과를 최신47종 전체의 단일 실행으로 재명명하지 않는다.
 
 ### 차트·분석 재검토의 현재 경계
 
-[추정치·구간과 분석 결과 비교](../product/chart-analysis-reassessment.md)는 새 forest와 기존 분석의 대비·방향·분포·생존·1차원 기능을 설명한다. [실제 검토 기록](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/chart-analysis-reassessment.md)은 영역별 최대 30라운드와 연속 3회 PASS 종료 조건, 채택·제거 의견·조건부 설계 및 실행 범위를 구분한다.
+[추정치·구간과 분석 결과 비교](../product/chart-analysis-reassessment.md)는 새 forest와 기존 분석의 대비·방향·분포·생존·1차원 기능을 설명한다. [실제 검토 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/chart-analysis-reassessment.md)은 영역별 최대 30라운드와 연속 3회 PASS 종료 조건, 채택·제거 의견·조건부 설계 및 실행 범위를 구분한다.
 
 전처리는 학습 범위에서 적합하는 재사용 가능한 원점·배율 단계와 표준화 단계로 구성한다. 큰 상수 이동이나 단위 변경으로 모델 목적함수가 달라지지 않도록 프레임·SQL 배치·CV·저장 후 예측·시나리오가 같은 의미의 변환을 사용한다. 평가 분할은 새로 만들지 않는다. 원본 행, 실제 처리 행, 평가 행, 표시 행을 구분하며 표시 한도로 통계 범위를 바꾸지 않는다.
 

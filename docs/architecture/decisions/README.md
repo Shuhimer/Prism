@@ -24,7 +24,7 @@ SQL 온라인 데이터는 같은 ID의 전체 스냅샷 갱신을 사용하고 
 
 ## 6. 기능 계약에 포함하는 검증
 
-의존성 잠금·신규 설치, 두 엔진, 다중 API·worker, 권한·보존, 브라우저, 이미지·Helm 검사를 유지합니다. 작업 입력·결과로 복귀할 수 있는 경로와 단계별 성능 진단을 제공합니다. 일반적인 1억 행 SLA나 외부 공급자 전체의 실계정 검증을 선언하지 않습니다. [검증 범위](https://github.com/Shuhimer/data-viz-service/blob/main/docs/validation/README.md)
+의존성 잠금·신규 설치, 두 엔진, 다중 API·worker, 권한·보존, 브라우저, 이미지·Helm 검사를 유지합니다. 작업 입력·결과로 복귀할 수 있는 경로와 단계별 성능 진단을 제공합니다. 일반적인 1억 행 SLA나 외부 공급자 전체의 실계정 검증을 선언하지 않습니다. [검증 범위](https://github.com/Shuhimer/prism/blob/main/docs/validation/README.md)
 
 ## 후속 검토 범위
 
