@@ -58,8 +58,15 @@ with sync_playwright() as pw:
  page.wait_for_timeout(1800)
  stored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');placed=next(widget for widget in stored['widgets'] if widget['id']=='w0')['layout']
  assert placed['x']==534 and placed['w']==520,placed
- page.get_by_role('button',name='선택 해제',exact=True).click()
+ page.get_by_label('X 위치',exact=True).fill(str(x_before+10))
+ page.get_by_label('너비',exact=True).fill('390')
+ page.locator('.canvas-geometry').get_by_role('button',name='적용',exact=True).click()
  page.wait_for_timeout(1800)
+ restored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');restored_layout=next(widget for widget in restored['widgets'] if widget['id']=='w0')['layout']
+ assert restored_layout['x']==x_before+10 and restored_layout['w']==390,restored_layout
+ next(widget for widget in restored['widgets'] if widget['id']=='w1')['layout']['w']=390
+ reset=page.request.put(args.url+'/api/dashboards/toolbar-qa',data={'name':restored['name'],'widgets':restored['widgets'],'revision':restored['revision']});assert reset.ok,reset.text()
+ page.reload()
  page.goto(args.url+'?view=report&board=toolbar-qa')
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
  # Bring all nine objects into view before counting lazily mounted headings.
