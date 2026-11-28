@@ -4,6 +4,7 @@ Run against a disposable local server seeded by dashboard_toolbar_browser.py.
 import argparse, os, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from browser_dashboard import wait_for_report_charts
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);parser.add_argument('--output',default='/tmp/dashboard-content');args=parser.parse_args()
 out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
@@ -99,7 +100,7 @@ with sync_playwright() as pw:
  expect(page.get_by_role('dialog')).to_be_visible();page.get_by_role('dialog').get_by_role('button',name='닫기',exact=True).focus();page.keyboard.press('Escape');expect(page.get_by_role('dialog')).to_have_count(0)
  table.locator('td.selectable-cell').first.click()
  expect(page.locator('.dashboard-links')).to_be_visible()
- expect(page.locator('.chart-canvas')).to_have_count(8,timeout=20000)
+ wait_for_report_charts(page,8)
  page.wait_for_timeout(600)
  page.mouse.move(0,0)
  page.screenshot(path=str(out/'table-linked.png'))

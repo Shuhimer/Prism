@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright,expect
 import agent_questions_browser as harness
+from browser_dashboard import wait_for_report_charts
 
 
 def run(url,provider,out,rows):
@@ -25,12 +26,7 @@ def run(url,provider,out,rows):
   def settle():
    # This check expects every widget, including those below the viewport. Wake the
    # deferred data wrappers just as a full-board export does before counting charts.
-   p.wait_for_function('''() => {
-     const report = document.querySelector('#dashboard-export');
-     if (!report) return false;
-     report.querySelectorAll('[data-chart-deferred="true"]').forEach(node => node.dispatchEvent(new Event('prism-render-chart')));
-     return report.querySelectorAll('.chart-canvas').length === 8;
-   }''',timeout=30000)
+   wait_for_report_charts(p,8)
    expect(p.locator('#dashboard-export .loading')).to_have_count(0,timeout=30000)
    expect(p.locator('#dashboard-export [aria-busy="true"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
    expect(p.locator('#dashboard-export .chart-canvas[data-chart-ready="false"]:not([data-chart-deferred="true"])')).to_have_count(0,timeout=30000)
