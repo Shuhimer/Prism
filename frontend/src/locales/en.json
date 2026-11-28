@@ -6204,5 +6204,17 @@
   "Sampled points: {0}": "Sampled points: {0}",
   "No matching rows": "No matching rows",
   "Saved chart filters apply.": "Saved chart filters apply.",
-  "Clear linked selections for this chart": "Clear linked selections for this chart"
-}
+  "Clear linked selections for this chart": "Clear linked selections for this chart",
+  "Dashboard placement: Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.": "Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.",
+  "Chart display": "Chart display",
+  "Category label angle": "Category label angle",
+  "Show chart legend": "Show chart legend",
+  "Show chart gridlines": "Show chart gridlines",
+  "Match height": "Match height",
+  "Match width": "Match width",
+  "Align bottom": "Align bottom",
+  "Align top": "Align top",
+  "Align right": "Align right",
+  "Align left": "Align left",
+  "Reference widget": "Reference widget",
+  "Align with another widget": "Align with another widget"}

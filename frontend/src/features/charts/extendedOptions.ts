@@ -155,18 +155,22 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     option.series=[{type:'scatter',coordinateSystem:'geo',symbolSize:(value:number[])=>Math.max(4,Math.min(28,Math.sqrt(Math.abs(value[2]||1))*3)),data:rows.map((r,i)=>({...item(r,i,[r.x,r.y,r.size]),meta:{Longitude:r.x,Latitude:r.y,Size:r.size}}))}];
   }else if(kind==='scatter'||kind==='bubble'){
     const xDomain=axis==='time'?null:coordinateDomain(rows.map(row=>row.x)),yDomain=p.y_axis_type==='time'?null:coordinateDomain(rows.map(row=>row.y)),xf=xDomain?.factor||1,yf=yDomain?.factor||1;
-    if(xDomain&&xf!==1)option.xAxis={...option.xAxis,name:`${p.x_label||config.x||'X'} (× ${xf.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
-    if(yDomain&&yf!==1)option.yAxis={...option.yAxis,name:`${p.y_label||config.y||'Y'} (× ${yf.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
+    if(xDomain&&xf!==1)option.xAxis={...option.xAxis,prismDataScale:xf,name:`${p.x_label||config.x||'X'} (× ${xf.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
+    if(yDomain&&yf!==1)option.yAxis={...option.yAxis,prismDataScale:yf,name:`${p.y_label||config.y||'Y'} (× ${yf.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
     pointAxisNames=xf!==1||yf!==1||axis==='time'||p.y_axis_type==='time';
     option.tooltip={trigger:'item',confine:true,formatter:(event:any)=>{const r=event.data?.sourceRow;if(!r)return '';return [`X · ${p.x_label||config.x||'X'}: ${axis==='time'?date(r.x):r.x}`,`Y · ${p.y_label||config.y||'Y'}: ${p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y}`,`${translate('Series group')}: ${r.group}`].map(escape).join('<br/>');}};
     if(interactive)option.brush={toolbox:['rect','clear'],xAxisIndex:0,yAxisIndex:0,brushMode:'single'};
     const pointGroups=new Map<any,number[]>();rows.forEach((row,index)=>{if(!pointGroups.has(row.group))pointGroups.set(row.group,[]);pointGroups.get(row.group)!.push(index);});
     option.series=groups.map(group=>({type:'scatter',name:String(group),symbolSize:kind==='bubble'?(v:number[])=>Math.max(4,Math.min(36,Math.sqrt(v[2]||1)*3)):7,data:(group===group?pointGroups.get(group)||[]:[]).map(i=>{const r=rows[i];return {...item(r,i,[r.x == null ? null : r.x/xf,r.y == null ? null : r.y/yf,r.size]),meta:{[config.x||'X']:axis==='time'?date(r.x):r.x,[config.y||'Y']:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y,Group:r.group}};})}));
   }
-  if(xFactor!==1){const key=kind==='horizontal'?'yAxis':'xAxis',axes=Array.isArray(option[key])?option[key]:[option[key]];if(axes[0])axes[0].name=`${axes[0].name||p.x_label||config.x||'X'} (× ${xFactor.toExponential()})`;pointAxisNames=true;}
+  if(xFactor!==1){
+    const key=kind==='horizontal'?'yAxis':'xAxis',axis=Array.isArray(option[key])?option[key][0]:option[key];
+    if(axis){axis.prismDataScale=xFactor;axis.name=`${axis.name||p.x_label||config.x||'X'} (× ${xFactor.toExponential()})`;}
+    pointAxisNames=true;
+  }
   if(primaryFactor!==1){
-    const key=kind==='horizontal'?'xAxis':'yAxis',axes=Array.isArray(option[key])?option[key]:[option[key]];
-    if(axes[0])axes[0].name=`${axes[0].name||p.y_label||config.y||translate('Value')} (× ${primaryFactor.toExponential()})`;
+    const key=kind==='horizontal'?'xAxis':'yAxis',axis=Array.isArray(option[key])?option[key][0]:option[key];
+    if(axis){axis.prismDataScale=primaryFactor;axis.name=`${axis.name||p.y_label||config.y||translate('Value')} (× ${primaryFactor.toExponential()})`;}
     pointAxisNames=true;
   }
   if(secondaryFactor!==1&&Array.isArray(option.yAxis)&&option.yAxis[1]){option.yAxis[1].name=`${option.yAxis[1].name||config.secondary_y||translate('Value')} (× ${secondaryFactor.toExponential()})`;pointAxisNames=true;}

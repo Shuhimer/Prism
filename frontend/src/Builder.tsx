@@ -20,6 +20,7 @@ import {hasPointSample} from './features/charts/chartOptions';
 import {chartGuidance} from './features/charts/chartGuidance';
 import {HelpTip} from './features/inputs/HelpTip';
 import {recommendChartColumns} from './features/charts/chartRecommendations';
+import {ChartPresentationControls} from './features/charts/ChartPresentationControls';
 import {ColumnRecommendations} from './features/charts/ColumnRecommendations';
 import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,chartAvailability,temporal} from './features/charts/builderContract';
 import {BuilderSectionNavigation,useBuilderSections} from './features/charts/BuilderSectionNavigation';
@@ -33,7 +34,7 @@ import { useDatasetVersion } from './DatasetVersions';
 import {ChartTypeGallery} from './features/charts/ChartTypeGallery';
 import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './features/tables/DatasetTable';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
 import { ChartView, exportImage, type ChartInstance } from './features/charts/ChartView';
@@ -68,6 +69,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [requestRevision,setRequestRevision]=useState(0);
+  const hasRequestedPreview=useRef(false);
   const [chart, setChart] = useState<ChartInstance | null>(null);
   const [tableVisible, setTableVisible] = useState(false);
   const [pinnedMetric,setPinnedMetric]=useState<MetricVersion|null>(null);
@@ -95,13 +97,14 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     const controller = new AbortController();
     setLoading(true); setError(''); setComputed(null);
     const timer = setTimeout(() => {
+      hasRequestedPreview.current=true;
       api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(computation), signal: controller.signal }).then(value => { if (!controller.signal.aborted) setComputed({key:requestKey,value}); }).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, 250);
+    }, hasRequestedPreview.current ? 250 : 0);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [requestKey, matchingMetric, metricError,issueKey,requestRevision,batchMode]);
   useEffect(()=>{if(batchMode){setChart(null);onChart(null);}},[batchMode]);
   const language=useLocale();
-  const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config.kind, config.color, config.x, config.y, config.size, config.secondary_y, config.lower, config.upper, result, language]);
+  const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config.kind, config.color, config.presentation, config.group, config.x, config.y, config.size, config.secondary_y, config.lower, config.upper, result, language]);
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
   const batchRoom=!!targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length<=MAX_BOARD_WIDGETS;
   const saveBatch=(items:ChartConfig[])=>{if(onSaveBatch&&targetBoard?.role!=='viewer'&&targetBoard&&items.length&&targetBoard.widgets.length+items.length<=MAX_BOARD_WIDGETS)onSaveBatch(items);};
@@ -151,6 +154,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
       </div>
       <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => setConfig({...config,title:event.target.value,auto_title:false})} /></label></div>
       <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
+      <ChartPresentationControls config={config} dataset={mappingDataset} preview={option} batch={batchMode} onChange={setConfig}/>
       <div className="config-section"><span className="config-label">{t("차트 컬러")}</span><div className="color-swatches">{['#6c5ce7', '#38b9a0', '#68a6f1', '#f2ad58', '#e67b9e', '#334155'].map(color => <button key={color} style={{ background: color }} aria-label={tr`차트 색상 ${color}`} aria-pressed={config.color === color} onClick={() => change('color', color)}>{config.color === color && <Check size={14} />}</button>)}<input type="color" aria-label={t("사용자 지정 색상")} value={config.color} onChange={e => change('color', e.target.value)} /></div></div>
       </details>{batchMode&&targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length>MAX_BOARD_WIDGETS&&<p role="status" className="small-note">{t('A dashboard supports up to 100 widgets.')}</p>}{actionsTarget?createPortal(saveActions,actionsTarget):saveActions}
     </aside>

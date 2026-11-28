@@ -113,7 +113,7 @@ def finish_chart(identifier, config, result, metric=None, *, snapshot=None):
     if metric:
         result['metric'] = {key: metric[key] for key in ('id','version','name','description','unit','measure','aggregation','data_policy','physical_version_id','grain_columns','grain_verified','scope_note')}
         result['metric'].update({key: metric.get(key) for key in ('created_at','calculation','denominator','denominator_aggregation')})
-    result['basis'] = capture(identifier, 'current_query', config.model_dump(exclude={'preview_only', 'prompt_evidence'}), result, snapshot=snapshot)
+    result['basis'] = capture(identifier, 'current_query', config.model_dump(exclude={'preview_only', 'prompt_evidence', 'presentation'}), result, snapshot=snapshot)
     return result
 
 

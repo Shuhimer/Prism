@@ -5869,5 +5869,17 @@
   "질문을 삽입할 공간이 부족합니다.": "空间不足，无法插入此问题。",
   "초안에 삽입": "插入草稿",
   "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "当前视图准备就绪后即可生成问题。",
-  "현재 화면에서 질문 만들기": "为当前视图生成问题"
-}
+  "현재 화면에서 질문 만들기": "为当前视图生成问题",
+  "Dashboard placement: Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.": "拖动小组件可移动和调整大小。方向键每次移动10像素；按住Shift并按方向键每次移动1像素。",
+  "Chart display": "图表显示",
+  "Category label angle": "类别标签角度",
+  "Show chart legend": "显示图例",
+  "Show chart gridlines": "显示网格线",
+  "Match height": "匹配高度",
+  "Match width": "匹配宽度",
+  "Align bottom": "底部对齐",
+  "Align top": "顶部对齐",
+  "Align right": "右对齐",
+  "Align left": "左对齐",
+  "Reference widget": "参考小组件",
+  "Align with another widget": "与另一个小组件对齐"}

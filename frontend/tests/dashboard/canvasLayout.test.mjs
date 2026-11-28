@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement, planShelfGrid, placementUnchanged } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { alignRect, snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement, planShelfGrid, placementUnchanged } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -26,6 +26,17 @@ test('resizing snaps right and bottom edges to nearby object sizes', () => {
   const actual = snapRect({ x: 100, y: 100, w: 592, h: 393, z: 2 }, [other], 'resize');
   assert.equal(actual.w, 600);
   assert.equal(actual.h, 400);
+});
+
+test('alignment controls match each selected edge and dimension to a reference widget',()=>{
+  const selected={x:20,y:40,w:180,h:100,z:3},reference={x:300,y:200,w:420,h:260,z:1};
+  assert.deepEqual(alignRect(selected,reference,'left'),{...selected,x:300});
+  assert.deepEqual(alignRect(selected,reference,'right'),{...selected,x:540});
+  assert.deepEqual(alignRect(selected,reference,'top'),{...selected,y:200});
+  assert.deepEqual(alignRect(selected,reference,'bottom'),{...selected,y:360});
+  assert.deepEqual(alignRect(selected,reference,'width'),{...selected,w:420});
+  assert.deepEqual(alignRect(selected,reference,'height'),{...selected,h:260});
+  assert.equal(alignRect(selected,{...reference,x:1000100},'left').x,1000000);
 });
 
 

@@ -55,7 +55,7 @@ def location(identifier,config,implementation):
 
 def snapshot_location(config, implementation, *, cap, workspace, catalog: Path, physical, definition):
     """Build a cache key from an already authorized snapshot and validated chart."""
-    excluded={'title','color'}
+    excluded={'title','color','presentation'}
     if config.include_selections:excluded.add('preview_only')
     settings=config.model_dump_json(exclude=excluded)
     key={'version':VERSION,'workspace':workspace,'catalog':str(catalog.resolve()),

@@ -1,7 +1,9 @@
 """Prepare charts against the full dataset; bound only rendered output."""
+import math
+import sys
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, field_validator, model_validator
 
 
 ChartKind = Literal['line', 'area', 'bar', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq','missingness','pacf','forest']
@@ -25,18 +27,39 @@ def selection(label: str, *conditions):
 from .features.metrics.schemas import MetricReference
 
 
+class ChartAxisBounds(BaseModel):
+    min: FiniteFloat | None = None
+    max: FiniteFloat | None = None
+
+    @model_validator(mode='after')
+    def validate_range(self):
+        if (self.min == sys.float_info.max or self.max == -sys.float_info.max or
+            self.min is not None and self.max is not None and
+            (self.min >= self.max or not math.isfinite(self.max - self.min))):
+            raise ValueError('Enter valid limits with the minimum below the maximum.')
+        return self
+
+
+class ChartPresentation(BaseModel):
+    axis_limits: dict[Literal['x','y'], ChartAxisBounds] | None = None
+    category_label_angle: Literal[0,45,90] | None = None
+    hide_legend: bool = False
+    hide_gridlines: bool = False
+
+
 class ChartConfig(BaseModel):
+    presentation: ChartPresentation | None = None
     @model_validator(mode='before')
     @classmethod
     def network_active_inputs(cls,value):
         if not isinstance(value,dict):return value
         if value.get('kind')=='qq':
             if value.get('metric') is not None:raise ValueError('Normal QQ uses ordinary native measurements; saved metric formulas are unsupported.')
-            active={'kind','title','y','group','color','max_points','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only','prompt_evidence'}
+            active={'kind','title','y','group','color','presentation','max_points','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only','prompt_evidence'}
             return {key:item for key,item in value.items() if key in active}
         if value.get('kind')!='network':return value
         if value.get('metric') is not None:raise ValueError('Network uses ordinary edge rows/weight columns; saved metric formulas are unsupported.')
-        active={'kind','title','x','group','y','color','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only','prompt_evidence'}
+        active={'kind','title','x','group','y','color','presentation','cross_filters','related_filters','relationship_revision','filter_column','filter_op','filter_value','preview_only','prompt_evidence'}
         result={key:item for key,item in value.items() if key in active}
         if result.get('y') is None:result['y']=''
         result['aggregation']='sum' if result.get('y') else 'count'
@@ -100,6 +123,7 @@ class ChartConfig(BaseModel):
 class ChartRequest(ChartConfig):
     """Rendering options specific to a chart computation request."""
 
+    presentation: ChartPresentation | None = Field(default=None, exclude=True)
     preview_only: bool = False
     prompt_evidence: bool = False
 

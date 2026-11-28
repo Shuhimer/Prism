@@ -230,3 +230,11 @@ test('categorical node roles exclude array values and accept enum values',()=>{
 });
 
 test('inactive point size cannot block categorical count charts',()=>{assert.deepEqual(chartInputIssues({...config,aggregation:'count',y:'group',size:'group'},dataset),[]);assert.ok(chartInputIssues({...config,kind:'bubble',x:'value',size:'group'},dataset).some(x=>x.includes('size')));});
+
+test('presentation options persist on the canvas without altering chart query or result identity',()=>{
+ const styled={...config,presentation:{category_label_angle:45,hide_legend:true,hide_gridlines:true}};
+ assert.equal(chartQueryKey(styled),chartQueryKey(config));
+ assert.equal(chartResultKey('sales','v1',styled),chartResultKey('sales','v1',config));
+ assert.notEqual(chartRenderKey(styled),chartRenderKey(config));
+ assert.equal('presentation' in chartComputation(styled),false);
+});

@@ -55,9 +55,27 @@ def run_browser(url,provider,output,rows):
   title=page.locator('.config-panel').get_by_label('차트 제목',exact=True)
   before=len(requests);title.fill('Verified custom report title');page.wait_for_timeout(650)
   assert len(requests)==before,'Title edit recomputed source'
-  page.locator('.advanced-settings summary').click()
+  page.locator('.advanced-settings > summary').click()
   page.get_by_label('사용자 지정 색상',exact=True).fill('#245ca6');page.wait_for_timeout(650)
   assert len(requests)==before,'Color edit recomputed source'
+  select_value(page.get_by_label(L('Category label angle'),exact=True),'45')
+  gridlines=page.get_by_role('checkbox',name=L('Show chart gridlines'),exact=True)
+  gridlines.uncheck();page.wait_for_timeout(400)
+  expect(page.get_by_role('checkbox',name=L('Show chart legend'),exact=True)).to_have_count(0)
+  limits=page.locator('.chart-presentation-controls .analysis-axis-limits')
+  limits.get_by_text(L('Axis limits'),exact=True).click()
+  expect(limits.get_by_label(L('X-axis minimum'))).to_have_count(0)
+  minimum=limits.get_by_label(L('Y-axis minimum'));maximum=limits.get_by_label(L('Y-axis maximum'))
+  minimum.fill('10');maximum.fill('5');limits.get_by_role('button',name=L('Apply axis limits')).click()
+  expect(limits.get_by_role('alert')).to_be_visible()
+  maximum.fill('20');limits.get_by_role('button',name=L('Apply axis limits')).click()
+  expect(limits.get_by_role('alert')).to_have_count(0);expect(maximum).to_have_value('20')
+  limits.get_by_role('button',name=L('Reset axis limits')).click()
+  expect(minimum).to_have_value('');expect(maximum).to_have_value('')
+  page.wait_for_timeout(450)
+  assert len(requests)==before,'Chart presentation edited the data query'
+  gridlines.check();select_value(page.get_by_label(L('Category label angle'),exact=True),'')
+
   filter_column=page.get_by_label(L('필터 열'),exact=True)
   select_value(filter_column,'region')
   with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.post_data_json.get('filter_value')=='East') as east:
@@ -66,7 +84,7 @@ def run_browser(url,provider,output,rows):
   expect(page.locator('.chart-row-scope')).to_contain_text(L('Rows matching filters: {0} of {1}').replace('{0}','720').replace('{1}','1,440'))
   with page.expect_response(lambda r:r.url.endswith('/chart') and not r.request.post_data_json.get('filter_column')):
    select_value(filter_column,'')
-  page.locator('.advanced-settings summary').click()
+  page.locator('.advanced-settings > summary').click()
   search=page.get_by_label(L('Search chart types'),exact=True)
   for kind in KINDS:
    search.fill(kind)

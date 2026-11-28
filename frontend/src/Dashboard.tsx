@@ -17,6 +17,7 @@ import {DashboardEmptyState} from './features/dashboards/DashboardEmptyState';
 import {DashboardToolbar} from './features/dashboards/DashboardToolbar';
 import type {ReactNode} from 'react';
 import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
+import {conditionLabel,removeSelectionCondition} from './features/dashboards/linkedFilterConditions';
 import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
@@ -67,6 +68,7 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   const [rangeSelection, setRangeSelection] = useState(false);
   const [brushNotice,setBrushNotice]=useState(false);
   const [retry, setRetry] = useState(0);
+  const hasRequestedChart=useRef(false);
   const interactive=interactiveChartFilters(filters,relatedFilters,relationshipRevision);
   const {query,issue}=dashboardChartQuery(widget.config,interactive);
   const relatedVersion=query.related_filters.length?JSON.stringify([relationshipRevision,relationVersionKey??versions]):'';
@@ -84,7 +86,10 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
     if(!retry&&cached?.key===requestKey){setOutcome(cached);return;}
     const controller = new AbortController();
     setOutcome({key:requestKey});
-    const timer = setTimeout(() => api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? JSON.parse(interactiveKey) : {...computation,prompt_evidence:true}), signal: controller.signal }).then(value => { if (!controller.signal.aborted) {const outcome={key:requestKey,data:value};cache.set(widget.id,outcome);setOutcome(outcome);} }).catch(error => { if (!controller.signal.aborted) setOutcome({key:requestKey,error:error.message}); }), 150);
+    const timer = setTimeout(() => {
+      hasRequestedChart.current=true;
+      void api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? JSON.parse(interactiveKey) : {...computation,prompt_evidence:true}), signal: controller.signal }).then(value => { if (!controller.signal.aborted) {const outcome={key:requestKey,data:value};cache.set(widget.id,outcome);setOutcome(outcome);} }).catch(error => { if (!controller.signal.aborted) setOutcome({key:requestKey,error:error.message}); });
+    }, hasRequestedChart.current ? 150 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [requestKey,retry,cache]);
   const evidenceKey=JSON.stringify({board_id:boardId,widget_id:widget.id,dataset_id:widget.datasetId,scope:JSON.stringify({board_id:boardId,widget_id:widget.id,dataset_id:widget.datasetId,...interactive}),config:JSON.stringify(widget.config),state:error?'failed':data?'ready':'pending',receipt:data?.prompt_evidence} satisfies ChartPromptEvidence);
@@ -92,7 +97,7 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   useEffect(() => { if (!linking) setRangeSelection(false); }, [linking]);
   const language=useLocale();
   const mode=data&&widget.kind!=='analysis'?brushMode(widget.config,data):null;
-  const option = useMemo(() => {if(!data||data.empty)return null;const value=chartOption(widget.config,data,linking,true);if(linking&&widget.config.kind==='radar'&&value.radar)value.radar={...value.radar as object,triggerEvent:true};if(linking&&mode)value.brush=widget.config.kind==='geo'?{geoIndex:0,brushMode:'single',removeOnClick:false}:{xAxisIndex:widget.config.kind==='scatter_matrix'?'all':0,yAxisIndex:mode==='rect'?(widget.config.kind==='scatter_matrix'?'all':0):mode==='lineY'?0:'none',brushMode:'single',removeOnClick:false};return value;}, [data, widget.config.kind, widget.config.color, widget.config.x, widget.config.y, widget.config.size, widget.config.group, widget.config.secondary_y, widget.config.lower, widget.config.upper, linking,language]);
+  const option = useMemo(() => {if(!data||data.empty)return null;const value=chartOption(widget.config,data,linking,true);if(linking&&widget.config.kind==='radar'&&value.radar)value.radar={...value.radar as object,triggerEvent:true};if(linking&&mode)value.brush=widget.config.kind==='geo'?{geoIndex:0,brushMode:'single',removeOnClick:false}:{xAxisIndex:widget.config.kind==='scatter_matrix'?'all':0,yAxisIndex:mode==='rect'?(widget.config.kind==='scatter_matrix'?'all':0):mode==='lineY'?0:'none',brushMode:'single',removeOnClick:false};return value;}, [data, widget.config.kind, widget.config.color, widget.config.presentation, widget.config.x, widget.config.y, widget.config.size, widget.config.group, widget.config.secondary_y, widget.config.lower, widget.config.upper, linking,language]);
   const scatter = widget.kind !== 'analysis' && ['scatter', 'bubble'].includes(widget.config.kind);
   const selections = data?.selections || [];
   const selectedIndex = selected ? selections.findIndex(item => sameSelection(item, selected)) : -1;
@@ -309,7 +314,23 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
         <div className="link-description"><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}
           <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button>
         </div>
-        <div className="filter-chips" role="status" aria-live="polite">{active.map(item => <button className="filter-chip" key={item.widgetId} title={`${board.widgets.find(widget => widget.id === item.widgetId)?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={() => setState(previous => ({...previous, selections: previous.selections.filter(choice => choice.widgetId !== item.widgetId)}))}><span>{item.selection.label}</span><X size={12}/></button>)}</div>
+        <div className="filter-chips" role="status" aria-live="polite">{active.flatMap(item => {
+          const source=board.widgets.find(widget=>widget.id===item.widgetId);
+          const config=source?.config||({} as ChartConfig);
+          const result=chartCache.get(item.widgetId)?.data;
+          const formatCondition=(condition:CrossFilter)=>result?selectionLabel([condition],config,result):conditionLabel(condition,config);
+          const conditions=item.selection.conditions;
+          const remove=(index:number)=>setState(previous=>({...previous,selections:previous.selections.flatMap(choice=>{
+            if(choice.widgetId!==item.widgetId)return [choice];
+            const next=removeSelectionCondition(choice.selection,index,formatCondition);
+            return next?[{...choice,selection:next}]:[];
+          })}));
+          if(conditions.length<2)return [<button className="filter-chip" key={item.widgetId} title={`${source?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={()=>remove(0)}><span>{item.selection.label}</span><X size={12}/></button>];
+          return conditions.map((condition,index)=>{
+            const label=formatCondition(condition);
+            return <button className="filter-chip" data-filter-widget-id={item.widgetId} data-filter-condition-index={index} key={`${item.widgetId}:${index}`} title={`${source?.config.title} · ${label}`} aria-label={tr`${label} 조건 해제`} onClick={()=>remove(index)}><span>{label}</span><X size={12}/></button>;
+          });
+        })}</div>
       </section>}
       {presenting && !placed.length ? <p className="report-no-widgets" role="status">{t('배치된 위젯이 없는 대시보드입니다.')}</p> :
       reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard filterHint={idleFilters} widgetActions={widget=>[

@@ -9,6 +9,8 @@ out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
  page=browser.new_page(viewport={'width':1600,'height':1100});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ board=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');next(widget for widget in board['widgets'] if widget['id']=='w1')['layout']['w']=520
+ saved=page.request.put(args.url+'/api/dashboards/toolbar-qa',data={'name':board['name'],'widgets':board['widgets'],'revision':board['revision']});assert saved.ok,saved.text()
  page.goto(args.url+'?board=toolbar-qa')
  expect(page.locator('.canvas-item')).to_have_count(9)
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
@@ -26,13 +28,36 @@ with sync_playwright() as pw:
  first.get_by_role('button',name='항목 선택',exact=True).click()
  item=page.locator('.canvas-item').first
  item.locator('.canvas-item-bar').click()
+ x_before=item.evaluate('(el)=>parseFloat(el.style.left)');y_before=item.evaluate('(el)=>parseFloat(el.style.top)')
+ item.focus();page.keyboard.press('ArrowRight');page.keyboard.press('Shift+ArrowDown')
+ expect(page.locator('.canvas-geometry')).to_contain_text('방향키를 누르면 10픽셀')
+ assert item.evaluate('(el)=>parseFloat(el.style.left)')==x_before+10
+ assert item.evaluate('(el)=>parseFloat(el.style.top)')==y_before+1
+ align=page.locator('.canvas-align-tools');expect(align).to_be_visible()
+ align.locator('summary').click()
+ page.screenshot(path=str(out/'canvas-alignment.png'))
  toggle=page.get_by_role('checkbox',name='위젯 제목 표시',exact=True)
  expect(toggle).to_be_checked();toggle.uncheck()
  expect(first.get_by_role('heading',name='월별 매출 추이',exact=True)).to_have_count(0)
- page.wait_for_timeout(1800);page.reload()
+ page.wait_for_timeout(1800)
+ stored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');placed=next(widget for widget in stored['widgets'] if widget['id']=='w0')['layout']
+ assert placed['x']==x_before+10 and placed['y']==y_before+1 and placed['w']==390,placed
+ page.reload()
  expect(page.locator('[data-widget-id="w0"]').get_by_role('heading',name='월별 매출 추이',exact=True)).to_have_count(0)
  page.locator('.canvas-item').first.locator('.canvas-item-bar').click()
  page.get_by_role('checkbox',name='위젯 제목 표시',exact=True).check()
+ item=page.locator('.canvas-item').filter(has=page.locator('[data-widget-id="w0"]'))
+ align=page.locator('.canvas-align-tools');align.locator('summary').click()
+ align.get_by_label('기준 위젯',exact=True).select_option(label='지역별 매출')
+ align.get_by_role('button',name='오른쪽 맞춤',exact=True).click()
+ reference=page.locator('.canvas-item').filter(has=page.locator('[data-widget-id="w1"]'))
+ aligned_right=item.evaluate('(el)=>parseFloat(el.style.left)+parseFloat(el.style.width)');reference_right=reference.evaluate('(el)=>parseFloat(el.style.left)+parseFloat(el.style.width)')
+ assert aligned_right==reference_right,(aligned_right,reference_right)
+ align.get_by_role('button',name='너비 맞추기',exact=True).click()
+ assert item.evaluate('(el)=>parseFloat(el.style.width)')==520
+ page.wait_for_timeout(1800)
+ stored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');placed=next(widget for widget in stored['widgets'] if widget['id']=='w0')['layout']
+ assert placed['x']==534 and placed['w']==520,placed
  page.get_by_role('button',name='선택 해제',exact=True).click()
  page.wait_for_timeout(1800)
  page.goto(args.url+'?view=report&board=toolbar-qa')

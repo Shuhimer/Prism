@@ -6204,5 +6204,17 @@
   "Sampled points: {0}": "표본 점 {0}개",
   "No matching rows": "조건에 맞는 행이 없습니다",
   "Saved chart filters apply.": "차트에 저장된 필터가 적용되어 있습니다.",
-  "Clear linked selections for this chart": "이 차트에 전달된 선택 해제"
-}
+  "Clear linked selections for this chart": "이 차트에 전달된 선택 해제",
+  "Dashboard placement: Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.": "위젯을 드래그해 이동하고 크기를 조절하세요. 방향키를 누르면 10픽셀, Shift+방향키를 누르면 1픽셀씩 이동합니다.",
+  "Chart display": "차트 표시",
+  "Category label angle": "범주 레이블 각도",
+  "Show chart legend": "범례 표시",
+  "Show chart gridlines": "격자선 표시",
+  "Match height": "높이 맞추기",
+  "Match width": "너비 맞추기",
+  "Align bottom": "아래쪽 맞춤",
+  "Align top": "위쪽 맞춤",
+  "Align right": "오른쪽 맞춤",
+  "Align left": "왼쪽 맞춤",
+  "Reference widget": "기준 위젯",
+  "Align with another widget": "다른 위젯에 맞추기"}

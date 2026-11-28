@@ -2,7 +2,7 @@
 import polars as pl
 import pytest
 from app import storage,execution
-from app.charts import ChartConfig
+from app.charts import ChartConfig, ChartPresentation, ChartRequest
 from app.query_models import CrossFilter
 from app.features.datasets import point_samples
 
@@ -34,7 +34,7 @@ def test_reuses_sample_but_filters_and_full_mode_keep_population(source,monkeypa
     config=ChartConfig(kind='scatter',x='x',y='y',max_points=10,x_type='value' if extended else 'auto')
     first=execution.chart(source,config)
     assert first['truncated'] and first['source_rows']==1000 and len(first['data'])==10
-    recolored=execution.chart(source,config.model_copy(update={'title':'Changed','color':'#123456'}))
+    recolored=execution.chart(source,config.model_copy(update={'presentation':ChartPresentation(hide_legend=True,axis_limits={'y':{'min':0,'max':10}}),'title':'Changed','color':'#123456'}))
     assert recolored['data']==first['data'] and len(calls)==1
     selected=execution.chart(source,config.model_copy(update={'cross_filters':[CrossFilter(column='x',operator='range',lower=900,upper=999)]}))
     assert selected['source_rows']==100 and all(row['x']>=900 for row in selected['data']) and len(calls)==2
@@ -105,3 +105,25 @@ assert result['source_rows']==1000 and len(result['data'])==10
         for child in children:
             if child.poll() is None:child.kill();child.wait()
     assert marker.read_text().splitlines()==['compute']
+
+
+def test_visual_choices_are_saved_on_assets_but_do_not_change_query_evidence(monkeypatch):
+    from app.features.agent_support import prompt_chart_receipts
+    from pydantic import ValidationError
+
+    monkeypatch.setattr(prompt_chart_receipts, '_mac', lambda purpose, value: value)
+    for kind in ['stacked', 'qq', 'network']:
+        base={'kind':kind,'x':'category','y':'value'}
+        chart=ChartConfig(**base,presentation={'category_label_angle':45,'hide_legend':True,'axis_limits':{'y':{'min':0,'max':10}}})
+        assert chart.model_dump()['presentation']['category_label_angle']==45
+        assert 'presentation' not in ChartRequest(**chart.model_dump()).model_dump()
+        assert prompt_chart_receipts.query_key(chart)==prompt_chart_receipts.query_key(ChartConfig(**base))
+    with pytest.raises(ValidationError):
+        ChartConfig(kind='bar',presentation={'category_label_angle':10})
+
+
+@pytest.mark.parametrize('limits',[{'min':2,'max':1},{'min':0,'max':0},{'min':float('nan')},{'max':float('inf')},{'min':-1e308,'max':1e308}])
+def test_chart_axis_range_rejects_invalid_manual_limits(limits):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        ChartConfig(kind='bar',presentation={'axis_limits':{'y':limits}})

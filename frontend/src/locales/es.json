@@ -5869,5 +5869,17 @@
   "질문을 삽입할 공간이 부족합니다.": "No hay espacio para insertar esta pregunta.",
   "초안에 삽입": "Insertar en el borrador",
   "현재 화면이 준비되면 다음 질문을 만들 수 있습니다.": "Las preguntas estarán disponibles cuando la vista esté lista.",
-  "현재 화면에서 질문 만들기": "Generar preguntas para esta vista"
-}
+  "현재 화면에서 질문 만들기": "Generar preguntas para esta vista",
+  "Dashboard placement: Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.": "Arrastra los widgets para moverlos y cambiar su tamaño. Usa las flechas para moverlos 10 px y Shift + flecha para moverlos 1 px.",
+  "Chart display": "Presentación del gráfico",
+  "Category label angle": "Ángulo de las etiquetas de categoría",
+  "Show chart legend": "Mostrar leyenda",
+  "Show chart gridlines": "Mostrar líneas de cuadrícula",
+  "Match height": "Igualar alto",
+  "Match width": "Igualar ancho",
+  "Align bottom": "Alinear abajo",
+  "Align top": "Alinear arriba",
+  "Align right": "Alinear a la derecha",
+  "Align left": "Alinear a la izquierda",
+  "Reference widget": "Widget de referencia",
+  "Align with another widget": "Alinear con otro widget"}

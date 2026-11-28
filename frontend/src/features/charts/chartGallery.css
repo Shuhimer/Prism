@@ -95,3 +95,6 @@
 .chart-mapping-body dt { color: var(--text-muted); }
 .chart-mapping-body dd { margin: 0; font-weight: 600; }
 .chart-mapping-body[hidden] { display:none; }
+
+.chart-presentation-controls > label:not(.field) { display:flex; align-items:center; gap:8px; min-height:28px; font-size:12px; cursor:pointer; }
+.chart-presentation-controls > label > input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--accent); }

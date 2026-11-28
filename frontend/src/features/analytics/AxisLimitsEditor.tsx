@@ -9,7 +9,7 @@ const fields = {
 } as const;
 
 function inputText(value: number | undefined, type: AxisKind) {
-  if (value === undefined) return '';
+  if (value == null) return '';
   return type === 'time' ? new Date(value).toISOString().slice(0, -1) : String(value);
 }
 

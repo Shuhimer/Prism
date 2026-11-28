@@ -48,6 +48,8 @@ export PRISM_STATIC_DIR="$PWD/frontend/dist"
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+빌드 결과를 별도 서버로 복사할 때는 `frontend/dist` 디렉터리 전체를 복사합니다. `assets`의 JS·CSS와 함께 생성된 `.gz` 파일을 포함하면 Prism이 gzip을 지원하는 브라우저에 압축된 파일을 제공합니다.
+
 보고서 캡처를 소스로 실행할 때는 빌드한 웹과 Chromium, Noto 글꼴을 함께 준비한다. Debian/Ubuntu 계열의 패키지명은 `chromium`, `fonts-noto-core`, `fonts-noto-cjk`이며 배포판에 따라 다르다. 브라우저 경로가 `/usr/bin/chromium`이 아니면 `PRISM_CHROMIUM_PATH`를 지정한다. JDBC는 JRE와 공급자 JAR, ODBC는 unixODBC와 해당 드라이버가 추가로 필요하다. 자세한 요구사항은 [데이터 연결](../04-connectors.md)과 [선택 기능](../05-options.md)을 따른다.
 
 ## 하나의 Docker 컨테이너로 실행

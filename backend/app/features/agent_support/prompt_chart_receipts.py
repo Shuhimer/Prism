@@ -27,7 +27,7 @@ def query_key(config):
     # Round-trip through the chart schema so omitted defaults and explicit values
     # serialized through the queue have the same type (such as 0 and 0.0).
     normalized = ChartConfig.model_validate(config.model_dump())
-    values = normalized.model_dump(exclude={'title', 'color'})
+    values = normalized.model_dump(exclude={'title', 'color', 'presentation'})
     values['cross_filters'] = canonical_filters(values['cross_filters'])
     if config.kind != 'gantt':
         values.pop('resource', None)

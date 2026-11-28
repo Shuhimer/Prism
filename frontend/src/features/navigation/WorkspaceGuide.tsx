@@ -18,7 +18,7 @@ export function WorkspaceGuide({hasDataset, sharedWorkspace, close, navigate}: P
     {destination: 'management', label: t('데이터 관리'), hint: t('Upload a file, paste a table, or import from a connection.'), Icon: Database},
     {destination: 'guide', label: t('Choose by purpose'), hint: t('Choose the question you want to answer to find a suitable analysis.'), Icon: FlaskConical},
     {destination: 'builder', label: t('차트 빌더'), hint: hasDataset ? t('차트 유형을 검색하고 기본 설정에서 제목·축·집계를 정하세요. 필터와 색상은 고급 설정에서 조정할 수 있습니다.') : t('데이터를 선택하세요'), Icon: BarChart3},
-    {destination: 'dashboard', label: t('대시보드 빌더'), hint: t('보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.'), Icon: LayoutDashboard},
+    {destination: 'dashboard', label: t('대시보드 빌더'), hint: t('Dashboard placement: Drag widgets to move and resize them. Use arrow keys for 10 px nudges; hold Shift for 1 px.'), Icon: LayoutDashboard},
   ] as const;
   return <div className="modal-backdrop" onClick={close}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="help-title" className="modal panel workspace-guide" onClick={event => event.stopPropagation()}>

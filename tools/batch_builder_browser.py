@@ -92,9 +92,9 @@ def run_browser(url, provider, output, rows):
         for card in cards:card.scroll_into_view_if_needed();page.wait_for_timeout(50)
         assert len(requests)==request_total,'Scrolling back refetched completed charts'
         page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(200)
-        before=len(requests);page.get_by_label('차트 제목',exact=True).fill('Batch chart suite');page.locator('.advanced-settings summary').click();page.get_by_label('사용자 지정 색상',exact=True).fill('#245ca6');page.wait_for_timeout(700)
+        before=len(requests);page.get_by_label('차트 제목',exact=True).fill('Batch chart suite');page.locator('.advanced-settings > summary').click();page.get_by_label('사용자 지정 색상',exact=True).fill('#245ca6');page.wait_for_timeout(700)
         assert len(requests)==before,'Title or color caused a chart query'
-        page.locator('.advanced-settings summary').click();page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)
+        page.locator('.advanced-settings > summary').click();page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)
         page.screenshot(path=str(output/'batch-grid-3.png'))
         page.screenshot(path=str(output/'batch-aspect-3.png'))
         select_value(per_row,'auto');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250)

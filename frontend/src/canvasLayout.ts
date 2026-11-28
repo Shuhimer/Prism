@@ -32,6 +32,20 @@ export function snapRect(candidate: CanvasRect, others: CanvasRect[], mode: 'mov
   return result;
 }
 
+export type CanvasAlignment = 'left'|'right'|'top'|'bottom'|'width'|'height';
+
+/** Align a widget edge or copy one dimension from another placed widget. */
+export function alignRect(value:CanvasRect, reference:CanvasRect, alignment:CanvasAlignment):CanvasRect {
+  const result={...value};
+  if(alignment==='left')result.x=reference.x;
+  else if(alignment==='right')result.x=reference.x+reference.w-result.w;
+  else if(alignment==='top')result.y=reference.y;
+  else if(alignment==='bottom')result.y=reference.y+reference.h-result.h;
+  else if(alignment==='width')result.w=reference.w;
+  else result.h=reference.h;
+  return boundedRect(result);
+}
+
 /** Include negative coordinates and padding, excluding shelf objects. */
 export function canvasBounds(widgets: Widget[], padding = 24) {
   const rectangles = widgets.flatMap((widget, index) => widget.placed === false ? [] : [widgetRect(widget, index)]);

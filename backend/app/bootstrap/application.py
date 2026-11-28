@@ -1,7 +1,7 @@
 """Composition root for HTTP routes, middleware and optional static UI."""
 import os
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
+from .static_ui import StaticUI
 from ..cluster.auth import WorkspaceMiddleware
 from .. import (
     accounts, activity, assets, report_delivery, localization, workspaces,
@@ -30,5 +30,5 @@ def create_app():
     ):
         app.include_router(module.router)
     if os.environ.get('PRISM_STATIC_DIR'):
-        app.mount('/', StaticFiles(directory=os.environ['PRISM_STATIC_DIR'], html=True), name='frontend')
+        app.mount('/', StaticUI(directory=os.environ['PRISM_STATIC_DIR'], html=True), name='frontend')
     return app

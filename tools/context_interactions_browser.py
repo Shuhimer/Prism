@@ -16,7 +16,8 @@ with sync_playwright() as pw:
     response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Interactions.csv','mimeType':'text/csv','buffer':('group,x,y,date,lat\n'+''.join(f'{"ABC"[i%3]},{i+1},{(i+1)*2},2026-10-{i%30+1:02d},{(i+1)*.5}\n' for i in range(90))).encode()}})
     assert response.ok,response.text();dataset=response.json()['id']
     config=dict(kind='bar',x='group',y='y',title='Category sales',aggregation='sum',color='#6c5ce7',bins=10,filter_column='',filter_value='',filter_op='contains',group='',size='')
-    widgets=[dict(id='bar',datasetId=dataset,kind='chart',config=config,placed=True,wide=False,layout=dict(x=0,y=0,w=550,h=420,z=1)),dict(id='table',datasetId=dataset,kind='table',config=dict(config,title='Linked rows'),tableColumns=['group','x','y'],placed=True,wide=False,layout=dict(x=570,y=0,w=550,h=420,z=2)),dict(id='scatter',datasetId=dataset,kind='chart',config=dict(config,kind='scatter',x='x',title='Raw points'),placed=True,wide=False,layout=dict(x=0,y=440,w=550,h=420,z=3))]
+    saved_population=[dict(column='group',operator='in',values=['A','B','C'])]
+    widgets=[dict(id='bar',datasetId=dataset,kind='chart',config=config,placed=True,wide=False,layout=dict(x=0,y=0,w=550,h=420,z=1)),dict(id='table',datasetId=dataset,kind='table',config=dict(config,title='Linked rows',cross_filters=saved_population),tableColumns=['group','x','y'],placed=True,wide=False,layout=dict(x=570,y=0,w=550,h=420,z=2)),dict(id='scatter',datasetId=dataset,kind='chart',config=dict(config,kind='scatter',x='x',title='Raw points'),placed=True,wide=False,layout=dict(x=0,y=440,w=550,h=420,z=3))]
     response=page.request.put(args.url+'/api/dashboards/interactions',data={'name':'Interaction review','widgets':widgets});assert response.ok,response.text()
     if not args.dashboard_only:
         page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click()
@@ -84,8 +85,24 @@ with sync_playwright() as pw:
             page.mouse.move(*start);page.mouse.down();page.mouse.move(*end,steps=15);page.mouse.up();page.screenshot(path=str(out/f'after-brush-{kind}.png'))
         body=filtered.value.json();print('Brush',kind,filtered.value.request.post_data_json['filters'],body.get('total_rows'),flush=True);assert 0<body['total_rows']<90,(kind,body)
         conditions=filtered.value.request.post_data_json['filters'];assert conditions[0]['column']==xcol,(kind,conditions)
-        expect(page.locator('.filter-chip')).to_have_count(1)
-        page.locator('.filter-chip').click();expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)
+        if len(conditions)>1:
+            expect(page.locator('.filter-chip')).to_have_count(len(conditions))
+            xchip=page.locator('.filter-chip[data-filter-condition-index="0"]')
+            ychip=page.locator('.filter-chip[data-filter-condition-index="1"]')
+            expect(xchip).to_contain_text(f'{conditions[0]["column"]}:');expect(ychip).to_contain_text(f'{conditions[1]["column"]}:')
+            with page.expect_response(lambda r:'/query' in r.url and r.request.method=='POST' and len((r.request.post_data_json or {}).get('filters',[]))==1,timeout=15000) as one_condition:
+                xchip.click()
+            expect(page.locator('.filter-chip')).to_have_count(1)
+            expect(page.locator('.filter-chip')).to_contain_text(f'{conditions[1]["column"]}:')
+            remaining=one_condition.value.json();assert 0<remaining['total_rows']<90
+            persisted=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='interactions')
+            assert next(widget for widget in persisted['widgets'] if widget['id']=='table')['config']['cross_filters']==saved_population
+            page.locator('.filter-chip').click()
+            expect(page.locator('.filter-chip')).to_have_count(0)
+            expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)
+        else:
+            expect(page.locator('.filter-chip')).to_have_count(1)
+            page.locator('.filter-chip').click();expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)
     saved=next(b for b in page.request.get(args.url+'/api/dashboards').json() if b['id']=='interactions')
     subject=dict(widgets[0],config=dict(config,kind='radar',title='Radar axes'))
     response=page.request.put(args.url+'/api/dashboards/interactions',data={'name':'Interaction review','widgets':[subject,widgets[1]],'revision':saved['revision']});assert response.ok

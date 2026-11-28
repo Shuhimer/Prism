@@ -7,7 +7,7 @@ import type { AnalysisCategory } from './WorkspaceNavigation';
 import { workspaceSections, type WorkspacePage } from './navigationModel';
 type Item={id:string;label:string;run:()=>void;active:boolean};
 /** One navigation instance is mounted, in the position chosen in account preferences. */
-export function HierarchicalNavigation({position,page,category,categories,onPage,onAnalysis,error,retry}:{position:'left'|'top';page:WorkspacePage;category:string;categories:AnalysisCategory[];onPage:(page:WorkspacePage)=>void;onAnalysis:(id:string)=>void;error:string;retry:()=>void}){
+export function HierarchicalNavigation({position,page,category,categories,onPage,onPreviewPage,onAnalysis,error,retry}:{position:'left'|'top';page:WorkspacePage;category:string;categories:AnalysisCategory[];onPage:(page:WorkspacePage)=>void;onPreviewPage?:(id:string)=>void;onAnalysis:(id:string)=>void;error:string;retry:()=>void}){
   const [open,setOpen]=useState<number|null>(null),[anchor,setAnchor]=useState({left:0,top:0});
   const roots=useRef<(HTMLButtonElement|null)[]>([]),popup=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const icons = [Database, BarChart3, FlaskConical, LayoutDashboard];
@@ -39,6 +39,8 @@ export function HierarchicalNavigation({position,page,category,categories,onPage
       top: Math.max(8, Math.min(position === 'top' ? box.bottom + 4 : box.top, window.innerHeight - 200)),
     });
     setOpen(index);
+    const items=groups[index].items;
+    if(items.length===1)onPreviewPage?.(items[0].id);
     if (focus) requestAnimationFrame(() => {
       const items = popup.current?.querySelectorAll('button');
       items?.[focus === 'first' ? 0 : items.length - 1]?.focus();

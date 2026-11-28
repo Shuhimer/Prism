@@ -7,7 +7,9 @@ export type DatasetInfo = { classification?: 'source' | 'derived' | 'unknown'; l
 export type Dataset = Omit<DatasetInfo, 'column_count'> & { quality?:DatasetQuality; columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null; median?:number|null; std?:number|null; median_approximate?:boolean }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
 export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq','missingness','pacf','forest'] as const;
 export type ChartKind = typeof chartKinds[number];
-export type ChartConfig = {auto_title?: boolean;forest_reference?:0|1|null;missingness_view?:'patterns'|'co_missing';
+export type ChartPresentation={axis_limits?:import('./features/analytics/analysisAxisLimits').PlotLimits;category_label_angle?:0|45|90;hide_legend?:boolean;hide_gridlines?:boolean};
+export type ChartConfig = {
+  presentation?:ChartPresentation|null;auto_title?: boolean;forest_reference?:0|1|null;missingness_view?:'patterns'|'co_missing';
   resource?:string;
   series_scope?:'auto'|'full'|'latest';series_window_rows?:number;series_grid?:'auto'|'elapsed'|'calendar';pacf_lags?:number;acf_lags?:number;
   rank_order?:'high'|'low';

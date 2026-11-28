@@ -295,8 +295,14 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const rawDisplay=!payload.coordinate_space?.startsWith('standardized');
     const xDomain=rawDisplay&&axisType==='value'?coordinateDomain(data.map(row=>row.x)):null,yDomain=rawDisplay&&!payload.projection?.y_display_only&&payload.y_axis_type!=='time'?coordinateDomain(data.map(row=>row.y)):null;
     const xFactor=xDomain?.factor||1,yFactor=yDomain?.factor||1;
-    if(xDomain&&xFactor!==1)option.xAxis={...option.xAxis as object,name:`${config.x} (× ${xFactor.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
-    if(yDomain&&yFactor!==1)option.yAxis={...option.yAxis as object,name:`${config.y} (× ${yFactor.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
+    if(xDomain&&xFactor!==1){
+      const scaled={...option.xAxis,prismDataScale:xFactor,name:`${config.x} (× ${xFactor.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
+      option.xAxis=scaled;
+    }
+    if(yDomain&&yFactor!==1){
+      const scaled={...option.yAxis,prismDataScale:yFactor,name:`${config.y} (× ${yFactor.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
+      option.yAxis=scaled;
+    }
     const maximum = data.reduce((maximum, row) => Math.max(maximum, Math.abs(row.size || 1)), 1);
     const grouped = new Map<string, ReturnType<typeof item<(number|null)[]>>[]>();
     data.forEach((row, index) => {
@@ -377,13 +383,13 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
   }
   if(xFactor!==1){
     const horizontal=config.kind==='horizontal',axis=horizontal?option.yAxis:option.xAxis;
-    if(axis&&!Array.isArray(axis)){const updated={...axis,name:`${config.x||'X'} (× ${xFactor.toExponential()})`,nameTextStyle:{fontSize:10,...(horizontal?{align:'left' as const}:{})},nameLocation:horizontal?'end' as const:'middle' as const,nameGap:horizontal?12:24};if(horizontal)option.yAxis=updated as EChartsOption['yAxis'];else option.xAxis=updated as EChartsOption['xAxis'];}
+    if(axis&&!Array.isArray(axis)){const updated={...axis,prismDataScale:xFactor,name:`${config.x||'X'} (× ${xFactor.toExponential()})`,nameTextStyle:{fontSize:10,...(horizontal?{align:'left' as const}:{})},nameLocation:horizontal?'end' as const:'middle' as const,nameGap:horizontal?12:24};if(horizontal)option.yAxis=updated as EChartsOption['yAxis'];else option.xAxis=updated as EChartsOption['xAxis'];}
     if(compact&&!horizontal&&option.grid&&!Array.isArray(option.grid))option.grid={...option.grid,bottom:60};
   }
   if(valueFactor!==1){
     const horizontal=config.kind==='horizontal',axis=horizontal?option.xAxis:option.yAxis;
     if(axis&&!Array.isArray(axis)){
-      const updated={...axis,name:`${config.y||'Value'} (× ${valueFactor.toExponential()})`,nameTextStyle:{fontSize:10,...(!horizontal?{align:'left' as const}:{})},nameLocation:horizontal?'middle' as const:'end' as const,nameGap:horizontal?24:12};
+      const updated={...axis,prismDataScale:valueFactor,name:`${config.y||'Value'} (× ${valueFactor.toExponential()})`,nameTextStyle:{fontSize:10,...(!horizontal?{align:'left' as const}:{})},nameLocation:horizontal?'middle' as const:'end' as const,nameGap:horizontal?24:12};
       if(horizontal)option.xAxis=updated as EChartsOption['xAxis'];else option.yAxis=updated as EChartsOption['yAxis'];
     }
   }
