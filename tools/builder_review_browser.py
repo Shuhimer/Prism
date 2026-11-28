@@ -62,7 +62,7 @@ def run_browser(url,provider,output,rows):
   gridlines=page.get_by_role('checkbox',name=L('Show chart gridlines'),exact=True)
   gridlines.uncheck();page.wait_for_timeout(400)
   expect(page.get_by_role('checkbox',name=L('Show chart legend'),exact=True)).to_have_count(0)
-  limits=page.locator('.chart-presentation-controls .analysis-axis-limits')
+  limits=page.locator('.chart-presentation-controls .analysis-axis-limits:not(.chart-reference-line)')
   limits.get_by_text(L('Axis limits'),exact=True).click()
   expect(limits.get_by_label(L('X-axis minimum'))).to_have_count(0)
   minimum=limits.get_by_label(L('Y-axis minimum'));maximum=limits.get_by_label(L('Y-axis maximum'))
@@ -72,6 +72,13 @@ def run_browser(url,provider,output,rows):
   expect(limits.get_by_role('alert')).to_have_count(0);expect(maximum).to_have_value('20')
   limits.get_by_role('button',name=L('Reset axis limits')).click()
   expect(minimum).to_have_value('');expect(maximum).to_have_value('')
+  reference=page.locator('.chart-reference-line')
+  reference.locator('summary').click();reference.get_by_label(L('Reference value'),exact=False).fill('1200')
+  reference.get_by_label(L('Label (optional)'),exact=True).fill('목표 매출')
+  reference.get_by_role('button',name=L('Apply'),exact=True).click()
+  expect(reference.locator('summary')).to_contain_text('1200')
+  reference.get_by_role('button',name=L('Remove reference line')).click()
+  expect(reference.get_by_label(L('Reference value'),exact=False)).to_have_value('')
   page.wait_for_timeout(450)
   assert len(requests)==before,'Chart presentation edited the data query'
   gridlines.check();select_value(page.get_by_label(L('Category label angle'),exact=True),'')
@@ -82,8 +89,12 @@ def run_browser(url,provider,output,rows):
    page.get_by_placeholder(L('비어 있으면 전체 데이터'),exact=True).fill('East')
   assert east.value.json()['source_rows']==n//2
   expect(page.locator('.chart-row-scope')).to_contain_text(L('Rows matching filters: {0} of {1}').replace('{0}','720').replace('{1}','1,440'))
-  with page.expect_response(lambda r:r.url.endswith('/chart') and not r.request.post_data_json.get('filter_column')):
-   select_value(filter_column,'')
+  before_reset=len(requests)
+  select_value(filter_column,'')
+  expect(page.locator('.chart-caption')).not_to_contain_text(L('Rows matching filters: {0} of {1}').split('{0}')[0])
+  expect(page.locator('.chart-preview canvas').first).to_be_visible()
+  page.wait_for_timeout(400)
+  assert len(requests)==before_reset,'Removing a filter refetched the previously loaded unfiltered preview'
   page.locator('.advanced-settings > summary').click()
   search=page.get_by_label(L('Search chart types'),exact=True)
   for kind in KINDS:
@@ -125,8 +136,12 @@ def run_browser(url,provider,output,rows):
   page.locator('.chart-gallery-grid button').filter(has=page.get_by_text(L('선'),exact=True)).click()
   expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   select_value(page.get_by_label(L('Ordered column'),exact=True),'time')
-  with page.expect_response(lambda response: response.url.endswith('/chart') and response.request.post_data_json.get('time_unit')=='day'):
-   select_value(page.get_by_label(L('Time aggregation'),exact=True),'day')
+  aggregation=page.get_by_label(L('Time aggregation'),exact=True)
+  # Calendar defaults can already carry daily buckets into this line chart.
+  # Exercise a distinct aggregation first, then verify the daily control and plot.
+  with page.expect_response(lambda response: response.url.endswith('/chart') and response.request.post_data_json.get('time_unit')=='week'):
+   select_value(aggregation,'week')
+  select_value(aggregation,'day')
   expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   expect(page.get_by_label(L('Category order'),exact=True)).to_have_count(0)
   page.evaluate('window.scrollTo(0,0)')

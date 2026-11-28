@@ -114,8 +114,9 @@ def test_visual_choices_are_saved_on_assets_but_do_not_change_query_evidence(mon
     monkeypatch.setattr(prompt_chart_receipts, '_mac', lambda purpose, value: value)
     for kind in ['stacked', 'qq', 'network']:
         base={'kind':kind,'x':'category','y':'value'}
-        chart=ChartConfig(**base,presentation={'category_label_angle':45,'hide_legend':True,'axis_limits':{'y':{'min':0,'max':10}}})
+        chart=ChartConfig(**base,presentation={'category_label_angle':45,'hide_legend':True,'axis_limits':{'y':{'min':0,'max':10}},'reference_line':{'axis':'y','value':7.5,'label':'Target'}})
         assert chart.model_dump()['presentation']['category_label_angle']==45
+        assert chart.presentation.reference_line.value==7.5
         assert 'presentation' not in ChartRequest(**chart.model_dump()).model_dump()
         assert prompt_chart_receipts.query_key(chart)==prompt_chart_receipts.query_key(ChartConfig(**base))
     with pytest.raises(ValidationError):
@@ -127,3 +128,9 @@ def test_chart_axis_range_rejects_invalid_manual_limits(limits):
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         ChartConfig(kind='bar',presentation={'axis_limits':{'y':limits}})
+
+@pytest.mark.parametrize('line',[{'axis':'z','value':3},{'axis':'x','value':float('nan')},{'axis':'y','value':float('inf')},{'axis':'y','value':0,'label':'x'*81}])
+def test_reference_line_requires_finite_coordinates_known_axis_and_short_label(line):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        ChartConfig(kind='scatter',presentation={'reference_line':line})

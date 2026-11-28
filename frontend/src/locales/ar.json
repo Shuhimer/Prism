@@ -1,4 +1,13 @@
 {
+  "Reference line": "خط مرجعي",
+  "Reference value": "القيمة المرجعية",
+  "Label (optional)": "تسمية (اختياري)",
+  "Axis": "المحور",
+  "Remove reference line": "إزالة الخط المرجعي",
+  "This value exceeds the precision of this axis.": "تتجاوز هذه القيمة دقة المحور.",
+  "The line is outside the manual axis range.": "يقع الخط خارج نطاق المحور المحدد يدويًا.",
+  "Swap positions": "تبديل الموضعين",
+  "Undo linked filter change": "التراجع عن تغيير عامل التصفية المرتبط",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "الوضع المحلي بلا مصادقة. لكل من يستطيع الوصول إلى هذه الخدمة صلاحيات المسؤول.",
   "Use authenticated cluster mode for shared deployments.": "للنشر المشترك، استخدم وضع المجموعة مع المصادقة.",
   "Shared deployment guidance": "إرشادات النشر المشترك",

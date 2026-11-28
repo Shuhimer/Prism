@@ -1,4 +1,13 @@
 {
+  "Reference line": "Reference line",
+  "Reference value": "Reference value",
+  "Label (optional)": "Label (optional)",
+  "Axis": "Axis",
+  "Remove reference line": "Remove reference line",
+  "This value exceeds the precision of this axis.": "This value exceeds the precision of this axis.",
+  "The line is outside the manual axis range.": "The line is outside the manual axis range.",
+  "Swap positions": "Swap positions",
+  "Undo linked filter change": "Undo linked filter change",
   "No numeric summaries are available for this dataset.": "No numeric summaries are available for this dataset.",
   "This dataset has no numeric columns to summarize.": "This dataset has no numeric columns to summarize.",
   "View distributions": "View distributions",

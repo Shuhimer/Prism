@@ -42,26 +42,45 @@ export function chartXAxis(config:ChartConfig,dataset:Dataset|null):'time'|'valu
 }
 /** Structural eligibility uses cached schema/coverage only. Semantic roles and joint
  * value checks still need an explicit mapping and server validation. */
+const countChartKinds=new Set(['bar','horizontal','line','area','stacked','grouped','percent_stacked','stacked_area','multi_line','pie','donut','radar','funnel','treemap','waterfall','pareto','matrix_heatmap','sankey','sunburst','calendar']);
+
+export function chartAvailabilityProfile(dataset:Dataset|null) {
+ if(!dataset)return null;
+ const profile={total:dataset.columns.length,rows:dataset.rows,columns:0,numeric:0,dates:0,scalar:0,coordinates:0};
+ for(const column of dataset.columns){
+  if(dataset.rows && !(column.missing<dataset.rows))continue;
+  const isDate=temporal(column.dtype);
+  profile.columns++;
+  if(column.numeric)profile.numeric++;
+  if(isDate)profile.dates++;
+  if(column.numeric||isDate)profile.coordinates++;
+  if(scalarCategory(column))profile.scalar++;
+ }
+ return profile;
+}
+
 export function chartAvailability(kind:ChartKind,dataset:Dataset|null):string[]{
- if(!dataset)return [];
- const columns=dataset.columns.filter(c=>!dataset.rows||c.missing<dataset.rows);
- const numeric=columns.filter(c=>c.numeric),dates=columns.filter(c=>temporal(c.dtype)),scalar=columns.filter(scalarCategory),coordinates=columns.filter(c=>c.numeric||temporal(c.dtype));
- if(kind==='missingness')return dataset.columns.length>=2?[]:['Select the required number of dimensions.'];
- if(dataset.rows===0||!columns.length)return ['No valid observations for this chart.'];
- if(kind==='network')return scalar.length?[]:['Choose scalar source and target node columns.'];
- if(kind==='mosaic')return scalar.length>=2?[]:['Select two distinct category columns.'];
- if(kind==='gantt')return dates.length&&scalar.length?[]:['Choose typed start and end time columns.'];
- if(['scatter','bubble','density2d'].includes(kind))return coordinates.length?[]:['Point X must be numeric or date/time.'];
- if(['parallel','scatter_matrix'].includes(kind))return coordinates.length>=2?[]:['Select the required number of dimensions.'];
- if(kind==='heatmap')return numeric.length>=2?[]:['Correlation requires 2–20 numeric columns.'];
- if(['bland_altman','dumbbell'].includes(kind)&&numeric.length<2)return ['Select two distinct numeric measurements.'];
- if(['pacf','acf'].includes(kind)&&(!numeric.length||coordinates.length<2))return ['Series order must be numeric or typed time and distinct from the measurement.'];
- if(['calendar','candlestick'].includes(kind)&&!dates.length)return ['Select a typed date/time X column.'];
- if(kind==='bump'&&(!numeric.length||!coordinates.length||!scalar.length))return ['Rank periods must be numeric or typed time.'];
- if(kind==='forest'&&!scalar.length)return ['Choose an existing scalar estimate label column.'];
- if(kind==='sunburst'&&columns.length<2)return ['Select the required number of dimensions.'];
- const countKinds=new Set(['bar','horizontal','line','area','stacked','grouped','percent_stacked','stacked_area','multi_line','pie','donut','radar','funnel','treemap','waterfall','pareto','matrix_heatmap','sankey','sunburst','calendar']);
- if(!countKinds.has(kind)&&!numeric.length)return ['Select a numeric Y column.'];
+ return chartAvailabilityFromProfile(kind,chartAvailabilityProfile(dataset));
+}
+
+export function chartAvailabilityFromProfile(kind:ChartKind,profile:ReturnType<typeof chartAvailabilityProfile>):string[]{
+ if(!profile)return [];
+ const {total,rows,columns,numeric,dates,scalar,coordinates}=profile;
+ if(kind==='missingness')return total>=2?[]:['Select the required number of dimensions.'];
+ if(rows===0||!columns)return ['No valid observations for this chart.'];
+ if(kind==='network')return scalar?[]:['Choose scalar source and target node columns.'];
+ if(kind==='mosaic')return scalar>=2?[]:['Select two distinct category columns.'];
+ if(kind==='gantt')return dates&&scalar?[]:['Choose typed start and end time columns.'];
+ if(['scatter','bubble','density2d'].includes(kind))return coordinates?[]:['Point X must be numeric or date/time.'];
+ if(['parallel','scatter_matrix'].includes(kind))return coordinates>=2?[]:['Select the required number of dimensions.'];
+ if(kind==='heatmap')return numeric>=2?[]:['Correlation requires 2–20 numeric columns.'];
+ if(['bland_altman','dumbbell'].includes(kind)&&numeric<2)return ['Select two distinct numeric measurements.'];
+ if(['pacf','acf'].includes(kind)&&(!numeric||coordinates<2))return ['Series order must be numeric or typed time and distinct from the measurement.'];
+ if(['calendar','candlestick'].includes(kind)&&!dates)return ['Select a typed date/time X column.'];
+ if(kind==='bump'&&(!numeric||!coordinates||!scalar))return ['Rank periods must be numeric or typed time.'];
+ if(kind==='forest'&&!scalar)return ['Choose an existing scalar estimate label column.'];
+ if(kind==='sunburst'&&columns<2)return ['Select the required number of dimensions.'];
+ if(!countChartKinds.has(kind)&&!numeric)return ['Select a numeric Y column.'];
  return [];
 }
 /** Exact native role choices; unknown semantic meanings remain a user decision. */

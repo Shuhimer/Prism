@@ -1,4 +1,13 @@
 {
+  "Reference line": "Linea di riferimento",
+  "Reference value": "Valore di riferimento",
+  "Label (optional)": "Etichetta (facoltativa)",
+  "Axis": "Asse",
+  "Remove reference line": "Rimuovi linea di riferimento",
+  "This value exceeds the precision of this axis.": "Questo valore supera la precisione di questo asse.",
+  "The line is outside the manual axis range.": "La linea è fuori dai limiti impostati per l’asse.",
+  "Swap positions": "Scambia posizioni",
+  "Undo linked filter change": "Annulla la modifica del filtro collegato",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "La modalità locale non prevede autenticazione. Chiunque possa accedere a questo servizio ha accesso amministrativo.",
   "Use authenticated cluster mode for shared deployments.": "Per le installazioni condivise, usa la modalità cluster autenticata.",
   "Shared deployment guidance": "Indicazioni per le installazioni condivise",

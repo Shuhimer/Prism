@@ -174,3 +174,23 @@ def test_cached_chart_profile_returns_copy_and_rechecks_authorization(chart_sour
     result = read_twice()
     assert result['columns'][0]['name'] == 'x'
     assert any(payload.get('identifier') == chart_source for payload in checks)
+
+
+def test_cluster_chart_admission_checks_access_before_queue_without_full_profile(monkeypatch):
+    from app.charts import ChartRequest
+    from app.features.datasets import api
+
+    calls = []
+    monkeypatch.setattr(api, 'enabled', lambda: True)
+    def read(identifier, *, dimensions_only=False):
+        assert dimensions_only
+        calls.append(('read', identifier))
+        if identifier == 'hidden':
+            raise HTTPException(404, 'hidden')
+    monkeypatch.setattr(storage, 'get', read)
+    monkeypatch.setattr(api, 'enqueue', lambda kind, payload, key: calls.append((kind, payload['identifier'])))
+    spec = ChartRequest(kind='bar', x='group', y='sales')
+    api.chart('visible', spec, 'key')
+    with pytest.raises(HTTPException):
+        api.chart('hidden', spec, 'key')
+    assert calls == [('read', 'visible'), ('chart', 'visible'), ('read', 'hidden')]

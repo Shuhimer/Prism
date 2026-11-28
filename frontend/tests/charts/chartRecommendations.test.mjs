@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const load=async path=>import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
-const {recommendChartColumns:recommend}=await load('../../src/features/charts/chartRecommendations.ts');
+const {rankChartColumns,recommendChartColumns:recommend}=await load('../../src/features/charts/chartRecommendations.ts');
 const base={kind:'bar',title:'Test',x:'',y:'',group:'',size:'',aggregation:'sum',bins:15,color:'#123456',filter_column:'',filter_op:'eq',filter_value:''};
 const col=(name,dtype='DOUBLE',extra={})=>({name,dtype,numeric:dtype==='DOUBLE',missing:0,unique:20,...extra});
 const dataset=(columns,summary=[])=>({id:'data',name:'Data',created_at:'',rows:100,columns,summary,preview:[]});
@@ -155,4 +155,12 @@ test('review omits empty array normalization but keeps meaningful clearing of se
  const cleared=recommend({...base,kind:'acf',x:'time',y:'value',measures:['second'],dimensions:['third']},data);
  assert.deepEqual(cleared.suggested.measures,[]);
  assert.deepEqual(cleared.suggested.dimensions,[]);
+});
+
+test('reusing the dataset ranking preserves the mapping for all chart types and the latest display settings',()=>{
+ const ranking=rankChartColumns(data);
+ for(const kind of kinds){
+  const chart={...base,kind,title:'Updated title',color:'#80b0c0'};
+  assert.deepEqual(recommend(chart,data,{remapGeneric:true,ranking}),recommend(chart,data,{remapGeneric:true}),kind);
+ }
 });

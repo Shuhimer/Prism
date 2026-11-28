@@ -1,4 +1,13 @@
 {
+  "Reference line": "기준선",
+  "Reference value": "기준값",
+  "Label (optional)": "레이블 (선택)",
+  "Axis": "축",
+  "Remove reference line": "기준선 제거",
+  "This value exceeds the precision of this axis.": "이 값은 현재 축에서 표현할 수 있는 정밀도를 벗어납니다.",
+  "The line is outside the manual axis range.": "기준선이 직접 설정한 축 범위 밖에 있습니다.",
+  "Swap positions": "위치 맞바꾸기",
+  "Undo linked filter change": "연동 필터 변경 되돌리기",
   "No numeric summaries are available for this dataset.": "이 데이터셋에는 조회할 수치 요약 통계가 없습니다.",
   "This dataset has no numeric columns to summarize.": "이 데이터셋에는 기술 통계를 계산할 수치형 컬럼이 없습니다.",
   "View distributions": "분포 보기",

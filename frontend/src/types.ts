@@ -7,7 +7,8 @@ export type DatasetInfo = { classification?: 'source' | 'derived' | 'unknown'; l
 export type Dataset = Omit<DatasetInfo, 'column_count'> & { quality?:DatasetQuality; columns: Column[]; summary: { column: string; count: number; mean: number | null; min: number | null; max: number | null; median?:number|null; std?:number|null; median_approximate?:boolean }[]; preview: Record<string, Cell>[]; preview_columns?: string[]; total_columns?: number; preview_truncated_columns?: boolean };
 export const chartKinds = ['bar', 'line', 'area', 'horizontal', 'stacked', 'scatter', 'bubble', 'histogram', 'box', 'pie', 'donut', 'heatmap', 'radar', 'funnel', 'treemap', 'waterfall', 'grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','violin','kde','interval','pareto','bullet','sankey','sunburst','calendar','parallel','scatter_matrix','geo','ecdf','dumbbell','mosaic','candlestick','bland_altman','bump','acf','gantt','network','qq','missingness','pacf','forest'] as const;
 export type ChartKind = typeof chartKinds[number];
-export type ChartPresentation={axis_limits?:import('./features/analytics/analysisAxisLimits').PlotLimits;category_label_angle?:0|45|90;hide_legend?:boolean;hide_gridlines?:boolean};
+export type ChartReferenceLine={axis:'x'|'y';value:number;label?:string|null};
+export type ChartPresentation={reference_line?:ChartReferenceLine|null;axis_limits?:import('./features/analytics/analysisAxisLimits').PlotLimits;category_label_angle?:0|45|90;hide_legend?:boolean;hide_gridlines?:boolean};
 export type ChartConfig = {
   presentation?:ChartPresentation|null;auto_title?: boolean;forest_reference?:0|1|null;missingness_view?:'patterns'|'co_missing';
   resource?:string;
@@ -25,7 +26,7 @@ export type ChartConfig = {
   filter_column: string; filter_op: 'contains' | 'eq' | 'gt' | 'lt'; filter_value: string;
 };
 export type CrossFilter = { column: string; operator: 'in' | 'range'; values?: (string | null)[]; lower?: number | null; upper?: number | null; upper_inclusive?: boolean };
-export type ChartSelection = { label: string; conditions: CrossFilter[]; bounds?: [[number, number], [number, number]] };
+export type ChartSelection = { label: string; conditions: CrossFilter[]; condition_labels?: string[]; bounds?: [[number, number], [number, number]] };
 export type ResultBasis = { evidence_status?:string; mode?:string; input_token?:string; conditions_token?:string; computed_at?:string; source_as_of?:string|null; filter_count?:number; sampled?:boolean|null; used_rows?:number|null; dropped_rows?:number|null };
 export type DistributionEvidence = {mode:'exact'|'binned'|'thinned';approximate:boolean;reason?:string;coordinate_type?:string;projection_warning?:string|null;valid_rows:number;excluded_rows:number;group_counts?:{label:string;group?:string|null;valid_rows:number;excluded_rows:number}[];edges?:number[];boundary_rule?:string;bins_requested?:number;bins_actual?:number};
 export type SeriesCohort={source_rows:number;selected_rows:number;older_rows:number;scope_requested:string;scope_applied:string;window_rows:number;max_rows:number;window_start:string;window_end:string;grid_requested:string;grid_applied:string;cadence:string;time_zone:string;projection_warning?:string|null;order_validation_scope?:string;measurement_validation_scope?:string};

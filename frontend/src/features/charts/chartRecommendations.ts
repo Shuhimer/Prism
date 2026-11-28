@@ -18,20 +18,8 @@ const groupedKinds = new Set<ChartKind>(['stacked','grouped','percent_stacked','
 const timeKinds = new Set<ChartKind>(['bar','horizontal','line','area','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','waterfall','interval','bullet','box','violin']);
 const countKinds = new Set<ChartKind>(['bar','horizontal','line','area','stacked','grouped','percent_stacked','stacked_area','multi_line','pie','donut','radar','funnel','treemap','waterfall','pareto','matrix_heatmap','sankey','sunburst','calendar']);
 
-/** Metadata compatibility is not predictive importance or evidence of business semantics.
- * Every column participates in ranking; source position breaks otherwise equal scores.
- * No value scans, preview inference, name heuristics, or pairwise-bound inference occur.
- */
-export function recommendChartColumns(original: ChartConfig, dataset: Dataset, options: {remapGeneric?: boolean} = {}): ChartRecommendation {
-  const config: ChartConfig = {...original, measures:[...(original.measures||[])], dimensions:[...(original.dimensions||[])]};
-  // Explicit auto-configuration may replace generic axes. Semantic roles remain supplied
-  // mappings: neither this option nor metadata can establish their business meaning.
-  const semanticAxes = new Set<ChartKind>(['forest','geo','candlestick','gantt','dumbbell','bland_altman','bump','network','sankey','mosaic','acf','pacf']);
-  if(options.remapGeneric&&!semanticAxes.has(config.kind)){config.x='';config.y='';}
+export function rankChartColumns(dataset:Dataset){
   const summary = new Map((dataset.summary||[]).map(s=>[s.column,s]));
-  const missingRoles: string[] = [], notes: string[] = [
-    'Suggestions use persisted type, coverage, distinct-count and variation metadata across all columns; varying and compact category columns are preferred, and ties retain source order. They do not measure predictive importance. Validate roles and joint values before use.'
-  ];
   const rows = dataset.rows;
   const available = dataset.columns.filter(c=>!/^_+prism_row_id$/.test(c.name)&&c.name!=='analysis_status'&&
     (rows !== 0) && !(rows>0&&c.missing>=rows) && summary.get(c.name)?.count!==0);
@@ -40,16 +28,39 @@ export function recommendChartColumns(original: ChartConfig, dataset: Dataset, o
     return c.unique===1 || s?.std===0 || (s?.min!=null&&s?.max!=null&&s.min===s.max) ? 0 : c.unique>1 || (s?.std!=null&&s.std>0) ? 2 : 1;
   };
   const categoryPenalty=(c:Column)=>category(c)&&c.unique>30?1:0;
-  const ranked = available.map((c,index)=>({c,index})).sort((a,b)=>variation(b.c)-variation(a.c)||categoryPenalty(a.c)-categoryPenalty(b.c)||
-    ((summary.get(b.c.name)?.count??Math.max(0,rows-(b.c.missing||0)))-(summary.get(a.c.name)?.count??Math.max(0,rows-(a.c.missing||0))))||a.index-b.index).map(({c})=>c);
+  const ranked = available.map((c,index)=>({c,index,variation:variation(c),penalty:categoryPenalty(c),
+    valid:summary.get(c.name)?.count??Math.max(0,rows-(c.missing||0))})).sort((a,b)=>
+      b.variation-a.variation||a.penalty-b.penalty||b.valid-a.valid||a.index-b.index).map(({c})=>c);
   const byName=new Map(available.map(c=>[c.name,c]));
+  return {ranked,byName};
+}
+
+/** Metadata compatibility is not predictive importance or evidence of business semantics.
+ * Every column participates in ranking; source position breaks otherwise equal scores.
+ * No value scans, preview inference, name heuristics, or pairwise-bound inference occur.
+ */
+export function recommendChartColumns(original: ChartConfig, dataset: Dataset, options: {remapGeneric?: boolean; ranking?:ReturnType<typeof rankChartColumns>} = {}): ChartRecommendation {
+  const config: ChartConfig = {...original, measures:[...(original.measures||[])], dimensions:[...(original.dimensions||[])]};
+  // Explicit auto-configuration may replace generic axes. Semantic roles remain supplied
+  // mappings: neither this option nor metadata can establish their business meaning.
+  const semanticAxes = new Set<ChartKind>(['forest','geo','candlestick','gantt','dumbbell','bland_altman','bump','network','sankey','mosaic','acf','pacf']);
+  if(options.remapGeneric&&!semanticAxes.has(config.kind)){config.x='';config.y='';}
+  const missingRoles: string[] = [], notes: string[] = [
+    'Suggestions use persisted type, coverage, distinct-count and variation metadata across all columns; varying and compact category columns are preferred, and ties retain source order. They do not measure predictive importance. Validate roles and joint values before use.'
+  ];
+  const rows=dataset.rows;
+  const {ranked,byName}=options.ranking??rankChartColumns(dataset);
   const valid=(name:string|undefined,predicate:(c:Column)=>boolean)=>!!name&&!!byName.get(name)&&predicate(byName.get(name)!);
   const pool=(predicate:(c:Column)=>boolean,except:string[]=[])=>ranked.filter(c=>predicate(c)&&!except.includes(c.name));
   let unavailable=false;
   const missing=(role:string,technical=false)=>{missingRoles.push(role);if(technical)unavailable=true;};
   type Role='x'|'y'|'group'|'size'|'secondary_y'|'lower'|'upper'|'target'|'resource';
   const choose=(role:Role,predicate:(c:Column)=>boolean,except:string[]=[],required=true,preferred?:(c:Column)=>boolean)=>{
-    if(!valid(config[role],predicate)||except.includes(config[role]||''))config[role]=(preferred?pool(c=>predicate(c)&&preferred(c),except)[0]:undefined)?.name||pool(predicate,except)[0]?.name||'';
+    if(!valid(config[role],predicate)||except.includes(config[role]||'')){
+      const eligible=(column:Column)=>predicate(column)&&!except.includes(column.name);
+      const firstChoice=preferred?ranked.find(column=>eligible(column)&&preferred(column)):undefined;
+      config[role]=(firstChoice??ranked.find(eligible))?.name??'';
+    }
     if(required&&!config[role])missing(role,true);
   };
   const semantic=(role:Role,predicate:(c:Column)=>boolean,label:string,except:string[]=[])=>{

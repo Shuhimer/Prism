@@ -76,7 +76,7 @@ def chart(identifier: str, config: ChartRequest, idempotency_key: str | None = H
         if not enabled_for_workspace():
             config = config.model_copy(update={'prompt_evidence': False})
     if enabled():
-        service.get(identifier)
+        service.check_read_access(identifier)
         exclude = set()
         if config.include_selections:
             exclude.add('preview_only')
@@ -211,7 +211,7 @@ def import_server_file(spec: ImportSpec, idempotency_key: str | None = Header(de
 @router.post('/api/datasets/{identifier}/distribution')
 def dataset_distribution(identifier: str, spec: DistributionRequest, idempotency_key: str | None = Header(default=None)):
     if enabled():
-        service.get(identifier)
+        service.check_read_access(identifier)
         return enqueue('distribution', {'identifier': identifier, 'spec': spec.model_dump()}, idempotency_key)
     from ... import storage, assets
     assets.visible('dataset', identifier)

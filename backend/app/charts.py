@@ -40,7 +40,14 @@ class ChartAxisBounds(BaseModel):
         return self
 
 
+class ChartReferenceLine(BaseModel):
+    axis: Literal['x','y']
+    value: FiniteFloat
+    label: str | None = Field(default=None, max_length=80)
+
+
 class ChartPresentation(BaseModel):
+    reference_line: ChartReferenceLine | None = None
     axis_limits: dict[Literal['x','y'], ChartAxisBounds] | None = None
     category_label_angle: Literal[0,45,90] | None = None
     hide_legend: bool = False

@@ -19,10 +19,10 @@ import {canAddWidget,MAX_BOARD_WIDGETS} from './features/dashboards/widgetPolicy
 import {hasPointSample} from './features/charts/chartOptions';
 import {chartGuidance} from './features/charts/chartGuidance';
 import {HelpTip} from './features/inputs/HelpTip';
-import {recommendChartColumns} from './features/charts/chartRecommendations';
+import {rankChartColumns,recommendChartColumns} from './features/charts/chartRecommendations';
 import {ChartPresentationControls} from './features/charts/ChartPresentationControls';
 import {ColumnRecommendations} from './features/charts/ColumnRecommendations';
-import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,chartAvailability,temporal} from './features/charts/builderContract';
+import {changeChartInput,chartComputation,chartQueryKey,chartResultKey,chartInputIssues,chartAvailabilityFromProfile,chartAvailabilityProfile,temporal} from './features/charts/builderContract';
 import {BuilderSectionNavigation,useBuilderSections} from './features/charts/BuilderSectionNavigation';
 import {createPortal} from 'react-dom';
 import {MetricPicker} from './features/metrics/MetricPicker';
@@ -31,6 +31,7 @@ import {useContextMenu} from './features/context-menu/ContextMenu';
 import { ChartInputs, chartDefaults } from './features/charts/ChartInputs';
 import { useLocale, t, tr, tx } from './i18n';
 import { useDatasetVersion } from './DatasetVersions';
+import {ChartResultCache} from './features/charts/chartResultCache';
 import {ChartTypeGallery} from './features/charts/ChartTypeGallery';
 import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './features/tables/DatasetTable';
@@ -75,15 +76,24 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const [pinnedMetric,setPinnedMetric]=useState<MetricVersion|null>(null);
   const [metricError,setMetricError]=useState('');
   const matchingMetric=pinnedMetric&&config.metric?.id===pinnedMetric.id&&config.metric.version===pinnedMetric.version&&pinnedMetric.dataset_id===dataset?.id?pinnedMetric:null;
-  const mappingDataset=dataset&&matchingMetric?.columns?{...dataset,columns:matchingMetric.columns,rows:matchingMetric.rows??dataset.rows}:dataset;
-  const chartAvailabilityByKind=useMemo(()=>Object.fromEntries(chartPickerItems.map(item=>[item.id,chartAvailability(item.id as ChartKind,mappingDataset)])),[dataset,matchingMetric]);
-  const columnRecommendation=useMemo(()=>mappingDataset&&!config.metric?recommendChartColumns(config,mappingDataset,{remapGeneric:true}):null,[config,dataset,matchingMetric]);
+  const mappingDataset=useMemo(()=>dataset&&matchingMetric?.columns?{...dataset,columns:matchingMetric.columns,rows:matchingMetric.rows??dataset.rows}:dataset,[dataset,matchingMetric]);
+  const chartAvailabilityByKind=useMemo(()=>{
+    const profile=chartAvailabilityProfile(mappingDataset);
+    return Object.fromEntries(chartPickerItems.map(item=>[item.id,chartAvailabilityFromProfile(item.id as ChartKind,profile)]));
+  },[mappingDataset]);
+  const recommendationDataset=config.metric?null:mappingDataset;
+  const ranking=useMemo(()=>recommendationDataset?rankChartColumns(recommendationDataset):undefined,[recommendationDataset]);
+  const columnRecommendation=useMemo(()=>mappingDataset&&ranking?recommendChartColumns(config,mappingDataset,{remapGeneric:true,ranking}):null,[config,mappingDataset,ranking]);
   const previewDataset=mappingDataset&&matchingMetric?.rows!=null?{...mappingDataset,id:matchingMetric.physical_version_id,rows:matchingMetric.rows}:dataset;
   const change = <K extends keyof ChartConfig>(key: K, value: ChartConfig[K]) => setConfig({ ...config, [key]: value });
   const computationKey=chartQueryKey(config);
   const computation=useMemo(()=>chartComputation(config),[computationKey]);
   const sourceVersion=config.metric?matchingMetric?.physical_version_id||'pending':dataVersion;
   const requestKey=chartResultKey(dataset?.id||'',sourceVersion,config);
+  // Source version alone cannot identify a live related filter or an upstream join.
+  const reusable=dataset?.kind==='file'&&!config.metric&&!config.related_filters?.length;
+  const previewCache=useMemo(()=>new ChartResultCache<ChartResult>({maxEntries:6,maxBytes:6*1024*1024,maxEntryBytes:2*1024*1024}),[dataset,sourceVersion,config.kind]);
+
   const inputIssues=config.metric&&!matchingMetric?[]:chartInputIssues(config,mappingDataset);
   const issueKey=inputIssues.join('\n');
   const result=computed?.key===requestKey&&!inputIssues.length?computed.value:null;
@@ -94,14 +104,19 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     if (!dataset||batchMode) {setLoading(false);return;}
     if(config.metric&&!matchingMetric){setComputed(null);setLoading(!metricError);setError(metricError);return;}
     if(inputIssues.length){setComputed(null);setLoading(false);setError('');return;}
+    const recent=reusable?previewCache.get(requestKey):undefined;
+    if(recent){setComputed({key:requestKey,value:recent});setError('');setLoading(false);return;}
     const controller = new AbortController();
     setLoading(true); setError(''); setComputed(null);
     const timer = setTimeout(() => {
       hasRequestedPreview.current=true;
-      api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(computation), signal: controller.signal }).then(value => { if (!controller.signal.aborted) setComputed({key:requestKey,value}); }).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      api<ChartResult>(`/datasets/${dataset.id}/chart`, { ...post(computation), signal: controller.signal }).then(value => { if (!controller.signal.aborted) {
+        if(reusable)previewCache.set(requestKey,value);
+        setComputed({key:requestKey,value});
+      } }).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, hasRequestedPreview.current ? 250 : 0);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [requestKey, matchingMetric, metricError,issueKey,requestRevision,batchMode]);
+  }, [requestKey, matchingMetric, metricError,issueKey,requestRevision,batchMode,reusable,previewCache]);
   useEffect(()=>{if(batchMode){setChart(null);onChart(null);}},[batchMode]);
   const language=useLocale();
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config.kind, config.color, config.presentation, config.group, config.x, config.y, config.size, config.secondary_y, config.lower, config.upper, result, language]);
@@ -153,7 +168,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
         {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{[...new Set(batchIssues)].map(message=><li key={message}>{t(message)}</li>)}</ul>}
       </div>
       <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => setConfig({...config,title:event.target.value,auto_title:false})} /></label></div>
-      <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => change('filter_column', value)} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
+      <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => setConfig({...config,filter_column:value,filter_value:''})} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>
       <ChartPresentationControls config={config} dataset={mappingDataset} preview={option} batch={batchMode} onChange={setConfig}/>
       <div className="config-section"><span className="config-label">{t("차트 컬러")}</span><div className="color-swatches">{['#6c5ce7', '#38b9a0', '#68a6f1', '#f2ad58', '#e67b9e', '#334155'].map(color => <button key={color} style={{ background: color }} aria-label={tr`차트 색상 ${color}`} aria-pressed={config.color === color} onClick={() => change('color', color)}>{config.color === color && <Check size={14} />}</button>)}<input type="color" aria-label={t("사용자 지정 색상")} value={config.color} onChange={e => change('color', e.target.value)} /></div></div>
       </details>{batchMode&&targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length>MAX_BOARD_WIDGETS&&<p role="status" className="small-note">{t('A dashboard supports up to 100 widgets.')}</p>}{actionsTarget?createPortal(saveActions,actionsTarget):saveActions}

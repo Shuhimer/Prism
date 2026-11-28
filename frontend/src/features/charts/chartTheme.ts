@@ -36,6 +36,8 @@ export function themedChartOption(source: EChartsOption, theme: ChartTheme): ECh
   if (option.series) option.series = components(option.series, series => {
     const inside = ['heatmap', 'funnel', 'treemap'].includes(series.type) || series.label?.position === 'inside';
     const result: Style = { ...series, label: { ...series.label, color: inside ? '#ffffff' : theme.text, ...(inside ? { textBorderColor: '#202432', textBorderWidth: 2 } : {}) } };
+    if (series.id==='prism-reference-line'&&series.markLine) result.markLine={...series.markLine,
+      lineStyle:{...series.markLine.lineStyle,color:theme.text},label:{...series.markLine.label,color:theme.text,backgroundColor:theme.surface}};
     if (['bar', 'line', 'scatter'].includes(series.type)) result.itemStyle = { ...series.itemStyle, borderColor: theme.muted, borderWidth: series.itemStyle?.borderWidth ?? 0.5 };
     if (['pie', 'heatmap', 'treemap'].includes(series.type)) result.itemStyle = { ...series.itemStyle, borderColor: theme.surface };
     return result;

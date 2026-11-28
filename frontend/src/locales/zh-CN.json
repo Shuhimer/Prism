@@ -1,4 +1,13 @@
 {
+  "Reference line": "参考线",
+  "Reference value": "参考值",
+  "Label (optional)": "标签（可选）",
+  "Axis": "坐标轴",
+  "Remove reference line": "移除参考线",
+  "This value exceeds the precision of this axis.": "此值超出坐标轴可表示的精度。",
+  "The line is outside the manual axis range.": "参考线位于手动设置的坐标轴范围之外。",
+  "Swap positions": "交换位置",
+  "Undo linked filter change": "撤销联动筛选更改",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "本地模式没有身份验证。任何能够访问此服务的人都拥有管理员权限。",
   "Use authenticated cluster mode for shared deployments.": "共享部署请使用经过身份验证的集群模式。",
   "Shared deployment guidance": "共享部署指南",

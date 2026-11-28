@@ -46,6 +46,11 @@ export function alignRect(value:CanvasRect, reference:CanvasRect, alignment:Canv
   return boundedRect(result);
 }
 
+/** Exchange only the canvas positions; each widget retains its size and layer. */
+export function swapRectPositions(first:CanvasRect,second:CanvasRect):[CanvasRect,CanvasRect] {
+  return [{...first,x:second.x,y:second.y},{...second,x:first.x,y:first.y}];
+}
+
 /** Include negative coordinates and padding, excluding shelf objects. */
 export function canvasBounds(widgets: Widget[], padding = 24) {
   const rectangles = widgets.flatMap((widget, index) => widget.placed === false ? [] : [widgetRect(widget, index)]);

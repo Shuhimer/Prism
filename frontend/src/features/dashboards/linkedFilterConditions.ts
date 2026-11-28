@@ -14,5 +14,7 @@ export function conditionLabel(condition:CrossFilter,config:ChartConfig,data?:Ch
 export function removeSelectionCondition(selection:ChartSelection,index:number,label:(condition:CrossFilter)=>string):ChartSelection|null {
   const conditions=selection.conditions.filter((_,conditionIndex)=>conditionIndex!==index);
   if(!conditions.length)return null;
-  return {conditions,label:conditions.map(label).join(' · ')};
+  const condition_labels=selection.condition_labels?.filter((_,conditionIndex)=>conditionIndex!==index);
+  const labels=condition_labels?.length===conditions.length?condition_labels:conditions.map(label);
+  return {conditions,label:labels.join(' · '),...(condition_labels?.length===conditions.length?{condition_labels}: {})};
 }

@@ -1,5 +1,5 @@
 import type {EChartsOption} from 'echarts';
-import type {ChartKind,ChartPresentation} from '../../types';
+import type {ChartKind,ChartPresentation,ChartReferenceLine} from '../../types';
 import {axisDimensions,paddedAxisExtent,resolveAxisExtent,type AxisLimits,type PlotAxes} from '../analytics/analysisAxisLimits';
 
 type Axis=Exclude<NonNullable<EChartsOption['xAxis']|EChartsOption['yAxis']>,unknown[]>;
@@ -35,6 +35,54 @@ export function measurementAxes(kind:ChartKind|undefined,option:EChartsOption):P
  return axes;
 }
 
+/** Convert original units to a coordinate ECharts can lay out on this axis. */
+export function referenceCoordinate(axis:Axis,raw:number):number|undefined {
+ const factor=(axis as Axis & {prismDataScale?:number}).prismDataScale??1;
+ const coordinate=raw/factor;
+ // The chart renderer normally rescales values outside this interval. A distant
+ // annotation cannot change the scale of the original points after the query.
+ if(!Number.isFinite(coordinate)||Math.abs(coordinate)>1e150||raw!==0&&Math.abs(coordinate)<1e-150)return;
+ return coordinate;
+}
+
+export function outsideReferenceBounds(line:ChartReferenceLine,bounds?:AxisLimits){
+ return bounds?.min!=null&&line.value<bounds.min||bounds?.max!=null&&line.value>bounds.max;
+}
+
+function withReferenceExtent<T extends Axis>(axis:T,coordinate:number):T{
+ const a=axis as T & {dataMin?:number;dataMax?:number};
+ return {
+  ...axis,
+  dataMin:Math.min(a.dataMin??coordinate,coordinate),
+  dataMax:Math.max(a.dataMax??coordinate,coordinate),
+  // Extreme scatter coordinates can already have automatic numeric bounds.
+  ...(typeof axis.min==='number'?{min:Math.min(axis.min,coordinate)}:{}),
+  ...(typeof axis.max==='number'?{max:Math.max(axis.max,coordinate)}:{}),
+ };
+}
+
+function addReferenceLine(option:EChartsOption,kind:ChartKind|undefined,settings:ChartPresentation) {
+ const line=settings.reference_line;
+ if(!line||!measurementAxes(kind,option)[line.axis]||outsideReferenceBounds(line,settings.axis_limits?.[line.axis]))return;
+ const axis=option[`${line.axis}Axis`];
+ if(!axis||Array.isArray(axis))return;
+ const value=referenceCoordinate(axis,line.value),series=option.series;
+ if(value===undefined||!series)return;
+ if(line.axis==='x'&&option.xAxis&&!Array.isArray(option.xAxis))option.xAxis=withReferenceExtent(option.xAxis,value);
+ if(line.axis==='y'&&option.yAxis&&!Array.isArray(option.yAxis))option.yAxis=withReferenceExtent(option.yAxis,value);
+ const name=[line.label?.trim(),String(line.value)].filter(Boolean).join(' · ');
+ // An annotation has no observations or selections of its own. Keeping it off
+ // the measured series also preserves it when a report reader hides one series.
+ option.series=[...(Array.isArray(series)?series:[series]),{
+  id:'prism-reference-line',name:'',type:'scatter',silent:true,data:[],tooltip:{show:false},
+  markLine:{
+   silent:true,animation:false,symbol:['none','none'],lineStyle:{type:'dashed',width:1.5},
+   label:{show:true,position:'insideEndTop',formatter:()=>name,backgroundColor:'#fff',padding:[2,4],borderRadius:2},
+   data:[line.axis==='x'?{xAxis:value}:{yAxis:value}],
+  },
+ }];
+}
+
 type Extent={min:number;max:number};
 function withLimits<T extends Axis>(axis:T,raw:AxisLimits,zeroBaseline:boolean):T{
  // Coordinates may be expressed in engineering units while saved limits
@@ -64,6 +112,7 @@ export function applyChartPresentation(option:EChartsOption,settings:ChartPresen
   // plot frame. Bound long names to avoid squeezing a compact report widget.
   result.grid={...option.grid,containLabel:true};
  }
+ if(settings.reference_line)addReferenceLine(result,kind,settings);
  if(settings.axis_limits){
   const axes=measurementAxes(kind,result);
   const {x,y}=settings.axis_limits;

@@ -58,3 +58,36 @@ test('native numeric bounds use original units, independent axes and a valid aut
   graph.setOption(applyChartPresentation(cartesian,{},'bar'),{notMerge:true});assert.doesNotMatch(graph.renderToSVGString(),/>24<\/text>/);
  }finally{graph.dispose();}
 });
+
+test('reference line extends an automatic scale in original units and survives legend interaction and SVG export',()=>{
+ const measured={...cartesian,yAxis:{type:'value',prismDataScale:1e200,min:0,max:16}};
+ const configured=applyChartPresentation(measured,{reference_line:{axis:'y',value:2e201,label:'Sales target'}},'bar');
+ assert.equal(configured.series[0],measured.series[0]);assert.equal(measured.series.length,1);
+ assert.equal(configured.series[1].silent,true);assert.equal(configured.series[1].data.length,0);
+ assert.equal(configured.series[1].markLine.data[0].yAxis,20);assert.equal(configured.yAxis.max,20);
+ const graph=echarts.init(null,null,{renderer:'svg',ssr:true,width:520,height:330});
+ try{
+  graph.setOption(configured);
+  assert.match(graph.renderToSVGString(),/Sales target · 2e\+201/);
+  graph.dispatchAction({type:'legendUnSelect',name:'Storefront'});
+  assert.match(graph.renderToSVGString(),/Sales target · 2e\+201/);
+ }finally{graph.dispose();}
+});
+
+test('reference lines follow numeric physical axes, honor manual bounds, and preserve native query data',()=>{
+ const withLine=(option,kind,axis,value,limits)=>applyChartPresentation(option,{reference_line:{axis,value},axis_limits:limits},kind);
+ const horizontal={...cartesian,xAxis:cartesian.yAxis,yAxis:cartesian.xAxis};
+ assert.equal(withLine(horizontal,'horizontal','x',-2).series[1].markLine.data[0].xAxis,-2);
+ assert.equal(withLine(horizontal,'horizontal','y',-2).series,horizontal.series);
+ assert.equal(withLine(cartesian,'bar','y',22,{y:{max:20}}).series,cartesian.series);
+ assert.equal(withLine(cartesian,'bar','y',20,{y:{max:20}}).series[1].markLine.label.formatter(),'20');
+ assert.equal(withLine(cartesian,'bar','y',0).series[1].markLine.label.formatter(),'0');
+ assert.equal(withLine({...cartesian,yAxis:{type:'value',prismDataScale:1e-300}},'line','y',1e300).series,cartesian.series);
+ assert.equal(withLine({...cartesian,yAxis:{type:'value',prismDataScale:1e300}},'line','y',1e-300).series,cartesian.series);
+ assert.equal(withLine(cartesian,'percent_stacked','y',90).series,cartesian.series);
+ const graph=echarts.init(null,null,{renderer:'svg',ssr:true,width:520,height:330});
+ try{
+  graph.setOption(withLine(cartesian,'bar','y',27));
+  assert.ok(graph.getModel().getComponent('yAxis').axis.scale.getExtent()[1]>=27);
+ }finally{graph.dispose();}
+});

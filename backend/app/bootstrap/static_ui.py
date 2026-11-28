@@ -5,21 +5,9 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.staticfiles import StaticFiles
 
+from .encoding import prefers_gzip
+
 _HASHED_ASSET = re.compile(r'assets/[\w.-]+-[\w-]{8}\.(js|css)')
-
-
-def _prefers_gzip(header: str) -> bool:
-    weights = {}
-    for entry in header.lower().split(','):
-        coding, _, parameters = entry.strip().partition(';')
-        try:
-            quality = float(parameters.strip().removeprefix('q=')) if parameters else 1
-        except ValueError:
-            continue
-        if 0 <= quality <= 1:
-            weights[coding.strip()] = quality
-    gzip = weights.get('gzip', weights.get('*', 0))
-    return gzip > 0 and gzip >= weights.get('identity', 0)
 
 
 class StaticUI(StaticFiles):
@@ -33,7 +21,7 @@ class StaticUI(StaticFiles):
 
         headers = Headers(scope=scope)
         response = None
-        if _prefers_gzip(headers.get('accept-encoding', '')) and 'range' not in headers:
+        if prefers_gzip(headers.get('accept-encoding', '')) and 'range' not in headers:
             try:
                 compressed = await super().get_response(path + '.gz', scope)
             except HTTPException as error:

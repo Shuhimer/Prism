@@ -157,11 +157,13 @@ def test_cluster_admission_and_worker_pins(monkeypatch):
 
     assert "distribution" in repository.KINDS
     monkeypatch.setattr(api, "enabled", lambda: True)
-    monkeypatch.setattr(api.service, "get", lambda _: {})
+    checked = []
+    monkeypatch.setattr(api.service, "check_read_access", checked.append)
     admitted = []
     monkeypatch.setattr(api, "enqueue", lambda *args: admitted.append(args))
     spec = d.DistributionRequest(column="x")
     api.dataset_distribution("logical", spec, "key")
+    assert checked == ["logical"]
     assert admitted == [
         ("distribution", {"identifier": "logical", "spec": spec.model_dump()}, "key")
     ]
@@ -188,7 +190,7 @@ def test_cluster_admission_and_worker_pins(monkeypatch):
     def deny(*_):
         raise HTTPException(403, "revoked")
 
-    monkeypatch.setattr(api.service, "get", deny)
+    monkeypatch.setattr(api.service, "check_read_access", deny)
     with pytest.raises(HTTPException):
         api.dataset_distribution("logical", spec, "key2")
     assert len(admitted) == 1

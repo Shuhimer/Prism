@@ -24,3 +24,12 @@ test('close range bounds stay distinguishable on the filter chip',()=>{
  const condition={column:'amount',operator:'range',lower:100001.4,upper:100001.5};
  assert.equal(conditionLabel(condition,{x:'amount'}),'amount: 100001.4–100001.5');
 });
+
+
+test('condition labels captured from displayed chart survive chip removal without the chart result',()=>{
+ const a={column:'date',operator:'range',lower:1735689600000,upper:1738368000000};
+ const b={column:'amount',operator:'range',lower:1,upper:2};
+ const selection={conditions:[a,b],label:'selected range',condition_labels:['date · Jan 2025','amount · 1–2']};
+ const next=removeSelectionCondition(selection,0,condition=>conditionLabel(condition,{x:'date'}));
+ assert.deepEqual(next,{conditions:[b],label:'amount · 1–2',condition_labels:['amount · 1–2']});
+});

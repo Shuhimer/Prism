@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../../src/canvasLayout.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { alignRect, snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement, planShelfGrid, placementUnchanged } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { alignRect, swapRectPositions, snapRect, widgetRect, canvasBounds, fitCanvas, fitCanvasWidth, fitCanvasViewport, nextPlacement, planShelfGrid, placementUnchanged } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 test('legacy widgets have distinct canvas positions', () => {
   const first = widgetRect({ wide: true }, 0);
@@ -37,6 +37,13 @@ test('alignment controls match each selected edge and dimension to a reference w
   assert.deepEqual(alignRect(selected,reference,'width'),{...selected,w:420});
   assert.deepEqual(alignRect(selected,reference,'height'),{...selected,h:260});
   assert.equal(alignRect(selected,{...reference,x:1000100},'left').x,1000000);
+});
+
+test('swapping positions preserves each widget dimensions and layer',()=>{
+  const first={x:12,y:34,w:180,h:100,z:2},second={x:500,y:-80,w:420,h:260,z:9};
+  const [a,b]=swapRectPositions(first,second);
+  assert.deepEqual(a,{x:500,y:-80,w:180,h:100,z:2});
+  assert.deepEqual(b,{x:12,y:34,w:420,h:260,z:9});
 });
 
 

@@ -1,7 +1,7 @@
 """Verify quiet dashboard chrome without losing linked exploration or saved titles.
 Run against a disposable local server seeded by dashboard_toolbar_browser.py.
 """
-import argparse, os, shutil
+import argparse, copy, os, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from browser_dashboard import wait_for_report_charts
@@ -10,7 +10,7 @@ out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
  page=browser.new_page(viewport={'width':1600,'height':1100});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- board=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');next(widget for widget in board['widgets'] if widget['id']=='w1')['layout']['w']=520
+ board=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');original_widgets=copy.deepcopy(board['widgets']);next(widget for widget in board['widgets'] if widget['id']=='w1')['layout']['w']=520
  saved=page.request.put(args.url+'/api/dashboards/toolbar-qa',data={'name':board['name'],'widgets':board['widgets'],'revision':board['revision']});assert saved.ok,saved.text()
  page.goto(args.url+'?board=toolbar-qa')
  expect(page.locator('.canvas-item')).to_have_count(9)
@@ -59,14 +59,18 @@ with sync_playwright() as pw:
  page.wait_for_timeout(1800)
  stored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');placed=next(widget for widget in stored['widgets'] if widget['id']=='w0')['layout']
  assert placed['x']==534 and placed['w']==520,placed
- page.get_by_label('X 위치',exact=True).fill(str(x_before+10))
  page.get_by_label('너비',exact=True).fill('390')
  page.locator('.canvas-geometry').get_by_role('button',name='적용',exact=True).click()
+ expect(item).to_have_css('width','390px')
+ align.get_by_role('button',name='위치 맞바꾸기',exact=True).click()
+ assert item.evaluate('(el)=>parseFloat(el.style.left)')==404
+ assert reference.evaluate('(el)=>parseFloat(el.style.left)')==534
+ page.screenshot(path=str(out/'canvas-swap.png'))
  page.wait_for_timeout(1800)
- restored=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');restored_layout=next(widget for widget in restored['widgets'] if widget['id']=='w0')['layout']
- assert restored_layout['x']==x_before+10 and restored_layout['w']==390,restored_layout
- next(widget for widget in restored['widgets'] if widget['id']=='w1')['layout']['w']=390
- reset=page.request.put(args.url+'/api/dashboards/toolbar-qa',data={'name':restored['name'],'widgets':restored['widgets'],'revision':restored['revision']});assert reset.ok,reset.text()
+ swapped=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='toolbar-qa');layouts={widget['id']:widget['layout'] for widget in swapped['widgets'] if widget['id'] in {'w0','w1'}}
+ assert (layouts['w0']['x'],layouts['w0']['y'],layouts['w0']['w'],layouts['w0']['z'])==(404,0,390,1),layouts
+ assert (layouts['w1']['x'],layouts['w1']['y'],layouts['w1']['w'],layouts['w1']['z'])==(534,1,520,2),layouts
+ reset=page.request.put(args.url+'/api/dashboards/toolbar-qa',data={'name':swapped['name'],'widgets':original_widgets,'revision':swapped['revision']});assert reset.ok,reset.text()
  page.reload()
  page.goto(args.url+'?view=report&board=toolbar-qa')
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)

@@ -56,11 +56,20 @@ with sync_playwright() as pw:
     expect(navigation(table)).to_contain_text('60',timeout=15000)
     page.screenshot(path=str(out/'dashboard-brush-review.png'))
     page.locator('.filter-chip').click();expect(navigation(table)).to_contain_text('90',timeout=15000)
+    undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
+    expect(page.locator('.filter-chip')).to_have_count(1);expect(navigation(table)).to_contain_text('60',timeout=15000)
+    expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
+    page.locator('.filter-chip').click();expect(navigation(table)).to_contain_text('90',timeout=15000)
     # Turn brush off, then use the chart's normal point/bar click.
     bar.get_by_role('button',name='Select chart range',exact=True).click();expect(bar.get_by_role('button',name='Select chart range',exact=True)).to_have_attribute('aria-pressed','false');page.wait_for_timeout(200);box=chart.bounding_box()
     expect(page.locator('.canvas-geometry')).to_have_count(0);page.screenshot(path=str(out/'before-point-click.png'));chart.click(position={'x':60+(box['width']-84)/6,'y':box['height']*.5});page.screenshot(path=str(out/'after-point-click.png'))
     expect(page.locator('.filter-chip')).to_have_count(1,timeout=10000)
     expect(navigation(table)).to_contain_text('30',timeout=15000);expect(page.locator('.canvas-geometry')).to_have_count(0);page.mouse.move(0,0);page.wait_for_timeout(200);page.screenshot(path=str(out/'point-filtered-settled.png'))
+    page.locator('.filter-chip').click()
+    expect(navigation(table)).to_contain_text('90',timeout=15000)
+    undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
+    expect(page.locator('.filter-chip')).to_have_count(1);expect(navigation(table)).to_contain_text('30',timeout=15000)
+    expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
     page.locator('.filter-chip').click()
     # Table selection flows back to charts through the same cross-filter state.
     expect(navigation(table)).to_contain_text('90',timeout=15000);expect(table.get_by_role('gridcell').first).to_have_text('A');table.get_by_role('gridcell').first.click();expect(page.locator('.filter-chip')).to_have_count(1)
@@ -95,11 +104,19 @@ with sync_playwright() as pw:
             expect(page.locator('.filter-chip')).to_have_count(1)
             expect(page.locator('.filter-chip')).to_contain_text(f'{conditions[1]["column"]}:')
             remaining=one_condition.value.json();assert 0<remaining['total_rows']<90
+            undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
+            expect(page.locator('.filter-chip')).to_have_count(2)
+            with page.expect_response(lambda r:'/query' in r.url and r.request.method=='POST' and len((r.request.post_data_json or {}).get('filters',[]))==1,timeout=15000):
+                page.locator('.filter-chip[data-filter-condition-index="0"]').click()
+            expect(page.locator('.filter-chip')).to_have_count(1)
             persisted=next(board for board in page.request.get(args.url+'/api/dashboards').json() if board['id']=='interactions')
             assert next(widget for widget in persisted['widgets'] if widget['id']=='table')['config']['cross_filters']==saved_population
             page.locator('.filter-chip').click()
             expect(page.locator('.filter-chip')).to_have_count(0)
             expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)
+            undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
+            expect(page.locator('.filter-chip')).to_have_count(1)
+            expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
         else:
             expect(page.locator('.filter-chip')).to_have_count(1)
             page.locator('.filter-chip').click();expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)

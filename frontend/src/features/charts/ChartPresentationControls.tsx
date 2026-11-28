@@ -2,6 +2,7 @@ import type {EChartsOption} from 'echarts';
 import {SelectField} from '../../components';
 import {t} from '../../i18n';
 import type {ChartConfig,ChartPresentation,Dataset} from '../../types';
+import {ReferenceLineEditor} from './ReferenceLineEditor';
 import {AxisLimitsEditor} from '../analytics/AxisLimitsEditor';
 import {chartXAxis,temporal} from './builderContract';
 import {batchChartKinds} from './batchCharts';
@@ -28,7 +29,7 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
  const settings=config.presentation||{};
  const update=(patch:ChartPresentation)=>{
   const next={...settings,...patch};
-  onChange({...config,presentation:next.category_label_angle!=null||next.hide_gridlines||next.hide_legend||next.axis_limits?next:undefined});
+  onChange({...config,presentation:next.category_label_angle!=null||next.hide_gridlines||next.hide_legend||next.axis_limits||next.reference_line?next:undefined});
  };
  return <div className="config-section chart-presentation-controls">
   <span className="config-label">{t('Chart display')}</span>
@@ -37,6 +38,8 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
    onChange={value=>update({category_label_angle:['0','45','90'].includes(value)?Number(value) as 0|45|90:undefined})}/>}
   {controls.legend&&<label><input type="checkbox" checked={!settings.hide_legend} onChange={event=>update({hide_legend:event.target.checked?undefined:true})}/>{t('Show chart legend')}</label>}
   {controls.grid&&<label><input type="checkbox" checked={!settings.hide_gridlines} onChange={event=>update({hide_gridlines:event.target.checked?undefined:true})}/>{t('Show chart gridlines')}</label>}
+  <ReferenceLineEditor key={JSON.stringify(['reference',dataset?.id,config.kind,config.x,config.y,axes.x,axes.y])}
+   axes={axes} option={preview} line={settings.reference_line} limits={settings.axis_limits} onChange={line=>update({reference_line:line})}/>
   <AxisLimitsEditor key={JSON.stringify([dataset?.id,config.kind,config.x,config.y,axes.x,axes.y])} axes={axes} limits={settings.axis_limits??{}}
    onChange={limits=>update({axis_limits:Object.keys(limits).length?limits:undefined})}/>
  </div>;

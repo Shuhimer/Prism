@@ -4,6 +4,7 @@ import {SharedRead} from './lib/async/sharedRead';
 import {retainSnapshot} from './lib/async/retainSnapshot';
 import {AnalysisDialog} from './features/analytics/AnalysisDialog';
 import {dashboardChartQuery,interactiveChartFilters} from './features/dashboards/chartFilters';
+import {ChartResultCache,chartResultCacheKey,completeRetryForKey,incrementRetryForKey,retryCountForKey,type ChartRetryState} from './features/charts/chartResultCache';
 import {canAddWidget,canPlaceWidget} from './features/dashboards/widgetPolicy';
 import {hasPointSample} from './features/charts/chartOptions';
 import {chartComputation,chartQueryKey} from './features/charts/builderContract';
@@ -18,6 +19,7 @@ import {DashboardToolbar} from './features/dashboards/DashboardToolbar';
 import type {ReactNode} from 'react';
 import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
 import {conditionLabel,removeSelectionCondition} from './features/dashboards/linkedFilterConditions';
+import {canRestoreFilterUndoSnapshot,createFilterUndoSnapshot,restoreFilterUndoSnapshot,type FilterUndoSnapshot} from './features/dashboards/filterUndo';
 import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
@@ -43,7 +45,7 @@ import type { AnalysisRun, Board, ChartConfig, ChartResult, ChartSelection, Cros
 type ActiveSelection = { widgetId: string; datasetId: string; signature: string; selection: ChartSelection };
 const sameSelection = (a: ChartSelection, b: ChartSelection) => JSON.stringify(a.conditions) === JSON.stringify(b.conditions);
 
-type ChartOutcome={key:string;data?:ChartResult;error?:string};
+type ChartOutcome={key:string;retry:number;data?:ChartResult;error?:string};
 
 function ChartEmptyState({widget,linked,clearLinked}:{widget:Widget;linked:boolean;clearLinked:()=>void}) {
   const config=widget.config;
@@ -59,7 +61,7 @@ function ChartEmptyState({widget,linked,clearLinked}:{widget:Widget;linked:boole
 }
 
 function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onRemove, linking, filters, relatedFilters, relationshipRevision, selected, onSelect, onClearLinked, editable, onAgent,onChart,onPromptEvidence,boardId,sharedRevision }: {
-  boardId:string;sharedRevision?:number;onPromptEvidence?:(e:ChartPromptEvidence)=>void;relationVersionKey?:string;cache:Map<string,ChartOutcome>;analysisReads:SharedRead<AnalysisRun>;onChart?:(chart:ChartInstance|null)=>void;onAgent?: () => void; editable: boolean; widget: Widget; onEdit: () => void; onRemove: () => void;
+  boardId:string;sharedRevision?:number;onPromptEvidence?:(e:ChartPromptEvidence)=>void;relationVersionKey?:string;cache:ChartResultCache<ChartResult>;analysisReads:SharedRead<AnalysisRun>;onChart?:(chart:ChartInstance|null)=>void;onAgent?: () => void; editable: boolean; widget: Widget; onEdit: () => void; onRemove: () => void;
   onClearLinked:()=>void; linking: boolean; filters: CrossFilter[]; relatedFilters: RelatedFilter[]; relationshipRevision?:number; selected: ChartSelection | null; onSelect: (selection: ChartSelection | null, toggle?: boolean) => void;
 }) {
   const dataVersion = useDatasetVersion(widget.datasetId);
@@ -67,7 +69,6 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [rangeSelection, setRangeSelection] = useState(false);
   const [brushNotice,setBrushNotice]=useState(false);
-  const [retry, setRetry] = useState(0);
   const hasRequestedChart=useRef(false);
   const interactive=interactiveChartFilters(filters,relatedFilters,relationshipRevision);
   const {query,issue}=dashboardChartQuery(widget.config,interactive);
@@ -76,22 +77,42 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   const computationKey=chartQueryKey(query);
   const computation=useMemo(()=>chartComputation(query),[computationKey]);
   const requestKey=JSON.stringify([widget.sharedBoardId,sharedRevision,widget.id,widget.kind,widget.datasetId,computationKey,relatedVersion,dataVersion,issue]);
-  const [outcome,setOutcome]=useState<ChartOutcome>(()=>cache.get(widget.id)||{key:''});
-  const data=outcome.key===requestKey?outcome.data||null:null;
+  const [retryState,setRetryState]=useState<ChartRetryState>({key:'',count:0});
+  const retry=retryCountForKey(retryState,requestKey);
+  const retryChart=()=>setRetryState(current=>incrementRetryForKey(current,requestKey));
+  const resultCacheKey=chartResultCacheKey(widget.id,requestKey);
+  const cachedData=retry===0?cache.getForRequest(widget.id,requestKey):undefined;
+  const [outcome,setOutcome]=useState<ChartOutcome>(()=>cachedData?{key:requestKey,retry,data:cachedData}:{key:'',retry:-1});
+  const data=outcome.key===requestKey&&outcome.retry===retry?outcome.data||cachedData||null:cachedData||null;
   const otherLimit=data?.truncated&&!hasPointSample(data);
-  const error=issue?t(issue):outcome.key===requestKey?outcome.error||'':'';
+  const error=issue?t(issue):outcome.key===requestKey&&outcome.retry===retry?outcome.error||'':'';
+  const cacheSourceKey=JSON.stringify([widget.datasetId,dataVersion,relationshipRevision,relationVersionKey??'',widget.sharedBoardId,sharedRevision]);
+  const priorCacheSource=useRef(cacheSourceKey);
+  useEffect(()=>{if(priorCacheSource.current!==cacheSourceKey){cache.deleteWidget(widget.id);priorCacheSource.current=cacheSourceKey;}},[cacheSourceKey,cache,widget.id]);
   useEffect(() => {
     if (widget.kind === 'analysis'||issue) return;
-    const cached=cache.get(widget.id);
-    if(!retry&&cached?.key===requestKey){setOutcome(cached);return;}
+    const cached=!retry?cache.getForRequest(widget.id,requestKey):undefined;
+    if(cached){cache.setCurrent(widget.id,requestKey,cached);setOutcome({key:requestKey,retry,data:cached});return;}
     const controller = new AbortController();
-    setOutcome({key:requestKey});
+    setOutcome({key:requestKey,retry});
     const timer = setTimeout(() => {
       hasRequestedChart.current=true;
-      void api<ChartResult>(widget.sharedBoardId ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart` : `/datasets/${widget.datasetId}/chart`, { ...post(widget.sharedBoardId ? JSON.parse(interactiveKey) : {...computation,prompt_evidence:true}), signal: controller.signal }).then(value => { if (!controller.signal.aborted) {const outcome={key:requestKey,data:value};cache.set(widget.id,outcome);setOutcome(outcome);} }).catch(error => { if (!controller.signal.aborted) setOutcome({key:requestKey,error:error.message}); });
+      const path=widget.sharedBoardId
+        ? `/shared-dashboards/${widget.sharedBoardId}/widgets/${widget.id}/chart`
+        : `/datasets/${widget.datasetId}/chart`;
+      const body=widget.sharedBoardId?JSON.parse(interactiveKey):{...computation,prompt_evidence:true};
+      void api<ChartResult>(path,{...post(body),signal:controller.signal}).then(value=>{
+        if(controller.signal.aborted)return;
+        cache.set(resultCacheKey,value);
+        cache.setCurrent(widget.id,requestKey,value);
+        setOutcome({key:requestKey,retry,data:value});
+        if(retry>0)setRetryState(current=>completeRetryForKey(current,requestKey));
+      }).catch(error=>{
+        if(!controller.signal.aborted)setOutcome({key:requestKey,retry,error:error.message});
+      });
     }, hasRequestedChart.current ? 150 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [requestKey,retry,cache]);
+  }, [requestKey,retry,cache,resultCacheKey]);
   const evidenceKey=JSON.stringify({board_id:boardId,widget_id:widget.id,dataset_id:widget.datasetId,scope:JSON.stringify({board_id:boardId,widget_id:widget.id,dataset_id:widget.datasetId,...interactive}),config:JSON.stringify(widget.config),state:error?'failed':data?'ready':'pending',receipt:data?.prompt_evidence} satisfies ChartPromptEvidence);
   useEffect(()=>{onPromptEvidence?.(JSON.parse(evidenceKey));},[evidenceKey,onPromptEvidence]);
   useEffect(() => { if (!linking) setRangeSelection(false); }, [linking]);
@@ -102,10 +123,13 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
   const selections = data?.selections || [];
   const selectedIndex = selected ? selections.findIndex(item => sameSelection(item, selected)) : -1;
   const canSelect = linking && !scatter && selections.length > 0;
+  function withConditionLabels(choice:ChartSelection|null):ChartSelection|null {
+    return choice&&data?{...choice,condition_labels:choice.conditions.map(condition=>selectionLabel([condition],widget.config,data))}:choice;
+  }
   function selectBrush(area:BrushArea|null) {
     const choice=area&&data?brushSelection(widget.config,data,area):null;
     setBrushNotice(!!area&&!choice);
-    if(!area||choice)onSelect(choice,false);
+    if(!area||choice)onSelect(withConditionLabels(choice),false);
   }
   return <section className={`panel dashboard-widget ${widget.wide ? 'wide' : ''} ${selected ? 'has-selection' : ''}`} data-widget-id={widget.id} aria-label={widget.config.title}>
     <WidgetHeading widget={widget}>{onAgent && <button className="icon-button" aria-label={tr`${widget.config.title} AI에게 질문`} title={t("이 차트에 질문")} onClick={onAgent}>✦</button>}
@@ -114,10 +138,10 @@ function WidgetCard({ relationVersionKey,cache,analysisReads,widget, onEdit, onR
       {canSelect && <button className="icon-button" aria-label={t("항목 선택")} title={t("항목 선택")} aria-expanded={selectorOpen} onClick={()=>setSelectorOpen(value=>!value)}><MousePointer2 size={14}/></button>}
       {data?.metric && <MetricInformation metric={data.metric} title={widget.config.title}/>}
     </WidgetHeading>
-    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} reads={analysisReads} /> : error ? <div className="inline-error" role="alert"><p>{error}</p>{!issue&&<button className="text-button" onClick={() => setRetry(value => value + 1)}>{t("다시 시도")}</button>}{editable && <button className="text-button" onClick={onEdit}>{t("차트 다시 설정")}<ArrowUpRight size={13} /></button>}</div> : data?.empty ? <ChartEmptyState widget={widget} linked={filters.length>0||relatedFilters.length>0} clearLinked={onClearLinked}/> : option ? <ChartView defer compact onReady={onChart} onParallelRange={linking&&widget.config.kind==='parallel'?(index,range)=>{const dimension=data?.dimensions?.[index];if(!dimension)return;const conditions=(selected?.conditions||[]).filter(c=>c.column!==dimension.name);if(range&&range.length===2&&range.every(Number.isFinite))conditions.push({column:dimension.name,operator:'range',lower:Math.min(...range),upper:Math.max(...range)});onSelect(conditions.length?{label:selectionLabel(conditions,widget.config,data!),conditions}:null,false);}:undefined} option={option} axisSelections={widget.config.kind==='radar'?selections:undefined} onSelect={linking ? choice => onSelect(choice) : undefined} onBrushSelect={linking && mode ? selectBrush : undefined} brushType={mode||undefined} rangeSelection={rangeSelection} selection={data?densitySelectionForDisplay(widget.config,data,selected):selected} /> : <Loading />}
+    {widget.kind === 'analysis' ? <AnalysisWidget widget={widget} reads={analysisReads} /> : error ? <div className="inline-error" role="alert"><p>{error}</p>{!issue&&<button className="text-button" onClick={retryChart}>{t("다시 시도")}</button>}{editable && <button className="text-button" onClick={onEdit}>{t("차트 다시 설정")}<ArrowUpRight size={13} /></button>}</div> : data?.empty ? <ChartEmptyState widget={widget} linked={filters.length>0||relatedFilters.length>0} clearLinked={onClearLinked}/> : option ? <ChartView defer compact onReady={onChart} onParallelRange={linking&&widget.config.kind==='parallel'?(index,range)=>{const dimension=data?.dimensions?.[index];if(!dimension)return;const conditions=(selected?.conditions||[]).filter(c=>c.column!==dimension.name);if(range&&range.length===2&&range.every(Number.isFinite))conditions.push({column:dimension.name,operator:'range',lower:Math.min(...range),upper:Math.max(...range)});onSelect(withConditionLabels(conditions.length?{label:selectionLabel(conditions,widget.config,data!),conditions}:null),false);}:undefined} option={option} axisSelections={widget.config.kind==='radar'?selections:undefined} onSelect={linking ? choice => onSelect(withConditionLabels(choice)) : undefined} onBrushSelect={linking && mode ? selectBrush : undefined} brushType={mode||undefined} rangeSelection={rangeSelection} selection={data?densitySelectionForDisplay(widget.config,data,selected):selected} /> : <Loading />}
     {linking && brushNotice && <p role="status" className="small-note">{t('Choose a smaller range or a single item. Empty ranges, over 200 categories and disjoint time buckets cannot be combined into one filter.')}</p>}
     {linking && selected && !canSelect && <button className="text-button" onClick={()=>onSelect(null)}>{t('Clear chart selection')}</button>}
-    {canSelect && selectorOpen && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? t("축 항목 선택") : t("항목 선택")}</span><select aria-label={tr`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(event.target.value === '' ? null : selections[+event.target.value], false)}><option value="">{t("선택 없음 · 전체 항목")}</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={tr`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
+    {canSelect && selectorOpen && <label className="widget-selector" data-export-ignore="true"><MousePointer2 size={13} /><span>{widget.config.kind === 'radar' ? t("축 항목 선택") : t("항목 선택")}</span><select aria-label={tr`${widget.config.title} 연동 항목`} value={selected ? selectedIndex >= 0 ? String(selectedIndex) : 'active' : ''} onChange={event => onSelect(withConditionLabels(event.target.value === '' ? null : selections[+event.target.value]), false)}><option value="">{t("선택 없음 · 전체 항목")}</option>{selected && selectedIndex < 0 && <option value="active" disabled>{selected.label}</option>}{selections.map((choice, index) => <option key={index} value={index}>{choice.label}</option>)}</select>{selected && <button className="icon-button" aria-label={tr`${widget.config.title} 선택 해제`} onClick={() => onSelect(null)}><X size={13} /></button>}</label>}
     {(otherLimit || data?.basis?.sampled || selected || (filters.length > 0 || relatedFilters.length > 0) || widget.kind==='analysis') && <div className="widget-status" role="status">{data?.basis?.sampled && <span>{t("Sampled result")}</span>}{otherLimit && <span>{t("일부 결과 표시")}</span>}{widget.kind==='analysis' && <span title={t("저장된 실행 결과 · 연동 필터와 독립적")}>{t("Snapshot")}</span>}{widget.kind!=='analysis' && (selected ? <span>{t("선택 시작 차트")}</span> : (filters.length > 0 || relatedFilters.length > 0) ? <span>{t("연동 필터 적용")}</span> : null)}</div>}
   </section>;
 }
@@ -165,10 +189,10 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   const datasetVersions=useContext(DatasetVersions);
   const relationVersionKeys=useMemo(()=>relationshipVersionKeys(routes,datasetVersions),[routes,datasetVersions]);
   const chartInstances=useRef(new Map<string,ChartInstance>());
-  // One last result per placed widget, isolated to this board and permission scope.
-  const chartCache=useMemo(()=>new Map<string,ChartOutcome>(),[board.id,board.shared,board.role]);
+  // Bounded filter-result reuse is isolated to this board and permission scope.
+  const chartCache=useMemo(()=>new ChartResultCache<ChartResult>({maxEntries:48,maxBytes:16*1024*1024,maxEntryBytes:4*1024*1024}),[board.id,board.shared,board.role]);
   const analysisReads=useMemo(()=>new SharedRead<AnalysisRun>(),[board.id,board.shared,board.role]);
-  useEffect(()=>{const ids=new Set(board.widgets.filter(widget=>widget.placed!==false).map(widget=>widget.id));for(const id of chartCache.keys())if(!ids.has(id))chartCache.delete(id);},[board.widgets,chartCache]);
+  useEffect(()=>{const ids=new Set(board.widgets.filter(widget=>widget.placed!==false).map(widget=>widget.id));for(const id of chartCache.widgetIds())if(!ids.has(id))chartCache.deleteWidget(id);},[board.widgets,chartCache]);
   const canEdit = board.role !== 'viewer';
   const editable = canEdit && !presenting;
   const [lastPlacement, setLastPlacement] = useState<{boardId: string; changes: GridPlacement[]} | null>(null);
@@ -204,16 +228,26 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     if (destination && (!target || target.placed !== false || !editable || !canPlaceWidget(target))) onDestinationConsumed?.(destination);
   }, [stagedCount, destination, board.widgets, editable, onDestinationConsumed]);
   const [state, setState] = useState<{ boardId: string; selections: ActiveSelection[] }>({ boardId: board.id, selections: [] });
-  useEffect(() => { setState({ boardId: board.id, selections: [] }); }, [board.id]);
-  useEffect(() => {if(!agentFilter || !canEdit || agentFilter.boardId !== board.id) return; if(agentFilter.filters.length)setLinking(true); const id = `agent-filter:${agentFilter.datasetId}`;setState(previous => ({boardId:board.id,selections:[...previous.selections.filter(x => x.widgetId !== id),...(agentFilter.filters.length ? [{widgetId:id,datasetId:agentFilter.datasetId,signature:'agent',selection:{label:t("AI 조건 · ")+agentFilter.filters.map(f => f.column + ': ' + (f.values?.join(', ') || `${f.lower ?? ''}–${f.upper ?? ''}`)).join(' · '),conditions:agentFilter.filters}}] : [])]}));},[agentFilter?.nonce]);
+  const [filterUndo,setFilterUndo]=useState<FilterUndoSnapshot<ActiveSelection[]>|null>(null);
+  useEffect(() => { setState({ boardId: board.id, selections: [] });setFilterUndo(null); }, [board.id]);
+  useEffect(() => {if(!agentFilter || !canEdit || agentFilter.boardId !== board.id) return; if(agentFilter.filters.length)setLinking(true); const id = `agent-filter:${agentFilter.datasetId}`;setState(previous => ({boardId:board.id,selections:[...previous.selections.filter(x => x.widgetId !== id),...(agentFilter.filters.length ? [{widgetId:id,datasetId:agentFilter.datasetId,signature:'agent',selection:{label:t("AI 조건 · ")+agentFilter.filters.map(f => f.column + ': ' + (f.values?.join(', ') || `${f.lower ?? ''}–${f.upper ?? ''}`)).join(' · '),conditions:agentFilter.filters}}] : [])]}));setFilterUndo(null);},[agentFilter?.nonce]);
   const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => item.signature === 'agent' || board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && widget.datasetId === item.datasetId && chartQueryKey(widget.config) === item.signature)), [board, linking, state]);
+  const filterUndoGuardKey=useMemo(()=>JSON.stringify({boardId:board.id,role:board.role,shared:board.shared,versions:Object.entries(datasetVersions).sort(([a],[b])=>a.localeCompare(b)),relationships:relationshipRevision,widgets:board.widgets.map(widget=>({id:widget.id,datasetId:widget.datasetId,placed:widget.placed!==false,signature:chartQueryKey(widget.config)})).sort((a,b)=>a.id.localeCompare(b.id)),agent:agentFilter?{boardId:agentFilter.boardId,datasetId:agentFilter.datasetId,nonce:agentFilter.nonce,filters:agentFilter.filters}:null}),[board.id,board.role,board.shared,datasetVersions,relationshipRevision,board.widgets,agentFilter?.boardId,agentFilter?.datasetId,agentFilter?.nonce,agentFilter?.filters]);
+  const canUndoFilterChange=canRestoreFilterUndoSnapshot(filterUndo,board.id,filterUndoGuardKey);
   const relatedSelection=(item:ActiveSelection,widget:Widget)=>item.datasetId!==widget.datasetId&&routes.some(route=>route.source===item.datasetId&&route.target===widget.datasetId);
   const directSelection=(item:ActiveSelection,widget:Widget)=>item.datasetId===widget.datasetId&&item.widgetId!==widget.id;
   const relatedFor=(widget:Widget):RelatedFilter[]=>{const grouped=new Map<string,CrossFilter[]>();for(const item of active){if(relatedSelection(item,widget))grouped.set(item.datasetId,[...(grouped.get(item.datasetId)||[]),...item.selection.conditions]);}return [...grouped].map(([dataset_id,filters])=>({dataset_id,filters}));};
   const directFor=(widget:Widget)=>active.filter(item=>directSelection(item,widget)).flatMap(item=>item.selection.conditions);
+  const rememberFilterState=(selections:ActiveSelection[])=>setFilterUndo(createFilterUndoSnapshot(board.id,filterUndoGuardKey,selections));
+  const commitFilterState=(selections:ActiveSelection[])=>{
+    const previous=state.boardId===board.id?state.selections:[];
+    if(JSON.stringify(previous)!==JSON.stringify(selections))rememberFilterState(previous);
+    setState({boardId:board.id,selections});
+  };
   const clearLinked=(widget:Widget)=>{
     const sources=new Set(active.filter(item=>directSelection(item,widget)||relatedSelection(item,widget)).map(item=>item.widgetId));
-    setState(previous=>previous.boardId===board.id?{...previous,selections:previous.selections.filter(item=>!sources.has(item.widgetId))}:previous);
+    const previous=state.boardId===board.id?state.selections:[];
+    commitFilterState(previous.filter(item=>!sources.has(item.widgetId)));
   };
   const selectedChart=agentWidgetId?board.widgets.find(widget=>widget.id===agentWidgetId&&widget.placed!==false&&(!widget.kind||widget.kind==='chart')):undefined;
   const displayScopeKey=selectedChart?JSON.stringify({
@@ -223,15 +257,18 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   useEffect(()=>{onChartDisplayScope?.(displayScopeKey?JSON.parse(displayScopeKey):undefined);},[displayScopeKey,onChartDisplayScope]);
   const contextKey = JSON.stringify(active.map(item => ({datasetId:item.datasetId,conditions:item.selection.conditions})));
   useEffect(() => {onContext?.(JSON.parse(contextKey));},[contextKey,onContext]);
-  const clear = () => setState({ boardId: board.id, selections: [] });
+  const clear = () => commitFilterState([]);
+  const discardFilterState=()=>{setState({boardId:board.id,selections:[]});setFilterUndo(null);};
+  const undoFilterChange=()=>{
+    const restored=restoreFilterUndoSnapshot(filterUndo,board.id,filterUndoGuardKey);
+    if(!restored)return;
+    setState({boardId:board.id,selections:restored});setFilterUndo(null);
+  };
   function select(widget: Widget, selection: ChartSelection | null, toggle = true) {
-    setState(previous => {
-      const selections = previous.boardId === board.id ? previous.selections.filter(item => item.signature === 'agent' || board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && chartQueryKey(widget.config) === item.signature)) : [];
-      const existing = selections.find(item => item.widgetId === widget.id);
-      const remaining = selections.filter(item => item.widgetId !== widget.id);
-      const deselect = selection === null || (toggle && existing && sameSelection(existing.selection, selection));
-      return { boardId: board.id, selections: deselect ? remaining : [...remaining, { widgetId: widget.id, datasetId: widget.datasetId, signature: chartQueryKey(widget.config), selection }] };
-    });
+    const selections=state.boardId===board.id?state.selections.filter(item=>item.signature==='agent'||board.widgets.some(source=>source.placed!==false&&source.id===item.widgetId&&chartQueryKey(source.config)===item.signature)):[];
+    const existing=selections.find(item=>item.widgetId===widget.id),remaining=selections.filter(item=>item.widgetId!==widget.id);
+    const deselect=selection===null||(toggle&&existing&&sameSelection(existing.selection,selection));
+    commitFilterState(deselect?remaining:[...remaining,{widgetId:widget.id,datasetId:widget.datasetId,signature:chartQueryKey(widget.config),selection}]);
   }
   const changeWidget = (id: string, fn: (widget: Widget) => Widget) => update({ ...board, widgets: board.widgets.map(widget => widget.id === id ? fn(widget) : widget) });
   const placed = board.widgets.filter(widget => widget.placed !== false);
@@ -281,7 +318,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   const renderWidget=(widget:Widget)=>['text', 'markdown', 'image', 'background'].includes(widget.kind || '') ? <div className={`canvas-content-widget ${widget.kind}`}>
         {widget.kind === 'text' ? <p>{widget.content}</p> : widget.kind === 'markdown' ? <MarkdownView allowImages>{widget.content || ''}</MarkdownView> : widget.content ? <img src={widget.content} alt={widget.kind === 'background' ? t("대시보드 배경") : t("대시보드 이미지")} /> : <span>{t("이미지를 설정해 주세요.")}</span>}
         {editable && <div className="canvas-content-actions" data-export-ignore="true"><button className="icon-button" onClick={() => setEditing(widget)} aria-label={t("위젯 편집")}><Pencil size={14} /></button><button className="icon-button danger" onClick={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} aria-label={t("위젯 삭제")}><Trash2 size={14} /></button></div>}
-      </div> : widget.kind === 'agent' ? <AgentWidget onSaved={id=>changeWidget(widget.id,item=>({...item,insightRunId:id}))} widget={widget} editable={editable} filters={directFor(widget)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} edit={() => setEditing(widget)} remove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })}/> : widget.kind === 'table' ? <TableWidget relationVersionKey={relationVersionKeys.get(widget.datasetId)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} widget={widget} filters={directFor(widget)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} linking={linking} editable={editable} onSelect={selection => select(widget, selection, false)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} /> : <WidgetCard onClearLinked={()=>clearLinked(widget)} boardId={board.id} sharedRevision={widget.sharedBoardId?board.revision:undefined} onPromptEvidence={widget.id===agentWidgetId?onPromptEvidence:undefined} relationVersionKey={relationVersionKeys.get(widget.datasetId)} cache={chartCache} analysisReads={analysisReads} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} onChart={chart=>{if(chart)chartInstances.current.set(widget.id,chart);else chartInstances.current.delete(widget.id);}} onAgent={onAgent && !widget.sharedBoardId ? () => onAgent(widget) : undefined} editable={editable} widget={widget} linking={linking} filters={directFor(widget)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />;
+      </div> : widget.kind === 'agent' ? <AgentWidget onSaved={id=>changeWidget(widget.id,item=>({...item,insightRunId:id}))} widget={widget} editable={editable} filters={directFor(widget)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} edit={() => setEditing(widget)} remove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })}/> : widget.kind === 'table' ? <TableWidget relationVersionKey={relationVersionKeys.get(widget.datasetId)} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} widget={widget} filters={directFor(widget)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} linking={linking} editable={editable} onSelect={selection => select(widget, selection, false)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} /> : <WidgetCard key={JSON.stringify([board.id,board.role,widget.sharedBoardId])} onClearLinked={()=>clearLinked(widget)} boardId={board.id} sharedRevision={widget.sharedBoardId?board.revision:undefined} onPromptEvidence={widget.id===agentWidgetId?onPromptEvidence:undefined} relationVersionKey={relationVersionKeys.get(widget.datasetId)} cache={chartCache} analysisReads={analysisReads} relatedFilters={relatedFor(widget)} relationshipRevision={relationshipRevision} onChart={chart=>{if(chart)chartInstances.current.set(widget.id,chart);else chartInstances.current.delete(widget.id);}} onAgent={onAgent && !widget.sharedBoardId ? () => onAgent(widget) : undefined} editable={editable} widget={widget} linking={linking} filters={directFor(widget)} selected={active.find(item => item.widgetId === widget.id)?.selection || null} onSelect={(selection, toggle) => select(widget, selection, toggle)} onEdit={() => setEditing(widget)} onRemove={() => update({ ...board, widgets: board.widgets.filter(item => item.id !== widget.id) })} />;
   const filterHelp = <HelpTip label={t('Interactive filters')}>{t('Click again to clear · Filters combine with AND · Use range selection.')}</HelpTip>;
   const idleFilters = linking && !active.length && placed.length > 0 && <section className="dashboard-links dashboard-filter-hint" aria-label={t('대시보드 연동 필터')} data-export-ignore="true">
     <Link2 size={14} aria-hidden="true"/><span>{t('Interactive filters')}</span>{filterHelp}
@@ -302,7 +339,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     </header>}
     {board.shared && <p className="source-pin-note">{t("외부 공유 화면은 SQL 원본 변경을 자동 감지하지 않습니다. 브라우저를 새로고침하면 다시 조회합니다. 저장된 분석은 고정 결과이며, 위젯별 조회 시점은 다를 수 있습니다.")}</p>}
     {relationshipError&&<p className="inline-error" role="alert">{t("Dataset relationship linking is unavailable.")} {relationshipError}</p>}
-    {!presenting && <DashboardToolbar addDisabled={!canAddWidget(board.widgets)} board={board} editable={editable} shared={shared} placed={placed.length} unplaced={unplaced.length} linking={linking} shelfOpen={shelfOpen} rename={name=>update({...board,name})} toggleLink={()=>{clear();setLinking(!linking);}} toggleShelf={()=>setShelfOpen(!shelfOpen)} present={()=>onPresentingChange(true)} reportRef={reportTrigger} exportControl={exportControl}
+    {!presenting && <DashboardToolbar addDisabled={!canAddWidget(board.widgets)} board={board} editable={editable} shared={shared} placed={placed.length} unplaced={unplaced.length} linking={linking} shelfOpen={shelfOpen} rename={name=>update({...board,name})} toggleLink={()=>{discardFilterState();setLinking(!linking);}} toggleShelf={()=>setShelfOpen(!shelfOpen)} present={()=>onPresentingChange(true)} reportRef={reportTrigger} exportControl={exportControl}
       addActions={[{label:t("차트 만들기"),run:add},{label:t("테이블"),disabled:!datasets.length,run:()=>setAddingTable(true)},{label:t("✦ AI 인사이트"),disabled:!datasets.length,run:()=>setAddingAgent(true)},...(['text','markdown','image','background'] as const).map(kind=>({label:kind==='text'?t('텍스트'):kind==='markdown'?'Markdown':kind==='image'?t('이미지'):t('배경 이미지'),run:()=>addContent(kind)}))]}
       moreActions={[{label:t("새 대시보드"),run:create},{label:t("Schedule this dashboard"),disabled:!editable||!onSchedule,run:()=>onSchedule?.()},...(onDelete?[{label:t('Delete dashboard'),danger:true,separator:true,disabled:!!board.shared||!!(board.role&&board.role!=='owner'),run:onDelete}]:[])]}/>}
     {!presenting && shelfOpen && <div id="dashboard-object-shelf" ref={shelfRef} tabIndex={-1} role="region" aria-label={t("위젯 목록")}><ObjectShelf key={board.id} onPlaceGroup={placeShelfGroup} onUndoGroup={undoablePlacement?undoShelfGroup:undefined} showUnplacedRequest={showUnplacedRequest} destination={destination} onDestinationConsumed={onDestinationConsumed} widgets={board.widgets} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} onFocus={id => setFocusRequest(previous => ({ id, nonce: (previous?.nonce || 0) + 1 }))} onEdit={setEditing} onRemove={id => update({ ...board, widgets: board.widgets.filter(item => item.id !== id) })} /></div>}
@@ -310,27 +347,27 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}>
       <div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>
       {presenting && <div className="report-context-row"><ReportDataStatus widgets={board.widgets} datasets={datasets}/>{reportView.reading && idleFilters}</div>}
-      {linking && active.length > 0 && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
-        <div className="link-description"><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}
-          <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button>
+      {((linking&&active.length>0)||canUndoFilterChange) && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
+        <div className="link-description">{active.length>0&&<><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}
+          <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button></>}
+          {canUndoFilterChange&&<button className="text-button" aria-label={t('Undo linked filter change')} onClick={undoFilterChange}><RotateCcw size={13}/>{t('Undo linked filter change')}</button>}
         </div>
-        <div className="filter-chips" role="status" aria-live="polite">{active.flatMap(item => {
+        {linking&&active.length>0&&<div className="filter-chips" role="status" aria-live="polite">{active.flatMap(item => {
           const source=board.widgets.find(widget=>widget.id===item.widgetId);
           const config=source?.config||({} as ChartConfig);
-          const result=chartCache.get(item.widgetId)?.data;
-          const formatCondition=(condition:CrossFilter)=>result?selectionLabel([condition],config,result):conditionLabel(condition,config);
+          const formatCondition=(condition:CrossFilter,index:number)=>item.selection.condition_labels?.[index]||conditionLabel(condition,config);
           const conditions=item.selection.conditions;
-          const remove=(index:number)=>setState(previous=>({...previous,selections:previous.selections.flatMap(choice=>{
+          const remove=(index:number)=>commitFilterState((state.boardId===board.id?state.selections:[]).flatMap(choice=>{
             if(choice.widgetId!==item.widgetId)return [choice];
-            const next=removeSelectionCondition(choice.selection,index,formatCondition);
+            const next=removeSelectionCondition(choice.selection,index,condition=>formatCondition(condition,choice.selection.conditions.indexOf(condition)));
             return next?[{...choice,selection:next}]:[];
-          })}));
+          }));
           if(conditions.length<2)return [<button className="filter-chip" key={item.widgetId} title={`${source?.config.title} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={()=>remove(0)}><span>{item.selection.label}</span><X size={12}/></button>];
           return conditions.map((condition,index)=>{
-            const label=formatCondition(condition);
+            const label=formatCondition(condition,index);
             return <button className="filter-chip" data-filter-widget-id={item.widgetId} data-filter-condition-index={index} key={`${item.widgetId}:${index}`} title={`${source?.config.title} · ${label}`} aria-label={tr`${label} 조건 해제`} onClick={()=>remove(index)}><span>{label}</span><X size={12}/></button>;
           });
-        })}</div>
+        })}</div>}
       </section>}
       {presenting && !placed.length ? <p className="report-no-widgets" role="status">{t('배치된 위젯이 없는 대시보드입니다.')}</p> :
       reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard filterHint={idleFilters} widgetActions={widget=>[
