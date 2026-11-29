@@ -147,3 +147,60 @@ def test_wide_inference_gates_temporal_parsers_and_checks_every_value(monkeypatc
     assert result.schema['late_text']==pl.String
     # Numeric/text-only columns do not build expensive date parsing expressions.
     assert all('str.strptime' not in plan for plan in calls)
+
+
+@pytest.mark.parametrize('bounded',[True,False])
+def test_wide_csv_batch_paths_keep_full_column_inference(tmp_path,monkeypatch,bounded):
+    import csv
+    from app import polars_engine as pe
+    from app.features.datasets import inference
+
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    monkeypatch.setattr(inference,'WIDE_CSV_MIN_COLUMNS',64)
+    monkeypatch.setattr(inference,'WIDE_OUTPUT_BATCH_CELLS',70)
+    if not bounded:
+        monkeypatch.setattr(inference,'BOUNDED_CSV_MAX_CELLS',1)
+    columns=[f'number_{i}' for i in range(64)]+['identifier','day','time','precise','late_text','empty']
+    path=tmp_path/'wide.csv'
+    with path.open('w',newline='') as output:
+        writer=csv.writer(output)
+        writer.writerow(columns)
+        writer.writerows([
+            [1]*64+['0007','20240229','2026-01-01T12:00:00+09:00','9223372036854775809','100',''],
+            [2]*64+[' NULL ',' ',None,None,None,'null'],
+            [3]*64+['0009','20261015','2026-10-15T12:00:00+09:00','1.5',' unexpected ',' '],
+        ])
+    dataset=imports.ingest(path.name,path,remove=True)
+    frame=pe.collect(pe.source(dataset['id']))
+    assert frame.columns==columns and frame.height==3
+    assert frame['number_63'].dtype==pl.Int64
+    assert frame['identifier'].to_list()==['0007',None,'0009']
+    assert frame['day'].dtype==pl.Date and frame['day'].null_count()==1
+    assert frame['time'].dtype==pl.Datetime('us','UTC') and frame['time'].null_count()==1
+    assert frame['precise'].to_list()==['9223372036854775809',None,'1.5']
+    assert frame['late_text'].to_list()==['100',None,' unexpected ']
+    assert frame['empty'].dtype==pl.Null and frame['empty'].null_count()==3
+    assert not path.exists() and not list((tmp_path/'files').glob('*.partial*'))
+
+
+def test_wide_csv_failure_removes_partial_output(tmp_path,monkeypatch):
+    from fastapi import HTTPException
+    from app.features.datasets import inference
+
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setattr(storage,'DB_PATH',tmp_path/'catalog.sqlite')
+    monkeypatch.setattr(inference,'WIDE_CSV_MIN_COLUMNS',2)
+    path=tmp_path/'wide.csv'
+    path.write_text('a,b\n1,2\n')
+
+    def fail_after_writing(_source,target):
+        target.write_bytes(b'partial')
+        raise ValueError('injected write failure')
+
+    monkeypatch.setattr(inference,'_normalize_bounded_csv',fail_after_writing)
+    with pytest.raises(HTTPException) as error:
+        imports.ingest(path.name,path)
+    assert error.value.status_code==422
+    assert path.exists() and not list((tmp_path/'files').iterdir())

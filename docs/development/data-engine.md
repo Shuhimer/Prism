@@ -110,3 +110,5 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 ## 관계 편집용 스키마 조회
 
 `GET /api/datasets/{identifier}/schema`는 기존 데이터셋 조회와 같은 서비스 접근 검사를 거쳐 `id`, `name`, `rows`, 전체 `columns` 메타만 반환한다. `preview`와 `summary`를 전송하지 않는다. 없는 데이터셋은 404이며 기존 `GET /api/datasets/{identifier}` 응답은 그대로 유지한다. 관계 편집기는 이 응답을 버전별로 재사용하고 노드별 실패를 독립 복구한다.
+
+CSV 업로드는 먼저 문자열을 임시 Parquet에 기록하고 전체 유효값에서 컬럼별 자료형을 정합니다. 1,024열 이상이면 자료형 검사와 형변환을 좁은 열 묶음으로 나눕니다. 원본 바이트 수와 전체 셀 수가 모두 작은 경우에는 한 번 읽어 메모리에서 변환하고, 큰 경우에는 행 배치 단위로 최종 Parquet를 작성합니다. 늦게 등장한 값, 앞자리 0이 있는 식별자, 날짜 형식도 동일한 추론 규칙을 따릅니다.

@@ -104,22 +104,6 @@ def excel_to_parquet(source, destination):
             elif hasattr(workbook,'release_resources'): workbook.release_resources()
 
 
-def inference_rows(path):
-    """Keep wide schema inference proportional to a cell budget, not rows alone."""
-    import csv
-    import json
-    try:
-        with path.open(encoding='utf-8-sig',newline='') as stream:
-            if path.suffix.lower()=='.csv': width=len(next(csv.reader(stream),[]))
-            else:
-                first=stream.readline(32*1024**2+1)
-                if len(first)>32*1024**2: raise HTTPException(413,'JSON 레코드 크기가 입력 예산을 초과했습니다.')
-                value=json.loads(first);width=len(value) if isinstance(value,dict) else 1
-        return max(1,min(20480,200000//max(1,width)))
-    except HTTPException: raise
-    except (ValueError,UnicodeError): return 1000
-
-
 def ingest(name, path, remove=False, *, allow_empty=False):
     from .cluster.context import enabled
     if not enabled() and not remove and (path.is_dir() or path.suffix.lower()=='.parquet'):
@@ -128,6 +112,7 @@ def ingest(name, path, remove=False, *, allow_empty=False):
     folder=storage.catalog_path().parent/'files';folder.mkdir(parents=True,exist_ok=True)
     destination=folder/f'{identifier}.parquet'
     staging=destination.with_suffix('.partial')
+    csv_bytes=None
     try:
         if path.suffix.lower() in {'.xlsx','.xls'}: excel_to_parquet(path,staging)
         elif path.suffix.lower()=='.parquet':
@@ -137,8 +122,8 @@ def ingest(name, path, remove=False, *, allow_empty=False):
             shutil.copyfile(path,staging)
         elif path.suffix.lower()=='.csv':
             from . import polars_engine as p
-            inference=inference_rows(path)
-            frame=p.pl.scan_csv(path,infer_schema=False,low_memory=True) if path.suffix.lower()=='.csv' else p.pl.scan_ndjson(path,infer_schema_length=inference,low_memory=True)
+            csv_bytes=path.stat().st_size
+            frame=p.pl.scan_csv(path,infer_schema=False,low_memory=True)
             schema=frame.collect_schema()
             if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
             if not p.SLOTS.acquire(timeout=120): raise HTTPException(503,'입력 변환 대기열이 가득 찼습니다.')
@@ -154,7 +139,7 @@ def ingest(name, path, remove=False, *, allow_empty=False):
         from .features.datasets.inference import normalize_file
         # Typed Parquet (including database extraction) preserves source semantics.
         if path.suffix.lower() != '.parquet':
-            normalize_file(staging)
+            normalize_file(staging,csv_bytes=csv_bytes)
         staging.replace(destination)
         return storage.register(name,{'kind':'file','path':str(destination.relative_to(storage.catalog_path().parent))},identifier,allow_empty=allow_empty)
     except BaseException as exc:
