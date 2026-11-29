@@ -64,6 +64,90 @@ def test_large_physical_pages_have_no_duplicate_or_missing_rows(monkeypatch,back
     assert execution.query(source['id'],TableQuery(offset=1_000_001))['rows']==[]
 
 
+def test_large_sorted_pages_spill_and_keep_hidden_tie_breakers(monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    count=100_001
+    source=storage.save('sorted',pd.DataFrame({'group':np.arange(count)%2,
+        'key':np.arange(count-1,-1,-1),'paired':np.arange(count-1,-1,-1)*3}))
+    options={'sort':{'column':'group','direction':'desc'},'offset':49_998,'limit':5}
+    keys=execution.query(source['id'],TableQuery(columns=['key'],**options))
+    paired=execution.query(source['id'],TableQuery(columns=['paired'],**options))
+    assert keys['engine']==paired['engine']=='duckdb'
+    assert keys['row_order']==paired['row_order']=='user_sorted'
+    assert [row['key'] for row in keys['rows']]==[99997,99999,0,2,4]
+    assert [row['paired'] for row in paired['rows']]==[row['key']*3 for row in keys['rows']]
+    assert keys['has_more'] and keys['total_rows']==count
+    snapshot=execution.query(source['id'],TableQuery(columns=['key'],limit=2))
+    assert snapshot['engine']=='polars' and snapshot['rows']==[{'key':100000},{'key':99999}]
+
+
+def test_ten_thousand_columns_keep_late_statistics_queries_and_chart(tmp_path,monkeypatch):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from app.charts import ChartConfig
+
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    monkeypatch.setenv('DATA_VIZ_IMPORT_ROOT',str(tmp_path))
+    width,count=10_000,128
+    names=[f'c{i}' for i in range(width)]
+    path=tmp_path/'wide.parquet'
+    shared=pa.array(np.arange(count)//2)
+    # Every column has ties. c0 also conflicts with snapshot row order, so a
+    # whole-row tie-break could not accidentally satisfy the ordinal checks.
+    arrays=[pa.array((count-1-np.arange(count))//2)]+[shared]*(width-3)+[
+        pa.array(['a','b']*(count//2)),pa.array(np.arange(count)//2*10)]
+    pq.write_table(pa.Table.from_arrays(arrays,names),path)
+
+    dataset=imports.ingest('ten thousand columns',path)
+    assert dataset['total_columns']==len(dataset['columns'])==width
+    assert dataset['preview_columns']==names[:100]
+    assert len(dataset['summary'])==width-1
+    late=dataset['summary'][-1]
+    assert late['column']=='c9999' and late['count']==count
+    assert late['mean']==late['median']==315 and late['unique_finite']==count//2
+
+    for backend in ('polars','duckdb'):
+        monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+        page=execution.query(dataset['id'],TableQuery(column_offset=9999,offset=1,limit=3))
+        assert page['total_columns']==width and page['rows']==[{'c9999':0},{'c9999':10},{'c9999':10}]
+        options={'sort':{'column':'c9998','direction':'desc'},'offset':1,'limit':3}
+        sorted_page=execution.query(dataset['id'],TableQuery(columns=['c9999'],**options))
+        companion=execution.query(dataset['id'],TableQuery(columns=['c9998'],**options))
+        assert sorted_page['row_order']==companion['row_order']=='user_sorted'
+        assert sorted_page['rows']==[{'c9999':10},{'c9999':20},{'c9999':30}]
+        assert companion['rows']==[{'c9998':'b'}]*3
+
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    chart=execution.chart(dataset['id'],ChartConfig(kind='bar',x='c9998',y='c9999',aggregation='sum'))
+    assert chart['data']==[{'label':'a','value':20160.0},{'label':'b','value':20160.0}]
+
+
+def test_duckdb_projects_fixed_width_profile_batches(tmp_path,monkeypatch):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','duckdb')
+    monkeypatch.setenv('DATA_VIZ_IMPORT_ROOT',str(tmp_path))
+    monkeypatch.setattr(engine,'WIDE_PROFILE_COLUMNS',64)
+    native_rows=engine.rows
+    projected=[]
+    def records(connection,sql,**options):
+        if 'FROM _prism_profile_batch' in sql:
+            projected.append(sql)
+        return native_rows(connection,sql,**options)
+    monkeypatch.setattr(engine,'rows',records)
+    names=[f'c{i}' for i in range(64)]
+    path=tmp_path/'projected.parquet'
+    pq.write_table(pa.Table.from_arrays([pa.array([None,-3,1,9])]*64,names),path)
+    dataset=imports.ingest('projected profile',path)
+    assert len(projected)==2 and [column['name'] for column in dataset['columns']]==names
+    assert dataset['columns'][-1]['missing']==1 and dataset['columns'][-1]['unique']==3
+    summary=dataset['summary'][-1]
+    assert summary['count']==3 and summary['mean']==pytest.approx(7/3) and summary['median']==1
+
+
 @pytest.mark.parametrize('backend',['polars','duckdb'])
 def test_virtual_viewports_use_same_row_order_across_column_selection(monkeypatch,backend):
     monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)

@@ -1,5 +1,6 @@
 """Immutable range reads preserve engine semantics without full-object staging."""
 import io
+import json
 import re
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -24,10 +25,10 @@ class Store:
 
 
 @pytest.fixture
-def remote(monkeypatch,tmp_path):
+def remote(monkeypatch,tmp_path,request):
     buffer=io.BytesIO()
     # Distinct, uncompressed chunks make transferred bytes measurable.
-    table=pa.table({f'c{i}':pa.array(range(40000),type=pa.int64()) for i in range(12)})
+    table=pa.table({f'c{i}':pa.array(range(40000),type=pa.int64()) for i in range(getattr(request,'param',12))})
     pq.write_table(table,buffer,row_group_size=4000,compression='NONE',use_dictionary=False)
     store=Store(buffer.getvalue())
     monkeypatch.setattr(blobs,'client',lambda:store)
@@ -89,6 +90,26 @@ def test_engine_sources_use_ranges_not_local_stage(remote,monkeypatch):
         assert polars_engine.source('dataset').select('c0').head(2).collect()['c0'].to_list()==[0,1]
         with engine.session() as conn:
             assert conn.execute(f'SELECT c0 FROM ({engine.source("dataset")}) ORDER BY c0 LIMIT 2').fetchall()==[(0,),(1,)]
+
+
+@pytest.mark.parametrize('remote',[26],indirect=True)
+def test_large_sorted_viewport_reads_pinned_ranges(remote,monkeypatch):
+    from app import execution
+    from app.query_models import TableQuery
+
+    item,store=remote
+    monkeypatch.setenv('DATA_VIZ_MODE','local')
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    monkeypatch.setattr(blobs,'local',lambda _:pytest.fail('Whole-object staging is forbidden'))
+    profile={'rows':40_000,'columns':[{'name':f'c{i}','dtype':'BIGINT'} for i in range(26)]}
+    with storage.connect() as connection:
+        connection.execute('INSERT INTO datasets (id,name,created_at,rows,columns,content,definition,profile_json) VALUES (?,?,?,?,?,?,?,?)',
+                           ('remote','Remote','2026-01-01',40_000,26,b'',json.dumps({'kind':'file','object':item}),json.dumps(profile)))
+    with blobs.cache_scope():
+        result=execution.query('remote',TableQuery(columns=['c1'],sort={'column':'c0','direction':'desc'},offset=30_000,limit=3))
+    assert result['engine']=='duckdb' and result['total_rows']==40_000
+    assert result['rows']==[{'c1':9999},{'c1':9998},{'c1':9997}]
+    assert store.requests and store.closed==len(store.requests)
 
 
 def test_native_predicate_null_semantics_and_types(remote,monkeypatch):

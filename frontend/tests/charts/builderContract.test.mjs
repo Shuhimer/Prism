@@ -259,3 +259,14 @@ test('presentation options persist on the canvas without altering chart query or
  assert.notEqual(chartRenderKey(styled),chartRenderKey(config));
  assert.equal('presentation' in chartComputation(styled),false);
 });
+
+test('validation follows replacement schema snapshots and time zone edits',()=>{
+ const spec={...config,time_zone:'Asia/Seoul'};
+ const dataset={columns:[{name:'group',dtype:'VARCHAR',numeric:false},{name:'value',dtype:'DOUBLE',numeric:true}]};
+ assert.deepEqual(chartInputIssues(spec,dataset),[]);
+ const changed={...dataset,columns:dataset.columns.map(c=>({...c,dtype:'VARCHAR',numeric:false}))};
+ assert.ok(chartInputIssues(spec,changed).includes('Select a numeric Y column.'));
+ for(const zone of ['Invalid/Zone','Invalid/Zone','UTC']){
+  assert.equal(chartInputIssues({...spec,time_zone:zone},dataset).includes('Use a valid IANA time zone.'),zone!=='UTC');
+ }
+});

@@ -16,7 +16,11 @@ def run_browser(url, provider, output, rows):
         page=browser.new_page(viewport={'width':1600,'height':1100})
         errors=[]; requests=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
-        page.on('request',lambda request:requests.append(request.post_data_json) if '/chart' in request.url and request.method=='POST' else None)
+        def record_chart_request(request):
+            if '/chart' not in request.url or request.method!='POST':return
+            body=request.post_data_json
+            requests.extend(body['charts'] if isinstance(body,dict) and isinstance(body.get('charts'),list) else [body])
+        page.on('request',record_chart_request)
         profile=page.request.get(url+'/api/me').json();profile['preferences'].update(language='ko',theme='light',navigation_position='top',auto_recommend=False)
         assert page.request.patch(url+'/api/me',data={key:profile[key] for key in ['display_name','preferences','revision']}).ok
         n=max(200,rows)
@@ -33,6 +37,10 @@ def run_browser(url, provider, output, rows):
         page.locator('#workspace-navigation-popup').get_by_role('button',name='차트 빌더',exact=True).click()
         navigation_item(page,'기술통계·분포').click()
         selector=page.locator('.config-panel .feature-selector')
+        # Descriptive statistics may initially select every eligible column.
+        clear=selector.get_by_role('button',name=json.loads((ROOT/'frontend/src/locales/ko.json').read_text())['Clear all'],exact=True)
+        expect(page.get_by_role('button',name='분석 실행',exact=True)).to_be_enabled(timeout=30000)
+        clear.click()
         search=selector.locator('.feature-search input');search.fill('feature_19')
         selector.get_by_role('checkbox',name='feature_19',exact=True).check();search.fill('')
         selector.get_by_role('button',name='전체 선택',exact=True).click()
@@ -45,7 +53,7 @@ def run_browser(url, provider, output, rows):
         expect(grid).to_be_visible(timeout=30000)
         for index,name in enumerate(expected_columns[:5]):expect(row_cell(index)).to_have_text(name)
         grid.screenshot(path=str(output/'descriptive-source-order.png'))
-        grid.get_by_role('button',name='column 기준 정렬',exact=True).click()
+        grid.get_by_role('button',name='컬럼 기준 정렬',exact=True).click()
         expect(row_cell(0)).to_have_text('category')
         page.get_by_role('button',name='필터 및 정렬',exact=True).click()
         page.get_by_role('dialog').get_by_role('button',name='필터·정렬 초기화',exact=True).click()
@@ -53,9 +61,9 @@ def run_browser(url, provider, output, rows):
         page.keyboard.press('Escape')
         navigation_item(page,'차트 빌더').click()
         search=page.get_by_label('차트 유형 검색',exact=True);search.fill('line');page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
-        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time')
+        select_value(page.get_by_label('순서 컬럼',exact=True),'time')
         select_value(page.get_by_label('시간 집계',exact=True),'day')
-        select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
+        select_value(page.get_by_label('측정값',exact=True),'feature_01')
         expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
         requests_before_batch=len(requests)
         page.get_by_role('button',name='다중 차트',exact=True).click()
@@ -124,9 +132,9 @@ def run_browser(url, provider, output, rows):
             page.wait_for_timeout(200)
         assert full and len(full['widgets'])==100,'Single-card add did not use the last dashboard slot'
         expect(plus).to_be_disabled(timeout=5000)
-        page.reload();expect(page.get_by_label('차트 유형 검색',exact=True)).to_be_visible(timeout=30000)
+        page.reload();navigation_item(page,'차트 빌더').click()
         page.get_by_label('차트 유형 검색',exact=True).fill('line');page.locator('.chart-gallery-grid button[data-chart-kind="line"]').click()
-        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time');select_value(page.get_by_label('시간 집계',exact=True),'day');select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
+        select_value(page.get_by_label('순서 컬럼',exact=True),'time');select_value(page.get_by_label('시간 집계',exact=True),'day');select_value(page.get_by_label('측정값',exact=True),'feature_01')
         page.get_by_role('button',name='다중 차트',exact=True).click();selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True));selector.get_by_role('button',name='전체 선택',exact=True).click()
         expect(page.get_by_label('행당 차트 수',exact=True)).to_have_value('3');expect(page.locator('.batch-chart-card')).to_have_count(20);assert columns()==3,'Layout preference did not persist across reload'
         page.set_viewport_size({'width':390,'height':844});page.evaluate('window.scrollTo(0,0)');select_value(page.get_by_label('행당 차트 수',exact=True),'4');page.wait_for_timeout(250)
@@ -134,7 +142,8 @@ def run_browser(url, provider, output, rows):
         mobile_card=page.locator('.batch-chart-card').first
         mobile_viewport=mobile_card.locator('.batch-chart-viewport').bounding_box()
         assert abs(mobile_viewport['width']/mobile_viewport['height']-1.5)<0.025,mobile_viewport
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        overflow=page.evaluate("""() => ({width:innerWidth, scrollWidth:document.documentElement.scrollWidth, elements:[...document.querySelectorAll('body *')].map(el=>({tag:el.tagName, className:typeof el.className==='string'?el.className:'', rect:el.getBoundingClientRect().toJSON()})).filter(item=>item.rect.right>innerWidth+1&&item.rect.width>0).slice(0,30)})""")
+        assert overflow['scrollWidth']<=overflow['width']+1, overflow
         # The viewport change retriggers lazy chart rendering. Capture the
         # settled visible card, not its transient loading placeholder.
         expect(mobile_card.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
@@ -142,22 +151,22 @@ def run_browser(url, provider, output, rows):
         # Point charts allow a temporal Y alongside numeric measures. Keep the
         # common time X, deselect that same time field as Y, and retain the
         # distinct event_time Y with all 20 numeric Ys.
-        page.reload();expect(page.get_by_label('차트 유형 검색',exact=True)).to_be_visible(timeout=30000)
+        page.reload();navigation_item(page,'차트 빌더').click()
         page.get_by_label('차트 유형 검색',exact=True).fill('scatter');page.locator('.chart-gallery-grid button[data-chart-kind="scatter"]').click()
-        select_value(page.get_by_label('X축 · 분류 / 수치 / 시간 변수',exact=True),'time');select_value(page.get_by_label('Y축 · 측정값 / 좌표',exact=True),'feature_01')
+        select_value(page.get_by_label('가로 좌표',exact=True),'time');select_value(page.get_by_label('세로 좌표',exact=True),'feature_01')
+        scatter_start=len(requests)
         page.get_by_role('button',name='다중 차트',exact=True).click();point_selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True))
         point_selector.get_by_role('button',name='전체 선택',exact=True).click()
         point_selector.get_by_role('checkbox',name='time',exact=True).uncheck()
         expect(page.locator('.batch-chart-card')).to_have_count(21)
-        scatter_start=len(requests)
         for card in page.locator('.batch-chart-card').all():
             card.scroll_into_view_if_needed();expect(card.locator('.chart-canvas')).to_be_visible(timeout=30000)
         page.evaluate('window.scrollTo(0,0)')
         page.get_by_label('Y 컬럼 검색',exact=True).scroll_into_view_if_needed()
         page.screenshot(path=str(output/'batch-scatter-y-mapping.png'))
         point_selector.screenshot(path=str(output/'batch-scatter-y-selection.png'))
-        scatter_requests=requests[scatter_start:]
-        assert len({request.get('y') for request in scatter_requests if request.get('y')})==21
+        scatter_requests=[r for r in requests[scatter_start:] if r.get('kind')=='scatter' and r.get('y')!='time']
+        assert len({request.get('y') for request in scatter_requests if request.get('y')})==21, {'scatter':scatter_requests,'all':requests[scatter_start:]}
         assert all(request.get('x')=='time' for request in scatter_requests)
         assert {request.get('y') for request in scatter_requests}=={'event_time',*(f'feature_{i:02}' for i in range(20))}
         assert not errors,errors

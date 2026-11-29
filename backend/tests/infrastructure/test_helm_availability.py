@@ -54,3 +54,15 @@ def test_operator_can_tune_grace_and_explicitly_enable_liveness():
     assert specs['worker-interactive']['terminationGracePeriodSeconds']==3660
     probe = specs['dispatcher']['containers'][0]['livenessProbe']
     assert probe['exec']['command'][-1]=='600' and probe['failureThreshold']==3
+
+
+def test_worker_launcher_receives_its_own_limits_and_lane_settings():
+    specs = deployments(render('--set', 'workers.batch.maxProcesses=2,workers.batch.processMemoryMiB=6144'))
+    for role, processes, memory in [('worker-batch','2','6144'), ('worker-interactive','4','3072')]:
+        container = specs[role]['containers'][0]
+        assert container['command'][:4] == ['python','-m','app.bootstrap.compute_runtime','worker']
+        env = {item['name']:item for item in container['env']}
+        assert env['PRISM_CPU_MILLIS']['valueFrom']['resourceFieldRef'] == {'resource':'limits.cpu','divisor':'1m'}
+        assert env['PRISM_MEMORY_MIB']['valueFrom']['resourceFieldRef'] == {'resource':'limits.memory','divisor':'1Mi'}
+        assert env['PRISM_WORKER_MAX_PROCESSES']['value'] == processes
+        assert env['PRISM_WORKER_PROCESS_MEMORY_MIB']['value'] == memory

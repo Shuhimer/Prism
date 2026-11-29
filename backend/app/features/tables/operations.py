@@ -6,6 +6,8 @@ from fastapi import HTTPException
 from ... import engine
 from .models import table_sorts
 
+WIDE_SORT_COLUMNS = 1024
+
 
 def validate(spec, columns):
     for column in [v.column for v in spec.table_filters] + [item.column for item in table_sorts(spec)]:
@@ -46,12 +48,40 @@ def membership(condition,dtype):
 def typed_column(col,value,text):
     return f'TRY_CAST({col} AS DOUBLE)' if isinstance(value,float) else col if isinstance(value,(Decimal,date,bool)) else text
 
-def ordering(spec, columns):
+def ordering(spec, columns, *, physical_profile=None):
     # Full-row tie breakers keep independently fetched column windows aligned.
     items = table_sorts(spec)
     names = [item.column for item in items]
     rest = [c for c in columns if c not in names]
-    return names + rest, [item.direction == 'desc' for item in items] + [False] * len(rest)
+    ordered = names + rest
+    descending = [item.direction == 'desc' for item in items] + [False] * len(rest)
+    if physical_profile and items:
+        # An exact non-null unique key already breaks every tie. Restrict the
+        # proof to types with lossless ordering in both Parquet query engines.
+        exact_types = {'TINYINT','SMALLINT','INTEGER','BIGINT','HUGEINT',
+                       'UTINYINT','USMALLINT','UINTEGER','UBIGINT','UHUGEINT','VARCHAR'}
+        population = physical_profile.get('rows')
+        unique = {column['name'] for column in physical_profile['columns']
+                  if population is not None and column['dtype'] in exact_types and column.get('missing') == 0
+                  and column.get('unique_approximate') is False
+                  and column.get('unique') == population}
+        prefix = next((index+1 for index,name in enumerate(ordered) if name in unique),len(ordered))
+        if prefix>=WIDE_SORT_COLUMNS:
+            # Whole-row ordering this wide can exhaust a native planner even
+            # on a tiny page. Break remaining ties in stable snapshot order.
+            ordinal = '__prism_snapshot_ordinal'
+            occupied = {name.casefold() for name in columns}
+            while ordinal in occupied:
+                ordinal += '_'
+            return names+[ordinal], descending[:len(names)]+[False], ordinal
+        return ordered[:prefix], descending[:prefix], None
+    return ordered, descending, None
+
+
+def sorted_page_requires_spill(rows, width):
+    # Sorting keeps projected values and tie-break keys in the native plan.
+    # Use a conservative plan-size estimate before Polars builds the sort.
+    return rows is None or rows > 100_000 or rows * width > 1_000_000
 
 
 def sql_where(spec, columns):

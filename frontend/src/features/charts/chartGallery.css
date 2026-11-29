@@ -98,3 +98,9 @@
 
 .chart-mark-toggle, .chart-presentation-controls > label:not(.field) { display:flex; align-items:center; gap:8px; min-height:28px; font-size:12px; cursor:pointer; }
 .chart-mark-toggle > input, .chart-presentation-controls > label > input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--accent); }
+
+/* A fractional grid track must be allowed to shrink below its contents on phones. */
+@media(max-width:700px) {
+  .builder-layout > .config-panel { grid-template-columns:minmax(0,1fr); }
+  .builder-layout > .config-panel > * { min-width:0; }
+}

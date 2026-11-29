@@ -174,11 +174,13 @@ def main():
     parser.add_argument('--columns', type=int, default=300)
     parser.add_argument('--users', type=int, nargs='+', default=[4,16])
     parser.add_argument('--rounds', type=int, default=2)
+    parser.add_argument('--all-measures', action='store_true',
+                        help='Run descriptive statistics for all generated numeric measures in each job')
     args = parser.parse_args()
     if args.rows < 100 or args.columns < 6 or args.rounds < 1 or any(n < 1 or n > 64 for n in args.users):
         parser.error('rows >=100, columns >=6, rounds >=1 and users between 1 and 64 required')
     report = {'passed':False,'baseline_kind':'current implementation; no pre-change comparison','timestamp':datetime.now(timezone.utc).isoformat(),
-              'rows':args.rows,'columns':args.columns,'seed':20261106,'python':platform.python_version(),
+              'rows':args.rows,'columns':args.columns,'all_measures':args.all_measures,'seed':20261106,'python':platform.python_version(),
               'mode':'local HTTP, one API process, two background job threads, localhost, OS cache not cleared',
               'sla_asserted':False,'s3_bytes':None,'retry_policy':'429 or explicitly marked queue_capacity 503 only; max 4 retries, Retry-After respected','limitations':['No browser/GPU rendering','No independent authenticated users/tenant isolation','No RabbitMQ/S3/Kubernetes','No universal performance SLA'],
               'waves':[]}
@@ -213,9 +215,10 @@ def main():
                         assert profile['rows'] == args.rows and len(profile['columns']) == args.columns
                         report['http_upload_profile_seconds'] = round(time.perf_counter()-started,3)
                         report['upload_response_body_bytes'] = len(response.content)
-                        features = [f'm{i:03d}' for i in range(min(30,args.columns-3))]
+                        count = args.columns - 3 if args.all_measures else min(30, args.columns - 3)
+                        features = [f'm{i:03d}' for i in range(count)]
                         # Include incomplete later columns, not only the complete leading columns.
-                        if args.columns > 40:
+                        if not args.all_measures and args.columns > 40:
                             features[-1] = f'm{args.columns-4:03d}'
                         for users in args.users:
                             print(f'Running {users} clients, {args.rounds} rounds',flush=True)

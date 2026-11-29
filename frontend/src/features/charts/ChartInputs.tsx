@@ -1,3 +1,4 @@
+import {useMemo} from 'react';
 import {chartGuidance} from './chartGuidance';
 import {QuickAxis} from './QuickAxis';
 import {MAX_BATCH_CHARTS,batchColumns} from './batchCharts';
@@ -13,7 +14,13 @@ export {chartDefaults,temporal,timeKinds} from './builderContract';
 export function ChartInputs({dataset,config,setConfig,issues,ySelection}:{ySelection?:{value:string[];onChange:(names:string[])=>void};issues?:string[];dataset:Dataset|null;config:ChartConfig;setConfig:(value:ChartConfig)=>void}) {
   const columns=dataset?.columns||[],kind=config.kind,guide=chartGuidance[kind];
   const change=<K extends keyof ChartConfig>(key:K,value:ChartConfig[K])=>setConfig(changeChartInput(config,dataset,key,value));
-  const options=(numeric=false,time=false,key='')=>columns.filter(c=>(!numeric||c.numeric||(time&&temporal(c.dtype)))&&chartColumnAllowed(config,key,c)).map(c=>({value:c.name,label:`${c.numeric?'#':temporal(c.dtype)?'◷':'Aa'} ${c.name}`}));
+  // Eligibility only depends on these mapping fields, not presentation settings.
+  const optionCache=useMemo(()=>new Map<string,{value:string;label:string}[]>(),[dataset?.columns,kind,config.aggregation,config.x,config.y]);
+  const options=(numeric=false,time=false,key='')=>{
+    const cacheKey=JSON.stringify([numeric,time,key]);let result=optionCache.get(cacheKey);
+    if(!result){result=columns.filter(c=>(!numeric||c.numeric||(time&&temporal(c.dtype)))&&chartColumnAllowed(config,key,c)).map(c=>({value:c.name,label:`${c.numeric?'#':temporal(c.dtype)?'◷':'Aa'} ${c.name}`}));optionCache.set(cacheKey,result);}
+    return result;
+  };
   const select=(label:string,key:'x'|'y'|'group'|'resource'|'size'|'secondary_y'|'lower'|'upper'|'target',numeric=false,time=false,empty?:string,quick=false)=>{
     const choices=options(numeric,time,key), disabled=key==='y'&&!!config.metric;
     return <>

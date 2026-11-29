@@ -74,7 +74,7 @@ helm upgrade --install analytics deploy/helm/prism \
   --namespace prism --create-namespace -f your-values.yaml --wait --timeout 10m
 ```
 
-pre-install/pre-upgrade Job이 ordered ledger migration으로 현재 릴리스의 PostgreSQL schema까지 갱신한다. 기존 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. migration 실행과 readiness는 같은 registry를 사용해 누락된 필수 migration을 차단한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. worker는 pod당 concurrency 1, native threads 2이며 약 4GiB memory limit을 기본 제공한다. 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
+pre-install/pre-upgrade Job이 ordered ledger migration으로 현재 릴리스의 PostgreSQL schema까지 갱신한다. 기존 데이터와 보드 ACL을 보존하고 적용을 재실행할 수 있다. Secret과 이미지 pull 권한은 Job 실행 전에 있어야 한다. migration 실행과 readiness는 같은 registry를 사용해 누락된 필수 migration을 차단한다. API는 liveness와 공용 DB/S3 readiness를 제공하며 저장소 장애 때 새 트래픽을 받지 않는다. broker 중단 중에는 outbox에 접수할 수 있으므로 API readiness를 broker에 종속시키지 않는다. 워커는 시작 시 CPU·메모리 한도에 맞춰 Celery prefork 자식 수와 자식별 연산 스레드를 배분한다. 기본 Pod(2 CPU·4 GiB)에서는 자식 1개와 Polars 스레드 2개로 시작한다. [워커 병렬 처리 설정](../install/reference/cluster-capacity.md#워커-병렬-처리) 긴 작업의 scale-down 종료 유예는 task hard timeout+60초다. 노드 강제 종료는 lease 복구로 처리한다.
 
 기본 API HPA는 CPU 기준으로 2~10개다. replica 수를 직접 제어하려면 HPA를 끈다. worker는 다음처럼 pod만 늘릴 수 있다.
 

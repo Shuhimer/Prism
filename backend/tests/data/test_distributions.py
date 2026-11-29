@@ -423,6 +423,56 @@ def test_distribution_spill_engine_preserves_scope_and_counts(local,monkeypatch,
         assert spill[key]==normal[key],key
 
 
+def test_high_cardinality_full_category_page_uses_spill(local,monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    values=[f'key-{index:06}' for index in range(250_000)]
+    data=storage.save('categorical spill',pd.DataFrame({'category':values+[values[0],None]}))
+    full=d.distribution(data['id'],d.DistributionRequest(column='category',mode='all',top_n=2,category_offset=1))
+    assert full['engine']=='duckdb' and full['fallback_reason']
+    assert full['category_total']==len(values) and full['missing_count']==1
+    assert full['coverage']=='full' and full['has_more_categories']
+    assert [(row['value'],row['count']) for row in full['categories']]==[(values[1],1),(values[2],1)]
+    assert full['other_count']==len(values)-1
+    sample=d.distribution(data['id'],d.DistributionRequest(column='category',mode='random',row_limit=100))
+    assert sample['engine']=='polars' and sample['analyzed_rows']==100
+
+
+@pytest.mark.parametrize('profile',[None,{'rows':250_000,'columns':[{'name':'category','dtype':'VARCHAR','unique':None}]}])
+def test_full_text_distribution_with_unknown_cardinality_spills_without_profiling(local,monkeypatch,profile):
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE','polars')
+    dataset=storage.save('legacy categories',pd.DataFrame({'category':['b','a','a',None]}))
+    with storage.connect() as connection:
+        connection.execute('UPDATE datasets SET profile_json=? WHERE id=?',
+                           (json.dumps(profile) if profile is not None else None,dataset['id']))
+    monkeypatch.setattr(storage,'get',lambda *_a,**_kw:pytest.fail('Full profiling was requested'))
+    result=d.distribution(dataset['id'],d.DistributionRequest(column='category',mode='all',top_n=1))
+    assert result['engine']=='duckdb' and result['category_total']==2
+    assert result['categories'][0]['value']=='a' and result['categories'][0]['count']==2
+
+
+@pytest.mark.parametrize('backend',['polars','duckdb'])
+def test_related_distribution_uses_pinned_logical_target(local,monkeypatch,backend):
+    from app import managed_sources
+    from app.features.relationships import service
+    from app.features.relationships.schemas import Graph
+
+    choice=storage.save('choice',pd.DataFrame({'key':[1,2],'region':['East','West']}))['id']
+    pinned=storage.save('pinned',pd.DataFrame({'key':[1,2],'category':['old-east','old-west']}))['id']
+    current=storage.save('current',pd.DataFrame({'key':[1,2],'category':['new-east','new-west']}))['id']
+    original=managed_sources.resolve
+    monkeypatch.setattr(managed_sources,'resolve',lambda identifier,**kwargs:
+                        (current,{'name':'Logical'}) if identifier=='logical' else original(identifier,**kwargs))
+    revision=service.save(Graph(relationships=[{'id':'linked','source':choice,'target':'logical',
+                          'keys':[{'source':'key','target':'key'}]}])).revision
+    monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE',backend)
+    spec=d.DistributionRequest(column='category',mode='all',relationship_revision=revision,
+        related_filters=[{'dataset_id':choice,'filters':[{'column':'region','operator':'in','values':['East']}]}])
+    with storage.pin_scope({'logical':pinned}):
+        result=d.distribution('logical',spec)
+    assert result['engine']==backend and result['version_id']==pinned
+    assert result['total_rows']==1 and result['categories'][0]['value']=='old-east'
+
+
 def test_spill_join_random_columns_share_canonical_observations(local,monkeypatch):
     from app import relational,polars_engine
     from app.query_models import JoinSpec

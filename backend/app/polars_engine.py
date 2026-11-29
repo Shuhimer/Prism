@@ -10,13 +10,13 @@ from .query_models import CrossFilter
 SLOTS=sql.SLOTS
 
 
-def collect(frame):
+def collect(frame, *, engine='streaming'):
     if not SLOTS.acquire(timeout=120): raise HTTPException(503,'Polars 쿼리 대기열이 가득 찼습니다.')
     try:
         # Polars background=True calls collect_concurrently and bypasses its
         # streaming engine. Keep native streaming synchronous inside the backend
         # worker/thread, and use the persistent job API for asynchronous work.
-        return frame.collect(engine='streaming')
+        return frame.collect(engine=engine)
     except pl.exceptions.PolarsError as exc:
         raise HTTPException(422,'Polars 처리에 실패했습니다. 키 자료형·스키마와 서버 자원을 확인해 주세요.') from exc
     finally: SLOTS.release()
@@ -193,7 +193,7 @@ def _source(identifier,seen=None):
 
 def profile(identifier):
     from .features.datasets.profile_numeric import needs_recovery, recover_chunk, summary_column
-    frame=source(identifier);schema=frame.collect_schema()
+    frame=source(identifier,seen=set());schema=frame.collect_schema()
     if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
     definition=storage.definition(identifier)
     if definition['kind']=='file' and 'object' in definition:
@@ -201,6 +201,8 @@ def profile(identifier):
         count=row_count(definition['object'])
     else:count=int(collect(frame.select(pl.len())).item())
     approximate=count>100000
+    bounded_numeric_batches=(definition['kind']=='file' and len(schema)>=sql.WIDE_PROFILE_COLUMNS
+                             and count*sql.PROFILE_BATCH_COLUMNS<=sql.FIXED_PROFILE_BATCH_CELLS)
     columns=[];summary=[];items=list(schema.items())
     for start in range(0,len(items),sql.PROFILE_BATCH_COLUMNS):
         chunk=items[start:start+sql.PROFILE_BATCH_COLUMNS];terms=[]
@@ -214,7 +216,13 @@ def profile(identifier):
                 # scalar comparisons keep identical null/0/1 semantics and stream.
                 terms.extend([value.count().alias(f'n{index}'),value.mean().alias(f'a{index}'),value.min().alias(f'l{index}'),value.max().alias(f'h{index}'),value.std(ddof=1).alias(f's{index}'),((value!=0)&(value!=1)).sum().alias(f'b{index}'),(value.drop_nulls().approx_n_unique() if approximate else value.drop_nulls().n_unique()).alias(f'f{index}')])
                 if not approximate:terms.append(value.median().alias(f'd{index}'))
-        stats=rows(frame.select(terms))[0]
+        aggregates=frame.select(terms)
+        if bounded_numeric_batches and all(dtype.is_numeric() for _,dtype in chunk):
+            # For a small fixed-width projection, skip streaming setup. The
+            # Parquet scan still projects only this chunk's columns.
+            stats=clean(collect(aggregates,engine='in-memory').row(0,named=True))
+        else:
+            stats=rows(aggregates)[0]
         if approximate:
             # Use a bounded t-digest for large-population medians; avoid materializing
             # every value in a Polars exact median aggregate. Only at registration.

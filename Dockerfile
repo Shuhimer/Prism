@@ -12,7 +12,7 @@ COPY frontend/src/locales /bundle/locales
 RUN mkdir -p /bundle/frontend && cp -a /build/dist /bundle/frontend/dist && chmod -R a+rX /bundle
 
 FROM python:3.12-slim-bookworm
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
 # Keep installation and non-root setup in one layer. This also bounds vfs CI disk copies.
@@ -30,4 +30,4 @@ COPY --from=web /bundle/ /app/
 ENV HOME=/scratch TMPDIR=/scratch/tmp DATA_VIZ_DATA_DIR=/scratch/data PRISM_STATIC_DIR=/app/frontend/dist
 USER 10001:10001
 EXPOSE 8000
-CMD ["python","-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
+CMD ["python","-m","app.bootstrap.compute_runtime","api","--host","0.0.0.0","--port","8000"]

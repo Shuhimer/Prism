@@ -17,6 +17,8 @@ SLOTS = threading.BoundedSemaphore(2)
 
 # A viewport budget bounds responses, not the width of accepted source tables.
 PROFILE_BATCH_COLUMNS = 32
+WIDE_PROFILE_COLUMNS = 1024
+FIXED_PROFILE_BATCH_CELLS = 128 * 1024
 PREVIEW_COLUMNS = 100
 PREVIEW_CELLS = 10_000
 
@@ -174,14 +176,18 @@ def schema(connection, source: str):
     return {row[0]:row[1] for row in connection.execute(f'DESCRIBE SELECT * FROM ({source})').fetchall()}
 
 
-def source(identifier,seen=None):
-    value=_source(identifier,seen)
+def source(identifier,seen=None,*,as_relation=False):
+    """Build an authorized statement or a relation suitable for a projected FROM."""
+    value=_source(identifier,seen,as_relation=as_relation)
     if seen is not None:return value
     from .features.relationships.execution import sql
-    return sql(identifier,value)
+    if not as_relation:return sql(identifier,value)
+    statement=f'SELECT * FROM {value}'
+    scoped=sql(identifier,statement)
+    return value if scoped==statement else f'({scoped})'
 
 
-def _source(identifier: str, seen=None) -> str:
+def _source(identifier: str, seen=None, *, as_relation=False) -> str:
     from . import storage
     seen = set() if seen is None else set(seen)
     if identifier in seen or len(seen) >= 12:
@@ -192,15 +198,17 @@ def _source(identifier: str, seen=None) -> str:
     if kind == 'file':
         if 'object' in definition:
             from .cluster.ranged import url
-            return f'SELECT * FROM read_parquet({literal(url(definition["object"]))})'
-        if 'external_files' in definition:
+            relation = f'read_parquet({literal(url(definition["object"]))})'
+        elif 'external_files' in definition:
             from .imports import checked_paths
             files=checked_paths(definition)
-            return f'SELECT * FROM read_parquet([{",".join(literal(path) for path in files)}],hive_partitioning={str(definition.get("hive_partitioning",False)).lower()},union_by_name=true)'
-        path = (storage.catalog_path().parent / definition['path']).resolve()
-        if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file():
-            raise HTTPException(404, '데이터 파일이 없습니다.')
-        return f'SELECT * FROM read_parquet({literal(path)})'
+            relation = f'read_parquet([{",".join(literal(path) for path in files)}],hive_partitioning={str(definition.get("hive_partitioning",False)).lower()},union_by_name=true)'
+        else:
+            path = (storage.catalog_path().parent / definition['path']).resolve()
+            if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file():
+                raise HTTPException(404, '데이터 파일이 없습니다.')
+            relation = f'read_parquet({literal(path)})'
+        return relation if as_relation else f'SELECT * FROM {relation}'
     if kind == 'join':
         left = source(definition['left_id'], seen)
         right = source(definition['right_id'], seen)
@@ -209,7 +217,8 @@ def _source(identifier: str, seen=None) -> str:
         on = ' AND '.join(f'l.{ident(key["left"])} = r.{ident(key["right"])}' for key in definition['keys'])
         if definition.get('null_join_key'): on='FALSE'
         how = {'inner':'INNER','left':'LEFT','right':'RIGHT','full':'FULL'}[definition['how']]
-        return f'SELECT {",".join(select)} FROM ({left}) l {how} JOIN ({right}) r ON {on}'
+        statement = f'SELECT {",".join(select)} FROM ({left}) l {how} JOIN ({right}) r ON {on}'
+        return f'({statement})' if as_relation else statement
     if kind == 'pivot':
         parent = source(definition['source_id'], seen)
         columns = definition['source_columns']
@@ -220,5 +229,6 @@ def _source(identifier: str, seen=None) -> str:
         measure = finite(definition['value']) if numeric(columns[definition['value']]) else ident(definition['value'])
         aggregate = {'sum':'sum','mean':'avg','count':'count','median':'median','min':'min','max':'max'}[definition['aggregation']]
         measures = [f'{aggregate}(CASE WHEN CAST({ident(definition["column"])} AS VARCHAR)={literal(value)} THEN {measure} END) AS {ident(value)}' for value in definition['values']]
-        return f'SELECT {",".join(keys+measures)} FROM ({parent}) WHERE {clause} GROUP BY {",".join(keys)}'
+        statement = f'SELECT {",".join(keys+measures)} FROM ({parent}) WHERE {clause} GROUP BY {",".join(keys)}'
+        return f'({statement})' if as_relation else statement
     raise HTTPException(422, '지원하지 않는 데이터 정의입니다.')

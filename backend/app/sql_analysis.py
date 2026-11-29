@@ -132,21 +132,51 @@ def _run(identifier, request: AnalysisConfig, filters=None, source_override=None
     return value
 
 
+def _descriptive(source, profile, columns, request, filters):
+    from .features.analytics.adaptive import annotate
+    from .features.analytics.descriptive_summary import sample, summarize
+
+    selection = ordinal = None
+    with e.session() as connection:
+        if filters:
+            dtypes = {name: column['dtype'] for name, column in columns.items()}
+            source = f'{source} WHERE {e.where(filters, dtypes)}'
+            profile = {**profile, 'rows': e.rows(connection, f'SELECT count(*) AS n FROM {source}')[0]['n']}
+        population = profile['rows']
+        if request.execution_mode == 'sample':
+            if filters and not population:
+                raise HTTPException(422, '필터 범위에 분석할 행이 없습니다.')
+            selection, ordinal = sample(connection, source, columns, request, profile)
+            population = selection.selected
+        rows, approximate = summarize(connection, source, columns, request.features, population, ordinal=ordinal)
+    result = result_base({'rows': population}, request.model_copy(update={'execution_mode': 'exact'}))
+    result['tables'] = [{'title': '기술 통계', 'columns': list(rows[0]), 'rows': rows}]
+    result['notes'] = [
+        ('선택 표본의 서버 집계' if selection else '전체 데이터의 서버 집계') + ' · 표준편차 ddof=1 · 결측/무한대 제외',
+        '100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.' if approximate else '정확한 사분위수',
+        ('Distinct counts are approximate. ' if approximate else 'Distinct counts are exact. ') +
+        'Non-numeric columns report counts, missingness, distinct counts and lexical/date ranges; numeric-only statistics are blank.',
+    ]
+    result['approximate_unique'] = result['approximate_quantiles'] = approximate
+    return clean(annotate(result, selection, request) if selection else result)
+
+
 def _execute(identifier, request: AnalysisConfig, filters=None, source_override=None, profile_override=None):
     if request.tuning.enabled and request.method not in {'logistic_classification','random_forest_classification','gradient_boosting_classification','autoregression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
         raise HTTPException(422, 'This method does not support automatic parameter search.')
     profile=profile_override or storage.metadata_profile(identifier)
-    numeric=[col['name'] for col in profile['columns'] if col['numeric']]
+    columns={column['name']:column for column in profile['columns']}
+    numeric=[name for name,column in columns.items() if column['numeric']]
     from .features.analytics.aggregate_handlers import get_handler
     from .features.analytics.ordered_handlers import get_handler as ordered_handler
     handler=get_handler(request.method) or ordered_handler(request.method)
     if handler is not None:
-        handler.validate_roles(request,{c['name']:c for c in profile['columns']})
+        handler.validate_roles(request,columns)
         source=source_override or e.source(identifier)
         with e.session() as connection:
             if filters:
-                columns={c['name']:c['dtype'] for c in profile['columns']}
-                source=f'SELECT * FROM ({source}) WHERE {e.where(filters,columns)}'
+                dtypes={name:column['dtype'] for name,column in columns.items()}
+                source=f'SELECT * FROM ({source}) WHERE {e.where(filters,dtypes)}'
                 count=e.rows(connection,f'SELECT count(*) AS n FROM ({source})')[0]['n']
                 profile={**profile,'rows':count}
             return clean(handler.run_sql(connection,source,request,profile))
@@ -155,26 +185,40 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
     count_error=numeric_feature_count_error(request.method,features)
     if count_error:
         raise HTTPException(422,count_error)
+    source=source_override
     if request.method=='descriptive':
         from .features.analytics.descriptive_order import source_ordered_features
-        features=source_ordered_features(features,(column['name'] for column in profile['columns']))
+        features=source_ordered_features(features,columns)
     request=request.model_copy(update={'features':features})
     from .features.analytics.column_batches import run_columns
     if request.method in INDEPENDENT and len(features)>1:
         return run_columns(request,lambda spec:_run(identifier,spec,filters,source_override,profile_override))
-    if not features or any(col not in ({c['name'] for c in profile['columns']} if request.method=='descriptive' else numeric) for col in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
-    source=source_override or e.source(identifier)
+    allowed=columns if request.method=='descriptive' else set(numeric)
+    if not features or any(name not in allowed for name in features): raise HTTPException(422,'분석할 수치형 열을 선택해 주세요.')
+    if request.method=='descriptive':
+        from .features.analytics.descriptive_summary import SAMPLE_FRAME_CELLS, SAMPLE_FRAME_COLUMNS
+        wide_sample = request.execution_mode == 'sample' and (
+            len(features) > SAMPLE_FRAME_COLUMNS or
+            len(features) * min(profile['rows'], request.sample_size) > SAMPLE_FRAME_CELLS
+        )
+        native_full = request.execution_mode in {'auto','exact'}
+        if native_full or wide_sample:
+            relation=f'({source_override})' if source_override else e.source(identifier,as_relation=True)
+            # Only a direct physical scan has a stable ordinal across projections.
+            if native_full or relation.startswith('read_parquet('):
+                return _descriptive(relation,profile,columns,request,filters)
+            source=source_override or f'SELECT * FROM {relation}'
+    source=source or e.source(identifier)
     from .advanced_analysis import REGRESSIONS, CHANGES
     if request.method in CHANGES | {'ruptures','autoregression'} and request.execution_mode == 'sample': raise HTTPException(422,'변화 탐지는 표본 순서 왜곡을 방지하기 위해 전체 분석만 지원합니다.')
     from .features.analytics.service import METHODS as new_methods
     extras=([request.target, *request.order_keys, request.event_column, request.group] if request.method in new_methods and request.method not in {'gaussian_mixture','ks_2samp','agglomerative_clustering','bootstrap_mean_ci','hdbscan'} else [])+([request.target] if request.method in REGRESSIONS or request.method in {'regression','regression_compare'} else [])+(request.order_keys if request.method in CHANGES else [])+([request.group] if request.method in {'ks_2samp','ttest','anova','mannwhitney','kruskal','levene'} else [])
     names=list(dict.fromkeys(features+[name for name in extras if name]))
-    available={col['name'] for col in profile['columns']}
-    names=[name for name in names if name in available]
+    names=[name for name in names if name in columns]
     with e.session() as connection:
         if filters:
-            columns = {col['name']: col['dtype'] for col in profile['columns']}
-            source = f'SELECT * FROM ({source}) WHERE {e.where(filters, columns)}'
+            dtypes = {name: column['dtype'] for name, column in columns.items()}
+            source = f'SELECT * FROM ({source}) WHERE {e.where(filters, dtypes)}'
             count = e.rows(connection, f'SELECT count(*) AS n FROM ({source})')[0]['n']
             profile = {**profile, 'rows': count}
             if not count and (request.execution_mode == 'sample' or request.method not in {'descriptive', 'correlation'}):
@@ -211,29 +255,6 @@ def _execute(identifier, request: AnalysisConfig, filters=None, source_override=
                         frame=connection.execute(f'SELECT {",".join(e.ident(name) for name in names)} FROM ({selected}) LIMIT {selection.selected+1}').fetchdf()
                     return clean(annotate_selection(run_frame(frame,effective),selection,request,frame))
         result=result_base(profile,request)
-        if request.method=='descriptive':
-            approximate=profile['rows']>100000
-            quantile='approx_quantile' if approximate else 'quantile_cont'
-            rows=[];dtypes={c['name']:c['dtype'] for c in profile['columns']}
-            for offset in range(0,len(features),48):
-                batch=features[offset:offset+48];terms=[]
-                for i,col in enumerate(batch):
-                    v=e.finite(col) if col in numeric else f'CAST({e.ident(col)} AS VARCHAR)'
-                    distinct=f'least(approx_count_distinct({v}),count({v}))' if approximate else f'count(DISTINCT {v})'
-                    expressions={'count':f'count({v})','unique':distinct,'min':f'min({v})','max':f'max({v})'}
-                    if col in numeric:expressions.update({'mean':f'avg({v})','std':f'stddev_samp({v})','25':f'{quantile}({v},0.25)','50':f'{quantile}({v},0.5)','75':f'{quantile}({v},0.75)','skewness':f'skewness({v})'})
-                    for key,expr in expressions.items():terms.append(f'{expr} AS {key if not key.isdigit() else "q"+key}_{i}')
-                record=e.rows(connection,f'SELECT {",".join(terms)} FROM ({source})')[0]
-                for i,col in enumerate(batch):
-                    row={'column':col,'dtype':dtypes[col]}
-                    for key in ['count','unique','mean','std','min','25','50','75','max','skewness']:row[key+'%' if key.isdigit() else key]=record.get(f'{key if not key.isdigit() else "q"+key}_{i}')
-                    row['missing']=profile['rows']-row['count'];rows.append(row)
-            result['tables']=[{'title':'기술 통계','columns':list(rows[0]),'rows':rows}]
-            result['notes']=['전체 데이터의 서버 집계 · 표준편차 ddof=1 · 결측/무한대 제외', '100,000행 초과 데이터의 사분위수는 t-digest 근사입니다.' if quantile=='approx_quantile' else '정확한 사분위수']
-            result['notes'].append(('Distinct counts are approximate. ' if approximate else 'Distinct counts are exact. ')+'Non-numeric columns report counts, missingness, distinct counts and lexical/date ranges; numeric-only statistics are blank.')
-            result['approximate_unique']=approximate
-            result['approximate_quantiles']=quantile=='approx_quantile'
-            return clean(result)
         if request.method=='correlation' and request.correlation=='pearson':
             if len(features)<2: raise HTTPException(422,'수치형 열을 2개 이상 선택해 주세요.')
             terms=[]

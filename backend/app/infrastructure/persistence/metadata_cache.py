@@ -6,7 +6,7 @@ import pickle
 
 def table_dimensions(profile):
     return {'rows': profile.get('rows'), 'columns': [
-        {'name': column['name'], 'dtype': column['dtype']}
+        {key: column[key] for key in ('name', 'dtype', 'missing', 'unique', 'unique_approximate') if key in column}
         for column in (profile.get('columns') or [])
     ]}
 

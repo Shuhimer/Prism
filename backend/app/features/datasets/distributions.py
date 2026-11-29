@@ -1,7 +1,8 @@
 """Column distributions with explicit row selection and bounded result payloads.
 
-Full-data histograms and top categories aggregate in Polars, without collecting
-source rows into Python. Sampling is reproducible across columns of one version.
+Full-data histograms and top categories aggregate in the query engine, without
+collecting source rows into Python. Sampling is reproducible across columns of
+one version.
 """
 
 from typing import Literal
@@ -14,6 +15,7 @@ from ...query_models import CrossFilter, RelatedFilter, TableFilter, TableQuery
 
 DEFAULT_ROWS = 10_000
 MAX_ROWS = 1_000_000
+CATEGORY_SPILL_GROUPS = 200_000
 
 
 class DistributionRequest(BaseModel):
@@ -173,13 +175,33 @@ def _distribution(identifier: str, spec: DistributionRequest, *, worker: bool = 
     import polars as pl
 
     from ...execution import backend
-    reason=p.unsafe_reason(resolved) if backend()=='polars' else None
-    if backend()=='duckdb' or reason:
+    from ..relationships.execution import spill_reason
+    preferred=backend()
+    reason=(spill_reason() or p.unsafe_reason(resolved)) if preferred=='polars' else None
+    source_identifier=identifier if spec.related_filters else resolved
+    frame=schema=None
+    if preferred=='polars' and not reason and spec.mode=='all':
+        from .quality import cached_profile
+        profile=cached_profile(resolved) or {}
+        column=next((col for col in profile.get('columns',[]) if col['name']==spec.column),{})
+        dtype=column.get('dtype')
+        if dtype is None:
+            frame=p.source(source_identifier)
+            schema=frame.collect_schema()
+            if spec.column in schema:
+                dtype=p.dtype_name(schema[spec.column])
+        groups=column.get('unique')
+        if groups is None:
+            groups=profile.get('rows')
+        if dtype=='VARCHAR' and (groups is None or groups>CATEGORY_SPILL_GROUPS):
+            reason='High-cardinality category counts use disk spill'
+    if preferred=='duckdb' or reason:
         from .distribution_sql import summarize as sql_summary
         return {'dataset_id':identifier,'version_id':resolved,'column':spec.column,'status':'ready',
-                **sql_summary(resolved,spec),'fallback_reason':reason}
-    frame = p.source(resolved, seen=set())
-    schema = frame.collect_schema()
+                **sql_summary(source_identifier,spec),'fallback_reason':reason}
+    if frame is None:
+        frame = p.source(source_identifier)
+        schema = frame.collect_schema()
     if spec.column not in schema:
         raise HTTPException(422, "Unknown distribution column")
     if schema[spec.column].is_nested() or schema[spec.column] in {pl.Binary, pl.Object}:

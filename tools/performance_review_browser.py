@@ -207,6 +207,8 @@ def reading_view_checks(review,page,url):
         page.goto(url+'/?board=performance-review')
         expect(page.locator('.canvas-stage')).to_be_visible(timeout=30000)
         page.wait_for_timeout(400)
+        # Charts already requested by this board can be served from its result cache.
+        before_reading = {item.get('y') for item in requests}
         requests.clear()
         page.locator('[data-report-action="present"]').click()
         expect(page.locator('.report-view-controls')).to_be_visible(timeout=30000)
@@ -218,7 +220,9 @@ def reading_view_checks(review,page,url):
             page.get_by_role('button',name='Dashboard PNG',exact=True).click()
         download.value.save_as(review.output/'reading-view-export.png')
         review.report['reading_view_chart_requests_during_export_y']=[item.get('y') for item in requests]
-        assert all(f'feature_{index:03}' in review.report['reading_view_chart_requests_during_export_y'] for index in range(12)),review.report['reading_view_chart_requests_during_export_y']
+        fetched = before_reading.union(review.report['reading_view_chart_requests_during_export_y'])
+        assert {f'feature_{index:03}' for index in range(12)} <= fetched, fetched
+        expect(page.locator('.report-reading-item [data-chart-ready="true"]')).to_have_count(12,timeout=30000)
         expect(page.locator('.report-reading-item .chart-canvas')).to_have_count(12,timeout=30000)
         expect(page.locator('.report-reading-item[data-chart-deferred="true"]')).to_have_count(0,timeout=30000)
         review.check('Workspace Reading view export wakes all 12 widgets and produces a full dashboard PNG')

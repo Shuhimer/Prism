@@ -16,7 +16,7 @@ def profile(identifier):
         from . import polars_engine as p
         reason=p.unsafe_reason(identifier)
         if not reason: return p.profile(identifier)
-    return storage.profile_source(engine.source(identifier))
+    return storage.profile_source(engine.source(identifier,seen=set()),definition=storage.definition(identifier))
 
 
 def _chart(identifier,config):
@@ -56,12 +56,22 @@ def _query(identifier,spec):
             selected,limit,window=engine.query_window(columns,spec)
             definition=storage.definition(identifier)
             kind=definition['kind']
-            row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
-            frame=table_operations.polars_filter(p.source(identifier),spec,columns)
-            ordered=frame
+            sort_names,descending,ordinal=(),(),None
             if spec.sort or kind!='file':
-                names,descending=table_operations.ordering(spec,columns)
-                ordered=frame.sort(names,descending=descending,nulls_last=True,maintain_order=True)
+                sort_names,descending,ordinal=table_operations.ordering(spec,columns,physical_profile=profile if kind=='file' else None)
+                if selected and table_operations.sorted_page_requires_spill(profile['rows'],len(set(sort_names).union(selected))):
+                    from .relational import table_query
+                    return {**table_query(identifier,spec,profile=profile,definition=definition),'engine':'duckdb'}
+            row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
+            if ordinal is None:
+                source=p.source(identifier)
+            else:
+                from .features.relationships.execution import polars as apply_relationships
+                source=apply_relationships(identifier,p.source(identifier,seen=set()).with_row_index(ordinal))
+            frame=table_operations.polars_filter(source,spec,columns)
+            ordered=frame
+            if sort_names:
+                ordered=frame.sort(sort_names,descending=descending,nulls_last=True,maintain_order=True)
                 if spec.sort: row_order='user_sorted'
             filtered=bool(spec.filters or spec.related_filters or spec.table_filters)
             key=paging.count_key(identifier,spec,definition,'polars') if filtered else None

@@ -40,7 +40,19 @@ scratch cap은 미리 확보되는 디스크 용량이 아니다. 컨테이너 �
 - 자유 Python Job 1개: 두 컨테이너 합산 CPU request 300m / limit 3, RAM request 288Mi / 기본 limit 2176Mi(`2Gi + 128Mi`). executor `pythonPreparation.memory` 변경 시 다시 계산한다. `/tmp` 256Mi와 출력 최대값+1Mi의 메모리 emptyDir 사용량도 Pod 메모리 계획에 포함한다. 동시에 실행하는 Job 수만큼 증가하며 기존 batch worker 자원도 계속 사용한다.
 - [platform.yaml](../examples/platform.yaml)의 PostgreSQL 3개 + RabbitMQ 3개는 추가 CPU request 6 / limit 18, RAM request 12 / limit 36Gi, PVC 합계 360Gi(3×100Gi + 3×20Gi)이다. operator·S3·Ingress·OIDC·모니터링 자원은 미포함이다. [SeaweedFS 평가 예제](../examples/seaweed-values.yaml)의 명시된 data PVC는 112Gi이며 외부 차트가 추가하는 자원/기본값은 렌더링해서 확인한다.
 
-기능별 한도는 노드의 물리적 여유와 함께 설정한다. 예제는 업로드 한도를 1GiB(`runtime.maxUploadBytes: 1073741824`)로 낮춰 시작한다. 앱 기본 5GiB 한도로 올리려면 처리 중 동시 파일·spill 여유를 먼저 확보한다. 예제의 `runtime.cacheBytes: 2147483648`은 **전체 객체 staging cache**의 2GiB 예산이다. Parquet 조회의 range cache와 쿼리 메모리·spill·업로드/내보내기 파일까지 포함한 총 RAM/디스크 제한이 아니다. 범위 읽기를 사용해도 CSV/Excel/연결 파일 staging은 전체 객체를 저장할 수 있다. `PRISM_RANGE_BLOCK_BYTES`(기본 1MiB), `PRISM_RANGE_CACHE_BYTES`(기본 64MiB), `PRISM_SOURCE_SCHEDULE_SECONDS`(기본 5초)는 현재 별도 chart values 키가 없으며 필요한 경우 `runtime.existingSecret` 환경변수로 지정한다. 실제 range cache 최소 예산은 block 크기다. Pod별 worker concurrency는 1이므로 메모리 부족을 replica 증가만으로 해결하지 않는다.
+기능별 한도는 노드의 물리적 여유와 함께 설정한다. 예제는 업로드 한도를 1GiB(`runtime.maxUploadBytes: 1073741824`)로 낮춰 시작한다. 앱 기본 5GiB 한도로 올리려면 처리 중 동시 파일·spill 여유를 먼저 확보한다. 예제의 `runtime.cacheBytes: 2147483648`은 **전체 객체 staging cache**의 2GiB 예산이다. Parquet 조회의 range cache와 쿼리 메모리·spill·업로드/내보내기 파일까지 포함한 총 RAM/디스크 제한이 아니다. 범위 읽기를 사용해도 CSV/Excel/연결 파일 staging은 전체 객체를 저장할 수 있다. `PRISM_RANGE_BLOCK_BYTES`(기본 1MiB), `PRISM_RANGE_CACHE_BYTES`(기본 64MiB), `PRISM_SOURCE_SCHEDULE_SECONDS`(기본 5초)는 현재 별도 chart values 키가 없으며 필요한 경우 `runtime.existingSecret` 환경변수로 지정한다. 실제 range cache 최소 예산은 block 크기다. 단일 작업에서 메모리가 부족하면 해당 워커의 메모리와 spill 디스크 사용량을 함께 확인한다.
+
+## 워커 병렬 처리
+
+Helm 워커는 시작할 때 컨테이너의 CPU·메모리 한도를 읽어 Celery prefork 프로세스 수를 정한다. 독립적인 작업은 여러 자식에서 동시에 실행하고, 각 자식에서는 Polars가 할당된 스레드로 Parquet를 읽고 집계한다. 기본 설정에서 **2 CPU·4 GiB**는 **1프로세스 × 2스레드**, **8 CPU·16 GiB**는 **4프로세스 × 2스레드**가 된다. 작업이 1개뿐이면 그 작업을 맡은 프로세스만 실행한다. 워크스페이스별 실행 한도와 큐에 대기 중인 작업 수도 실제 동시 처리량에 영향을 준다.
+
+| 운영 목적 | 워커별 Helm 값 |
+| --- | --- |
+| 여러 사용자의 짧은 조회를 동시 처리 | `workers.interactive.maxProcesses`로 프로세스 상한 설정. 기본 4 |
+| 대형 배치 하나에 CPU와 메모리 집중 | `workers.batch.maxProcesses: 1` |
+| 동시 실행 작업당 메모리 여유 확대 | `workers.batch.processMemoryMiB` 또는 `workers.interactive.processMemoryMiB`를 실측 RSS 기준으로 높임. 기본 3072 |
+
+워커는 관리자 프로세스 등을 위한 여유를 뺀 뒤 메모리와 CPU 양쪽에 들어가는 프로세스 수를 선택한다. 작업당 메모리 값은 동시성 산정 기준이다. 작업 하나가 이 값을 초과할 수 있으며, RSS가 자식 예산을 넘으면 **작업이 끝난 뒤** 자식을 교체한다. 컨테이너 전체의 강제 한도는 Kubernetes 메모리 limit이다. DuckDB 쿼리의 기본 메모리 설정은 256MB이며 세션별로 적용된다. 메모리·scratch 공간이 작은 환경에서는 Pod 수나 동시성을 올리기 전에 대표 데이터로 RSS, 임시 디스크, 대기 시간을 확인한다.
 
 ## 노드 분산·drain·dispatcher 진행 감시
 

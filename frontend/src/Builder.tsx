@@ -66,7 +66,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const batchScope=`${dataset?.id}:${config.kind}`;
   const batchMode=customBatch||(!editing&&!config.metric&&batchChartKinds.has(config.kind)&&batchSelection?.scope===batchScope);
   const batchNames=batchMode&&!customBatch?batch.map(chart=>chart.y):[];
-  const batchIssues=batch.flatMap(item=>chartInputIssues(item,dataset));
+  const batchIssues=useMemo(()=>[...new Set(batch.flatMap(item=>chartInputIssues(item,dataset)))],[batch,dataset]);
   const [computed, setComputed] = useState<{key:string;value:ChartResult}|null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -173,7 +173,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
           {t('Show primary measure as points')}
         </label>}
         <ChartInputs ySelection={batchMode&&!customBatch?{value:batchNames,onChange:names=>{setBatchSelection({scope:batchScope,names});if(names[0]&&names[0]!==config.y)setConfig(changeChartInput(config,mappingDataset,'y',names[0]));}}:undefined} issues={batchMode?[]:inputIssues} dataset={mappingDataset} config={config} setConfig={setConfig} />
-        {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{[...new Set(batchIssues)].map(message=><li key={message}>{t(message)}</li>)}</ul>}
+        {batchMode&&!!batchIssues.length&&<ul className="chart-input-issues" role="alert">{batchIssues.map(message=><li key={message}>{t(message)}</li>)}</ul>}
       </div>
       <div className="config-section"><span className="config-label">{t("기본 설정")}</span><label className="field"><span>{t("차트 제목")}</span><input value={config.title} maxLength={120} onChange={event => setConfig({...config,title:event.target.value,auto_title:false})} /></label></div>
       <details className="advanced-settings"><summary>{tx("고급 설정 · 필터와 스타일{0}",[config.filter_column ? t(" (필터 적용 중)") : ''])}</summary><div className="config-section"><span className="config-label"><Filter size={13} /> {t("데이터 필터")}</span><SelectField label={t("필터 열")} disabled={!!config.metric} value={config.filter_column} onChange={value => setConfig({...config,filter_column:value,filter_value:''})} options={choices()} empty={t("필터 없음")} />{config.filter_column && <><SelectField label={t("조건")} disabled={!!config.metric} value={config.filter_op} onChange={value => change('filter_op', value as ChartConfig['filter_op'])} options={[{ value: 'contains', label: t("문자열 포함") }, { value: 'eq', label: t("같음") }, { value: 'gt', label: t("숫자 초과 (>)") }, { value: 'lt', label: t("숫자 미만 (<)") }]} /><label className="field"><span>{t("기준값")}</span><input disabled={!!config.metric} value={config.filter_value} placeholder={t("비어 있으면 전체 데이터")} onChange={e => change('filter_value', e.target.value)} /></label></>}</div>

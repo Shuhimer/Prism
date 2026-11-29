@@ -57,3 +57,5 @@ bash scripts/run-local.sh --env-file .env.local
 홈의 **새 워크스페이스**로 공간을 나눌 수 있습니다. 기본 `local` 데이터, 공간 목록 `workspace-directory.sqlite3`, 추가 공간의 `workspaces/<id>/` 파일까지 데이터 디렉터리 전체를 백업하세요. 팀 서비스로 이전할 때는 별도의 클러스터를 설치하고 원본을 다시 등록한 뒤 대시보드의 데이터 참조와 공유 권한을 확인합니다. [팀 서비스 설치](02-cluster.md). AI·Python·메일까지 포함한 팀 서비스는 [전체 기능 설치](08-full-service.md)를 따릅니다.
 
 개발용 자동 새로고침, Docker 수동 실행 및 로컬 클러스터 시험은 별도 절차를 따르세요. [개발·수동 실행](reference/local-manual.md)
+
+로컬 실행 스크립트와 Docker 기본 명령은 CPU·메모리 여유에 따라 Polars 스레드를 배분합니다. 화면 조회와 백그라운드 작업이 자원을 나눠 쓰도록 단일 작업의 기본 상한은 8스레드입니다. 여러 사용자와 독립적인 작업을 별도 프로세스에서 처리하려면 [클러스터 워커 구성](reference/cluster-capacity.md#워커-병렬-처리)을 사용하세요.

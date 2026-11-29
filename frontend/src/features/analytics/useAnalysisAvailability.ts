@@ -10,18 +10,17 @@ export const AnalysisAvailabilityContext=createContext<AnalysisAvailability|null
 /** One lightweight metadata request per settled configuration; never start a profile scan. */
 export function useAnalysisAvailability(dataset:Dataset|null,config:AnalysisConfig|null):AnalysisAvailability|null {
   const source=useMemo(()=>JSON.stringify([analysisDatasetToken(dataset),dataset?.summary]),[dataset]);
-  const configuration=JSON.stringify(config&&!hasIncompleteNumbers(config)?analysisPayload(config):config?{method:config.method,features:config.features}:null);
-  const key=JSON.stringify([source,configuration]);
-  const [cached,setCached]=useState<{source:string;key:string;value:AnalysisAvailability}|null>(null);
+  const configuration=useMemo(()=>JSON.stringify(config&&!hasIncompleteNumbers(config)?analysisPayload(config):config?{method:config.method,features:config.features}:null),[config]);
+  const [cached,setCached]=useState<{source:string;configuration:string;value:AnalysisAvailability}|null>(null);
   useEffect(()=>{
     if(!dataset)return;
     const controller=new AbortController();
     const timer=setTimeout(()=>{
       api<AnalysisAvailability>(`/datasets/${encodeURIComponent(dataset.id)}/analysis/availability`,{...post({config:JSON.parse(configuration)}),signal:controller.signal})
-        .then(value=>{if(!controller.signal.aborted)setCached({source,key,value});}).catch(()=>{/* The existing preflight remains authoritative if metadata is unavailable. */});
+        .then(value=>{if(!controller.signal.aborted)setCached({source,configuration,value});}).catch(()=>{/* The existing preflight remains authoritative if metadata is unavailable. */});
     },150);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[dataset?.id,source,key,configuration]);
+  },[dataset?.id,source,configuration]);
   if(!dataset||cached?.source!==source)return null;
-  return cached.key===key?cached.value:{...cached.value,roles:{},config_issues:[]};
+  return cached.configuration===configuration?cached.value:{...cached.value,roles:{},config_issues:[]};
 }

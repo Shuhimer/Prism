@@ -36,7 +36,7 @@ case "$PRISM_INSTALL_MODE" in
       prism_die 'Local installation is incomplete. Run ./scripts/install.sh --mode local first.'
     export DATA_VIZ_MODE=local DATA_VIZ_DATA_DIR="$data_dir" PRISM_STATIC_DIR="$PRISM_ROOT/frontend/dist"
     printf 'Starting Prism at %s (Ctrl+C to stop).\n' "$url"
-    exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "$port"
+    exec .venv/bin/python -m app.bootstrap.compute_runtime api --host 127.0.0.1 --port "$port"
     ;;
   docker)
     image=$(prism_local_image)
@@ -64,7 +64,7 @@ case "$PRISM_INSTALL_MODE" in
     runtime_env=(--env DATA_VIZ_MODE=local)
     for key in PRISM_MODEL_SIGNING_KEY PRISM_CONNECTOR_ENCRYPTION_KEY PRISM_AI_ENCRYPTION_KEY \
                PRISM_SMTP_ENCRYPTION_KEY PRISM_AI_ALLOWED_HOSTS PRISM_DEFAULT_LANGUAGE \
-               PRISM_DEFAULT_TIMEZONE DATA_VIZ_MAX_UPLOAD_BYTES; do
+               PRISM_DEFAULT_TIMEZONE DATA_VIZ_MAX_UPLOAD_BYTES POLARS_MAX_THREADS DATA_VIZ_QUERY_THREADS; do
       if [[ -n ${!key:-} ]]; then runtime_env+=(--env "$key"); fi
     done
     printf 'Starting Prism at %s (Ctrl+C to stop).\n' "$url"

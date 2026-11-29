@@ -6,7 +6,7 @@ import json
 import os
 import sqlite3
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -94,7 +94,7 @@ def metadata_entry(function):
 def metadata_profile(identifier):
     """Request-only profile snapshot; revalidate visibility/dependencies on reuse."""
     from threading import get_ident
-    from copy import deepcopy
+    import pickle
     from .cluster.context import identity
     state = _metadata_profiles.get()
     if state is None or not state['active'] or state['thread'] != get_ident():
@@ -106,12 +106,14 @@ def metadata_profile(identifier):
     if key not in cache:
         value = get(identifier)
         key = cache_key()
-        cache[key] = value
-    else:
-        from . import assets
-        assets.visible('dataset', identifier)
-        authorize_payload({'identifier': identifier})
-    return deepcopy(cache[key])
+        # Only serialize the local metadata object produced by get(). This
+        # private request cache accepts no serialized input from callers.
+        cache[key] = pickle.dumps(value, protocol=5)
+        return value
+    from . import assets
+    assets.visible('dataset', identifier)
+    authorize_payload({'identifier': identifier})
+    return pickle.loads(cache[key])
 
 
 # Compatibility for existing chart integrations.
@@ -190,45 +192,112 @@ def _local_definition(identifier, row):
     return result
 
 
-def profile_source(sql):
+@contextmanager
+def _profile_parquet(definition):
+    """Reuse one immutable Parquet reader for narrow fixed-width profile batches."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    with ExitStack() as resources:
+        reader=None
+        try:
+            if 'object' in definition:
+                from .cluster import ranged
+                bound,metadata=ranged.footer(definition['object'])
+                file=resources.enter_context(ranged.S3RangeFile(bound))
+                reader=resources.enter_context(pq.ParquetFile(file,metadata=metadata))
+            elif 'external_files' in definition:
+                from .imports import checked_paths
+                paths=checked_paths(definition)
+                if len(paths)==1 and not definition.get('hive_partitioning'):
+                    reader=resources.enter_context(pq.ParquetFile(paths[0]))
+            elif 'path' in definition:
+                path=(catalog_path().parent/definition['path']).resolve()
+                if path.is_relative_to(catalog_path().parent.resolve()) and path.is_file():
+                    reader=resources.enter_context(pq.ParquetFile(path))
+        except (OSError,pa.ArrowException):
+            pass
+        yield reader
+
+
+def _profile_batches(connection, sql, columns, approximate, reader):
     import duckdb
+    from pyarrow import ArrowException
     from . import engine
     from .features.datasets.profile_numeric import needs_recovery, recover_chunk, summary_column
+    from pyarrow.types import is_float32, is_float64, is_integer
+
+    result_columns=[]; summary=[]
+    items=list(columns.items())
+    arrow_schema=reader.schema_arrow if reader is not None else None
+    if arrow_schema is not None and (len(arrow_schema)!=len(columns) or set(arrow_schema.names)!=set(columns)):
+        reader=None
+    if reader is not None:
+        # These projections contain few rows. Independent DuckDB threads can
+        # allocate duplicate distinct states without improving scan throughput.
+        connection.execute('SET threads=1')
+    # Wide schemas remain valid without building an unbounded SQL expression
+    # or aggregate state. Large and variable-width projections stay in SQL.
+    for start in range(0,len(items),engine.PROFILE_BATCH_COLUMNS):
+        chunk=items[start:start+engine.PROFILE_BATCH_COLUMNS]
+        terms=[]
+        source=f'({sql})'
+        projected_types=[arrow_schema.field(name).type for name,_ in chunk] if reader is not None else []
+        projected=bool(projected_types) and all(is_integer(dtype) or is_float32(dtype) or is_float64(dtype)
+                                                for dtype in projected_types)
+        if projected:
+            try:
+                batch=reader.read(columns=[name for name,_ in chunk],use_threads=False)
+            except (OSError,ArrowException):
+                projected=False
+            else:
+                connection.register('_prism_profile_batch',batch)
+                source='_prism_profile_batch'
+        for index,(name,dtype) in enumerate(chunk):
+            col=engine.ident(name)
+            distinct=f'approx_count_distinct({col})' if approximate else f'count(DISTINCT {col})'
+            terms += [f'count(*)-count({col}) AS m{index}',f'{distinct} AS u{index}']
+            if engine.numeric(dtype):
+                val=engine.finite(name)
+                terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}', f'stddev_samp({val}) AS s{index}',
+                          f'{"approx_quantile" if approximate else "quantile_cont"}({val},0.5) AS d{index}',
+                          f'count(*) FILTER (WHERE {val} NOT IN (0,1)) AS b{index}',
+                          (f'approx_count_distinct({val})' if approximate else f'count(DISTINCT {val})')+f' AS f{index}']
+        recovery_sql=f'SELECT * FROM {source}' if projected else sql
+        try:
+            try:
+                stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM {source}')[0]
+            except duckdb.OutOfRangeException:
+                stats=recover_chunk(connection,recovery_sql,chunk,approximate)
+            else:
+                if needs_recovery(stats,chunk):
+                    stats=recover_chunk(connection,recovery_sql,chunk,approximate)
+        finally:
+            if projected:
+                connection.unregister('_prism_profile_batch')
+        for index,(name,dtype) in enumerate(chunk):
+            is_numeric=engine.numeric(dtype)
+            result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
+            if is_numeric: summary.append(summary_column(stats,index,name,approximate))
+    return result_columns,summary
+
+
+def profile_source(sql, *, definition=None):
+    from . import engine
     with engine.session() as connection:
+        # DESCRIBE emits one result row per column. Keep its chunks in schema
+        # order even when the result spans multiple native vectors.
+        connection.execute('SET preserve_insertion_order=true')
         columns = engine.schema(connection,sql)
+        connection.execute('SET preserve_insertion_order=false')
         if not columns: raise HTTPException(422, '데이터에 열이 없습니다.')
         if any('[]' in dtype or dtype.startswith(('STRUCT','MAP','UNION')) for dtype in columns.values()):
             raise HTTPException(422, '중첩된 데이터 열은 지원하지 않습니다.')
         row_count = int(connection.execute(f'SELECT count(*) FROM ({sql})').fetchone()[0])
         approximate = row_count > 100_000
-        result_columns=[]; summary=[]
-        items=list(columns.items())
-        # Each plan contains at most 32 columns' aggregates. Wide schemas remain
-        # valid without building an unbounded SQL expression or aggregate state.
-        for start in range(0,len(items),engine.PROFILE_BATCH_COLUMNS):
-            chunk=items[start:start+engine.PROFILE_BATCH_COLUMNS]
-            terms=[]
-            for index,(name,dtype) in enumerate(chunk):
-                col=engine.ident(name)
-                distinct=f'approx_count_distinct({col})' if approximate else f'count(DISTINCT {col})'
-                terms += [f'count(*)-count({col}) AS m{index}',f'{distinct} AS u{index}']
-                if engine.numeric(dtype):
-                    val=engine.finite(name)
-                    terms += [f'count({val}) AS n{index}',f'avg({val}) AS a{index}',f'min({val}) AS l{index}',f'max({val}) AS h{index}', f'stddev_samp({val}) AS s{index}',
-                              f'{"approx_quantile" if approximate else "quantile_cont"}({val},0.5) AS d{index}',
-                              f'count(*) FILTER (WHERE {val} NOT IN (0,1)) AS b{index}',
-                              (f'approx_count_distinct({val})' if approximate else f'count(DISTINCT {val})')+f' AS f{index}']
-            try:
-                stats=engine.rows(connection,f'SELECT {",".join(terms)} FROM ({sql})')[0]
-            except duckdb.OutOfRangeException:
-                stats=recover_chunk(connection,sql,chunk,approximate)
-            else:
-                if needs_recovery(stats,chunk):
-                    stats=recover_chunk(connection,sql,chunk,approximate)
-            for index,(name,dtype) in enumerate(chunk):
-                is_numeric=engine.numeric(dtype)
-                result_columns.append({'name':name,'dtype':dtype,'numeric':is_numeric,'missing':stats[f'm{index}'],'unique':stats[f'u{index}'],'unique_approximate':approximate})
-                if is_numeric: summary.append(summary_column(stats,index,name,approximate))
+        bounded_numeric_batches=(definition is not None and definition['kind']=='file' and len(columns)>=engine.WIDE_PROFILE_COLUMNS
+                                 and row_count*engine.PROFILE_BATCH_COLUMNS<=engine.FIXED_PROFILE_BATCH_CELLS)
+        with (_profile_parquet(definition) if bounded_numeric_batches else nullcontext()) as reader:
+            result_columns,summary=_profile_batches(connection,sql,columns,approximate,reader)
         selected,limit,preview_meta=engine.preview_window(columns)
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
         preview=engine.rows(connection,f'SELECT {",".join(engine.ident(name) for name in selected)} FROM ({sql}) LIMIT {limit}',exact_decimals=True)

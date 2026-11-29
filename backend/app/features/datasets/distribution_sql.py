@@ -5,23 +5,26 @@ from ... import engine
 
 def summarize(identifier,spec):
     from ... import storage
-    columns={c['name']:c['dtype'] for c in storage.get(identifier)['columns']}
-    if spec.column not in columns:
-        from fastapi import HTTPException
-        raise HTTPException(422,'Unknown distribution column')
     import re
-    if re.search(r'\[\]|\b(?:ARRAY|STRUCT|LIST|MAP|UNION|BLOB|BINARY)\b',columns[spec.column],re.I):
-        from .distributions import unavailable
-        return unavailable()
-    numeric=engine.numeric(columns[spec.column])
     from ..tables.operations import sql_where
     from ...query_models import TableQuery
-    clause=sql_where(TableQuery(filters=spec.filters,table_filters=spec.table_filters),columns)
-    raw_source=f'SELECT * FROM ({engine.source(identifier)}) WHERE {clause}'
-    source=f'SELECT {engine.ident(spec.column)} AS value FROM ({raw_source})'
     materialized=storage.definition(identifier)['kind']=='file'
     with engine.session() as conn:
-        conn.execute('SET preserve_insertion_order=true')
+        source_sql=engine.source(identifier)
+        columns=engine.schema(conn,source_sql)
+        if spec.column not in columns:
+            from fastapi import HTTPException
+            raise HTTPException(422,'Unknown distribution column')
+        if re.search(r'\[\]|\b(?:ARRAY|STRUCT|LIST|MAP|UNION|BLOB|BINARY)\b',columns[spec.column],re.I):
+            from .distributions import unavailable
+            return unavailable()
+        numeric=engine.numeric(columns[spec.column])
+        clause=sql_where(TableQuery(filters=spec.filters,table_filters=spec.table_filters),columns)
+        raw_source=f'SELECT * FROM ({source_sql}) WHERE {clause}'
+        source=f'SELECT {engine.ident(spec.column)} AS value FROM ({raw_source})'
+        if materialized and spec.mode!='all':
+            conn.execute('SET threads=1')
+            conn.execute('SET preserve_insertion_order=true')
         total=None if spec.mode=='all' else conn.execute(f'SELECT count(*) FROM ({source})').fetchone()[0]
         mode=('random' if total>100000 else 'all') if spec.mode=='auto' else spec.mode
         n=min(total,spec.row_limit) if total is not None else 0;selected=source

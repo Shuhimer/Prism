@@ -5,12 +5,13 @@ import ts from 'typescript';
 import * as echarts from 'echarts/core';
 import * as charts from 'echarts/charts';
 import * as components from 'echarts/components';
+import * as features from 'echarts/features';
 import * as renderers from 'echarts/renderers';
 
 // Use the production registration list. Importing all of echarts masks missing components.
 const runtime=await readFile(new URL('../../src/features/charts/ChartView.tsx',import.meta.url),'utf8');
 const registrations=runtime.match(/echarts\.use\(\[([^\]]+)\]\)/)[1].split(',').map(name=>name.trim());
-echarts.use(registrations.map(name=>charts[name]||components[name]||renderers[name]));
+echarts.use(registrations.map(name=>charts[name]||components[name]||features[name]||renderers[name]));
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const missingnessOptionsURL=url(compile(await readFile(new URL('../../src/features/charts/missingnessOptions.ts',import.meta.url),'utf8')));

@@ -26,7 +26,6 @@ data:
   PRISM_STATIC_DIR: /app/frontend/dist
   TMPDIR: /scratch/tmp
   HOME: /scratch
-  POLARS_MAX_THREADS: '2'
   OMP_NUM_THREADS: '1'
   OPENBLAS_NUM_THREADS: '1'
   MKL_NUM_THREADS: '1'

@@ -10,6 +10,7 @@ class ApiError extends Error {constructor(status){super('request failed');this.s
 globalThis.previewMocks={api:(...args)=>{calls.push(args);return handler(...args);},ApiError,post:body=>({method:'POST',body:JSON.stringify(body)}),selectedWorkspace:()=>workspace};
 const module=await import('data:text/javascript;base64,'+Buffer.from('const {api,ApiError,post,selectedWorkspace}=globalThis.previewMocks;\n'+js).toString('base64'));
 const dataset={id:'d',columns:['x','a','b','c','d','e'].map(name=>({name,numeric:true}))};
+dataset.columns.push(...Array.from({length:24},(_,index)=>({name:String(index),numeric:true})));
 const config=y=>({kind:'scatter',x:'x',y,point_mode:'sample',max_points:5000});
 const request=(y,signal=new AbortController().signal,overrides={})=>{const c={...config(y),...overrides};return module.requestChartPreview(dataset,'v1',c,c,signal);};
 const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
@@ -44,4 +45,40 @@ test('keeps different X axes and relationship revisions out of shared batches',a
 test('default workspace is omitted and queued requests do not switch workspaces',async()=>{
  calls=[];workspace='';handler=async()=>({data:[]});await request('a');assert.equal(calls[0][0],'/datasets/d/chart');
  calls=[];const pending=request('a');workspace='w';await assert.rejects(pending,{name:'AbortError'});assert.equal(calls.length,0);
+});
+test('bounds batch retries and skips cancelled queued work',async()=>{
+ calls=[];workspace='w';let active=0,maxActive=0;const pending=[];
+ handler=(url,init)=>{
+  active++;maxActive=Math.max(maxActive,active);
+  return new Promise((resolve,reject)=>pending.push({url,init,finish:()=>{active--;url.includes('chart-previews')?reject(new ApiError(413)):resolve({data:[JSON.parse(init.body).y]});}}));
+ };
+ const controllers=Array.from({length:24},()=>new AbortController());
+ const promises=controllers.map((controller,index)=>request(String(index),controller.signal));
+ const results=Promise.allSettled(promises);
+ await tick();assert.equal(calls.length,4);assert.equal(maxActive,4);
+ // The last batches have not started; their cancelled subscribers must not be sent.
+ controllers.slice(16).forEach(controller=>controller.abort());
+ while(pending.length){
+  pending.shift().finish();
+  await tick();
+ }
+ const settled=await results;
+ assert.equal(maxActive,4);
+ assert.equal(settled.filter(result=>result.status==='fulfilled').length,16);
+ assert.equal(settled.filter(result=>result.status==='rejected'&&result.reason.name==='AbortError').length,8);
+ assert.ok(calls.every(([,init])=>{const body=JSON.parse(init.body);return !(body.charts||[body]).some(chart=>Number(chart.y)>=16);}));
+});
+test('prioritizes an interactive single over waiting batches',async()=>{
+ calls=[];workspace='w';const pending=[];
+ handler=(_url,init)=>new Promise(resolve=>pending.push(()=>{const body=JSON.parse(init.body);resolve(body.charts?{results:body.charts.map(chart=>({value:{data:[chart.y]}}))}:{data:[body.y]});}));
+ const batch=Array.from({length:20},(_,index)=>request(String(index)));
+ await tick();assert.equal(calls.length,4);
+ const interactive=request('a',undefined,{filter_column:'x'});
+ const nextInteractive=request('b',undefined,{filter_column:'x'});
+ pending.shift()();await tick();
+ assert.equal(JSON.parse(calls[4][1].body).y,'a');
+ pending.shift()();await tick();
+ assert.equal(JSON.parse(calls[5][1].body).y,'b');
+ while(pending.length){pending.shift()();await tick();}
+ await Promise.all([...batch,interactive,nextInteractive]);
 });

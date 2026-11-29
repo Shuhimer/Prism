@@ -149,10 +149,31 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
   series_mode:'single',x_type:xType,time_unit:['gantt','pacf','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
 }
 
+// Columns are immutable API snapshots; refetching the schema supplies a new array.
+const columnIndexes=new WeakMap<Dataset['columns'],Map<string,Dataset['columns'][number]>>();
+function chartColumns(dataset:Dataset){
+ let index=columnIndexes.get(dataset.columns);
+ if(!index){
+  index=new Map(dataset.columns.map(column=>[column.name,column]));
+  columnIndexes.set(dataset.columns,index);
+ }
+ return index;
+}
+
+let lastZone='UTC', lastZoneValid=true;
+function validTimeZone(zone:string){
+ if(zone!==lastZone){
+  lastZone=zone;
+  try{new Intl.DateTimeFormat('en',{timeZone:zone});lastZoneValid=true;}
+  catch{lastZoneValid=false;}
+ }
+ return lastZoneValid;
+}
+
 /** Metadata-only preflight; value-dependent checks remain authoritative on the server. */
 export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string[]{
  if(!dataset)return [];
- const columns=new Map(dataset.columns.map(column=>[column.name,column]));
+ const columns=chartColumns(dataset);
  const exists=(name:string|undefined)=>!!name&&columns.has(name);
  const numeric=(name:string|undefined)=>!!name&&!!columns.get(name)?.numeric;
  const time=(name:string|undefined)=>!!name&&temporal(columns.get(name)?.dtype||'');
@@ -216,7 +237,7 @@ export function chartInputIssues(config:ChartConfig,dataset:Dataset|null):string
  add(!!c.filter_column&&!!c.filter_value&&['gt','lt'].includes(c.filter_op)&&(!c.filter_value.trim()||!Number.isFinite(Number(c.filter_value))),'Enter a finite numeric filter value.');
  add(c.max_points!=null&&(!Number.isInteger(c.max_points)||c.max_points<1||c.max_points>1e9),'Point limits must be whole numbers from 1 to 1,000,000,000.');
  add(c.bandwidth!=null&&(!Number.isFinite(c.bandwidth)||c.bandwidth<0||c.bandwidth>1e12),'Bandwidth must be finite and between 0 and 1e12.');
- try{new Intl.DateTimeFormat('en',{timeZone:c.time_zone??'UTC'});}catch{issues.push('Use a valid IANA time zone.');}
+ add(!validTimeZone(c.time_zone??'UTC'),'Use a valid IANA time zone.');
  return [...new Set(issues)];
 }
 

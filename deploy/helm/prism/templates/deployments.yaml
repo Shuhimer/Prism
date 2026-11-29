@@ -87,7 +87,7 @@ spec:
           {{- end }}
           {{- end }}
           {{- else }}
-          command: [celery, -A, app.cluster.queue:app, worker, --loglevel=INFO, --concurrency=1, --queues, {{ $settings.queue | quote }}, --hostname, '{{ $role }}@%h']
+          command: [python, -m, app.bootstrap.compute_runtime, worker, --loglevel=INFO, --queues, {{ $settings.queue | quote }}, --hostname, '{{ $role }}@%h']
           startupProbe:
             exec:
               command: [python, -c, "import os,pathlib,sys; sys.exit(not (pathlib.Path(os.environ['DATA_VIZ_DATA_DIR'])/'.worker-ready').exists())"]
@@ -103,6 +103,16 @@ spec:
             - secretRef: {name: {{ $root.Values.runtime.existingSecret }}}
           env:
             - {name: DATA_VIZ_MODE, value: cluster}
+            {{- if hasPrefix "worker" $role }}
+            - name: PRISM_CPU_MILLIS
+              valueFrom: {resourceFieldRef: {resource: limits.cpu, divisor: 1m}}
+            - name: PRISM_MEMORY_MIB
+              valueFrom: {resourceFieldRef: {resource: limits.memory, divisor: 1Mi}}
+            - {name: PRISM_WORKER_MAX_PROCESSES, value: {{ $settings.maxProcesses | quote }}}
+            - {name: PRISM_WORKER_PROCESS_MEMORY_MIB, value: {{ $settings.processMemoryMiB | quote }}}
+            {{- else }}
+            - {name: POLARS_MAX_THREADS, value: '2'}
+            {{- end }}
           resources: {{ toYaml $settings.resources | nindent 12 }}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           volumeMounts:

@@ -15,3 +15,9 @@ export function catalogOptions(options:readonly SearchOption[]) {
   for(const option of options){const group=option.group||'';if(!groups.has(group))groups.set(group,[]);groups.get(group)!.push(option);}
   return Array.from(groups.values()).flat();
 }
+
+/** A bounded page that always contains the active keyboard option. */
+export function optionWindow<T>(choices:readonly T[],active:number,size=100) {
+  const start=Math.floor(Math.max(0,Math.min(active,choices.length-1))/size)*size;
+  return {start,visible:choices.slice(start,start+size),hasPrevious:start>0,hasNext:start+size<choices.length};
+}

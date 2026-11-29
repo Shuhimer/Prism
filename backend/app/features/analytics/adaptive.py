@@ -221,19 +221,20 @@ def prepare_sql(connection, source, request, profile, reader=None):
             )
             return selected, Selection("latest", total, total, limit, cap)
         return source, Selection("full", total, total, total, cap)
-    conditions = " AND ".join(
-        f'{e.finite(n) if columns[n]["numeric"] else e.ident(n)} IS NOT NULL'
-        for n in names
-    )
     if request.method == "descriptive":
         conditions = "TRUE"
-    if request.method == "correlation":
+    elif request.method == "correlation":
         conditions = (
             " + ".join(
                 f"CASE WHEN {e.finite(n)} IS NOT NULL THEN 1 ELSE 0 END"
                 for n in request.features
             )
             + " >= 2"
+        )
+    else:
+        conditions = " AND ".join(
+            f'{e.finite(n) if columns[n]["numeric"] else e.ident(n)} IS NOT NULL'
+            for n in names
         )
     complete = f"SELECT * FROM ({source}) AS candidates WHERE {conditions}"
     expression = (
@@ -543,6 +544,11 @@ def annotate(result, selection, request, frame=None):
 
 
 def messages(selection, request):
+    if selection.strategy == 'uniform' and request.method == 'descriptive':
+        scope = ('The requested sample includes every observation in scope.'
+                 if selection.selected == selection.population else
+                 'A reproducible random sample of observation rows was analyzed.')
+        return [scope + ' Each selected column uses its own valid observations.']
     notes = [NOTES[selection.strategy]]
     if selection.strategy in {
         "uniform",

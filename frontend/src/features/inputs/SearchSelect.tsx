@@ -1,5 +1,5 @@
 import {catalogPopupPosition} from './catalogPopupPosition';
-import {catalogOptions,selectOptions,type SearchOption} from './selectOptions';
+import {catalogOptions,selectOptions,optionWindow,type SearchOption} from './selectOptions';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { t, tr } from '../../i18n';
@@ -14,6 +14,7 @@ export function SearchSelect({label,value,onChange,options,empty,disabled,requir
   const selected=options.find(option=>option.value===value);
   const {matches,choices}=useMemo(()=>selectOptions(orderedOptions,query,empty,open,required),[orderedOptions,query,empty,open,required]);
   const index=Math.min(active,choices.length-1);
+  const {start,visible,hasPrevious,hasNext}=optionWindow(choices,index);
   // A native disabled fieldset also disables this input, even without a disabled prop.
   const unavailable=()=>disabled||!!input.current?.matches(':disabled');
   function close(){setOpen(false);setQuery('');}
@@ -60,7 +61,7 @@ export function SearchSelect({label,value,onChange,options,empty,disabled,requir
     if(option.offsetTop<node.scrollTop)node.scrollTop=option.offsetTop;
     else if(option.offsetTop+option.offsetHeight>node.scrollTop+node.clientHeight)node.scrollTop=option.offsetTop+option.offsetHeight-node.clientHeight;
   },[index,open,query,id]);
-  function renderOption(option:Option,i:number){return <div role="option" id={`${id}-option-${i}`} key={option.value} data-value={option.value} aria-selected={option.value===value} aria-disabled={!!option.disabledReason||undefined} aria-describedby={option.disabledReason?`${id}-reason-${i}`:undefined} className={i===index?'highlighted':''} onMouseMove={()=>setActive(i)} onClick={()=>choose(option)} title={option.disabledReason||option.label}>{option.leadingIcon?<span className="search-select-option-label"><span className="search-select-option-icon" aria-hidden="true">{option.leadingIcon}</span><span>{option.label}</span></span>:<span>{option.label}</span>}{option.disabledReason&&<small id={`${id}-reason-${i}`} className={i===index?'search-option-reason':'search-option-reason inactive'}>{option.disabledReason}</small>}</div>;}
+  function renderOption(option:Option,i:number){return <div role="option" id={`${id}-option-${i}`} key={option.value} data-value={option.value} aria-selected={option.value===value} aria-posinset={i+1} aria-setsize={choices.length} aria-disabled={!!option.disabledReason||undefined} aria-describedby={option.disabledReason?`${id}-reason-${i}`:undefined} className={i===index?'highlighted':''} onMouseMove={()=>setActive(i)} onClick={()=>choose(option)} title={option.disabledReason||option.label}>{option.leadingIcon?<span className="search-select-option-label"><span className="search-select-option-icon" aria-hidden="true">{option.leadingIcon}</span><span>{option.label}</span></span>:<span>{option.label}</span>}{option.disabledReason&&<small id={`${id}-reason-${i}`} className={i===index?'search-option-reason':'search-option-reason inactive'}>{option.disabledReason}</small>}</div>;}
   return <div className="field select-field search-select">
     <label htmlFor={id}>{label}</label>
     <div className={`search-select-input ${!open&&selected?.leadingIcon?'has-leading-icon':''}`}>{!open&&selected?.leadingIcon&&<span className="search-select-leading-icon" aria-hidden="true">{selected.leadingIcon}</span>}<input id={id} ref={input} role="combobox" data-value={value} aria-label={label} aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-required={required||undefined} aria-activedescendant={open&&index>=0?`${id}-option-${index}`:undefined} aria-invalid={!!selected?.disabledReason||undefined} aria-describedby={selected?.disabledReason?`${id}-selected-reason`:undefined} autoComplete="off" disabled={disabled} value={open?query:selected?.label||''} placeholder={open?t('컬럼·항목 이름 검색'):empty}
@@ -78,8 +79,10 @@ export function SearchSelect({label,value,onChange,options,empty,disabled,requir
         if(event.key==='Enter'){event.preventDefault();if(!open)show();else if(index>=0)choose(choices[index]);}
       }}/><ChevronDown size={15} aria-hidden="true"/></div>
     {selected?.disabledReason&&<small id={`${id}-selected-reason`} className="small-note">{selected.disabledReason}</small>}
-    {open&&<div ref={popup} id={`${id}-list`} popover="manual" role="listbox" aria-label={tr`${label} 선택 목록`} className={`search-select-popup ${presentation==='catalog'?'search-select-catalog':''}`} onMouseDown={event=>event.preventDefault()}>
-      {presentation==='catalog'?[...new Set(choices.map(option=>option.group||''))].map((group,groupIndex)=><div role="group" aria-labelledby={`${id}-group-${groupIndex}`} key={group} className="search-select-catalog-group"><div id={`${id}-group-${groupIndex}`} role="presentation" className="search-select-group-heading">{group}</div><div className="search-select-catalog-options">{choices.map((option,i)=>(option.group||'')===group?renderOption(option,i):null)}</div></div>):choices.map(renderOption)}
+    {open&&<div ref={popup} popover="manual" className={`search-select-popup ${presentation==='catalog'?'search-select-catalog':''}`} onMouseDown={event=>event.preventDefault()}>
+      {hasPrevious&&<button type="button" className="text-button" onClick={()=>setActive(Math.max(0,start-1))}>{t('Previous columns')}</button>}
+      <div id={`${id}-list`} role="listbox" aria-label={tr`${label} 선택 목록`}>{presentation==='catalog'?[...new Set(visible.map(option=>option.group||''))].map((group,groupIndex)=><div role="group" aria-labelledby={`${id}-group-${groupIndex}`} key={group} className="search-select-catalog-group"><div id={`${id}-group-${groupIndex}`} role="presentation" className="search-select-group-heading">{group}</div><div className="search-select-catalog-options">{visible.map((option,i)=>(option.group||'')===group?renderOption(option,start+i):null)}</div></div>):visible.map((option,i)=>renderOption(option,start+i))}</div>
+      {hasNext&&<button type="button" className="text-button" onClick={()=>setActive(start+visible.length)}>{t('Next columns')}</button>}
       {!choices.length&&<p role="status">{t('검색 결과 없음')}</p>}
       <div className="search-select-status" role="status">{tr`${matches.length}개 검색 결과`}</div>
     </div>}

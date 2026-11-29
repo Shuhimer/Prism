@@ -65,7 +65,7 @@ Join은 결과 행 전체를 저장하지 않는 선언형 데이터셋입니다
 | `DATA_VIZ_DATA_DIR` | `backend/.local` | 카탈로그·업로드 Parquet·작업 상태 |
 | `DATA_VIZ_IMPORT_ROOT` | `data/inbox` | 서버 파일 가져오기 허용 디렉터리 |
 | `DATA_VIZ_EXECUTION_ENGINE` | `polars` | 기본 조회/차트 엔진. `duckdb`로 비교 가능 |
-| `DATA_VIZ_QUERY_THREADS` | `2` | DuckDB/기본 Polars 스레드 수 |
+| `DATA_VIZ_QUERY_THREADS` | 직접 실행 2, 공식 실행기 자동 산정 | DuckDB 세션은 최대 4스레드. 실행기는 CPU·메모리 예산과 명시한 상한을 함께 적용 |
 | `POLARS_MAX_THREADS` | 위 값 | Polars import 전 설정 필요 |
 | `DATA_VIZ_QUERY_MEMORY` | `256MB` | **DuckDB에 적용되는** 메모리 한도 |
 | `DATA_VIZ_QUERY_TIMEOUT` | `120` | DuckDB native query timeout |

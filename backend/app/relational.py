@@ -73,31 +73,48 @@ def create_pivot(identifier, spec: PivotSpec):
 
 
 @storage.pinned_entry
-def table_query(identifier, spec: TableQuery):
-    profile=storage.metadata_profile(identifier) if spec.related_filters else storage.get(identifier, dimensions_only=True)
+def table_query(identifier, spec: TableQuery, *, profile=None, definition=None):
+    if profile is None:
+        profile=storage.metadata_profile(identifier) if spec.related_filters else storage.get(identifier, dimensions_only=True)
     columns={column['name']:column['dtype'] for column in profile['columns']}
     selected,limit,window=engine.query_window(columns,spec)
     from .features.tables import operations as table_operations, paging
     clause=table_operations.sql_where(spec,columns)
-    definition=storage.definition(identifier)
+    if definition is None:
+        definition=storage.definition(identifier)
     filtered=bool(spec.filters or spec.related_filters or spec.table_filters)
     row_order='user_sorted' if spec.sort else 'snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
     if not selected:
         return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':None if filtered else profile['rows']}
     key=paging.count_key(identifier,spec,definition,'duckdb') if filtered else None
     with engine.session() as connection:
-        # Physical file snapshots have a stable scan order with one reader.
-        # Virtual relations need an explicit order over the complete source row,
-        # not only the currently visible columns, to keep horizontal pages aligned.
-        connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')
-        source=engine.source(identifier)
-        names,descending=table_operations.ordering(spec,columns)
+        names,descending,ordinal=(),(),None
+        if row_order!='snapshot':
+            names,descending,ordinal=table_operations.ordering(spec,columns,physical_profile=profile if definition['kind']=='file' else None)
+        # A snapshot scan or ordinal needs a single ordered reader. Other
+        # explicit ordering plans can use the configured parallel spill.
+        if row_order=='snapshot' or ordinal is not None:
+            connection.execute('SET threads=1')
+            connection.execute('SET preserve_insertion_order=true')
+        if ordinal is None:
+            source=engine.source(identifier,as_relation=True)
+        else:
+            from .features.relationships.execution import sql as apply_relationships
+            scan=engine.source(identifier,seen=set(),as_relation=True)
+            projection='*'
+            if not spec.related_filters:
+                required=list(dict.fromkeys([*selected,*names[:-1],
+                                              *(item.column for item in spec.filters),
+                                              *(item.column for item in spec.table_filters)]))
+                projection=','.join(engine.ident(name) for name in required)
+            indexed=f'SELECT {projection},row_number() OVER () AS {engine.ident(ordinal)} FROM {scan}'
+            source=f'({apply_relationships(identifier,indexed)})'
         ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
-        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM ({source}) WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}',exact_decimals=True)
+        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM {source} WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}',exact_decimals=True)
         total_rows=profile['rows']
         if filtered:
             total_rows = paging.filtered_total(
                 key, offset=spec.offset, limit=limit, page_size=len(data),
-                count=lambda: int(connection.execute(f'SELECT count(*) FROM ({source}) WHERE {clause}').fetchone()[0]),
+                count=lambda: int(connection.execute(f'SELECT count(*) FROM {source} WHERE {clause}').fetchone()[0]),
             )
     return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}
