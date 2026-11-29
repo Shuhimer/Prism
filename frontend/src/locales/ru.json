@@ -39,6 +39,8 @@
   "This value exceeds the precision of this axis.": "Это значение превышает точность данной оси.",
   "The line is outside the manual axis range.": "Линия находится за пределами заданного диапазона оси.",
   "Swap positions": "Поменять местами",
+  "Show bar values": "Показывать значения столбцов",
+  "Redo linked filter change": "Повторить изменение связанного фильтра",
   "Undo linked filter change": "Отменить изменение связанного фильтра",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "В локальном режиме нет аутентификации. Любой пользователь с доступом к службе имеет права администратора.",
   "Use authenticated cluster mode for shared deployments.": "Для совместного развертывания используйте кластерный режим с аутентификацией.",

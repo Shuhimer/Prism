@@ -39,6 +39,8 @@
   "This value exceeds the precision of this axis.": "この値は軸で表現できる精度を超えています。",
   "The line is outside the manual axis range.": "基準線は手動設定した軸範囲の外にあります。",
   "Swap positions": "位置を入れ替え",
+  "Show bar values": "棒に値を表示",
+  "Redo linked filter change": "連動フィルターの変更をやり直す",
   "Undo linked filter change": "連動フィルターの変更を元に戻す",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "ローカルモードでは認証されません。このサービスにアクセスできる人は誰でも管理者権限を持ちます。",
   "Use authenticated cluster mode for shared deployments.": "共有環境では、認証付きのクラスター モードを使用してください。",

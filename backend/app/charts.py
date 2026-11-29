@@ -52,6 +52,7 @@ class ChartPresentation(BaseModel):
     category_label_angle: Literal[0,45,90] | None = None
     hide_legend: bool = False
     hide_gridlines: bool = False
+    show_bar_values: StrictBool = False
     scatter_line: Literal['x_mean'] | None = None
     combo_points: StrictBool | None = None
 

@@ -137,3 +137,32 @@ test('scatter means retain small contributions and display edits preserve other 
  assert.equal(updateChartPresentation({presentation:{scatter_line:'x_mean'}},{scatter_line:undefined}).presentation,undefined);
  assert.deepEqual(updateChartPresentation({presentation:{combo_points:true,category_label_angle:0}},{hide_legend:undefined}).presentation,{combo_points:true,category_label_angle:0,hide_legend:undefined});
 });
+
+test('bar values use original measurements and suppress missing bars',()=>{
+ const source={...cartesian,series:[{type:'bar',data:[{value:2,valueEvidence:{value:2e200}},{value:0,valueEvidence:{}},{value:-0.00123456789,valueEvidence:{value:-0.00123456789}}]}]};
+ for(const kind of ['bar','horizontal','stacked']){
+  const styled=applyChartPresentation(source,{show_bar_values:true},kind);
+  const label=styled.series[0].label;
+  assert.equal(label.show,true);
+  assert.equal(label.formatter({data:source.series[0].data[0]}),'2.0000e+200');
+  assert.equal(label.formatter({data:source.series[0].data[1]}),'');
+  assert.equal(label.formatter({data:source.series[0].data[2]}),'-0.00123457');
+  assert.equal(styled.series[0].labelLayout.hideOverlap,true);
+ }
+ for(const kind of ['bar','horizontal','stacked','grouped','percent_stacked']){
+  const {formatter}=applyChartPresentation(source,{show_bar_values:true},kind).series[0].label;
+  assert.equal(formatter({data:{value:[1,.25],sourceRow:{value:25}}}),kind==='percent_stacked'?'25%':'25');
+  assert.equal(formatter({data:{value:[1,null]}}),'');
+ }
+ assert.equal(applyChartPresentation(source,{},'bar').series,source.series);
+ assert.equal(applyChartPresentation(source,{show_bar_values:true},'histogram').series,source.series);
+});
+
+test('stacked percentage labels survive SVG export in the plotted units',()=>{
+ const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:500,height:280});
+ try{
+  const option={...cartesian,series:[{type:'bar',data:[{value:37.5,sourceRow:{value:37.5,raw_value:1500}}]}]};
+  chart.setOption(applyChartPresentation(option,{show_bar_values:true},'percent_stacked'));
+  assert.match(chart.renderToSVGString(),/>37\.5%<\/text>/);
+ }finally{chart.dispose();}
+});

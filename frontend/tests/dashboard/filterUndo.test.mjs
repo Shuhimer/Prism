@@ -5,27 +5,28 @@ import ts from 'typescript';
 
 const source=await readFile(new URL('../../src/features/dashboards/filterUndo.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {canRestoreFilterUndoSnapshot,createFilterUndoSnapshot,restoreFilterUndoSnapshot}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {recordFilterChange,stepFilterHistory}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 
-test('filter undo is one-shot and scoped to the same board and filter origin version',()=>{
- const prior=[{widgetId:'chart-a',conditions:[{column:'x',operator:'range',lower:1,upper:4}]}];
- const snapshot=createFilterUndoSnapshot('board-a','source-schema-v1',prior);
- prior[0].conditions[0].lower=99;
- const restored=restoreFilterUndoSnapshot(snapshot,'board-a','source-schema-v1');
- assert.equal(restored[0].conditions[0].lower,1,'the snapshot is an independent copy');
- assert.equal(restoreFilterUndoSnapshot(snapshot,'board-b','source-schema-v1'),null);
- assert.equal(restoreFilterUndoSnapshot(snapshot,'board-a','source-schema-v2'),null);
- assert.equal(canRestoreFilterUndoSnapshot(snapshot,'board-a','source-schema-v1'),true);
- assert.equal(canRestoreFilterUndoSnapshot(snapshot,'board-a','source-schema-v2'),false);
+test('navigate several filters, redo a reset, branch after undo',()=>{
+ const add=(h,from,to)=>recordFilterChange(h,'board','v1',from,to);
+ const history=add(add(null,[],['A']),['A'],[]);
+ const one=stepFilterHistory(history,-1);
+ assert.deepEqual(one.states[one.cursor],['A']);
+ const two=stepFilterHistory(one,-1);
+ assert.equal(stepFilterHistory(two,-1),null);
+ const replay=stepFilterHistory(stepFilterHistory(two,1),1);
+ assert.deepEqual(replay.states[replay.cursor],[]);
+ const branch=add(one,['A'],['B']);
+ assert.equal(stepFilterHistory(branch,1),null);
+ assert.deepEqual(branch.states,[[],['A'],['B']]);
 });
 
-test('undo snapshots retain a JSON clone fallback when structuredClone is unavailable',()=>{
- const native=globalThis.structuredClone;
- try{
-  globalThis.structuredClone=undefined;
-  const snapshot=createFilterUndoSnapshot('board-a','v1',[{conditions:[{column:'region',operator:'in',values:['East']}]}]);
-  const restored=restoreFilterUndoSnapshot(snapshot,'board-a','v1');
-  assert.deepEqual(restored,snapshot.value);
-  assert.notEqual(restored,snapshot.value);
- }finally{globalThis.structuredClone=native;}
+test('limit to 20 changes and isolate boards and data revisions',()=>{
+ let h=null;
+ for(let i=0;i<35;i++)h=recordFilterChange(h,'board','v1',i,i+1);
+ assert.equal(h.states.length,21);
+ assert.equal(h.states[0],15);
+ for(const [board,guard] of [['other','v1'],['board','v2']]){
+   assert.deepEqual(recordFilterChange(h,board,guard,0,1).states,[0,1]);
+ }
 });

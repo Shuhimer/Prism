@@ -58,8 +58,11 @@ with sync_playwright() as pw:
     page.locator('.filter-chip').click();expect(navigation(table)).to_contain_text('90',timeout=15000)
     undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
     expect(page.locator('.filter-chip')).to_have_count(1);expect(navigation(table)).to_contain_text('60',timeout=15000)
-    expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
-    page.locator('.filter-chip').click();expect(navigation(table)).to_contain_text('90',timeout=15000)
+    expect(page.get_by_role('button',name='Redo linked filter change',exact=True)).to_be_visible()
+    undo.click();expect(page.locator('.filter-chip')).to_have_count(0)
+    redo=page.get_by_role('button',name='Redo linked filter change',exact=True)
+    redo.click();expect(navigation(table)).to_contain_text('60',timeout=15000)
+    redo.click();expect(navigation(table)).to_contain_text('90',timeout=15000)
     # Turn brush off, then use the chart's normal point/bar click.
     bar.get_by_role('button',name='Select chart range',exact=True).click();expect(bar.get_by_role('button',name='Select chart range',exact=True)).to_have_attribute('aria-pressed','false');page.wait_for_timeout(200);box=chart.bounding_box()
     expect(page.locator('.canvas-geometry')).to_have_count(0);page.screenshot(path=str(out/'before-point-click.png'));chart.click(position={'x':60+(box['width']-84)/6,'y':box['height']*.5});page.screenshot(path=str(out/'after-point-click.png'))
@@ -69,7 +72,7 @@ with sync_playwright() as pw:
     expect(navigation(table)).to_contain_text('90',timeout=15000)
     undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
     expect(page.locator('.filter-chip')).to_have_count(1);expect(navigation(table)).to_contain_text('30',timeout=15000)
-    expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
+    expect(page.get_by_role('button',name='Redo linked filter change',exact=True)).to_be_visible()
     page.locator('.filter-chip').click()
     # Table selection flows back to charts through the same cross-filter state.
     expect(navigation(table)).to_contain_text('90',timeout=15000);expect(table.get_by_role('gridcell').first).to_have_text('A');table.get_by_role('gridcell').first.click();expect(page.locator('.filter-chip')).to_have_count(1)
@@ -116,7 +119,7 @@ with sync_playwright() as pw:
             expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)
             undo=page.get_by_role('button',name='Undo linked filter change',exact=True);expect(undo).to_be_visible();undo.click()
             expect(page.locator('.filter-chip')).to_have_count(1)
-            expect(page.get_by_role('button',name='Undo linked filter change',exact=True)).to_have_count(0)
+            expect(page.get_by_role('button',name='Redo linked filter change',exact=True)).to_be_visible()
         else:
             expect(page.locator('.filter-chip')).to_have_count(1)
             page.locator('.filter-chip').click();expect(navigation(page.locator('[data-widget-id="table"]'))).to_contain_text('90',timeout=15000)

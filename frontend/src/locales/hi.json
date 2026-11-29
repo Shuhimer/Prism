@@ -39,6 +39,8 @@
   "This value exceeds the precision of this axis.": "यह मान इस अक्ष की संख्यात्मक परिशुद्धता से बाहर है।",
   "The line is outside the manual axis range.": "रेखा अक्ष की निर्धारित सीमा से बाहर है।",
   "Swap positions": "स्थान बदलें",
+  "Show bar values": "बार के मान दिखाएँ",
+  "Redo linked filter change": "लिंक किए गए फ़िल्टर का बदलाव फिर से लागू करें",
   "Undo linked filter change": "लिंक किए गए फ़िल्टर का बदलाव पूर्ववत करें",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "लोकल मोड में प्रमाणीकरण नहीं है। इस सेवा तक पहुँच रखने वाले किसी भी व्यक्ति के पास व्यवस्थापक अधिकार हैं।",
   "Use authenticated cluster mode for shared deployments.": "साझा परिनियोजन के लिए प्रमाणीकृत क्लस्टर मोड का उपयोग करें।",

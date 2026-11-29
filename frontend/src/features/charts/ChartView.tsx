@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart } from 'echarts/charts';
 import { GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CalendarComponent, ParallelComponent, GeoComponent } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
@@ -17,7 +18,7 @@ import { GpuScatter, hasScatterRenderer, originalChartOption, type ChartRenderer
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 
-echarts.use([BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
+echarts.use([LabelLayout, BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
 export function ChartView({ defer=false, compact = false, option, onReady, className = '', onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {

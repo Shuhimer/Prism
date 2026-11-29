@@ -7,7 +7,7 @@ import {ReferenceLineEditor} from './ReferenceLineEditor';
 import {AxisLimitsEditor} from '../analytics/AxisLimitsEditor';
 import {chartXAxis,temporal} from './builderContract';
 import {batchChartKinds} from './batchCharts';
-import {measurementAxes,presentationControls,updateChartPresentation} from './chartPresentation';
+import {barValueLabelKinds,measurementAxes,presentationControls,updateChartPresentation} from './chartPresentation';
 
 type Props={config:ChartConfig;dataset:Dataset|null;preview:EChartsOption|null;batch:boolean;onChange:(value:ChartConfig)=>void};
 
@@ -45,6 +45,7 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
    options={[{value:'0',label:'0°'},{value:'45',label:'45°'},{value:'90',label:'90°'}]}
    onChange={value=>update({category_label_angle:['0','45','90'].includes(value)?Number(value) as 0|45|90:undefined})}/>}
   {controls.legend&&<label><input type="checkbox" checked={!settings.hide_legend} onChange={event=>update({hide_legend:event.target.checked?undefined:true})}/>{t('Show chart legend')}</label>}
+  {barValueLabelKinds.has(config.kind)&&<label><input type="checkbox" checked={!!settings.show_bar_values} onChange={event=>update({show_bar_values:event.target.checked?true:undefined})}/>{t('Show bar values')}</label>}
   {controls.grid&&<label><input type="checkbox" checked={!settings.hide_gridlines} onChange={event=>update({hide_gridlines:event.target.checked?undefined:true})}/>{t('Show chart gridlines')}</label>}
   <ReferenceLineEditor key={JSON.stringify(['reference',dataset?.id,config.kind,config.x,config.y,axes.x,axes.y])}
    axes={axes} option={preview} line={settings.reference_line} limits={settings.axis_limits} onChange={line=>update({reference_line:line})}/>

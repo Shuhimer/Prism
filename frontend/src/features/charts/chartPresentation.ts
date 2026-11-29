@@ -4,6 +4,8 @@ import {axisDimensions,paddedAxisExtent,resolveAxisExtent,type AxisLimits,type P
 
 type Axis=Exclude<NonNullable<EChartsOption['xAxis']|EChartsOption['yAxis']>,unknown[]>;
 
+export const barValueLabelKinds: ReadonlySet<ChartKind> = new Set(['bar', 'horizontal', 'stacked', 'grouped', 'percent_stacked']);
+
 export function updateChartPresentation(config:ChartConfig,patch:ChartPresentation):ChartConfig {
  const presentation={...config.presentation,...patch};
  const hasSettings=Object.values(presentation).some(value=>value!=null&&value!==false);
@@ -162,6 +164,19 @@ export function applyChartPresentation(option:EChartsOption,settings:ChartPresen
   // ECharts measures the text of the actual categories and keeps it inside the
   // plot frame. Bound long names to avoid squeezing a compact report widget.
   result.grid={...option.grid,containLabel:true};
+ }
+ if(settings.show_bar_values&&kind&&barValueLabelKinds.has(kind)&&result.series){
+  const series=Array.isArray(result.series)?result.series:[result.series];
+  result.series=series.map(item=>item.type!=='bar'?item:{...item,label:{...item.label,show:true,position:'inside',
+   formatter:(params:unknown)=>{
+    const data=(params as {data?:{valueEvidence?:{value?:unknown};sourceRow?:{value?:unknown}}}).data;
+    const row=data?.valueEvidence??data?.sourceRow;
+    if(!row||typeof row.value!=='number'||!Number.isFinite(row.value))return '';
+    // Display original units, even when the plotted coordinate was rescaled.
+    const value=row.value;
+    const text=value!==0&&(Math.abs(value)>=1e9||Math.abs(value)<1e-4)?value.toExponential(4):String(Number(value.toPrecision(6)));
+    return kind==='percent_stacked'?text+'%':text;
+   }},labelLayout:{hideOverlap:true}});
  }
  if(kind==='scatter'&&settings.scatter_line==='x_mean')addScatterMeanLines(result,scatterMeanLabel);
  if(settings.reference_line)addReferenceLine(result,kind,settings);

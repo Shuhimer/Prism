@@ -22,12 +22,12 @@ import {DashboardToolbar} from './features/dashboards/DashboardToolbar';
 import type {ReactNode} from 'react';
 import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
 import {conditionLabel,removeSelectionCondition} from './features/dashboards/linkedFilterConditions';
-import {canRestoreFilterUndoSnapshot,createFilterUndoSnapshot,restoreFilterUndoSnapshot,type FilterUndoSnapshot} from './features/dashboards/filterUndo';
+import {recordFilterChange,stepFilterHistory,type FilterHistory} from './features/dashboards/filterUndo';
 import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Scan, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Redo2, Scan, Trash2, X } from 'lucide-react';
 import {MarkdownView} from './components/MarkdownView';
 import './canvas.css';
 import { useDialogFocus } from './useDialogFocus';
@@ -232,21 +232,23 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     if (destination && (!target || target.placed !== false || !editable || !canPlaceWidget(target))) onDestinationConsumed?.(destination);
   }, [stagedCount, destination, board.widgets, editable, onDestinationConsumed]);
   const [state, setState] = useState<{ boardId: string; selections: ActiveSelection[] }>({ boardId: board.id, selections: [] });
-  const [filterUndo,setFilterUndo]=useState<FilterUndoSnapshot<ActiveSelection[]>|null>(null);
+  const [filterUndo,setFilterUndo]=useState<FilterHistory<ActiveSelection[]>|null>(null);
   useEffect(() => { setState({ boardId: board.id, selections: [] });setFilterUndo(null); }, [board.id]);
   useEffect(() => {if(!agentFilter || !canEdit || agentFilter.boardId !== board.id) return; if(agentFilter.filters.length)setLinking(true); const id = `agent-filter:${agentFilter.datasetId}`;setState(previous => ({boardId:board.id,selections:[...previous.selections.filter(x => x.widgetId !== id),...(agentFilter.filters.length ? [{widgetId:id,datasetId:agentFilter.datasetId,signature:'agent',selection:{label:t("AI 조건 · ")+agentFilter.filters.map(f => f.column + ': ' + (f.values?.join(', ') || `${f.lower ?? ''}–${f.upper ?? ''}`)).join(' · '),conditions:agentFilter.filters}}] : [])]}));setFilterUndo(null);},[agentFilter?.nonce]);
   const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => item.signature === 'agent' || board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && widget.datasetId === item.datasetId && chartQueryKey(widget.config) === item.signature)), [board, linking, state]);
   const filterUndoGuardKey=useMemo(()=>JSON.stringify({boardId:board.id,role:board.role,shared:board.shared,versions:Object.entries(datasetVersions).sort(([a],[b])=>a.localeCompare(b)),relationships:relationshipRevision,widgets:board.widgets.map(widget=>({id:widget.id,datasetId:widget.datasetId,placed:widget.placed!==false,receive:widget.receiveLinkedFilters!==false,signature:chartQueryKey(widget.config)})).sort((a,b)=>a.id.localeCompare(b.id)),agent:agentFilter?{boardId:agentFilter.boardId,datasetId:agentFilter.datasetId,nonce:agentFilter.nonce,filters:agentFilter.filters}:null}),[board.id,board.role,board.shared,datasetVersions,relationshipRevision,board.widgets,agentFilter?.boardId,agentFilter?.datasetId,agentFilter?.nonce,agentFilter?.filters]);
-  const canUndoFilterChange=canRestoreFilterUndoSnapshot(filterUndo,board.id,filterUndoGuardKey);
+  const history=filterUndo?.boardId===board.id&&filterUndo.guardKey===filterUndoGuardKey?filterUndo:null;
+  useEffect(()=>setFilterUndo(current=>current?.guardKey===filterUndoGuardKey?current:null),[filterUndoGuardKey]);
+  const undo=stepFilterHistory(history,-1);
+  const redo=stepFilterHistory(history,1);
   const routeIndex=useMemo(()=>indexFilterRoutes(routes),[routes]);
   const targets=useMemo(()=>dashboardFilterTargets(board.widgets,active,routeIndex),[board.widgets,active,routeIndex]);
   const sourceNames=useMemo(()=>new Map(board.widgets.map(widget=>[widget.id,widgetTitle(widget)])),[board.widgets,language]);
   const relatedFor=(widget:Widget)=>targets.get(widget.id)?.related||[];
   const directFor=(widget:Widget)=>targets.get(widget.id)?.direct||[];
-  const rememberFilterState=(selections:ActiveSelection[])=>setFilterUndo(createFilterUndoSnapshot(board.id,filterUndoGuardKey,selections));
   const commitFilterState=(selections:ActiveSelection[])=>{
     const previous=state.boardId===board.id?state.selections:[];
-    if(JSON.stringify(previous)!==JSON.stringify(selections))rememberFilterState(previous);
+    if(JSON.stringify(previous)!==JSON.stringify(selections))setFilterUndo(current=>recordFilterChange(current,board.id,filterUndoGuardKey,previous,selections));
     setState({boardId:board.id,selections});
   };
   const clearLinked=(widget:Widget)=>{
@@ -264,10 +266,9 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   useEffect(() => {onContext?.(JSON.parse(contextKey));},[contextKey,onContext]);
   const clear = () => commitFilterState([]);
   const discardFilterState=()=>{setState({boardId:board.id,selections:[]});setFilterUndo(null);};
-  const undoFilterChange=()=>{
-    const restored=restoreFilterUndoSnapshot(filterUndo,board.id,filterUndoGuardKey);
-    if(!restored)return;
-    setState({boardId:board.id,selections:restored});setFilterUndo(null);
+  const applyHistory=(step:FilterHistory<ActiveSelection[]>)=>{
+    setState({boardId:board.id,selections:step.states[step.cursor]});
+    setFilterUndo(step);
   };
   function select(widget: Widget, selection: ChartSelection | null, toggle = true) {
     const selections=state.boardId===board.id?state.selections.filter(item=>item.signature==='agent'||board.widgets.some(source=>source.placed!==false&&source.id===item.widgetId&&chartQueryKey(source.config)===item.signature)):[];
@@ -352,10 +353,11 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}>
       <div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>
       {presenting && <div className="report-context-row"><ReportDataStatus widgets={board.widgets} datasets={datasets}/>{reportView.reading && idleFilters}</div>}
-      {((linking&&active.length>0)||canUndoFilterChange) && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
+      {((linking&&active.length>0)||undo||redo) && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
         <div className="link-description">{active.length>0&&<><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}<FilterImpact targets={targets} sourceNames={sourceNames}/>
           <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button></>}
-          {canUndoFilterChange&&<button className="text-button" aria-label={t('Undo linked filter change')} onClick={undoFilterChange}><RotateCcw size={13}/>{t('Undo linked filter change')}</button>}
+          {undo&&<button className="text-button" aria-label={t('Undo linked filter change')} onClick={()=>applyHistory(undo)}><RotateCcw size={13}/>{t('Undo linked filter change')}</button>}
+          {redo&&<button className="text-button" onClick={()=>applyHistory(redo)}><Redo2 size={13}/>{t('Redo linked filter change')}</button>}
         </div>
         {linking&&active.length>0&&<div className="filter-chips" role="status" aria-live="polite">{active.flatMap(item => {
           const source=board.widgets.find(widget=>widget.id===item.widgetId);

@@ -39,6 +39,8 @@
   "This value exceeds the precision of this axis.": "Dieser Wert überschreitet die Genauigkeit dieser Achse.",
   "The line is outside the manual axis range.": "Die Linie liegt außerhalb der manuell festgelegten Achsengrenzen.",
   "Swap positions": "Positionen tauschen",
+  "Show bar values": "Balkenwerte anzeigen",
+  "Redo linked filter change": "Verknüpfte Filteränderung wiederholen",
   "Undo linked filter change": "Änderung des verknüpften Filters rückgängig machen",
   "Local mode has no authentication. Anyone who can access this service has administrator access.": "Im lokalen Modus gibt es keine Authentifizierung. Jede Person mit Zugriff auf diesen Dienst hat Administratorrechte.",
   "Use authenticated cluster mode for shared deployments.": "Verwenden Sie für gemeinsam genutzte Bereitstellungen den authentifizierten Cluster-Modus.",
