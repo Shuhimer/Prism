@@ -21,8 +21,20 @@ def finite_edges(low,high,bins):
     return sorted(set(values))
 
 
-def sql_bucket(name,edges,literal):
+def sql_bucket(name,edges,literal,*,balanced=False):
     if edges[0]==edges[-1]:return '0'
+    if balanced:
+        def search(first, last):
+            if first == last:
+                return str(first)
+            middle = (first + last + 1) // 2
+            lower = search(first, middle - 1)
+            upper = search(middle, last)
+            return f'CASE WHEN {name}<{literal(edges[middle])} THEN {lower} ELSE {upper} END'
+
+        # Compare only actual interior edges. Equality moves right, so the final
+        # bin still includes the observed maximum without any coordinate arithmetic.
+        return search(0, len(edges) - 2)
     terms=' '.join(f'WHEN {name}<{literal(edge)} THEN {i}' for i,edge in enumerate(edges[1:-1]))
     return f'CASE {terms} ELSE {len(edges)-2} END' if terms else '0'
 

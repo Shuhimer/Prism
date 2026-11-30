@@ -57,3 +57,24 @@ def test_sampling_index_budget(population,size):
     selected=indices(population,size)
     assert selected==indices(population,size)
     assert len(set(selected))==size and all(0<=index<population for index in selected)
+
+
+def test_full_sql_overflow_skips_python_point_materialization(monkeypatch):
+    import duckdb
+    from fastapi import HTTPException
+    from app import engine
+    from app.charts import ChartConfig
+    from app.features.visualization.point_budget import sql_points
+
+    config=ChartConfig(kind='scatter',x='x',y='y',point_mode='full')
+    with duckdb.connect() as con:
+        query='SELECT i AS x, i AS y FROM range(1000000) t(i)'
+        sparse,truncated=sql_points(con,query+' WHERE i < 3',config,1000000,3)
+        assert [p['x'] for p in sparse]==[0,1,2] and not truncated
+        with pytest.raises(HTTPException) as stale:
+            sql_points(con,query,config,0,3)
+        assert stale.value.status_code==422
+        monkeypatch.setattr(engine,'rows',lambda *args:pytest.fail('Materialized points before rejecting overflow'))
+        with pytest.raises(HTTPException) as error:
+            sql_points(con,query,config,1000000,200000)
+        assert error.value.status_code==422

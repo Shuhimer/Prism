@@ -141,3 +141,45 @@ def test_shared_finite_edges_supports_opposite_maxima_without_losing_mass():
             assert all(math.isfinite(row[k]) for k in ['x','x_end','y','y_end'])
             where=engine.where([CrossFilter(**c) for c in choice['conditions']],source.columns)
             assert con.execute(f'SELECT count(*) FROM ({sql}) WHERE {where}').fetchone()[0]==row['value']
+
+
+def test_full_grid_matches_searchsorted_and_replays_values_adjacent_to_every_edge():
+    from collections import Counter
+
+    import numpy as np
+
+    from app.features.visualization.finite_edges import finite_edges
+
+    bins = 60
+    x_edges = finite_edges(-100., 25.5, bins)
+    y_edges = finite_edges(1e16, 1e16 + 512, bins)
+
+    def probes(edges):
+        return [edges[0], *(
+            probe for edge in edges[1:-1] for probe in (
+                math.nextafter(edge, -math.inf), edge, math.nextafter(edge, math.inf)
+            )
+        ), edges[-1]]
+
+    pairs = list(zip(probes(x_edges), reversed(probes(y_edges))))
+    finite_x, finite_y = zip(*pairs)
+    x_indices = np.minimum(np.searchsorted(x_edges, finite_x, side='right') - 1, bins - 1)
+    y_indices = np.minimum(np.searchsorted(y_edges, finite_y, side='right') - 1, bins - 1)
+    expected = Counter((x_edges[i], y_edges[j]) for i, j in zip(x_indices, y_indices))
+    invalid = [(None, y_edges[0]), (x_edges[-1], math.inf), (math.nan, y_edges[-1])]
+    columns = {'a': 'DOUBLE', 'b': 'DOUBLE'}
+    config = ChartConfig(kind='density2d', x='a', y='b', bins=bins)
+    with duckdb.connect() as con:
+        con.execute('CREATE TEMP TABLE coords(a DOUBLE, b DOUBLE, included BOOLEAN)')
+        con.executemany('INSERT INTO coords VALUES (?, ?, true)', pairs + invalid)
+        con.execute('INSERT INTO coords VALUES (-1000, 0, false)')
+        sql = 'SELECT a, b FROM coords WHERE included'
+        result = density2d(Source(con, sql, columns, config), {'source_rows': len(pairs + invalid)})
+
+        assert result['density2d']['bins_actual'] == {'x': bins, 'y': bins}
+        assert result['density2d']['valid_rows'] == len(pairs)
+        assert result['density2d']['excluded_rows'] == len(invalid)
+        assert {(row['x'], row['y']): row['value'] for row in result['data']} == expected
+        for row, choice in zip(result['data'], result['selections']):
+            where = engine.where([CrossFilter(**condition) for condition in choice['conditions']], columns)
+            assert con.execute(f'SELECT count(*) FROM ({sql}) WHERE {where}').fetchone()[0] == row['value']

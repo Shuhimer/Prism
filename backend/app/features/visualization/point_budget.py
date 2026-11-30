@@ -17,3 +17,18 @@ def overflow(config, cap):
 
 def note(config, count, sampled):
     return f'{count:,} valid points displayed · '+('deterministic sample of filtered rows' if sampled else 'all valid filtered rows; no sampling')
+
+
+def sql_points(connection, query, config, source_rows, cap):
+    """Probe one valid row beyond the cap before materializing Python records."""
+    from ... import engine
+    if source_rows <= cap:
+        rows = engine.rows(connection, f'SELECT * FROM ({query}) LIMIT {cap + 1}')
+        if len(rows) <= cap:
+            return rows, False
+        del rows  # A changed source may have outgrown its recorded count.
+    elif connection.execute(f'SELECT 1 FROM ({query}) LIMIT 1 OFFSET {cap}').fetchone() is None:
+        # The source is large but enough coordinates were null or nonfinite.
+        return engine.rows(connection, f'SELECT * FROM ({query}) LIMIT {cap}'), False
+    overflow(config, cap)
+    return engine.rows(connection, f'SELECT * FROM ({query}) USING SAMPLE reservoir({cap} ROWS) REPEATABLE(42)'), True

@@ -19,7 +19,7 @@ def density2d(source,result):
         lo,hi=bounds[axis+'min'],bounds[axis+'max']
         edges.append(finite_edges(lo,hi,c.bins))
     xb,yb=edges
-    bucket=lambda name,values:sql_bucket(name,values,e.literal)
+    bucket=lambda name,values:sql_bucket(name,values,e.literal,balanced=True)
     rows=source.rows(f'SELECT {bucket("x",xb)} AS ix,{bucket("y",yb)} AS iy,count(*) AS value FROM ({base}) GROUP BY ix,iy ORDER BY ix,iy')
     result['data']=[];result['selections']=[]
     for row in rows:

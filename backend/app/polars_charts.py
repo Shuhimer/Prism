@@ -172,11 +172,14 @@ def prepare(identifier,config):
                 data=p.rows(points.with_row_index('__row').filter(pl.col('__row').is_in(chosen)).drop('__row'))
                 result['truncated']=True
             else:
-                data=p.rows(points.limit(cap+1))
-                if len(data)>cap:
+                bounded=p.collect(points.limit(cap+1))
+                if bounded.height>cap:
                     overflow(config,cap)
+                    del bounded
                     data=p.rows(points.with_row_index('__row').with_columns(pl.col('__row').hash(seed=42).alias('__hash')).bottom_k(cap,by='__hash').drop('__row','__hash'))
                     result['truncated']=True
+                else:
+                    data=[p.clean(row) for row in bounded.iter_rows(named=True)]
             result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note='Polars streaming · '+note(config,len(data),result['truncated']))
             if config.include_selections:
                 result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]

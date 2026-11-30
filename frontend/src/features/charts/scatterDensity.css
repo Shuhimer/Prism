@@ -1,0 +1,25 @@
+.scatter-density-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 4px 23px 12px;
+}
+
+.scatter-density-controls .small-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.density-cell-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .scatter-density-controls { margin-inline: 16px; }
+}

@@ -1,5 +1,7 @@
 import './features/charts/batchCharts.css';
+import './features/charts/scatterDensity.css';
 import {chartExportActions} from './features/charts/chartExport';
+import {canDrillDensityCell,densityCellConditions,densityCellScatterConfig,densityOverviewConfig,keepsDensityCell,scatterDensityConfig,withoutDensityCell} from './features/charts/scatterDensity';
 import {BatchChartPreview} from './features/charts/BatchChartPreview';
 import {batchChartKinds,builderSelectionCharts,batchPreviewKeys,type BuilderSelection} from './features/charts/batchCharts';
 import {refreshAutomaticTitle} from './features/charts/chartTitle';
@@ -43,7 +45,7 @@ import { api, number, post } from './api';
 import { ChartView, type ChartInstance } from './features/charts/ChartView';
 import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
-import type { Board, ChartConfig, ChartKind, ChartResult, Dataset } from './types';
+import type { Board, ChartConfig, ChartKind, ChartResult, ChartSelection, Dataset } from './types';
 
 export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, selection, onSelectionChange, onSave, onSaveBatch, boards, boardId, setBoardId, editing, onChart, actionsTarget }: { actionsTarget?:HTMLElement|null; selection?:BuilderSelection|null; onSelectionChange?:(value:BuilderSelection|null)=>void; dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; onSaveBatch?:(configs:ChartConfig[])=>void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
   const contextMenu=useContextMenu();
@@ -59,7 +61,19 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const customBatch=!!batchSelection?.charts&&batchSelection.scope===dataset?.id&&!editing;
   const activeIndex=customBatch?Math.min(batchSelection?.active_index||0,Math.max(0,batch.length-1)):0;
   const config=customBatch?batch[activeIndex]||baseConfig:baseConfig;
+  const [pointViews,setPointViews]=useState<{
+    datasetId:string;
+    origin?:Pick<ChartConfig,'point_mode'|'max_points'>;
+    drill?:{selection:ChartSelection;version:string;previous:Pick<ChartConfig,'cross_filters'|'point_mode'|'max_points'>};
+  }|null>(null);
+  const pointView=pointViews?.datasetId===dataset?.id?pointViews:null;
+  const drill=config.kind==='scatter'&&pointView?.drill?.selection.conditions.every(condition=>config.cross_filters?.includes(condition))?pointView.drill:null;
+  const staleDrill=!!drill&&drill.version!==dataVersion;
   const setConfig=(input:ChartConfig)=>{
+    if(drill&&!keepsDensityCell(config,input)){
+      input=withoutDensityCell(input,drill.selection.conditions,drill.previous.cross_filters);
+      setPointViews(null);
+    }else if(config.kind==='density2d'&&input.kind!==config.kind)setPointViews(null);
     const next=refreshAutomaticTitle(input);
     if(customBatch&&batchSelection){const charts=batch.map((chart,index)=>index===activeIndex?next:chart);setBatchSelection({...batchSelection,charts});onConfigChange(charts[0]);}
     else onConfigChange(next);
@@ -106,6 +120,11 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const canSave=!!dataset&&!!result&&!loading&&!error&&!!targetBoard&&targetBoard.role!=='viewer'&&(editing||canAddWidget(targetBoard.widgets));
   const save=()=>{if(canSave)onSave();};
   useEffect(() => {
+    if (staleDrill&&drill&&pointView) {
+      setPointViews({...pointView,drill:undefined});
+      onConfigChange(refreshAutomaticTitle(densityOverviewConfig(config,drill.selection,drill.previous)));
+      return;
+    }
     if (!dataset||batchMode) {setLoading(false);return;}
     if(config.metric&&!matchingMetric){setComputed(null);setLoading(!metricError);setError(metricError);return;}
     if(inputIssues.length){setComputed(null);setLoading(false);setError('');return;}
@@ -121,10 +140,31 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
       } }).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, hasRequestedPreview.current ? 250 : 0);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [requestKey, matchingMetric, metricError,issueKey,requestRevision,batchMode,reusable,previewCache]);
+  }, [requestKey, matchingMetric, metricError,issueKey,requestRevision,batchMode,reusable,previewCache,staleDrill]);
+  useEffect(()=>{if(pointViews&&pointViews.datasetId!==dataset?.id)setPointViews(null);},[dataset?.id,pointViews]);
   useEffect(()=>{if(batchMode){setChart(null);onChart(null);}},[batchMode]);
   const language=useLocale();
   const option = useMemo(() => result && result.kind === config.kind ? chartOption(config, result) : null, [config.kind, config.color, config.presentation, config.group, config.x, config.y, config.size, config.secondary_y, config.lower, config.upper, result, language]);
+  const densityConfig=!batchMode&&!drill?scatterDensityConfig(config,mappingDataset):null;
+  const densityCells=useMemo(()=>{
+    if(!result?.density2d||!canDrillDensityCell(config))return [];
+    return (result.selections||[]).flatMap((selection,index)=>{
+      const row=result.data[index] as {value?:number}|undefined;
+      return row?.value&&densityCellConditions(config,selection)
+        ?[{value:String(index),label:`${selection.label} · ${t('Count')} ${number(row.value)}`}]:[];
+    });
+  },[config,result,language]);
+  const switchPointView=(next:ChartConfig)=>{
+    onConfigChange(refreshAutomaticTitle(next));
+    sections.preview.current?.focus({preventScroll:true});
+  };
+  const drillDensityCell=densityCells.length&&dataset?(selection:ChartSelection)=>{
+    const next=densityCellScatterConfig(config,selection);
+    if(!next)return;
+    const {cross_filters,point_mode,max_points}=config;
+    setPointViews({datasetId:dataset.id,origin:pointView?.origin,drill:{selection,version:dataVersion,previous:{cross_filters,point_mode,max_points}}});
+    switchPointView(next);
+  }:undefined;
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
   const batchRoom=!!targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length<=MAX_BOARD_WIDGETS;
   const saveBatch=(items:ChartConfig[])=>{if(onSaveBatch&&targetBoard?.role!=='viewer'&&targetBoard&&items.length&&targetBoard.widgets.length+items.length<=MAX_BOARD_WIDGETS)onSaveBatch(items);};
@@ -139,7 +179,28 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     <div className="builder-main">
       {batchMode&&batchCache&&dataset?<section ref={sections.preview} id={sections.previewId} tabIndex={0} className="batch-chart-section"><div className="batch-chart-toolbar"><h2>{tx('{0} charts',[batch.length])}</h2><div className="batch-chart-layout-controls"><span className="small-note">{t('Charts load as you scroll.')}</span><SelectField label={t('Charts per row')} value={chartsPerRow} options={[{value:'auto',label:t('Automatic')},...['1','2','3','4'].map(value=>({value,label:value}))]} onChange={changeChartsPerRow}/></div></div>{!batch.length?<Empty title={t('Select Y columns')}/>:<div className="batch-chart-grid" style={{'--batch-grid-columns':chartsPerRow==='auto'?'repeat(auto-fit,minmax(min(100%,360px),1fr))':`repeat(${chartsPerRow},minmax(0,1fr))`} as CSSProperties}>{batch.map((item,index)=><BatchChartPreview cache={batchCache} key={`${dataset.id}:${batchKeys[index]}`} dataset={dataset} version={sourceVersion} config={item} showTitle={customBatch} onSave={saveBatch} onEdit={()=>{setBatchSelection({scope:dataset.id,names:[],charts:batch,active_index:index});sections.settings.current?.scrollIntoView({block:'start',behavior:'smooth'});sections.settings.current?.focus({preventScroll:true});}} canSave={!!targetBoard&&targetBoard.role!=='viewer'&&canAddWidget(targetBoard.widgets)&&!!onSaveBatch}/>)}</div>}</section>:<section ref={sections.preview} id={sections.previewId} tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!canSave,run:save},...chartExportActions(result&&!loading?chart:null,loading?null:result,config.title)])} className="panel chart-preview"><div className="preview-heading"><div className="chart-preview-title"><h2>{config.title || t("제목 없는 차트")}</h2><HelpTip label={t('How to read this chart')}>{t(chartGuidance[config.kind].read)}</HelpTip></div><div className="preview-actions"><button className="icon-button" aria-label={t("Export chart")} title={t("Export chart")} aria-haspopup="menu" onClick={event=>contextMenu(event,chartExportActions(chart,result,config.title))} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
         {categoryBarShortcuts(config,mappingDataset)&&<div className="preview-actions" role="group" aria-label={t('Bar chart actions')}><button type="button" className="button" onClick={()=>setConfig(rankCategoryBars(config))}>{t(config.sort_by==='value'&&config.sort_desc?'Sort by value ascending':'Sort by value descending')}</button><button type="button" className="button" onClick={()=>setConfig(rotateCategoryBars(config))}>{t(config.kind==='bar'?'Switch to horizontal bars':'Switch to vertical bars')}</button></div>}
-        {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : inputIssues.length ? <Empty title={t('Complete the required chart inputs.')}>{t('Check the input requirements under data mapping.')}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("Unable to load the chart.")}</h3><p>{error}</p><button type="button" className="button" onClick={()=>{setMetricError('');setRequestRevision(value=>value+1);}}>{t("다시 시도")}</button></div> : option && <ChartView option={option} onReady={instance => { setChart(instance); onChart(instance); }} />}
+        {(densityConfig||drill||config.kind==='density2d'&&(pointView?.origin||drillDensityCell))&&<div className="scatter-density-controls">
+          {densityConfig&&dataset&&<button type="button" className="button" onClick={()=>{
+            setPointViews({datasetId:dataset.id,origin:{point_mode:config.point_mode,max_points:config.max_points}});
+            switchPointView(densityConfig);
+          }}>{t('Show full 2D density')}</button>}
+          {config.kind==='density2d'&&pointView?.origin&&<button type="button" className="button" onClick={()=>{
+            switchPointView({...config,kind:'scatter',...pointView.origin});
+            setPointViews(null);
+          }}>{t('Back to scatter')}</button>}
+          {drillDensityCell&&<div className="density-cell-picker">
+            <p className="small-note">{t('Click an occupied cell to see its raw points.')}</p>
+            <SelectField label={t('Density cell')} value="" options={densityCells} searchable required onChange={value=>{
+              const selection=result?.selections?.[Number(value)];
+              if(selection)drillDensityCell(selection);
+            }}/>
+          </div>}
+          {drill&&pointView&&<><button type="button" className="button" onClick={()=>{
+            switchPointView(densityOverviewConfig(config,drill.selection,drill.previous));
+            setPointViews({...pointView,drill:undefined});
+          }}>{t('Back to full density')}</button><p className="small-note" role="status">{tx('Density cell: {0}',[drill.selection.label])}</p></>}
+        </div>}
+        {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : inputIssues.length ? <Empty title={t('Complete the required chart inputs.')}>{t('Check the input requirements under data mapping.')}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("Unable to load the chart.")}</h3><p>{error}</p><button type="button" className="button" onClick={()=>{setMetricError('');setRequestRevision(value=>value+1);}}>{t("다시 시도")}</button></div> : option && <ChartView option={option} onSelect={drillDensityCell} accessibleLabel={drillDensityCell?t('Click an occupied cell to see its raw points.'):undefined} onReady={instance => { setChart(instance); onChart(instance); }} />}
         {result&&<div className="chart-caption">
           <span className="chart-row-scope">
             {result.basis?.filter_count&&result.total_rows!=null

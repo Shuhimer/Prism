@@ -1,7 +1,7 @@
-"""Bounded persisted point results for one immutable, filtered file population.
+"""Bounded persisted point samples and exact density grids for one immutable, filtered file population.
 
 This is not a global sample to filter later: each filter population is sampled
-independently. Full mode, virtual inputs and relationship filters bypass reuse.
+independently. Full raw points, virtual inputs and relationship filters bypass reuse.
 """
 from contextlib import contextmanager,ExitStack
 from functools import wraps
@@ -34,7 +34,11 @@ def limits():
 
 
 def location(identifier,config,implementation):
-    if config.kind not in {'scatter','bubble'} or config.point_mode!='sample' or config.related_filters:return None
+    if config.related_filters:return None
+    if config.kind=='density2d':
+        if implementation!='extended' or config.metric:return None
+    elif config.kind not in {'scatter','bubble'} or config.point_mode!='sample':
+        return None
     # Authorization includes prepared-file dependencies, managed-source access,
     # workspace membership and asset visibility, on both misses and hits.
     profile=storage.chart_profile(identifier)
@@ -48,7 +52,7 @@ def location(identifier,config,implementation):
     # The extended implementation has its own entry: do not store it twice.
     if implementation!='extended' and extended(config,columns):return None
     return snapshot_location(
-        config, implementation, cap=budget(config), workspace=identity().workspace,
+        config, implementation, cap=config.bins if config.kind=='density2d' else budget(config), workspace=identity().workspace,
         catalog=storage.catalog_path(), physical=storage.resolve_identifier(identifier), definition=definition,
     )
 

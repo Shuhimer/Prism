@@ -164,3 +164,22 @@ def test_composite_marks_require_supported_values(presentation):
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         ChartConfig(kind='scatter',presentation=presentation)
+
+
+def test_density_reuses_full_grid_and_recomputes_changed_population(source,monkeypatch):
+    from app.features.visualization import distributions
+    original=distributions.density2d
+    scans=[]
+    def counted(*args):
+        scans.append(1)
+        return original(*args)
+    monkeypatch.setattr(distributions,'density2d',counted)
+    grid=ChartConfig(kind='density2d',x='x',y='y',bins=10)
+    first=execution.chart(source,grid)
+    second=execution.chart(source,grid.model_copy(update={'title':'Same grid'}))
+    assert first['data']==second['data'] and first['selections']==second['selections'] and len(scans)==1
+    assert sum(row['value'] for row in second['data'])==1000
+    filtered=execution.chart(source,grid.model_copy(update={'cross_filters':[CrossFilter(column='x',operator='range',lower=990)]}))
+    assert sum(row['value'] for row in filtered['data'])==10 and len(scans)==2
+    finer=execution.chart(source,grid.model_copy(update={'bins':20}))
+    assert len(finer['data'])==20 and len(scans)==3

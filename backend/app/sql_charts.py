@@ -51,13 +51,9 @@ def prepare(identifier: str, config: ChartConfig):
             size=f'abs({e.finite(config.size)})' if config.size in numeric else '1'
             group=e.category(config.group) if config.group in columns else "'전체'"
             points=f'SELECT {e.coordinate(config.x,columns[config.x])} AS x,{measure} AS y,{size} AS size,{group} AS "group" FROM ({sql}) WHERE {e.coordinate(config.x,columns[config.x])} IS NOT NULL AND {measure} IS NOT NULL'
-            from .features.visualization.point_budget import budget, overflow, note
+            from .features.visualization.point_budget import budget, sql_points, note
             cap=budget(config)
-            data=e.rows(connection,f'SELECT * FROM ({points}) LIMIT {cap+1}')
-            if len(data)>cap:
-                overflow(config,cap)
-                data=e.rows(connection,f'SELECT * FROM ({points}) USING SAMPLE reservoir({cap} ROWS) REPEATABLE(42)')
-                result['truncated']=True
+            data,result['truncated']=sql_points(connection,points,config,count,cap)
             result.update(data=data,point_mode=config.point_mode,displayed_rows=len(data),note=note(config,len(data),result['truncated']))
             if config.include_selections:
                 result['selections']=[selection(f'{config.x}={row["x"]:g}, {config.y}={row["y"]:g}',range_condition(config.x,row['x'],row['x']),range_condition(config.y,row['y'],row['y'])) for row in data]
