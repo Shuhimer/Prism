@@ -7,7 +7,9 @@ from .probes import snapshot,settle
 
 def dashboard(review,page,url,client,optimized):
     page.goto(url+'/?board=rendering-review')
-    page.wait_for_function("document.querySelectorAll('.chart-canvas').length===20")
+    expect(page.locator('.canvas-item')).to_have_count(20)
+    expect(page.locator('[data-widget-id="chart-0"] canvas').first).to_be_visible()
+    page.wait_for_function("document.querySelector('.canvas-item-content[data-chart-deferred=true]')")
     page.wait_for_timeout(500)
     initial=page.evaluate('window.__captureCharts()')
     review.report['initial_chart_instances']=initial
@@ -42,14 +44,21 @@ def dashboard(review,page,url,client,optimized):
     review.report['drag_committed_rect']=rect
     review.check('Actual pointer drag saves the final coordinates; Escape restores an uncommitted drag')
     # Export must wake every offscreen chart, not only those visited by the user.
+    page.evaluate("""() => {
+      window.__exportReady = new Set();
+      const capture=()=>document.querySelectorAll('[data-widget-id] .chart-canvas[data-chart-ready="true"] canvas')
+        .forEach(canvas=>window.__exportReady.add(canvas.closest('[data-widget-id]').dataset.widgetId));
+      window.__exportObserver=new MutationObserver(capture);
+      window.__exportObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-chart-ready']});
+      capture();
+    }""")
     page.get_by_role('button',name='Export',exact=True).click()
     with page.expect_download(timeout=60000) as pending:
         page.get_by_role('button',name='Dashboard PNG',exact=True).click()
     download=pending.value;assert download.failure() is None
     image=review.output/'02-full-dashboard.png';download.save_as(image)
     assert image.read_bytes().startswith(b'\x89PNG')
-    page.wait_for_function("[...document.querySelectorAll('.chart-canvas')].every(el=>el.querySelector('canvas')&&el.dataset.chartReady!=='false')")
-    review.report['exported_chart_instances']=page.evaluate('window.__captureCharts()')
+    review.report['exported_chart_instances']=page.evaluate('() => {window.__exportObserver.disconnect();return window.__exportReady.size;}')
     assert review.report['exported_chart_instances']==20
     from PIL import Image,ImageStat
     png=Image.open(image).convert('RGB');bottom=png.crop((0,int(png.height*.8),png.width,png.height))
@@ -80,6 +89,12 @@ def gpu(review,page,url,optimized):
     if optimized:
         assert delta.get('drawArrays')==1,delta
         assert delta.get('getAttribLocation',0)==0 and delta.get('getUniformLocation',0)==0,delta
+        assert delta.get('scissor')==1 and delta.get('bufferData',0)==0,delta
+        page.evaluate("() => {window.__gpuChart.trigger('mouseover',{seriesIndex:0,dataIndex:99});window.__gpuChart.trigger('finished');}")
+        settle(page)
+        repeated=page.evaluate('({...window.__gl})')
+        assert repeated.get('drawArrays')==after.get('drawArrays'),(after,repeated)
+
     assert chart.get_attribute('data-gpu-error')=='0'
     assert chart.get_attribute('data-gpu-points')=='20000'
     review.capture(page,'03-webgl-original-points.png')

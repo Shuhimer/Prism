@@ -46,7 +46,7 @@ test('time ticks wrap compactly while tooltips retain full zoned timestamps',()=
   const option=extendedOptions({kind:'scatter',x:'when',y:'value'},p);
   const tick=option.xAxis.axisLabel.formatter(x);
   assert.match(tick,/15\/10\/2026\n22:52:04\.123/);
-  assert.match(option.series[0].data[0].meta.when,/15 Oct 2026, 22:52:04\.123/);
+  assert.match(option.tooltip.formatter({data:option.series[0].data[0]}),/15 Oct 2026, 22:52:04\.123/);
   assert.deepEqual(option.series[0].data[0].linkedSelection,selection);
   const monthly=extendedOptions({kind:'scatter',x:'when',y:'value'},{...p,time_unit:'month'});
   assert.equal(monthly.xAxis.axisLabel.formatter(x),'10/2026');
@@ -94,4 +94,33 @@ test('extended point groups do not rescan all data for every series',()=>{
  const option=extendedOptions({kind:'scatter',x:'x',y:'y'},{kind:'scatter',extended:true,x_axis_type:'value',data:rows});
  assert.equal(option.series.length,100);assert.equal(option.series.reduce((n,s)=>n+s.data.length,0),10000);
  assert.ok(reads<100000,`${reads} group reads`);
+});
+
+test('extended points retain missing groups under their default series',()=>{
+ const option=extendedOptions({kind:'scatter'},{kind:'scatter',x_axis_type:'value',y_label:'Amount',data:[
+  {x:1,y:2},{x:2,y:3,group:'A'},{x:3,y:4,group:null},{x:4,y:5,group:NaN},
+ ]});
+ assert.deepEqual(option.series.map(series=>[series.name,series.data.map(point=>point.value[0])]),[
+  ['Amount',[1,3]],['A',[2]],['NaN',[4]],
+ ]);
+ assert.match(option.tooltip.formatter({data:option.series[0].data[1]}),/Series group: Amount/);
+});
+
+test('temporal scatter formats point dates on hover and reuses the formatter',()=>{
+ const Native=Intl.DateTimeFormat;
+ let constructed=0,formatted=0;
+ Intl.DateTimeFormat=class extends Native {
+  constructor(...args){super(...args);constructed++;}
+  get format(){return value=>{formatted++;return super.format(value);};}
+ };
+ try {
+  const start=Date.UTC(2026,0,1);
+  const rows=Array.from({length:10000},(_,i)=>({x:start+i*1000,y:i,group:'G'+i%10}));
+  const option=extendedOptions({kind:'scatter',x:'time',y:'value'},{kind:'scatter',x_axis_type:'time',time_zone:'Asia/Seoul',time_unit:'raw',data:rows});
+  assert.equal(constructed,0);
+  assert.equal(formatted,0);
+  for(const point of option.series[0].data.slice(0,10))option.tooltip.formatter({data:point});
+  assert.equal(constructed,1);
+  assert.equal(formatted,10);
+ }finally{Intl.DateTimeFormat=Native;}
 });

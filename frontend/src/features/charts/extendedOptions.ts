@@ -1,4 +1,4 @@
-import {coordinateDomain,densityCoordinateDomain,aggregateXDomain} from './coordinateScale';
+import {coordinateDomain,coordinateDomainBy,densityCoordinateDomain,aggregateXDomain} from './coordinateScale';
 /** Bounded visual aggregates retain typed axes and linked filter predicates. */
 import type { EChartsOption } from 'echarts';
 import type { ChartConfig, ChartResult } from '../../types';
@@ -34,11 +34,12 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     if(!formatter){formatter=new Intl.DateTimeFormat('en-GB',format);axisDates.set(key,formatter);}
     return formatter.format(value).replace(', ', '\n');
   };
-  const keys=[...new Set(rows.map(r=>r.x))];
-  const keyIndexes=new Map(keys.map((key,index)=>[key,index]));
+  const pointChart=kind==='scatter'||kind==='bubble';
+  const keys=pointChart&&axis!=='category'?[]:[...new Set(rows.map(r=>r.x))];
+  const keyIndexes=axis==='category'?new Map(keys.map((key,index)=>[key,index])):null;
   const firstLabels=new Map<any,any>();
   if(axis==='category')for(const row of rows)if(row.x===row.x&&!firstLabels.has(row.x))firstLabels.set(row.x,row.label);
-  const keyIndex=(value:any)=>value===value?(keyIndexes.get(value)??-1):-1;
+  const keyIndex=(value:any)=>value===value?(keyIndexes?.get(value)??-1):-1;
   const label=(value:any)=>axis==='time'?date(value):String((axis==='category'?firstLabels.get(value):value)??value??'(missing)');
   const timeAxis=(name:string,type:string,displayZone=zone)=>({type,name:type==='time'?`${name} (${displayZone})`:name,nameLocation:'middle',nameGap:30,axisLabel:type==='time'?{formatter:(v:number)=>axisDate(v,displayZone),hideOverlap:true}:{hideOverlap:true}});
   const xProjection=aggregateXDomain(kind,p),xFactor=xProjection?.factor||1;
@@ -52,8 +53,8 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
   const secondaryFactor=engineering&&kind==='combo'?coordinateDomain(rows.map(row=>row.secondary)).factor:1;
   const value=(raw:any,factor=primaryFactor)=>raw==null?raw:typeof raw==='number'?raw/factor:raw;
 
-  const groups=[...new Set(rows.map(r=>r.group??p.y_label??'Value'))];
   if(['line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','kde','waterfall','pie','donut','radar','funnel','treemap'].includes(kind)){
+    const groups=[...new Set(rows.map(r=>r.group??p.y_label??'Value'))];
     const line=['line','area','multi_line','stacked_area','kde'].includes(kind);
     const groupPoints=new Map<any,number[]>(),groupIndexes=new Map<any,Map<any,number>>();
     rows.forEach((row,index)=>{
@@ -157,15 +158,42 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
     delete option.xAxis;delete option.yAxis;delete option.grid;delete option.legend;
     option.geo={map:'prism-world',roam:true,label:{show:false},itemStyle:{areaColor:'#d5dbe3',borderColor:'#8893a2'},emphasis:{label:{show:false},itemStyle:{areaColor:'#bec8d8'}}};
     option.series=[{type:'scatter',coordinateSystem:'geo',symbolSize:(value:number[])=>Math.max(4,Math.min(28,Math.sqrt(Math.abs(value[2]||1))*3)),data:rows.map((r,i)=>({...item(r,i,[r.x,r.y,r.size]),meta:{Longitude:r.x,Latitude:r.y,Size:r.size}}))}];
-  }else if(kind==='scatter'||kind==='bubble'){
-    const xDomain=axis==='time'?null:coordinateDomain(rows.map(row=>row.x)),yDomain=p.y_axis_type==='time'?null:coordinateDomain(rows.map(row=>row.y)),xf=xDomain?.factor||1,yf=yDomain?.factor||1;
+  }else if(pointChart){
+    const xDomain=axis==='time'?null:coordinateDomainBy(rows,row=>row.x);
+    const yDomain=p.y_axis_type==='time'?null:coordinateDomainBy(rows,row=>row.y);
+    const xf=xDomain?.factor||1,yf=yDomain?.factor||1;
     if(xDomain&&xf!==1)option.xAxis={...option.xAxis,prismDataScale:xf,name:`${p.x_label||config.x||'X'} (× ${xf.toExponential(4)})`,min:xDomain.min,max:xDomain.max};
     if(yDomain&&yf!==1)option.yAxis={...option.yAxis,prismDataScale:yf,name:`${p.y_label||config.y||'Y'} (× ${yf.toExponential(4)})`,min:yDomain.min,max:yDomain.max};
     pointAxisNames=xf!==1||yf!==1||axis==='time'||p.y_axis_type==='time';
-    option.tooltip={trigger:'item',confine:true,formatter:(event:any)=>{const r=event.data?.sourceRow;if(!r)return '';return [`X · ${p.x_label||config.x||'X'}: ${axis==='time'?date(r.x):r.x}`,`Y · ${p.y_label||config.y||'Y'}: ${p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y}`,`${translate('Series group')}: ${r.group}`].map(escape).join('<br/>');}};
+    const defaultGroup=p.y_label??'Value';
+    // Grouped series indexes differ from the source indexes used for raw tooltips.
+    option.tooltip={trigger:'item',confine:true,formatter:(event:{data?:{sourceIndex?:number}})=>{
+      const index=event.data?.sourceIndex;
+      if(index===undefined)return '';
+      const row=rows[index];
+      return [
+        `X · ${p.x_label||config.x||'X'}: ${axis==='time'?date(row.x):row.x}`,
+        `Y · ${p.y_label||config.y||'Y'}: ${p.y_axis_type==='time'?date(row.y,p.y_time_zone):row.y}`,
+        `${translate('Series group')}: ${row.group??defaultGroup}`,
+      ].map(escape).join('<br/>');
+    }};
     if(interactive)option.brush={toolbox:['rect','clear'],xAxisIndex:0,yAxisIndex:0,brushMode:'single'};
-    const pointGroups=new Map<any,number[]>();rows.forEach((row,index)=>{if(!pointGroups.has(row.group))pointGroups.set(row.group,[]);pointGroups.get(row.group)!.push(index);});
-    option.series=groups.map(group=>({type:'scatter',name:String(group),symbolSize:kind==='bubble'?(v:number[])=>Math.max(4,Math.min(36,Math.sqrt(v[2]||1)*3)):7,data:(group===group?pointGroups.get(group)||[]:[]).map(i=>{const r=rows[i];return {...item(r,i,[r.x == null ? null : r.x/xf,r.y == null ? null : r.y/yf,r.size]),meta:{[config.x||'X']:axis==='time'?date(r.x):r.x,[config.y||'Y']:p.y_axis_type==='time'?date(r.y,p.y_time_zone):r.y,Group:r.group}};})}));
+    type Point={value:(number|null)[];sourceIndex:number;linkedSelection?:NonNullable<ChartResult['selections']>[number];sourceRow?:Record<string,unknown>};
+    const pointGroups=new Map<unknown,Point[]>();
+    rows.forEach((row,index)=>{
+      const group=row.group??defaultGroup;
+      let points=pointGroups.get(group);
+      if(!points){points=[];pointGroups.set(group,points);}
+      const point:Point={
+        value:[row.x==null?null:row.x/xf,row.y==null?null:row.y/yf,row.size],
+        sourceIndex:index,
+        linkedSelection:p.selections?.[index],
+      };
+      if(p.distribution_summary)point.sourceRow=row;
+      points.push(point);
+    });
+    const symbolSize=kind==='bubble'?(v:number[])=>Math.max(4,Math.min(36,Math.sqrt(v[2]||1)*3)):7;
+    option.series=[...pointGroups].map(([group,data])=>({type:'scatter',name:String(group),symbolSize,data}));
   }
   if(xFactor!==1){
     const key=kind==='horizontal'?'yAxis':'xAxis',axis=Array.isArray(option[key])?option[key][0]:option[key];

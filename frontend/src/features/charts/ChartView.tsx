@@ -1,5 +1,6 @@
 import {useChartActivation} from './useChartActivation';
 import {hasEnterableTooltip,listenForTooltipDismissal,pointerTooltipOption} from './tooltipPointerPolicy';
+import {brushNeedsReset} from './brushState';
 import {selectionHighlights} from './selectionHighlights';
 import {frameTask} from '../../lib/async/frameTask';
 import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
@@ -137,11 +138,11 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
-    if (onRangeSelect || onBrushSelect) chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
+    if ((onRangeSelect || onBrushSelect) && (rangeSelection || brushNeedsReset(chart,'cursor'))) chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
   },[awake,language,option,interactionActive,rangeSelection,!!onRangeSelect,!!onBrushSelect,brushType,rendererMode]);
   useEffect(()=>{
     const chart=instance.current;if(!chart)return;
-    if(onRangeSelect||onBrushSelect)chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
+    if((onRangeSelect||onBrushSelect)&&(selection?.bounds||brushNeedsReset(chart,'areas')))chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
     if(onParallelRange){const axes=(Array.isArray(option.parallelAxis)?option.parallelAxis:[option.parallelAxis]).filter(Boolean) as {id:string;name:string}[];axes.forEach(axis=>{const condition=selection?.conditions.find(c=>c.column===axis.name&&c.operator==='range');chart.dispatchAction({type:'axisAreaSelect',parallelAxisId:axis.id,intervals:condition?[[condition.lower,condition.upper]]:[]},{silent:true});});}
     if (selection || hadSelection.current) chart.dispatchAction({type:'downplay'});
     hadSelection.current = !!selection;

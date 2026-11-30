@@ -27,7 +27,7 @@ INSTRUMENT = r'''() => {
   window.__reset=()=>{for(const v of window.__charts.values())for(const k of Object.keys(v))v[k]=0};
   window.__sameResize=()=>{for(const observer of window.__observers)for(const target of observer.targets)if(target.classList.contains('chart-canvas'))for(let i=0;i<10;i++)observer.callback([{target}],observer)};
   window.__gl={};
-  for(const name of ['drawArrays','bufferData','bufferSubData','getAttribLocation','getUniformLocation','getParameter']){
+  for(const name of ['drawArrays','scissor','bufferData','bufferSubData','getAttribLocation','getUniformLocation','getParameter']){
     const original=WebGLRenderingContext.prototype[name];
     WebGLRenderingContext.prototype[name]=function(...args){window.__gl[name]=(window.__gl[name]||0)+1;return original.apply(this,args)};
   }

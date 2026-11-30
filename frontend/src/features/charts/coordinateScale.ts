@@ -1,7 +1,14 @@
 /** Deterministic engineering coordinates for finite raw values; source predicates stay raw. */
 export function coordinateDomain(values:readonly number[]){
- let magnitude=0,rawMin=Infinity,rawMax=-Infinity;
- for(const value of values)if(Number.isFinite(value)){magnitude=Math.max(magnitude,Math.abs(value));rawMin=Math.min(rawMin,value);rawMax=Math.max(rawMax,value);}
+ return coordinateDomainBy(values,value=>value);
+}
+export function coordinateDomainBy<T>(rows:readonly T[],coordinate:(row:T)=>number){
+ let rawMin=Infinity,rawMax=-Infinity;
+ for(const row of rows){
+  const value=coordinate(row);
+  if(Number.isFinite(value)){rawMin=Math.min(rawMin,value);rawMax=Math.max(rawMax,value);}
+ }
+ const magnitude=rawMin===Infinity?0:Math.max(Math.abs(rawMin),Math.abs(rawMax));
  const collapsedConstant=rawMin===rawMax&&magnitude>0&&(rawMin-.1===rawMin||rawMax+.1===rawMax);
  const factor=collapsedConstant||magnitude>1e150||magnitude>0&&magnitude<1e-150?10**Math.max(-323,Math.floor(Math.log10(magnitude))):1;
  const lower=Number.isFinite(rawMin)?rawMin/factor:0,upper=Number.isFinite(rawMax)?rawMax/factor:1;

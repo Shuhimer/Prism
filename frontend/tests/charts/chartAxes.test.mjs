@@ -79,6 +79,34 @@ for (const kind of ['scatter', 'bubble', 'line', 'area', 'bar', 'horizontal']) {
     } finally { chart.dispose(); }
   });
 }
+test('extended point tooltips recover native timestamps and selections after grouping', () => {
+  const rows = [
+    { x: start, y: start, size: 4, group: '<A>' },
+    { x: start + 1000, y: start + 2000, size: 9, group: 'B' },
+    { x: start + 2000, y: start + 4000, size: 16, group: '<A>' },
+  ];
+  const selections = rows.map(row => ({
+    conditions: [{ column: 'created', operator: 'range', lower: row.x, upper: row.x }],
+  }));
+  const option = chartOption({ kind: 'bubble', x: 'Created', y: 'Updated' }, {
+    kind: 'bubble', extended: true, point_mode: 'full', x_axis_type: 'time', y_axis_type: 'time',
+    time_zone: 'Asia/Seoul', y_time_zone: 'America/New_York', time_unit: 'raw', data: rows, selections,
+  }, true);
+  assert.deepEqual(option.series.map(series => series.name), ['<A>', 'B']);
+  const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 400 });
+  try {
+    chart.setOption(option);
+    const point = chart.getModel().getSeriesByIndex(0).getData().getRawDataItem(1);
+    assert.deepEqual(point.value, [rows[2].x, rows[2].y, rows[2].size]);
+    assert.deepEqual(point.linkedSelection, selections[2]);
+    const tooltip = option.tooltip.formatter({ data: point });
+    assert.match(tooltip, /Created: .*09:00:02\.000/);
+    assert.match(tooltip, /Updated: .*19:00:04\.000/);
+    assert.match(tooltip, /Series group: &lt;A&gt;/);
+  } finally {
+    chart.dispose();
+  }
+});
 test('numeric and categorical lines remain distinct without invented smoothing', () => {
   for (const type of ['value', 'category']) {
     const option = chartOption({ kind: 'line', x: 'x', y: 'y' }, { x_axis_type: type, data: [{ label: '10', x: 10, value: 3 }] });

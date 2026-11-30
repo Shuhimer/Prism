@@ -90,11 +90,12 @@ test('geo and scatter matrices stay on their own coordinate systems',()=>{
  for(const extra of [{coordinateSystem:'geo'},{xAxisIndex:1},{yAxisIndex:1}])assert.equal(gpuScatterEligible({series:[{...option(1000).series[0],...extra}]}),false);
 });
 
-test('large scatter reuses geometry and resolves hover after clipped points', () => {
+test('large scatter reuses geometry and repaints only changed hover pixels', () => {
   const saved = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame };
-  const handlers = {}, uploads = [], patches = [];
+  const handlers = {}, uploads = [], patches = [], paints = [];
   const frames=new Map();let frameId=0;globalThis.requestAnimationFrame=cb=>{frames.set(++frameId,cb);return frameId;};globalThis.cancelAnimationFrame=id=>frames.delete(id);const paint=()=>{const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(0));};
   let conversions = 0, optionReads = 0, canvases = 0, width = 100, parameterReads=0, attributeReads=0, uniformReads=0;
+  let visible = true, scissor = null, scissorEnabled = false;
   const ctx = {clearRect(){},fillRect(){},getImageData(){return {data:new Uint8ClampedArray([255,0,153,255])};}};
   const canvas = () => ({style:{},width:0,height:0,setAttribute(){},addEventListener(){},removeEventListener(){},remove(){},getContext(){return ctx;}});
   globalThis.document = { createElement(){canvases++;return canvas();}, documentElement:{} };
@@ -102,7 +103,7 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
   globalThis.getComputedStyle = () => ({getPropertyValue(){return '#737b91';}});
   const chart = {
     on(name,fn){handlers[name]=fn;},off(){},getWidth(){return width;},getHeight(){return 100;},
-    getOption(){optionReads++;return {};},
+    getOption(){optionReads++;return {legend:[{selected:{sample:visible}}]};},
     convertToPixel(_finder,value){conversions++;return value;},
     containPixel(){throw Error('fast path should clip directly');},getVisual(){throw Error('fast path should read indexed visuals');},
     getModel(){return {getSeriesByIndex(){return {
@@ -111,6 +112,9 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
     };}};},
   };
   const gl = new Proxy({
+    SCISSOR_TEST:1,
+    scissor(...bounds){scissor=bounds;},enable(state){if(state===1)scissorEnabled=true;},disable(state){if(state===1)scissorEnabled=false;},
+    drawArrays(_mode,_first,count){paints.push({count,scissor:scissorEnabled?scissor:null});},
     getParameter(){parameterReads++;return [1,64];},getAttribLocation(){attributeReads++;return 0;},getUniformLocation(){uniformReads++;return null;},bufferData(_target,vertices){uploads.push(vertices.slice());},
     bufferSubData(_target,offset,value){patches.push([offset,...value]);},getExtension(){return null;},
   }, {get(target,key){return key in target ? target[key] : ()=>{};}});
@@ -119,32 +123,64 @@ test('large scatter reuses geometry and resolves hover after clipped points', ()
   gpu.gl=gl;gpu.program={};gpu.buffer={};
   try {
     const count=100000;
-    const data=Array.from({length:count},(_,i)=>[i===0?-1:10,20]);
+    const data=Array.from({length:count},(_,i)=>i===1?[95,80]:[i===0?-1:10,20]);
     const overlay={type:'line',silent:true,showSymbol:false,z:1,data:[[10,20],[30,40]]};
-    const mixed=gpu.apply({series:[{type:'scatter',data,symbolSize:8},overlay]},false,'webgl');
+    const original={series:[{type:'scatter',name:'sample',data,symbolSize:8,itemStyle:{opacity:.6}},overlay]};
+    const mixed=gpu.apply(original,false,'webgl');
     assert.equal(mixed.series[1],overlay);
     handlers.finished();
     assert.equal(uploads.length,1);
     assert.equal(uploads[0].length,(count-1)*7);
+    assert.deepEqual(paints,[{count:count-1,scissor:null}]);
     assert.equal(conversions,3);
     assert.equal(optionReads,1);
     handlers.mouseover({seriesIndex:0,dataIndex:0});paint();
     assert.equal(patches.length,0);
+    handlers.finished();
+    assert.equal(paints.length,1);
     for(let i=0;i<1000;i++)handlers.mouseover({seriesIndex:0,dataIndex:count-1});
-    assert.equal(frames.size,1);paint();
+    assert.equal(frames.size,1);handlers.finished();paint();
     assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,11]);
+    assert.deepEqual(paints[1],{count:count-1,scissor:[3,73,14,14]});
+    handlers.finished();
+    assert.equal(paints.length,2);
     handlers.mouseout();paint();
     assert.deepEqual(patches.at(-1),[((count-2)*7+2)*4,8]);
+    assert.deepEqual(paints[2],paints[1]);
+    handlers.mouseover({seriesIndex:0,dataIndex:count-1});paint();
+    handlers.mouseover({seriesIndex:0,dataIndex:1});paint();
+    assert.deepEqual(patches.slice(-2),[[((count-2)*7+2)*4,8],[8,11]]);
+    assert.deepEqual(paints.at(-1),{count:count-1,scissor:[3,13,97,74]});
     assert.equal(uploads.length,1);
     assert.equal(conversions,3);
     assert.equal(optionReads,1);
     assert.equal(canvases,2);
-    handlers.datazoom();handlers.finished();
+    const beforeZoom = patches.length;
+    handlers.mouseover({seriesIndex:0,dataIndex:count-1});
+    assert.equal(frames.size,1);
+    handlers.datazoom();
+    assert.equal(frames.size,0);
+    handlers.finished();
+    assert.equal(patches.length,beforeZoom);
+    assert.equal(paints.at(-1).scissor,null);
     assert.equal(uploads.length,2);
     assert.equal(conversions,6);
     width=150;handlers.finished();
     assert.equal(uploads.length,3);
     assert.equal(conversions,9);
+    globalThis.window.devicePixelRatio=1.001;
+    handlers.finished();
+    assert.equal(uploads.length,4);
+    assert.ok(uploads.at(-1)[2]>8);
+    visible=false;handlers.legendselectchanged();handlers.finished();
+    assert.deepEqual(paints.at(-1),{count:0,scissor:null});
+    handlers.mouseover({seriesIndex:0,dataIndex:count-1});paint();
+    assert.equal(patches.length,beforeZoom);
+    assert.equal(originalChartOption(chart).series,original.series);
+    handlers.mouseout();
+    assert.equal(frames.size,1);
+    assert.equal(gpu.apply(original,false,'canvas'),original);
+    assert.equal(frames.size,0);
     assert.equal(parameterReads,1);assert.equal(attributeReads,3);assert.equal(uniformReads,1);
   } finally {
     gpu.dispose();

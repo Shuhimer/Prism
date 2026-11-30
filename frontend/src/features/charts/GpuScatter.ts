@@ -90,9 +90,11 @@ export class GpuScatter {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext | null = null;
   private geometry: Float32Array | null = null;
+  private layout: { width: number; height: number; ratio: number } | null = null;
   private indices: Int32Array[] = [];
   private colorContext: CanvasRenderingContext2D | null = null;
   private previousHoverIndex = -1;
+  private readonly hoverPointSize = new Float32Array(1);
   private program: WebGLProgram | null = null;
   private buffer: WebGLBuffer | null = null;
   private locations: {outline:WebGLUniformLocation|null;position:number;size:number;color:number}|null=null;
@@ -140,10 +142,14 @@ export class GpuScatter {
       } catch { this.failed = true; }
     }
   }
-  invalidate = () => { this.geometry = null; };
+  invalidate = () => {
+    this.hoverTask?.cancel();
+    this.geometry = null;
+    this.hovered = null;
+  };
   private refresh = () => { this.hoverTask?.cancel(); this.draw(); if (this.started) { this.host.dataset.renderMs = (performance.now() - this.started).toFixed(2); this.host.dataset.renderSequence = String(Number(this.host.dataset.renderSequence || 0) + 1); this.started = 0; } };
   private requestHover() {
-    if(!this.active)return;
+    if(!this.active||!this.geometry)return;
     this.hoverTask ||= frameTask(()=>this.draw());this.hoverTask.request(undefined);
   }
   private over = (event: unknown) => {
@@ -161,10 +167,10 @@ export class GpuScatter {
     return Boolean(this.gl && this.program && !this.failed);
   }
   private renderOption(option: EChartsOption, active: boolean) {
-    this.hoverTask?.cancel();this.outline=null;
+    this.outline=null;
     this.started = performance.now();
     originals.set(this.chart, option); this.option = option;
-    this.geometry = null;
+    this.invalidate();
     this.active = active;
     this.host.dataset.renderer = this.active ? 'webgl' : 'canvas';
     this.onRenderer?.(this.active ? 'webgl' : 'canvas');
@@ -188,66 +194,103 @@ export class GpuScatter {
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.geometry = null; this.canvas.width = w; this.canvas.height = h; }
-    this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`;
-    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const series = getSeries(this.option);
-    const ctx = this.colorContext ||= document.createElement('canvas').getContext('2d')!;
-    const colors = new Map<string, Uint8ClampedArray>();
-    const maxSize = this.pointSizeLimit ??= gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
-    const locations=this.locations ||= {outline:gl.getUniformLocation(this.program,'outline'),position:gl.getAttribLocation(this.program,'position'),size:gl.getAttribLocation(this.program,'size'),color:gl.getAttribLocation(this.program,'color')};
+    if (this.layout?.width !== width || this.layout.height !== height || this.layout.ratio !== ratio) {
+      if (this.layout) this.invalidate();
+      this.layout = { width, height, ratio };
+      if (this.canvas.width !== w) this.canvas.width = w;
+      if (this.canvas.height !== h) this.canvas.height = h;
+      this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`;
+      gl.viewport(0, 0, w, h);
+    }
     const geometryChanged = !this.geometry;
+    const maxSize = this.pointSizeLimit ??= gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
     if (!this.geometry) {
-    const legends = legendSelections(this.chart);
-    const points = new Float32Array(series.reduce((count, item) => count + (item.type==='scatter'?item.data?.length||0:0), 0) * 7);
-    let pointCount = 0;
-    this.indices = series.map(item => new Int32Array(item.type==='scatter'?item.data?.length||0:0).fill(-1));
-    series.forEach((item, seriesIndex) => {
-      if (item.type!=='scatter'||item.name&&legends?.some(legend => legend.selected?.[item.name!] === false)) return;
-      const access = scatterAccess(this.chart, seriesIndex);
-      item.data?.forEach((datum, dataIndex) => {
-      const record = datum as { value?: number[]; itemStyle?: { color?: string; opacity?: number } };
-      const value = Array.isArray(datum) ? datum as number[] : record.value;
-      if (!value || !Number.isFinite(value[0]) || !Number.isFinite(value[1])) return;
-      const pixel = access.project ? access.project(value[0], value[1]) : this.chart.convertToPixel({ seriesIndex }, value) as number[];
-      if (!pixel || (!access.project && !this.chart.containPixel({ gridIndex: 0 }, pixel))) return;
-      // ECharts resolves palette and per-point colors, including legend filtering.
-      const fill = (access.color ? access.color(dataIndex) : this.chart.getVisual({ seriesIndex, dataIndex }, 'color')) as string | undefined;
-      if (!fill) return;
-      let rgba = colors.get(fill);
-      if (!rgba) { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = fill; ctx.fillRect(0, 0, 1, 1); rgba = ctx.getImageData(0, 0, 1, 1).data; colors.set(fill, rgba); }
-      const size = typeof item.symbolSize === 'function' ? item.symbolSize(value) : item.symbolSize ?? 8;
-      this.indices[seriesIndex][dataIndex] = pointCount;
-      const offset = pointCount++ * 7;
-      points[offset] = pixel[0] / width * 2 - 1;
-      points[offset + 1] = 1 - pixel[1] / height * 2;
-      points[offset + 2] = Math.min(maxSize, size * ratio);
-      points[offset + 3] = rgba[0] / 255;
-      points[offset + 4] = rgba[1] / 255;
-      points[offset + 5] = rgba[2] / 255;
-      points[offset + 6] = rgba[3] / 255 * (record.itemStyle?.opacity ?? item.itemStyle?.opacity ?? 1);
+      const ctx = this.colorContext ||= document.createElement('canvas').getContext('2d')!;
+      const series = getSeries(this.option);
+      const colors = new Map<string, Uint8ClampedArray>();
+      const legends = legendSelections(this.chart);
+      const points = new Float32Array(series.reduce((count, item) => count + (item.type==='scatter'?item.data?.length||0:0), 0) * 7);
+      let pointCount = 0;
+      this.indices = series.map(item => new Int32Array(item.type==='scatter'?item.data?.length||0:0).fill(-1));
+      series.forEach((item, seriesIndex) => {
+        if (item.type!=='scatter'||item.name&&legends?.some(legend => legend.selected?.[item.name!] === false)) return;
+        const access = scatterAccess(this.chart, seriesIndex);
+        item.data?.forEach((datum, dataIndex) => {
+          const record = datum as { value?: number[]; itemStyle?: { color?: string; opacity?: number } };
+          const value = Array.isArray(datum) ? datum as number[] : record.value;
+          if (!value || !Number.isFinite(value[0]) || !Number.isFinite(value[1])) return;
+          const pixel = access.project ? access.project(value[0], value[1]) : this.chart.convertToPixel({ seriesIndex }, value) as number[];
+          if (!pixel || (!access.project && !this.chart.containPixel({ gridIndex: 0 }, pixel))) return;
+          // ECharts resolves palette and per-point colors, including legend filtering.
+          const fill = (access.color ? access.color(dataIndex) : this.chart.getVisual({ seriesIndex, dataIndex }, 'color')) as string | undefined;
+          if (!fill) return;
+          let rgba = colors.get(fill);
+          if (!rgba) { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = fill; ctx.fillRect(0, 0, 1, 1); rgba = ctx.getImageData(0, 0, 1, 1).data; colors.set(fill, rgba); }
+          const size = typeof item.symbolSize === 'function' ? item.symbolSize(value) : item.symbolSize ?? 8;
+          this.indices[seriesIndex][dataIndex] = pointCount;
+          const offset = pointCount++ * 7;
+          points[offset] = pixel[0] / width * 2 - 1;
+          points[offset + 1] = 1 - pixel[1] / height * 2;
+          points[offset + 2] = Math.min(maxSize, size * ratio);
+          points[offset + 3] = rgba[0] / 255;
+          points[offset + 4] = rgba[1] / 255;
+          points[offset + 5] = rgba[2] / 255;
+          points[offset + 6] = rgba[3] / 255 * (record.itemStyle?.opacity ?? item.itemStyle?.opacity ?? 1);
+        });
       });
-    });
-    this.geometry = points.subarray(0, pointCount * 7);
+      this.geometry = points.subarray(0, pointCount * 7);
+
+      const locations=this.locations ||= {outline:gl.getUniformLocation(this.program,'outline'),position:gl.getAttribLocation(this.program,'position'),size:gl.getAttribLocation(this.program,'size'),color:gl.getAttribLocation(this.program,'color')};
+      gl.useProgram(this.program);
+      if(!this.outline){
+        ctx.clearRect(0,0,1,1);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#737b91';ctx.fillRect(0,0,1,1);
+        this.outline=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(value=>value/255);
+      }
+      gl.uniform3f(locations.outline,this.outline[0],this.outline[1],this.outline[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, this.geometry, gl.DYNAMIC_DRAW);
+      this.previousHoverIndex = -1;
+      for (const [name, size, offset] of [['position', 2, 0], ['size', 1, 2], ['color', 4, 3]] as const) { const location = locations[name]; gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, offset * 4); }
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+      this.host.dataset.gpuPoints = String(pointCount);
     }
+
     const vertices = this.geometry;
-    gl.useProgram(this.program);
-    if(!this.outline){
-      ctx.clearRect(0,0,1,1);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim()||'#737b91';ctx.fillRect(0,0,1,1);
-      this.outline=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(value=>value/255);
+    const previousHoverIndex = this.previousHoverIndex;
+    const nextHoverIndex = this.hovered ? (this.indices[this.hovered[0]]?.[this.hovered[1]] ?? -1) : -1;
+    if (!geometryChanged && nextHoverIndex === previousHoverIndex) return;
+    for (const [index, grow] of [[previousHoverIndex, 0], [nextHoverIndex, 3 * ratio]]) {
+      if (index < 0) continue;
+      const sizeOffset = index * 7 + 2;
+      this.hoverPointSize[0] = Math.min(maxSize, vertices[sizeOffset] + grow);
+      gl.bufferSubData(gl.ARRAY_BUFFER, sizeOffset * Float32Array.BYTES_PER_ELEMENT, this.hoverPointSize);
     }
-    gl.uniform3f(locations.outline,this.outline[0],this.outline[1],this.outline[2]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    if (geometryChanged) { gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW); this.previousHoverIndex = -1; }
-    const hoveredIndex = this.hovered ? (this.indices[this.hovered[0]]?.[this.hovered[1]] ?? -1) : -1;
-    if (hoveredIndex !== this.previousHoverIndex) {
-      if (this.previousHoverIndex >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, (this.previousHoverIndex * 7 + 2) * 4, new Float32Array([vertices[this.previousHoverIndex * 7 + 2]]));
-      if (hoveredIndex >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, (hoveredIndex * 7 + 2) * 4, new Float32Array([Math.min(maxSize, vertices[hoveredIndex * 7 + 2] + 3 * ratio)]));
-      this.previousHoverIndex = hoveredIndex;
+    this.previousHoverIndex = nextHoverIndex;
+    let partialPaint = false;
+    if (!geometryChanged) {
+      // Scissor the preserved framebuffer while keeping the original blending order.
+      let left = w, bottom = h, right = 0, top = 0;
+      for (const index of [previousHoverIndex, nextHoverIndex]) {
+        if (index < 0) continue;
+        const offset = index * 7;
+        const x = (vertices[offset] + 1) * w / 2, y = (vertices[offset + 1] + 1) * h / 2;
+        // Leave one pixel on each side for point rasterization rounding.
+        const radius = Math.max(1, Math.min(maxSize, vertices[offset + 2] + 3 * ratio)) / 2 + 1;
+        left = Math.min(left, Math.max(0, Math.floor(x - radius)));
+        bottom = Math.min(bottom, Math.max(0, Math.floor(y - radius)));
+        right = Math.max(right, Math.min(w, Math.ceil(x + radius)));
+        top = Math.max(top, Math.min(h, Math.ceil(y + radius)));
+      }
+      if (right > left && top > bottom && (right - left) * (top - bottom) < w * h) {
+        gl.scissor(left, bottom, right - left, top - bottom);
+        gl.enable(gl.SCISSOR_TEST);
+        partialPaint = true;
+      }
     }
-    for (const [name, size, offset] of [['position', 2, 0], ['size', 1, 2], ['color', 4, 3]] as const) { const location = locations[name]; gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, offset * 4); }
-    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, vertices.length / 7);
-    this.host.dataset.gpuPoints = String(vertices.length / 7);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, vertices.length / 7);
+    if (partialPaint) gl.disable(gl.SCISSOR_TEST);
     this.host.dataset.gpuError = String(gl.getError());
   };
   dispose() { this.hoverTask?.cancel(); this.chart.off('finished', this.refresh); this.chart.off('datazoom', this.invalidate); this.chart.off('legendselectchanged', this.invalidate); this.chart.off('mouseover', this.over); this.chart.off('mouseout', this.out); this.canvas.removeEventListener('webglcontextlost', this.lost); this.gl?.deleteBuffer(this.buffer); this.gl?.deleteProgram(this.program); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.canvas.remove(); originals.delete(this.chart); }
