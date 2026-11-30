@@ -16,11 +16,10 @@ export function applyTheme(preference: Theme | null): Theme {
 }
 export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:Theme|null)=>void}) {
   const [preference, setPreference] = useState<Theme | null>(stored);
-  const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   useEffect(() => {
-    setTheme(applyTheme(preference));
+    applyTheme(preference);
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const change = () => { if (!preference) setTheme(applyTheme(null)); };
+    const change = () => { if (!preference) applyTheme(null); };
     const sync = (event: StorageEvent) => { if (event.key === KEY || event.key === null) setPreference(stored()); };
     const preferences=()=>setPreference(stored());
     window.addEventListener('prism-preferences-change',preferences);
@@ -29,10 +28,11 @@ export function ThemeToggle({onPreferenceChange}:{onPreferenceChange?:(theme:The
   }, [preference]);
   const choose = (value: Theme | null) => {
     try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* session preference still works */ }
-    setPreference(value); setTheme(applyTheme(value)); onPreferenceChange?.(value);
+    setPreference(value); applyTheme(value); onPreferenceChange?.(value);
   };
   return <div className="theme-controls" role="group" aria-label={t("화면 테마")}>
-    <button className="icon-button" aria-label={t("다크 테마")} aria-pressed={theme === 'dark'} title={theme === 'dark' ? t("라이트 테마로 전환") : t("다크 테마로 전환")} onClick={() => choose(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</button>
-    <button className="icon-button" aria-label={t("시스템 테마 사용")} aria-pressed={preference === null} title={t("시스템 테마 사용")} onClick={() => choose(null)}><Monitor size={17} /></button>
+    <button type="button" className="icon-button" aria-label={t("라이트")} aria-pressed={preference === 'light'} title={t("라이트 테마로 전환")} onClick={() => choose('light')}><Sun size={17}/></button>
+    <button type="button" className="icon-button" aria-label={t("다크 테마")} aria-pressed={preference === 'dark'} title={t("다크 테마로 전환")} onClick={() => choose('dark')}><Moon size={17}/></button>
+    <button type="button" className="icon-button" aria-label={t("시스템 테마 사용")} aria-pressed={preference === null} title={t("시스템 테마 사용")} onClick={() => choose(null)}><Monitor size={17}/></button>
   </div>;
 }

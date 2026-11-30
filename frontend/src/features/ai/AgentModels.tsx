@@ -69,6 +69,13 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [deleting, setDeleting] = useState('');
+  const deleteTriggers=useRef(new Map<string,HTMLButtonElement>()),deleteCancel=useRef<HTMLButtonElement>(null),refreshButton=useRef<HTMLButtonElement>(null),previousDeleting=useRef('');
+  useEffect(()=>{
+    if(busy)return;
+    if(deleting)deleteCancel.current?.focus();
+    else if(previousDeleting.current)(deleteTriggers.current.get(previousDeleting.current)||refreshButton.current)?.focus();
+    previousDeleting.current=deleting;
+  },[deleting,busy]);
   const [reload, setReload] = useState(0);
   const [available,setAvailable]=useState<string[]>([]);
   const [discovering,setDiscovering]=useState(false);
@@ -97,7 +104,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
   function update<K extends keyof Draft>(key: K, value: Draft[K]) { if(key==='base_url'||key==='api_key'||key==='scope')invalidateDiscovery(); setDraft(previous => ({ ...previous, [key]: value })); }
   function edit(model: AgentModel) {
     if(mutationPending.current)return;invalidateDiscovery();
-    setEditing(model); setError(''); setNotice(''); setDeleting('');
+    previousDeleting.current='';setEditing(model); setError(''); setNotice(''); setDeleting('');
     const next:Draft={ name: model.name, scope: model.scope, base_url: model.base_url, model: model.model, api_key: '', reasoning_effort: model.reasoning_effort || '', context_window:String(model.context_window??1048576), timeout_seconds: String(model.timeout_seconds), tags: model.tags, priority: String(model.priority), text_only: model.text_only };baseline.current=JSON.stringify(next);setDraft(next);
     nameInput.current?.focus();
   }
@@ -142,7 +149,7 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
       <AgentPolicy onChanged={onChanged}/>
       <div className="agent-models-layout">
         <section aria-label={t("등록된 AI 모델")} aria-busy={loading}>
-          <div className="agent-models-card-head"><h3>{t("등록된 모델")}</h3><button className="text-button" disabled={loading || !!busy} onClick={() => setReload(value => value + 1)}>{t("새로고침")}</button></div>
+          <div className="agent-models-card-head"><h3>{t("등록된 모델")}</h3><button ref={refreshButton} type="button" className="button" disabled={loading || !!busy} onClick={() => setReload(value => value + 1)}>{t("새로고침")}</button></div>
           {loading && <p className="agent-models-note" role="status">{t("모델 목록을 불러오는 중…")}</p>}
           {!loading && !registry && <button className="button" onClick={() => setReload(value => value + 1)}>{t("목록 다시 불러오기")}</button>}
           {!loading && registry?.models.length === 0 && <p className="agent-models-note">{t("등록된 모델이 없습니다. 아래 설정에서 첫 모델을 추가하세요.")}</p>}
@@ -155,8 +162,8 @@ export function AgentModelsContent({ close, onChanged }: { close?: () => void; o
               <div className="agent-models-badges"><span className="agent-models-badge" data-status={status}>{visionNames[status]}</span>{model.text_only && <span className="agent-models-badge">{t("텍스트 전용으로 사용")}</span>}</div>
               <p className="agent-models-note">{tx("제한 시간 {0}초 · 우선순위 {1} · {2} · {3}",[model.timeout_seconds,model.priority,model.tags.map(tag => tagNames[tag] || tag).join(', ') || t("용도 태그 없음"),model.has_api_key ? t("인증 키 저장됨") : t("인증 키 없음")])}</p>
               <details className="agent-models-evidence"><summary>{t("이미지 지원 확인 근거")}</summary><p>{model.vision_evidence || t("확인 근거가 없습니다.")}</p><p>{tx("확인 시각: {0}",[checkedAt(model.vision_checked_at)])}</p></details>
-              {writable && <div className="agent-models-actions"><button className="button" disabled={!!busy} onClick={() => edit(model)}>{t("수정")}<span className="visually-hidden"> {model.name}</span></button><button className="button" disabled={!!busy} onClick={() => void probe(model)}>{busy === model.id ? t("처리 중…") : t("이미지 지원 재확인")}<span className="visually-hidden"> {model.name}</span></button><button className="text-button agent-models-danger" disabled={!!busy} onClick={() => setDeleting(model.id)}>{t("삭제")}<span className="visually-hidden"> {model.name}</span></button></div>}
-              {deleting === model.id && <div className="agent-models-delete"><p>{tx("“{0}” 모델 설정을 삭제할까요?",[model.name])}</p><div className="agent-models-actions"><button className="button agent-models-danger" disabled={!!busy} onClick={() => void remove(model)}>{t("삭제 확인")}</button><button className="text-button" disabled={!!busy} onClick={() => setDeleting('')}>{t("취소")}</button></div></div>}
+              {writable && <div className="agent-models-actions"><button className="button" disabled={!!busy} onClick={() => edit(model)}>{t("수정")}<span className="visually-hidden"> {model.name}</span></button><button className="button" disabled={!!busy} onClick={() => void probe(model)}>{busy === model.id ? t("처리 중…") : t("이미지 지원 재확인")}<span className="visually-hidden"> {model.name}</span></button><button ref={node=>{if(node)deleteTriggers.current.set(model.id,node);else deleteTriggers.current.delete(model.id);}} type="button" className="text-button agent-models-danger" aria-expanded={deleting===model.id} disabled={!!busy} onClick={() => setDeleting(model.id)}>{t("삭제")}<span className="visually-hidden"> {model.name}</span></button></div>}
+              {deleting === model.id && <div className="agent-models-delete" role="group" aria-labelledby={`${heading}-delete-${model.id}`}><p id={`${heading}-delete-${model.id}`}>{tx("“{0}” 모델 설정을 삭제할까요?",[model.name])}</p><div className="agent-models-actions"><button className="button agent-models-danger" disabled={!!busy} onClick={() => void remove(model)}>{t("삭제 확인")}</button><button ref={deleteCancel} type="button" className="text-button" disabled={!!busy} onClick={() => setDeleting('')}>{t("취소")}</button></div></div>}
             </li>;
           })}</ul>
         </section>

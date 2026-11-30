@@ -22,12 +22,12 @@ export function DashboardToolbar(props:Props){
  return <header className="board-toolbar dashboard-toolbar-compact">
   <div className="dashboard-title"><label className="board-name"><LayoutDashboard size={18}/><input aria-label={t('대시보드 이름')} readOnly={!editable} value={draftName} maxLength={120} aria-invalid={!validName} aria-describedby={!validName?nameHelp:undefined} onChange={e=>setDraftName(e.target.value)} onBlur={commitName} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setDraftName(board.name);}}}/></label>{!validName&&<small id={nameHelp} role="status">{t("Enter a dashboard name.")}</small>}<small>{tx('{0} · {1}개 배치 · {2}개 미배치',[shared?t('서버에 자동 저장'):t('로컬 서버 저장'),placed,unplaced])}</small></div>
   <div className="dashboard-toolbar-actions">
-   {editable&&<button className="button" aria-haspopup="menu" onClick={e=>menu(e,props.addActions)} disabled={props.addDisabled} title={t(props.addDisabled?'A dashboard supports up to 100 widgets.':'Add dashboard object')}><Plus size={16}/>{t('Add dashboard object')}</button>}
+   {editable&&<button className="button" aria-haspopup="menu" aria-expanded={false} onClick={e=>menu(e,props.addActions)} disabled={props.addDisabled} title={t(props.addDisabled?'A dashboard supports up to 100 widgets.':'Add dashboard object')}><Plus size={16}/>{t('Add dashboard object')}</button>}
    <button className="icon-button" aria-expanded={shelfOpen} aria-controls="dashboard-object-shelf" aria-label={shelfLabel} title={shelfLabel} onClick={props.toggleShelf}><PanelLeft size={18}/>{unplaced>0&&<span className="dashboard-toolbar-count">{unplaced}</span>}</button>
    <button className={`icon-button ${linking?'link-enabled':''}`} aria-pressed={linking} aria-label={linkLabel} title={`${linkLabel} · ${t('항목을 클릭하면 같은 데이터셋의 차트와 테이블이 함께 바뀝니다.')}`} onClick={props.toggleLink}><Link2 size={18}/></button>
    {shared&&board.role==='owner'&&<Sharing boardId={board.id} compact/>}
    {props.exportControl}
-   <button className="icon-button" title={t('Dashboard actions')} aria-label={t('Dashboard actions')} aria-haspopup="menu" onClick={e=>menu(e,props.moreActions)}><MoreHorizontal size={19}/></button>
+   <button className="icon-button" title={t('Dashboard actions')} aria-label={t('Dashboard actions')} aria-haspopup="menu" aria-expanded={false} onClick={e=>menu(e,props.moreActions)}><MoreHorizontal size={19}/></button>
    <button ref={props.reportRef} className={placed ? "button primary" : "button"} data-report-action="present" onClick={props.present}><Play size={15}/>{t('보고 보기')}</button>
   </div>
  </header>;

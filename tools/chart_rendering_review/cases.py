@@ -16,7 +16,7 @@ def dashboard(review,page,url,client,optimized):
     review.report['initial_paints']=page.evaluate('window.__paints.slice()')
     if optimized:assert 0<initial<20,initial
     page.evaluate('window.__reset()')
-    page.locator('.theme-controls button').first.click();settle(page)
+    page.get_by_role('button',name='Dark theme',exact=True).click();settle(page)
     theme=snapshot(page);review.report['theme_change']=theme
     if optimized:assert theme['setOption']==initial,(initial,theme)
     page.evaluate("window.__reset();window.dispatchEvent(new Event('prism-theme-change'))")

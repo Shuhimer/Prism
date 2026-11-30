@@ -2,3 +2,6 @@
 .rest-resources{display:grid;gap:12px;min-width:0}.rest-resource-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}.rest-resources>button{justify-self:start}@container(max-width:520px){.rest-resource-row{grid-template-columns:minmax(0,1fr)}.rest-resource-row>button{justify-self:start}}
 
 .connection-list>[role=listitem]{display:flex;min-width:0}.connection-list>[role=listitem]>.connection-item{width:100%}
+
+/* Keep the destructive action apart from save and connection testing. */
+.connection-actions>.connection-delete{margin-inline-start:auto}

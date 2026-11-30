@@ -224,12 +224,15 @@ export function AgentPanel({ headerControls, onServiceChange, displayControls, o
   async function cancelRun(run?:AgentRun){
     const id=run?.id||activeRun.current;
     if(!id||stoppingRef.current)return;
+    // Disabling Stop can move focus to the document body.
+    const input=composer.current,invoker=input?.ownerDocument.activeElement;
+    const restoreComposer=!run&&!!invoker&&!!input?.form?.contains(invoker);
     stoppingRef.current=true;setStopping(true);setError('');
     try{
       const result=await api<{id:string;state:string}>(`/agent/runs/${id}/cancel`,post({}));
       if(result.state!=='cancelled')return;
       setTurns(previous=>previous.some(turn=>turn.reply?.run_id===id)?previous.map(turn=>turn.reply?.run_id===id?{...turn,reply:{...turn.reply,task_state:'cancelled',task_error:undefined,question:turn.reply.question?{...turn.reply.question,dismissed:true}:undefined}}:turn):[...previous,{id:uuid(),role:'assistant',content:'',reply:{message:'',proposals:[],tools:[],model:'',run_id:id,task_state:'cancelled'}}]);
-      if(id===activeRun.current){generation.current++;controller.current?.abort();activeRun.current=undefined;setStoppableRun(undefined);submissionLocked.current=false;setBusy(false);}
+      if(id===activeRun.current){generation.current++;controller.current?.abort();activeRun.current=undefined;setStoppableRun(undefined);submissionLocked.current=false;setBusy(false);if(restoreComposer&&input&&(input.ownerDocument.activeElement===invoker||input.ownerDocument.activeElement===input.ownerDocument.body))input.focus();}
     }finally{stoppingRef.current=false;setStopping(false);}
   }
   async function openRun(run:AgentRun){

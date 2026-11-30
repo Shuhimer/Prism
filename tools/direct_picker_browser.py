@@ -37,7 +37,7 @@ with sync_playwright() as pw:
  p.set_viewport_size({'width':1440,'height':1000})
  p.get_by_role('button',name='다크 테마',exact=True).click();p.wait_for_timeout(350)
  p.screenshot(path=str(out/'01-charts-dark.png'))
- p.get_by_role('button',name='다크 테마',exact=True).click()
+ p.get_by_role('button',name='라이트',exact=True).click()
  navigation_item(p,'기술통계·분포').click();picker=p.locator('.method-picker:visible');expect(picker.locator('.picker-grid')).to_be_visible()
  picker.get_by_role('searchbox').fill('normality');expect(picker.locator('.picker-grid button')).to_have_count(1)
  picker.locator('.picker-grid button').click();expect(picker.locator('.picker-selected')).to_contain_text('정규성')

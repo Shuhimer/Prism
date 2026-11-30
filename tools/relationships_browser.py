@@ -41,7 +41,7 @@ with sync_playwright() as pw:
   if theme=='dark':page.get_by_role('button',name='다크 테마',exact=True).click()
   expect(page.locator('html')).to_have_attribute('data-theme',theme)
   page.wait_for_timeout(300);page.screenshot(path=str(out/f'model-{theme}.png'))
- page.get_by_role('button',name='다크 테마',exact=True).click()
+ page.get_by_role('button',name='라이트',exact=True).click()
  # Keyboard access, type mismatch prevention and graph persistence.
  page.get_by_role('button',name='관계 추가',exact=True).click()
  expect(page.get_by_role('button',name='적용',exact=True)).to_be_disabled()

@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     expect(page.locator('html')).to_have_attribute('data-theme','dark')
                     page.wait_for_timeout(300) # allow theme transitions to settle
                     page.screenshot(path=str(OUT/'navigation-dark.png'))
-                    page.get_by_role('button',name=L('다크 테마'),exact=True).click()
+                    page.get_by_role('button',name=L('라이트'),exact=True).click()
                     page.set_viewport_size({'width':390,'height':844})
                     page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
                     expect(page.locator('.sidebar.open')).to_be_visible()

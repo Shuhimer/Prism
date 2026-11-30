@@ -27,7 +27,8 @@ export function AgentHost({children,onClose}:{onClose:()=>void;children:(control
  const [container]=useState(()=>{const node=document.createElement('div');node.className='agent-host';return node;});
  const closeRef=useRef(onClose);closeRef.current=onClose;
  const slot=useRef<HTMLDivElement>(null),popup=useRef<Window|null>(null),cleanup=useRef<()=>void>(()=>{});
- useLayoutEffect(()=>{if(mode!=='window')slot.current?.append(container);},[mode,container]);
+ // Re-appending the same portal container discards its focused control.
+ useLayoutEffect(()=>{if(mode!=='window'&&container.parentElement!==slot.current)slot.current?.append(container);},[mode,container]);
  useLayoutEffect(()=>{
   const viewport=window.visualViewport,node=slot.current;
   if(!expanded||!viewport||!node)return;
@@ -55,7 +56,7 @@ export function AgentHost({children,onClose}:{onClose:()=>void;children:(control
   setError('');setMode(next);try{localStorage.setItem('prism.agent.display',next==='window'?'dock':next);}catch{/* Optional preference. */}
   return true;
  }
- const controls=<span className="agent-display-controls"><select className="agent-display-mode" aria-label={t('Agent display mode')} value={mode} onChange={event=>{const trigger=event.currentTarget.closest('.agent-display-options')?.querySelector('button');if(change(event.currentTarget.value as Mode)&&trigger){trigger.click();trigger.focus();}}}><option value="dock">{t('Side panel')}</option><option value="float">{t('Floating')}</option><option value="window">{t('Separate window')}</option></select>{error&&<small className="agent-display-warning" role="alert">{error}</small>}</span>;
+ const controls=<span className="agent-display-controls"><select className="agent-display-mode" aria-label={t('Agent display mode')} value={mode} onChange={event=>{const trigger=event.currentTarget.closest('.agent-display-options')?.querySelector('button');if(change(event.currentTarget.value as Mode)&&trigger){trigger.click();trigger.focus();const owner=trigger.ownerDocument.defaultView;owner?.focus();owner?.requestAnimationFrame(()=>{if(trigger.isConnected)trigger.focus();});}}}><option value="dock">{t('Side panel')}</option><option value="float">{t('Floating')}</option><option value="window">{t('Separate window')}</option></select>{error&&<small className="agent-display-warning" role="alert">{error}</small>}</span>;
  const headerControls=mode!=='window'?<button type="button" className="icon-button agent-expand-control" aria-label={t(expanded?'Restore chat size':'Expand chat')} title={t(expanded?'Restore chat size':'Expand chat')} aria-pressed={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>:null;
  return <><div className="agent-host-slot" data-mode={mode} data-expanded={expanded} ref={slot}>{mode==='dock'&&!expanded&&<div className="agent-dock-resize" role="separator" tabIndex={0} aria-label={t('Resize chat panel')} aria-orientation="vertical" aria-valuemin={MIN_WIDTH} aria-valuemax={maxDockWidth()} aria-valuenow={Math.round(dockWidth)} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd} onKeyDown={keyDown}/>}</div>{createPortal(children(controls,headerControls),container)}</>;
 }

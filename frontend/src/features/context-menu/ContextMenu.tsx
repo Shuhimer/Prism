@@ -10,11 +10,21 @@ const Context=createContext<Open>(()=>{});
 export const useContextMenu=()=>useContext(Context);
 /** Single portal, explicit object actions, keyboard navigation and focus restoration. */
 export function ContextMenuProvider({children}:{children:ReactNode}){
- const [menu,setMenu]=useState<{doc:Document;x:number;y:number;actions:ContextAction[]}|null>(null);
+ const [menu,setMenu]=useState<{doc:Document;x:number;y:number;trigger:HTMLElement|null;actions:ContextAction[]}|null>(null);
  const [error,setError]=useState('');
  const element=useRef<HTMLDivElement>(null),origin=useRef<HTMLElement|null>(null);
  const close=()=>{setMenu(null);origin.current?.focus({preventScroll:true});};
- const open:Open=(event,actions)=>{setError('');if((event.target as HTMLElement).closest('input,textarea')&&actions[0]?.label!==t('Copy selected text')){fallback(event);return;}event.preventDefault();event.stopPropagation();origin.current=(event.target as HTMLElement).closest<HTMLElement>('button,input,textarea,[tabindex]')||event.currentTarget as HTMLElement;const rect=origin.current.getBoundingClientRect();setMenu({doc:origin.current.ownerDocument,x:event.clientX||rect.left,y:event.clientY||rect.bottom,actions});};
+ const open:Open=(event,actions)=>{setError('');if((event.target as HTMLElement).closest('input,textarea')&&actions[0]?.label!==t('Copy selected text')){fallback(event);return;}event.preventDefault();event.stopPropagation();origin.current=(event.target as HTMLElement).closest<HTMLElement>('button,input,textarea,[tabindex]')||event.currentTarget as HTMLElement;
+  const rect=origin.current.getBoundingClientRect();
+  const trigger=event.type==='click'&&origin.current.matches('[aria-haspopup="menu"]')?origin.current:null;
+  setMenu({doc:origin.current.ownerDocument,x:trigger?rect.left:event.clientX||rect.left,y:trigger?rect.bottom+4:event.clientY||rect.bottom,trigger,actions});
+ };
+ useLayoutEffect(()=>{
+  const trigger=menu?.trigger;
+  if(!trigger)return;
+  trigger.setAttribute('aria-expanded','true');
+  return ()=>trigger.setAttribute('aria-expanded','false');
+ },[menu]);
  useLayoutEffect(()=>{if(!menu||!element.current)return;const node=element.current;node.style.left=`${Math.max(8,Math.min(menu.x,(menu.doc.defaultView?.innerWidth||window.innerWidth)-node.offsetWidth-8))}px`;node.style.top=`${Math.max(8,Math.min(menu.y,(menu.doc.defaultView?.innerHeight||window.innerHeight)-node.offsetHeight-8))}px`;(node.querySelector<HTMLButtonElement>('button:not(:disabled)')||node).focus({preventScroll:true});},[menu]);
  useEffect(()=>{if(!menu)return;const dismiss=(event:Event)=>{if(!element.current?.contains(event.target as Node))setMenu(null);};const reset=(event:Event)=>{if(event.type==='resize'||!element.current?.contains(event.target as Node))setMenu(null);};menu.doc.addEventListener('pointerdown',dismiss,true);menu.doc.defaultView?.addEventListener('resize',reset);menu.doc.defaultView?.addEventListener('scroll',reset,true);return()=>{menu.doc.removeEventListener('pointerdown',dismiss,true);menu.doc.defaultView?.removeEventListener('resize',reset);menu.doc.defaultView?.removeEventListener('scroll',reset,true);};},[menu]);
  function fallback(event:MouseEvent){

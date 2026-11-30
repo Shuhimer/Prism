@@ -38,8 +38,8 @@
 @media(max-width:1100px){.app-shell:has(.agent-host-slot[data-mode=dock]) .toast{left:50%;bottom:calc(50dvh + 12px);max-height:calc(50dvh - 80px);overflow:auto}}
 .agent-composer-controls{position:relative;display:flex;align-items:center;gap:5px;margin-bottom:6px;min-width:0}
 .agent-composer-controls>select{flex:1;min-width:0;max-width:100%;height:32px;padding:5px 8px;border:1px solid var(--divider);border-radius:6px;background:var(--surface);color:var(--text);font-size:12px}
-.agent-composer-controls>.icon-button{flex:none;width:30px;height:30px;padding:5px}
-.agent-composer-options{position:relative;flex:none}.agent-composer-options>button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;cursor:pointer;border-radius:5px;list-style:none}
+.agent-composer-controls>.icon-button{flex:none;width:32px;height:32px;padding:5px}
+.agent-composer-options{position:relative;flex:none}.agent-composer-options>button{display:flex;align-items:center;justify-content:center;width:32px;height:32px;cursor:pointer;border-radius:5px;list-style:none}
 .agent-composer-options>div{position:absolute;right:0;bottom:calc(100% + 8px);padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 20px var(--shadow);z-index:10}
 .agent-expand-control{display:none}
 .agent-scope{position:static}.agent-scope>div{width:min(320px,80vw);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
@@ -57,7 +57,7 @@
 .agent-dock-resize:hover,.agent-dock-resize:focus-visible{background:var(--border)}
 @media(max-width:1100px){.agent-dock-resize{display:none}}
 .agent-dock-resize::after{content:'';position:absolute;left:5px;top:calc(50% - 24px);width:2px;height:48px;border-radius:2px;background:var(--border)}
-.agent-composer-controls>.agent-next-question{flex:0 0 auto;gap:5px;padding:5px 7px;min-height:30px;font-size:11px;white-space:nowrap}
+.agent-composer-controls>.agent-next-question{flex:0 0 auto;gap:5px;padding:5px 7px;min-height:32px;font-size:11px;white-space:nowrap}
 .agent-host .agent-panel form>.agent-prompts{max-height:min(42dvh,280px);overflow:auto}
 .agent-prompts p{margin:0;color:var(--text-muted);font-size:12px;line-height:1.5}
 .agent-prompts .agent-prompt-insert-label{font-weight:600}
