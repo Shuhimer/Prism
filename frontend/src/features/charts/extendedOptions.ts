@@ -53,7 +53,8 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
   const secondaryFactor=engineering&&kind==='combo'?coordinateDomain(rows.map(row=>row.secondary)).factor:1;
   const value=(raw:any,factor=primaryFactor)=>raw==null?raw:typeof raw==='number'?raw/factor:raw;
 
-  if(['line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','kde','waterfall','pie','donut','radar','funnel','treemap'].includes(kind)){
+  if(['pie','donut','radar','funnel','treemap','waterfall'].includes(kind))return categorical(config,p,option,item,xFactor);
+  if(['line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line','combo','pareto','bullet','kde'].includes(kind)){
     const groups=[...new Set(rows.map(r=>r.group??p.y_label??'Value'))];
     const line=['line','area','multi_line','stacked_area','kde'].includes(kind);
     const groupPoints=new Map<any,number[]>(),groupIndexes=new Map<any,Map<any,number>>();
@@ -65,7 +66,7 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
       if(row.x===row.x&&!indexes.has(row.x))indexes.set(row.x,index);
     });
     const barCoordinates=(position:unknown,measure:unknown)=>kind==='horizontal'?[measure,position]:[position,measure];
-    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:barCoordinates(axis==='category'?keyIndex(x):x,null)}:item(rows[i],i,barCoordinates(coordinate(rows[i]),value(rows[i].value)));})}));
+    option.series=groups.map(group=>({type:line?'line':'bar',name:String(group),showSymbol:rows.length<200,connectNulls:false,...(['stacked','percent_stacked','stacked_area'].includes(kind)?{stack:'total'}:{}),...(['area','stacked_area'].includes(kind)?{areaStyle:{opacity:.35}}:{}),data:kind==='kde'?(groupPoints.get(group)||[]).map(i=>item(rows[i],i,[coordinate(rows[i]),rows[i].value])):keys.map(x=>{const i=(x===x?groupIndexes.get(group)?.get(x):undefined)??-1;return i<0?{value:barCoordinates(axis==='category'?keyIndex(x):x/xFactor,null)}:item(rows[i],i,barCoordinates(coordinate(rows[i]),value(rows[i].value)));})}));
     if(kind==='percent_stacked'){option.yAxis.max=100;option.yAxis.name='%';}
     if(kind==='combo'&&config.presentation?.combo_points){
       for(const series of option.series){series.type='scatter';series.symbolSize=8;}
@@ -83,13 +84,11 @@ export function extendedOptions(config:Partial<ChartConfig>,p:ChartResult, inter
       option.series[0].barWidth=16;
       option.series.push({type:'scatter',name:'Target',symbol:'rect',symbolSize:[28,4],data:rows.map((r,i)=>item({...r,value:r.target},i,[coordinate(r),value(r.target)]))});
     }
-    // Sorting extensions preserve the original categorical chart semantics.
-    if(['pie','donut','radar','funnel','treemap','waterfall'].includes(kind))return categorical(config,p,option,item,xFactor);
   }else if(kind==='interval'){
     option.series=[{type:'custom',name:'Supplied interval',itemStyle:{color:config.color||palette[0]},renderItem:(_params:any,api:any)=>{
       const low=api.coord([api.value(0),api.value(1)]),high=api.coord([api.value(0),api.value(2)]);
       return {type:'group',children:[{type:'line',shape:{x1:low[0],y1:low[1],x2:high[0],y2:high[1]},style:{stroke:config.color||palette[0],lineWidth:2}},...[low,high].map(q=>({type:'line',shape:{x1:q[0]-7,y1:q[1],x2:q[0]+7,y2:q[1]},style:{stroke:config.color||palette[0],lineWidth:2}}))]};},encode:{x:0,y:[1,2]},data:rows.map((r,i)=>item(r,i,[coordinate(r),value(r.lower),value(r.upper)]))},{type:'line',name:config.y,data:rows.map((r,i)=>item(r,i,[coordinate(r),value(r.value)]))}];
-    if(rows.length>1)option.series.unshift({type:'custom',name:'Interval envelope',silent:true,z:0,data:[[0]],renderItem:(_params:any,api:any)=>({type:'polygon',shape:{points:[...rows.map(r=>api.coord([coordinate(r),value(r.lower)])),...rows.slice().reverse().map(r=>api.coord([coordinate(r),value(r.upper)]))]},style:{fill:config.color||palette[0],opacity:.15}})});
+    if(rows.length>1)option.series.unshift({type:'custom',name:'Interval envelope',silent:true,z:0,encode:{x:0,y:1},data:[[coordinate(rows[0]),value(rows[0].lower)]],renderItem:(_params:any,api:any)=>({type:'polygon',shape:{points:[...rows.map(r=>api.coord([coordinate(r),value(r.lower)])),...rows.slice().reverse().map(r=>api.coord([coordinate(r),value(r.upper)]))]},style:{fill:config.color||palette[0],opacity:.15}})});
   }else if(kind==='matrix_heatmap'||kind==='density2d'){
     const matrix=kind==='matrix_heatmap',ys=[...new Set(rows.map(r=>r.group))];
     const ysIndexes=new Map<any,number>();ys.forEach((value,index)=>{if(value===value)ysIndexes.set(value,index);});
@@ -229,7 +228,8 @@ function categorical(config:Partial<ChartConfig>,p:ChartResult,option:any,item:(
   delete option.xAxis;delete option.yAxis;delete option.grid;
   const data=rows.map((r,i)=>({...item(r,i,r.value),name:String(r.label??'(missing)')}));
   if(kind==='radar'){
-    option.radar={indicator:data.map(d=>({name:d.name,max:Math.max(1,...rows.map(r=>r.value))*1.1}))};option.series=[{type:'radar',data:[{value:rows.map(r=>r.value)}]}];
+    const maximum=rows.reduce((largest,row)=>Math.max(largest,row.value),1)*1.1;
+    option.radar={indicator:data.map(d=>({name:d.name,max:maximum}))};option.series=[{type:'radar',data:[{value:rows.map(r=>r.value)}]}];
   }else option.series=[{type:kind==='donut'?'pie':kind,data,...(kind==='donut'?{radius:['45%','75%']}:{})}];
   return option;
 }

@@ -124,3 +124,15 @@ test('temporal scatter formats point dates on hover and reuses the formatter',()
   assert.equal(formatted,10);
  }finally{Intl.DateTimeFormat=Native;}
 });
+
+test('interval envelope leaves the time axis within the observed period',()=>{
+  const start=Date.UTC(2025,0,1),end=Date.UTC(2025,1,1);
+  const data=[start,end].map(x=>({x,value:12,lower:10,upper:14}));
+  const option=extendedOptions({kind:'interval',x:'time',y:'mean'},{kind:'interval',x_axis_type:'time',data});
+  const chart=echarts.init(null,null,{renderer:'svg',ssr:true,width:500,height:350});
+  try{
+    chart.setOption(option);
+    const [min,max]=chart.getModel().getComponent('xAxis').axis.scale.getExtent();
+    assert.ok(min>start-(end-start) && min<=start && max>=end && max<end+(end-start));
+  }finally{chart.dispose();}
+});

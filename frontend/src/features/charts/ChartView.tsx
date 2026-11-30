@@ -4,7 +4,7 @@ import {brushAreasNeedUpdate,brushCursorNeedsUpdate} from './brushState';
 import {selectionHighlights} from './selectionHighlights';
 import {frameTask} from '../../lib/async/frameTask';
 import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
-import world from '../../assets/maps/world.json';
+import {useWorldMap} from './useWorldMap';
 import { recordMeasurement } from '../../measurements';
 import { useLocale, t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
@@ -21,7 +21,6 @@ import { chartExportOptions, readChartTheme, themedChartOption } from './chartTh
 import { chartImageExportOption } from './chartImageExport';
 
 echarts.use([LabelLayout, BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
-echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
 export type ChartInstance = ReturnType<typeof echarts.init>;
 export function ChartView({ defer=false, compact = false, option, onReady, className = '', accessibleLabel, onSelect, onRangeSelect, selection, rangeSelection = false, onBrushSelect, brushType='rect', axisSelections,onParallelRange }: {
   defer?:boolean;compact?: boolean; option: EChartsOption; onReady?: (chart: ChartInstance | null) => void; className?: string;
@@ -39,7 +38,10 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
   const scatter = hasScatterRenderer(option);
   const container = useRef<HTMLDivElement>(null);
-  const awake=useChartActivation(container,defer);
+  const visible=useChartActivation(container,defer);
+  const geo = Array.isArray(option.geo) ? option.geo : [option.geo];
+  const map = useWorldMap(visible && geo.some(component => component?.map === 'prism-world'));
+  const awake = visible && map.ready;
   const instance = useRef<ChartInstance | null>(null);
   const gpu = useRef<GpuScatter | null>(null);
   const submitted = useRef<{ chart: ChartInstance; option: EChartsOption; language: string } | null>(null);
@@ -187,7 +189,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     return ()=>{pendingSelection.current=null;};
   }, [awake, language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
   const rendererStatus = activeRenderer === 'webgl' ? t('WebGL 활성') : activeRenderer === 'fast-canvas' ? t('빠른 Canvas 활성') : t('Canvas 활성');
-  return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+  return <>{map.failed && <div role="alert">{t("Unable to load the chart.")} <button type="button" onClick={map.retry}>{t("다시 시도")}</button></div>}{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>
     {t('차트 렌더러')}
     <select aria-label={t('차트 렌더러')} value={rendererMode} onChange={event => {
       const mode = event.target.value as ChartRendererMode;
@@ -200,7 +202,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
       <option value="fast-canvas">{t('빠른 Canvas')}</option>
     </select>
     <span role="status" title={rendererMode === 'fast-canvas' ? t('Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.') : undefined}>{rendererStatus}</span>
-  </label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={accessibleLabel ?? (compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다."))} role="img" aria-label={accessibleLabel ?? (onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트"))} /></>;
+  </label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake && !map.failed} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={accessibleLabel ?? (compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다."))} role="img" aria-label={accessibleLabel ?? (onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트"))} /></>;
 }
 
 

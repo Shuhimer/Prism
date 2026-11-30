@@ -24,6 +24,7 @@ import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type 
 import {conditionLabel,removeSelectionCondition} from './features/dashboards/linkedFilterConditions';
 import {recordFilterChange,stepFilterHistory,type FilterHistory} from './features/dashboards/filterUndo';
 import {enabledFilterSelections,toggleFilterPause} from './features/dashboards/filterPause';
+import {validDashboardSelections,type ActiveSelection} from './features/dashboards/activeSelections';
 import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
@@ -46,7 +47,6 @@ import { Empty, Loading } from './components';
 import { initialChart, uuid } from './types';
 import type { AnalysisRun, Board, ChartConfig, ChartResult, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } from './types';
 
-type ActiveSelection = { widgetId: string; datasetId: string; signature: string; selection: ChartSelection; paused?: boolean };
 const sameSelection = (a: ChartSelection, b: ChartSelection) => JSON.stringify(a.conditions) === JSON.stringify(b.conditions);
 
 type ChartOutcome={key:string;retry:number;data?:ChartResult;error?:string};
@@ -237,7 +237,8 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   const [filterUndo,setFilterUndo]=useState<FilterHistory<ActiveSelection[]>|null>(null);
   useEffect(() => { setState({ boardId: board.id, selections: [] });setFilterUndo(null); }, [board.id]);
   useEffect(() => {if(!agentFilter || !canEdit || agentFilter.boardId !== board.id) return; if(agentFilter.filters.length)setLinking(true); const id = `agent-filter:${agentFilter.datasetId}`;setState(previous => ({boardId:board.id,selections:[...previous.selections.filter(x => x.widgetId !== id),...(agentFilter.filters.length ? [{widgetId:id,datasetId:agentFilter.datasetId,signature:'agent',selection:{label:t("AI 조건 · ")+agentFilter.filters.map(f => f.column + ': ' + (f.values?.join(', ') || `${f.lower ?? ''}–${f.upper ?? ''}`)).join(' · '),conditions:agentFilter.filters}}] : [])]}));setFilterUndo(null);},[agentFilter?.nonce]);
-  const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => item.signature === 'agent' || board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && widget.datasetId === item.datasetId && chartQueryKey(widget.config) === item.signature)), [board, linking, state]);
+  const validSelections=useMemo(()=>state.boardId===board.id?validDashboardSelections(board.widgets,state.selections):[],[board.id,board.widgets,state]);
+  const active = useMemo(()=>linking?validSelections:[],[linking,validSelections]);
   const enabled=useMemo(()=>enabledFilterSelections(active),[active]);
   const filterUndoGuardKey=useMemo(()=>JSON.stringify({boardId:board.id,role:board.role,shared:board.shared,versions:Object.entries(datasetVersions).sort(([a],[b])=>a.localeCompare(b)),relationships:relationshipRevision,widgets:board.widgets.map(widget=>({id:widget.id,datasetId:widget.datasetId,placed:widget.placed!==false,receive:widget.receiveLinkedFilters!==false,signature:chartQueryKey(widget.config)})).sort((a,b)=>a.id.localeCompare(b.id)),agent:agentFilter?{boardId:agentFilter.boardId,datasetId:agentFilter.datasetId,nonce:agentFilter.nonce,filters:agentFilter.filters}:null}),[board.id,board.role,board.shared,datasetVersions,relationshipRevision,board.widgets,agentFilter?.boardId,agentFilter?.datasetId,agentFilter?.nonce,agentFilter?.filters]);
   const history=filterUndo?.boardId===board.id&&filterUndo.guardKey===filterUndoGuardKey?filterUndo:null;
@@ -274,7 +275,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     setFilterUndo(step);
   };
   function select(widget: Widget, selection: ChartSelection | null, toggle = true) {
-    const selections=state.boardId===board.id?state.selections.filter(item=>item.signature==='agent'||board.widgets.some(source=>source.placed!==false&&source.id===item.widgetId&&chartQueryKey(source.config)===item.signature)):[];
+    const selections=validSelections;
     const existing=selections.find(item=>item.widgetId===widget.id),remaining=selections.filter(item=>item.widgetId!==widget.id);
     const deselect=selection===null||(toggle&&existing&&sameSelection(existing.selection,selection));
     commitFilterState(deselect?remaining:[...remaining,{widgetId:widget.id,datasetId:widget.datasetId,signature:chartQueryKey(widget.config),selection}]);

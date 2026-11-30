@@ -187,12 +187,18 @@ def collect(source,key_expressions,specs,limit,*,partial=False,nonnegative=False
     if partial and total>limit and nonnegative and _negative_full_group(source,key_expressions):
         raise HTTPException(422,'This chart requires non-negative exact aggregate values, including omitted categories.')
     chosen=initial[:limit]
-    values=','.join('('+','.join(e.literal(v) for v in row[:len(keys)])+')' for row in chosen)
-    selected=f'(VALUES {values}) AS s({",".join(map(e.ident,keys))})'
-    join=' AND '.join(f'b.{e.ident(key)} IS NOT DISTINCT FROM s.{e.ident(key)}' for key in keys)
-    bounded=f'SELECT b.* FROM ({base}) b JOIN {selected} ON {join}'
+    # A complete group set already bounds the reduction. Rejoining every key
+    # needlessly copies category strings into each reduction query and builds a
+    # hash join, including for the extra Float64 exponent/median passes.
+    bounded=base
+    if total>limit:
+        values=','.join('('+','.join(e.literal(v) for v in row[:len(keys)])+')' for row in chosen)
+        selected=f'(VALUES {values}) AS s({",".join(map(e.ident,keys))})'
+        join=' AND '.join(f'b.{e.ident(key)} IS NOT DISTINCT FROM s.{e.ident(key)}' for key in keys)
+        bounded=f'SELECT b.* FROM ({base}) b JOIN {selected} ON {join}'
     rows=_reduce(source,bounded,keys,specs)
-    rows.sort(key=lambda row:next(i for i,r in enumerate(chosen) if tuple(r[:len(keys)])==tuple(row[k] for k in keys)))
+    positions={tuple(row[:len(keys)]):i for i,row in enumerate(chosen)}
+    rows.sort(key=lambda row:positions[tuple(row[k] for k in keys)])
     if ratio:
         for row in rows:
             a=row['_values'][ratio]['value'];b=row['_values']['__denominator']['value']

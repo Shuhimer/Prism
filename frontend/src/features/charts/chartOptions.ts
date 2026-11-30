@@ -50,6 +50,19 @@ type ScatterDatum = {
   rawCoordinateRow?: Datum;
 };
 
+/** Partition once while retaining original indices for linked selections and render callbacks.
+ * Map insertion order preserves first-seen series order, including empty and missing groups. */
+function indexedGroups<T,K>(rows:readonly T[],key:(row:T)=>K){
+  const groups=new Map<K,{row:T;index:number}[]>();
+  rows.forEach((row,index)=>{
+    const value=key(row);
+    const group=groups.get(value);
+    if(group)group.push({row,index});
+    else groups.set(value,[{row,index}]);
+  });
+  return groups;
+}
+
 /** The configured cap alone does not prove that any eligible points were omitted. */
 export function hasPointSample(payload:ChartResult):boolean {
   return payload.truncated===true && payload.point_mode==='sample' && (payload.kind==='scatter'||payload.kind==='bubble');
@@ -107,11 +120,12 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
   if(config.kind==='network')return networkOption(payload,labels,seriesColors,solidTextColor);
   if(config.kind==='gantt'){
     const rows=payload.data as {start:number;end:number;lane:number;label:string;resource:string|null;start_native:string;end_native:string;duration_text:string;matching_tuple_rows?:number;milestone:boolean;coordinate_collapsed:boolean}[],meta=payload.gantt,zone=meta?.time_zone||payload.time_zone||'UTC';
-    const resources=[...new Set(rows.map(row=>row.resource))],color=(resource:string|null)=>seriesColors[resources.indexOf(resource)%seriesColors.length];
+    const resourceRows=indexedGroups(rows,row=>row.resource),resources=[...resourceRows.keys()];
+    const resourceColors=new Map(resources.map((resource,index)=>[resource,seriesColors[index%seriesColors.length]]));
     const low=rows.length?Math.min(...rows.map(row=>row.start)):0,high=rows.length?Math.max(...rows.map(row=>row.end)):1,padding=high===low?1:(high-low)*.02;
     const grouped=meta?.resource_column&&resources.length<=20?resources:[null],split=!!meta?.resource_column&&resources.length<=20;
     const render:CustomSeriesRenderItem=(params,api)=>{
-      const row=rows[Number(api.value(3))],a=api.coord([row.start,row.lane]),b=api.coord([row.end,row.lane]),height=Math.max(3,Math.min(18,Math.abs((api.size!([0,1]) as number[])[1])*.65)),fill=meta?.resource_column?color(row.resource):primary;
+      const row=rows[Number(api.value(3))],a=api.coord([row.start,row.lane]),b=api.coord([row.end,row.lane]),height=Math.max(3,Math.min(18,Math.abs((api.size!([0,1]) as number[])[1])*.65)),fill=meta?.resource_column?resourceColors.get(row.resource)!:primary;
       const system=params.coordSys as unknown as {x:number;width:number;y:number;height:number};if(a[1]<system.y-12||a[1]>system.y+system.height+12)return;
       const marker=row.milestone||row.coordinate_collapsed;
       const left=Number.isFinite(system.x)?system.x:-Infinity,right=Number.isFinite(system.width)?left+system.width:Infinity;if(marker&&(a[0]<left||a[0]>right)||!marker&&(b[0]<left||a[0]>right))return;
@@ -124,7 +138,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
       dataZoom:[{id:'gantt-time-inside',type:'inside' as const,xAxisIndex:0,filterMode:'weakFilter' as const},{id:'gantt-time-slider',type:'slider' as const,xAxisIndex:0,filterMode:'weakFilter' as const,bottom:split?25:5,height:14,showDetail:false},...(rows.length>20?[{type:'inside' as const,yAxisIndex:0,filterMode:'weakFilter' as const,startValue:0,endValue:19},{type:'slider' as const,orient:'vertical' as const,yAxisIndex:0,filterMode:'weakFilter' as const,startValue:0,endValue:19,right:0,width:12,showDetail:false}]:[])],
       ...(split?{legend:{type:'scroll' as const,bottom:0,data:resources.map(resource=>JSON.stringify(resource))}}:{}),
       tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{ganttRow:typeof rows[number]}}).data.ganttRow;return [JSON.stringify(row.label),`${labels.startTime||'Start time'}: ${candleTime(row.start,zone)}`,`${labels.endTime||'End time'}: ${candleTime(row.end,zone)}`,`${labels.nativeStart||'Native start (UTC)'}: ${row.start_native}`,`${labels.nativeEnd||'Native end (UTC)'}: ${row.end_native}`,`${labels.duration||'Duration'}: ${row.duration_text}`,meta?.resource_column?`${labels.resource||'Resource'}: ${JSON.stringify(row.resource)}`:null,row.milestone?labels.milestone||'Milestone':row.coordinate_collapsed?labels.collapsed||'Collapsed positive intervals':null,row.matching_tuple_rows?`${labels.matchingRows||'Matching original rows'}: ${row.matching_tuple_rows}`:null,labels.tupleSelection||'Click selects all identical native task/start/end/resource tuples.'].filter(Boolean).join('\n');}},
-      series:grouped.map(resource=>({type:'custom' as const,name:split?JSON.stringify(resource):labels.tasks||'Tasks',renderItem:render,encode:{x:[1,2],y:0},data:rows.flatMap((row,index)=>!split||row.resource===resource?[{value:[row.lane,row.start,row.end,index],ganttRow:row,linkedSelection:payload.selections?.[index]}]:[])})),
+      series:grouped.map(resource=>({type:'custom' as const,name:split?JSON.stringify(resource):labels.tasks||'Tasks',renderItem:render,encode:{x:[1,2],y:0},data:(split?resourceRows.get(resource)!:rows.map((row,index)=>({row,index}))).map(({row,index})=>({value:[row.lane,row.start,row.end,index],ganttRow:row,linkedSelection:payload.selections?.[index]}))})),
     };
   }
   if(config.kind==='acf'||config.kind==='pacf'){
@@ -138,20 +152,20 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     };
   }
   if(payload.coordinate_space==='engineering-scaled component values'){
-    const rows=payload.data as {x:number;label?:string;order_label?:string;group:string;value:number|null;raw_value?:number|null;value_text?:string;value_status?:string}[],groups=[...new Set(rows.map(row=>row.group))];
+    const rows=payload.data as {x:number;label?:string;order_label?:string;group:string;value:number|null;raw_value?:number|null;value_text?:string;value_status?:string}[],groupRows=indexedGroups(rows,row=>row.group),groups=[...groupRows.keys()];
     return {animation:false,color:seriesColors,aria:{enabled:true},grid:{top:24,right:15,bottom:60,left:55},xAxis:{type:'value',min:rows.length?Math.min(...rows.map(row=>row.x)):0,max:rows.length?Math.max(...rows.map(row=>row.x)):1,name:payload.x_label,nameLocation:'middle',nameGap:18,axisLabel:{hideOverlap:true}},yAxis:{type:'value',scale:true,name:payload.y_label,nameTextStyle:{align:'left'},axisLabel:{formatter:(value:number)=>Number(value.toPrecision(6)).toString()}},legend:{type:'scroll',bottom:0},
       tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{componentRow:typeof rows[number]}}).data.componentRow;return [row.order_label??row.label??String(row.x),row.group,row.value_text??String(row.raw_value??'—'),row.value_status&&row.value_status!=='finite'?row.value_status:'',payload.units].filter(Boolean).join('\n');}},
-      series:groups.map((group,index)=>({type:'line' as const,name:group,connectNulls:false,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle'][index%3],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.filter(row=>row.group===group).map(row=>({value:[row.x,row.value],componentRow:row}))})),
+      series:groups.map((group,index)=>({type:'line' as const,name:group,connectNulls:false,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle'][index%3],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:groupRows.get(group)!.map(({row})=>({value:[row.x,row.value],componentRow:row}))})),
     };
   }
   if(config.kind==='bump'){
-    const rows=payload.data as {x:number;original_x?:number;label:string;group:string;rank:number|null;value_text?:string;value_status?:string;count:number;excluded_rows:number;tie_count:number;participant_count:number;missing:boolean}[],meta=payload.bump,groups=[...new Set(rows.map(row=>row.group))],zone=payload.time_zone||'UTC';
+    const rows=payload.data as {x:number;original_x?:number;label:string;group:string;rank:number|null;value_text?:string;value_status?:string;count:number;excluded_rows:number;tie_count:number;participant_count:number;missing:boolean}[],meta=payload.bump,groupRows=indexedGroups(rows,row=>row.group),groups=[...groupRows.keys()],zone=payload.time_zone||'UTC';
     const rank=payload.y_label||labels.rank||'Rank (1 is best)',direction=meta?.rank_order==='low'?labels.priorityLow||'Lowest value first':labels.priorityHigh||'Highest value first';
     return {animation:false,color:seriesColors,aria:{enabled:true,label:{description:[rank,'competition ties 1, 1, 3',meta?.projection_warning].filter(Boolean).join('. ')}},grid:{top:40,right:20,bottom:75,left:55},
       xAxis:{type:payload.x_axis_type==='time'?'time':'value',name:(payload.x_label||config.x)+(payload.x_axis_type==='time'?` (${zone})`:''),nameLocation:'middle',nameGap:25,axisLabel:{hideOverlap:true,...(payload.x_axis_type==='time'?{formatter:(value:number)=>candleTime(value,zone,true)}:{})}},
       yAxis:{type:'value',inverse:true,min:1,max:Math.max(meta?.entity_count||groups.length,2),minInterval:1,name:`${rank}\n${direction}`,nameTextStyle:{align:'left'},axisLabel:{formatter:(value:number)=>Number.isInteger(value)?String(value):''}},legend:{type:'scroll',bottom:0},
       tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(event:unknown)=>{const row=(event as {data:{bumpRow:typeof rows[number]}}).data.bumpRow;return [payload.x_axis_type==='time'?candleTime(row.x,zone):row.label,direction,JSON.stringify(row.group),`${labels.rank||'Rank'}: ${row.rank??'—'}`,`${labels.rankValue||'Aggregate value'}: ${row.value_text??'—'}${row.value_status&&row.value_status!=='finite'?` (${row.value_status})`:''}`,`${labels.count||'Count'}: ${row.count} · ${labels.excluded||'Excluded rows'}: ${row.excluded_rows}`,`${labels.ties||'Tied participants'}: ${row.tie_count} · ${labels.participants||'Participants'}: ${row.participant_count}`,labels.periodSelection||'Click selects all original period/entity rows.'].join('\n');}},
-      series:groups.map((group,index)=>({type:'line' as const,name:JSON.stringify(group),connectNulls:false,smooth:false,showSymbol:true,symbol:['circle','rect','triangle','diamond'][index%4],symbolSize:6,lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.flatMap((row,i)=>row.group===group?[{value:[row.x,row.rank],bumpRow:row,linkedSelection:payload.selections?.[i]}]:[])})),
+      series:groups.map((group,index)=>({type:'line' as const,name:JSON.stringify(group),connectNulls:false,smooth:false,showSymbol:true,symbol:['circle','rect','triangle','diamond'][index%4],symbolSize:6,lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:groupRows.get(group)!.map(({row,index})=>({value:[row.x,row.rank],bumpRow:row,linkedSelection:payload.selections?.[index]}))})),
       ...(interactive&&payload.x_axis_type==='time'?{brush:{xAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
     };
   }
@@ -186,7 +200,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
   }
   if(config.kind==='mosaic') {
     const rows=payload.data as {label:string;group:string;x0:number;x1:number;y0:number;y1:number;count:number;row_total:number;column_total:number;joint_fraction:number;row_fraction:number;column_fraction:number;zero_area:boolean}[];
-    const groups=[...new Set(rows.map(row=>row.group))],quoted=(value:string)=>JSON.stringify(value);
+    const groupRows=indexedGroups(rows,row=>row.group),groups=[...groupRows.keys()],quoted=(value:string)=>JSON.stringify(value);
     const strips=[...new Map(rows.map(row=>[row.label,{label:row.label,x0:row.x0,x1:row.x1}])).values()];
     const colors=seriesColors;
     const stripLabels:CustomSeriesRenderItem=(_params,api)=>{const point=api.coord([api.value(0),0]);return {type:'text',style:{x:point[0],y:point[1]+7,text:quoted(strips[_params.dataIndex].label),align:'center',verticalAlign:'top',fontSize:11,width:90,overflow:'truncate' as const,fill:'#737b91'}};};
@@ -196,7 +210,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
       yAxis:{type:'value',min:0,max:1,name:payload.y_label,nameLocation:'middle',nameGap:18,axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false},splitLine:{show:false}},
       tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:(params:unknown)=>{const row=(params as {data:{mosaicRow:typeof rows[number]}}).data.mosaicRow;return [`${payload.x_label}: ${quoted(row.label)}`,`${payload.y_label}: ${quoted(row.group)}`,`${labels.count||'Count'}: ${row.count}`,`${labels.totalShare||'Total share'}: ${(row.joint_fraction*100).toFixed(2)}% (${row.count}/${payload.mosaic?.valid_rows})`,`${labels.rowShare||'Within first category'}: ${(row.row_fraction*100).toFixed(2)}% (${row.count}/${row.row_total})`,`${labels.columnShare||'Within second category'}: ${(row.column_fraction*100).toFixed(2)}% (${row.count}/${row.column_total})`].join('\n');}},
       series:[...groups.map((group,index)=>{
-        const cells=rows.flatMap((row,i)=>row.group===group&&!row.zero_area?[{value:[row.x0,row.x1,row.y0,row.y1],mosaicRow:row,linkedSelection:payload.selections?.[i]}]:[]);
+        const cells=groupRows.get(group)!.flatMap(({row,index})=>!row.zero_area?[{value:[row.x0,row.x1,row.y0,row.y1],mosaicRow:row,linkedSelection:payload.selections?.[index]}]:[]);
         const render:CustomSeriesRenderItem=(params,api)=>{const row=cells[params.dataIndex].mosaicRow,start=api.coord([api.value(0),api.value(2)]),end=api.coord([api.value(1),api.value(3)]),width=Math.abs(end[0]-start[0]),height=Math.abs(end[1]-start[1]);return {type:'group',children:[{type:'rect',shape:{x:Math.min(start[0],end[0]),y:Math.min(start[1],end[1]),width,height},style:{fill:colors[index%colors.length],stroke:'#ffffff',lineWidth:1}},...(width>75&&height>35?[{type:'text' as const,style:{x:(start[0]+end[0])/2,y:(start[1]+end[1])/2,text:`${quoted(group)}\n${row.count}`,align:'center' as const,verticalAlign:'middle' as const,fontSize:11,width:Math.max(1,width-10),overflow:'truncate' as const,fill:solidTextColor(colors[index%colors.length])}}]:[])]};};
         return {type:'custom' as const,name:quoted(group),renderItem:render,encode:{x:[0,1],y:[2,3]},data:cells};
       }),{type:'custom',silent:true,renderItem:stripLabels,clip:false,data:strips.map(row=>[(row.x0+row.x1)/2,0])}],
@@ -229,7 +243,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
     const mode=payload.y_label || (evidence?.mode==='thinned'?'Cumulative proportion (display-thinned ECDF)':evidence?.approximate?'Cumulative proportion (binned approximation)':'Cumulative proportion (exact)');
     const rows=payload.data as {x:number;value:number;group?:string|null;count?:number;cumulative_count?:number;synthetic?:boolean;lower?:number;upper?:number;upper_inclusive?:boolean}[];
     const domain=coordinateDomain(rows.map(row=>row.x));
-    const groups=[...new Set(rows.map(row=>row.group))];
+    const groupRows=indexedGroups(rows,row=>row.group),groups=[...groupRows.keys()];
     const rawGroupLabel=(group:string|null|undefined)=>evidence?.group_counts?.find(g=>g.group===group)?.label??String(group??'(missing)');
     const quoteGroupLabels=groups.some(group=>rawGroupLabel(group)==='');
     const groupLabel=(group:string|null|undefined)=>quoteGroupLabels?JSON.stringify(rawGroupLabel(group)):rawGroupLabel(group);
@@ -246,7 +260,7 @@ export function chartOption(config: Pick<ChartConfig, 'kind' | 'color' | 'x' | '
         const denominator=evidence?.group_counts?.find(g=>g.group===row.group)?.valid_rows??evidence?.valid_rows;
         return [mode,groupLabel(row.group),`${payload.x_label||config.y}: ${row.x}`,`${row.upper_inclusive===false?'<':'≤'} ${row.upper??row.x}`,`${row.cumulative_count??0} / ${denominator??''} (${(row.value*100).toFixed(2)}%)`,warning].filter(v=>v!=null&&v!=='').join('\n');
       }},
-      series:groups.map((group,index)=>({type:'line' as const,name:groupLabel(group),step:'end' as const,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle','diamond'][index%4],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:rows.flatMap((row,i)=>row.group===group?[{value:[row.x/domain.factor,row.value],distributionRow:row,linkedSelection:row.synthetic?undefined:payload.selections?.[i]}]:[])})),
+      series:groups.map((group,index)=>({type:'line' as const,name:groupLabel(group),step:'end' as const,smooth:false,showSymbol:rows.length<200,symbol:['circle','rect','triangle','diamond'][index%4],lineStyle:{type:(['solid','dashed','dotted'] as const)[index%3]},data:groupRows.get(group)!.map(({row,index})=>({value:[row.x/domain.factor,row.value],distributionRow:row,linkedSelection:row.synthetic?undefined:payload.selections?.[index]}))})),
       ...(interactive?{brush:{xAxisIndex:0,brushMode:'single' as const,removeOnClick:false}}:{}),
     };
   }

@@ -609,3 +609,30 @@ test('real native aggregate bar options support persisted average annotations',a
   assert.equal(option.series.at(-1).markLine.data[0][kind==='horizontal'?'xAxis':'yAxis'],350);
  }
 });
+
+for(const family of ['bump','ecdf','mosaic','components','gantt'])test(`${family} partitions series in one pass and retains original row identities`,()=>{
+ const key=family==='gantt'?'resource':'group',groupCount=family==='gantt'?20:100;
+ let reads=0;
+ const rows=Array.from({length:6000},(_,i)=>new Proxy({
+   x:i,value:i/6000,rank:i%7+1,group:'G'+i%groupCount,resource:'G'+i%groupCount,
+   start:i,end:i+1,lane:i,label:String(i),x0:0,x1:1,y0:0,y1:1,zero_area:family==='mosaic'&&i===groupCount,
+ },{get(row,property){if(property===key)reads++;return row[property];}}));
+ const selections=rows.map((_,i)=>({conditions:[{column:'id',operator:'in',values:[String(i)]}]}));
+ const kind=family==='components'?'multi_line':family;
+ const payload={data:rows,selections,...(family==='components'?{coordinate_space:'engineering-scaled component values'}:{}),...(family==='gantt'?{gantt:{resource_column:'resource'}}:{})};
+ const option=chartOption({kind,x:'x',y:'value'},payload);
+ // Mosaic includes a final annotation series in addition to its category series.
+ const series=option.series.slice(0,groupCount);
+ assert.equal(series.length,groupCount);
+ assert.ok(reads<rows.length*5,`${reads} group reads for ${rows.length} rows`);
+ for(let group=0;group<groupCount;group++){
+   const sourceIndices=Array.from({length:rows.length/groupCount},(_,i)=>i*groupCount+group).filter(i=>!(family==='mosaic'&&i===groupCount));
+   assert.equal(series[group].data.length,sourceIndices.length);
+   for(let j=0;j<sourceIndices.length;j++){
+     const index=sourceIndices[j],datum=series[group].data[j];
+     assert.equal(datum[{bump:'bumpRow',ecdf:'distributionRow',mosaic:'mosaicRow',components:'componentRow',gantt:'ganttRow'}[family]],rows[index]);
+     if(family!=='components')assert.equal(datum.linkedSelection,selections[index]);
+     if(family==='gantt')assert.equal(datum.value[3],index);
+   }
+ }
+});

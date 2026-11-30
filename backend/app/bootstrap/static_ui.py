@@ -7,7 +7,7 @@ from starlette.staticfiles import StaticFiles
 
 from .encoding import prefers_gzip
 
-_HASHED_ASSET = re.compile(r'assets/[\w.-]+-[\w-]{8}\.(js|css)')
+_HASHED_ASSET = re.compile(r'assets/[\w.-]+-[\w-]{8}\.(js|css|json)')
 
 
 class StaticUI(StaticFiles):
@@ -32,7 +32,7 @@ class StaticUI(StaticFiles):
                     response = compressed
                     response.headers['Content-Encoding'] = 'gzip'
                     if response.status_code == 200:
-                        response.headers['Content-Type'] = ('text/javascript' if match[1] == 'js' else 'text/css') + '; charset=utf-8'
+                        response.headers['Content-Type'] = {'js': 'text/javascript', 'css': 'text/css', 'json': 'application/json'}[match[1]] + '; charset=utf-8'
         if response is None:
             response = await super().get_response(path, scope)
         if response.status_code in (200, 304):

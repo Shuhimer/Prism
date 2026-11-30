@@ -11,7 +11,7 @@ export default defineConfig({
         order: 'post',
         async handler(_options, bundle) {
           for (const file of Object.values(bundle)) {
-            if (!/^assets\/.*\.(js|css)$/.test(file.fileName)) continue;
+            if (!/^assets\/.*\.(js|css|json)$/.test(file.fileName)) continue;
             const source = file.type === 'chunk' ? file.code : file.source;
             if (source.length < 1024) continue;
             const body = new Response(typeof source === 'string' ? source : new Uint8Array(source)).body!;
