@@ -1,28 +1,30 @@
-# 결합·가상 피벗·전처리 선택하기
+# Choose a join, virtual pivot, or preparation workflow
 
-두 데이터셋을 함께 쓰려면 먼저 결과로 어떤 표가 필요한지 정하세요. 데이터를 한 표로 합쳐 분석할 때와, 두 차트에 같은 필터만 전달할 때의 설정이 다릅니다.
+**English** · [한국어](prepare-data.ko.md)
 
-| 목적 | 선택할 기능 | 예 |
+Start by deciding what the result should look like. Combining tables into one analysis dataset requires a different operation from passing a filter between charts.
+
+| Goal | Operation | Example |
 | --- | --- | --- |
-| 같은 구조의 행을 위아래로 붙이기 | 전처리의 **Concat** | 1월 거래와 2월 거래를 한 표로 만들기 |
-| 키가 같은 행에 다른 표의 컬럼 붙이기 | 전처리의 **Join** | 주문에 고객 등급을 붙여 등급별 매출 계산 |
-| 행에 저장된 지표 이름을 컬럼으로 펴기 | **가상 피벗** | 일자마다 한 행을 만들고 매출·비용을 다른 컬럼에 표시 |
-| 표를 따로 유지하면서 차트의 선택을 전달하기 | **데이터 관계 모델** | 고객 차트에서 고른 지역으로 주문 차트를 필터링 |
+| Stack rows with matching columns | **Concat** in preparation | Combine January and February transactions. |
+| Add fields from rows with matching keys | **Join** in preparation | Attach customer tiers to orders to calculate sales by tier. |
+| Turn measure names stored in rows into separate columns | **Virtual pivot** | Create one row per date with separate sales and cost columns. |
+| Send a selection between charts that keep their own datasets | **Dataset relationships** | Filter orders by the region selected on a customer chart. |
 
-## 반복할 변환은 워크플로우로 저장하기
+## Save repeatable transformations in a workflow
 
-1. **데이터 → 데이터 전처리**에서 원본 노드를 추가하고 데이터셋을 선택합니다. 여러 원본이 필요하면 각각 원본 노드를 둡니다.
-2. 계산 컬럼·치환·자료형 변환 등 작업에 맞는 노드를 추가하고 연결점을 이어 줍니다. 노드 설정 창에서 입력 컬럼과 규칙을 지정합니다. 격리 실행기가 설정된 환경에서는 Python 노드에서 pandas·Polars 코드를 사용할 수 있습니다.
-3. Join에서는 양쪽의 키와 자료형을 확인합니다. 양쪽에 같은 키가 반복되면 결합 후 행 수가 늘어날 수 있습니다. 필요하면 먼저 중복을 정리하거나 집계한 뒤 연결하세요.
-4. 출력 노드에 이름을 지정하고 미리보기를 확인합니다. 한 흐름에서 여러 종류의 결과가 필요하면 변환 경로를 나누고 출력 노드를 여러 개 둡니다.
-5. **선택 출력 생성** 또는 **모든 출력 데이터셋 생성**을 실행합니다. 결과가 준비되면 데이터 관리에서 생성 데이터의 원천과 행 수를 확인합니다.
+1. Open **Data → Data preparation**. Add one source node per input dataset and select its dataset.
+2. Add nodes for calculated columns, replacements, type conversion, or other transformations. Connect their ports, then open each node’s settings to choose input columns and rules. When an isolated Python executor is available, Python nodes can run pandas or Polars code.
+3. For joins, check both keys and types. Repeated key values on both sides can multiply rows in the result. If needed, deduplicate or aggregate before joining.
+4. Name the output node and review its preview. Branch the workflow and add an output node for each result you need.
+5. Build the selected output or all outputs. Once the job finishes, open Data management to verify the source and row count of each derived dataset.
 
-아래 예에서는 세금 포함 금액을 계산한 뒤 **보정된 주문**을 저장합니다. 같은 노드를 행 필터에도 연결해 기준 금액을 넘긴 행만 **고액 주문**으로 저장합니다.
+![A preparation workflow with a source, a calculated column, and a named output](../../images/en-guide/preparation.webp)
 
-![주문 데이터에서 계산 컬럼과 행 필터를 사용해 두 개의 출력 데이터셋을 만드는 그래프](../../images/ko-guide/preparation.webp)
+For example, calculate a tax-inclusive amount and save the result as **Adjusted orders**. Branch the same calculation into a row filter and save rows over a threshold as **High-value orders**.
 
-## 행에 저장된 지표를 차트로 비교하기
+## Chart measures stored as rows
 
-날짜·지표명·값·지역 컬럼이 있는 데이터를 예로 들면, 가상 피벗의 **행 기준**은 날짜, **피벗 항목**은 지표명, **값**은 수치 값으로 지정합니다. 사용할 지표와 집계 방법을 고릅니다. 한 지역만 비교하려면 집계 전 필터에 지역을 지정하세요. 생성 결과를 선택하면 매출·비용 같은 지표 컬럼을 각각 차트에 넣을 수 있습니다.
+Suppose your table contains date, measure name, value, and region. In a virtual pivot, choose date as the row key, measure name as the pivot field, and the numeric column as the value. Select the measures and an aggregation. If you need one region, filter by region before aggregation. The result exposes sales and cost as individual columns you can use in charts.
 
-필터 연동만 필요하면 **데이터 → 데이터 관계 모델**에서 양쪽 컬럼과 전달 방향을 저장하세요. 여러 표를 따라 하나의 분석용 결과를 만들어야 한다면 연결 분석에서 후보 경로, 기준 행 수와 키 검사를 확인합니다. [전처리 노드와 Python](../data-preparation.md) · [관계 모델](../dataset-relationships.md) · [연결 분석](../connected-analysis.md) · [사용자 가이드 목차](../user-guide.md)
+For linked filters, save the corresponding columns and filter direction in **Data → Dataset relationships**. To build a single analysis result across several tables, review the proposed paths, baseline row count, and key checks in connected analysis. [Preparation nodes and Python](../data-preparation.md) · [Relationships](../dataset-relationships.md) · [Connected analysis](../connected-analysis.md) · [User guide](../user-guide.md)

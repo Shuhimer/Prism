@@ -1,49 +1,31 @@
-# 수치 데이터의 군집 분석
+# Cluster numeric data
 
-[사용 가이드](../user-guide.md) · [차트와 분석 방법 찾기](../chart-analysis-expansion.md)
+English · [한국어](clustering-models.ko.md)
 
-목표 변수가 없는 수치 자료에서 비슷한 관측을 묶을 때 사용합니다. 성분에 속할 상대적 확률, 단계별 합병, 밀도와 잡음 중 무엇을 관찰하려는지에 따라 방법을 정하세요.
+[User guide](../user-guide.md) · [Chart and analysis methods](../chart-analysis-expansion.md)
 
-## 가우시안 혼합 모형
+For numeric observations without a target, choose between probabilistic components, hierarchical merging or density and noise.
 
-수치 자료를 여러 가우시안 성분으로 설명하고 각 관측의 성분별 소속도를 살펴봅니다. 성분별 소속도는 관측된 변수의 분포로부터 계산한 값입니다.
+## Gaussian mixture
 
-1. 군집 분석에서 **가우시안 혼합 모형**을 선택하고 수치 특성 1–10개를 지정합니다.
-2. **혼합 성분 수**를 1–8개로 선택합니다. 특성 1개·성분 1개도 지원합니다.
-3. **공분산 유형**에서 대각·구형·전체·공유를 선택합니다. 공분산 규제, 초기화 횟수, 최대 반복 수, 수렴 허용오차와 시드도 바꿀 수 있습니다.
-4. 수렴 여부, 성분 가중치·평균·공분산과 소속 엔트로피를 확인합니다. 상수 특성이나 미수렴 결과에는 경고를 표시합니다.
+Select 1–10 numeric features and 1–8 components; a single feature and component are supported. Choose diagonal, spherical, full or tied covariance. Configure covariance regularization, initializations, maximum iterations, tolerance and seed. Review convergence, component weights/means/covariances and membership entropy. Warnings flag constants and nonconvergence.
 
-적합은 표준화된 같은 유효 행에서 수행하며, 그림도 해당 표준화 공간의 제한된 투영입니다. 1차원에서는 관측 스트립을 사용합니다. 성분 평균·공분산 표는 원래 단위이며 수치 표현 범위를 넘는 값은 상태로 구별합니다. 성분 번호는 실제 클래스의 이름이 아닙니다.
+Fit and plot use the same standardized valid cohort and a limited projection (a strip for one dimension). Means and covariances in the table use original units; inspect the status for unrepresentable numbers. Membership is model-based and component numbers are arbitrary identifiers.
 
-자동 모드는 최대 10,000개 유효 행에서 설정별 작업량 예산에 맞춰 균등 표본을 사용합니다. 전체 공분산·많은 특성·성분·초기화·반복을 선택하면 허용 행 수가 줄어들며 실행 전에 표시합니다. 전체(엄격) 모드는 예산을 넘으면 시작 전에 차단합니다. AIC/BIC는 **동일 특성·표준화·분석 집단**에서 적합한 모형끼리 비교하세요. 큰 데이터에서 설정별 예산으로 집단이 달라졌다면 점수 크기만으로 우열을 판단하지 마세요.
+Auto uses a uniform sample of up to 10,000 valid rows, further bounded by the workload of covariance, features, components, starts and iterations. The UI shows the permissible N in advance. Full (strict) blocks over-budget runs. Compare AIC/BIC only for identical features, standardization and cohort. Save component summaries, tables and plots to a dashboard.
 
-결과의 성분 요약·표·그림을 대시보드에 저장할 수 있습니다.
+## Agglomerative clustering
 
-## 계층적 군집 분석
+Choose 1–20 numeric features and 1–20 clusters. At least two complete observations and at least as many as requested clusters are required. Ward linkage requires Euclidean distance. Complete, average and single linkage also support Manhattan and cosine. Features are compared in a fixed standardized space. Check warnings for constants, tied distances and centered zero vectors with cosine distance.
 
-가까운 관측부터 단계적으로 합치는 계층 군집으로 수치 자료의 구조를 탐색합니다. 군집 번호는 실제 클래스 이름이나 예측 확률이 아닙니다.
+Auto selects up to 2,000 complete observations uniformly and limits distance-matrix size because cost grows quadratically with rows and with feature count. Strict mode checks the budget before execution. Inspect cluster sizes, summaries and the limited projection. A 2D projection need not represent all dimensions. Interpret sample cluster shares within the fitted cohort. To reproduce a sample, retain source version, row order, backend and seed. Results can be sent to a dashboard.
 
-1. 수치 특성 1–20개와 군집 수 1–20개를 지정합니다. 최소 2개이면서 요청한 군집 수 이상의 완전한 관측이 필요합니다.
-2. **연결 방식**에서 Ward·complete·average·single을 선택합니다. Ward는 Euclidean 거리만 지원하며 나머지는 Euclidean·Manhattan·cosine을 선택할 수 있습니다.
-3. 특성은 고정된 표준화 공간에서 비교합니다. 상수 특성·같은 거리의 동률에 관한 주의사항을 확인하세요. 중심화 후 영벡터가 생기는 cosine 조합은 실행 전에 안내합니다.
-4. 선택한 분석 집단의 군집 크기·요약과 제한된 투영 그림을 확인합니다. 전체 차원의 군집을 2차원 그림만으로 판단하지 마세요.
+## HDBSCAN density clustering
 
-기본 자동 모드는 완전한 관측을 최대 2,000개까지 균등 표본으로 선택합니다. 행 수의 제곱과 특성 수에 따라 계산량이 늘어나므로, 거리 행렬 크기도 제한합니다. 전체(엄격) 모드는 예산을 넘으면 시작 전에 안내합니다. 표본의 군집 비율을 원천 전체의 비율처럼 해석하지 마세요.
+HDBSCAN uses fixed standardization, Euclidean distance and scikit-learn's brute-force algorithm. Choose 1–20 numeric features, minimum cluster size and minimum samples. A minimum samples setting of zero uses minimum cluster size. Neighbors include the observation itself. Settings larger than the cohort are flagged in advance.
 
-표본으로 결과를 재현할 때는 같은 원천·행 순서·백엔드와 표본 시드를 사용하세요. 저장된 군집 결과를 대시보드로 보낼 수 있습니다.
+Select EOM or leaf, whether to allow a single cluster, and selection epsilon in standardized distance units. Leaf requires epsilon zero. Use EOM for positive epsilon. Examine cluster count, noise count and fraction, and the standardized projection. All-noise is a valid outcome. Membership strength is not a calibrated prediction probability.
 
-## HDBSCAN 밀도 군집
+Auto samples up to 2,000 complete rows uniformly. Squared observations × feature count is capped at 100 million and estimated distance-matrix storage at 64 MiB. Strict mode checks those budgets before starting. Sampling can change densities, assignments and proportions. Limited summaries distinguish omitted clusters and rows from noise; the plot retains all fitted observations. Save summaries, tables and projections to a dashboard.
 
-서로 다른 밀도의 수치 군집과 잡음 관측을 탐색합니다. 고정 표준화·Euclidean 거리와 scikit-learn의 brute 계산을 사용합니다.
-
-1. 수치 특성 1–20개를 선택하고 **최소 군집 크기**를 지정합니다. **최소 이웃 수**에 0을 입력하면 최소 군집 크기를 사용합니다. 이웃 수는 자기 자신을 포함합니다. 실제 분석 집단보다 큰 값은 실행 전에 안내합니다.
-2. **군집 선택 방법** EOM 또는 leaf, **단일 군집 허용**, **선택 엡실론**을 변경할 수 있습니다. 엡실론은 표준화 거리이며 DBSCAN의 원래 단위 반경과 구별합니다. leaf는 엡실론 0일 때 사용할 수 있습니다. 양수 엡실론을 사용하려면 EOM을 선택하세요.
-3. 군집 수·잡음 수·잡음 비율과 표준화 투영을 확인합니다. 모든 관측이 잡음인 결과도 정상적인 결과입니다. 소속 강도는 보정된 예측 확률이나 신뢰도가 아닙니다.
-
-기본 자동 모드는 완전한 관측을 최대 2,000개까지 균등 표본으로 선택합니다. 관측 수² × 특성 수는 최대 1억이며 거리 행렬의 예상 저장량은 64 MiB 이하여야 합니다. 표본 선택은 주변 밀도와 군집을 바꾸므로 원천 전체의 군집 비율로 해석하지 마세요. 전체(엄격) 모드는 예산 초과를 실행 전에 안내합니다. 제한된 군집 요약은 생략된 군집·관측 수를 별도로 표시하며 잡음과 섞지 않습니다. 적합 집단은 모두 그림에 남깁니다.
-
-저장 결과의 요약·표·투영을 대시보드로 보낼 수 있습니다. 군집 결과는 적합에 사용한 관측의 소속을 보여줍니다.
-
-## 방법 정의
-
-[가우시안 혼합 모형](https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html) · [계층 군집](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.AgglomerativeClustering.html) · [계층 연결 방식](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html) · [HDBSCAN](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html)
+[GaussianMixture](https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html) · [AgglomerativeClustering](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.AgglomerativeClustering.html) · [Linkage methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html) · [HDBSCAN](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html)

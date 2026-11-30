@@ -1,8 +1,10 @@
-import {resolveI18n} from '../i18n-loader.mjs';
+import {resolveI18n,setTestLanguage} from '../i18n-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+
+await setTestLanguage('ko');
 
 async function load() {
   globalThis.window = { location: { origin: 'http://prism.test', search: '' } };

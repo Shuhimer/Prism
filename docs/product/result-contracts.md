@@ -1,46 +1,43 @@
-# 결과 재사용·근거·권한 계약
+# Result reuse, evidence and authorization
 
-현재 기능의 최소 범위와 검증 방법입니다. 운영 인수는 [운영 체크리스트](../operations/production-readiness.md)를 따릅니다.
+English · [한국어](result-contracts.ko.md)
 
-| 순서 | 항목 | 구현 결과 | 검증 근거 |
-|---|---|---|---|
-| 1 | F00 clean 설치·CI | dev lock이 runtime lock을 포함, 선언/고정 버전 검사, 영구 readiness 실패와 재시도 분리, 이미지 파일 계층 축소 | 새 venv 설치·pip check, 두 엔진 API 시험, 실제 클러스터, 비루트 read-only 이미지 smoke, Helm lint/template |
-| 2 | F02 결과→대시보드→예약 | 보낸 대상 위젯으로 이동·키보드 포커스, 배치, 현재 보드가 선택된 예약 설정 진입 | 실제 API 브라우저 수용 시험. 예약 진입만 검증하며 메일은 전송하지 않음 |
-| 3 | F01 실제 데이터 기준 | 차트·표·고정 분석·저장 AI의 입력/조건 토큰, 계산 시각, 원천 시점 미상, 사용/제외 행·표본 표시 | 조건 변경·불관련 핀·과거 미기록·공개 투영 계약, 보고서 렌더 시험 |
-| 4 | F04 직접 부모 변경·재실행 | 직접 입력 버전의 변경/동일/접근 불가 표시, 기존 레시피로 새 출력 생성 | 실제 SQLite 관리 소스 갱신→변경 표시→명시적 재실행, 이전 결과 보존 |
-| 5 | F06 의미 메타데이터 | 관측 단위·컬럼 단위·업무 설명·선언자·revision, 오래된 선언 표시, 동시 수정/입력 버전 충돌 방지 | 로컬 계약 및 두 API 간 동시 쓰기에서 하나만 성공 |
-| 6 | F07 통계 비교·효과 | 저장 실행 두 개의 조건 차이, Welch 평균차 방향·95% CI·자유도, 모든 분석 위젯 보기에서 주의사항 표시 | SciPy CI/검정값 대조, 과거 근거 미기록 호환 |
-| 7 | F08 공통 홀드아웃 회귀 비교 | OLS·Ridge·학습 평균 기준모형, 공통 complete-case 및 실제 train/test 행 위치, train-only scaling, RMSE·MAE·R² | 분할 배타성·공통성, 학습 평균·지표 reference, 결측/무한대, 미확인/시간/그룹 관측 거부 |
-| 8 | F09 저장 AI 설명·호출 제한 | 명시적 생성/재생성→저장, 재열람 무호출, 조건 변경 경고, 근거·모델·공급자 토큰 사용량, 워크스페이스 시간당 원자적 호출 상한 | 결정적 공급자와 실제 브라우저, 동시 예산 시험, 보존 정책의 참조 보호 |
-| 9 | F10 권한·공개 투영 | 현재 작업/데이터 권한 검사, 외부 공유의 내부 ID·버전·모델 설정 제거, 공유 회수 시 저장 설명 거부 | 현재 권한 거부, 워크스페이스 격리·공유 양성/음성 통합 시험 |
-| 10 | F11 작업·결과 복귀 | 최근 작업 상세, 실제 입력 스냅샷·생성 데이터·분석/AI 결과 열람, 발송 이력 식별자 | 두 API에서 기존 실행/입력/결과 재조회, 범위 밖 접근 거부 |
-| 11 | F12 단계별 측정 | 클라이언트 큐·요청/폴링, 서버 계산·작업 대기/시도·실행, 차트 제출/다음 프레임, process peak RSS | 최대 200건 개인정보 없는 탭 진단, 합성 측정, queue 계측 회귀 |
-| 12 | F13 회귀·연결 지원 범위 | 새 계약 시험, 브라우저 CI, 12언어 카탈로그·영어 fallback, 이전 결과 호환, 연결 capability와 보증표 | [연결 검증 범위](connector-guarantees.md), 단위·통합·브라우저·빌드 |
+Use the [production readiness checklist](../operations/production-readiness.md) for operational acceptance.
 
-## 추가 UI 요청
+| Contract | Behavior and verification |
+| --- | --- |
+| F00 Installation and CI | The development lock includes runtime pins. Tests check declared versions, retryable versus permanent readiness failures, new virtual environments with pip check, both query engines, real cluster services, non-root read-only images and Helm rendering. |
+| F02 Result to dashboard to schedule | Sending a result navigates to and focuses the destination widget for placement. Schedule settings open with that board selected. A real-API browser test checks navigation without sending email. |
+| F01 Data evidence | Chart, table, pinned analysis and saved AI outputs record input and condition tokens, calculation time, data freshness when known, rows used/excluded and sampling. Tests cover changed conditions, unrelated pins, legacy missing evidence, public projections and report rendering. |
+| F04 Changed direct inputs | A prepared output identifies changed, unchanged or inaccessible direct parents. Rerun the saved recipe explicitly to produce a new output while retaining the old one. Verified with a refreshed SQLite source. |
+| F06 Semantic metadata | Observation unit, column units, business description, declarer and revision support stale markers and conflict detection. Concurrent writes against the same revision allow one successful update. |
+| F07 Statistical comparison | Compare inputs and settings from two saved runs. Welch results record the direction of the mean difference, 95% CI and degrees of freedom. Warnings remain visible in analysis widgets. Tests compare against SciPy and cover older evidence. |
+| F08 Common holdout regression | OLS, Ridge and the training-mean baseline use identical complete cases, training/test indices and training-only scaling. Tests verify disjoint splits, RMSE, MAE, R² and rejection of unsupported observation structures. |
+| F09 Saved AI explanation | Explicit generation and regeneration save evidence, model and provider token usage. Reopening does not call the provider. Condition changes produce a warning. Tests cover deterministic responses, concurrent budgets and retention. |
+| F10 Access and public views | Operations recheck current data and workspace permissions. External views strip internal identifiers, versions and model settings. Revoked sharing denies access to saved explanations. |
+| F11 Return to jobs | Recent jobs link to input snapshots, generated data, analysis and AI results and delivery identifiers. Tests use two APIs to reopen results and deny out-of-scope reads. |
+| F12 Timing | Diagnostics report client queue/request/polling, server compute, job queue/attempt/execution, chart submission/next frame and process peak RSS. Each tab retains up to 200 privacy-preserving records. |
+| F13 Regression and connectors | Contract tests, browser CI, twelve locales with English fallback, legacy results and connector capability tests define coverage. [Connector guarantees](connector-guarantees.md) |
 
-보고 화면은 **가로폭 맞춤을 기본값**으로 사용한다. 높이가 긴 캔버스는 세로 스크롤하며, 객체의 저장된 좌표·크기는 변경하지 않는다. `가로폭 맞춤`, `전체 위젯 맞춤`, 수동 확대·이동으로 전환할 수 있다. 화면 폭 변경에도 자동으로 맞춘다. 별도의 중복 영속 설정은 추가하지 않았다.
+## Screen behavior
 
-가상 테이블은 조회 범위가 바뀔 때 직전 페이지의 크기 정보를 유지하고 데이터셋/필터 변경 때만 초기화한다. 기준 표시의 높이 변화→viewport 변경→페이지 초기화가 반복되는 요청 루프를 방지했다.
+Reports default to fit-to-width and adapt to viewport changes. Long canvases scroll vertically. Switch to fit-all, manual zoom or pan without changing stored object geometry. Virtual tables retain previous page dimensions across range requests and reset on dataset or filter changes to avoid viewport/request loops.
 
-## 사용 경로
+## Where to find these actions
 
-- 차트 빌더/분석 결과에서 대시보드로 보낸 뒤 **대시보드에서 배치**를 누른다.
-- 대시보드에서 **이 대시보드 예약**으로 진입한다. 저장/발송 권한과 기존 revision 검사를 유지한다.
-- 데이터→데이터 전처리에서 입력 변경 상태와 기존 설정 재사용을 확인한다.
-- 데이터 탐색 하단 **데이터 의미와 단위**에서 선언 정보를 관리한다.
-- 통계 분석에서 **동일 조건 회귀 비교**를 선택하고 관측 단위를 명시한다. 기존 실행의 **분석 조건 비교**도 사용할 수 있다.
-- AI 위젯에서 **생성하여 저장/다시 생성하여 저장**을 사용한다. 저장 설명은 필터 변경·재열람·언어 변경으로 자동 호출하지 않는다. 기존 미생성 위젯에는 첫 생성이 필요하다.
-- 데이터 관리·데이터 전처리→최근 서버 작업의 **작업·결과 열기**, 설정→화면·분석 설정의 **성능 진단**을 사용한다.
+- Send a chart or analysis to a dashboard, then select **Place on dashboard**.
+- Open **Schedule this dashboard**. Save and send permissions and revision checks still apply.
+- Check input changes and reuse recipes in **Data → Data preparation**. Declare units under **Data meaning and units** in Data exploration.
+- In statistical analysis, choose **Common-holdout regression comparison** and declare the observation unit. Compare stored run settings with **Compare analysis conditions**.
+- In an AI widget choose **Generate and save** or **Regenerate and save**. Filters, reopening and language changes do not trigger regeneration.
+- Open recent jobs from Data management or Data preparation. Open **Performance diagnostics** in display and analysis settings.
 
-## 정확한 범위와 한계
+## Scope
 
-회귀 비교는 독립 관측의 단일 무작위 holdout만 지원하며 자동 우승 모델·자동 재학습·모델 게시를 하지 않는다. 이전 전처리에서 생긴 누출까지 자동 인증하지 않는다. 의미 정보 역시 사용자의 선언이다.
+Regression comparison supports one random holdout for independent observations. It does not choose a winner, retrain or publish a model. Review upstream leakage yourself. Semantic data records user declarations. Input tokens identify the versions and definitions used, without certifying freshness or synchronized source timestamps. Older missing evidence remains unknown.
 
-입력 토큰은 실제 선택된 버전/정의를 요약한 식별값이다. 원본 DB 사이의 동일 시점이나 최신성을 인증하지 않는다. 과거 결과에 없는 근거는 추정해 채우지 않는다.
+`PRISM_AI_HOURLY_CALL_LIMIT` defaults to 100 provider call attempts per workspace per UTC hour. Failed attempts consume budget. Database transactions enforce the same limit across pods. Token usage is provider-reported and may be unknown. This is a call budget, not a monetary limit. Cleanup rechecks board and history references under the same asset lock used for saving explanations.
 
-`PRISM_AI_HOURLY_CALL_LIMIT`의 기본값은 워크스페이스당 100회/UTC 시간이다. 실패한 공급자 호출 시도도 소비한다. DB 트랜잭션으로 Pod 간 동일 상한을 적용한다. 토큰 사용량은 공급자가 보고한 값이며 미보고는 미상으로 표시하고, 금액 청구 한도로 해석하지 않는다. 보드/보존 이력에서 참조 중인 저장 설명은 로그 정리가 삭제하지 않는다. 저장과 정리는 동일 자산 잠금에서 참조를 재확인한다.
+Workspace and board policies govern access. Organization-wide dataset ACLs and row/column-level security fall outside this contract. Previously delivered attachments and issued short-lived download URLs cannot be assumed retroactively revoked.
 
-접근 경계는 기존 workspace·board 정책을 유지한다. 조직 내 dataset ACL/RLS/CLS 전체 도입은 이 최소 범위에 포함되지 않는다. 공유한 보고 첨부나 이미 발급한 단기 다운로드 URL의 소급 회수를 보장하지 않는다.
-
-성능 기록은 100,000행·65컬럼·5,000범주·동시 2개 합성 작업에 대한 측정이다. process peak RSS는 작업별 메모리가 아니며, 화면 다음 프레임 지연은 GPU 완료 시간이 아니다. 1억행 일반 SLA·운영 동시 사용자 보증으로 확대하지 않는다.
+Performance figures cover synthetic workloads with 100,000 rows, 65 columns, 5,000 categories and two simultaneous jobs. Process peak RSS covers the process, and next-frame latency measures browser scheduling. These measurements do not establish a 100-million-row or production concurrency SLA.

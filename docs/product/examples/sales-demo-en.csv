@@ -1,0 +1,1441 @@
+Date,Month,Region,Channel,Sales,Profit
+2026-01-01,2026-01,Capital region,Online,59,13.0
+2026-01-01,2026-01,Capital region,Online,61,13.4
+2026-01-01,2026-01,Capital region,Online,63,13.9
+2026-01-01,2026-01,Capital region,Online,65,14.3
+2026-01-01,2026-01,Capital region,Online,67,14.7
+2026-01-01,2026-01,Capital region,Online,69,15.2
+2026-01-01,2026-01,Capital region,Online,71,15.6
+2026-01-01,2026-01,Capital region,Online,73,16.1
+2026-01-01,2026-01,Capital region,Online,75,16.5
+2026-01-01,2026-01,Capital region,Online,77,16.9
+2026-01-01,2026-01,Capital region,Direct,67,16.4
+2026-01-01,2026-01,Capital region,Direct,69,16.9
+2026-01-01,2026-01,Capital region,Direct,71,17.4
+2026-01-01,2026-01,Capital region,Direct,73,17.9
+2026-01-01,2026-01,Capital region,Direct,75,18.4
+2026-01-01,2026-01,Capital region,Direct,77,18.9
+2026-01-01,2026-01,Capital region,Direct,79,19.4
+2026-01-01,2026-01,Capital region,Direct,81,19.8
+2026-01-01,2026-01,Capital region,Direct,83,20.3
+2026-01-01,2026-01,Capital region,Direct,85,20.8
+2026-01-01,2026-01,Capital region,Partner,75,20.2
+2026-01-01,2026-01,Capital region,Partner,77,20.8
+2026-01-01,2026-01,Capital region,Partner,79,21.3
+2026-01-01,2026-01,Capital region,Partner,81,21.9
+2026-01-01,2026-01,Capital region,Partner,83,22.4
+2026-01-01,2026-01,Capital region,Partner,85,23.0
+2026-01-01,2026-01,Capital region,Partner,87,23.5
+2026-01-01,2026-01,Capital region,Partner,89,24.0
+2026-01-01,2026-01,Capital region,Partner,91,24.6
+2026-01-01,2026-01,Capital region,Partner,93,25.1
+2026-01-01,2026-01,Chungcheong,Online,64,14.1
+2026-01-01,2026-01,Chungcheong,Online,66,14.5
+2026-01-01,2026-01,Chungcheong,Online,68,15.0
+2026-01-01,2026-01,Chungcheong,Online,70,15.4
+2026-01-01,2026-01,Chungcheong,Online,72,15.8
+2026-01-01,2026-01,Chungcheong,Online,74,16.3
+2026-01-01,2026-01,Chungcheong,Online,76,16.7
+2026-01-01,2026-01,Chungcheong,Online,78,17.2
+2026-01-01,2026-01,Chungcheong,Online,80,17.6
+2026-01-01,2026-01,Chungcheong,Online,82,18.0
+2026-01-01,2026-01,Chungcheong,Direct,72,17.6
+2026-01-01,2026-01,Chungcheong,Direct,74,18.1
+2026-01-01,2026-01,Chungcheong,Direct,76,18.6
+2026-01-01,2026-01,Chungcheong,Direct,78,19.1
+2026-01-01,2026-01,Chungcheong,Direct,80,19.6
+2026-01-01,2026-01,Chungcheong,Direct,82,20.1
+2026-01-01,2026-01,Chungcheong,Direct,84,20.6
+2026-01-01,2026-01,Chungcheong,Direct,86,21.1
+2026-01-01,2026-01,Chungcheong,Direct,88,21.6
+2026-01-01,2026-01,Chungcheong,Direct,90,22.1
+2026-01-01,2026-01,Chungcheong,Partner,80,21.6
+2026-01-01,2026-01,Chungcheong,Partner,82,22.1
+2026-01-01,2026-01,Chungcheong,Partner,84,22.7
+2026-01-01,2026-01,Chungcheong,Partner,86,23.2
+2026-01-01,2026-01,Chungcheong,Partner,88,23.8
+2026-01-01,2026-01,Chungcheong,Partner,90,24.3
+2026-01-01,2026-01,Chungcheong,Partner,92,24.8
+2026-01-01,2026-01,Chungcheong,Partner,94,25.4
+2026-01-01,2026-01,Chungcheong,Partner,96,25.9
+2026-01-01,2026-01,Chungcheong,Partner,98,26.5
+2026-01-01,2026-01,Yeongnam,Online,69,15.2
+2026-01-01,2026-01,Yeongnam,Online,71,15.6
+2026-01-01,2026-01,Yeongnam,Online,73,16.1
+2026-01-01,2026-01,Yeongnam,Online,75,16.5
+2026-01-01,2026-01,Yeongnam,Online,77,16.9
+2026-01-01,2026-01,Yeongnam,Online,79,17.4
+2026-01-01,2026-01,Yeongnam,Online,81,17.8
+2026-01-01,2026-01,Yeongnam,Online,83,18.3
+2026-01-01,2026-01,Yeongnam,Online,85,18.7
+2026-01-01,2026-01,Yeongnam,Online,87,19.1
+2026-01-01,2026-01,Yeongnam,Direct,77,18.9
+2026-01-01,2026-01,Yeongnam,Direct,79,19.4
+2026-01-01,2026-01,Yeongnam,Direct,81,19.8
+2026-01-01,2026-01,Yeongnam,Direct,83,20.3
+2026-01-01,2026-01,Yeongnam,Direct,85,20.8
+2026-01-01,2026-01,Yeongnam,Direct,87,21.3
+2026-01-01,2026-01,Yeongnam,Direct,89,21.8
+2026-01-01,2026-01,Yeongnam,Direct,91,22.3
+2026-01-01,2026-01,Yeongnam,Direct,93,22.8
+2026-01-01,2026-01,Yeongnam,Direct,95,23.3
+2026-01-01,2026-01,Yeongnam,Partner,85,23.0
+2026-01-01,2026-01,Yeongnam,Partner,87,23.5
+2026-01-01,2026-01,Yeongnam,Partner,89,24.0
+2026-01-01,2026-01,Yeongnam,Partner,91,24.6
+2026-01-01,2026-01,Yeongnam,Partner,93,25.1
+2026-01-01,2026-01,Yeongnam,Partner,95,25.7
+2026-01-01,2026-01,Yeongnam,Partner,97,26.2
+2026-01-01,2026-01,Yeongnam,Partner,99,26.7
+2026-01-01,2026-01,Yeongnam,Partner,101,27.3
+2026-01-01,2026-01,Yeongnam,Partner,103,27.8
+2026-01-01,2026-01,Honam,Online,74,16.3
+2026-01-01,2026-01,Honam,Online,76,16.7
+2026-01-01,2026-01,Honam,Online,78,17.2
+2026-01-01,2026-01,Honam,Online,80,17.6
+2026-01-01,2026-01,Honam,Online,82,18.0
+2026-01-01,2026-01,Honam,Online,84,18.5
+2026-01-01,2026-01,Honam,Online,86,18.9
+2026-01-01,2026-01,Honam,Online,88,19.4
+2026-01-01,2026-01,Honam,Online,90,19.8
+2026-01-01,2026-01,Honam,Online,92,20.2
+2026-01-01,2026-01,Honam,Direct,82,20.1
+2026-01-01,2026-01,Honam,Direct,84,20.6
+2026-01-01,2026-01,Honam,Direct,86,21.1
+2026-01-01,2026-01,Honam,Direct,88,21.6
+2026-01-01,2026-01,Honam,Direct,90,22.1
+2026-01-01,2026-01,Honam,Direct,92,22.5
+2026-01-01,2026-01,Honam,Direct,94,23.0
+2026-01-01,2026-01,Honam,Direct,96,23.5
+2026-01-01,2026-01,Honam,Direct,98,24.0
+2026-01-01,2026-01,Honam,Direct,100,24.5
+2026-01-01,2026-01,Honam,Partner,90,24.3
+2026-01-01,2026-01,Honam,Partner,92,24.8
+2026-01-01,2026-01,Honam,Partner,94,25.4
+2026-01-01,2026-01,Honam,Partner,96,25.9
+2026-01-01,2026-01,Honam,Partner,98,26.5
+2026-01-01,2026-01,Honam,Partner,100,27.0
+2026-01-01,2026-01,Honam,Partner,102,27.5
+2026-01-01,2026-01,Honam,Partner,104,28.1
+2026-01-01,2026-01,Honam,Partner,106,28.6
+2026-01-01,2026-01,Honam,Partner,108,29.2
+2026-02-01,2026-02,Capital region,Online,63,13.9
+2026-02-01,2026-02,Capital region,Online,65,14.3
+2026-02-01,2026-02,Capital region,Online,67,14.7
+2026-02-01,2026-02,Capital region,Online,69,15.2
+2026-02-01,2026-02,Capital region,Online,71,15.6
+2026-02-01,2026-02,Capital region,Online,73,16.1
+2026-02-01,2026-02,Capital region,Online,75,16.5
+2026-02-01,2026-02,Capital region,Online,77,16.9
+2026-02-01,2026-02,Capital region,Online,79,17.4
+2026-02-01,2026-02,Capital region,Online,81,17.8
+2026-02-01,2026-02,Capital region,Direct,71,17.4
+2026-02-01,2026-02,Capital region,Direct,73,17.9
+2026-02-01,2026-02,Capital region,Direct,75,18.4
+2026-02-01,2026-02,Capital region,Direct,77,18.9
+2026-02-01,2026-02,Capital region,Direct,79,19.4
+2026-02-01,2026-02,Capital region,Direct,81,19.8
+2026-02-01,2026-02,Capital region,Direct,83,20.3
+2026-02-01,2026-02,Capital region,Direct,85,20.8
+2026-02-01,2026-02,Capital region,Direct,87,21.3
+2026-02-01,2026-02,Capital region,Direct,89,21.8
+2026-02-01,2026-02,Capital region,Partner,79,21.3
+2026-02-01,2026-02,Capital region,Partner,81,21.9
+2026-02-01,2026-02,Capital region,Partner,83,22.4
+2026-02-01,2026-02,Capital region,Partner,85,23.0
+2026-02-01,2026-02,Capital region,Partner,87,23.5
+2026-02-01,2026-02,Capital region,Partner,89,24.0
+2026-02-01,2026-02,Capital region,Partner,91,24.6
+2026-02-01,2026-02,Capital region,Partner,93,25.1
+2026-02-01,2026-02,Capital region,Partner,95,25.7
+2026-02-01,2026-02,Capital region,Partner,97,26.2
+2026-02-01,2026-02,Chungcheong,Online,68,15.0
+2026-02-01,2026-02,Chungcheong,Online,70,15.4
+2026-02-01,2026-02,Chungcheong,Online,72,15.8
+2026-02-01,2026-02,Chungcheong,Online,74,16.3
+2026-02-01,2026-02,Chungcheong,Online,76,16.7
+2026-02-01,2026-02,Chungcheong,Online,78,17.2
+2026-02-01,2026-02,Chungcheong,Online,80,17.6
+2026-02-01,2026-02,Chungcheong,Online,82,18.0
+2026-02-01,2026-02,Chungcheong,Online,84,18.5
+2026-02-01,2026-02,Chungcheong,Online,86,18.9
+2026-02-01,2026-02,Chungcheong,Direct,76,18.6
+2026-02-01,2026-02,Chungcheong,Direct,78,19.1
+2026-02-01,2026-02,Chungcheong,Direct,80,19.6
+2026-02-01,2026-02,Chungcheong,Direct,82,20.1
+2026-02-01,2026-02,Chungcheong,Direct,84,20.6
+2026-02-01,2026-02,Chungcheong,Direct,86,21.1
+2026-02-01,2026-02,Chungcheong,Direct,88,21.6
+2026-02-01,2026-02,Chungcheong,Direct,90,22.1
+2026-02-01,2026-02,Chungcheong,Direct,92,22.5
+2026-02-01,2026-02,Chungcheong,Direct,94,23.0
+2026-02-01,2026-02,Chungcheong,Partner,84,22.7
+2026-02-01,2026-02,Chungcheong,Partner,86,23.2
+2026-02-01,2026-02,Chungcheong,Partner,88,23.8
+2026-02-01,2026-02,Chungcheong,Partner,90,24.3
+2026-02-01,2026-02,Chungcheong,Partner,92,24.8
+2026-02-01,2026-02,Chungcheong,Partner,94,25.4
+2026-02-01,2026-02,Chungcheong,Partner,96,25.9
+2026-02-01,2026-02,Chungcheong,Partner,98,26.5
+2026-02-01,2026-02,Chungcheong,Partner,100,27.0
+2026-02-01,2026-02,Chungcheong,Partner,102,27.5
+2026-02-01,2026-02,Yeongnam,Online,73,16.1
+2026-02-01,2026-02,Yeongnam,Online,75,16.5
+2026-02-01,2026-02,Yeongnam,Online,77,16.9
+2026-02-01,2026-02,Yeongnam,Online,79,17.4
+2026-02-01,2026-02,Yeongnam,Online,81,17.8
+2026-02-01,2026-02,Yeongnam,Online,83,18.3
+2026-02-01,2026-02,Yeongnam,Online,85,18.7
+2026-02-01,2026-02,Yeongnam,Online,87,19.1
+2026-02-01,2026-02,Yeongnam,Online,89,19.6
+2026-02-01,2026-02,Yeongnam,Online,91,20.0
+2026-02-01,2026-02,Yeongnam,Direct,81,19.8
+2026-02-01,2026-02,Yeongnam,Direct,83,20.3
+2026-02-01,2026-02,Yeongnam,Direct,85,20.8
+2026-02-01,2026-02,Yeongnam,Direct,87,21.3
+2026-02-01,2026-02,Yeongnam,Direct,89,21.8
+2026-02-01,2026-02,Yeongnam,Direct,91,22.3
+2026-02-01,2026-02,Yeongnam,Direct,93,22.8
+2026-02-01,2026-02,Yeongnam,Direct,95,23.3
+2026-02-01,2026-02,Yeongnam,Direct,97,23.8
+2026-02-01,2026-02,Yeongnam,Direct,99,24.3
+2026-02-01,2026-02,Yeongnam,Partner,89,24.0
+2026-02-01,2026-02,Yeongnam,Partner,91,24.6
+2026-02-01,2026-02,Yeongnam,Partner,93,25.1
+2026-02-01,2026-02,Yeongnam,Partner,95,25.7
+2026-02-01,2026-02,Yeongnam,Partner,97,26.2
+2026-02-01,2026-02,Yeongnam,Partner,99,26.7
+2026-02-01,2026-02,Yeongnam,Partner,101,27.3
+2026-02-01,2026-02,Yeongnam,Partner,103,27.8
+2026-02-01,2026-02,Yeongnam,Partner,105,28.4
+2026-02-01,2026-02,Yeongnam,Partner,107,28.9
+2026-02-01,2026-02,Honam,Online,78,17.2
+2026-02-01,2026-02,Honam,Online,80,17.6
+2026-02-01,2026-02,Honam,Online,82,18.0
+2026-02-01,2026-02,Honam,Online,84,18.5
+2026-02-01,2026-02,Honam,Online,86,18.9
+2026-02-01,2026-02,Honam,Online,88,19.4
+2026-02-01,2026-02,Honam,Online,90,19.8
+2026-02-01,2026-02,Honam,Online,92,20.2
+2026-02-01,2026-02,Honam,Online,94,20.7
+2026-02-01,2026-02,Honam,Online,96,21.1
+2026-02-01,2026-02,Honam,Direct,86,21.1
+2026-02-01,2026-02,Honam,Direct,88,21.6
+2026-02-01,2026-02,Honam,Direct,90,22.1
+2026-02-01,2026-02,Honam,Direct,92,22.5
+2026-02-01,2026-02,Honam,Direct,94,23.0
+2026-02-01,2026-02,Honam,Direct,96,23.5
+2026-02-01,2026-02,Honam,Direct,98,24.0
+2026-02-01,2026-02,Honam,Direct,100,24.5
+2026-02-01,2026-02,Honam,Direct,102,25.0
+2026-02-01,2026-02,Honam,Direct,104,25.5
+2026-02-01,2026-02,Honam,Partner,94,25.4
+2026-02-01,2026-02,Honam,Partner,96,25.9
+2026-02-01,2026-02,Honam,Partner,98,26.5
+2026-02-01,2026-02,Honam,Partner,100,27.0
+2026-02-01,2026-02,Honam,Partner,102,27.5
+2026-02-01,2026-02,Honam,Partner,104,28.1
+2026-02-01,2026-02,Honam,Partner,106,28.6
+2026-02-01,2026-02,Honam,Partner,108,29.2
+2026-02-01,2026-02,Honam,Partner,110,29.7
+2026-02-01,2026-02,Honam,Partner,112,30.2
+2026-03-01,2026-03,Capital region,Online,67,14.7
+2026-03-01,2026-03,Capital region,Online,69,15.2
+2026-03-01,2026-03,Capital region,Online,71,15.6
+2026-03-01,2026-03,Capital region,Online,73,16.1
+2026-03-01,2026-03,Capital region,Online,75,16.5
+2026-03-01,2026-03,Capital region,Online,77,16.9
+2026-03-01,2026-03,Capital region,Online,79,17.4
+2026-03-01,2026-03,Capital region,Online,81,17.8
+2026-03-01,2026-03,Capital region,Online,83,18.3
+2026-03-01,2026-03,Capital region,Online,85,18.7
+2026-03-01,2026-03,Capital region,Direct,75,18.4
+2026-03-01,2026-03,Capital region,Direct,77,18.9
+2026-03-01,2026-03,Capital region,Direct,79,19.4
+2026-03-01,2026-03,Capital region,Direct,81,19.8
+2026-03-01,2026-03,Capital region,Direct,83,20.3
+2026-03-01,2026-03,Capital region,Direct,85,20.8
+2026-03-01,2026-03,Capital region,Direct,87,21.3
+2026-03-01,2026-03,Capital region,Direct,89,21.8
+2026-03-01,2026-03,Capital region,Direct,91,22.3
+2026-03-01,2026-03,Capital region,Direct,93,22.8
+2026-03-01,2026-03,Capital region,Partner,83,22.4
+2026-03-01,2026-03,Capital region,Partner,85,23.0
+2026-03-01,2026-03,Capital region,Partner,87,23.5
+2026-03-01,2026-03,Capital region,Partner,89,24.0
+2026-03-01,2026-03,Capital region,Partner,91,24.6
+2026-03-01,2026-03,Capital region,Partner,93,25.1
+2026-03-01,2026-03,Capital region,Partner,95,25.7
+2026-03-01,2026-03,Capital region,Partner,97,26.2
+2026-03-01,2026-03,Capital region,Partner,99,26.7
+2026-03-01,2026-03,Capital region,Partner,101,27.3
+2026-03-01,2026-03,Chungcheong,Online,72,15.8
+2026-03-01,2026-03,Chungcheong,Online,74,16.3
+2026-03-01,2026-03,Chungcheong,Online,76,16.7
+2026-03-01,2026-03,Chungcheong,Online,78,17.2
+2026-03-01,2026-03,Chungcheong,Online,80,17.6
+2026-03-01,2026-03,Chungcheong,Online,82,18.0
+2026-03-01,2026-03,Chungcheong,Online,84,18.5
+2026-03-01,2026-03,Chungcheong,Online,86,18.9
+2026-03-01,2026-03,Chungcheong,Online,88,19.4
+2026-03-01,2026-03,Chungcheong,Online,90,19.8
+2026-03-01,2026-03,Chungcheong,Direct,80,19.6
+2026-03-01,2026-03,Chungcheong,Direct,82,20.1
+2026-03-01,2026-03,Chungcheong,Direct,84,20.6
+2026-03-01,2026-03,Chungcheong,Direct,86,21.1
+2026-03-01,2026-03,Chungcheong,Direct,88,21.6
+2026-03-01,2026-03,Chungcheong,Direct,90,22.1
+2026-03-01,2026-03,Chungcheong,Direct,92,22.5
+2026-03-01,2026-03,Chungcheong,Direct,94,23.0
+2026-03-01,2026-03,Chungcheong,Direct,96,23.5
+2026-03-01,2026-03,Chungcheong,Direct,98,24.0
+2026-03-01,2026-03,Chungcheong,Partner,88,23.8
+2026-03-01,2026-03,Chungcheong,Partner,90,24.3
+2026-03-01,2026-03,Chungcheong,Partner,92,24.8
+2026-03-01,2026-03,Chungcheong,Partner,94,25.4
+2026-03-01,2026-03,Chungcheong,Partner,96,25.9
+2026-03-01,2026-03,Chungcheong,Partner,98,26.5
+2026-03-01,2026-03,Chungcheong,Partner,100,27.0
+2026-03-01,2026-03,Chungcheong,Partner,102,27.5
+2026-03-01,2026-03,Chungcheong,Partner,104,28.1
+2026-03-01,2026-03,Chungcheong,Partner,106,28.6
+2026-03-01,2026-03,Yeongnam,Online,77,16.9
+2026-03-01,2026-03,Yeongnam,Online,79,17.4
+2026-03-01,2026-03,Yeongnam,Online,81,17.8
+2026-03-01,2026-03,Yeongnam,Online,83,18.3
+2026-03-01,2026-03,Yeongnam,Online,85,18.7
+2026-03-01,2026-03,Yeongnam,Online,87,19.1
+2026-03-01,2026-03,Yeongnam,Online,89,19.6
+2026-03-01,2026-03,Yeongnam,Online,91,20.0
+2026-03-01,2026-03,Yeongnam,Online,93,20.5
+2026-03-01,2026-03,Yeongnam,Online,95,20.9
+2026-03-01,2026-03,Yeongnam,Direct,85,20.8
+2026-03-01,2026-03,Yeongnam,Direct,87,21.3
+2026-03-01,2026-03,Yeongnam,Direct,89,21.8
+2026-03-01,2026-03,Yeongnam,Direct,91,22.3
+2026-03-01,2026-03,Yeongnam,Direct,93,22.8
+2026-03-01,2026-03,Yeongnam,Direct,95,23.3
+2026-03-01,2026-03,Yeongnam,Direct,97,23.8
+2026-03-01,2026-03,Yeongnam,Direct,99,24.3
+2026-03-01,2026-03,Yeongnam,Direct,101,24.7
+2026-03-01,2026-03,Yeongnam,Direct,103,25.2
+2026-03-01,2026-03,Yeongnam,Partner,93,25.1
+2026-03-01,2026-03,Yeongnam,Partner,95,25.7
+2026-03-01,2026-03,Yeongnam,Partner,97,26.2
+2026-03-01,2026-03,Yeongnam,Partner,99,26.7
+2026-03-01,2026-03,Yeongnam,Partner,101,27.3
+2026-03-01,2026-03,Yeongnam,Partner,103,27.8
+2026-03-01,2026-03,Yeongnam,Partner,105,28.4
+2026-03-01,2026-03,Yeongnam,Partner,107,28.9
+2026-03-01,2026-03,Yeongnam,Partner,109,29.4
+2026-03-01,2026-03,Yeongnam,Partner,111,30.0
+2026-03-01,2026-03,Honam,Online,82,18.0
+2026-03-01,2026-03,Honam,Online,84,18.5
+2026-03-01,2026-03,Honam,Online,86,18.9
+2026-03-01,2026-03,Honam,Online,88,19.4
+2026-03-01,2026-03,Honam,Online,90,19.8
+2026-03-01,2026-03,Honam,Online,92,20.2
+2026-03-01,2026-03,Honam,Online,94,20.7
+2026-03-01,2026-03,Honam,Online,96,21.1
+2026-03-01,2026-03,Honam,Online,98,21.6
+2026-03-01,2026-03,Honam,Online,100,22.0
+2026-03-01,2026-03,Honam,Direct,90,22.1
+2026-03-01,2026-03,Honam,Direct,92,22.5
+2026-03-01,2026-03,Honam,Direct,94,23.0
+2026-03-01,2026-03,Honam,Direct,96,23.5
+2026-03-01,2026-03,Honam,Direct,98,24.0
+2026-03-01,2026-03,Honam,Direct,100,24.5
+2026-03-01,2026-03,Honam,Direct,102,25.0
+2026-03-01,2026-03,Honam,Direct,104,25.5
+2026-03-01,2026-03,Honam,Direct,106,26.0
+2026-03-01,2026-03,Honam,Direct,108,26.5
+2026-03-01,2026-03,Honam,Partner,98,26.5
+2026-03-01,2026-03,Honam,Partner,100,27.0
+2026-03-01,2026-03,Honam,Partner,102,27.5
+2026-03-01,2026-03,Honam,Partner,104,28.1
+2026-03-01,2026-03,Honam,Partner,106,28.6
+2026-03-01,2026-03,Honam,Partner,108,29.2
+2026-03-01,2026-03,Honam,Partner,110,29.7
+2026-03-01,2026-03,Honam,Partner,112,30.2
+2026-03-01,2026-03,Honam,Partner,114,30.8
+2026-03-01,2026-03,Honam,Partner,116,31.3
+2026-04-01,2026-04,Capital region,Online,71,15.6
+2026-04-01,2026-04,Capital region,Online,73,16.1
+2026-04-01,2026-04,Capital region,Online,75,16.5
+2026-04-01,2026-04,Capital region,Online,77,16.9
+2026-04-01,2026-04,Capital region,Online,79,17.4
+2026-04-01,2026-04,Capital region,Online,81,17.8
+2026-04-01,2026-04,Capital region,Online,83,18.3
+2026-04-01,2026-04,Capital region,Online,85,18.7
+2026-04-01,2026-04,Capital region,Online,87,19.1
+2026-04-01,2026-04,Capital region,Online,89,19.6
+2026-04-01,2026-04,Capital region,Direct,79,19.4
+2026-04-01,2026-04,Capital region,Direct,81,19.8
+2026-04-01,2026-04,Capital region,Direct,83,20.3
+2026-04-01,2026-04,Capital region,Direct,85,20.8
+2026-04-01,2026-04,Capital region,Direct,87,21.3
+2026-04-01,2026-04,Capital region,Direct,89,21.8
+2026-04-01,2026-04,Capital region,Direct,91,22.3
+2026-04-01,2026-04,Capital region,Direct,93,22.8
+2026-04-01,2026-04,Capital region,Direct,95,23.3
+2026-04-01,2026-04,Capital region,Direct,97,23.8
+2026-04-01,2026-04,Capital region,Partner,87,23.5
+2026-04-01,2026-04,Capital region,Partner,89,24.0
+2026-04-01,2026-04,Capital region,Partner,91,24.6
+2026-04-01,2026-04,Capital region,Partner,93,25.1
+2026-04-01,2026-04,Capital region,Partner,95,25.7
+2026-04-01,2026-04,Capital region,Partner,97,26.2
+2026-04-01,2026-04,Capital region,Partner,99,26.7
+2026-04-01,2026-04,Capital region,Partner,101,27.3
+2026-04-01,2026-04,Capital region,Partner,103,27.8
+2026-04-01,2026-04,Capital region,Partner,105,28.4
+2026-04-01,2026-04,Chungcheong,Online,76,16.7
+2026-04-01,2026-04,Chungcheong,Online,78,17.2
+2026-04-01,2026-04,Chungcheong,Online,80,17.6
+2026-04-01,2026-04,Chungcheong,Online,82,18.0
+2026-04-01,2026-04,Chungcheong,Online,84,18.5
+2026-04-01,2026-04,Chungcheong,Online,86,18.9
+2026-04-01,2026-04,Chungcheong,Online,88,19.4
+2026-04-01,2026-04,Chungcheong,Online,90,19.8
+2026-04-01,2026-04,Chungcheong,Online,92,20.2
+2026-04-01,2026-04,Chungcheong,Online,94,20.7
+2026-04-01,2026-04,Chungcheong,Direct,84,20.6
+2026-04-01,2026-04,Chungcheong,Direct,86,21.1
+2026-04-01,2026-04,Chungcheong,Direct,88,21.6
+2026-04-01,2026-04,Chungcheong,Direct,90,22.1
+2026-04-01,2026-04,Chungcheong,Direct,92,22.5
+2026-04-01,2026-04,Chungcheong,Direct,94,23.0
+2026-04-01,2026-04,Chungcheong,Direct,96,23.5
+2026-04-01,2026-04,Chungcheong,Direct,98,24.0
+2026-04-01,2026-04,Chungcheong,Direct,100,24.5
+2026-04-01,2026-04,Chungcheong,Direct,102,25.0
+2026-04-01,2026-04,Chungcheong,Partner,92,24.8
+2026-04-01,2026-04,Chungcheong,Partner,94,25.4
+2026-04-01,2026-04,Chungcheong,Partner,96,25.9
+2026-04-01,2026-04,Chungcheong,Partner,98,26.5
+2026-04-01,2026-04,Chungcheong,Partner,100,27.0
+2026-04-01,2026-04,Chungcheong,Partner,102,27.5
+2026-04-01,2026-04,Chungcheong,Partner,104,28.1
+2026-04-01,2026-04,Chungcheong,Partner,106,28.6
+2026-04-01,2026-04,Chungcheong,Partner,108,29.2
+2026-04-01,2026-04,Chungcheong,Partner,110,29.7
+2026-04-01,2026-04,Yeongnam,Online,81,17.8
+2026-04-01,2026-04,Yeongnam,Online,83,18.3
+2026-04-01,2026-04,Yeongnam,Online,85,18.7
+2026-04-01,2026-04,Yeongnam,Online,87,19.1
+2026-04-01,2026-04,Yeongnam,Online,89,19.6
+2026-04-01,2026-04,Yeongnam,Online,91,20.0
+2026-04-01,2026-04,Yeongnam,Online,93,20.5
+2026-04-01,2026-04,Yeongnam,Online,95,20.9
+2026-04-01,2026-04,Yeongnam,Online,97,21.3
+2026-04-01,2026-04,Yeongnam,Online,99,21.8
+2026-04-01,2026-04,Yeongnam,Direct,89,21.8
+2026-04-01,2026-04,Yeongnam,Direct,91,22.3
+2026-04-01,2026-04,Yeongnam,Direct,93,22.8
+2026-04-01,2026-04,Yeongnam,Direct,95,23.3
+2026-04-01,2026-04,Yeongnam,Direct,97,23.8
+2026-04-01,2026-04,Yeongnam,Direct,99,24.3
+2026-04-01,2026-04,Yeongnam,Direct,101,24.7
+2026-04-01,2026-04,Yeongnam,Direct,103,25.2
+2026-04-01,2026-04,Yeongnam,Direct,105,25.7
+2026-04-01,2026-04,Yeongnam,Direct,107,26.2
+2026-04-01,2026-04,Yeongnam,Partner,97,26.2
+2026-04-01,2026-04,Yeongnam,Partner,99,26.7
+2026-04-01,2026-04,Yeongnam,Partner,101,27.3
+2026-04-01,2026-04,Yeongnam,Partner,103,27.8
+2026-04-01,2026-04,Yeongnam,Partner,105,28.4
+2026-04-01,2026-04,Yeongnam,Partner,107,28.9
+2026-04-01,2026-04,Yeongnam,Partner,109,29.4
+2026-04-01,2026-04,Yeongnam,Partner,111,30.0
+2026-04-01,2026-04,Yeongnam,Partner,113,30.5
+2026-04-01,2026-04,Yeongnam,Partner,115,31.1
+2026-04-01,2026-04,Honam,Online,86,18.9
+2026-04-01,2026-04,Honam,Online,88,19.4
+2026-04-01,2026-04,Honam,Online,90,19.8
+2026-04-01,2026-04,Honam,Online,92,20.2
+2026-04-01,2026-04,Honam,Online,94,20.7
+2026-04-01,2026-04,Honam,Online,96,21.1
+2026-04-01,2026-04,Honam,Online,98,21.6
+2026-04-01,2026-04,Honam,Online,100,22.0
+2026-04-01,2026-04,Honam,Online,102,22.4
+2026-04-01,2026-04,Honam,Online,104,22.9
+2026-04-01,2026-04,Honam,Direct,94,23.0
+2026-04-01,2026-04,Honam,Direct,96,23.5
+2026-04-01,2026-04,Honam,Direct,98,24.0
+2026-04-01,2026-04,Honam,Direct,100,24.5
+2026-04-01,2026-04,Honam,Direct,102,25.0
+2026-04-01,2026-04,Honam,Direct,104,25.5
+2026-04-01,2026-04,Honam,Direct,106,26.0
+2026-04-01,2026-04,Honam,Direct,108,26.5
+2026-04-01,2026-04,Honam,Direct,110,26.9
+2026-04-01,2026-04,Honam,Direct,112,27.4
+2026-04-01,2026-04,Honam,Partner,102,27.5
+2026-04-01,2026-04,Honam,Partner,104,28.1
+2026-04-01,2026-04,Honam,Partner,106,28.6
+2026-04-01,2026-04,Honam,Partner,108,29.2
+2026-04-01,2026-04,Honam,Partner,110,29.7
+2026-04-01,2026-04,Honam,Partner,112,30.2
+2026-04-01,2026-04,Honam,Partner,114,30.8
+2026-04-01,2026-04,Honam,Partner,116,31.3
+2026-04-01,2026-04,Honam,Partner,118,31.9
+2026-04-01,2026-04,Honam,Partner,120,32.4
+2026-05-01,2026-05,Capital region,Online,75,16.5
+2026-05-01,2026-05,Capital region,Online,77,16.9
+2026-05-01,2026-05,Capital region,Online,79,17.4
+2026-05-01,2026-05,Capital region,Online,81,17.8
+2026-05-01,2026-05,Capital region,Online,83,18.3
+2026-05-01,2026-05,Capital region,Online,85,18.7
+2026-05-01,2026-05,Capital region,Online,87,19.1
+2026-05-01,2026-05,Capital region,Online,89,19.6
+2026-05-01,2026-05,Capital region,Online,91,20.0
+2026-05-01,2026-05,Capital region,Online,93,20.5
+2026-05-01,2026-05,Capital region,Direct,83,20.3
+2026-05-01,2026-05,Capital region,Direct,85,20.8
+2026-05-01,2026-05,Capital region,Direct,87,21.3
+2026-05-01,2026-05,Capital region,Direct,89,21.8
+2026-05-01,2026-05,Capital region,Direct,91,22.3
+2026-05-01,2026-05,Capital region,Direct,93,22.8
+2026-05-01,2026-05,Capital region,Direct,95,23.3
+2026-05-01,2026-05,Capital region,Direct,97,23.8
+2026-05-01,2026-05,Capital region,Direct,99,24.3
+2026-05-01,2026-05,Capital region,Direct,101,24.7
+2026-05-01,2026-05,Capital region,Partner,91,24.6
+2026-05-01,2026-05,Capital region,Partner,93,25.1
+2026-05-01,2026-05,Capital region,Partner,95,25.7
+2026-05-01,2026-05,Capital region,Partner,97,26.2
+2026-05-01,2026-05,Capital region,Partner,99,26.7
+2026-05-01,2026-05,Capital region,Partner,101,27.3
+2026-05-01,2026-05,Capital region,Partner,103,27.8
+2026-05-01,2026-05,Capital region,Partner,105,28.4
+2026-05-01,2026-05,Capital region,Partner,107,28.9
+2026-05-01,2026-05,Capital region,Partner,109,29.4
+2026-05-01,2026-05,Chungcheong,Online,80,17.6
+2026-05-01,2026-05,Chungcheong,Online,82,18.0
+2026-05-01,2026-05,Chungcheong,Online,84,18.5
+2026-05-01,2026-05,Chungcheong,Online,86,18.9
+2026-05-01,2026-05,Chungcheong,Online,88,19.4
+2026-05-01,2026-05,Chungcheong,Online,90,19.8
+2026-05-01,2026-05,Chungcheong,Online,92,20.2
+2026-05-01,2026-05,Chungcheong,Online,94,20.7
+2026-05-01,2026-05,Chungcheong,Online,96,21.1
+2026-05-01,2026-05,Chungcheong,Online,98,21.6
+2026-05-01,2026-05,Chungcheong,Direct,88,21.6
+2026-05-01,2026-05,Chungcheong,Direct,90,22.1
+2026-05-01,2026-05,Chungcheong,Direct,92,22.5
+2026-05-01,2026-05,Chungcheong,Direct,94,23.0
+2026-05-01,2026-05,Chungcheong,Direct,96,23.5
+2026-05-01,2026-05,Chungcheong,Direct,98,24.0
+2026-05-01,2026-05,Chungcheong,Direct,100,24.5
+2026-05-01,2026-05,Chungcheong,Direct,102,25.0
+2026-05-01,2026-05,Chungcheong,Direct,104,25.5
+2026-05-01,2026-05,Chungcheong,Direct,106,26.0
+2026-05-01,2026-05,Chungcheong,Partner,96,25.9
+2026-05-01,2026-05,Chungcheong,Partner,98,26.5
+2026-05-01,2026-05,Chungcheong,Partner,100,27.0
+2026-05-01,2026-05,Chungcheong,Partner,102,27.5
+2026-05-01,2026-05,Chungcheong,Partner,104,28.1
+2026-05-01,2026-05,Chungcheong,Partner,106,28.6
+2026-05-01,2026-05,Chungcheong,Partner,108,29.2
+2026-05-01,2026-05,Chungcheong,Partner,110,29.7
+2026-05-01,2026-05,Chungcheong,Partner,112,30.2
+2026-05-01,2026-05,Chungcheong,Partner,114,30.8
+2026-05-01,2026-05,Yeongnam,Online,85,18.7
+2026-05-01,2026-05,Yeongnam,Online,87,19.1
+2026-05-01,2026-05,Yeongnam,Online,89,19.6
+2026-05-01,2026-05,Yeongnam,Online,91,20.0
+2026-05-01,2026-05,Yeongnam,Online,93,20.5
+2026-05-01,2026-05,Yeongnam,Online,95,20.9
+2026-05-01,2026-05,Yeongnam,Online,97,21.3
+2026-05-01,2026-05,Yeongnam,Online,99,21.8
+2026-05-01,2026-05,Yeongnam,Online,101,22.2
+2026-05-01,2026-05,Yeongnam,Online,103,22.7
+2026-05-01,2026-05,Yeongnam,Direct,93,22.8
+2026-05-01,2026-05,Yeongnam,Direct,95,23.3
+2026-05-01,2026-05,Yeongnam,Direct,97,23.8
+2026-05-01,2026-05,Yeongnam,Direct,99,24.3
+2026-05-01,2026-05,Yeongnam,Direct,101,24.7
+2026-05-01,2026-05,Yeongnam,Direct,103,25.2
+2026-05-01,2026-05,Yeongnam,Direct,105,25.7
+2026-05-01,2026-05,Yeongnam,Direct,107,26.2
+2026-05-01,2026-05,Yeongnam,Direct,109,26.7
+2026-05-01,2026-05,Yeongnam,Direct,111,27.2
+2026-05-01,2026-05,Yeongnam,Partner,101,27.3
+2026-05-01,2026-05,Yeongnam,Partner,103,27.8
+2026-05-01,2026-05,Yeongnam,Partner,105,28.4
+2026-05-01,2026-05,Yeongnam,Partner,107,28.9
+2026-05-01,2026-05,Yeongnam,Partner,109,29.4
+2026-05-01,2026-05,Yeongnam,Partner,111,30.0
+2026-05-01,2026-05,Yeongnam,Partner,113,30.5
+2026-05-01,2026-05,Yeongnam,Partner,115,31.1
+2026-05-01,2026-05,Yeongnam,Partner,117,31.6
+2026-05-01,2026-05,Yeongnam,Partner,119,32.1
+2026-05-01,2026-05,Honam,Online,90,19.8
+2026-05-01,2026-05,Honam,Online,92,20.2
+2026-05-01,2026-05,Honam,Online,94,20.7
+2026-05-01,2026-05,Honam,Online,96,21.1
+2026-05-01,2026-05,Honam,Online,98,21.6
+2026-05-01,2026-05,Honam,Online,100,22.0
+2026-05-01,2026-05,Honam,Online,102,22.4
+2026-05-01,2026-05,Honam,Online,104,22.9
+2026-05-01,2026-05,Honam,Online,106,23.3
+2026-05-01,2026-05,Honam,Online,108,23.8
+2026-05-01,2026-05,Honam,Direct,98,24.0
+2026-05-01,2026-05,Honam,Direct,100,24.5
+2026-05-01,2026-05,Honam,Direct,102,25.0
+2026-05-01,2026-05,Honam,Direct,104,25.5
+2026-05-01,2026-05,Honam,Direct,106,26.0
+2026-05-01,2026-05,Honam,Direct,108,26.5
+2026-05-01,2026-05,Honam,Direct,110,26.9
+2026-05-01,2026-05,Honam,Direct,112,27.4
+2026-05-01,2026-05,Honam,Direct,114,27.9
+2026-05-01,2026-05,Honam,Direct,116,28.4
+2026-05-01,2026-05,Honam,Partner,106,28.6
+2026-05-01,2026-05,Honam,Partner,108,29.2
+2026-05-01,2026-05,Honam,Partner,110,29.7
+2026-05-01,2026-05,Honam,Partner,112,30.2
+2026-05-01,2026-05,Honam,Partner,114,30.8
+2026-05-01,2026-05,Honam,Partner,116,31.3
+2026-05-01,2026-05,Honam,Partner,118,31.9
+2026-05-01,2026-05,Honam,Partner,120,32.4
+2026-05-01,2026-05,Honam,Partner,122,32.9
+2026-05-01,2026-05,Honam,Partner,124,33.5
+2026-06-01,2026-06,Capital region,Online,79,17.4
+2026-06-01,2026-06,Capital region,Online,81,17.8
+2026-06-01,2026-06,Capital region,Online,83,18.3
+2026-06-01,2026-06,Capital region,Online,85,18.7
+2026-06-01,2026-06,Capital region,Online,87,19.1
+2026-06-01,2026-06,Capital region,Online,89,19.6
+2026-06-01,2026-06,Capital region,Online,91,20.0
+2026-06-01,2026-06,Capital region,Online,93,20.5
+2026-06-01,2026-06,Capital region,Online,95,20.9
+2026-06-01,2026-06,Capital region,Online,97,21.3
+2026-06-01,2026-06,Capital region,Direct,87,21.3
+2026-06-01,2026-06,Capital region,Direct,89,21.8
+2026-06-01,2026-06,Capital region,Direct,91,22.3
+2026-06-01,2026-06,Capital region,Direct,93,22.8
+2026-06-01,2026-06,Capital region,Direct,95,23.3
+2026-06-01,2026-06,Capital region,Direct,97,23.8
+2026-06-01,2026-06,Capital region,Direct,99,24.3
+2026-06-01,2026-06,Capital region,Direct,101,24.7
+2026-06-01,2026-06,Capital region,Direct,103,25.2
+2026-06-01,2026-06,Capital region,Direct,105,25.7
+2026-06-01,2026-06,Capital region,Partner,95,25.7
+2026-06-01,2026-06,Capital region,Partner,97,26.2
+2026-06-01,2026-06,Capital region,Partner,99,26.7
+2026-06-01,2026-06,Capital region,Partner,101,27.3
+2026-06-01,2026-06,Capital region,Partner,103,27.8
+2026-06-01,2026-06,Capital region,Partner,105,28.4
+2026-06-01,2026-06,Capital region,Partner,107,28.9
+2026-06-01,2026-06,Capital region,Partner,109,29.4
+2026-06-01,2026-06,Capital region,Partner,111,30.0
+2026-06-01,2026-06,Capital region,Partner,113,30.5
+2026-06-01,2026-06,Chungcheong,Online,84,18.5
+2026-06-01,2026-06,Chungcheong,Online,86,18.9
+2026-06-01,2026-06,Chungcheong,Online,88,19.4
+2026-06-01,2026-06,Chungcheong,Online,90,19.8
+2026-06-01,2026-06,Chungcheong,Online,92,20.2
+2026-06-01,2026-06,Chungcheong,Online,94,20.7
+2026-06-01,2026-06,Chungcheong,Online,96,21.1
+2026-06-01,2026-06,Chungcheong,Online,98,21.6
+2026-06-01,2026-06,Chungcheong,Online,100,22.0
+2026-06-01,2026-06,Chungcheong,Online,102,22.4
+2026-06-01,2026-06,Chungcheong,Direct,92,22.5
+2026-06-01,2026-06,Chungcheong,Direct,94,23.0
+2026-06-01,2026-06,Chungcheong,Direct,96,23.5
+2026-06-01,2026-06,Chungcheong,Direct,98,24.0
+2026-06-01,2026-06,Chungcheong,Direct,100,24.5
+2026-06-01,2026-06,Chungcheong,Direct,102,25.0
+2026-06-01,2026-06,Chungcheong,Direct,104,25.5
+2026-06-01,2026-06,Chungcheong,Direct,106,26.0
+2026-06-01,2026-06,Chungcheong,Direct,108,26.5
+2026-06-01,2026-06,Chungcheong,Direct,110,26.9
+2026-06-01,2026-06,Chungcheong,Partner,100,27.0
+2026-06-01,2026-06,Chungcheong,Partner,102,27.5
+2026-06-01,2026-06,Chungcheong,Partner,104,28.1
+2026-06-01,2026-06,Chungcheong,Partner,106,28.6
+2026-06-01,2026-06,Chungcheong,Partner,108,29.2
+2026-06-01,2026-06,Chungcheong,Partner,110,29.7
+2026-06-01,2026-06,Chungcheong,Partner,112,30.2
+2026-06-01,2026-06,Chungcheong,Partner,114,30.8
+2026-06-01,2026-06,Chungcheong,Partner,116,31.3
+2026-06-01,2026-06,Chungcheong,Partner,118,31.9
+2026-06-01,2026-06,Yeongnam,Online,89,19.6
+2026-06-01,2026-06,Yeongnam,Online,91,20.0
+2026-06-01,2026-06,Yeongnam,Online,93,20.5
+2026-06-01,2026-06,Yeongnam,Online,95,20.9
+2026-06-01,2026-06,Yeongnam,Online,97,21.3
+2026-06-01,2026-06,Yeongnam,Online,99,21.8
+2026-06-01,2026-06,Yeongnam,Online,101,22.2
+2026-06-01,2026-06,Yeongnam,Online,103,22.7
+2026-06-01,2026-06,Yeongnam,Online,105,23.1
+2026-06-01,2026-06,Yeongnam,Online,107,23.5
+2026-06-01,2026-06,Yeongnam,Direct,97,23.8
+2026-06-01,2026-06,Yeongnam,Direct,99,24.3
+2026-06-01,2026-06,Yeongnam,Direct,101,24.7
+2026-06-01,2026-06,Yeongnam,Direct,103,25.2
+2026-06-01,2026-06,Yeongnam,Direct,105,25.7
+2026-06-01,2026-06,Yeongnam,Direct,107,26.2
+2026-06-01,2026-06,Yeongnam,Direct,109,26.7
+2026-06-01,2026-06,Yeongnam,Direct,111,27.2
+2026-06-01,2026-06,Yeongnam,Direct,113,27.7
+2026-06-01,2026-06,Yeongnam,Direct,115,28.2
+2026-06-01,2026-06,Yeongnam,Partner,105,28.4
+2026-06-01,2026-06,Yeongnam,Partner,107,28.9
+2026-06-01,2026-06,Yeongnam,Partner,109,29.4
+2026-06-01,2026-06,Yeongnam,Partner,111,30.0
+2026-06-01,2026-06,Yeongnam,Partner,113,30.5
+2026-06-01,2026-06,Yeongnam,Partner,115,31.1
+2026-06-01,2026-06,Yeongnam,Partner,117,31.6
+2026-06-01,2026-06,Yeongnam,Partner,119,32.1
+2026-06-01,2026-06,Yeongnam,Partner,121,32.7
+2026-06-01,2026-06,Yeongnam,Partner,123,33.2
+2026-06-01,2026-06,Honam,Online,94,20.7
+2026-06-01,2026-06,Honam,Online,96,21.1
+2026-06-01,2026-06,Honam,Online,98,21.6
+2026-06-01,2026-06,Honam,Online,100,22.0
+2026-06-01,2026-06,Honam,Online,102,22.4
+2026-06-01,2026-06,Honam,Online,104,22.9
+2026-06-01,2026-06,Honam,Online,106,23.3
+2026-06-01,2026-06,Honam,Online,108,23.8
+2026-06-01,2026-06,Honam,Online,110,24.2
+2026-06-01,2026-06,Honam,Online,112,24.6
+2026-06-01,2026-06,Honam,Direct,102,25.0
+2026-06-01,2026-06,Honam,Direct,104,25.5
+2026-06-01,2026-06,Honam,Direct,106,26.0
+2026-06-01,2026-06,Honam,Direct,108,26.5
+2026-06-01,2026-06,Honam,Direct,110,26.9
+2026-06-01,2026-06,Honam,Direct,112,27.4
+2026-06-01,2026-06,Honam,Direct,114,27.9
+2026-06-01,2026-06,Honam,Direct,116,28.4
+2026-06-01,2026-06,Honam,Direct,118,28.9
+2026-06-01,2026-06,Honam,Direct,120,29.4
+2026-06-01,2026-06,Honam,Partner,110,29.7
+2026-06-01,2026-06,Honam,Partner,112,30.2
+2026-06-01,2026-06,Honam,Partner,114,30.8
+2026-06-01,2026-06,Honam,Partner,116,31.3
+2026-06-01,2026-06,Honam,Partner,118,31.9
+2026-06-01,2026-06,Honam,Partner,120,32.4
+2026-06-01,2026-06,Honam,Partner,122,32.9
+2026-06-01,2026-06,Honam,Partner,124,33.5
+2026-06-01,2026-06,Honam,Partner,126,34.0
+2026-06-01,2026-06,Honam,Partner,128,34.6
+2026-07-01,2026-07,Capital region,Online,83,18.3
+2026-07-01,2026-07,Capital region,Online,85,18.7
+2026-07-01,2026-07,Capital region,Online,87,19.1
+2026-07-01,2026-07,Capital region,Online,89,19.6
+2026-07-01,2026-07,Capital region,Online,91,20.0
+2026-07-01,2026-07,Capital region,Online,93,20.5
+2026-07-01,2026-07,Capital region,Online,95,20.9
+2026-07-01,2026-07,Capital region,Online,97,21.3
+2026-07-01,2026-07,Capital region,Online,99,21.8
+2026-07-01,2026-07,Capital region,Online,101,22.2
+2026-07-01,2026-07,Capital region,Direct,91,22.3
+2026-07-01,2026-07,Capital region,Direct,93,22.8
+2026-07-01,2026-07,Capital region,Direct,95,23.3
+2026-07-01,2026-07,Capital region,Direct,97,23.8
+2026-07-01,2026-07,Capital region,Direct,99,24.3
+2026-07-01,2026-07,Capital region,Direct,101,24.7
+2026-07-01,2026-07,Capital region,Direct,103,25.2
+2026-07-01,2026-07,Capital region,Direct,105,25.7
+2026-07-01,2026-07,Capital region,Direct,107,26.2
+2026-07-01,2026-07,Capital region,Direct,109,26.7
+2026-07-01,2026-07,Capital region,Partner,99,26.7
+2026-07-01,2026-07,Capital region,Partner,101,27.3
+2026-07-01,2026-07,Capital region,Partner,103,27.8
+2026-07-01,2026-07,Capital region,Partner,105,28.4
+2026-07-01,2026-07,Capital region,Partner,107,28.9
+2026-07-01,2026-07,Capital region,Partner,109,29.4
+2026-07-01,2026-07,Capital region,Partner,111,30.0
+2026-07-01,2026-07,Capital region,Partner,113,30.5
+2026-07-01,2026-07,Capital region,Partner,115,31.1
+2026-07-01,2026-07,Capital region,Partner,117,31.6
+2026-07-01,2026-07,Chungcheong,Online,88,19.4
+2026-07-01,2026-07,Chungcheong,Online,90,19.8
+2026-07-01,2026-07,Chungcheong,Online,92,20.2
+2026-07-01,2026-07,Chungcheong,Online,94,20.7
+2026-07-01,2026-07,Chungcheong,Online,96,21.1
+2026-07-01,2026-07,Chungcheong,Online,98,21.6
+2026-07-01,2026-07,Chungcheong,Online,100,22.0
+2026-07-01,2026-07,Chungcheong,Online,102,22.4
+2026-07-01,2026-07,Chungcheong,Online,104,22.9
+2026-07-01,2026-07,Chungcheong,Online,106,23.3
+2026-07-01,2026-07,Chungcheong,Direct,96,23.5
+2026-07-01,2026-07,Chungcheong,Direct,98,24.0
+2026-07-01,2026-07,Chungcheong,Direct,100,24.5
+2026-07-01,2026-07,Chungcheong,Direct,102,25.0
+2026-07-01,2026-07,Chungcheong,Direct,104,25.5
+2026-07-01,2026-07,Chungcheong,Direct,106,26.0
+2026-07-01,2026-07,Chungcheong,Direct,108,26.5
+2026-07-01,2026-07,Chungcheong,Direct,110,26.9
+2026-07-01,2026-07,Chungcheong,Direct,112,27.4
+2026-07-01,2026-07,Chungcheong,Direct,114,27.9
+2026-07-01,2026-07,Chungcheong,Partner,104,28.1
+2026-07-01,2026-07,Chungcheong,Partner,106,28.6
+2026-07-01,2026-07,Chungcheong,Partner,108,29.2
+2026-07-01,2026-07,Chungcheong,Partner,110,29.7
+2026-07-01,2026-07,Chungcheong,Partner,112,30.2
+2026-07-01,2026-07,Chungcheong,Partner,114,30.8
+2026-07-01,2026-07,Chungcheong,Partner,116,31.3
+2026-07-01,2026-07,Chungcheong,Partner,118,31.9
+2026-07-01,2026-07,Chungcheong,Partner,120,32.4
+2026-07-01,2026-07,Chungcheong,Partner,122,32.9
+2026-07-01,2026-07,Yeongnam,Online,93,20.5
+2026-07-01,2026-07,Yeongnam,Online,95,20.9
+2026-07-01,2026-07,Yeongnam,Online,97,21.3
+2026-07-01,2026-07,Yeongnam,Online,99,21.8
+2026-07-01,2026-07,Yeongnam,Online,101,22.2
+2026-07-01,2026-07,Yeongnam,Online,103,22.7
+2026-07-01,2026-07,Yeongnam,Online,105,23.1
+2026-07-01,2026-07,Yeongnam,Online,107,23.5
+2026-07-01,2026-07,Yeongnam,Online,109,24.0
+2026-07-01,2026-07,Yeongnam,Online,111,24.4
+2026-07-01,2026-07,Yeongnam,Direct,101,24.7
+2026-07-01,2026-07,Yeongnam,Direct,103,25.2
+2026-07-01,2026-07,Yeongnam,Direct,105,25.7
+2026-07-01,2026-07,Yeongnam,Direct,107,26.2
+2026-07-01,2026-07,Yeongnam,Direct,109,26.7
+2026-07-01,2026-07,Yeongnam,Direct,111,27.2
+2026-07-01,2026-07,Yeongnam,Direct,113,27.7
+2026-07-01,2026-07,Yeongnam,Direct,115,28.2
+2026-07-01,2026-07,Yeongnam,Direct,117,28.7
+2026-07-01,2026-07,Yeongnam,Direct,119,29.2
+2026-07-01,2026-07,Yeongnam,Partner,109,29.4
+2026-07-01,2026-07,Yeongnam,Partner,111,30.0
+2026-07-01,2026-07,Yeongnam,Partner,113,30.5
+2026-07-01,2026-07,Yeongnam,Partner,115,31.1
+2026-07-01,2026-07,Yeongnam,Partner,117,31.6
+2026-07-01,2026-07,Yeongnam,Partner,119,32.1
+2026-07-01,2026-07,Yeongnam,Partner,121,32.7
+2026-07-01,2026-07,Yeongnam,Partner,123,33.2
+2026-07-01,2026-07,Yeongnam,Partner,125,33.8
+2026-07-01,2026-07,Yeongnam,Partner,127,34.3
+2026-07-01,2026-07,Honam,Online,98,21.6
+2026-07-01,2026-07,Honam,Online,100,22.0
+2026-07-01,2026-07,Honam,Online,102,22.4
+2026-07-01,2026-07,Honam,Online,104,22.9
+2026-07-01,2026-07,Honam,Online,106,23.3
+2026-07-01,2026-07,Honam,Online,108,23.8
+2026-07-01,2026-07,Honam,Online,110,24.2
+2026-07-01,2026-07,Honam,Online,112,24.6
+2026-07-01,2026-07,Honam,Online,114,25.1
+2026-07-01,2026-07,Honam,Online,116,25.5
+2026-07-01,2026-07,Honam,Direct,106,26.0
+2026-07-01,2026-07,Honam,Direct,108,26.5
+2026-07-01,2026-07,Honam,Direct,110,26.9
+2026-07-01,2026-07,Honam,Direct,112,27.4
+2026-07-01,2026-07,Honam,Direct,114,27.9
+2026-07-01,2026-07,Honam,Direct,116,28.4
+2026-07-01,2026-07,Honam,Direct,118,28.9
+2026-07-01,2026-07,Honam,Direct,120,29.4
+2026-07-01,2026-07,Honam,Direct,122,29.9
+2026-07-01,2026-07,Honam,Direct,124,30.4
+2026-07-01,2026-07,Honam,Partner,114,30.8
+2026-07-01,2026-07,Honam,Partner,116,31.3
+2026-07-01,2026-07,Honam,Partner,118,31.9
+2026-07-01,2026-07,Honam,Partner,120,32.4
+2026-07-01,2026-07,Honam,Partner,122,32.9
+2026-07-01,2026-07,Honam,Partner,124,33.5
+2026-07-01,2026-07,Honam,Partner,126,34.0
+2026-07-01,2026-07,Honam,Partner,128,34.6
+2026-07-01,2026-07,Honam,Partner,130,35.1
+2026-07-01,2026-07,Honam,Partner,132,35.6
+2026-08-01,2026-08,Capital region,Online,87,19.1
+2026-08-01,2026-08,Capital region,Online,89,19.6
+2026-08-01,2026-08,Capital region,Online,91,20.0
+2026-08-01,2026-08,Capital region,Online,93,20.5
+2026-08-01,2026-08,Capital region,Online,95,20.9
+2026-08-01,2026-08,Capital region,Online,97,21.3
+2026-08-01,2026-08,Capital region,Online,99,21.8
+2026-08-01,2026-08,Capital region,Online,101,22.2
+2026-08-01,2026-08,Capital region,Online,103,22.7
+2026-08-01,2026-08,Capital region,Online,105,23.1
+2026-08-01,2026-08,Capital region,Direct,95,23.3
+2026-08-01,2026-08,Capital region,Direct,97,23.8
+2026-08-01,2026-08,Capital region,Direct,99,24.3
+2026-08-01,2026-08,Capital region,Direct,101,24.7
+2026-08-01,2026-08,Capital region,Direct,103,25.2
+2026-08-01,2026-08,Capital region,Direct,105,25.7
+2026-08-01,2026-08,Capital region,Direct,107,26.2
+2026-08-01,2026-08,Capital region,Direct,109,26.7
+2026-08-01,2026-08,Capital region,Direct,111,27.2
+2026-08-01,2026-08,Capital region,Direct,113,27.7
+2026-08-01,2026-08,Capital region,Partner,103,27.8
+2026-08-01,2026-08,Capital region,Partner,105,28.4
+2026-08-01,2026-08,Capital region,Partner,107,28.9
+2026-08-01,2026-08,Capital region,Partner,109,29.4
+2026-08-01,2026-08,Capital region,Partner,111,30.0
+2026-08-01,2026-08,Capital region,Partner,113,30.5
+2026-08-01,2026-08,Capital region,Partner,115,31.1
+2026-08-01,2026-08,Capital region,Partner,117,31.6
+2026-08-01,2026-08,Capital region,Partner,119,32.1
+2026-08-01,2026-08,Capital region,Partner,121,32.7
+2026-08-01,2026-08,Chungcheong,Online,92,20.2
+2026-08-01,2026-08,Chungcheong,Online,94,20.7
+2026-08-01,2026-08,Chungcheong,Online,96,21.1
+2026-08-01,2026-08,Chungcheong,Online,98,21.6
+2026-08-01,2026-08,Chungcheong,Online,100,22.0
+2026-08-01,2026-08,Chungcheong,Online,102,22.4
+2026-08-01,2026-08,Chungcheong,Online,104,22.9
+2026-08-01,2026-08,Chungcheong,Online,106,23.3
+2026-08-01,2026-08,Chungcheong,Online,108,23.8
+2026-08-01,2026-08,Chungcheong,Online,110,24.2
+2026-08-01,2026-08,Chungcheong,Direct,100,24.5
+2026-08-01,2026-08,Chungcheong,Direct,102,25.0
+2026-08-01,2026-08,Chungcheong,Direct,104,25.5
+2026-08-01,2026-08,Chungcheong,Direct,106,26.0
+2026-08-01,2026-08,Chungcheong,Direct,108,26.5
+2026-08-01,2026-08,Chungcheong,Direct,110,26.9
+2026-08-01,2026-08,Chungcheong,Direct,112,27.4
+2026-08-01,2026-08,Chungcheong,Direct,114,27.9
+2026-08-01,2026-08,Chungcheong,Direct,116,28.4
+2026-08-01,2026-08,Chungcheong,Direct,118,28.9
+2026-08-01,2026-08,Chungcheong,Partner,108,29.2
+2026-08-01,2026-08,Chungcheong,Partner,110,29.7
+2026-08-01,2026-08,Chungcheong,Partner,112,30.2
+2026-08-01,2026-08,Chungcheong,Partner,114,30.8
+2026-08-01,2026-08,Chungcheong,Partner,116,31.3
+2026-08-01,2026-08,Chungcheong,Partner,118,31.9
+2026-08-01,2026-08,Chungcheong,Partner,120,32.4
+2026-08-01,2026-08,Chungcheong,Partner,122,32.9
+2026-08-01,2026-08,Chungcheong,Partner,124,33.5
+2026-08-01,2026-08,Chungcheong,Partner,126,34.0
+2026-08-01,2026-08,Yeongnam,Online,97,21.3
+2026-08-01,2026-08,Yeongnam,Online,99,21.8
+2026-08-01,2026-08,Yeongnam,Online,101,22.2
+2026-08-01,2026-08,Yeongnam,Online,103,22.7
+2026-08-01,2026-08,Yeongnam,Online,105,23.1
+2026-08-01,2026-08,Yeongnam,Online,107,23.5
+2026-08-01,2026-08,Yeongnam,Online,109,24.0
+2026-08-01,2026-08,Yeongnam,Online,111,24.4
+2026-08-01,2026-08,Yeongnam,Online,113,24.9
+2026-08-01,2026-08,Yeongnam,Online,115,25.3
+2026-08-01,2026-08,Yeongnam,Direct,105,25.7
+2026-08-01,2026-08,Yeongnam,Direct,107,26.2
+2026-08-01,2026-08,Yeongnam,Direct,109,26.7
+2026-08-01,2026-08,Yeongnam,Direct,111,27.2
+2026-08-01,2026-08,Yeongnam,Direct,113,27.7
+2026-08-01,2026-08,Yeongnam,Direct,115,28.2
+2026-08-01,2026-08,Yeongnam,Direct,117,28.7
+2026-08-01,2026-08,Yeongnam,Direct,119,29.2
+2026-08-01,2026-08,Yeongnam,Direct,121,29.6
+2026-08-01,2026-08,Yeongnam,Direct,123,30.1
+2026-08-01,2026-08,Yeongnam,Partner,113,30.5
+2026-08-01,2026-08,Yeongnam,Partner,115,31.1
+2026-08-01,2026-08,Yeongnam,Partner,117,31.6
+2026-08-01,2026-08,Yeongnam,Partner,119,32.1
+2026-08-01,2026-08,Yeongnam,Partner,121,32.7
+2026-08-01,2026-08,Yeongnam,Partner,123,33.2
+2026-08-01,2026-08,Yeongnam,Partner,125,33.8
+2026-08-01,2026-08,Yeongnam,Partner,127,34.3
+2026-08-01,2026-08,Yeongnam,Partner,129,34.8
+2026-08-01,2026-08,Yeongnam,Partner,131,35.4
+2026-08-01,2026-08,Honam,Online,102,22.4
+2026-08-01,2026-08,Honam,Online,104,22.9
+2026-08-01,2026-08,Honam,Online,106,23.3
+2026-08-01,2026-08,Honam,Online,108,23.8
+2026-08-01,2026-08,Honam,Online,110,24.2
+2026-08-01,2026-08,Honam,Online,112,24.6
+2026-08-01,2026-08,Honam,Online,114,25.1
+2026-08-01,2026-08,Honam,Online,116,25.5
+2026-08-01,2026-08,Honam,Online,118,26.0
+2026-08-01,2026-08,Honam,Online,120,26.4
+2026-08-01,2026-08,Honam,Direct,110,26.9
+2026-08-01,2026-08,Honam,Direct,112,27.4
+2026-08-01,2026-08,Honam,Direct,114,27.9
+2026-08-01,2026-08,Honam,Direct,116,28.4
+2026-08-01,2026-08,Honam,Direct,118,28.9
+2026-08-01,2026-08,Honam,Direct,120,29.4
+2026-08-01,2026-08,Honam,Direct,122,29.9
+2026-08-01,2026-08,Honam,Direct,124,30.4
+2026-08-01,2026-08,Honam,Direct,126,30.9
+2026-08-01,2026-08,Honam,Direct,128,31.4
+2026-08-01,2026-08,Honam,Partner,118,31.9
+2026-08-01,2026-08,Honam,Partner,120,32.4
+2026-08-01,2026-08,Honam,Partner,122,32.9
+2026-08-01,2026-08,Honam,Partner,124,33.5
+2026-08-01,2026-08,Honam,Partner,126,34.0
+2026-08-01,2026-08,Honam,Partner,128,34.6
+2026-08-01,2026-08,Honam,Partner,130,35.1
+2026-08-01,2026-08,Honam,Partner,132,35.6
+2026-08-01,2026-08,Honam,Partner,134,36.2
+2026-08-01,2026-08,Honam,Partner,136,36.7
+2026-09-01,2026-09,Capital region,Online,91,20.0
+2026-09-01,2026-09,Capital region,Online,93,20.5
+2026-09-01,2026-09,Capital region,Online,95,20.9
+2026-09-01,2026-09,Capital region,Online,97,21.3
+2026-09-01,2026-09,Capital region,Online,99,21.8
+2026-09-01,2026-09,Capital region,Online,101,22.2
+2026-09-01,2026-09,Capital region,Online,103,22.7
+2026-09-01,2026-09,Capital region,Online,105,23.1
+2026-09-01,2026-09,Capital region,Online,107,23.5
+2026-09-01,2026-09,Capital region,Online,109,24.0
+2026-09-01,2026-09,Capital region,Direct,99,24.3
+2026-09-01,2026-09,Capital region,Direct,101,24.7
+2026-09-01,2026-09,Capital region,Direct,103,25.2
+2026-09-01,2026-09,Capital region,Direct,105,25.7
+2026-09-01,2026-09,Capital region,Direct,107,26.2
+2026-09-01,2026-09,Capital region,Direct,109,26.7
+2026-09-01,2026-09,Capital region,Direct,111,27.2
+2026-09-01,2026-09,Capital region,Direct,113,27.7
+2026-09-01,2026-09,Capital region,Direct,115,28.2
+2026-09-01,2026-09,Capital region,Direct,117,28.7
+2026-09-01,2026-09,Capital region,Partner,107,28.9
+2026-09-01,2026-09,Capital region,Partner,109,29.4
+2026-09-01,2026-09,Capital region,Partner,111,30.0
+2026-09-01,2026-09,Capital region,Partner,113,30.5
+2026-09-01,2026-09,Capital region,Partner,115,31.1
+2026-09-01,2026-09,Capital region,Partner,117,31.6
+2026-09-01,2026-09,Capital region,Partner,119,32.1
+2026-09-01,2026-09,Capital region,Partner,121,32.7
+2026-09-01,2026-09,Capital region,Partner,123,33.2
+2026-09-01,2026-09,Capital region,Partner,125,33.8
+2026-09-01,2026-09,Chungcheong,Online,96,21.1
+2026-09-01,2026-09,Chungcheong,Online,98,21.6
+2026-09-01,2026-09,Chungcheong,Online,100,22.0
+2026-09-01,2026-09,Chungcheong,Online,102,22.4
+2026-09-01,2026-09,Chungcheong,Online,104,22.9
+2026-09-01,2026-09,Chungcheong,Online,106,23.3
+2026-09-01,2026-09,Chungcheong,Online,108,23.8
+2026-09-01,2026-09,Chungcheong,Online,110,24.2
+2026-09-01,2026-09,Chungcheong,Online,112,24.6
+2026-09-01,2026-09,Chungcheong,Online,114,25.1
+2026-09-01,2026-09,Chungcheong,Direct,104,25.5
+2026-09-01,2026-09,Chungcheong,Direct,106,26.0
+2026-09-01,2026-09,Chungcheong,Direct,108,26.5
+2026-09-01,2026-09,Chungcheong,Direct,110,26.9
+2026-09-01,2026-09,Chungcheong,Direct,112,27.4
+2026-09-01,2026-09,Chungcheong,Direct,114,27.9
+2026-09-01,2026-09,Chungcheong,Direct,116,28.4
+2026-09-01,2026-09,Chungcheong,Direct,118,28.9
+2026-09-01,2026-09,Chungcheong,Direct,120,29.4
+2026-09-01,2026-09,Chungcheong,Direct,122,29.9
+2026-09-01,2026-09,Chungcheong,Partner,112,30.2
+2026-09-01,2026-09,Chungcheong,Partner,114,30.8
+2026-09-01,2026-09,Chungcheong,Partner,116,31.3
+2026-09-01,2026-09,Chungcheong,Partner,118,31.9
+2026-09-01,2026-09,Chungcheong,Partner,120,32.4
+2026-09-01,2026-09,Chungcheong,Partner,122,32.9
+2026-09-01,2026-09,Chungcheong,Partner,124,33.5
+2026-09-01,2026-09,Chungcheong,Partner,126,34.0
+2026-09-01,2026-09,Chungcheong,Partner,128,34.6
+2026-09-01,2026-09,Chungcheong,Partner,130,35.1
+2026-09-01,2026-09,Yeongnam,Online,101,22.2
+2026-09-01,2026-09,Yeongnam,Online,103,22.7
+2026-09-01,2026-09,Yeongnam,Online,105,23.1
+2026-09-01,2026-09,Yeongnam,Online,107,23.5
+2026-09-01,2026-09,Yeongnam,Online,109,24.0
+2026-09-01,2026-09,Yeongnam,Online,111,24.4
+2026-09-01,2026-09,Yeongnam,Online,113,24.9
+2026-09-01,2026-09,Yeongnam,Online,115,25.3
+2026-09-01,2026-09,Yeongnam,Online,117,25.7
+2026-09-01,2026-09,Yeongnam,Online,119,26.2
+2026-09-01,2026-09,Yeongnam,Direct,109,26.7
+2026-09-01,2026-09,Yeongnam,Direct,111,27.2
+2026-09-01,2026-09,Yeongnam,Direct,113,27.7
+2026-09-01,2026-09,Yeongnam,Direct,115,28.2
+2026-09-01,2026-09,Yeongnam,Direct,117,28.7
+2026-09-01,2026-09,Yeongnam,Direct,119,29.2
+2026-09-01,2026-09,Yeongnam,Direct,121,29.6
+2026-09-01,2026-09,Yeongnam,Direct,123,30.1
+2026-09-01,2026-09,Yeongnam,Direct,125,30.6
+2026-09-01,2026-09,Yeongnam,Direct,127,31.1
+2026-09-01,2026-09,Yeongnam,Partner,117,31.6
+2026-09-01,2026-09,Yeongnam,Partner,119,32.1
+2026-09-01,2026-09,Yeongnam,Partner,121,32.7
+2026-09-01,2026-09,Yeongnam,Partner,123,33.2
+2026-09-01,2026-09,Yeongnam,Partner,125,33.8
+2026-09-01,2026-09,Yeongnam,Partner,127,34.3
+2026-09-01,2026-09,Yeongnam,Partner,129,34.8
+2026-09-01,2026-09,Yeongnam,Partner,131,35.4
+2026-09-01,2026-09,Yeongnam,Partner,133,35.9
+2026-09-01,2026-09,Yeongnam,Partner,135,36.5
+2026-09-01,2026-09,Honam,Online,106,23.3
+2026-09-01,2026-09,Honam,Online,108,23.8
+2026-09-01,2026-09,Honam,Online,110,24.2
+2026-09-01,2026-09,Honam,Online,112,24.6
+2026-09-01,2026-09,Honam,Online,114,25.1
+2026-09-01,2026-09,Honam,Online,116,25.5
+2026-09-01,2026-09,Honam,Online,118,26.0
+2026-09-01,2026-09,Honam,Online,120,26.4
+2026-09-01,2026-09,Honam,Online,122,26.8
+2026-09-01,2026-09,Honam,Online,124,27.3
+2026-09-01,2026-09,Honam,Direct,114,27.9
+2026-09-01,2026-09,Honam,Direct,116,28.4
+2026-09-01,2026-09,Honam,Direct,118,28.9
+2026-09-01,2026-09,Honam,Direct,120,29.4
+2026-09-01,2026-09,Honam,Direct,122,29.9
+2026-09-01,2026-09,Honam,Direct,124,30.4
+2026-09-01,2026-09,Honam,Direct,126,30.9
+2026-09-01,2026-09,Honam,Direct,128,31.4
+2026-09-01,2026-09,Honam,Direct,130,31.8
+2026-09-01,2026-09,Honam,Direct,132,32.3
+2026-09-01,2026-09,Honam,Partner,122,32.9
+2026-09-01,2026-09,Honam,Partner,124,33.5
+2026-09-01,2026-09,Honam,Partner,126,34.0
+2026-09-01,2026-09,Honam,Partner,128,34.6
+2026-09-01,2026-09,Honam,Partner,130,35.1
+2026-09-01,2026-09,Honam,Partner,132,35.6
+2026-09-01,2026-09,Honam,Partner,134,36.2
+2026-09-01,2026-09,Honam,Partner,136,36.7
+2026-09-01,2026-09,Honam,Partner,138,37.3
+2026-09-01,2026-09,Honam,Partner,140,37.8
+2026-10-01,2026-10,Capital region,Online,108.3,23.8
+2026-10-01,2026-10,Capital region,Online,110.6,24.3
+2026-10-01,2026-10,Capital region,Online,112.9,24.8
+2026-10-01,2026-10,Capital region,Online,115.1,25.3
+2026-10-01,2026-10,Capital region,Online,117.4,25.8
+2026-10-01,2026-10,Capital region,Online,119.7,26.3
+2026-10-01,2026-10,Capital region,Online,122.0,26.8
+2026-10-01,2026-10,Capital region,Online,124.3,27.3
+2026-10-01,2026-10,Capital region,Online,126.5,27.8
+2026-10-01,2026-10,Capital region,Online,128.8,28.3
+2026-10-01,2026-10,Capital region,Direct,117.4,28.8
+2026-10-01,2026-10,Capital region,Direct,119.7,29.3
+2026-10-01,2026-10,Capital region,Direct,122.0,29.9
+2026-10-01,2026-10,Capital region,Direct,124.3,30.5
+2026-10-01,2026-10,Capital region,Direct,126.5,31.0
+2026-10-01,2026-10,Capital region,Direct,128.8,31.6
+2026-10-01,2026-10,Capital region,Direct,131.1,32.1
+2026-10-01,2026-10,Capital region,Direct,133.4,32.7
+2026-10-01,2026-10,Capital region,Direct,135.7,33.2
+2026-10-01,2026-10,Capital region,Direct,137.9,33.8
+2026-10-01,2026-10,Capital region,Partner,126.5,34.2
+2026-10-01,2026-10,Capital region,Partner,128.8,34.8
+2026-10-01,2026-10,Capital region,Partner,131.1,35.4
+2026-10-01,2026-10,Capital region,Partner,133.4,36.0
+2026-10-01,2026-10,Capital region,Partner,135.7,36.6
+2026-10-01,2026-10,Capital region,Partner,137.9,37.2
+2026-10-01,2026-10,Capital region,Partner,140.2,37.9
+2026-10-01,2026-10,Capital region,Partner,142.5,38.5
+2026-10-01,2026-10,Capital region,Partner,144.8,39.1
+2026-10-01,2026-10,Capital region,Partner,147.1,39.7
+2026-10-01,2026-10,Chungcheong,Online,114.0,25.1
+2026-10-01,2026-10,Chungcheong,Online,116.3,25.6
+2026-10-01,2026-10,Chungcheong,Online,118.6,26.1
+2026-10-01,2026-10,Chungcheong,Online,120.8,26.6
+2026-10-01,2026-10,Chungcheong,Online,123.1,27.1
+2026-10-01,2026-10,Chungcheong,Online,125.4,27.6
+2026-10-01,2026-10,Chungcheong,Online,127.7,28.1
+2026-10-01,2026-10,Chungcheong,Online,130.0,28.6
+2026-10-01,2026-10,Chungcheong,Online,132.2,29.1
+2026-10-01,2026-10,Chungcheong,Online,134.5,29.6
+2026-10-01,2026-10,Chungcheong,Direct,123.1,30.2
+2026-10-01,2026-10,Chungcheong,Direct,125.4,30.7
+2026-10-01,2026-10,Chungcheong,Direct,127.7,31.3
+2026-10-01,2026-10,Chungcheong,Direct,130.0,31.8
+2026-10-01,2026-10,Chungcheong,Direct,132.2,32.4
+2026-10-01,2026-10,Chungcheong,Direct,134.5,33.0
+2026-10-01,2026-10,Chungcheong,Direct,136.8,33.5
+2026-10-01,2026-10,Chungcheong,Direct,139.1,34.1
+2026-10-01,2026-10,Chungcheong,Direct,141.4,34.6
+2026-10-01,2026-10,Chungcheong,Direct,143.6,35.2
+2026-10-01,2026-10,Chungcheong,Partner,132.2,35.7
+2026-10-01,2026-10,Chungcheong,Partner,134.5,36.3
+2026-10-01,2026-10,Chungcheong,Partner,136.8,36.9
+2026-10-01,2026-10,Chungcheong,Partner,139.1,37.6
+2026-10-01,2026-10,Chungcheong,Partner,141.4,38.2
+2026-10-01,2026-10,Chungcheong,Partner,143.6,38.8
+2026-10-01,2026-10,Chungcheong,Partner,145.9,39.4
+2026-10-01,2026-10,Chungcheong,Partner,148.2,40.0
+2026-10-01,2026-10,Chungcheong,Partner,150.5,40.6
+2026-10-01,2026-10,Chungcheong,Partner,152.8,41.3
+2026-10-01,2026-10,Yeongnam,Online,119.7,26.3
+2026-10-01,2026-10,Yeongnam,Online,122.0,26.8
+2026-10-01,2026-10,Yeongnam,Online,124.3,27.3
+2026-10-01,2026-10,Yeongnam,Online,126.5,27.8
+2026-10-01,2026-10,Yeongnam,Online,128.8,28.3
+2026-10-01,2026-10,Yeongnam,Online,131.1,28.8
+2026-10-01,2026-10,Yeongnam,Online,133.4,29.3
+2026-10-01,2026-10,Yeongnam,Online,135.7,29.9
+2026-10-01,2026-10,Yeongnam,Online,137.9,30.3
+2026-10-01,2026-10,Yeongnam,Online,140.2,30.8
+2026-10-01,2026-10,Yeongnam,Direct,128.8,31.6
+2026-10-01,2026-10,Yeongnam,Direct,131.1,32.1
+2026-10-01,2026-10,Yeongnam,Direct,133.4,32.7
+2026-10-01,2026-10,Yeongnam,Direct,135.7,33.2
+2026-10-01,2026-10,Yeongnam,Direct,137.9,33.8
+2026-10-01,2026-10,Yeongnam,Direct,140.2,34.3
+2026-10-01,2026-10,Yeongnam,Direct,142.5,34.9
+2026-10-01,2026-10,Yeongnam,Direct,144.8,35.5
+2026-10-01,2026-10,Yeongnam,Direct,147.1,36.0
+2026-10-01,2026-10,Yeongnam,Direct,149.3,36.6
+2026-10-01,2026-10,Yeongnam,Partner,137.9,37.2
+2026-10-01,2026-10,Yeongnam,Partner,140.2,37.9
+2026-10-01,2026-10,Yeongnam,Partner,142.5,38.5
+2026-10-01,2026-10,Yeongnam,Partner,144.8,39.1
+2026-10-01,2026-10,Yeongnam,Partner,147.1,39.7
+2026-10-01,2026-10,Yeongnam,Partner,149.3,40.3
+2026-10-01,2026-10,Yeongnam,Partner,151.6,40.9
+2026-10-01,2026-10,Yeongnam,Partner,153.9,41.6
+2026-10-01,2026-10,Yeongnam,Partner,156.2,42.2
+2026-10-01,2026-10,Yeongnam,Partner,158.5,42.8
+2026-10-01,2026-10,Honam,Online,125.4,27.6
+2026-10-01,2026-10,Honam,Online,127.7,28.1
+2026-10-01,2026-10,Honam,Online,130.0,28.6
+2026-10-01,2026-10,Honam,Online,132.2,29.1
+2026-10-01,2026-10,Honam,Online,134.5,29.6
+2026-10-01,2026-10,Honam,Online,136.8,30.1
+2026-10-01,2026-10,Honam,Online,139.1,30.6
+2026-10-01,2026-10,Honam,Online,141.4,31.1
+2026-10-01,2026-10,Honam,Online,143.6,31.6
+2026-10-01,2026-10,Honam,Online,145.9,32.1
+2026-10-01,2026-10,Honam,Direct,134.5,33.0
+2026-10-01,2026-10,Honam,Direct,136.8,33.5
+2026-10-01,2026-10,Honam,Direct,139.1,34.1
+2026-10-01,2026-10,Honam,Direct,141.4,34.6
+2026-10-01,2026-10,Honam,Direct,143.6,35.2
+2026-10-01,2026-10,Honam,Direct,145.9,35.7
+2026-10-01,2026-10,Honam,Direct,148.2,36.3
+2026-10-01,2026-10,Honam,Direct,150.5,36.9
+2026-10-01,2026-10,Honam,Direct,152.8,37.4
+2026-10-01,2026-10,Honam,Direct,155.0,38.0
+2026-10-01,2026-10,Honam,Partner,143.6,38.8
+2026-10-01,2026-10,Honam,Partner,145.9,39.4
+2026-10-01,2026-10,Honam,Partner,148.2,40.0
+2026-10-01,2026-10,Honam,Partner,150.5,40.6
+2026-10-01,2026-10,Honam,Partner,152.8,41.3
+2026-10-01,2026-10,Honam,Partner,155.0,41.9
+2026-10-01,2026-10,Honam,Partner,157.3,42.5
+2026-10-01,2026-10,Honam,Partner,159.6,43.1
+2026-10-01,2026-10,Honam,Partner,161.9,43.7
+2026-10-01,2026-10,Honam,Partner,164.2,44.3
+2026-11-01,2026-11,Capital region,Online,112.9,24.8
+2026-11-01,2026-11,Capital region,Online,115.1,25.3
+2026-11-01,2026-11,Capital region,Online,117.4,25.8
+2026-11-01,2026-11,Capital region,Online,119.7,26.3
+2026-11-01,2026-11,Capital region,Online,122.0,26.8
+2026-11-01,2026-11,Capital region,Online,124.3,27.3
+2026-11-01,2026-11,Capital region,Online,126.5,27.8
+2026-11-01,2026-11,Capital region,Online,128.8,28.3
+2026-11-01,2026-11,Capital region,Online,131.1,28.8
+2026-11-01,2026-11,Capital region,Online,133.4,29.3
+2026-11-01,2026-11,Capital region,Direct,122.0,29.9
+2026-11-01,2026-11,Capital region,Direct,124.3,30.5
+2026-11-01,2026-11,Capital region,Direct,126.5,31.0
+2026-11-01,2026-11,Capital region,Direct,128.8,31.6
+2026-11-01,2026-11,Capital region,Direct,131.1,32.1
+2026-11-01,2026-11,Capital region,Direct,133.4,32.7
+2026-11-01,2026-11,Capital region,Direct,135.7,33.2
+2026-11-01,2026-11,Capital region,Direct,137.9,33.8
+2026-11-01,2026-11,Capital region,Direct,140.2,34.3
+2026-11-01,2026-11,Capital region,Direct,142.5,34.9
+2026-11-01,2026-11,Capital region,Partner,131.1,35.4
+2026-11-01,2026-11,Capital region,Partner,133.4,36.0
+2026-11-01,2026-11,Capital region,Partner,135.7,36.6
+2026-11-01,2026-11,Capital region,Partner,137.9,37.2
+2026-11-01,2026-11,Capital region,Partner,140.2,37.9
+2026-11-01,2026-11,Capital region,Partner,142.5,38.5
+2026-11-01,2026-11,Capital region,Partner,144.8,39.1
+2026-11-01,2026-11,Capital region,Partner,147.1,39.7
+2026-11-01,2026-11,Capital region,Partner,149.3,40.3
+2026-11-01,2026-11,Capital region,Partner,151.6,40.9
+2026-11-01,2026-11,Chungcheong,Online,118.6,26.1
+2026-11-01,2026-11,Chungcheong,Online,120.8,26.6
+2026-11-01,2026-11,Chungcheong,Online,123.1,27.1
+2026-11-01,2026-11,Chungcheong,Online,125.4,27.6
+2026-11-01,2026-11,Chungcheong,Online,127.7,28.1
+2026-11-01,2026-11,Chungcheong,Online,130.0,28.6
+2026-11-01,2026-11,Chungcheong,Online,132.2,29.1
+2026-11-01,2026-11,Chungcheong,Online,134.5,29.6
+2026-11-01,2026-11,Chungcheong,Online,136.8,30.1
+2026-11-01,2026-11,Chungcheong,Online,139.1,30.6
+2026-11-01,2026-11,Chungcheong,Direct,127.7,31.3
+2026-11-01,2026-11,Chungcheong,Direct,130.0,31.8
+2026-11-01,2026-11,Chungcheong,Direct,132.2,32.4
+2026-11-01,2026-11,Chungcheong,Direct,134.5,33.0
+2026-11-01,2026-11,Chungcheong,Direct,136.8,33.5
+2026-11-01,2026-11,Chungcheong,Direct,139.1,34.1
+2026-11-01,2026-11,Chungcheong,Direct,141.4,34.6
+2026-11-01,2026-11,Chungcheong,Direct,143.6,35.2
+2026-11-01,2026-11,Chungcheong,Direct,145.9,35.7
+2026-11-01,2026-11,Chungcheong,Direct,148.2,36.3
+2026-11-01,2026-11,Chungcheong,Partner,136.8,36.9
+2026-11-01,2026-11,Chungcheong,Partner,139.1,37.6
+2026-11-01,2026-11,Chungcheong,Partner,141.4,38.2
+2026-11-01,2026-11,Chungcheong,Partner,143.6,38.8
+2026-11-01,2026-11,Chungcheong,Partner,145.9,39.4
+2026-11-01,2026-11,Chungcheong,Partner,148.2,40.0
+2026-11-01,2026-11,Chungcheong,Partner,150.5,40.6
+2026-11-01,2026-11,Chungcheong,Partner,152.8,41.3
+2026-11-01,2026-11,Chungcheong,Partner,155.0,41.9
+2026-11-01,2026-11,Chungcheong,Partner,157.3,42.5
+2026-11-01,2026-11,Yeongnam,Online,124.3,27.3
+2026-11-01,2026-11,Yeongnam,Online,126.5,27.8
+2026-11-01,2026-11,Yeongnam,Online,128.8,28.3
+2026-11-01,2026-11,Yeongnam,Online,131.1,28.8
+2026-11-01,2026-11,Yeongnam,Online,133.4,29.3
+2026-11-01,2026-11,Yeongnam,Online,135.7,29.9
+2026-11-01,2026-11,Yeongnam,Online,137.9,30.3
+2026-11-01,2026-11,Yeongnam,Online,140.2,30.8
+2026-11-01,2026-11,Yeongnam,Online,142.5,31.4
+2026-11-01,2026-11,Yeongnam,Online,144.8,31.9
+2026-11-01,2026-11,Yeongnam,Direct,133.4,32.7
+2026-11-01,2026-11,Yeongnam,Direct,135.7,33.2
+2026-11-01,2026-11,Yeongnam,Direct,137.9,33.8
+2026-11-01,2026-11,Yeongnam,Direct,140.2,34.3
+2026-11-01,2026-11,Yeongnam,Direct,142.5,34.9
+2026-11-01,2026-11,Yeongnam,Direct,144.8,35.5
+2026-11-01,2026-11,Yeongnam,Direct,147.1,36.0
+2026-11-01,2026-11,Yeongnam,Direct,149.3,36.6
+2026-11-01,2026-11,Yeongnam,Direct,151.6,37.1
+2026-11-01,2026-11,Yeongnam,Direct,153.9,37.7
+2026-11-01,2026-11,Yeongnam,Partner,142.5,38.5
+2026-11-01,2026-11,Yeongnam,Partner,144.8,39.1
+2026-11-01,2026-11,Yeongnam,Partner,147.1,39.7
+2026-11-01,2026-11,Yeongnam,Partner,149.3,40.3
+2026-11-01,2026-11,Yeongnam,Partner,151.6,40.9
+2026-11-01,2026-11,Yeongnam,Partner,153.9,41.6
+2026-11-01,2026-11,Yeongnam,Partner,156.2,42.2
+2026-11-01,2026-11,Yeongnam,Partner,158.5,42.8
+2026-11-01,2026-11,Yeongnam,Partner,160.7,43.4
+2026-11-01,2026-11,Yeongnam,Partner,163.0,44.0
+2026-11-01,2026-11,Honam,Online,130.0,28.6
+2026-11-01,2026-11,Honam,Online,132.2,29.1
+2026-11-01,2026-11,Honam,Online,134.5,29.6
+2026-11-01,2026-11,Honam,Online,136.8,30.1
+2026-11-01,2026-11,Honam,Online,139.1,30.6
+2026-11-01,2026-11,Honam,Online,141.4,31.1
+2026-11-01,2026-11,Honam,Online,143.6,31.6
+2026-11-01,2026-11,Honam,Online,145.9,32.1
+2026-11-01,2026-11,Honam,Online,148.2,32.6
+2026-11-01,2026-11,Honam,Online,150.5,33.1
+2026-11-01,2026-11,Honam,Direct,139.1,34.1
+2026-11-01,2026-11,Honam,Direct,141.4,34.6
+2026-11-01,2026-11,Honam,Direct,143.6,35.2
+2026-11-01,2026-11,Honam,Direct,145.9,35.7
+2026-11-01,2026-11,Honam,Direct,148.2,36.3
+2026-11-01,2026-11,Honam,Direct,150.5,36.9
+2026-11-01,2026-11,Honam,Direct,152.8,37.4
+2026-11-01,2026-11,Honam,Direct,155.0,38.0
+2026-11-01,2026-11,Honam,Direct,157.3,38.5
+2026-11-01,2026-11,Honam,Direct,159.6,39.1
+2026-11-01,2026-11,Honam,Partner,148.2,40.0
+2026-11-01,2026-11,Honam,Partner,150.5,40.6
+2026-11-01,2026-11,Honam,Partner,152.8,41.3
+2026-11-01,2026-11,Honam,Partner,155.0,41.9
+2026-11-01,2026-11,Honam,Partner,157.3,42.5
+2026-11-01,2026-11,Honam,Partner,159.6,43.1
+2026-11-01,2026-11,Honam,Partner,161.9,43.7
+2026-11-01,2026-11,Honam,Partner,164.2,44.3
+2026-11-01,2026-11,Honam,Partner,166.4,44.9
+2026-11-01,2026-11,Honam,Partner,168.7,45.5
+2026-12-01,2026-12,Capital region,Online,117.4,25.8
+2026-12-01,2026-12,Capital region,Online,119.7,26.3
+2026-12-01,2026-12,Capital region,Online,122.0,26.8
+2026-12-01,2026-12,Capital region,Online,124.3,27.3
+2026-12-01,2026-12,Capital region,Online,126.5,27.8
+2026-12-01,2026-12,Capital region,Online,128.8,28.3
+2026-12-01,2026-12,Capital region,Online,131.1,28.8
+2026-12-01,2026-12,Capital region,Online,133.4,29.3
+2026-12-01,2026-12,Capital region,Online,135.7,29.9
+2026-12-01,2026-12,Capital region,Online,137.9,30.3
+2026-12-01,2026-12,Capital region,Direct,126.5,31.0
+2026-12-01,2026-12,Capital region,Direct,128.8,31.6
+2026-12-01,2026-12,Capital region,Direct,131.1,32.1
+2026-12-01,2026-12,Capital region,Direct,133.4,32.7
+2026-12-01,2026-12,Capital region,Direct,135.7,33.2
+2026-12-01,2026-12,Capital region,Direct,137.9,33.8
+2026-12-01,2026-12,Capital region,Direct,140.2,34.3
+2026-12-01,2026-12,Capital region,Direct,142.5,34.9
+2026-12-01,2026-12,Capital region,Direct,144.8,35.5
+2026-12-01,2026-12,Capital region,Direct,147.1,36.0
+2026-12-01,2026-12,Capital region,Partner,135.7,36.6
+2026-12-01,2026-12,Capital region,Partner,137.9,37.2
+2026-12-01,2026-12,Capital region,Partner,140.2,37.9
+2026-12-01,2026-12,Capital region,Partner,142.5,38.5
+2026-12-01,2026-12,Capital region,Partner,144.8,39.1
+2026-12-01,2026-12,Capital region,Partner,147.1,39.7
+2026-12-01,2026-12,Capital region,Partner,149.3,40.3
+2026-12-01,2026-12,Capital region,Partner,151.6,40.9
+2026-12-01,2026-12,Capital region,Partner,153.9,41.6
+2026-12-01,2026-12,Capital region,Partner,156.2,42.2
+2026-12-01,2026-12,Chungcheong,Online,123.1,27.1
+2026-12-01,2026-12,Chungcheong,Online,125.4,27.6
+2026-12-01,2026-12,Chungcheong,Online,127.7,28.1
+2026-12-01,2026-12,Chungcheong,Online,130.0,28.6
+2026-12-01,2026-12,Chungcheong,Online,132.2,29.1
+2026-12-01,2026-12,Chungcheong,Online,134.5,29.6
+2026-12-01,2026-12,Chungcheong,Online,136.8,30.1
+2026-12-01,2026-12,Chungcheong,Online,139.1,30.6
+2026-12-01,2026-12,Chungcheong,Online,141.4,31.1
+2026-12-01,2026-12,Chungcheong,Online,143.6,31.6
+2026-12-01,2026-12,Chungcheong,Direct,132.2,32.4
+2026-12-01,2026-12,Chungcheong,Direct,134.5,33.0
+2026-12-01,2026-12,Chungcheong,Direct,136.8,33.5
+2026-12-01,2026-12,Chungcheong,Direct,139.1,34.1
+2026-12-01,2026-12,Chungcheong,Direct,141.4,34.6
+2026-12-01,2026-12,Chungcheong,Direct,143.6,35.2
+2026-12-01,2026-12,Chungcheong,Direct,145.9,35.7
+2026-12-01,2026-12,Chungcheong,Direct,148.2,36.3
+2026-12-01,2026-12,Chungcheong,Direct,150.5,36.9
+2026-12-01,2026-12,Chungcheong,Direct,152.8,37.4
+2026-12-01,2026-12,Chungcheong,Partner,141.4,38.2
+2026-12-01,2026-12,Chungcheong,Partner,143.6,38.8
+2026-12-01,2026-12,Chungcheong,Partner,145.9,39.4
+2026-12-01,2026-12,Chungcheong,Partner,148.2,40.0
+2026-12-01,2026-12,Chungcheong,Partner,150.5,40.6
+2026-12-01,2026-12,Chungcheong,Partner,152.8,41.3
+2026-12-01,2026-12,Chungcheong,Partner,155.0,41.9
+2026-12-01,2026-12,Chungcheong,Partner,157.3,42.5
+2026-12-01,2026-12,Chungcheong,Partner,159.6,43.1
+2026-12-01,2026-12,Chungcheong,Partner,161.9,43.7
+2026-12-01,2026-12,Yeongnam,Online,128.8,28.3
+2026-12-01,2026-12,Yeongnam,Online,131.1,28.8
+2026-12-01,2026-12,Yeongnam,Online,133.4,29.3
+2026-12-01,2026-12,Yeongnam,Online,135.7,29.9
+2026-12-01,2026-12,Yeongnam,Online,137.9,30.3
+2026-12-01,2026-12,Yeongnam,Online,140.2,30.8
+2026-12-01,2026-12,Yeongnam,Online,142.5,31.4
+2026-12-01,2026-12,Yeongnam,Online,144.8,31.9
+2026-12-01,2026-12,Yeongnam,Online,147.1,32.4
+2026-12-01,2026-12,Yeongnam,Online,149.3,32.8
+2026-12-01,2026-12,Yeongnam,Direct,137.9,33.8
+2026-12-01,2026-12,Yeongnam,Direct,140.2,34.3
+2026-12-01,2026-12,Yeongnam,Direct,142.5,34.9
+2026-12-01,2026-12,Yeongnam,Direct,144.8,35.5
+2026-12-01,2026-12,Yeongnam,Direct,147.1,36.0
+2026-12-01,2026-12,Yeongnam,Direct,149.3,36.6
+2026-12-01,2026-12,Yeongnam,Direct,151.6,37.1
+2026-12-01,2026-12,Yeongnam,Direct,153.9,37.7
+2026-12-01,2026-12,Yeongnam,Direct,156.2,38.3
+2026-12-01,2026-12,Yeongnam,Direct,158.5,38.8
+2026-12-01,2026-12,Yeongnam,Partner,147.1,39.7
+2026-12-01,2026-12,Yeongnam,Partner,149.3,40.3
+2026-12-01,2026-12,Yeongnam,Partner,151.6,40.9
+2026-12-01,2026-12,Yeongnam,Partner,153.9,41.6
+2026-12-01,2026-12,Yeongnam,Partner,156.2,42.2
+2026-12-01,2026-12,Yeongnam,Partner,158.5,42.8
+2026-12-01,2026-12,Yeongnam,Partner,160.7,43.4
+2026-12-01,2026-12,Yeongnam,Partner,163.0,44.0
+2026-12-01,2026-12,Yeongnam,Partner,165.3,44.6
+2026-12-01,2026-12,Yeongnam,Partner,167.6,45.3
+2026-12-01,2026-12,Honam,Online,134.5,29.6
+2026-12-01,2026-12,Honam,Online,136.8,30.1
+2026-12-01,2026-12,Honam,Online,139.1,30.6
+2026-12-01,2026-12,Honam,Online,141.4,31.1
+2026-12-01,2026-12,Honam,Online,143.6,31.6
+2026-12-01,2026-12,Honam,Online,145.9,32.1
+2026-12-01,2026-12,Honam,Online,148.2,32.6
+2026-12-01,2026-12,Honam,Online,150.5,33.1
+2026-12-01,2026-12,Honam,Online,152.8,33.6
+2026-12-01,2026-12,Honam,Online,155.0,34.1
+2026-12-01,2026-12,Honam,Direct,143.6,35.2
+2026-12-01,2026-12,Honam,Direct,145.9,35.7
+2026-12-01,2026-12,Honam,Direct,148.2,36.3
+2026-12-01,2026-12,Honam,Direct,150.5,36.9
+2026-12-01,2026-12,Honam,Direct,152.8,37.4
+2026-12-01,2026-12,Honam,Direct,155.0,38.0
+2026-12-01,2026-12,Honam,Direct,157.3,38.5
+2026-12-01,2026-12,Honam,Direct,159.6,39.1
+2026-12-01,2026-12,Honam,Direct,161.9,39.7
+2026-12-01,2026-12,Honam,Direct,164.2,40.2
+2026-12-01,2026-12,Honam,Partner,152.8,41.3
+2026-12-01,2026-12,Honam,Partner,155.0,41.9
+2026-12-01,2026-12,Honam,Partner,157.3,42.5
+2026-12-01,2026-12,Honam,Partner,159.6,43.1
+2026-12-01,2026-12,Honam,Partner,161.9,43.7
+2026-12-01,2026-12,Honam,Partner,164.2,44.3
+2026-12-01,2026-12,Honam,Partner,166.4,44.9
+2026-12-01,2026-12,Honam,Partner,168.7,45.5
+2026-12-01,2026-12,Honam,Partner,171.0,46.2
+2026-12-01,2026-12,Honam,Partner,173.3,46.8

@@ -1,45 +1,35 @@
-# 연결로 데이터셋 등록
+# Register datasets from a connection
 
-[연결 등록과 권한](data-connections.md) · [SQL 자동 갱신](sql-refresh.md)
+English · [한국어](query-datasets.ko.md)
 
-**데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 관리자가 등록한 연결을 선택합니다. SQL 데이터베이스는 쿼리 결과를 확인한 후 등록합니다. REST API와 객체 저장소는 허용된 리소스나 경로에서 가져옵니다.
+[Connection administration](data-connections.md) · [SQL refresh](sql-refresh.md)
 
-## SQL 쿼리 테스트와 등록
+Open **Data → Data management → Import / Connect → Data connection**. Choose a connection registered by an administrator. SQL databases require a successful query preview. REST and object storage use an approved resource or path.
 
-넓은 화면에서는 사용 가능한 테이블과 SQL 편집기가 나란히 표시됩니다. 화면을 축소하면 오른쪽 결과 미리보기가 넓어져 더 많은 열을 확인할 수 있습니다. 좁은 화면에서는 순서대로 표시되며, 아래로 스크롤해 매개변수와 갱신 옵션을 설정할 수 있습니다.
+## Test and register SQL
 
-이 연결에서는 허용된 테이블을 읽는 **읽기 전용 SELECT**만 실행합니다. 원본 DB를 변경하는 명령은 사용할 수 없습니다. `:name` 형식의 매개변수는 따옴표로 감싸지 마세요.
+Wide screens place the table browser and editor side by side. Zooming out opens more room for preview columns. Narrow screens stack the steps. Only read-only SELECT queries on allowed tables are supported.
 
-![SQL 테스트와 미리보기 화면](../images/ko-guide/sql-query-preview.webp)
+1. Select a saved connection. The name identifies its database type.
+2. Search or page through **Available tables**. The insert icon replaces the table in the starter SELECT or inserts a name at the cursor in custom SQL. Identifiers use the driver's quoting rules.
+3. Enter SQL, for example `SELECT * FROM public.orders WHERE order_date >= :dt ORDER BY order_id`. Bind values with unquoted `:name`; parameters cannot stand in for identifiers.
+4. Set each parameter's value, type and time zone. For the example, use a `date` named `dt` with value `2026-01-01`. Click **Test SQL**. No dataset is created at this stage.
+5. Review the values and up to 100 preview rows. Change SQL, parameters, zone, timeout or connection revision and test again. Changing only the output name does not invalidate the preview. Empty or failed previews cannot be registered. If another administrator edits the connection, refresh its revision and retest.
+6. Choose a valid name, refresh settings and, for incremental builds, keys, retention and confirmation. Open **Review registration** to inspect name, connection, mode, SQL and test values. Return with Edit or Escape. **Confirm registration** runs the full query and resolves dates again. Open the created dataset to explore the result.
 
-1. **등록된 연결**을 선택합니다. DB 종류가 연결 이름 옆에 표시됩니다.
-2. **사용 가능한 테이블**에서 연결에 허용된 테이블을 확인합니다. 검색과 페이지 이동을 지원하며, 삽입 아이콘으로 SQL에 테이블 이름을 넣습니다. 기본 SELECT는 선택한 테이블로 바뀌고, 작성 중인 SQL에는 커서 위치에 삽입됩니다. 공백·예약어·대소문자를 가진 이름도 DB 방식으로 따옴표 처리합니다.
-3. SQL을 입력합니다. 예: `SELECT * FROM public.orders WHERE order_date >= :dt`.
-4. SQL에 사용한 매개변수의 값·시간대를 설정하고 **SQL 테스트**를 누릅니다. 테스트는 데이터셋을 만들지 않습니다.
-5. 오른쪽에서 적용된 값과 최대 100행을 확인하고 **등록 내용 확인**을 누릅니다. SQL·매개변수·시간대·제한 시간을 바꾸면 다시 테스트해야 합니다. 같은 화면에서 연결 설정의 새 revision을 받으면 이전 테스트 결과도 초기화합니다. 결과가 0행이거나 테스트에 실패하면 등록할 수 없습니다. 다른 관리자가 연결을 바꾼 경우 최종 등록에서도 변경을 검사합니다. 변경 안내의 **새로고침**을 누르고 SQL을 다시 테스트한 뒤 등록하세요. 결과 데이터셋 이름만 변경할 때는 재테스트하지 않아도 됩니다. 이름과 갱신 설정도 유효해야 **등록 내용 확인**이 활성화됩니다. 증분 갱신을 켰다면 키·워터마크·보관 범위와 필수 동의까지 완료하세요.
-6. 확인 창에서 이름·연결·등록 방식·SQL과 테스트 값을 검토하고 **확정하여 등록**을 누릅니다. **수정** 또는 Esc로 돌아갈 수 있으며, 확인 창을 여는 것만으로 데이터셋이 생성되지는 않습니다. 최종 등록은 전체 쿼리를 다시 실행하고 날짜 매개변수를 그 시점에 계산합니다.
+### Registration options and first build
 
-### PostgreSQL 예시
+New remote SQL datasets default to a refresh every **60 minutes**. Set an integer interval of 1–43,200 minutes or clear it for manual refresh. Existing schedules retain their configuration. SQLite and DuckDB upload-backed connections refresh on file replacement. Clear **Register as refreshable SQL dataset** for a fixed snapshot. Storage, REST and lake sources use their object/resource selectors.
 
-`SELECT * FROM public.orders WHERE order_date >= :dt ORDER BY order_id`를 입력하고 `dt`의 값 자료형을 `date`, 값을 `2026-01-01`로 설정한 예시입니다. SQL 테스트에서 100행을 확인한 뒤 등록하면 전체 결과를 데이터셋으로 가져옵니다. 등록 완료 후 **생성 데이터셋 확인**을 눌러 탐색으로 이동합니다.
+Use `YYYY-MM-DD` for dates, `YYYY-MM-DDTHH:mm:ss` for timestamps and `true`/`false` for Booleans. Invalid typed parameters or time zones disable testing and show the reason. Hidden scheduling settings do not prevent testing a snapshot or file database.
 
-![실제 PostgreSQL SQL 테스트와 날짜 파라미터](../images/postgres-connector/02-postgres-sql-preview.png)
+If a first build fails, confirm again in the same open form to reuse its registration ID. If a scheduled first build started first, wait for its job or reuse its completed result. A failed result lookup retries the lookup only. Closing or refreshing the screen loses this recovery context. Check existing registrations and builds before submitting again.
 
-### 등록 옵션과 첫 빌드
+## REST and storage
 
-원격 SQL은 기본으로 갱신 가능한 데이터셋을 등록하고 **60분**마다 갱신합니다. **자동 갱신 간격 (분)**에서 1–43,200분의 정수로 변경하거나 비워서 수동 실행으로 바꿀 수 있습니다. 기존 데이터셋의 예약은 변경하지 않으며 SQLite·DuckDB 파일 연결은 파일 교체 후 갱신합니다. 스냅샷만 필요하면 **갱신 가능한 SQL 데이터셋으로 등록**을 해제합니다. 저장소·REST·레이크 연결은 기존 객체 키/리소스 선택 방식을 사용합니다.
+Select a REST connection and an allowed **API resource**. Enter the output name and an integer timeout from 1 to 3,600 seconds, then import. Inspect resulting rows and columns before opening the dataset. This panel has no live REST preview. Ask the administrator to allow a resource if none are listed. Retry a failed connection-list request. For object storage enter a key relative to the allowed path.
 
-SQL 매개변수의 정수·숫자·참/거짓·날짜 형식과 시간대는 실행 전에 검사합니다. 날짜는 `YYYY-MM-DD`, 날짜·시간은 `YYYY-MM-DDTHH:mm:ss`, 참/거짓은 `true` 또는 `false`로 입력합니다. 잘못된 입력이 있으면 SQL 테스트 버튼 아래에 이유가 표시됩니다. 고정 스냅샷이나 파일 DB에는 숨겨진 예약 간격 값이 테스트를 막지 않습니다.
-
-등록 확인 창에서 첫 빌드가 실패한 경우 같은 창에서 **확정하여 등록**을 다시 누르면 이미 받은 등록 ID를 재사용합니다. 예약 갱신이 첫 빌드를 먼저 시작했다면 해당 작업을 기다리고 이미 완료됐으면 그 결과를 사용합니다. 빌드가 끝났으나 결과 조회만 실패했다면 빌드를 반복하지 않고 결과 조회를 다시 시도합니다. 이 복구 정보는 현재 열린 편집 화면에서 유지됩니다. 화면을 닫거나 새로고침했다면 데이터 관리의 빌드 목록에서 기존 등록·작업 상태를 먼저 확인하세요.
-
-## REST API·저장소에서 가져오기
-
-**데이터 → 데이터 관리 → 가져오기 / 연결 → 데이터 연결**에서 REST 연결을 고르고 **API 리소스**를 선택합니다. 결과 데이터셋 이름과 제한 시간(1–3,600초의 정수)을 확인한 뒤 **연결 데이터 가져오기**를 누릅니다. REST는 이 패널에서 SQL 테스트나 실시간 API 미리보기를 제공하지 않습니다. 가져오기가 끝난 뒤 생성된 데이터의 행·컬럼을 확인하고 **생성 데이터셋 확인**으로 이동합니다.
-
-허용 리소스가 없으면 가져올 수 없으므로 관리자에게 설정을 요청하세요. 등록된 연결 조회가 실패한 경우에는 **연결 다시 조회**로 복구한 뒤 선택합니다. 저장소 연결은 허용 경로 기준의 상대 객체 키를 입력합니다. SQL의 테스트 → 등록 내용 확인 → 확정 절차는 SQL 연결에 적용됩니다.
-
-## 실행 시 계산하는 날짜 매개변수
+## Date parameters at execution time
 
 ```sql
 SELECT order_date, region, SUM(revenue) AS revenue
@@ -48,42 +38,25 @@ WHERE order_date >= :dt_start AND order_date < :dt_end
 GROUP BY order_date, region
 ```
 
-어제 하루를 추출하려면 두 매개변수의 기준을 **실행일**, `dt_start`의 날짜 이동을 **-1**, `dt_end`를 **0**으로 지정합니다. **매개변수 시간대**는 사용자 시간대에서 시작하며 데이터셋에 저장됩니다. 예약 실행 때마다 해당 시간대로 다시 계산하므로 SQL에 날짜를 고정할 필요가 없습니다.
+For yesterday, use execution date with day offsets −1 and 0. The parameter time zone defaults to your display zone and is saved on the dataset. Rules evaluate again for each scheduled execution.
 
-- **고정 값**: 문자·정수·실수·불리언·날짜·시간. 불리언은 `true` 또는 `false`입니다.
-- **실행일 / 실행 시각**: 지정한 시간대의 실행일 00:00 또는 현재 시각에 날짜 이동을 적용합니다.
-- **날짜 형식**: 날짜/시간 자료형, ISO 문자열, `YYYYMMDD`, `YYYYMMDDHHmmss`. 문자열 날짜 열이면 원본 저장 형식을 맞추세요. 시간 자료형은 해당 지역의 시간대 없는 시각으로 전달합니다.
-- `:dt`는 따옴표로 감싸지 않습니다. 테이블명·컬럼명 등 식별자는 매개변수로 바꿀 수 없습니다.
-
-값 기준에서 **실행 날짜**, **실행 시각**을 선택하면 `today`·`now`를 사용합니다. 일 단위 오프셋도 지정할 수 있습니다. 식으로 입력하려면 **상대 날짜 / 시간**을 선택합니다.
-
-| 식 | 실행 시 계산하는 값 |
+| Value source | Examples |
 | --- | --- |
-| `today` | 선택한 시간대의 오늘 날짜 |
-| `today - 10d` | 오늘에서 10일 전 |
-| `now` | 현재 시각 |
-| `now - 1h` | 현재에서 1시간 전 |
-| `now - 30m + 10s` | 현재에서 30분 전, 10초 후 |
-| `today + 1w` | 오늘에서 1주 후 |
+| Fixed | Text, integer, number, Boolean, date or timestamp |
+| Execution date/time | Start of the local day or current time, optionally shifted by days |
+| Relative expression | `today`, `today - 10d`, `now`, `now - 1h`, `now - 30m + 10s`, `today + 1w` |
 
-단위는 `w`(주), `d`(일), `h`(시간), `m`(분), `s`(초)입니다. `m`은 월이 아닙니다. 정수 간격만 지원하며 최대 16개 연산·간격 절댓값 합계 36,600일입니다. 잘못된 식은 입력 아래에 안내하고 SQL 테스트·등록을 막습니다.
+Supported units are integer weeks (`w`), days (`d`), hours (`h`), minutes (`m`) and seconds (`s`). Up to 16 operations and an aggregate absolute offset of 36,600 days are allowed. Invalid expressions block testing and registration. Choose **Relative date / time** to evaluate an expression. Fixed text is passed literally.
 
-`today`의 일·주 계산은 날짜형이고, `now` 또는 시·분·초를 포함한 식은 날짜/시간형입니다. 일·주는 현지 달력 기준, 시·분·초는 서머타임을 반영한 실제 경과 시간으로 계산합니다. **날짜 형식**에서 기본 자료형, ISO 문자열, `YYYYMMDD`, `YYYYMMDDHHmmss`를 선택합니다. 기본 timestamp는 선택한 시간대의 현지 시각으로 전달하며, ISO 시각 문자열은 UTC 오프셋을 포함합니다.
+Week/day shifts use the local calendar. Hour/minute/second shifts use elapsed time across daylight-saving changes. `today` with day/week shifts yields a date. `now` or sub-day offsets yield a timestamp. Choose a native type, ISO string, `YYYYMMDD` or `YYYYMMDDHHmmss` to match the source. Native timestamps use local wall time without a zone; ISO timestamp strings include the UTC offset. Testing, registration and scheduled builds each resolve the stored expression at execution time.
 
-테스트·최종 등록·예약 갱신 때마다 다시 계산하며 식 자체를 저장합니다. **고정 값**에 입력한 `today - 10d`는 일반 문자열이므로 상대 날짜 계산을 원하면 값 기준도 변경하세요.
+## Incremental keys and retention
 
-가져온 결과는 탐색·차트·분석·전처리·대시보드에서 사용할 수 있습니다.
+The incremental pilot supports single-table `SELECT *` on SQLite, PostgreSQL and JDBC. Use full refresh for WHERE, joins and parameterized SQL. Choose **Extract appended rows using an integer cursor** and configure:
 
-## 증분 기준과 데이터 보관 범위
+- **Unique key** identifies each row and detects duplicates and changes.
+- **Integer watermark** identifies new rows and may equal the unique key.
+- **Maximum retained rows** keeps the newest N by descending watermark, then descending key. New UI registrations default to 1,000,000 rows.
+- **Retention period** keeps the last N × 24 hours using a date/time, ISO or `YYYYMMDD[HHmmss]` column. A missing or invalid timestamp fails safely and retains the published version. Use either limit or both; time retention runs first.
 
-**증분 갱신 (파일럿)**을 열어 **정수 커서로 추가된 행 추출**을 선택합니다. SQLite·PostgreSQL·JDBC의 단일 테이블 `SELECT *`를 지원합니다. 임의 WHERE·Join·매개변수 쿼리는 전체 갱신을 사용하세요. 증분의 기간 범위는 아래 보관 설정으로 지정합니다.
-
-- **고유 키**: 행의 고유 식별자이며 중복·변경 검사에 사용합니다.
-- **정수 워터마크**: 증가하는 정수 컬럼이며 새 행 조회 기준입니다. 고유 키와 같은 컬럼도 사용할 수 있습니다.
-- **최대 보관 행 수**: 워터마크 내림차순, 같은 값은 고유 키 내림차순으로 최신 N행을 유지합니다. 새 UI 등록의 기본값은 1,000,000행입니다.
-- **보관 기간 (일)**: 지정한 시간 컬럼에서 갱신 시각 기준 최근 N×24시간을 유지합니다. 날짜/시간 또는 ISO·`YYYYMMDD[HHmmss]` 문자형 값이 필요하며 결측·파싱 오류가 있으면 기존 버전을 보존하고 실패 이유를 표시합니다.
-- 두 제한을 함께 지정할 수 있으며 최소 하나는 설정해야 합니다. 먼저 기간을 적용하고 남은 행에서 최신 N행을 선택합니다.
-
-DB의 물리적 인덱스와 증분 기준 설정은 다릅니다. 원본 DB에는 `(워터마크, 고유 키)` 인덱스를 권장하지만 서비스가 생성하지는 않습니다. 커서 컬럼은 결측 없는 signed integer이며 기존 행 수정·삭제 없이 키가 고유해야 합니다. 보관 시간대는 시간대가 없는 값의 해석에 사용하고, 오프셋이 있는 값은 원래 오프셋을 따릅니다.
-
-보관 범위는 **현재 게시한 서비스 데이터셋**에 적용합니다. 원본 DB는 삭제하지 않습니다. 새 행이 없어도 다음 갱신에서 기간 만료 행을 제거하며, 전부 만료되면 컬럼을 유지한 0행 버전을 게시합니다. 갱신 이력에서 추가·제외·현재 보관 행 수를 확인합니다. 이전 스냅샷은 기존 최근 N건 자산 보관·복구 정책을 따릅니다.
+Choose nonnull signed integer cursor columns on an append-only source with unique keys. A source-side index on (watermark, unique key) helps, but Prism does not create it. The retention zone interprets naive timestamps. Explicit offsets take precedence. Retention affects the published dataset, not the source DB. Expired rows drop on the next refresh even with no arrivals. All rows expiring publishes a zero-row version with schema intact. History shows additions, exclusions and retained counts. Older snapshots use the asset retention policy.

@@ -1,67 +1,57 @@
-# 관리형 SQL 스냅샷 갱신
+# Refresh managed SQL snapshots
 
-기존 SQL 가져오기는 변경되지 않는 Parquet 데이터셋을 생성한다. 관리형 SQL 데이터셋은 같은 논리 ID를 유지하면서 새 전체 스냅샷을 게시한다. 차트와 대시보드를 새 데이터셋에 다시 연결할 필요가 없다.
+English · [한국어](sql-refresh.ko.md)
 
-기본 방식은 예약 전체 추출이다. SQLite·PostgreSQL·지원 JDBC 연결의 추가 전용 정수 커서 증분 갱신은 아래 제한형 파일럿으로 제공한다. Direct Query, CDC 또는 실시간 동기화는 제공하지 않는다. 대형 원본에는 추출 비용과 완료 시간을 먼저 측정하고, 승인된 조회 전용 뷰나 복제본을 사용한다.
+Managed SQL datasets publish immutable Parquet versions under a stable logical ID, so existing charts and dashboards can follow successful updates. The default is a scheduled full extraction. An append-only integer-cursor pilot supports SQLite, PostgreSQL and selected JDBC connections. For large sources measure extraction time and load, and consider an approved read-only view or replica. These are snapshot builds rather than Direct Query, CDC or continuous synchronization.
 
-[쿼리 데이터셋 등록](query-datasets.md) · [API와 운영 복구](sql-refresh-reference.md)
+[Register a query](query-datasets.md) · [Refresh API and recovery](sql-refresh-reference.md)
 
-## 사용 방법
+## Configure a refreshable source
 
-1. 데이터 연결 화면에서 관리자가 등록한 SQL 연결을 선택하고 SQL과 `:dt` 등 매개변수를 작성한 뒤 **SQL 테스트**로 결과를 확인한다.
-2. **갱신 가능한 SQL 데이터셋으로 등록**과 선택적 갱신 간격을 설정하고 **등록 내용 확인 → 확정하여 등록**을 누른다. 첫 추출에 성공하면 데이터셋 목록에 표시된다. 실패한 등록도 모델러의 **갱신 가능한 SQL 데이터셋 관리**에서 재시도할 수 있다.
-3. 해당 데이터셋으로 차트·대시보드를 만든다. **지금 갱신**을 실행하면 새 전체 추출이 검증된 뒤 반영된다.
-4. 새 원격 SQL 데이터셋의 자동 갱신 기본값은 **60분**이다. UI에서 1~43,200분의 정수로 변경하거나, 간격을 비워 수동 갱신으로 전환할 수 있다. API는 초 단위를 사용하며 기본 3,600초, 허용 범위 60초~30일, `null`은 예약 해제다. 기존 데이터셋의 예약 설정은 변경하지 않는다. SQLite·DuckDB 파일 연결은 예약 대신 파일 교체로 갱신한다. 실제 실행은 대기열과 원본 부하에 따라 늦어질 수 있다.
+1. Choose a saved SQL connection, write a read-only query and define unquoted parameters such as `:dt`. Test and inspect the results.
+2. Enable **Register as refreshable SQL dataset**, set the interval, then review and confirm. The dataset appears after its first successful extraction. Retry failed registrations from managed SQL datasets.
+3. Use the logical dataset in charts and dashboards. **Refresh now** validates and publishes a new version.
+4. New remote SQL registrations default to **60 minutes**. Set 1–43,200 minutes or leave empty for manual refresh. The API uses seconds, default 3,600, range 60 seconds to 30 days, and `null` disables scheduling. File-backed SQLite and DuckDB refresh on replacement. Existing schedules retain their settings. Queue and source load can delay execution.
 
-연결 제한 시간은 기본 60초이며 등록 시 변경할 수 있다. 각 드라이버의 연결·쿼리 중단 지원은 서로 다르므로 이 값을 모든 DB에 대한 강제 종료 보장으로 해석하면 안 된다.
+Connection timeout defaults to 60 seconds, configurable at registration. Driver support for cancellation and query timeout varies.
 
-## 데이터의 일관성과 최신성
+## Consistency and freshness
 
-- 성공한 버전만 현재 버전으로 게시한다. 실패하거나 열 이름·순서·자료형이 바뀌면 이전 성공 버전을 유지한다.
-- 쿼리와 분석 작업은 사용할 버전을 고정한다. 오래 대기한 분석은 실행 직전 최신 데이터로 조용히 바뀌지 않는다.
-- Join/Pivot을 만들 때 관리형 부모의 버전을 고정한다. 부모를 갱신해도 기존 Join/Pivot과 저장 분석은 바뀌지 않는다. 새 데이터가 필요하면 해당 파생 데이터셋이나 분석을 다시 만든다.
-- 위젯별 조회 시점은 다를 수 있다. 대시보드 전체에 걸친 동일 버전의 원자적 화면 전환이나 여러 DB 사이의 동일 트랜잭션 시점은 보장하지 않는다.
-- 일반 화면은 탭이 보일 때 5초 간격으로 데이터셋 메타데이터를 확인한다. 게시된 버전이 바뀌면 차트·테이블을 다시 조회한다. AI 위젯은 저장된 설명을 유지하며, 새 버전이나 필터가 저장 당시 조건과 다르면 이를 표시한다. 최신 조건의 설명은 사용자가 명시적으로 재생성하며 이때 모델 사용료가 발생할 수 있다.
-- `last_success_at`은 서비스가 추출 결과를 게시한 시각이다. 원본의 최신 변경을 모두 포함했다는 뜻이 아니다. `source_as_of`는 알 수 없으므로 `null`, `freshness`는 `unknown`으로 표시한다.
-- 외부 공유 화면의 정기 자동 갱신은 이번 범위에 포함하지 않는다. 새로고침으로 재조회한다.
+Only a validated successful version becomes current. A changed column name, order or type, extraction failure, or ordinary empty full-query result keeps the previous publication. Managed extraction rejects paths that would convert Decimal/NUMERIC to float and lose precision. Unsupported types remain subject to import restrictions.
 
-현재 관리형 추출은 Decimal/NUMERIC을 부동소수점으로 바꾸는 경로를 거부한다. 정밀도가 필요한 금액 데이터를 자동 형변환하지 않는다. Decimal을 끝까지 유지하는 별도 구현 전까지 해당 열이 포함된 원본에는 이 기능을 적용하지 않는다. 빈 결과와 지원되지 않는 자료형도 기존 가져오기 제약을 따른다.
+Queries, analysis jobs, joins and pivots pin inputs. A queued job keeps its selected version. Rebuild derived datasets and rerun saved analyses explicitly to use a changed parent. Each dashboard widget reads independently, so a board-wide atomic switch or cross-database transaction is not implied.
 
-## SQL 매개변수와 예약 실행
+Visible ordinary screens check dataset metadata every five seconds. Version changes refresh charts and tables. Saved AI explanations show when inputs or filters no longer match. Regeneration is explicit and may incur provider charges. External shared views refresh on reload. `last_success_at` records publication; `source_as_of` is `null` and `freshness` is `unknown` when the source's latest committed change is unavailable.
 
-[SQL 작성·미리보기 가이드](query-datasets.md#실행-시-계산하는-날짜-매개변수)를 참고한다. 등록과 큐에는 계산 규칙을 저장하고 워커 실행 시점에 값을 계산한다. 지연 실행도 실제 워커 시작 시각을 기준으로 하며 예정 시각 기준 백필 기능은 아니다. 실행 한 번 안에서는 같은 시각을 사용한다. 성공 이력의 `sql_execution`에는 적용값·실행 시각·시간대를 저장하며 기존 최근 이력 보관 정책을 따른다. 매개변수에 비밀번호 등 인증정보를 넣지 않는다.
+## Scheduled parameters
 
-새 SQL 결과도 기존 스키마 변경 검사·원자적 게시·작업 fencing을 적용한다. 결과가 0행이거나 실패하면 이전 게시본을 유지한다. 초기 API는 SQL 정의를 등록 후 편집하는 기능을 제공하지 않으며 다른 SQL이 필요하면 새 데이터셋으로 등록한다. 파일형 SQLite·DuckDB도 갱신 가능한 데이터셋으로 등록할 수 있다. 연결의 파일 교체를 감지해 자동 갱신하며, UI에 별도 예약 간격을 지정할 필요가 없다. 실패한 추출은 이전 게시본을 유지하고 작업 이력에서 확인·재시도한다.
+Rules are stored with the registration and resolved against actual worker start time, once per run. A delayed job does not backfill its nominal scheduled time. Successful history records applied values, execution time and zone in `sql_execution`. Retention limits apply. Keep credentials out of parameters. [Date parameters](query-datasets.md#date-parameters-at-execution-time)
 
-## 스키마 변경 진단과 복구
+Schema validation, atomic publication and job fencing apply to each execution. Register a new dataset to change SQL; the initial API does not edit a stored definition. A replaced SQLite/DuckDB file triggers refresh without an interval. Check history and retry failed extractions.
 
-SQL 전체 갱신에서 컬럼 추가·삭제·자료형·순서가 바뀌면 기존과 동일하게 새 버전 게시를 차단합니다. 기존 성공 버전과 그 버전에 고정된 전처리 결과는 유지합니다. 데이터 관리 화면/API의 `schema_change`에는 감지 시각, 작업 ID, 기준/후보 버전과 `diff.added`, `removed`, `type_changed`, `order_changed`를 저장합니다. 진단은 해당 갱신 이력에도 남고 다음 갱신 성공 시 현재 진단을 해제합니다. 스키마 자동 승인은 제공하지 않습니다.
+## Diagnose schema changes
 
-`GET /api/managed-sources/{id}/schema-change`는 진단과 현재 사용자가 읽을 수 있는 하위 데이터셋·연결 대시보드 위젯을 반환합니다. 영향 목록은 연결 관계를 설명하며 현재 화면이 이미 손상되었다는 의미가 아닙니다. 데이터셋의 고정 입력 버전은 유지되며 대시보드는 이전 게시 버전을 사용합니다. 보관 이력·학습 모델·ERD 관계 그래프는 이 영향 목록 범위에 포함되지 않습니다. 삭제 시 영향 확인과는 다른 읽기 전용 진단입니다.
+Full refresh blocks added/removed/reordered columns and type changes. Existing publications and pinned downstream results remain usable. In `schema_change` inspect detection time, job, baseline/candidate versions and `diff.added`, `removed`, `type_changed`, `order_changed`. Successful recovery clears current diagnostics but the failed history retains them.
 
-원본 스키마를 복구한 뒤 다시 갱신하거나, 변경된 SQL을 별도 데이터셋으로 등록하여 차트 연결을 검토하세요. 기존 SQL 정의를 이 API로 덮어쓰거나 실패 후보를 강제로 게시하지 않습니다. 로컬 SQLite 회귀 테스트는 추가/삭제/타입/순서 diff, 이전 버전 유지, 하위 고정 데이터셋 영향, 다른 워크스페이스 접근 차단, 복구 후 진단 해제를 검사합니다.
+`GET /api/managed-sources/{id}/schema-change` returns diagnostics and accessible dependent datasets and widgets. The impact list describes dependencies, and excludes retained history, trained models and ERD edges. Restore the source schema and refresh, or register a new SQL dataset and review chart connections. Failed candidates cannot be forcibly published. Local SQLite regressions cover diffs, version preservation, pinned dependent impacts, workspace isolation and diagnostic clearing.
 
-## 추가 전용 증분 갱신 파일럿
+## Append-only incremental pilot
 
-데이터 등록의 SQL 폼에서 **증분 갱신 (파일럿)**을 열어 사용할 수 있습니다. 기본값은 기존 전체 갱신입니다. SQLite/PostgreSQL/JDBC 연결과 `SELECT * FROM schema.table` 형태만 지원합니다. SQL 테스트 후 선언된 정수 컬럼에서 검색하여 고유 키와 워터마크를 선택하고, 겹침 구간·전체 재검증 간격을 지정한 뒤 **기존 행을 수정·삭제하지 않으며 키가 고유함**을 확인합니다. 등록 단계에서도 0행 메타데이터 조회로 컬럼 자료형을 검증합니다. 고유성·결측 여부는 전체 첫 실행에서 검증합니다.
+After testing `SELECT * FROM schema.table`, select the unique key, watermark, overlap and full reconciliation interval, then confirm unique keys and append-only semantics. Registration checks declared column types with a zero-row metadata query. First execution checks uniqueness and missing keys.
 
-지원 계약은 다음과 같습니다.
+- Both keys must be nonnull, signed integers up to 64 bits. Dates, timestamps, floats, decimal and string cursors are unsupported. Use a sequence or a defined integer time unit.
+- Only all columns from one registered table are supported. No filters, joins, grouping, limits, aliases, parameters or expressions. Existing table permissions still apply.
+- The first extraction is full. Each subsequent query includes values **at or above** the previous watermark minus the overlap. Reconcile by key. New keys tied at the watermark and late arrivals within overlap are included. The cursor is the greatest (watermark, key) in sort order, represented as decimal strings in the API for precision. An extraction limit cannot publish a partial batch.
+- Duplicate/missing keys, changed existing rows and missing old keys within the scanned range cause failure. The old cursor and version stay current.
+- Changes outside overlap can escape an incremental scan. By default run full reconciliation after 24 incremental refreshes, or trigger it from history. It finds late additions and checks for changes/deletions. Use a new full-refresh registration for mutable data.
+- Version publication and cursor advancement share a transaction and generation/job ownership checks. Failures, rollbacks and stale completions cannot advance the cursor. With no additions and no retention changes only history is written. Restoring an old version restores its cursor; a version without a cursor triggers full reconciliation next time.
 
-- 키와 워터마크는 결측 없는 signed 64-bit 이하 정수입니다. 날짜·시간·문자열·실수·Decimal 커서는 지원하지 않으며 자동으로 숫자로 변환하지 않습니다. 따라서 이 파일럿은 시간대 변환을 수행하지 않습니다. 시퀀스나 명시적으로 관리하는 정수 시간 단위를 사용합니다.
-- 단일 등록 테이블의 모든 컬럼만 읽습니다. WHERE, JOIN, GROUP BY, LIMIT, 별칭, SQL 매개변수와 임의 표현식은 거절합니다. 읽기 전용 연결 권한과 허용 테이블 검사는 기존과 동일합니다. 테이블 자체의 append-only 의미는 사용자가 보장해야 합니다.
-- 최초에는 전체 추출합니다. 이후 마지막 워터마크에서 겹침 값을 뺀 경계부터 **포함(>=)**하여 재조회하고 키로 기존 행을 구분합니다. 동일 워터마크의 새 키와 겹침 구간 내 지연 도착을 포함합니다. `(watermark, key)` 커서는 정렬의 최댓값이며 API에서는 64-bit 정밀도를 잃지 않도록 10진 문자열로 저장합니다. 행 수 제한으로 중간 결과를 게시하지 않습니다.
-- 원천 내부의 중복 키·결측 키와 기존 키의 값 변경, 조회 범위에서 사라진 기존 키를 발견하면 이전 게시 버전·커서를 유지하고 실패합니다. 이 기능은 upsert나 삭제 동기화가 아닙니다.
-- 겹침 경계보다 늦은 행이나 경계 밖 변경은 매번 탐지한다고 보장하지 않습니다. 기본 24회 증분 갱신 후 전체 재검증하며, 갱신 이력 패널의 **전체 재검증 실행**으로 즉시 수행할 수 있습니다. 전체 재검증은 오래된 추가 행을 포함하고 기존 행의 변경/삭제를 확인합니다. 변경 가능한 원천이면 새 전체 갱신 데이터셋을 등록하세요.
-- 새 물리 버전 게시와 커서 진전은 기존 generation/작업 소유권 fencing 아래 같은 트랜잭션에서 처리합니다. 게시 전 실패·롤백·오래된 완료는 커서를 진전시키지 않습니다. 추가 행이 없으면 새 Parquet나 버전을 생성하지 않고 갱신 이력만 기록합니다. 이전 버전 복구 시 당시 커서도 복구하며, 커서가 없는 오래된 이력은 다음 갱신을 전체 재검증으로 수행합니다.
+History identifies full versus incremental runs, extracted rows and additions. Select mode on new registrations. Existing full-refresh datasets retain their mode.
 
-갱신 이력에는 전체/증분 구분, 원천 추출 행 수와 추가 행 수를 표시합니다. 설정은 새 데이터셋 등록 시 지정하며 기존 full-refresh 데이터셋을 자동으로 증분 방식으로 바꾸지 않습니다.
+## Incremental retention
 
-## 증분 데이터의 보관 한도
+Specify a maximum row count, a retention period and time column, or both. With both, filter by period first, then retain the newest N by watermark and unique key. The UI defaults to 1,000,000 rows. Older registrations without retention keep the server's existing cumulative cap.
 
-증분 등록에서 고유 키·워터마크와 함께 **최대 보관 행 수** 또는 **보관 기간·시간 컬럼**을 지정합니다. 둘 다 사용하면 기간 필터 후 워터마크·고유 키 기준 최신 N행을 유지합니다. 새 UI 등록은 기본 1,000,000행으로 제한하며, 예전 API 등록에서 보관 설정이 없으면 기존 서버 누적 행 상한을 유지합니다.
+Each refresh expires rows relative to current time. Full expiry publishes zero rows and preserves columns. Retention does not rewind the cursor, resurrect expired rows on reconciliation or delete from the source. Earlier snapshots follow asset retention. Use a valid nonnull date/time or supported timestamp string while keeping cursor columns integer. Changes to keys already outside the retained range may not be detected.
 
-기간은 갱신 때마다 현재 시각 기준으로 계산합니다. 새 데이터가 없어도 만료 행을 제거하고, 모두 만료되면 0행 버전을 게시합니다. 커서는 보관 때문에 과거로 돌아가지 않으며, 전체 재검증으로 정리한 옛 행이 다시 누적되지 않습니다. 원본 DB와 과거 스냅샷은 직접 삭제하지 않습니다. 이전 버전은 자산 보존 정책으로 관리합니다.
-
-기간 컬럼은 유효한 결측 없는 날짜·시간 또는 지원되는 날짜 문자열이어야 합니다. 원본의 증분 키·워터마크는 여전히 정수입니다. 보관 범위 밖으로 제거한 키의 변경·재사용까지 검증하는 기능은 아닙니다. 원본이 수정 가능하다면 전체 갱신을 선택하세요.
-
-첫 추출·주기적 전체 재검증은 원본 전체를 읽을 수 있으며 추출 행/바이트·시간 제한은 별도로 적용됩니다. 각 변경 버전은 여전히 전체 스냅샷으로 기록합니다. 보관 한도는 이 추출 비용이나 이전 버전 파일을 즉시 없애는 기능은 아닙니다. 등록 화면과 상대 날짜식 예시는 [데이터 연결 가이드](data-connections.md)를 참고하세요.
+Initial extraction and full reconciliation can still read the entire source and are subject to row, byte and time limits. Changed versions are still written as full snapshots. Measure extraction and retained file costs separately. [Data connections](data-connections.md)

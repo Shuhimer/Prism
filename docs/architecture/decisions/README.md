@@ -1,31 +1,33 @@
-# 아키텍처·제품 결정
+# Architecture and product decisions
 
-현재 구현의 핵심 선택과 의도된 경계를 기록합니다. 개발 중 검토·토론 원문은 문서 정리 이전 Git 이력에서 확인할 수 있습니다. 아래 내용은 미래 기능의 납기 약속이 아닙니다.
+English · [한국어](README.ko.md)
 
-## 1. 서버 중심 데이터 처리와 실행 분리
+These decisions describe the current implementation and its intended boundaries. Earlier reviews and discussions are available in Git history before the documentation cleanup. The decisions do not commit the project to future delivery dates.
 
-Parquet와 Polars lazy/streaming 처리를 기본으로 하고, spill이 필요한 경로는 DuckDB를 보조로 사용합니다. 브라우저에는 제한된 조회·집계·표본을 전달합니다. API·Celery worker·dispatcher를 분리하고 PostgreSQL 작업 상태, lease/fencing, S3 immutable 파일로 재시도와 다중 API를 지원합니다. Pod 확장은 작업 동시성을 늘리며 단일 쿼리 분산 처리가 아닙니다. [클러스터 구조](../cluster.md)
+## 1. Server-side data processing and separate execution roles
 
-## 2. 데이터 기준과 명시적 재실행
+Prism uses Parquet and Polars lazy or streaming execution by default. DuckDB assists operations that need to spill to disk. Browsers receive bounded queries, aggregates, or samples. The API, Celery workers, and dispatcher run separately. PostgreSQL job state, leases and fencing, and immutable S3 files support retries and multiple API instances. Adding pods increases concurrent job capacity. A single query does not automatically run across pods. [Cluster architecture](../cluster.md)
 
-SQL 온라인 데이터는 같은 ID의 전체 스냅샷 갱신을 사용하고 실패 시 이전 버전을 유지합니다. 파생 전처리는 직접 부모의 버전 변경을 표시하고 사용자가 레시피로 새 출력을 생성합니다. 파생 결과 전체를 자동 갱신하거나 여러 DB의 동일 시점을 보증하지 않습니다. 의미 메타데이터는 사용자의 선언이며 입력 토큰이 원천 최신성을 인증하지 않습니다. [결과 계약](../../product/result-contracts.md)
+## 2. Input versions and explicit reruns
 
-## 3. 분석 결과의 해석과 재사용
+Online SQL datasets refresh a snapshot under the same dataset ID and retain the previous version if the refresh fails. Derived preparation results indicate direct-parent version changes. Users run the recipe to generate new output. Prism does not automatically rebuild all descendants or guarantee a common point in time across databases. Users declare semantic metadata. Input tokens identify inputs but cannot certify source freshness. [Result contracts](../../product/result-contracts.md)
 
-현재 조회, 저장된 분석, 저장 AI 설명의 입력·필터·실행 시점을 구분합니다. 통계 비교는 효과·불확실성·사용/제외 행을 함께 전달합니다. 회귀 비교는 공통 complete-case, 동일 holdout, train-only scaling과 기준모형을 사용하며 독립 관측을 전제로 합니다. 모델은 서비스가 생성한 검증 가능한 artifact만 지원하고 임의 pickle 업로드는 허용하지 않습니다.
+## 3. Interpreting and reusing analysis
 
-## 4. 보고서 동선과 공유 경계
+Live queries, saved analyses, and saved AI explanations distinguish inputs, filters, and execution times. Statistical comparisons include effects, uncertainty, and the rows included or excluded. Regression comparisons use common complete cases, the same holdout, training-only scaling, and a baseline model. They assume independent observations. Prism accepts verifiable model artifacts created by the service and disallows arbitrary pickle uploads.
 
-차트/분석 보내기 → 미배치 위젯 → 자유 배치 → 보고·예약 흐름을 제공합니다. 보고 보기는 가로폭 맞춤을 기본으로 하며 수동 조정할 수 있습니다. 교차 필터는 동일 데이터셋 및 저장된 관계 모델의 전달 경로에 있는 다른 데이터셋의 차트·테이블에 적용됩니다. 외부 공유는 인증된 수신자 grant와 공개 필드 투영으로 제한하고, 원본 데이터셋이나 개인 모델 권한을 부여하지 않습니다.
+## 4. Reports and sharing
 
-## 5. AI는 선택적 보조 기능
+Send charts and analyses to the dashboard as unplaced widgets, arrange them on the canvas, then present or schedule the report. The report view fits the available width by default and supports manual adjustment. Cross-filters reach charts and tables using the same dataset or a propagation path in a saved relationship model. External sharing uses authenticated recipient grants and a projection of public fields. It grants no access to the underlying dataset or personal model.
 
-내부 작업은 텍스트 모델과 구조화된 도구로 수행합니다. 이미지 첨부 시 지원 모델을 선택합니다. 변경 제안은 사용자 적용을 거치며, AI 위젯 설명은 명시적으로 생성·저장합니다. 재열람과 필터 변경은 자동 호출하지 않고 조건 불일치를 표시합니다. 워크스페이스 호출 상한과 공급자 사용량을 기록하며, 호출 상한을 금액 한도로 해석하지 않습니다. [AI 운영](../../operations/ai-agent.md)
+## 5. Optional AI assistance
 
-## 6. 기능 계약에 포함하는 검증
+Internal operations use text models and structured tools. Image attachments require a compatible model. Users apply proposed changes and explicitly generate and save AI widget explanations. Reopening a widget or changing its filters displays mismatched conditions without automatically invoking the model. Prism records workspace call limits and provider usage. Call limits count requests rather than currency. [AI operations](../../operations/ai-agent.md)
 
-의존성 잠금·신규 설치, 두 엔진, 다중 API·worker, 권한·보존, 브라우저, 이미지·Helm 검사를 유지합니다. 작업 입력·결과로 복귀할 수 있는 경로와 단계별 성능 진단을 제공합니다. 일반적인 1억 행 SLA나 외부 공급자 전체의 실계정 검증을 선언하지 않습니다. [검증 범위](https://github.com/Shuhimer/prism/blob/main/docs/validation/README.md)
+## 6. Verification built into the feature contract
 
-## 후속 검토 범위
+Checks cover dependency locks, clean installs, both engines, multiple API and worker instances, permissions, retention, browsers, container images, and Helm. Users can revisit job inputs and results and inspect performance by stage. These checks establish neither a universal 100-million-row SLA nor live account coverage for every external provider. [Validation scope](https://github.com/Shuhimer/prism/blob/main/docs/validation/README.md)
 
-기존 개선 후보 F00/F01/F02/F04/F06–F13의 최소 구현 계약은 [결과 계약](../../product/result-contracts.md)에 유지합니다. F03 개인 조회 저장, F05 데이터 조건에 따른 발송 보류·이전본 정책, F14 증분/DirectQuery/CDC는 후속 검토 대상입니다. 조직 내 데이터셋별 ACL/RLS/CLS, 전처리 누출의 자동 검증, 자동 재학습·게시도 현재 제공 범위로 간주하지 않습니다. 도입 시 실제 사용자 요구, 원본 부하, 정합성·취소·권한·복구 계약부터 확정합니다.
+## Candidates for further review
+
+The minimum implementation contracts for F00/F01/F02/F04/F06–F13 remain in [Result contracts](../../product/result-contracts.md). Candidates include personal saved views (F03), data-dependent delivery holds and previous-version policies (F05), and incremental refresh, DirectQuery, and CDC (F14). Organization-wide per-dataset ACLs, RLS, and CLS, automatic preparation-leakage checks, and automatic retraining and publication are outside the scope of these decisions. Before adoption, establish user demand, source load, consistency, cancellation, authorization, and recovery requirements.

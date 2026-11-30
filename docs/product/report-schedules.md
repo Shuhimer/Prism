@@ -1,13 +1,13 @@
-# 대시보드 정기 보고
+# Scheduled dashboard reports
 
-설정의 **내 보고서 예약**에서 편집 권한이 있는 대시보드, 수신 주소, 시간대와 주기를 지정한다. 기본 주기는 매일이며, 일정 간격은 5분부터 설정할 수 있다. 예약에 저장한 언어·시간대를 사용해 현재 저장된 대시보드를 PNG로 캡처한다. 첨부파일은 로그인 없이 열 수 있으므로 수신 주소를 확인한다.
+English · [한국어](report-schedules.ko.md)
 
-저장 후에는 같은 예약의 제목·수신 주소·사용 여부가 입력 폼에 유지된다. 내용을 수정해 다시 저장하면 기존 예약을 갱신하며, 별도 예약을 만들려면 **새 예약**을 누른다. 일시 중지로 저장한 예약은 다시 활성화하기 전까지 자동 발송하지 않는다. 현재 편집 중인 예약을 삭제하면 입력 폼은 새 예약으로 초기화된다.
+Open **Settings → My report schedules**. Select a dashboard you can edit, recipients, a time zone and a delivery frequency. The default is daily. Interval schedules start at five minutes. The service captures the currently saved dashboard as a PNG using the schedule's language and time zone. Check the addresses carefully because recipients can view attachments without signing in.
 
-저장하지 않은 예약을 두고 설정을 닫거나 다른 탭, 새 예약, 기존 예약 수정으로 이동하면 **계속 편집 / 변경사항 버리기**를 선택한다. 조회가 실패하면 오류 옆 **다시 시도**로 복구한다.
+Saving leaves the current title, recipients and enabled state in the form. Save again to update that schedule. Select **New schedule** to create another. Paused schedules resume automatic delivery only after you enable them. Deleting the schedule being edited resets the form. Leaving with unsaved changes prompts you to continue editing or discard them. If loading fails, select **Retry**.
 
-관리자는 **SMTP·보고서 운영**에서 서버·보안·계정과 발신 주소를 저장하고 **저장된 연결 확인**으로 연결·인증만 검사한다. 이 검사는 메일을 보내지 않는다. 비밀번호는 다시 표시하지 않으며 같은 서버·계정의 설정 변경에서는 비워 두면 유지한다. 서버·포트·보안·계정을 바꾸면 비밀번호를 다시 입력해야 한다. 저장 전에는 저장된 연결 확인을 사용할 수 없다.
+Administrators configure the server, transport security, credentials and sender in **SMTP and reporting**. Save first, then test the saved connection and authentication. The test does not send email. A saved password is never displayed. Leave it empty to keep the credential for an unchanged endpoint and account. Re-enter it when changing server, port, security mode or account.
 
-관리자는 보고서 소유권 이전에서 수신 주소와 새 소유자의 대시보드 편집 권한을 확인한다. 이전 후 예약은 기본적으로 일시 중지되며, 과거 메일은 재발송하지 않는다. 확인한 예약 버전이나 수신 주소가 변경되면 동의를 다시 확인한다.
+To transfer ownership, check the current recipients and the new owner's dashboard edit permission. The transferred schedule defaults to paused. Previously sent mail is not resent. A version or recipient change requires renewed confirmation.
 
-발송 이력에서 결과를 확인한다. SMTP 접수 성공은 수신함 도착을 보장하지 않는다. 응답 유실·일부 수신 거절처럼 발송 여부가 불명확하면 중복 방지를 위해 자동으로 재전송하지 않는다. 운영 설치에는 캡처용 Chromium, SMTP 설정, 작업 워커·스케줄러가 필요하다.
+Review delivery history. SMTP acceptance confirms the server accepted the message. In ambiguous cases such as a lost response or partial recipient rejection, automatic retries could duplicate mail and are suppressed. Production delivery requires Chromium for capture, working SMTP settings, a worker and a scheduler.

@@ -1,16 +1,18 @@
-# 보안 정책
+# Security policy
 
-## 문제 전달
+English · [한국어](SECURITY.ko.md)
 
-보안 문제는 저장소 소유자에게 비공개 채널로 전달하세요. GitHub의 **Report a vulnerability** 기능이 활성화되어 있으면 이를 사용할 수 있습니다. 그렇지 않으면 소유자와 먼저 비공개 전달 경로를 확인하세요. 전용 보안 연락처와 응답 SLA는 아직 지정되지 않았습니다.
+## Reporting a vulnerability
 
-일반 Issue·PR·로그에 비밀번호, API 키, 토큰, 연결 문자열, 원본 개인정보 또는 악용 가능한 세부 사항을 게시하지 마세요. 전달 내용에는 영향받는 커밋/버전, 실행 모드, 재현 조건과 비밀값을 제거한 최소 예제를 포함합니다.
+Contact the repository owner privately. Use GitHub's **Report a vulnerability** feature when enabled. Otherwise, arrange a private channel with the owner. A dedicated security contact and response SLA have yet to be designated.
 
-## 운영 경계
+Keep credentials, tokens, connection strings, personal data and exploit details out of public issues, pull requests and logs. Include the affected commit or release, execution mode, reproduction conditions and a minimal example with secrets removed.
 
-- 로컬 모드는 인증 없는 단일 사용자 개발용입니다. 외부 사용자 운영은 OIDC 인증과 cluster 구성을 사용합니다.
-- API·worker의 자격증명, 모델 서명 키, AI/SMTP 암호화 키는 Secret으로 주입하고 백업 키를 별도 보관합니다.
-- 자유 Python 코드는 격리 실행 환경·네트워크 정책·자원 제한을 구성한 뒤 사용합니다.
-- 외부 데이터 연결·AI 공급자·SMTP에 전달되는 데이터와 조직 정책을 운영자가 확인합니다.
+## Deployment boundaries
 
-배포 전 [운영 인수](docs/operations/production-readiness.md)와 [설치 가이드](docs/install/README.md)를 확인하세요. 지원 버전·업데이트 주기·취약점 대응 담당자는 운영 배포 시 소유자가 확정해야 합니다.
+- Local mode is designed for one user on a trusted machine and runs without authentication. Use cluster mode with OIDC for a multi-user deployment.
+- Inject API and worker credentials, model signing keys and AI/SMTP encryption keys through secrets. Store backup keys separately.
+- Configure an isolated executor, network policies and resource limits before enabling arbitrary Python.
+- Review the data sent to connectors, AI providers and SMTP against organizational policy.
+
+Consult the [deployment acceptance checklist](docs/operations/production-readiness.md) and the [installation guide](docs/install/README.md). The deployment owner defines supported versions, update cadence and incident response ownership.

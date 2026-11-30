@@ -1,138 +1,58 @@
-# 차트 선택과 시간축
+# Choose a chart and configure its axes
 
-**시각화 → 차트 빌더**에서 데이터셋을 선택한 뒤 상단 **차트 유형**에서 썸네일을 누르세요. 아래에는 미리보기와 **차트 설정**이 나란히 표시됩니다. **데이터 매핑**에서 축과 집계를 바꾸면 미리보기가 갱신됩니다. 대시보드의 **차트 편집**에서도 같은 순서로 작업합니다.
+**English** · [한국어](charts.ko.md)
 
-![상단 차트 유형 목록과 그 아래의 미리보기 및 데이터 매핑](../images/ko-guide/chart-builder.webp)
+Open **Visualization → Chart Builder**. Select a dataset, choose a type in the gallery and inspect the preview beside **Chart settings**. Change axis assignments and aggregation under **Data mapping**. The dashboard chart editor follows the same sequence. [Chart inputs by purpose](reference/chart-inputs.md) · [Multiple charts](guide/multiple-charts.md)
 
-- 어떤 유형을 쓸지 정하려면 [목적별 차트와 입력 컬럼](reference/chart-inputs.md)을 확인하세요.
-- 시계열 그래프에서 날짜 간격을 나타내려면 [시간축과 시간대](#시간-변수를-사용하는-방법)를 설정하세요.
-- 여러 측정값을 나란히 비교하려면 [여러 Y 컬럼으로 차트 만들기](guide/multiple-charts.md)를 사용하세요.
+![Chart Builder gallery, chart preview and data mapping controls](../images/en-guide/chart-builder.webp)
 
-## 컬럼 입력의 자료형과 개수
+## Select columns and chart types
 
-차트마다 필요한 역할이 다릅니다. 점 좌표는 수치형 또는 지원되는 날짜·시간형, 크기·경계·가격은 수치형을 선택합니다. Q–Q 비교 그룹과 네트워크 노드는 문자·불리언·숫자 코드 같은 단일 범주형 값을 사용하며 배열 컬럼은 사용할 수 없습니다. 날짜 문자열은 데이터 준비에서 날짜·시간 자료형으로 보정하세요.
+Start with a question: compare categories with bars, follow time with a line, inspect a relationship with a scatter plot, or inspect one distribution with a histogram. Search the gallery by name or purpose. The catalog describes required types, role counts, optional encodings and supported time axes. Known schema incompatibilities have explanations; incomplete metadata alone does not rule a chart out.
 
-유형 갤러리는 캐시된 스키마와 열 범위 정보로 실행이 명백히 불가능한 유형만 비활성화하고 확인된 이유를 표시합니다. 정보가 없거나 미확인인 컬럼은 선택할 수 있습니다. 차트 계약 카탈로그는 각 유형의 입력 역할·자료형·필수 여부를 설명하며, 이 메타데이터는 필터된 값 조합의 유효성이나 역할의 업무 의미를 입증하지 않습니다. **추천 컬럼 / 자동 구성**은 저장된 자료형·결측 범위·고유값·변동 정보에 따른 순수 메타데이터 제안입니다. 축 후보를 점수화해 제안하고, 호환되는 사용자의 의미 역할 매핑(구간 경계·목표값·OHLC·작업 시간 등)은 유지합니다. 차트 계약에 필요한 경우 집계 방식은 조정될 수 있습니다. 이 제안은 예측 중요도나 의미를 추론하지 않으므로, 경고를 읽고 축·범례·계층·측정값의 의미를 확인해 실행 전 유효성을 검토하세요.
+Under each eligible X or Y field, click a column to update the chart immediately. Up to five eligible neighbors appear around the selection. Arrows step through all candidates, and typing into the selector searches even very wide schemas (up to 100 choices per page). The quick lists default to **vertical**. The layout button beside **Quick column selection** switches both axes to horizontal and remembers the choice in this browser.
 
-X·Y축 빠른 선택 목록은 기본으로 세로로 표시됩니다. **빠른 컬럼 선택** 옆의 배치 버튼으로 두 축을 함께 가로 또는 세로로 바꿀 수 있습니다. 선택한 배치는 같은 브라우저에서 유지됩니다.
+**Recommended columns** shows a proposed mapping based on cached type, distinct count, coverage and variation; **Auto-configure** applies an available change. Check business meaning, units and specific roles (e.g. intervals, targets, OHLC). Points require numeric or supported temporal coordinates. Size, bounds and prices require numeric values. Network nodes and Q–Q group fields are scalar categories. Convert date strings to date/time first. Use preview validation to diagnose incompatible inputs before saving.
 
-축 입력을 클릭한 뒤 컬럼 이름을 입력하면 전체 후보에서 검색합니다. 목록은 한 페이지에 최대 100개씩 표시하므로 뒤쪽 컬럼도 이름으로 바로 선택할 수 있습니다.
+### Mapping and preview shortcuts
 
-추천값을 바로 적용하려면 **데이터 매핑**의 **자동 구성**을 누르세요. 바꿀 설정이 있을 때 표시됩니다. 먼저 검토하려면 **추천 컬럼**을 열어 축·측정값·집계 방식을 확인하세요.
+Correlation heatmaps accept 2–20 numeric fields, parallel coordinates 2–8, scatter matrices 2–5 and hierarchies 2–4. Where supported, add up to six measures instead of a series group. The gallery starts with bar, line, scatter, histogram, box, pie and donut. Arrow keys preview and Enter selects. Use the compatible-types switch to narrow the gallery. The **?** beside Data mapping lists the required roles, and the **?** beside the preview title explains how to read the current chart. A COUNT aggregation needs the column to count. New chart titles follow the type and mapping until you give the chart a custom title.
 
-![히스토그램에서 추천된 월간매출액과 구간 수를 함께 확인하는 차트 설정 패널](../images/ko-guide/chart-mapping.webp)
+Choose **Swap X and Y** on a valid single scatter, bubble or 2D density chart to exchange coordinates, axis bounds and reference lines. The new X interpretation becomes automatic. For categorical single bars, use the preview shortcuts to change orientation or rank by aggregate value. Those actions preserve the category, measure, aggregation, filter and corresponding reference lines. Bar labels can sit inside the bar or beyond the tip, following the sign of the value. Stacked labels remain inside segments. Overlapping labels can be hidden.
 
-상관 히트맵은 수치형 2–20개, 평행 좌표는 2–8개, 산점도 행렬은 2–5개, 계층 구조는 2–4개 차원을 선택합니다. 추가 측정값은 지원 차트에서 최대 6개이며 시리즈 그룹과 동시에 사용하지 않습니다. 잘못된 매핑은 실행 전에 입력 영역에 표시합니다. 기본 매핑은 값이 전혀 없는 컬럼을 피하고 결측이 적은 컬럼을 우선하지만, 분석 목적에 맞는 축과 집계는 사용자가 확인해야 합니다.
+Re-selecting the current chart type keeps the mapping. Title/color changes reuse the current result. Data, version, mapping, aggregation and filter changes require a new result before sending it to a dashboard. Open **Source data preview** separately for a table with its own filters and sorting. Image exports retain the zoom and visible series of the chart.
 
-## 대표 차트부터 선택
+## Time variables and overlays
 
-차트 목록은 막대 → 선 → 산점도 → 히스토그램 → 박스플롯 → 원형 → 도넛 순으로 시작합니다. 이어서 가로 막대·그룹 막대·누적 막대 등 자주 쓰는 유형을 배치합니다. 검색·목적별 분류에서도 이 순서를 유지하며 전문 차트를 포함한 47종은 모두 사용할 수 있습니다. 대시보드 차트 편집창에도 같은 순서를 적용합니다.
+Select a typed DATE, TIMESTAMP or zoned timestamp and set X interpretation to **Automatic** or **Time**. An explicitly categorical axis treats each label as a category. Aggregate charts can group by original timestamp, hour, day, week, month, quarter or year in an IANA zone such as `America/New_York` (default UTC, saved with the chart). Scatter, bubble and 2D density retain individual time coordinates; scatter also accepts a time Y axis. Selecting a bucket sends its actual half-open interval [start, end) as a filter.
 
-키보드로는 유형 목록에 초점을 둔 뒤 방향키로 이동하고 **Enter**로 적용합니다. 좁은 화면에서는 **차트 유형 · 미리보기 · 차트 설정** 버튼으로 원하는 위치에 바로 이동할 수 있습니다. 새 막대 차트에서 범주에 `지역`, 측정값에 `매출`을 선택하면 집계에 따라 ‘지역별 매출 합계’ 또는 ‘지역별 매출 평균’으로 제목이 바뀝니다. 이름을 고정하려면 **차트 설정 → 기본 설정 → 차트 제목**에 직접 입력하세요. 이후 유형이나 축을 바꿔도 직접 쓴 이름을 유지합니다. 기존에 저장한 차트의 제목도 그대로 열립니다.
+Naive timestamps use UTC. DATE values keep their calendar day and do not shift when the zone changes. Calendar-day buckets can have different elapsed lengths across daylight-saving transitions.
 
-## 차트별 입력과 읽는 방법
+For **Scatter**, enable the line joining **mean Y by X** to show a trend for each group where at least two distinct X values exist. It summarizes the displayed sample in sampled mode. For a different measure on the right axis choose the combo chart (bar or scatter + line) and choose points for the primary measure. Both series use the selected aggregation. Check the units independently.
 
-**데이터 매핑** 옆 **?**에서 필요한 컬럼 역할과 자료형을 확인합니다. 필수 입력이 맞지 않으면 설정 영역에 해결할 항목이 표시됩니다. 예를 들어 COUNT 집계에서는 개수를 셀 컬럼을 지정합니다. 미리보기 제목 옆 **?**를 누르면 현재 차트를 읽는 방법이 나옵니다. 다중 차트에서는 각 제목 옆에 있습니다.
+**Multiple charts** repeats one X with several Y measures in separate cards. The X interpretation, time zone, aggregation unit and filters are shared. Set charts per row or send one/all cards to a dashboard. Use multiple measures on one chart for compatible units. [Multiple-chart walkthrough](guide/multiple-charts.md)
 
-유형 갤러리의 **호환되는 컬럼이 있는 유형만**을 켜면 현재 컬럼의 자료형과 맞는 유형으로 좁힙니다. 기본 상태에서는 전체 목록을 볼 수 있습니다. 검색이나 분류를 적용하면 일치하는 유형 수를 표시합니다. 초기화하면 검색·목적 분류·호환성 조건을 함께 해제합니다. 자료형이 맞더라도 경도·위도, 시작·종료, 추정치·구간 경계 같은 업무 의미와 값의 유효성이 확인된 것은 아닙니다. 실제 데이터 매핑과 미리보기에서 확인하세요.
+## Style a chart for presentation
 
-차트 읽기 안내는 원래 계산을 설명하며 별도 통계 검정을 실행하지 않습니다. 상관은 인과관계가 아니고, 입력 구간은 새로 추정한 신뢰구간이 아니며, Q–Q 그림은 정규성 검정이 아닙니다. 표본·근사·표시점 제한은 차트의 계산·표시 범위와 함께 읽으세요.
+Under **Advanced settings → Chart display**, choose automatic, 0°, 45° or 90° category labels. Use 45° for long names and keep the legend visible when color identifies series. Grid lines and legends can be hidden independently. For vertical or horizontal category bars, the optional mean reference line averages the finite displayed bars equally, including zero and negative bars. It excludes missing bars. This differs from a source-row-weighted mean.
 
-![상관행렬 미리보기 제목 옆에서 색과 값의 의미를 확인하는 화면](../images/service-review-20261118/chart-reading.png)
+## Data and display limits
 
-상관행렬에서 읽기 안내를 열면 색과 값이 뜻하는 바를 확인할 수 있습니다. 읽기 안내는 선택한 차트 유형에 맞춰 바뀝니다.
+- Aggregates use filtered server data. Composite charts and temporal aggregation can use the DuckDB spill path; many existing charts use Polars. Limits are generally 500 groups (calendar 1,000) and 30 series. Narrow the filter or coarsen time bins when the limit is exceeded, especially for percentage compositions.
+- Scatter/bubble can sample (default 5,000) or display all valid coordinate pairs. A sample larger than the number of eligible rows takes all eligible rows. The individual-point budget defaults to 200,000, configurable with `PRISM_CHART_MAX_FULL_POINTS` or Helm `runtime.chartMaxFullPoints`. An oversized request reports its limit. Use full-population 2D density for millions of rows.
+- Maps display up to 5,000 observations. Parallel coordinates and scatter matrices display up to 1,000 and can sample. Scatter/bubble support WebGL; maps and multi-coordinate matrices use Canvas.
+- Violin and KDE approximate Gaussian density from 128 aggregate bins for up to 12 groups. Automatic bandwidth respects measurement units. For a constant group, specify a positive width where needed. Inspect bandwidth, original groups and exclusions. Box plots use type-7 quantiles up to 100,000 filtered source rows and t-digest above that. Outlier displays preserve both tails and distinguish displayed, omitted and total counts.
+- Interval charts accept supplied center, lower and upper values. Within groups bounds can reflect the minimum supplied lower and maximum supplied upper value. These are not inferred confidence limits.
+- Sankey links and sunburst nodes support native filter selections. A derived correlation coefficient has no exact source-row condition. Check the data table for grouped values, numerical status and omitted categories. [Diagnostic charts](diagnostics.md) · [Comparing estimates](chart-analysis-reassessment.md)
 
-## 입력과 결과 확인
+## Inspect a dense scatter plot
 
-현재 선택한 차트 유형을 다시 눌러도 기존 매핑을 유지합니다. 제목·색상만 바꾸면 계산 결과를 재사용합니다. 데이터셋·버전·축·집계·필터가 바뀌면 다시 계산하고 완료된 결과만 대시보드로 보낼 수 있습니다.
+Choose **Chart renderer → Fast Canvas** independently of point sampling. Uniformly styled circular series with at least 10,000 valid points can be drawn in batches while retaining the points, coordinates and hover/click selection. Dense overlapping points can look different due to alpha blending. Variable bubble sizes, per-point styling, range selection and highlights use regular or progressively drawn Canvas as appropriate. The renderer indicator shows the active path. The preference is browser-local.
 
-필수 컬럼·자료형·차원 수·시간대 등은 **데이터 매핑** 아래에서 바로 안내합니다. 입력을 보완하거나 **데이터 매핑 초기화**로 유형별 기본 매핑을 적용하세요. 구간 밴드는 하한·상한, 불릿은 목표 컬럼을 직접 지정할 수 있습니다. 분류 정렬은 분류축에만 표시하며 시간·수치 연속축은 좌표 순서를 유지합니다.
+For a single scatter without group or size mapping, choose **Full 2D density** even when the point budget is exceeded. Cells count all valid pairs. Select a cell in the plot or cell list to add its X/Y bounds to current filters and load the original valid points in that region. Narrow again if a single cell exceeds the point limit. Return to full density to inspect another cell, or return to scatter to restore the original mode and sample size. Large plots render efficiently but export and rendering budgets still apply.
 
-산점도·버블·2D 밀도 차트에서는 X와 Y를 모두 선택한 뒤 **X와 Y 바꾸기**를 눌러 두 좌표를 교환할 수 있습니다. 축 범위와 기준선도 해당 측정값을 따라 이동하며, 새 X축의 해석은 자동으로 설정됩니다. 다중 차트와 지표에 연결된 차트에서는 이 버튼을 제공하지 않습니다.
+## Export and automation
 
-단일 막대 차트에서 분류축을 사용하면 미리보기의 **값 내림차순 정렬**로 집계값 순위를 바로 볼 수 있습니다. 다시 누르면 오름차순으로 전환됩니다. **가로 막대로 전환**과 **세로 막대로 전환**은 분류·측정값·집계·필터와 정렬을 유지하며, 축 범위와 기준선도 해당 측정값을 따라 이동합니다. 시간축이나 연속 수치축에는 이 바로가기가 표시되지 않습니다.
+In the preview choose **Export chart → Chart result rows (CSV)**, or use the export icon on a batch card. The file contains the rendered query result, such as aggregates or sampled points, under its original filters. This uses existing result rows. For all raw data choose **Export → Source data · All rows**. Chart image formats include PNG and SVG where supported.
 
-**차트 표시 → 막대에 값 표시**를 켜면 막대·가로 막대·그룹 막대에서 **막대 값 위치 → 막대 끝 바깥쪽**을 선택할 수 있습니다. 작은 막대도 값을 직접 비교할 수 있으며, 음수 값은 음수 방향의 끝에 표시됩니다. 기본값은 막대 안쪽이고 누적 막대는 각 구간 안쪽에 표시합니다. 위치 설정은 저장된 차트와 PNG/SVG 내보내기에 적용되며 겹치는 값은 숨길 수 있습니다.
-
-미리보기 아래에는 조회 행 수가 표시됩니다. 필터를 걸면 전체 행 중 조건에 맞는 행 수를 확인할 수 있습니다. 산점도·버블이 실제 표본을 사용하면 그림 오른쪽 위에 **표본 점 12개**처럼 표시됩니다. 각 Y 컬럼에 유효한 점이 한도 이하면 모두 표시합니다. 이 표시는 다중 미리보기·대시보드와 PNG/SVG 내보내기에도 포함됩니다.
-
-**원본 데이터 미리보기 → 펼치기**는 원본 표를 별도로 조회합니다. 표 자체의 필터·정렬은 차트 필터와 독립적입니다. PNG/SVG는 미리보기 오른쪽 다운로드 아이콘에서 저장합니다. 산점도를 확대한 뒤 범례에서 특정 계열을 숨기면, 내보낸 이미지에도 같은 확대 범위와 계열 선택이 반영됩니다.
-
-## 시간 변수를 사용하는 방법
-
-1. X 컬럼에 `DATE`, `TIMESTAMP`, 시간대가 포함된 timestamp 컬럼을 지정합니다. 문자열은 전처리에서 날짜·시간 자료형으로 변환합니다.
-2. **X축 해석 → 자동 / 시간**을 선택합니다. 분류를 명시하면 개별 분류로 취급합니다.
-3. 집계 차트에서는 **시간 집계**에서 원본 시각·시간·일·주·월·분기·년을 선택합니다. 산점도·버블·2D 밀도는 개별 시각 좌표를 유지하므로 달력 단위 집계 설정을 사용하지 않습니다.
-4. **시간대 (IANA)**에 `Asia/Seoul`, `America/New_York` 등을 입력합니다. 기본값 UTC이며, 설정은 차트에 저장됩니다.
-5. 대시보드에서 시간 구간을 선택하면 실제 시작 이상·끝 미만 범위가 다른 차트에 전달됩니다. 산점도에서는 Y에도 시간 컬럼을 사용할 수 있습니다.
-
-시간대가 없는 timestamp는 UTC로 해석합니다. `DATE`는 날짜 자체를 유지하기 위해 UTC를 사용하며 설정 시간대로 전날·다음날로 이동하지 않습니다. 일별 집계는 일광절약시간 전환 시 23시간 또는 25시간일 수 있습니다. 주 단위는 월요일 시작입니다. 시간축은 실제 시간 간격을 반영하며 누락 구간을 임의의 0으로 채우지 않습니다. 상자그림·바이올린은 시간 구간별 분포를 비교하는 범주형 위치로 표시하고, 시간 범위 필터는 보존합니다.
-
-## 보고용 차트 표시
-
-**고급 설정 → 차트 표시**에서 범주형 X축의 레이블 각도를 자동, 0°, 45°, 90°로 선택합니다. 제품명이 길면 45°를 먼저 사용해 보세요. 범례와 격자선도 해당 차트에서 각각 숨길 수 있습니다. 여러 계열을 색으로 구분한다면 범례를 켜 두세요. **자동**은 차트 유형의 기본 레이아웃을 사용합니다.
-
-세로·가로·그룹·누적 막대에서는 **막대에 값 표시**를 켜면 마우스를 올리지 않고도 값을 읽을 수 있습니다. 100% 누적 막대는 각 구간의 비율을 표시합니다. 공간이 좁아 값 레이블이 겹치면 일부를 숨기므로 개별 값은 툴팁으로 확인하세요.
-
-![제품군별 매출과 목표 매출 115를 비교하는 누적 막대 차트](../images/ko-guide/chart-presentation.webp)
-
-막대·선·영역·산점도·버블 계열은 **축 범위**에서 수치축의 최솟값과 최댓값을 원래 측정 단위로 지정할 수 있습니다. 한쪽을 비워 두면 나머지 경계는 자동으로 계산합니다. 같은 범위로 여러 차트를 비교하거나 특정 구간을 확대할 때 사용하세요. 범위 밖의 데이터도 집계에는 포함됩니다. **자동 범위로 초기화**로 전체 범위를 다시 봅니다.
-
-같은 차트의 **기준선**에서 목표 매출이나 허용 한계 같은 값을 입력하고 **적용**을 누르세요. ‘목표 매출’처럼 선택한 레이블과 값이 점선에 표시됩니다. 가로 막대에서는 X축을 사용하며, 산점도처럼 두 축이 모두 수치형이면 축을 선택할 수 있습니다. 자동 축 범위는 기준선을 포함하도록 넓어집니다. 직접 고정한 축 범위 밖의 기준선은 표시하지 않으므로 필요한 경우 **축 범위**를 조정하세요.
-
-**범주형 세로·가로 막대**에서 **평균 기준선 표시**를 켜면 `평균 (표시된 막대) · 값`이 점선으로 나타납니다. 현재 표시된 유한한 막대 값의 산술평균으로, 0과 음수를 포함하고 누락·비유한 값은 제외합니다. 각 범주의 가중치는 같으므로 원본 행 전체의 평균이나 행 수로 가중한 평균과 다를 수 있습니다. 필터 또는 집계가 바뀌면 현재 막대 값으로 다시 계산하며 추가 조회는 발생하지 않습니다. 직접 입력한 기준선과 함께 사용할 수 있고, 수동 축 범위 밖이면 선을 숨깁니다. 누적·그룹·100% 누적 막대와 수치·시간 X축에는 제공하지 않습니다.
-
-![제품 A 500과 B 200을 비교하는 막대 차트와 평균 기준선 350](../images/ko-guide/chart-bar-average.webp)
-
-표시 설정을 바꾸면 현재 결과로 그림을 다시 그립니다. 저장한 설정은 다중 차트, 대시보드의 개별 차트와 PNG·SVG 내보내기에도 반영됩니다.
-
-## 계산과 표시 범위
-
-- 새 복합 차트·시간 집계는 전체 필터 적용 데이터에서 서버 집계합니다. 이 경로는 DuckDB의 디스크 spill 실행을 사용하며 일반 기존 차트의 Polars 경로와 구분됩니다.
-- 집계 결과는 최대 500개 그룹(달력 1,000개), 그룹별 시리즈는 최대 30개입니다. 초과하면 필터나 시간 집계 단위를 조정하라는 오류를 표시합니다. 일부만 잘라 100% 비율을 왜곡하지 않습니다.
-- 산점도·버블은 **점 표시 범위 → 샘플 표시 / 전체 유효 행 표시**를 선택합니다. 샘플 기본값은 5,000개이며 요청 수가 유효 행 수보다 크면 모든 유효 행을 표시합니다. 전체 모드는 필터 적용 후 X/Y가 유효한 모든 행을 표시하고 임의로 샘플링하지 않습니다. Polars는 결정적 hash 표본, DuckDB는 seed 42 reservoir 표본을 사용합니다.
-- 개별 점의 서버 렌더링 한도는 기본 200,000개입니다. 전체 요청이나 큰 샘플 요청이 이 한도를 초과하면 명시적인 오류를 표시합니다. 운영자는 `PRISM_CHART_MAX_FULL_POINTS`(Helm `runtime.chartMaxFullPoints`)로 조정할 수 있습니다. 1억 행 같은 대규모 데이터의 전체 분포는 **2D 밀도**로 서버에서 전체 행을 집계해 확인하세요. 전체 점 표시와 전체 분포 집계는 서로 다른 표현입니다.
-- 지도는 최대 5,000개, 평행 좌표·산점도 행렬은 최대 1,000개 관측을 표시하며, 필요 시 표본을 사용합니다.
-- 바이올린·KDE는 전체 집계에서 얻은 128개 bin의 Gaussian 근사 밀도입니다. 최대 12그룹이며 자동 대역폭은 측정 단위에 맞춥니다. 자동 추정이 불가능한 상수 그룹에는 양의 대역폭을 직접 지정할 수 있습니다. 적용 폭·단위·원래 집단·제외 수는 분포 데이터에서 확인합니다. 상자그림은 필터된 원본 100,000행까지 type-7 분위수, 그 이상은 t-digest 근사입니다. 이상치는 양쪽 극단을 보존하는 제한 표시이며 전체·표시·누락·꼬리별 수를 구분합니다.
-- 구간 차트에서 X축에 날짜를 지정하면 관측 기간을 따라 중심값과 상·하한을 함께 볼 수 있습니다. 그룹별 경계는 입력 하한의 최솟값·상한의 최댓값입니다. 통계적 신뢰수준을 자동으로 계산하지 않습니다.
-- 데이터 항목의 선택 정보를 가진 차트는 대시보드 교차 필터에 연결됩니다. Sankey는 연결선, Sunburst는 계층 노드를 선택합니다. 상관계수 셀은 원본 행 조건이 아니므로 행 필터를 생성하지 않습니다.
-- 일반 산점도·버블의 WebGL 지원을 유지합니다. 지도와 다중 좌표 행렬은 별도 좌표계를 사용하므로 Canvas로 렌더링합니다. PNG·SVG 내보내기와 라이트·다크 테마를 지원합니다.
-
-## 원본 점이 많은 산점도를 빠르게 그리기
-
-차트 빌더의 산점도 미리보기에서 **차트 렌더러 → 빠른 Canvas**를 선택하세요. **점 표시 범위**는 별도 설정입니다. 원본 점이 필요하면 **전체 유효 행 표시**를 선택합니다. 표본 미리보기에서 빠른 Canvas를 먼저 선택한 뒤 전체 점으로 전환할 수도 있습니다.
-
-한 계열에 유효한 점이 10,000개 이상이고 같은 크기와 스타일의 원으로 표시할 수 있으면 점을 묶어서 그립니다. 점 개수와 좌표는 유지되며, 마우스로 점을 가리켜 값을 보거나 대시보드에서 점을 클릭해 다른 차트를 필터링할 수 있습니다. 포인터는 점을 둘러싼 작은 사각형 안의 관측값을 선택합니다. 겹친 반투명 점은 일반 Canvas와 색 농도가 다를 수 있습니다. 밀집 구간의 정확한 개수가 필요할 때는 **전체 2D 밀도 보기**를 사용하세요.
-
-렌더러 옆에 현재 적용된 방식이 표시됩니다. 가변 크기 버블이나 점별 스타일, 영역 선택·강조에는 일반 Canvas를 사용합니다. 빠른 Canvas를 선택한 상태에서 큰 산점도·버블 차트의 영역 선택을 켜면 원본 점을 나누어 그립니다. 선택한 점의 강조는 그리기가 끝나면 표시되고, 영역 선택을 끄고 필터를 해제하면 조건에 맞는 계열은 다시 빠른 Canvas로 표시됩니다. 렌더러 선택은 현재 브라우저에 저장되며 이후 여는 대시보드에도 적용됩니다.
-
-![24,001개의 기온과 전력 사용량 관측값을 그린 산점도. 렌더러 선택 옆에 빠른 Canvas 활성 상태가 표시됩니다.](../images/ko-guide/scatter-fast-canvas.webp)
-
-## 큰 산점도에서 원본 점까지 확인하기
-
-1. 차트 빌더에서 그룹과 크기 매핑이 없는 단일 산점도의 X·Y축을 지정하고 **전체 2D 밀도 보기**를 누릅니다. 점 표시 한도를 넘어도 이 버튼을 사용할 수 있습니다. 색은 각 구간에 속한 유효 행 수를 나타냅니다.
-2. 살펴볼 셀을 클릭하거나 **밀도 셀** 목록에서 선택합니다. 기존 필터에 해당 셀의 X·Y 범위가 추가되고, 그 안의 원본 점을 전체 표시 모드로 조회합니다. 셀 하나도 점 한도를 넘으면 필터로 범위를 더 좁히세요.
-3. **전체 밀도로 돌아가기**로 다른 영역을 탐색합니다. **산점도로 돌아가기**를 누르면 처음 선택한 점 표시 모드와 표본 크기를 복원합니다.
-
-![기온과 전력 사용량 240,001행의 밀도 차트. 색이 진한 구간을 클릭하거나 위의 밀도 셀 목록에서 선택하면 해당 구간의 원본 점을 볼 수 있습니다.](../images/ko-guide/scatter-density.webp)
-
-## 축을 바꿔 보거나 산점도와 선을 함께 읽기
-
-**데이터 매핑**의 X축·Y축 아래에서 컬럼 이름을 누르면 해당 축의 미리보기가 바뀝니다. 화살표로 이전·다음 후보를 차례로 비교할 수 있고, 멀리 떨어진 컬럼은 기존 검색 선택기로 찾을 수 있습니다. 각 축에는 선택한 컬럼 주변의 후보가 최대 5개 표시됩니다.
-
-- **산점도에서 같은 측정값의 흐름 보기** — **X별 평균 Y를 선으로 연결**을 켭니다. 예를 들어 온도별 측정값을 점으로 유지하면서, 같은 온도에서 관측된 값의 평균을 X 순서대로 연결합니다. 그룹이 있으면 그룹별로 그리며, 서로 다른 X가 두 개 이상일 때 선이 나타납니다. 표본 모드에서는 화면에 표시된 표본이 계산 기준입니다.
-- **다른 측정값을 선으로 겹치기** — **막대 또는 산점도 + 선**을 고르고 **주 측정값을 점으로 표시**를 켭니다. 예를 들어 월별 매출을 왼쪽 축의 점으로, 월별 반품량을 오른쪽 축의 선으로 볼 수 있습니다. 두 값 모두 선택한 집계 방식으로 계산하므로 각 축의 단위를 확인하세요.
-
-![산점도 편집 화면에서 X축·Y축 빠른 선택과 X별 평균선 표시](../images/ko-guide/chart-quick-axes.webp)
-
-## 공통 X와 여러 Y로 차트 만들기
-
-차트 빌더의 **다중 차트**에서 X를 하나 정하고 Y 컬럼을 여러 개 선택하면 측정값별 별도 차트를 생성합니다. 시간 X의 축 해석·집계 단위·시간대와 필터를 공유합니다. 단위가 다른 측정값을 각각 비교할 때 적합합니다. 같은 단위의 여러 선을 한 그래프에 겹치려면 단일 차트의 **다중 측정값**을 사용합니다. [다중 차트 사용법](guide/multiple-charts.md)을 참고하세요.
-
-## AI와 개발 계약
-
-Agent의 `chart_catalog` 도구와 `GET /api/chart-catalog`는 47종의 시간축·다중 측정값·추가 입력 계약을 제공합니다. `ChartConfig`의 `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth`, `max_points`를 제안에 사용할 수 있습니다. 서버 실행과 AI 제안은 같은 입력 검증을 사용합니다.
-
-## 차트 결과를 CSV로 저장
-
-미리보기 우측의 **차트 내보내기 → 차트 결과 행 (CSV)**를 선택하세요. 다중 차트에서는 각 카드의 내보내기 아이콘을 사용합니다. 막대 차트의 집계값이나 산점도에 사용한 표본처럼, 현재 차트가 받은 결과 행을 저장합니다. 표본 설정과 필터가 그대로 적용되며 추가 데이터 조회가 발생하지 않습니다. 전체 원본 데이터는 작업공간 상단의 **내보내기 → 원본 데이터 · 전체 행**에서 받을 수 있습니다.
+The agent's `chart_catalog` and `GET /api/chart-catalog` describe the 47 chart contracts, including time and multiple-measure support. Proposals and execution share validation for fields such as `x_type`, `time_unit`, `time_zone`, `measures`, `dimensions`, `secondary_y`, `lower`, `upper`, `target`, `bandwidth` and `max_points`.

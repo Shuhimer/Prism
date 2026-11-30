@@ -1,50 +1,46 @@
-# 탐색 표의 필터·정렬·헤더 분포
+# Filtering, sorting and header distributions
 
-[데이터 탐색](data-exploration.md) · [대시보드 편집과 보고 보기](dashboards.md)
+English · [한국어](exploration-reporting.ko.md)
 
-표를 좁힐 때는 헤더에서 조건을 입력하거나 셀에서 값 하나를 기준으로 필터를 시작하세요. 컬럼 전체의 분포를 자세히 비교하려면 데이터 탐색의 **분포** 탭을 엽니다.
+[Data exploration](data-exploration.md) · [Dashboard editing and reports](dashboards.md)
 
-## 표의 적용 조건 확인하기
+Click the magnifying glass in a column header to enter a filter, or right-click a cell to start with its value. Open **Distribution** in Data exploration for a larger view.
 
-탐색·결과 표에서 적용 중인 필터의 컬럼·조건·값과 정렬을 표 위에서 확인합니다. 조건을 누르면 해당 조건만 해제하고, 정렬 칩은 정렬만 해제합니다. 초기화 아이콘은 표의 필터와 정렬을 모두 해제합니다. 필터는 최대 세 개까지 표시하며 **+N**에서 전체 조건을 엽니다. 대시보드의 작은 테이블 위젯에는 이 요약을 추가하지 않고 기존 필터·정렬 창을 사용합니다.
+## Read the active conditions
 
-## 셀 우클릭과 자료형별 필터
+The chips above an exploration or result table show the column, operator and value. Click a chip to remove that condition. Click the sort chip to remove sorting, or reset to clear both filters and sorting. Up to three filters are visible. Open **+N** for the rest. Small dashboard tables provide these controls in their filter and sort dialog.
 
-셀을 우클릭하면 해당 컬럼을 오름차순·내림차순으로 정렬하고 정렬을 해제할 수 있습니다. 문자 셀은 해당 값 일치·제외와 텍스트 포함·미포함, 숫자·날짜 셀은 해당 값보다 큰 값·작은 값 비교를 바로 적용합니다. 결측 셀은 결측 포함·제외로 처리합니다.
+## Filter and sort by type
 
-헤더의 돋보기는 해당 컬럼을 선택한 필터 창을 엽니다. 문자에는 포함·미포함·시작·끝·일치·불일치, 숫자·날짜에는 일치·불일치·초과·이상·미만·이하를 제공합니다. 숫자는 숫자 입력, 날짜·일시는 날짜·일시 입력, 참·거짓은 선택 입력으로 표시합니다. 모든 자료형에서 결측 여부를 필터링할 수 있습니다. 컬럼 자료형은 원천 메타데이터를 사용하며 일반적인 메모리 결과 표는 값의 기본 자료형을 사용합니다.
+Right-click any cell to sort ascending, sort descending or clear the column's sort. Text cells offer equality, exclusion, contains and does not contain. Numeric and date cells also offer comparisons against the selected value. A missing cell offers inclusion or exclusion of missing rows.
 
-정렬은 **최대 5개 컬럼**을 순서대로 적용합니다. 새 컬럼을 클릭하면 뒤 순위에 추가되며 같은 컬럼을 다시 클릭하면 오름차순 → 내림차순 → 해당 컬럼 해제 순서입니다. 헤더의 `1↑`, `2↓`가 우선순위와 방향을 나타냅니다. **필터 및 정렬 → 정렬 우선순위**에서 방향 변경, 위·아래 이동, 개별 제거와 전체 정렬 해제를 사용할 수 있습니다. 여섯 번째 컬럼은 기존 정렬을 제거한 뒤 추가합니다. 결측값은 방향과 무관하게 마지막에 표시하며 서버 표는 전체 행에 정렬·필터를 적용한 뒤 보이는 부분을 조회합니다.
+The header magnifier opens the filter dialog for that column. Text supports contains, starts with, ends with, equals and their applicable negative operators. Numbers, dates and timestamps support equality, inequality and open or inclusive bounds. The editor uses number, date/time or Boolean inputs as appropriate. All types allow a missing-value condition. Source tables use column metadata. In-memory result tables use native value types.
 
-## 헤더 요약으로 분포 빠르게 보기
+Click a **header name or arrow** to sort immediately. Click again to reverse, then again to remove. Sort by up to **five columns** in priority order. A new column is appended. Header badges such as `1↑` and `2↓` show priority and direction. Use **Filter and sort → Sort priority** to reverse, reorder or remove keys. Remove a key before adding a sixth. Missing values sort last in either direction. Server tables apply filters and sorting before returning visible rows.
 
-**헤더 컬럼명·화살표를 클릭하면 표에 바로 정렬이 적용됩니다.** 설정창으로 이동하지 않습니다. 돋보기를 클릭하면 필터·정렬 창이 열립니다.
+<a id="헤더-요약으로-분포-빠르게-보기"></a>
 
-**필터 및 정렬** 옆의 **헤더 요약**은 기본 꺼짐입니다. 켜면 헤더 바로 아래에서 숫자 히스토그램과 범주별 빈도를 봅니다. 숫자 히스토그램의 X축에는 값이 표시됩니다. 전체·표본 기준과 처리 행 수는 요약의 툴팁·접근성 설명과 더보기 팝업에서 확인합니다. 구간과 개수도 마우스를 올려 확인할 수 있습니다. 표의 필터를 바꾸면 요약도 갱신되고 정렬만 바꾸면 그대로 유지됩니다. 숫자 이외의 날짜·일시·문자·참/거짓은 현재 값별 빈도 분포입니다.
+## Use header summaries
 
-숫자 막대를 **클릭**하거나 구간을 **드래그**하면 해당 구간으로 표를 필터링합니다. 구간 경계에 맞춰 선택하며 상한은 마지막 구간만 포함합니다. 키보드는 화살표로 이동하고 Shift로 범위를 늘린 뒤 Enter로 적용합니다. 같은 컬럼에서 다시 선택하면 기존 헤더 선택만 교체하며, 수동 필터와 다른 컬럼의 조건은 유지합니다. 요약의 X 버튼은 해당 헤더 선택을 해제합니다.
+**Header summary** is off by default. Turn it on beside **Filter and sort** to see histograms with numeric X-axis values, or value frequencies for text, dates, timestamps and Booleans. Hover for bin bounds and counts. The tooltip, accessibility description and expanded distribution identify the scope and number of rows. Filtering refreshes summaries. Sorting alone can reuse them.
 
-문자형은 **빈도 상위 10개**만 표시합니다. 나머지 항목이 있으면 작은 **더보기(…)** 버튼을 누릅니다. 작은 팝업에서 검색하고 목록만 스크롤하여 50개씩 분포를 조회하며, 최대 50개 값을 선택해 포함 또는 제외할 수 있습니다. 검색·페이지를 바꾸어도 선택은 유지됩니다. 헤더의 문자 막대도 클릭·드래그로 여러 값을 선택할 수 있습니다.
+Click a numeric bar, or drag across bars, to filter a range. The selection snaps to bin edges. Only the last bin includes its upper endpoint. Use arrow keys to move, Shift to extend, and Enter to apply. A new selection replaces the previous header selection on that column. Manual filters and other columns stay active. Use × to clear the header selection.
 
-![문자형 컬럼의 더보기에서 범주를 검색하고 선택해 포함·제외하는 팝업](../images/header-brush-7684db9/06-category-distribution-popup.png)
+Text columns show the **ten most frequent values**. Open **More (…)** to search and scroll through frequencies fifty at a time. Include or exclude up to fifty selected values. Selections persist across searches and pages. You can also click or drag over visible category bars.
 
-분포 요약이 표본이어도 선택한 필터는 서버에서 **전체 원천 데이터**에 적용합니다. 팝업의 빈도와 비율은 현재 요약 처리 범위 기준입니다. 서버 표는 필터 결과가 10만 행 이하이면 전체, 초과하면 기본 무작위 10,000행을 집계합니다. 화면에 보이는 영역과 소량의 여유 컬럼만 순차 조회합니다. 일반 분석 결과처럼 이미 메모리에 있는 표는 전달된 결과의 필터 적용 행을 사용합니다. 작은 대시보드 표는 헤더를 우클릭한 뒤 **헤더 요약 표시**로 켤 수 있습니다. 요약을 켜도 행·열 스크롤과 헤더의 정렬·돋보기를 계속 사용할 수 있습니다.
+Server-side filters apply to the **entire source** even when a summary uses a sample. Counts and percentages in the popup use the summary scope. Up to 100,000 filtered rows, server summaries use all rows. Above that, the default is a random sample of 10,000. Summaries load progressively for visible columns and a small buffer, on a queue separate from row requests. In-memory tables summarize filtered result rows. On small dashboard tables, right-click the header and select **Show header summary**. Scrolling, header sorting and filtering remain available.
 
-행을 조회하는 요청과 헤더 요약 요청은 별도 대기열에서 처리합니다.
+## Choose the data scope
 
-## 조회 기준과 행 수
+Exploration defaults to **All rows** up to and including 100,000 rows and **Random sample, 10,000 rows** above that. Change the scope and click **Apply** to refresh the miniature and detailed charts together. While you edit the sample size the previous result stays visible.
 
-처음 열 때 **100,000행 이하이면 전체 행**, **100,000행을 초과하면 무작위 표본 10,000행**을 기본으로 선택합니다. 상단 **조회 기준**을 바꾸고 **적용**을 누르면 미니 분포와 상세를 같은 기준으로 다시 조회합니다. 숫자 입력 중에는 이전 결과를 유지합니다.
-
-| 조회 기준 | 동작 |
+| Scope | Rows used |
 | --- | --- |
-| 전체 행 | 서버에서 전체 데이터를 집계합니다. 행 수 제한을 적용하지 않으며 큰 데이터는 시간이 걸릴 수 있습니다. |
-| 무작위 표본 | 사용자가 지정한 N행을 중복 없이 추출합니다. 기본 N은 10,000입니다. 저장된 데이터셋의 같은 버전에서는 컬럼 간 동일한 행을 사용하며 다시 조회해도 같은 표본입니다. |
-| 처음 N행 | 원본 행 순서의 앞 N행입니다. 시간순 정렬이나 무작위 추출을 하지 않습니다. |
-| 마지막 N행 | 원본 행 순서의 뒤 N행입니다. 최신 시간의 N행을 뜻하지 않습니다. |
+| All rows | Aggregate the full dataset on the server. Large datasets take longer. |
+| Random sample | Sample N rows without replacement. For a saved version, the same rows are used across columns and repeat requests. |
+| First N | First N in source order. |
+| Last N | Last N in source order. These may have any timestamp. |
 
-N은 1~1,000,000 정수로 입력합니다. N이 원본 행 수보다 크면 오류 없이 전체 행을 사용하고 **전체 행**으로 표시합니다. 가상 데이터셋은 조인·재생성 시 행 순서가 달라질 수 있습니다. 무작위 표본도 전체 분포와 차이가 있을 수 있으므로 실제 조회 행 수와 전체 행 수를 함께 확인하세요.
+Enter an integer from 1 to 1,000,000. An oversized request uses all rows and displays **All rows**. The denominator for percentages includes every retrieved row, including missing and invalid values. Other valid categories are grouped under Other. Check the actual row count when interpreting a sample.
 
-백분율의 분모는 결측·유효하지 않은 값을 포함한 **실제 조회 행 전체**입니다. 상위 범주 외의 유효 값은 기타 범주에 포함합니다. 전체/무작위/마지막 조회와 가상 데이터는 백그라운드 작업으로 처리하고, 클러스터에서는 기존 작업 큐를 사용합니다. 서버 권한·원본 상태에 따른 실패는 상세의 **다시 시도**로 재조회합니다. 결과는 데이터 버전과 조회 기준별로 분리하여 캐시합니다.
-
-대형 조인·피벗 분포가 SQL 실행기로 전환되면 부분 조회는 전체 컬럼의 논리 정렬 순서를 사용해 컬럼 간 표본 행을 맞춥니다. 파일 데이터는 파일 행 순서를 유지합니다. 가상 데이터의 처음·마지막은 시간순 의미가 아니며, 전체 논리 정렬 때문에 부분 조회도 큰 연산이 될 수 있습니다.
+Full, random, last-row and virtual queries use background jobs and the cluster queue where available. Retry a failed request from the detail view. The cache distinguishes versions and scopes. Files retain physical row order. Joins and rebuilt virtual datasets can change order. When a large join or pivot uses the SQL executor, partial queries align samples across columns by logical order over all columns. Sorting can be expensive even for a small requested sample.

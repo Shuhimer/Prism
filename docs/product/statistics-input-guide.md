@@ -1,151 +1,115 @@
-# 통계·예측 입력과 결과 확인
+# Statistical and predictive inputs and results
 
-[목적별 분석 가이드](analysis-guide.md) · [사용자 가이드](user-guide.md) · [이전 분석 방법 입력·결과 검토 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/analysis-model-input-result-review.md) · [기존 화면 검토](https://github.com/Shuhimer/prism/blob/main/docs/validation/audit36-statistics.md)
+English · [한국어](statistics-input-guide.ko.md)
 
-이 문서는 입력 조건과 결과 해석이 가까운 방법을 함께 설명하므로, 아래 절 제목은 분석 메뉴의 주분류와 일대일 대응하지 않을 수 있습니다.
+[Analysis guide](analysis-guide.md) · [User guide](user-guide.md) · [Model input review](https://github.com/Shuhimer/prism/blob/main/docs/validation/analysis-model-input-result-review.md) · [Statistical screen review](https://github.com/Shuhimer/prism/blob/main/docs/validation/audit36-statistics.md)
 
-## 처음 실행하기
+Methods with similar inputs or interpretations are grouped here even if they appear in different menu areas.
 
-데이터를 등록한 뒤 데이터 관리나 데이터 탐색에서 **기초 통계 분석**을 누릅니다. 기술통계 설정에는 범주형을 포함한 전체 컬럼이 데이터셋 순서로 선택됩니다. 분석할 컬럼을 확인하고 필요하면 선택을 줄인 뒤 **분석 실행**을 누르세요. 설정을 여는 것만으로 분석이 실행되지는 않습니다. 완료 후 **결과 해석**과 원래 결과 표를 함께 읽고 유효·제외 관측 수를 확인합니다.
+## First run
 
-## 실행 수치에 따른 결과 해석
+From Data management or Data exploration select **Basic statistical analysis**. Descriptive statistics initially selects every column, including categorical columns, in source order. Narrow the selection if needed, then run. Opening settings does not execute the analysis. Read the interpretation with the original table, valid count and exclusions.
 
-분석을 실행하면 **결과 해석**에서 해당 실행의 수치와 읽는 방법을 함께 확인합니다. 102개 분석 방법의 결과를 대상으로 하며, 고정된 방법 설명과 실제 실행 결과를 구별합니다. 사용한 관측 수·선택 범위를 먼저 확인하고, 검정은 효과·검정통계량·p값·구간, 예측은 평가 지표와 평가 자료, 탐색은 분포·군집·성분 등의 수치를 원래 표와 대조하세요. 방법마다 제공하는 수치가 다르며 없는 통계량이나 실패한 컬럼의 값을 만들어 표시하지 않습니다.
+## Interpret the values from a run
 
-- **검정과 구간:** 작은 p값은 효과의 크기나 업무 중요도를 뜻하지 않습니다. 큰 p값으로 차이가 없거나 정규성이 증명됐다고 판단하지 마세요. 여러 컬럼의 원래 p값과 Holm 보정값, 점별 구간과 동시 구간을 구분합니다.
-- **설명·예측:** 계수와 변수 중요도는 인과 효과가 아닙니다. 홀드아웃·교차검증과 학습 자료의 지표를 구별하고, 시계열 예측은 시간 순서와 예측 구간의 의미를 확인합니다. 예측 정확도나 미래 성과를 보장하지 않습니다.
-- **탐색·비지도 분석:** 군집·성분·이상 후보·연관 규칙은 선택한 자료와 설정에서 얻은 탐색 결과입니다. 실제 집단·오류·원인 관계가 입증된 것으로 확대하지 마세요.
+For each of the 102 methods, result interpretation relates **returned values** to the analysis. Confirm rows and scope before comparing effects, test statistics, p-values, intervals, predictive metrics, clusters or components. A missing statistic or failed column stays unavailable. Check that you are looking at the intended saved run.
 
-결과 해석은 반환된 숫자를 설명하는 안내이며, 자료 수집 설계·독립성·대표성·모형 가정의 성립을 인증하지 않습니다. 계산할 수 없는 수치, 저장되지 않은 지표, 제외 행 및 표본·근사 범위는 결과 표와 실행 세부 정보에서 확인합니다. 입력을 바꾸기 전에 저장된 결과가 어느 실행에 해당하는지도 확인하세요.
+- A small p-value does not measure practical effect size. A large p-value does not prove equality or normality. Distinguish raw from Holm-adjusted p-values, and pointwise from simultaneous intervals.
+- Coefficients, variable importance and simulation describe associations or model sensitivity. Evaluate predictions using the reported training, holdout or cross-validation design, and preserve chronology for time series.
+- Clusters, components, flagged outliers and rules depend on the cohort and settings. Check collection design, independence, representativeness and model assumptions separately.
 
-![매출 데이터의 기술통계 해석과 컬럼별 결과표](../images/ko-guide/analysis.webp)
+In the example sales data, mean sales per transaction are about 109.82 million and the median is 106 million. Use the column-level table for other counts and ranges. [Read the worked example](guide/read-results.md)
 
-예제 매출 데이터에서 거래 한 건의 평균 매출은 약 109.82백만원이고 중앙값은 106백만원입니다. 다른 지표의 유효값과 범위는 아래 표에서 컬럼별로 확인할 수 있습니다. [예제로 첫 분석 결과 읽기](guide/read-results.md)
+![Descriptive statistics, interpretation and per-column summaries](../images/en-guide/analysis.webp)
 
-## 여러 컬럼의 결과 비교와 진단
+## Compare columns and diagnostic plots
 
-정규성 검정·독립 컬럼 검정은 선택한 컬럼을 각각 분석하고 **하나의 비교표**에 정리합니다. 컬럼명 바로 옆 상태에서 성공·실패 여부를 확인하고, 각 컬럼의 사용 행 수와 실패 사유를 살펴볼 수 있습니다. 표의 행을 클릭하거나 셀에 포커스를 두고 Enter/Space를 누르면 해당 컬럼의 결과로 전환됩니다. 표를 정렬·필터해도 선택은 원래 컬럼에 연결됩니다.
+Normality tests and independent-column tests produce one comparison table. Each row identifies success or failure, rows used, reason for failure and available statistics. Select a row with a click, Enter or Space to inspect that column. Sorting and filtering preserve selection by column identity.
 
-정규성 검정의 선택 결과에는 **검정에 사용한 동일 관측값의 Q–Q 그림**을 표시합니다. 그림은 최대 5,000개 좌표로 줄여 표시할 수 있지만 검정의 사용 행 수나 p값을 바꾸지 않습니다. 여러 컬럼의 p값과 Holm 보정값을 구별하고, 큰 p값만으로 정규성이 증명됐다고 판단하지 마세요. 실패한 컬럼을 선택하면 사유를 표시하며 이전 컬럼의 그림을 남기지 않습니다.
+The normality Q–Q plot uses the observations tested. Display thinning to 5,000 points does not change the p-value or analysis N. Failed columns show their reason and clear the previous chart. **Send selected plot to dashboard** creates an unplaced widget. Open the board from the completion prompt and place the highlighted object. Dashboard filters do not refit stored analyses.
 
-**선택한 그림을 대시보드로 보내기**로 저장하면 미배치 상태로 추가됩니다. 완료 안내의 **대시보드에서 배치**로 대상 보드를 열고, 강조된 객체의 **배치**를 누르세요. 저장된 분석 결과는 실행 당시의 결과이며 필터 변경에 따라 재검정하지 않습니다.
+![An analysis result with its Q–Q plot](../images/en-guide/qq-result.webp)
 
-## 기술통계·분포
+<a id="기술통계분포"></a>
 
-기술통계는 문자·날짜·숫자 컬럼별로 요약합니다. 기본 선택은 범주형을 포함한 전체 컬럼이며 원본 데이터셋 순서를 따릅니다. 수치형 일부만 자동 선택하지 않으며, 필요한 컬럼으로 직접 좁힐 수 있습니다. ECDF·Q-Q 그림은 여러 측정 컬럼을 독립적으로 실행하고 비교 표에 유효·제외 행 수를 표시합니다. 정규성 검정도 같은 표에서 여러 컬럼을 비교할 수 있지만, 메뉴의 주분류는 통계적 추론·검정입니다. 한 컬럼이 실패해도 다른 성공 컬럼의 결과는 남습니다. 정규성·여러 검정의 원래 p-value와 Holm 보정 p-value는 구분하세요.
+## Descriptive statistics and distributions
 
-기술통계 결과의 기본 행 순서는 원본 데이터셋의 컬럼 순서입니다. 일부 컬럼을 먼저 선택한 뒤 전체 선택하거나 자동 추천·API로 실행해도 같은 기준으로 표시합니다. 표 헤더에서 직접 정렬하면 선택한 정렬이 우선하며, 정렬을 초기화하면 원본 컬럼 순서로 돌아갑니다.
+Descriptive summaries cover text, dates and numbers and may include completely empty columns for missingness. Default result order follows source columns even after select-all, recommendations or API submission. Header sorting overrides the default until reset. ECDF, Q–Q and normality analyze each measure independently, reporting valid/excluded rows. One failure preserves other results. Normality belongs to inference in the menu.
 
-정규성은 유효값 3–10,000개를 지원합니다. 5,000개를 초과하는 Shapiro–Wilk p-value의 정확도에는 제한이 있으며, 큰 표본의 작은 p-value가 업무상 큰 차이를 뜻하지 않습니다. Q-Q와 함께 판단하세요. 자동 범위가 표본을 선택하면 표본 기준임을 확인합니다. ECDF는 선택 범위의 고유값 5,000개까지 정확한 계단을 표시하고, 더 많은 고유값은 표시용 구간 근사임을 명시합니다. 명시적 표본을 선택하면 통계의 관측 범위 자체가 바뀝니다.
+Normality accepts 3–10,000 valid observations. Shapiro–Wilk p-values above 5,000 observations have limited accuracy. Review Q–Q and effect magnitude, especially in large samples. ECDF displays exact steps up to 5,000 unique values in scope and identifies binned display approximations above that. Explicit sampling changes the actual analysis cohort.
 
-## 대응 검정
+## Paired tests
 
-대응 t 검정·Wilcoxon은 **같은 대상의 두 관측값이 같은 행**에 있어야 합니다. 단순히 행 수가 같은 별도 관측을 짝으로 해석하지 마세요.
+Paired t and Wilcoxon require two measurements from the same subject on the same row. Equal sample sizes alone do not establish pairing. If paired differences have zero variance, paired t preserves the effect and degenerate interval but leaves t/p unavailable. Wilcoxon can use constant nonzero differences; all-zero differences are rejected. Review symmetry of differences, independence across pairs, zero handling, continuity correction and the reported tail/approximation.
 
-대응 t 검정은 대응 차이의 분산이 없으면 효과와 퇴화 구간은 남기고 t·p값을 계산 불가로 표시합니다. Wilcoxon 부호순위 검정은 0이 아닌 차이가 모두 일정해도 실행할 수 있으며, 모두0인 차이는 거절합니다. 두 방법의 입력 조건은 다릅니다. Wilcoxon은 차이 분포의 대칭성과 독립적인 쌍을 검토하고, 현재 구현의 영차이 제외·연속성 보정·점근 양측 검정 설정을 결과 설명에서 확인하세요.
+## One population: proportions, signs and categories
 
-## 한 모집단의 비율·중앙값·범주 분포
+**Exact binomial.** Select a categorical column, typed success state, reference probability and two-sided, less or greater alternative. At least one valid trial and at most two observed states are required. Text, Boolean and finite numeric codes keep their identity (`1`, `"1"` and `true` differ). Constant all-success/all-failure columns are valid. Supply an unobserved success state of the same type when necessary. Review successes/trials, observed proportion, difference from reference, exact p-value and the pointwise Clopper–Pearson interval for the chosen alternative.
 
-**정확 이항 검정**은 독립된 시행의 성공 비율을 미리 정한 기준 비율과 비교합니다. 범주 컬럼 하나와 성공 상태를 지정하고 양측·미만·초과 대립가설을 선택하세요. 문자, Boolean, 유한한 숫자 코드를 지원하며 숫자 `1`, 문자 `"1"`, Boolean `true`를 구별합니다. 유효 시행이 1개 이상이고 관측된 상태가 최대 두 개여야 합니다. 모두 성공하거나 모두 실패한 상수 컬럼도 유효합니다. 성공 상태가 관측되지 않은 상수 자료에서는 같은 자료형의 성공 상태를 명시합니다. 결과에서 성공 수·시행 수, 관측 비율, 기준과의 차이, 정확 p값과 선택한 대립가설에 맞는 Clopper–Pearson 비율 신뢰구간을 함께 확인하세요. 이 구간은 선택한 비율의 점별 구간입니다.
+**One-sample sign test.** Compare counts above and below a reference median for up to 30 numeric columns independently. The UI accepts exact integer references within ±9,007,199,254,740,991. Ties count toward valid observations but not tested trials. At least one nontie is required. Examine the continuity assumption and impact of ties for discrete data. The interval estimates the probability of a positive sign among nonties, rather than the median itself. Compare raw and Holm-adjusted p-values in one table and open column details for ties, reference and pointwise intervals.
 
-**단일표본 부호 검정**은 기준 중앙값보다 큰 값과 작은 값의 수를 비교합니다. 숫자 컬럼을 최대 30개까지 각각 분석합니다. 화면에서 정수 기준값은 정확한 수치 구별을 위해 −9007199254740991부터 9007199254740991 사이만 입력할 수 있습니다. 기준과 같은 값은 동률로 따로 세고 검정의 유효 시행 수에서 제외합니다. 최소 하나의 비동률 관측이 필요하고 모두 동률이면 해당 컬럼은 실행할 수 없습니다. 결과의 전체 유효 관측 수에는 동률이 포함되므로 검정에 사용한 비동률 수와 구별하세요. 연속 분포에서의 중앙값 비교 해석을 확인하고, 이산값·동률이 많으면 중앙값만으로 결론을 확대하지 마세요. 표시되는 구간은 비동률 관측 중 양의 부호 확률의 구간이며 **중앙값 신뢰구간이 아닙니다**. 여러 컬럼을 실행할 때의 Holm 보정과 각 컬럼의 점별 구간도 구별합니다.
+**Chi-square goodness of fit.** Compare one column against a prespecified distribution. Supply 2–20 possible categories, each with positive probability, summing to one. Keep possible unobserved categories and resolve any observed undeclared category. Degrees of freedom are categories minus one; no distribution parameters are fitted from these data. If an expected count is below one or more than 20% are below five, Auto simulates multinomial counts under the specified null using Monte Carlo. Otherwise it uses the asymptotic test. You can explicitly request Monte Carlo. Inspect repetitions, seed, p-value resolution and simulation standard error. If asymptotic-only is requested despite sparsity, p is unavailable but counts, statistic, Cohen's w and Pearson residuals remain. Residuals are descriptive.
 
-**카이제곱 적합도 검정**은 범주 컬럼 하나의 빈도를 미리 정한 분포와 비교합니다. 두 컬럼의 관계를 검정하는 카이제곱 독립성 검정과 입력이 다릅니다. 가능한 범주 2–20개와 각 범주의 양의 기대 확률을 모두 지정하고 합을 1로 맞추세요. 관측되지 않았더라도 가능한 범주는 확률표에 남겨야 합니다. 지정하지 않은 범주가 관측되면 실행을 막습니다. 이 경로는 자료에서 분포 매개변수를 추정하지 않으며 자유도는 범주 수에서 1을 뺀 값입니다. 기대빈도가 1 미만이거나 기대빈도 5 미만인 범주가 20%를 넘으면 기본 자동 모드는 지정한 귀무분포에서 다항 빈도를 모의 생성하는 Monte Carlo 검정을 사용합니다. 기대빈도가 충분하면 점근 검정을 사용하며, 사용자가 Monte Carlo 방식을 직접 선택할 수도 있습니다. 반복 횟수·난수 시드와 p값의 해상도·모의 표준오차를 함께 확인하세요. Monte Carlo p값은 정확 열거값이 아닌 재현 가능한 모의 추정값입니다. 작은 기대빈도에서 점근 방식만 명시하면 p값을 제공하지 않지만 관측·기대빈도, 통계량, Cohen의 w와 Pearson 잔차는 남깁니다. 잔차는 범주별 유의성 검정 결과가 아닙니다.
+All three use complete valid observations in Auto/Full (strict) with no random or recent-window option. Missing and nonfinite numeric codes are excluded; empty strings remain categories. Review sample design and power in addition to operational minima.
 
-세 검정은 **자동·전체(엄격)**에서 전체 유효 관측을 사용하고 무작위 표본·최근 구간을 지원하지 않습니다. 결측과 유한하지 않은 숫자 코드는 제외되며 빈 문자열은 범주로 남습니다. 결과는 표 중심으로 제공됩니다. 최소 행 수를 넘었다고 독립성·대표성·충분한 검정력이 확인된 것은 아닙니다.
+## Correlation and association
 
-부호검정에서 여러 컬럼을 선택하면 위처럼 컬럼별 p값·Holm 보정값·사용 행 수를 한 표에서 비교합니다. **컬럼별 상세**를 열어 동률과 기준값, 구간을 확인하고 **대시보드로 보내기**로 결과를 보고 화면에 연결합니다.
+Each correlation coefficient uses pairwise valid observations. Inspect **Result tables → Valid observations per pair**: in a 12-row dataset a pair with four joint observations has n=4. Pearson constants and pairs with fewer than three valid values have blank entries. Kendall tau-b needs variation in both paired columns.
 
-## 상관·연관 분석
+Apriori treats a row as a transaction and numeric 0/1 columns as items. Missing transactions are excluded rather than interpreted as absent items. Record support, confidence, lift, parameters and sampling scope. Rules establish association only.
 
-상관행렬은 **컬럼 쌍마다** 유효한 관측을 사용합니다. 계수와 함께 표시되는 **n**은 해당 두 컬럼에 모두 유효값이 있었던 행 수입니다. 예를 들어 12행 중 두 컬럼이 함께 관측된 행이 4개라면 그 계수는 4개 관측으로 계산됩니다. **분석 결과 테이블 → 변수 쌍별 유효 관측 수**에서 계수별 근거 행 수를 확인할 수 있습니다. Pearson의 상수 쌍 또는 유효값3개 미만인 쌍은 비워 두며, Kendall tau-b는 두 대응 컬럼 모두에 변동이 있어야 실행됩니다.
+## Regression and classification
 
-![같은 12행 데이터에서 x와 y는 8개, y와 z는 4개 관측을 사용한 상관계수 표](../images/ko-guide/correlation-pair-counts.webp)
+Select numeric predictors distinct from the target. Regression needs a numeric target, classification a class label. Encode categorical predictors in preparation. Missing/nonfinite rows are excluded. Confirm usable N before running. Compare regularization, trees/depth, kernel/C, quantile or PLS components as available. Tuning on supported paths uses training data with a separate evaluation holdout. Additional catalog methods use declared `algorithm_parameters` and do not automatically tune or retain full-row model assets. Supported supervised methods provide scenarios through stored JSON prediction state capped at 8 MB. Avoid random holdouts for repeated subjects or time-dependent observations.
 
-Apriori는 한 행을 거래로, 선택한 숫자0/1 컬럼을 항목으로 사용합니다. 결측 거래는 부재(0)로 바꾸지 않고 제외합니다. 지지도·신뢰도·향상도는 연관성이며 원인·예측 정확도가 아닙니다. 기본 분석과 매개변수·표본 범위를 함께 기록하세요.
+### Poisson count regression
 
-## 회귀·분류
+Select a nonnegative integer count target and 1–20 numeric predictors. At least 12 valid observations are required. Training N must exceed the number of coefficients including the intercept and contain a positive count. Counts must survive conversion exactly. A constant positive target can be valid, but exact predictor dependence and nonconvergence are checked separately.
 
-독립변수는 수치형이며 목표 변수를 독립변수에 중복해서 선택하지 않습니다. 분류에서는 클래스 목표, 회귀에서는 수치 목표를 선택합니다. 결측·무한대 행은 제외되며 실행 전에 유효 행 수를 확인할 수 있습니다. 문자형 범주는 전처리에서 인코딩합니다.
+The current model assumes equal exposure across observations and accepts no offset. Check observation period, event opportunity, independence and conditional mean/variance. Pearson dispersion is a diagnostic. Standardization uses training statistics only. Coefficients and intervals return to original predictor units. Exponentiated coefficients are conditional mean count ratios per one-unit predictor change with other inputs held fixed. Intervals are pointwise asymptotic Wald intervals. Overflowing ratios are unavailable. Separate holdout mean Poisson deviance, MAE and RMSE from training diagnostics. Simulations compare conditional mean counts.
 
-모델별 설정에 표시되는 정규화, 트리 수·깊이, 커널·C, 분위수, PLS 성분 수 등을 바꾸어 비교할 수 있습니다. 지원 모델의 튜닝은 학습 데이터 내부에서 수행하고 최종 평가는 별도의 holdout으로 표시합니다. 추가 카탈로그 알고리즘은 명시한 `algorithm_parameters`만 적용하며 자동 튜닝·별도 전체 행 모델 보관은 제공하지 않습니다. 추가된 지도 분류·회귀 16종은 저장 실행의 JSON 예측 상태(최대 8 MB)로 시나리오를 지원합니다. 시계열·반복 측정 데이터에 무작위 holdout을 적용하지 마세요. 예측 및 시뮬레이션은 모델의 민감도이며 인과 효과를 의미하지 않습니다.
+## Time series and change points
 
-### 횟수 결과를 위한 Poisson 회귀
+Autoregression uses one measure and regularly spaced numeric or temporal order. Zoned timestamps retain their zone in forecast tables; charts use a UTC axis. Composite ascending order keys resolve duplicate times and forecast by observation position rather than elapsed time. Separate independent series by filtering or aggregation.
 
-**Poisson 회귀**는 0 이상의 정수 횟수 목표와 수치 설명변수 1–20개를 사용합니다. 유효 관측 최소 12개는 앱의 실행 하한이며, 학습 관측 수는 절편을 포함한 설명변수 수보다 커야 합니다. 학습 자료에는 양의 횟수가 하나 이상 있어야 합니다. 계산용 정수 표현으로 변환할 때 원본 횟수가 달라지는 값은 거절하며 임의로 반올림하지 않습니다. 일정한 양의 횟수 목표는 사용할 수 있지만, 설명변수의 완전한 선형 종속이나 수렴 실패는 별도로 차단합니다.
+CUSUM, Pettitt and ruptures preserve order. Above method limits they use the latest contiguous range in order. Check the selected bounds and N. Configure ruptures cost, algorithm, jump, minimum segment, change count or penalty. The UI explains impossible combinations. A detected boundary identifies a candidate change in level or distribution. Investigate cause and individual anomalies separately.
 
-현재 경로는 관측마다 **같은 노출량**을 전제로 하며 노출량·offset 컬럼을 받지 않습니다. 관찰 기간이나 시행 기회가 다른 횟수 자료를 그대로 비교하지 마세요. 조건부 평균과 분산이 같은 Poisson 가정, 독립 관측, 목표 횟수의 정의를 검토합니다. 학습 Pearson 산포비는 모형에 대한 진단이며 값 하나만으로 가정 충족이나 위반을 확정하지 않습니다.
+## Method and column availability
 
-설명변수의 표준화는 학습 자료로만 계산합니다. 계수와 구간은 원래 설명변수 단위로 되돌려 표시하고, 지수화한 계수는 다른 변수가 같을 때 설명변수 한 단위 변화에 따른 조건부 평균 횟수 비입니다. 신뢰구간은 모형 가정에 따른 점별 점근 Wald 구간이며 예측구간·동시구간·인과 효과가 아닙니다. 표현 가능한 범위를 벗어나는 비율은 비워 표시합니다. 홀드아웃의 평균 Poisson 편차·MAE·RMSE와 학습 진단을 구분하고, 시간·그룹 의존 자료에 무작위 분할을 적용하지 마세요. 시나리오는 저장된 모형의 조건부 평균 횟수를 비교합니다.
+The catalog identifies proven incompatibilities among 102 methods using cached metadata, role coverage, minimum N and server capabilities. Unavailable methods remain visible with reasons. Only the active method needs detailed column eligibility. Missing or approximate evidence remains undecided. Exact distinct/valid counts can establish a minimum violation; the UI shows the requirement and known count. This check does not scan every row.
 
-## 시계열·변화점
+Marginal statistics alone cannot establish joint completeness, group sizes after exclusions, balanced classes, pairing or valid ordering. Preflight on selected inputs checks those combinations and parameters. You must identify target, group, order and event roles based on your design. Check independence, power and assumptions separately. A stale dataset version on an agent request returns `409`; refresh the screen and retry.
 
-자기회귀 예측은 하나의 측정값과 등간격의 숫자·시간 순서가 필요합니다. 시간대가 포함된 시각도 지원하며, 예측 표는 입력 시간대를 유지하고 차트는 UTC 시간축을 표시합니다. 여러 순서 컬럼은 위에서부터 오름차순으로 조합해 동일 시각의 순서를 정합니다. 이 경우 예측 단위는 경과 시간이 아닌 관측 순번입니다. 서로 독립적인 시계열은 먼저 필터·집계로 분리합니다.
+## Automatic selection and input requirements
 
-CUSUM·Pettitt 및 ruptures 변화점 탐지는 시계열 순서를 유지합니다. 처리 한도를 넘으면 모델별 한도 안에서 최근의 연속 구간을 사용하며 무작위 행 표본을 사용하지 않습니다. 선택 구간·사용 행 수는 결과에 표시됩니다. ruptures는 최소 구간 길이, 알고리즘·비용·점프·변화점 수/페널티를 조정할 수 있고 불가능한 조합은 실행 전에 안내합니다. 변화점은 분포나 수준의 경계 탐지이며 개별 이상치나 원인을 자동으로 확정하지 않습니다.
+**Auto-select** reuses complete versioned column profiles for type, valid count, cardinality, dispersion and missingness. Exclude selected target, group, order and event roles from predictors. Current parameters affect eligibility. For example, t-SNE perplexity and UMAP neighbors must be below N, KNN neighbors must fit training N after holdout, and polynomial terms/components and training windows must fit available data. NMF requires nonnegative values and Gamma/Weibull fits positive values. Open the recommendation evidence for minimum N, time window and exclusions.
 
-## 분석 방법·컬럼의 사전 이용 가능성
+On explicit auto-selection only, Hotelling, mixed effects, ICA and Poisson can check joint missingness and dependence on up to 2,000 valid sample rows and 60 leading candidates. These sample checks supplement cached profiles, not catalog availability. They cannot prove full rank across the final training split or predictive value.
 
-현재 102개 방법의 사전 이용 가능성을 확인할 수 있습니다. 현재 데이터셋의 행 수, 역할에 맞는 컬럼을 배정할 수 있는지, 서버 지원으로 실행할 수 없다고 입증된 방법은 목록에서 숨기지 않고 이유를 표시합니다. 전체 방법 카탈로그 상태는 저장된 메타데이터에서 계산하며, 선택한 방법의 필수 역할에 대해서만 각 컬럼의 적합 상태를 보여 줍니다. 행 수는 방법의 최소 필요 하한보다 적을 때에만 차단 근거가 됩니다. 이 하한은 검정력·대표성·가정의 충족을 보장하지 않으며, 하한 이상이라고 분석이 유효하거나 실행에 성공하는 것은 아닙니다.
+Auto-selection preserves compatible configured hypotheses for exact binomial and goodness of fit. If an assigned column becomes unusable, it reports the reason. Choose a different column and redefine its success state or expected distribution yourself. McNemar preserves compatible before/after order, positive state and typed label coding. Actual pairing cannot be inferred from statistics. LP/MILP rows represent constraints: auto-selection avoids incomplete coefficient columns, retains declared objectives/integer variables and does not sample constraints or add unrelated variables. Users declare objective and integrality. Constant coefficients can be valid; size and scale limits still apply.
 
-컬럼 선택 목록에는 숫자·범주·날짜/시간과 같은 역할별 자료형 요구사항, 이미 다른 역할에 사용한 컬럼, 현재 확인된 비호환 사유가 표시됩니다. 사용자가 지정한 결과·집단·순서·사건 역할은 앱이 컬럼명만으로 추론하지 않습니다. 통계 프로필이 없거나 정보가 근사·미확인이라면 판정 불가로 남기며 선택 가능한 상태를 유지합니다. 저장된 전체 고유값·유효값 수처럼 명확한 조건을 확인해 필요한 최소값에 미달할 때에는 필요한 수와 현재 컬럼에서 확인된 값을 사유에 함께 표시합니다. 이용 가능성은 저장된 컬럼 통계와 데이터셋 메타데이터를 이용하며, 이 표시를 위해 전체 행을 새로 훑지 않습니다.
+## Choose a method and follow up
 
-이용 가능성 계산은 저장된 컬럼별 주변 통계만 사용하며, 여러 컬럼 값이 함께 유효한지(교집합)는 계산하지 않습니다. 실제 분석의 기존 사전 검증은 선택된 입력에서 유효 행 수, 컬럼 조합의 완전성, 그룹별 관측 수, 클래스 균형, 매개변수와 시간 순서 등을 확인합니다. 예를 들어 그룹 전체 행 수는 각 그룹의 충분한 숫자 측정값을 증명하지 못하고, 두 컬럼의 같은 행 수는 대응을 증명하지 않습니다. 표본 하한·자료형 적합성과 연구 설계의 타당성을 구분해 해석하세요.
+The [analysis guide](analysis-guide.md) asks about purpose and study design to narrow candidates. Selecting a candidate opens its configuration. Choose inputs, review preflight and run explicitly. Choose **Unsure** to explore or investigate assumptions without committing to a design. The expert path groups methods into twelve areas in editorial order. Shapiro–Wilk alone is not a gate for all other tests. Use Q–Q, ECDF, descriptive summaries and design evidence together. [Methodology](analysis-methodology.md)
 
-역할 매핑은 명시적인 사용자 결정입니다. 앱은 컬럼명만으로 결과·그룹·순서·사건 의미를 추정하지 않습니다. 저장된 정보로 확인되지 않는 조건은 선택을 막지 않으며, 선택한 입력 컬럼의 공동 유효값과 실행 조건은 사전 검증에서 확인합니다. 관측의 독립성·짝지음·인과성 등 연구 설계와 가정은 사용자가 자료 수집 맥락을 확인해야 합니다. 갱신 가능한 원본의 표시 버전이 현재 버전과 달라진 경우 AI 분석 요청은 오래된 버전으로 조용히 전환되지 않고 `409`로 거부됩니다. 먼저 화면의 데이터셋을 새로 고친 뒤 다시 요청하세요.
+### Screen a thousand candidate columns
 
-## 컬럼 자동 선택과 입력 조건
+- For linear associations choose a numeric target in regression and **Evaluate all dataset columns**. Compare absolute Pearson correlations and paired counts. Apply the top N or individual choices; the target method rechecks the combination.
+- For class differences choose a classification target and evaluate all columns. Correlation ratio η measures separation of numeric predictor means across classes, treating text labels and numeric codes as categories.
+- For nonlinear associations use **Dimensionality reduction and features → Mutual information feature scores** with a numeric target and **All numeric predictors**. Review each score and N and open a new linear regression from selected top-ranked variables.
 
-**자동 선택**은 등록·갱신 시 저장한 전체 컬럼 통계를 재사용합니다. 숫자·문자·날짜 자료형, 유효값 수, 고유값 수, 변동과 결측을 확인하며 목표·집단·순서·사건 컬럼은 분석 피처에서 제외합니다. 기술통계는 결측 현황을 보여줘야 하므로 전부 빈 컬럼도 포함할 수 있습니다.
+With 1–30 explicitly selected mutual-information predictors the cohort is jointly complete across those inputs and target. With 31 or more or all numeric predictors each score uses its own predictor/target pairs. All-column paths check later columns and exclude the target. Pearson uses a shared row sample with pairwise finite values. Large sources can be sampled. High scores from small N need particular care. Scores consider each variable separately; they can miss interaction-only effects. For performance reporting split off evaluation data before screening to avoid leakage.
 
-현재 매개변수도 추천 조건에 반영합니다. 예를 들어 t-SNE의 perplexity와 UMAP의 이웃 수는 관측 수보다 작아야 하며, KNN의 이웃 수는 홀드아웃을 제외한 학습 행 수를 넘지 않아야 합니다. 다항 회귀의 차수와 항 수, 성분 수, 시계열의 학습·평가 구간도 확인합니다. NMF는 비음수, Gamma·Weibull 적합은 양수 자료를 요구합니다. **추천 근거**에서 현재 선별 최소 행 수와 시간 창, 제외 사유를 확인하세요.
+### Before interpreting coefficients
 
-Hotelling·혼합효과·ICA·Poisson 회귀는 사용자가 **자동 선택**이나 추천 API를 명시적으로 요청하면, 필요한 역할 값이 유효한 최대 2,000개 표본 행과 상위 후보 최대 60개로 컬럼 조합의 결측·선형 종속을 추가 점검합니다. 이 표본 조회는 저장된 통계만 사용하는 일반적인 후보 평가의 예외이며, 방법·컬럼의 사전 이용 가능성 표시에는 적용하지 않습니다. 표본에 드러난 중복 설명변수를 걸러내는 보조 절차로서 예측 중요도나 전체 자료·실제 학습 분할의 full rank를 증명하지 않습니다. 최종 사전 검증과 분석 결과의 행 수·가정을 함께 확인하세요.
+Check pairwise correlations, then use VIF for 2–30 numeric predictors on shared finite rows. VIF near one suggests little linear overlap. Infinity indicates numerical dependence and constant columns have undefined VIF. When N is close to predictor count apparent perfect dependence can reflect sample size. Review definitions and N before removing columns.
 
-정확 이항 검정의 성공 상태와 카이제곱 적합도 검정의 기대 분포는 **선택한 범주 컬럼에 연결된 가설**입니다. 이를 이미 지정한 상태에서 자동 선택을 누르면 호환 가능한 기존 컬럼과 가설 설정을 유지합니다. 해당 컬럼을 사용할 수 없으면 사유를 알리고 다른 컬럼으로 대체하지 않습니다. 다른 질문을 검정하려면 컬럼을 직접 바꾼 뒤 그 컬럼의 성공 상태나 전체 기대 분포를 다시 지정하세요.
+For OLS pairwise interactions, optional mean centering defaults off. Inspect the actual training means in run details. Simulations take inputs in original units.
 
-McNemar는 같은 대상의 전·후 컬럼에 같은 두 상태 코딩이 필요합니다. 숫자 `1`, 문자 `"1"`, Boolean `true`를 같은 값으로 바꾸지 않습니다. 기존에 선택한 호환 가능한 전·후 순서와 양성 상태를 자동 선택이 뒤집지 않으며, 통계만으로 대상의 짝이나 시간 방향을 추론하지 않습니다.
+## CSV data with missing values
 
-LP·MILP는 모든 행이 제약식이므로 불완전한 계수 컬럼을 추천하지 않습니다. 선언한 목적계수·정수 변수는 유지하며 관계없는 변수를 자동으로 추가하거나 제약행을 표본화하지 않습니다. 처음 선택할 때는 사용자가 목적계수와 정수 여부를 지정해야 합니다. 상수 계수는 유효할 수 있으며, 실행 한도와 계수 스케일 제한도 별도로 적용됩니다.
+After ranking candidates, auto-selection preflights the current model. If individually valid predictors have too few jointly complete rows, default selection can try a smaller combination. Explicit count or preservation requests are honored. Failed validation leaves existing choices intact and explains why. Set the target or group first when these roles define your question.
 
-## 분석 선택 순서와 화면 이동
+Independent column methods use that column's valid observations. Paired methods need both values in a row. Analysis missing-value handling can create a new dataset by dropping incomplete selected inputs or filling numeric values with means/medians. Imputation there uses the whole dataset before evaluation splits and is unsuitable for reporting predictive holdout performance. [Preparation](data-preparation.md) · [Analysis execution](analytics.md)
 
-분석 메뉴의 **분석 길잡이**는 목적과 데이터 설계를 먼저 묻고 후보 방법을 좁힙니다. 후보를 선택해도 분석이 자동 실행되지는 않습니다. 데이터셋과 컬럼을 직접 지정하고 사전 검증 결과를 확인한 뒤 실행하세요. 질문·설계 답변은 사용자가 제공한 맥락이며 시스템이 관측 구조나 인과관계를 입증한 것은 아닙니다. **모르겠음**을 선택하면 설계 추정을 멈추고 탐색 또는 추가 확인을 선택합니다. 자세한 순서는 [목적별 분석 가이드](analysis-guide.md)를 참고하세요.
-
-전문가 경로에서는 102개 방법을 12개 주분야에서 선택할 수 있습니다. 분야의 순서는 편집상 표시 순서이며 유행 순위나 통계적 필수 절차가 아닙니다. Shapiro–Wilk는 한 가지 정규성 진단이며, 그 결과 하나만으로 다른 분석의 사용 여부를 자동 결정하지 않습니다. 가정은 선택한 방법·표본 설계·목표에 따라 확인합니다. Q–Q·ECDF·기술 통계 등 그림과 요약도 함께 활용하세요. 전체 지원 범위는 [분석 방법론](analysis-methodology.md)을 참고하세요.
-
-분석 메뉴는 목적별 안내와 전문가 카탈로그를 제공합니다. 저장된 분석을 다시 열거나 대시보드에 보낸 결과는 원래 실행의 고정 결과입니다. 다른 데이터셋·범위에 대한 결과가 필요하면 입력 조건을 확인해 새 실행을 시작하세요.
-
-### 1,000개 후보 열에서 설명변수 좁히기
-
-예를 들어 공정 센서 1,000개 중 수율과 관련된 센서를 찾는다면 다음 두 경로를 사용할 수 있습니다.
-
-| 보고 싶은 관계 | 화면에서 할 일 |
-| --- | --- |
-| **직선에 가까운 관계** | 회귀 설정에서 수율을 수치 목표(Y)로 지정하고 **데이터셋 전체 컬럼 평가**를 누릅니다. 후보의 절대 Pearson 상관계수와 유효한 쌍의 수를 확인한 뒤 상위 N개 또는 개별 열을 선택해 적용합니다. 선택한 조합은 해당 모델의 입력 조건으로 다시 검증합니다. |
-| **클래스별 차이** | 분류 설정에서 목표 클래스를 지정하고 전체 컬럼을 평가합니다. 상관비(η)가 크면 해당 수치 설명변수의 평균이 클래스별로 뚜렷하게 다릅니다. 문자 라벨과 숫자 코드를 같은 범주 방식으로 다룹니다. |
-| **곡선 등 비선형 관계도 탐색** | **분석 → 차원축소·특징 → 상호정보량 피처 점수**에서 수치 목표와 **예측 변수 범위 → 모든 수치형 예측 변수**를 선택하고 실행합니다. 결과 표에서 변수별 점수와 계산에 쓴 행 수를 확인합니다. 결과의 **순위가 높은 변수로 선형 회귀 열기**를 누르면 원하는 수만큼 골라 새 회귀 설정을 시작합니다. |
-
-![회귀 설정에서 1,000개 후보를 평가한 결과. 마지막 설명변수인 강한신호가 1위에 표시됩니다.](../images/ko-guide/wide-feature-screening.webp)
-
-**상호정보량에서 일부 열만 비교**하려면 예측 변수 범위를 **선택한 예측 변수**로 두고 필요한 열을 직접 고르세요. 1~30개를 직접 선택하면 선택 열과 목표값이 모두 유효한 공통 행을 사용합니다. 31개 이상을 직접 선택하거나 **모든 수치형 예측 변수**를 고르면 각 열과 목표값이 유효한 행으로 따로 계산합니다. 결측 양상이 다르면 두 방식의 점수도 달라질 수 있습니다.
-
-각 경로는 목표 열을 후보에서 제외하며 뒤쪽 열까지 평가합니다. 자료형과 유효 관측 수는 별도로 확인하세요. Pearson 경로에서는 같은 행 표본에서 열마다 목표와 함께 유한한 쌍을 쓰고, 상호정보량 전체 모드에서는 각 열의 유효 쌍에서 계산합니다. 자료가 크면 행을 표본 추출하므로 열별 관측 수가 작을 때의 높은 점수는 특히 주의해서 읽으세요.
-
-이 점수들은 **각 설명변수를 하나씩** 살펴봅니다. 두 변수를 함께 쓸 때만 나타나는 효과나 인과효과까지 검증하지는 않습니다. 변수 선별에 사용한 관측을 이후 무작위로 나눠 얻은 성능에는 선택 과정의 정보가 들어갑니다. 예측력을 보고할 때는 선별 전에 분리해 둔 평가 데이터를 사용하세요.
-
-### 회귀 계수를 해석하기 전
-
-- **상관 분석**은 두 열씩 관계를 보여 줍니다. **분산 팽창 계수(VIF)**에서는 수치 설명변수 2–30개를 선택하세요. 한 설명변수를 나머지 변수로 설명하는 보조 회귀를, 모든 선택 열에 유한한 값이 있는 같은 행에서 계산합니다. VIF가 1에 가까우면 그 표본에서 다른 설명변수와 선형으로 겹치는 정도가 작습니다.
-- **무한대**는 선택한 표본에서 수치 정밀도 내 선형 종속, **상수**는 설명변수 자체에 변화가 없어 VIF를 정의할 수 없는 경우입니다. 관측 수가 변수 수에 비해 너무 적으면 표본만으로도 완전한 종속이 생길 수 있습니다. 사용 행 수와 변수 정의를 확인한 뒤 변수를 유지·재정의할지 결정하세요.
-- **선형 회귀 → 세부 설정 → 두 변수 간 상호작용 포함**을 켜면 **상호작용을 계산하기 전에 설명변수를 평균 중심화**할 수 있습니다. 중심화의 기본값은 꺼짐입니다. 중심화한 실행의 **실행 세부 정보 → 실제 적용한 모델 설정**에서 기준이 된 학습 평균을 확인할 수 있습니다. 시뮬레이션에서는 원래 측정 단위로 입력하세요.
-
-## 결측값이 있는 CSV에서 자동 선택하기
-
-분석 설정의 **자동 선택**은 컬럼 통계로 후보를 고른 뒤 현재 모델과 설정으로 입력 검증을 실행합니다. 여러 설명변수가 각각 충분해도 같은 행에서 함께 관측된 수는 부족할 수 있습니다. 기본 자동 선택은 이 경우 더 작은 추천 조합을 확인합니다. 사용자가 지정한 개수나 기존 선택 유지 조건에서는 임의로 줄이지 않습니다. 검증에 실패하면 기존 선택을 유지하고 사유를 표시합니다.
-
-회귀의 종속변수나 집단 검정의 그룹처럼 분석 질문을 결정하는 항목은 먼저 지정하세요. 단변량 분석은 해당 컬럼의 유효 관측을, 짝지은 분석은 두 값이 함께 있는 관측을 기준으로 해석해야 합니다. 전체 데이터에서 미리 행을 제거해야 하는 경우에는 [전처리 가이드](data-preparation.md)를 참고하세요.
-
-분석 설정의 **분석에서 결측값 처리**에서는 현재 선택한 분석 컬럼에 행 제거 또는 수치 열의 평균·중앙값 채우기를 적용해 새 데이터셋을 만들 수 있습니다. 평균·중앙값은 분석 평가 분할 전의 전체 데이터에서 계산되므로, 예측 성능 평가용 대치로 사용하면 안 됩니다. 분석 입력을 위한 준비, 제한, 추론상 주의는 [분석 실행 가이드](analytics.md#분석에-사용할-결측값-준비하기)를 참고하세요.
-
-여러 컬럼으로 Q-Q 분석을 실행하면 각 컬럼의 유효 관측값 전체로 순위와 사분위 기준선을 계산합니다. 차트 표시용 점은 한 분석의 5,000점을 컬럼 수에 나누어 양쪽 꼬리를 포함하도록 고릅니다. 예를 들어 28개 컬럼에서는 각 차트에 최대 178점을 표시합니다. 특정 컬럼을 단독으로 실행하면 그 컬럼에 최대 5,000점을 표시합니다. 실행 모드에서 표본을 직접 지정한 경우에는 해당 표본을 기준으로 계산합니다.
+A multi-column Q–Q analysis computes native ranks and quartile reference lines using all valid observations within each selected scope. It shares a 5,000-point display budget across columns, keeping both tails. With 28 columns this is at most 178 points per plot. Running a single column allows up to 5,000 points. Display thinning is separate from an explicitly sampled analysis scope.

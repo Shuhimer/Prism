@@ -60,8 +60,8 @@ test('new short guidance labels have English and Korean translations',async()=>{
    assert.ok(typeof messages[key]==='string'&&messages[key].trim(),`${language} has ${key}`);
   }
  }
- const preparationDocs=await readFile(new URL('../../../docs/product/preparation-python.md',import.meta.url),'utf8');
- const queryDocs=await readFile(new URL('../../../docs/product/query-datasets.md',import.meta.url),'utf8');
+ const preparationDocs=await readFile(new URL('../../../docs/product/preparation-python.ko.md',import.meta.url),'utf8');
+ const queryDocs=await readFile(new URL('../../../docs/product/query-datasets.ko.md',import.meta.url),'utf8');
  assert.ok(preparationDocs.includes('격리 컨테이너')&&preparationDocs.includes('입력 파일은 읽기 전용')&&preparationDocs.includes('네트워크 접근과 실행 중 패키지 설치'),'Python documentation states the visible execution scope');
  assert.ok(queryDocs.includes('읽기 전용 SELECT'),'SQL import documentation states the read-only query restriction');
 });

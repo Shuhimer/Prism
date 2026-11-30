@@ -1,60 +1,62 @@
-# 운영 인수와 장애 확인
+# Operational acceptance and troubleshooting
 
-[설치 목차](README.md) · [운영 절차](../operations/README.md)
+English · [한국어](06-operations.ko.md)
 
-팀 서비스를 공개하기 전에 대상 환경에서 로그인, 데이터 처리, 저장과 복구를 확인합니다.
+[Installation guide](README.md) · [Operations guide](../operations/README.md)
 
-| 운영 작업 | 문서 |
+Verify sign-in, processing, persistence and recovery in the target environment before opening the team service.
+
+| Operational task | Reference |
 | --- | --- |
-| 배포 전 노드·스토리지·용량 산정 | [자원 예산과 배치 설계](reference/cluster-capacity.md) |
-| 마이그레이션·Pod 상태와 작업 지표 확인 | [배포 상태와 모니터링](reference/cluster-monitoring.md) |
-| 자유 Python 네트워크 격리 확인 | [실행기와 CNI 인수](reference/python-executor.md#자유-python-활성화-전-cni-인수) |
-| 업그레이드·백업 복원·보존 정책 적용 | [복구 및 업그레이드](reference/upgrade-recovery.md) |
+| Size nodes and storage | [Resource budgets and placement](reference/cluster-capacity.md) |
+| Check migrations, Pods and job metrics | [Deployment and monitoring](reference/cluster-monitoring.md) |
+| Validate Python network isolation | [Executor and CNI acceptance](reference/python-executor.md#verify-cni-enforcement-before-enabling-untrusted-code) |
+| Upgrade, restore backups and apply retention | [Recovery and upgrades](reference/upgrade-recovery.md) |
 
 <a id="노드-분산draindispatcher-진행-감시"></a>
 
-노드 drain 또는 dispatcher 준비 상태를 조사할 때는 [Pod 분산과 heartbeat 설정](reference/cluster-capacity.md#노드-분산draindispatcher-진행-감시)을 확인합니다.
+For node drain or dispatcher readiness, check [Pod distribution and heartbeat](reference/cluster-capacity.md#node-placement-drain-and-dispatcher-progress).
 
-## 인수 검사
+## Acceptance checks
 
-실제 도메인·계정·원본 데이터·제공업체별로 실행 결과를 기록한다. 소량 시험 후 대표 부하로 확장한다.
+Record results by domain, account, source and provider. Start small, then test a representative load.
 
-| 검사 | 통과 기준 |
+| Check | Acceptance criterion |
 | --- | --- |
-| 기본 상태 | `/api/health`, `/api/ready` 정상; API·worker·dispatcher·migration 정상 |
-| 로그인/권한 | 잘못된 JWT 거부; 서로 다른 workspace 데이터 격리; 초기 관리자와 일반 계정 역할 확인 |
-| 영속성 | 업로드 → 차트 → 대시보드 저장 후 API/worker 재시작에도 유지 |
-| 데이터 연결 | 선택 원본마다 인증·허용 목록·소량 import·타입·timeout·거부 동작 확인 |
-| 작업 복구 | 시험 worker 종료 후 lease 복구, 결과 중복 공개 방지, outbox 적체 회복 |
-| SQL 예약 | 빌드 상태·실패 시 이전 버전 유지·성공 시 차트 갱신 확인 |
-| Python 선택 시 | Job 실행·RWX 접근·timeout·네트워크 격리·출력 크기 제한 확인 |
-| AI 선택 시 | 실제 제공업체 텍스트 도구 호출, 권한 재검사, 비용/호출 제한 확인 |
-| 메일 선택 시 | 승인한 시험 수신자에게 캡처·발송·이력·시간대 확인 |
-| 복구 | 별도 DB/버킷에 백업 복원 후 대표 데이터·보드·암호화 자격증명 확인 |
-| 부하 | 대표 컬럼 수/Join/그룹 수/동시 사용자에서 p95·메모리·scratch·큐 대기 측정 |
+| Health | `/api/health` and `/api/ready` healthy. API, workers, dispatcher and migrations healthy. |
+| Authentication | Invalid JWT rejected, workspaces isolated, bootstrap administrator and member roles correct |
+| Persistence | Upload a file and save a chart and dashboard. Restart the API/workers and reopen them. |
+| Connectors | Test authentication, allowlist, small import, types, timeout and denial on each target source. |
+| Job recovery | Terminate a test worker. Confirm lease recovery, single publication and outbox drain. |
+| SQL schedules | Build status visible, previous version preserved on failure, chart updated on success |
+| Optional Python | Job executes with RWX access, timeout, network isolation and output limits. |
+| Optional AI | Verify text tool calls against an actual provider, permission rechecks and cost/call controls. |
+| Optional email | Check capture, delivery, time zone and history for an approved test recipient. |
+| Recovery | Restore to a separate DB/bucket and verify representative data, boards and encrypted credentials. |
+| Load | Measure p95, memory, scratch and queue waits using representative widths, joins, groups and user concurrency. |
 
-운영 Secret뿐 아니라 chart ConfigMap에 대응하는 `PRISM_PUBLIC_ORIGIN`, `PRISM_JWT_ISSUER`, `PRISM_JWT_AUDIENCE`, `PRISM_JWKS_URL`, `PRISM_S3_BUCKET`, `PRISM_S3_ENDPOINT`, `AWS_DEFAULT_REGION` 등의 환경변수도 안전하게 로드한 관리 호스트에서:
+From an administration host, securely load production Secrets and values corresponding to chart ConfigMaps such as `PRISM_PUBLIC_ORIGIN`, `PRISM_JWT_ISSUER`, `PRISM_JWT_AUDIENCE`, `PRISM_JWKS_URL`, `PRISM_S3_BUCKET`, `PRISM_S3_ENDPOINT` and `AWS_DEFAULT_REGION`, then run:
 
 ```bash
 PYTHONPATH=backend .venv/bin/python tools/production_preflight.py
 PYTHONPATH=backend .venv/bin/python tools/production_preflight.py --live
 ```
 
-offline 검사는 설정을 검사하며 네트워크 항목은 `blocked`로 남긴다. live 검사는 실제 DB/JWKS/S3 등의 읽기 접근과 필요한 속성을 확인한다. PostgreSQL은 `sslmode=verify-full`, broker는 `amqps`, HTTP endpoint는 HTTPS를 요구한다. 현재 preflight의 broker 검사는 URL scheme 확인이며 AMQP 인증·queue publish/consume 성공을 검증하지 않는다. 통과가 전체 보안·성능·외부 드라이버 호환성을 인증하는 것은 아니다. 자격증명이 포함된 환경변수나 Secret YAML을 장애 티켓에 붙이지 않는다.
+Offline preflight validates configuration and leaves network checks `blocked`. Live preflight checks read access and required properties for real DB/JWKS/S3 endpoints. It requires PostgreSQL `sslmode=verify-full`, an `amqps` broker and HTTPS endpoints. Its broker check verifies the scheme only. Test AMQP login, publish and consume separately. Keep credentials and Secret YAML out of support tickets. Validate security, performance and actual drivers in your environment.
 
-## 증상별 확인
+## Troubleshooting by symptom
 
-| 증상 | 먼저 확인할 항목 |
+| Symptom | First checks |
 | --- | --- |
-| 로그인 반복·401 | issuer/audience, ID/access token 전달 방식, workspace claim, proxy cookie domain/Secure, 서버 시간 |
-| 설치 migration 실패 | Secret 사전 생성, DB URL·DNS·TLS·권한, image pull, hook Job 로그 |
-| 업로드 413·중단 | 앱 한도, Ingress body/timeout, direct upload CORS/public endpoint, 디스크 |
-| 작업이 대기만 함 | dispatcher, outbox, Rabbit vhost/권한, worker queue 이름, workspace admission |
-| 507·OOMKilled·Evicted | 전체 객체 cacheBytes와 별도 range cache, worker 메모리/spill/scratch limit, 노드 ephemeral 여유, 단일 작업 크기 |
-| Python Pod Pending | RWX StorageClass/PVC, UID 권한, image pull, RuntimeClass, 리소스 쿼터 |
-| Python 외부 요청 실패 | 기본 네트워크 차단 동작; 필요한 패키지는 executor 이미지에 포함 |
-| 외부 연결 목록 없음 | 현재 workspace, 설정 → 데이터 연결의 등록/활성화·허용 대상, API/worker의 동일 connector 암호화 키, rollout 완료 |
-| SFTP 접속 거절 | host fingerprint·known_hosts 파일 마운트·계정·허용 루트 |
-| AI/SMTP 암호 해독 실패 | 모든 Pod의 동일 Fernet 키, 복원 당시 키, 키 변경 여부 |
-| 보고서 실패 | Chromium 경로·글꼴·worker 자원, SMTP TLS/auth, 자산 권한·저장된 이미지 |
-| HPA unknown / KEDA 실패 | Metrics Server, KEDA CRD/operator, broker 접근, scaler 권한 |
+| Sign-in loop or 401 | Issuer/audience, forwarding ID/access tokens, workspace claim, proxy cookie domain/Secure and clock |
+| Migration failed | Secret existence, DB URL/DNS/TLS/permissions, image pull and hook Job logs |
+| Upload gets 413 or stops | App limit, Ingress body limit/timeout, direct upload CORS/public endpoint and disk |
+| Jobs remain queued | Dispatcher, outbox, RabbitMQ vhost/permissions, worker queue name and workspace admission |
+| 507, OOMKilled or Evicted | Whole-object cacheBytes, separate range cache, worker memory/spill/scratch, node ephemeral capacity and single-job size |
+| Python Pod Pending | RWX StorageClass/PVC, UID permissions, image pull, RuntimeClass and quota |
+| Python external requests fail | Default network isolation. Include dependencies in the executor image. |
+| External connections missing | Current workspace, enabled registrations/allowed destinations in Settings → Data connections, common connector key for API/workers and completed rollout |
+| SFTP denied | Host fingerprint, known_hosts mount, account and allowed roots |
+| AI/SMTP decryption fails | Identical Fernet key across Pods, original key at restore and any rotation |
+| Report failed | Chromium path, fonts, worker resources, SMTP TLS/authentication, asset permissions and stored images |
+| HPA unknown or KEDA failure | Metrics Server, KEDA CRDs/operator, broker access and scaler permissions |

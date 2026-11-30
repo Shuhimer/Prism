@@ -1,70 +1,41 @@
-# 데이터 품질과 모델 진단
+# Inspect data quality and model diagnostics
 
-분석 방법 이름을 더 선택하는 대신, 이미 실행한 모델을 여러 진단으로 살펴볼 수 있습니다. 진단 보기를 바꿔도 모델을 다시 적합하거나 평가 데이터를 바꾸지 않습니다. 새로 추가한 공동 결측·PACF 차트와 함께 데이터의 사용 가능성, 시간 의존성, 예측 오차와 확률의 의미를 확인하세요.
+**English** · [한국어](diagnostics.ko.md)
 
-## 공동 결측
+Use the diagnostic selector above a saved result to investigate a particular failure mode. Switching views keeps the fitted model and evaluation population unchanged.
 
-차트 빌더에서 **공동 결측**을 검색하고 확인할 컬럼을 선택합니다. X·Y에 임의의 컬럼을 넣을 필요가 없습니다.
+## Missingness and time dependence
 
-- **결측 패턴**:2–8개 컬럼의 정확한 결측 조합을 비교합니다. 모든 컬럼이 관측된 조합도 포함합니다. 앞에 표시되는 패턴과 생략된 패턴·행 수를 구별하며, 기타 하나를 실제 조합처럼 표시하지 않습니다.
-- **공동 결측 행렬**:2–20개 컬럼의 쌍별 공동 결측을 비교합니다. 대각선은 해당 컬럼의 결측 수이며, 표에서 쌍별로 함께 관측된 수와 분모도 확인합니다. 쌍별 완전성이 여러 컬럼 전체의 동시 완전성을 보장하지는 않습니다.
+In Chart Builder, **Co-missingness** accepts columns directly. **Missingness patterns** compares exact combinations of 2–8 columns, including fully observed rows. Counts distinguish displayed and omitted patterns. **Co-missing matrix** compares pairs across 2–20 columns. Diagonal counts describe missing values in one column. The table gives joint observations and denominators. Pairwise completeness does not establish that all columns were observed together.
 
-기준은 저장된 **NULL**입니다. 비어 보이는 문자열, NaN·무한대와의 차이를 확인하세요. 업로드 과정에서 이미 NULL로 바뀐 원래 표현을 이 진단이 복원하지는 않습니다. 전체 필터 적용 데이터의 서버 집계이며 원본 행을 브라우저로 전달하지 않습니다. 전체 스캔 비용은 선택 컬럼 수·관측 수에 따라 증가합니다. 현재 필터 언어로 정확한 결측·비결측 조합을 표현할 수 없어 이 차트의 셀이나 패턴은 필터를 생성하지 않습니다. 다른 위젯의 지원되는 원본 필터는 입력으로 받을 수 있습니다.
+This is a server aggregate of stored NULLs across filtered rows. Blank strings, NaN and infinities can have different meanings, and original spellings converted to NULL during import are unavailable. Cost increases with rows and selected columns. The visual accepts incoming native filters but cannot express arbitrary null/non-null combinations as outgoing filters. Use domain knowledge when considering MCAR, MAR, MNAR or imputation.
 
-결측 패턴만으로 MCAR·MAR·MNAR를 판정하거나 자동 대체 방법을 결정하지 마세요.
+**Partial autocorrelation (PACF)** measures lag relationships after accounting for intervening lags. Choose a unique regularly spaced order and numeric measurement. The contiguous window supports up to 100,000 observations. Default maximum lag is 40, bounded by 1,000 and window size minus two. Specify a valid calendar or elapsed-time grid. Random sampling, silent deletion and interpolation cannot establish regularity. Estimates use fixed-denominator autocovariances and the Yule–Walker/Durbin–Levinson calculation. Approximate pointwise white-noise bands aid interpretation. Check status for constant/singular signals. A lag has no single corresponding source row for filtering.
 
-## 편자기상관 (PACF)
+## Mean tests and multivariate reference values
 
-시간의 주변 상관을 보는 ACF와 달리 중간 시차를 조건으로 한 시차별 관계를 살펴봅니다. 차트 빌더에서 **편자기상관 (PACF)**을 선택하고 고유한 규칙적 순서 컬럼과 수치 측정값을 지정합니다.
+Choose a confidence level for a one-sample, Welch or paired t-test. Check group order (or first variable minus second), used pairs/observations, standard error and degrees of freedom. Paired tests use both valid measurements from the same row. Separately computed column intervals are pointwise. Wilcoxon rank inference and Bland–Altman agreement limits address other questions.
 
-연속 관측창은 최대100,000개입니다. 최대 시차는 기본40이며1,000 또는 선택 관측 수−2 중 작은 값까지 지원합니다. 무작위 표본·임의 결측 제거·보간으로 규칙적 시계열을 만들지 않습니다. 달력 간격과 경과 시간 간격, 요청·실제 관측창과 원본 순서 검증 비용을 구별합니다.
+For one-sample Hotelling T², use a shared reference mean or exactly one finite value per selected variable, e.g. blood pressure 120 and cholesterol 200. Mapping follows names even if reordered. Remove reference values for unselected variables. Check observations exceed variables, covariance rank/conditioning and the actual reference vector. A singular matrix is not silently replaced by a pseudoinverse. Consider independent observations and multivariate normality for the conventional F test.
 
-고정된 비편향 보정 없는 자기공분산의 Yule–Walker/Durbin–Levinson 계산을 사용합니다. 표시되는 띠는 **백색잡음 가정의 근사 점별 기준**이며, 모든 시차의 동시 신뢰구간이나 AR 차수의 확정값이 아닙니다. 상수·특이·수치상 계산할 수 없는 시차는 상태를 확인하세요. 시차 좌표를 원본 시간이나 측정값의 필터로 바꾸지 않습니다.
+## Binary classification
 
-## 평균 검정의 신뢰구간
+Choose **Default result** for the confusion matrix, or inspect:
 
-일표본 t·Welch t·대응 t에서 신뢰수준을 변경할 수 있습니다. 대응 t는 같은 행에서 두 값이 모두 유효한 대응쌍의 평균 차이를 사용합니다. 첫 변수−둘째 변수 또는 표시된 집단 순서에 따른 차이 방향, 사용 관측 수·표준오차·자유도를 함께 확인하세요.
-
-여러 컬럼을 독립 실행한 구간은 컬럼별 **점별 구간**입니다. 여러 구간의 동시 포함을 보장하지 않습니다. 평균의 t 구간을 Wilcoxon의 순위 기반 추론이나 Bland–Altman의 일치한계와 혼동하지 마세요. 큰 수나 아주 작은 수는 원래 단위와 수치 상태를 확인합니다.
-
-## Hotelling의 변수별 기준 평균
-
-공통 기준값 하나 대신 `혈압=120`, `콜레스테롤=200`처럼 변수별 기준 평균을 지정할 수 있습니다. 선택한 변수마다 정확히 하나의 유한한 값을 입력합니다. 일부 변수만 입력하거나 선택하지 않은 변수의 값을 남기면 실행 전 안내를 확인하세요. 변수 순서를 바꿔도 이름을 기준으로 대응합니다.
-
-변수별 설정을 사용하지 않으면 기존 공통 기준 평균을 적용합니다. 관측 수가 변수 수보다 많은지, 공분산 행렬의 랭크·조건 상태, 실제 검정 벡터를 확인하세요. 특이 공분산을 의사역행렬로 몰래 대체하지 않으며, 일반 Hotelling F 검정에는 독립 관측·다변량 정규성 등의 가정이 필요합니다.
-
-## 분류 확률의 진단
-
-이진 분류 모델을 실행한 뒤 결과 그림 위에서 원하는 진단 이름을 클릭하세요. **기본 결과**를 누르면 기본 혼동행렬로 돌아갑니다.
-
-| 보기 | 확인할 내용 |
+| Diagnostic | What to read |
 | --- | --- |
-| 확률 신뢰도 | 고정 확률 구간의 평균 예측 확률·실제 양성 비율·관측 수와 Brier 점수 |
-| 정밀도–재현율 | 드문 양성의 정밀도·재현율 절충, 평균 정밀도(AP)와 평가 집단의 양성 비율 |
-| ROC | 거짓 양성률·참 양성률의 절충과 ROC AUC |
+| Probability reliability | Mean predicted probability, observed positive fraction, counts per fixed bin and Brier score |
+| Precision–recall | Precision/recall trade-off, average precision (AP) and positive prevalence |
+| ROC | False-positive and true-positive rates and ROC AUC |
 
-양성 클래스와 실제 평가 관측 수를 먼저 확인합니다. 빈 확률 구간은 빈칸이며 관측이 적은 구간의 불확실성을 숨기지 않습니다. AP는 정밀도–재현율 곡선을 사다리꼴로 적분한 값과 구별합니다. 통계는 평가 집단 전체에서 계산하고 그림의 표시점만 제한합니다.
+Confirm the event class and evaluation count. Empty bins stay empty. AP uses its own summary, distinct from a trapezoidal PR integral. Statistics use the full evaluation cohort, while the plotted points may be reduced. These plots neither refit a calibration model nor tune a classification threshold. Multiclass results require explicitly supported diagnostics.
 
-이 기능은 확률 보정 모델을 새로 학습하거나 평가 집단에서 임계값을 최적화하지 않습니다. 다중 클래스 결과를 임의로 이진화하거나 평균하지 않으며 지원 상태를 안내합니다. 신뢰도 그림이 예측 확률의 보정 성능을 보증하지는 않습니다.
+## Regression
 
-## 회귀 오차의 진단
+Residuals are **observed − predicted**. Use **Residuals versus fitted** to examine changing direction or spread, the residual histogram for counts and shape, and **Residual Q–Q** to inspect tails or asymmetry. Compare these with observed-versus-predicted values and check whether the result uses a holdout or a small training sample. Streaming SQL regression can calculate aggregate diagnoses without loading all source rows into Python. An unavailable diagnostic reports its reason. A residual plot alone does not prove normality, equal variance or causation.
 
-기존 회귀 결과에서 다음 보기를 선택합니다. 잔차의 부호는 **실제값−예측값**입니다.
+## Sharing and numerical range
 
-- **잔차와 예측값**:예측값에 따라 오차의 방향·크기가 달라지는지 봅니다.
-- **잔차 분포**:평가 잔차의 분포와 집계 건수를 확인합니다.
-- **잔차 Q–Q**:평가 잔차의 꼬리·대칭성과 정규 기준의 차이를 비교합니다.
+Store the selected summary, figure or table on a dashboard. A saved result retains its original evaluation evidence. Filter changes or opening an older result do not create missing diagnostics through retraining. The agent has access to permitted aggregate evidence such as evaluation design and counts, confusion matrices, loadings, coefficients and importance. General summaries omit individual prediction arrays, IDs and model internals.
 
-기존 실제값–예측값 그림도 유지됩니다. 홀드아웃과 작은 자료의 적합 집단 평가를 구별하고, 전체 평가 관측 수와 그림의 표시점 수를 혼동하지 마세요. 스트리밍 SQL 회귀도 전체 원본을 Python에 가져오지 않으며 집계와 제한된 표시 데이터를 구별합니다. 특정 구성에서 제공할 수 없는 진단은 이유를 표시합니다.
-
-진단은 오차를 기술하는 도구입니다. 정규성·등분산성의 자동 검정이나 예측구간·인과효과를 뜻하지 않습니다. 파생 잔차나 확률 축은 원본 컬럼 필터를 생성하지 않습니다.
-
-## 대시보드와 AI 에이전트
-
-선택한 진단을 요약·그림·표로 대시보드에 저장할 수 있습니다. 저장한 모델과 진단의 평가 근거를 유지하며, 보기를 전환하거나 대시보드 필터를 바꾸어 자동으로 재학습하지 않습니다. 이전에 저장한 결과에 진단이 없다면 임의로 재적합해 만들지 않습니다. 공유 화면에는 선택한 결과와 필요한 근거만 제공합니다.
-
-에이전트는 평가 방식·학습/평가 관측 수·가정 상태와 허용된 혼동행렬·PCA 적재량·계수/중요도 등 기존 집계 결과도 활용할 수 있습니다. 새 진단을 검색·선택해 저장할 수 있지만 개별 확률·예측 배열·행 식별자나 내부 모델 상태를 일반 요약에 포함하지 않습니다.
-
-## 수치 범위와 기존 통계 캐시
-
-유한한 원본 수치라도 평균·표준편차·중앙값의 중간 계산이 표시 범위를 넘을 수 있습니다. 이런 경우 데이터 등록과 메타데이터 조회를 막는 대신 안정적인 서버 집계와 명시적인 수치 상태를 사용합니다. 표시할 수 없는 통계의 상태와 표현을 원본 데이터의 결측으로 혼동하지 마세요. 기존 캐시에 이유 없이 비어 있는 통계가 있으면 한 번 보강해 저장하고 이후 재사용합니다. 일반 데이터의 기존 처리 경로는 유지합니다.
+Extremely large or small finite values can exceed the representable range in intermediate statistics. Inspect numerical status alongside the original units. Prism can enrich an older cached profile once and reuse it. An unrepresentable statistic does not imply the source values were missing.

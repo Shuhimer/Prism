@@ -10,3 +10,17 @@ export const i18nURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModu
 export function resolveI18n(source){return source.replace(/from ['"](?:\.\.?\/)+measurements['"]/g,`from '${measurementsURL}'`).replace(/from ['"](?:\.\.?\/)+i18n['"]/g,`from '${i18nURL}'`);}
 
 export const measurementsURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(readFileSync(new URL('../src/measurements.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
+
+/** Set a locale explicitly for tests that assert translated service messages. */
+export async function setTestLanguage(language) {
+ const i18n=await import(i18nURL);
+ const oldDocument=globalThis.document, oldWindow=globalThis.window;
+ try {
+  globalThis.document={documentElement:{}};
+  globalThis.window=new EventTarget();
+  await i18n.configureLanguage(language,{language:'system',revision:0});
+ } finally {
+  if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;
+  if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;
+ }
+}

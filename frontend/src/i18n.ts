@@ -8,7 +8,7 @@ export type LanguageChoice=Language|'system'|'default';
 export type LanguagePolicy={language:Language|'system';revision:number;timezone?:string};
 const packs=import.meta.glob<{default:Record<string,string>}>(['./locales/*.json','!./locales/en.json']);
 const listeners=new Set<()=>void>();
-let current:Language='ko',dictionary:Record<string,string>={},choice:LanguageChoice='default',policy:LanguagePolicy={language:'system',revision:0},generation=0,userTimezone='default',currentTimezone='UTC';
+let current:Language='en',dictionary:Record<string,string>=fallback,choice:LanguageChoice='default',policy:LanguagePolicy={language:'system',revision:0},generation=0,userTimezone='default',currentTimezone='UTC';
 const cache=new Map<Language,Record<string,string>>([['en',fallback]]);
 export function matchLanguage(value:string):Language|null {
  const tag=value.trim().replaceAll('_','-').toLowerCase();
@@ -22,7 +22,7 @@ export function resolveLanguage(user:LanguageChoice,workspace:LanguagePolicy['la
 }
 export const locale=()=>current;
 export const timezone=()=>currentTimezone;
-export function useLocale(){useSyncExternalStore(callback=>{listeners.add(callback);return()=>listeners.delete(callback);},()=>current+':'+currentTimezone,()=> 'ko:UTC');return current;}
+export function useLocale(){useSyncExternalStore(callback=>{listeners.add(callback);return()=>listeners.delete(callback);},()=>current+':'+currentTimezone,()=> 'en:UTC');return current;}
 export async function configureLanguage(user:LanguageChoice='default',workspace:LanguagePolicy=policy,preferredTimezone=userTimezone){
  userTimezone=preferredTimezone;choice=user;policy=workspace;const pending=++generation;
  const next=resolveLanguage(user,workspace.language,typeof navigator==='undefined'?['en']:navigator.languages||[navigator.language]);

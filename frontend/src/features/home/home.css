@@ -468,3 +468,12 @@
 
   .home-report { padding: 12px; }
 }
+
+.home-resources {
+  margin-block-start: 20px;
+  font-size: 13px;
+}
+
+.home-resources a {
+  color: var(--accent);
+}

@@ -1,105 +1,74 @@
-# 작업 흐름과 메뉴 안내
+# Navigate the workspace
 
-첫 화면은 **홈**이며 워크스페이스 선택과 대시보드 바로 보기를 제공합니다. [홈과 공간 전환](workspaces.md)을 참고하세요.
+English · [한국어](navigation.ko.md)
 
-작업 공간 안의 기본 메뉴는 **데이터 → 시각화 → 분석 → 보고**라는 작업 목적을 기준으로 구분합니다. 이 순서를 반드시 따를 필요는 없습니다. 탐색 중 바로 차트를 만들거나, 분석 결과를 바로 대시보드로 보낼 수 있습니다.
+[Home](workspaces.md) is the starting point for choosing a workspace or viewing a dashboard. In the editing workspace, the primary menus follow common tasks. You can switch between them in any order.
 
-| 영역 | 메뉴와 역할 |
+| Area | Use it to |
 | --- | --- |
-| 데이터 | **데이터 관리**에서 원천 등록·삭제·자료형 보정과 생성 계보를 확인합니다. **데이터 탐색**에서 행·컬럼·분포를 살펴보고, **데이터 전처리**에서 변환·Join·pivot·워크플로우를 구성합니다. **데이터 관계 모델**에서 데이터셋 간 필터 전달 키를 지정합니다. |
-| 시각화 | **차트 빌더**에서 축·집계·표현을 조정하고 대시보드로 보냅니다. |
-| 분석 | 12개 실행 분야에서 방법을 선택하고 **분석 이력·비교**에서 저장된 실행을 다시 엽니다. 분야 안의 기본 순서는 사용량 통계가 아닌 편집상 탐색 순서입니다. |
-| 보고 | **대시보드 빌더**에서 객체를 배치·편집하고 보고 보기·공유·예약 보고로 연결합니다. |
-| 개인·관리 설정 | 설정의 개인 설정과 워크스페이스 관리 영역에서 개인 환경과 관리 기능을 변경합니다. 관리 메뉴는 현재 역할에 따라 표시합니다. |
+| Data | Register, delete, correct source types and inspect lineage in **Data management**. Review rows and distributions in **Data exploration**. Build transformations, joins and pivots in **Data preparation**. Map cross-dataset filter keys in **Data relationship model**. |
+| Visualization | Choose charts, map axes, configure aggregates and send results to a dashboard in **Chart builder**. |
+| Analysis | Choose a method in one of twelve subject areas. Reopen saved runs in **Analysis history and comparison**. |
+| Reporting | Arrange and edit widgets, view reports, share dashboards and schedule deliveries in **Dashboard builder**. |
+| Settings | Edit personal preferences and use administration features available to your role. |
 
-메뉴에서 다른 작업을 선택하면 새 화면 위쪽과 본문 포커스로 이동합니다. 긴 설정을 내려본 뒤 전환해도 제목과 분석 유형을 바로 확인할 수 있습니다. 데이터 관리의 **전처리에 사용**, **데이터 탐색** 같은 작업 버튼으로 이동해도 화면 위쪽에서 시작합니다. 에이전트가 작업 화면을 바꿀 때는 채팅 입력 포커스를 유지합니다.
+Menu navigation moves focus to the new page and starts at the top, including actions such as **Use in preparation**. When the agent changes the screen it keeps focus in chat. Hover, focus or tap **?** for contextual help. Close it with Escape or an outside click. Derived datasets show whether versions are pinned. Expand the list for individual input versions.
 
-화면 제목과 입력 항목 옆의 **?**에 마우스를 올리거나 Tab으로 초점을 이동하면 설명이 나타납니다. 터치 화면에서는 **?**를 누르세요. Esc 또는 바깥쪽 클릭으로 닫을 수 있습니다. 파생 데이터셋의 버전 고정 여부는 화면에 표시되며, 원본별 버전이 필요할 때 목록을 펼치면 됩니다.
+## Jump to a named item
 
-![데이터 탐색 제목 옆 물음표를 눌러 분포와 결측값 조회 안내를 연 모습](../images/ko-guide/workspace-page-help.webp)
+Open the workspace search in the top bar with **Ctrl+K** on Linux or Windows, or **⌘K** on Mac. Search for a screen, analysis area, dataset or dashboard in the current workspace. Choosing a dataset opens its exploration view. Choosing a dashboard opens that board. Use arrow keys and Enter to open a result, or Escape to close.
 
-## 이름으로 바로 이동하기
+## Menu placement and library
 
-작업 화면 상단의 **워크스페이스 검색**(돋보기)을 열고 화면·분석 분야·데이터셋·대시보드 이름을 입력하세요. Windows와 Linux에서는 **Ctrl+K**, Mac에서는 **⌘K**로 열 수 있습니다. 현재 공간에서 조회할 수 있는 항목이 검색됩니다.
+Under **Settings → Display and analysis → Menu position**, choose top (default) or left navigation. Your choice is saved as a personal preference.
 
-예를 들어 `영업`을 입력한 뒤 **수도권 영업 실적.csv**를 선택하면 해당 파일의 데이터 탐색이 열립니다. 같은 검색 결과에서 **영업 성과 대시보드**를 선택하면 대시보드로 이동합니다. 방향키로 결과를 고르고 **Enter**로 열거나 **Esc**로 검색을 닫으세요.
+- With top navigation, menus appear beside the logo. The logo goes Home and settings opens at the upper right.
+- Left navigation displays group names. Hover or click a group to open its submenu. The current area and screen are bold.
+- In the top menu, use ←/→ between groups and ↓ to open. In the left menu use ↑/↓ between groups and → to open. Inside either submenu, use ↑/↓ and Enter, or Escape to return. Tap to open on touchscreens.
+- Library visibility is independent of menu position. Hide the dataset/dashboard list and reopen it using the handle at the left edge. Screen-level selectors remain usable while the list is hidden.
 
-![영업을 검색해 이름이 일치하는 대시보드와 데이터셋 중 선택하는 화면](../images/ko-guide/workspace-search.webp)
+## Settings and browser history
 
-## 메뉴 위치와 목록 표시
+Settings takes over the screen and names the current workspace. Closing it returns to the previous work context, including the selected dataset and board. The URL's `settings` parameter identifies the page. For example, `/?view=work&workspace=analytics-team&settings=preferences` opens display and analysis preferences. Other IDs include `profile`, `models`, `accounts` and `language`. Links to unavailable management items fall back to personal settings. Back and Forward navigate into and out of settings. Changing tabs or leaving a dirty form prompts for confirmation.
 
-**설정 → 화면·분석 설정 → 메뉴 위치**에서 **좌측 메뉴** 또는 **상단 메뉴** 중 하나를 선택합니다. 기본은 **상단 메뉴**입니다. 선택한 위치는 개인 설정에 저장됩니다.
+Search for a setting by purpose, such as default theme, or by integration, such as JDBC. Available results depend on your role.
 
-- **상단 메뉴**: 로고 오른쪽에 데이터·시각화·분석·보고 메뉴를 표시합니다. 좌측 기능 메뉴와 하단 프로필 영역은 제거하고, 설정은 우측 상단에서 엽니다. 로고를 누르면 홈으로 돌아갑니다.
-- **좌측 메뉴**: 기본적으로 영역 이름만 표시합니다. 마우스를 올리거나 클릭하면 하위 메뉴가 일시적으로 열립니다. 현재 영역과 화면은 굵은 글씨로 표시합니다.
-- **키보드**: 상단 메뉴에서는 ←·→로 영역을 옮기고 ↓로 하위 메뉴를 엽니다. 좌측 메뉴에서는 ↑·↓로 영역을 옮기고 →로 엽니다. 하위 메뉴에서 ↑·↓로 항목을 고르고 Enter로 이동하거나 Esc로 원래 메뉴에 돌아옵니다. 터치 환경에서는 메뉴를 눌러 엽니다.
-- **데이터셋·대시보드 목록 표시**는 메뉴 위치와 독립적인 설정입니다. 목록을 꺼도 본문의 선택 입력에서 데이터셋과 대시보드를 전환할 수 있습니다. 목록의 **목록 숨기기** 버튼으로 닫고, **화면 좌측 끝의 펼치기 핸들**을 한 번 눌러 다시 엽니다. 이 상태도 개인 설정에 저장됩니다.
+## Work library and source data
 
-![작업 화면 상단의 워크스페이스 이름과 데이터·시각화·분석·보고 메뉴](../images/ko-guide/workspace-navigation.webp)
+Register sources in **Data management**. Search and sort by name on the **Datasets** and **Dashboards** library tabs. Each tab remembers its search. Right-click an item or focus it and press **Shift+F10** to open available actions, including deletion where permitted. Existing confirmation and authorization apply. The relationship model maps filter propagation between datasets. Use preparation when you want to physically combine the data.
 
-## 설정 화면과 브라우저 이동
+## Analysis menu
 
-설정은 전체 화면으로 열립니다. 상단에는 설정과 현재 워크스페이스 이름이 표시됩니다. **설정 닫기**를 누르면 설정을 열었던 작업 화면으로 돌아가며, 설정에서 작업 화면으로 이동할 때도 워크스페이스와 선택된 데이터·대시보드 맥락을 유지합니다.
-
-설정의 현재 항목은 주소의 `settings` 값으로 표시됩니다. 예를 들어 `/?view=work&workspace=analytics-team&settings=preferences`는 해당 워크스페이스의 화면·분석 설정을 바로 엽니다. 주요 항목 ID는 `profile`, `preferences`, `models`, `accounts`, `language` 등이며, 현재 워크스페이스 값을 함께 지정합니다. 사용자 권한으로 접근할 수 없는 관리 항목 링크는 개인 설정으로 이동합니다. 설정을 연 뒤 브라우저 **뒤로**와 **앞으로**로 설정 화면 진입과 복귀를 이동할 수 있습니다. 저장되지 않은 변경이 있으면 설정 전환이나 이탈 전에 확인합니다.
-
-설정 검색에 **기본 테마**를 입력하면 개인 화면 설정을, **JDBC**를 입력하면 권한이 있는 경우 데이터 연결을 찾을 수 있습니다.
-
-## 작업 목록과 원천 데이터
-
-목록에는 데이터 추가 버튼을 두지 않습니다. 데이터셋 등록은 **데이터 관리**에서 수행하고, 왼쪽 목록의 **데이터셋**과 **대시보드** 탭에서 각각 이름을 검색하고 정렬할 수 있습니다. 탭을 바꿨다가 돌아오면 해당 탭의 검색어가 유지됩니다. 항목을 우클릭하면 사용할 수 있는 작업이 열립니다.
-
-원천 연결과 파일 가져오기는 **데이터 관리**, 여러 소스의 Join·concat·피벗은 **데이터 전처리**에 속합니다. **데이터 관계 모델**은 데이터를 물리적으로 합치지 않고 차트 간 필터를 연결합니다.
-
-## 분석 메뉴
-
-| 메뉴 | 대표 방법 |
+| Area | Examples |
 | --- | --- |
-| 기술통계·분포 | 기술 통계, 정규 Q–Q 그림, 누적분포(ECDF), 정규·감마·Weibull 분포 적합 |
-| 탐색적 분석·상관 | Pearson·Spearman 상관, Kendall tau-b → 분산팽창계수(VIF) |
-| 통계적 추론·검정 | t 검정, ANOVA, 비모수·범주형 검정, 정규성 검정, 평균 신뢰구간 |
-| 회귀 | 선형·다항·Poisson·가산 스플라인(GAM)·규제·트리·이웃·Bayesian Ridge·혼합효과·부스팅 회귀, 모델 비교 |
-| 분류 | Logistic, Random Forest, Gradient Boosting, Decision tree, SVM, K-nearest neighbors, Gaussian naive Bayes, XGBoost, LightGBM, CatBoost |
-| 군집 분석 | K-means, Mini-batch K-means, 계층적 군집, DBSCAN, Spectral, BIRCH, Gaussian mixture, HDBSCAN |
-| 시계열 분석 | 자기회귀, ARIMA, SARIMA, Holt–Winters, ETS, GARCH 변동성, Prophet, 계절 분해 |
-| 이상·변화 탐지 | Isolation Forest, LOF, One-class SVM, 강건 Z 점수, IQR 울타리, HBOS, ruptures, CUSUM, Pettitt |
-| 연관·패턴 분석 | Apriori·FP-Growth·Eclat 연관 규칙 |
-| 차원 축소·특징 | PCA, Kernel PCA, FastICA, NMF, Truncated SVD, t-SNE, UMAP, 상호정보량 |
-| 최적화·의사결정 | 선형계획법 (LP), 혼합 정수 선형계획법 (MILP) |
-| 생존 분석 | Kaplan–Meier, Cox |
-| 분석 이력·비교 | 저장된 실행 조회 → 해당 분석 화면 복원 → 기존 결과 비교·시뮬레이션·대시보드 연결 |
+| Descriptive statistics and distributions | Summary statistics, normal Q–Q, ECDF, normal/gamma/Weibull fits |
+| Exploratory analysis and correlation | Pearson, Spearman, Kendall tau-b, variance inflation factors |
+| Statistical inference and tests | t-tests, ANOVA, nonparametric and categorical tests, normality, mean confidence intervals |
+| Regression | Linear, polynomial, Poisson, GAM splines, regularized, trees, neighbors, Bayesian Ridge, mixed effects, boosting, model comparison |
+| Classification | Logistic, random forest, gradient boosting, decision trees, SVM, k-nearest neighbors, Gaussian naive Bayes, XGBoost, LightGBM, CatBoost |
+| Clustering | K-means, mini-batch K-means, hierarchical, DBSCAN, spectral, BIRCH, Gaussian mixture, HDBSCAN |
+| Time series | Autoregression, ARIMA/SARIMA, Holt–Winters, ETS, GARCH, Prophet, seasonal decomposition |
+| Anomaly and change detection | Isolation Forest, LOF, one-class SVM, robust Z-scores, IQR fences, HBOS, ruptures, CUSUM, Pettitt |
+| Associations and patterns | Apriori, FP-Growth, Eclat |
+| Dimensionality reduction and features | PCA, Kernel PCA, FastICA, NMF, Truncated SVD, t-SNE, UMAP, mutual information |
+| Optimization and decisions | Linear and mixed-integer linear programming |
+| Survival | Kaplan–Meier and Cox |
+| Analysis history and comparison | Restore, compare, simulate or send saved runs to dashboards |
 
-102개 실행 방법은 각각 하나의 주분야에 속하며, 방법별 기본 표시 순서는 기초적·일반적인 방법을 먼저 두는 편집 순서입니다. 사용 횟수 기반 인기 순위는 아닙니다. 원문의 방법론 분류는 서로 겹칠 수 있으므로 교차 방법론 메타데이터를 API와 분석 agent에 제공합니다. 인과 추론·실험, 딥러닝·비정형 데이터, 생성형 AI 분석은 실행 알고리즘으로 제공하지 않습니다. 자세한 분류와 방법 순서는 [분석 방법론](analysis-methodology.md)을 참고하세요. 분석 영역의 하위 메뉴에서 주분야를 선택하며, 현재 분야는 굵게 표시합니다. 번역이 없는 언어는 영어를 사용합니다.
+Each of the 102 executable methods has one primary area. Within an area familiar methods appear first by editorial order. The API and agent also expose cross-cutting methodological tags. Causal/experimental inference, deep learning/unstructured data and generative AI analyses do not appear as runnable methods. [Methodology catalog](analysis-methodology.md)
 
-## 화면을 이동할 때
+## Keep your place
 
-상단 경로는 현재 영역과 화면을 표시하고, 작업 맥락 바는 선택 데이터셋과 탐색·준비·분석·차트·대시보드 바로가기를 제공합니다. 보고 보기와 인쇄에서는 작업용 바를 숨깁니다.
+The breadcrumb identifies the area and screen. The context bar shows the current dataset and shortcuts to exploration, preparation, analysis, charts and dashboards. Reports and print views omit working controls.
 
-- **같은 데이터셋에서 다른 작업 화면으로 이동 후 분석으로 돌아오면** 현재 분석 설정과 결과를 유지합니다. 브라우저 새로고침이나 데이터셋 변경까지 임시 설정을 보존한다는 의미는 아닙니다. 저장된 실행은 분석 이력에서 복원합니다.
-- **분석 분야를 변경하면** 해당 분야의 방법을 선택하도록 설정을 전환합니다. 이전 실행은 이력에서 다시 열 수 있습니다.
-- **분석 이력에서 열기**는 실행 방법에 맞는 분야로 이동합니다. 이후 결과 비교, 지원 모델의 시뮬레이션, 대시보드 전송을 같은 결과 화면에서 수행합니다.
-- 대시보드 연동 필터는 그 화면의 데이터 조회에 적용됩니다. 다른 분석·준비 화면으로 이동했다고 숨겨진 필터가 자동 적용되지는 않습니다.
+Returning to analysis for the same dataset within a session preserves your current settings and result. Refreshing the browser or changing dataset may clear drafts. Use history to restore a saved run. Changing analysis area switches the method selection to that area. Reopening history takes you to the original method's area, where you can compare, simulate when supported or send the result to a dashboard. Dashboard filters belong to the dashboard and do not silently constrain unrelated analysis or preparation.
 
-## AI agent와 같은 메뉴 사용
+## Agent navigation
 
-agent는 `analysis_catalog` 도구로 UI와 동일한 서버 분류·방법 목록을 확인합니다. 화면 맥락에는 현재 분야 ID와 메뉴 경로를 추가하며, 원본 행·임의 DOM·자격증명은 포함하지 않습니다.
+The agent uses the same server taxonomy through `analysis_catalog`. Screen context includes the current area ID and menu path and excludes raw rows, arbitrary DOM and credentials. Browse the roughly 10 KB summary first. Pass up to eight method IDs in `methods` for role, setting and scope details. Tool responses have a 64 KB budget. `run_analysis` takes the executable method ID. `describe_screen` supplies context, and `supported_features` exposes the same catalog and supported scope. Select **Open analysis** on a result card to inspect the run. Permissions, filter checks and proposal application still apply.
 
-분석 카탈로그 도구는 탐색 시 약 10 KB의 요약을 반환합니다. 먼저 분야별 목록에서 필요한 방법 ID를 고른 뒤 `analysis_catalog`에 `methods`로 전달해 상세 입력 역할·설정·범위를 조회합니다. 한 번에 최대 8개 상세를 요청할 수 있으며, 도구 응답은 64 KB 예산에 제한됩니다. 필요한 방법만 단계적으로 조회하세요. 전체 HTTP API catalog는 이 도구 응답보다 크므로 agent 답변에 통째로 복사하지 않습니다.
+## Layout and scrolling
 
-agent가 분석을 실행하면 결과 카드의 **분석 열기**로 해당 데이터셋과 분야의 상세 화면을 엽니다. `run_analysis`에는 분야 이름이 아닌 실제 분석 방법 ID를 사용합니다. `describe_screen`은 현재 작업 맥락을, `supported_features`는 같은 분석 카탈로그와 지원 범위를 제공합니다. 기존 권한·필터 검증과 제안 적용 절차는 유지합니다.
+Exploration prioritizes the table, analysis the inputs and results, chart building the preview and settings, and dashboard editing the canvas. Hyperparameters are in advanced settings. Sharing and scheduling are in the dashboard and settings. Analysis results are stored snapshots. Filtering a dashboard does not retrain a model. [Analysis guide](analytics.md)
 
-## 화면 설계의 공통 기준
-
-목록·탐색은 표의 공간을, 분석은 입력과 결과를, 차트 빌더는 설정과 미리보기를, 대시보드는 캔버스를 우선합니다. 설정은 워크스페이스 이름·복귀 동작과 검색 가능한 역할별 항목을 가진 전체 화면입니다. 하이퍼파라미터는 기존 고급 설정, 공유·예약은 대시보드와 설정, 개인·관리 기능은 권한에 맞는 설정 영역에 유지합니다.
-
-분석 결과는 저장 스냅샷이며 대시보드 필터가 모델을 자동 재학습하지 않습니다. 자세한 실행·시뮬레이션 절차는 [분석 가이드](analytics.md)를 참고하세요.
-
-## 긴 화면과 스크롤
-
-데스크톱에서는 좌측 목록과 본문을 따로 스크롤할 수 있습니다. 좁은 화면에서는 차트 빌더의 **차트 유형**, **미리보기**, **차트 설정** 바로가기로 이동합니다. AI 패널은 화면 높이를 넘지 않으며 닫기·입력 영역을 유지합니다.
-
-### 데이터 관계 모델
-
-데이터 그룹의 순서는 **데이터 관리 → 데이터 탐색 → 데이터 전처리 → 데이터 관계 모델**입니다. 관리에서는 원천을 등록하고, 탐색에서는 내용을 확인하며, 전처리에서는 새 결과를 생성합니다. 관계 모델은 데이터를 합치지 않는 키 매핑과 대시보드 필터 전달을 담당합니다. [관계 모델 사용법](dataset-relationships.md)을 참고하세요.
-
-목록의 삭제는 항목 우클릭 메뉴에서 수행합니다. 별도 삭제 버튼은 표시하지 않습니다. 키보드에서는 항목에 포커스를 두고 Shift+F10을 사용합니다. 기존 삭제 확인과 권한 검사는 유지됩니다.
+On desktop the library and main content scroll independently. On narrow screens use chart builder shortcuts for **Chart type**, **Preview** and **Chart settings**. The agent panel keeps its close and input controls within the viewport. [Relationship modeling](dataset-relationships.md)

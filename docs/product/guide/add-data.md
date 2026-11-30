@@ -1,30 +1,32 @@
-# 데이터 등록하기
+# Add data
 
-홈에서 공간을 열고 **데이터 → 데이터 관리**로 이동합니다. 상단 파일 놓기 영역에서 **데이터 업로드**, **데이터 붙여넣기**, **가져오기 / 연결** 중 하나를 고릅니다. 이미 데이터셋이 있어도 같은 자리에서 새 데이터를 등록할 수 있습니다.
+**English** · [한국어](add-data.ko.md)
 
-| 데이터 위치 | 시작할 곳 |
+Open a workspace from Home and go to **Data → Data management**. The drop zone at the top stays available after you register your first dataset.
+
+| Where is your data? | How to add it |
 | --- | --- |
-| 내 컴퓨터의 CSV·JSON·JSONL/NDJSON·Parquet·Excel | 파일 놓기 영역 또는 **데이터 업로드** |
-| Excel·스프레드시트에서 복사한 셀, CSV 텍스트, JSON 배열 | **데이터 붙여넣기** |
-| 팀에서 등록한 DB·API·객체 스토리지 | **가져오기 / 연결 → 데이터 연결** |
-| 관리자가 서버에 준비한 대용량 파일 | **가져오기 / 연결 → 고급 파일 가져오기**에서 안내받은 상대 경로 입력 |
+| CSV, JSON, JSONL/NDJSON, Parquet, or Excel on your computer | Drop the file or choose **Upload data**. |
+| Cells copied from a spreadsheet, CSV text, or a JSON array | Choose **Paste data**. |
+| A registered database, API, or object store | Choose **Import / Connect**, then a saved connection. |
+| A large file your administrator placed on the server | In **Import / Connect**, open advanced file import and enter the relative path your administrator supplied. |
 
-![파일과 데이터 목록을 함께 보는 한국어 PC 데이터 관리 화면](../../images/ko-guide/data-management.webp)
+![Data management shows the upload area, dataset inventory, and selected source details](../../images/en-guide/data-management.webp)
 
-## 파일이나 표를 가져올 때
+## Upload a file or paste a table
 
-- 파일은 한 번에 하나씩 등록합니다. Excel은 첫 시트를 읽으므로 필요한 시트를 먼저 확인하세요. JSONL은 한 줄에 객체 하나, JSON 파일은 중첩 없는 객체 배열을 사용합니다.
-- 표를 붙여넣을 때는 결과 이름과 **첫 행을 열 이름으로 사용**을 확인합니다. 미리보기는 처음 5행과 12컬럼까지만 보여 줍니다. **데이터셋 가져오기**를 누르면 생략된 컬럼을 포함한 전체 입력을 등록합니다.
-- 붙여넣기 범위는 2 MiB, 데이터 10,000행, 100만 셀까지입니다. 이를 넘으면 파일로 저장해 업로드하세요. 브라우저 파일 업로드의 상한은 5 GiB이며 설치 환경에 따라 더 작을 수 있습니다.
+- Register one file at a time. Prism reads the first worksheet of an Excel file. Use one object per line for JSONL or an array of flat objects for JSON.
+- When pasting, check the dataset name and whether the first row contains column names. The preview shows up to five rows and 12 columns. Importing registers the full input, including columns outside the preview.
+- Pasted data supports up to 2 MiB, 10,000 data rows, and one million cells. Save larger inputs as files. Browser uploads support up to 5 GiB, subject to a lower installation limit.
 
-## 연결된 데이터를 가져올 때
+## Use a connection
 
-데이터 관리는 관리자가 설정에서 등록한 연결을 사용합니다. SQL은 연결을 고르고 허용 테이블을 확인한 뒤 쿼리와 매개변수를 입력해 **SQL 테스트**를 실행합니다. 결과를 확인하고 등록을 확정합니다. API는 허용된 리소스를, 객체 스토리지는 대상 객체 키를 선택합니다. [연결로 데이터셋 등록](../query-datasets.md) · [SQL 매개변수와 갱신](../sql-refresh.md)
+Choose a connection that an administrator has registered in Settings. For SQL, inspect the available tables, enter a query and parameters, run **Test SQL**, and review the results before confirming registration. For an API, choose an allowed resource. For object storage, choose an object key. [Register a connected dataset](../query-datasets.md) · [SQL parameters and refresh](../sql-refresh.md)
 
-## 등록 결과 확인하기
+## Check the result
 
-**데이터셋 목록**에서 이름으로 검색하거나 **데이터셋 구분**으로 원천·생성 데이터만 볼 수 있습니다. 이름을 선택하면 PC에서는 오른쪽에, 작은 화면에서는 상세 보기에 행 수와 컬럼 수가 나타납니다. 상세에서 **데이터 탐색**, **기초 통계 분석**, **전처리에 사용**으로 바로 이동할 수 있습니다.
+Search the inventory by name or filter to source or derived datasets. Select a dataset to see its row and column counts in the details panel on desktop or in the detail view on smaller screens. From the same view you can explore the dataset, run basic statistics, or open it in preparation.
 
-날짜나 수치가 문자형으로 잡히면 원천 데이터 상세의 **자료형 보정**에서 자동 제안 또는 직접 변경을 검토합니다. 숫자로만 적힌 날짜와 앞자리 0이 중요한 코드는 변환 전후 값을 함께 확인하세요.
+If dates or numbers were inferred as text, open type correction in the source dataset details. Review suggestions or set the type manually. Compare the old and new values for digit-only dates and codes with leading zeros.
 
-화면을 이동해도 등록을 맡은 서버 작업은 계속됩니다. 목록이 갱신되지 않으면 **가져오기 / 연결 → 최근 서버 작업**에서 성공 여부와 생성 결과를 확인하세요. [컬럼 분포와 자료형 보정](../data-exploration.md) · [사용자 가이드 목차](../user-guide.md)
+Server import jobs continue when you leave the screen. If the dataset does not appear, open **Import / Connect → Recent server jobs** and check the job status and output name. [Distributions and column types](../data-exploration.md) · [User guide](../user-guide.md)

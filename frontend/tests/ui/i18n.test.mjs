@@ -5,6 +5,10 @@ const i=await import(i18nURL);
 globalThis.document={documentElement:{}};
 globalThis.window=new EventTarget();
 globalThis.localStorage={setItem(){},getItem(){return null;}};
+test('public bootstrap starts in English before loading preferences',()=>{
+ assert.equal(i.locale(),'en');
+ assert.equal(i.t('저장'),'Save');
+});
 test('language inheritance, system variants and fallback',()=>{
  assert.equal(i.resolveLanguage('default','ja',['de-DE']),'ja');
  assert.equal(i.resolveLanguage('system','ja',['es-MX']),'es');

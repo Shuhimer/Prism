@@ -14,6 +14,17 @@ def test_archive_rules_follow_current_public_guides():
     assert (ROOT/'.gitattributes').read_text()==archive.content(archive.tracked())
 
 
+def test_public_guides_link_their_language_editions():
+    pages = [ROOT/'README.md', ROOT/'docs/README.md']
+    for folder in (ROOT/'docs/product', ROOT/'docs/install'):
+        pages.extend(path for path in folder.rglob('*.md') if not path.name.endswith('.ko.md'))
+    for english in pages:
+        korean = english.with_suffix('.ko.md')
+        assert korean.is_file(), english
+        assert f']({korean.name})' in english.read_text(), english
+        assert f']({english.name})' in korean.read_text(), korean
+
+
 def test_public_guide_assets_exclude_generated_metadata(tmp_path,monkeypatch):
     monkeypatch.setattr(archive,'ROOT',tmp_path)
     (tmp_path/'README.md').write_text('![Guide](docs/images/screen.png) [Receipt](docs/images/capture.json)')
@@ -44,7 +55,8 @@ def test_installation_archive_keeps_runtime_and_guide_assets():
         if process.poll() is None:process.kill();process.wait()
     assert {'Dockerfile','frontend/package-lock.json','frontend/src/main.tsx','frontend/src/WorkspaceApp.tsx','backend/requirements-runtime.lock','backend/app/main.py','deploy/python-preparation/Dockerfile','docs/install/README.md','docs/product/user-guide.md'}<=files
     assert {
-        'docs/product/examples/sales-demo.csv', 'scripts/install.sh', 'scripts/run-local.sh',
+        'README.ko.md', 'docs/install/README.ko.md', 'docs/product/user-guide.ko.md',
+        'docs/product/examples/sales-demo-en.csv', 'docs/product/examples/sales-demo.csv', 'scripts/install.sh', 'scripts/run-local.sh',
         'scripts/cluster_install_config.py', 'tools/backup_restore.py',
         'tools/production_preflight.py', 'tools/python_isolation_smoke.py',
     } <= files

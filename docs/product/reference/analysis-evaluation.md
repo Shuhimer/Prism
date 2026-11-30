@@ -1,40 +1,42 @@
-# 검정 결과 비교와 예측 모델 평가
+# Compare test results and evaluate predictive models
 
-[분석 실행과 결과 읽기](../analytics.md) · [결과 해석과 입력 설계](../statistics-input-guide.md) · [모델 진단](../diagnostics.md)
+English · [한국어](analysis-evaluation.ko.md)
 
-## 검정 결과를 여러 컬럼에서 읽기
+[Run analysis](../analytics.md) · [Input design and interpretation](../statistics-input-guide.md) · [Diagnostics](../diagnostics.md)
 
-정규성 검정, 단일표본 t, Welch t, 분산분석, Kruskal–Wallis 등은 선택한 측정값을 각각 분석해 **컬럼 비교** 한 표에 표시합니다. 먼저 계산할 수 있었던 컬럼과 사용 행 수를 확인하세요. 계산에 실패한 컬럼은 이유를 표시하고 해당 통계량과 p값을 비워 둡니다.
+## Read results across columns
 
-- **사용 행**이 20~24라면 성공한 컬럼 중 가장 적은 관측은 20개, 가장 많은 관측은 24개입니다. 각 컬럼의 유효 행을 더하면 같은 원본 행을 여러 번 세게 됩니다.
-- **원래 p값**은 개별 검정의 결과입니다. 여러 컬럼을 함께 검토할 때는 요청한 컬럼 수를 기준으로 계산한 **Holm 보정값**도 확인하세요. 부트스트랩 평균 구간은 각 컬럼의 구간만 제공합니다.
-- **결과 컬럼** 목록에서 이름을 클릭하면 Q–Q 그림이나 ECDF를 자세히 볼 수 있습니다. **컬럼별 상세**에서는 집단별 통계와 제외된 집단을 확인합니다. 전체 비교표는 CSV로 내보내거나 대시보드에 배치할 수 있습니다. [집단별 검정 선택](group-tests.md)
+Normality, one-sample t, Welch t, ANOVA and Kruskal–Wallis evaluate each selected measure and display one **Column comparison** table. Check status and rows used first. A failed column retains its explanation and empty statistics/p-value.
 
-기술통계는 각 컬럼의 유효 관측으로 계산합니다. 상관분석은 변수 쌍별로 유효하고 변동이 있는 관측이 3개 이상인 쌍을 계산하며, 계산할 수 없는 쌍은 빈칸으로 둡니다. 집단 검정은 집단 컬럼이 결측인 행을 제외합니다.
+- A range of 20–24 used rows means the smallest successful cohort had 20 and the largest had 24. Summing counts across columns would double-count shared source rows.
+- Raw p-values refer to individual tests. For a family of selected columns also inspect Holm adjustments based on the number requested. Bootstrapped mean intervals are pointwise.
+- Click a **Result column** for its Q–Q or ECDF chart. Open column details for group statistics and excluded groups. Export the full comparison as CSV or send it to a dashboard. [Group tests](group-tests.md)
 
-## 결과 차트의 축 범위 바꾸기
+Descriptive statistics uses each column's valid observations. Correlations require at least three jointly valid observations with variation for each pair. Unavailable pairs remain blank. Group tests exclude rows with a missing grouping value.
 
-결과 그림에서 **축 범위**를 펼칩니다. 일반적인 수치 축은 관측 범위 양끝에 5% 여백을 둡니다. 예를 들어 관측값이 100,000~110,000이면 자동 범위는 99,500~110,500입니다. 확률처럼 고정된 범위나 빈도 히스토그램의 0 기준선은 해당 그림의 의미에 맞춰 표시합니다.
+![A group-comparison result with the selected column and plot](../../images/en-guide/group-comparison-result.webp)
 
-X축·Y축의 최솟값 또는 최댓값을 입력하고 **축 범위 적용**을 누르세요. 한쪽만 입력하면 반대쪽은 자동으로 계산합니다. 시간 입력은 UTC 기준이고, 범주 이름에는 숫자 범위를 적용하지 않습니다. **자동 범위로 초기화**를 누르면 다시 데이터 전체를 볼 수 있습니다. 수동 범위는 현재 보고 있는 결과의 표시 설정입니다. 대시보드에서 다른 사용자가 열 때는 자동 범위로 시작합니다. [Plotly 축 범위](https://plotly.com/javascript/reference/layout/yaxis/) · [ECharts 축 설정](https://echarts.apache.org/handbook/en/concepts/axis/)
+## Adjust result-chart axes
 
-![실제값과 예측값을 비교하는 산점도의 두 축을 100,000~105,000으로 지정한 화면](../../images/ko-guide/regression-axis.webp)
+Open **Axis range**. Ordinary numeric axes add 5% of the observed range at each end. Observations from 100,000 to 110,000 produce a default range of 99,500–110,500. Probabilities have meaningful fixed bounds; frequency histograms retain a zero baseline.
 
-## 예측 점수의 기준 확인하기
+Enter a lower and/or upper X or Y bound and apply. A missing bound remains automatic. Time inputs use UTC; numeric limits do not apply to category labels. Reset to automatic to see the full data again. Manual bounds belong to the current result view. Dashboards start with automatic axes. [Plotly axis bounds](https://plotly.com/javascript/reference/layout/yaxis/) · [ECharts axes](https://echarts.apache.org/handbook/en/concepts/axis/)
 
-결과와 대시보드 위젯의 **평가 근거**를 펼쳐 관측 단위, 분할 방식, 학습·검증 행 수, 실제 홀드아웃 비율과 난수 시드를 확인합니다. 이전 저장 결과에 이 정보가 없다면 평가 방식을 확정할 수 없습니다.
+## Identify where a score came from
 
-| 표시된 평가 | 무엇을 의미하나 |
+Open **Evaluation evidence** on the result or dashboard widget for observation unit, split method, training/test N, actual holdout fraction and seed. A legacy run without evidence may not identify its evaluation design.
+
+| Evaluation | Interpretation |
 | --- | --- |
-| 무작위 홀드아웃 | 독립 관측을 가정해 학습에 사용하지 않은 행에서 성능을 확인합니다. 같은 고객의 반복 관측이나 시간 의존성이 있는 행에는 일반 무작위 분할을 사용할 수 없습니다. 관측 구조를 모르는 경우에는 경고를 확인하세요. 회귀 모델 비교에는 독립 관측 선언이 필요합니다. |
-| 시간순 홀드아웃 | 먼저 관측한 구간에서 학습한 뒤 나중 구간에서 평가합니다. 자기회귀는 평가 시점까지 실제로 관측한 이력으로 한 단계씩 예측하며, 미래 구간은 예측값을 다시 사용해 계산합니다. |
-| 학습 데이터 평가 | 일반 회귀의 유효 행이 20개 미만이거나 분할 후 한쪽 자료가 부족하면 학습에 사용한 자료에서 평가할 수 있습니다. 새 관측에 대한 오차는 별도 자료로 확인하세요. |
-| 검증 없이 적합 | Cox는 적합한 모델로 생존 확률 시나리오를 계산할 수 있습니다. 검증 행 수 0은 별도 자료에서 성능을 측정하지 않았다는 뜻입니다. |
+| Random holdout | Measures performance on rows excluded from training, assuming independent observations. Avoid ordinary random splits for repeated subjects or temporal dependence. Regression comparison requires an explicit independence declaration. |
+| Chronological holdout | Trains on earlier and evaluates on later data. Autoregression makes one-step evaluation forecasts using actual history then available, and feeds predicted values back for future periods. |
+| Training evaluation | Ordinary regression may evaluate on training data with fewer than 20 valid rows or an insufficient split. Use independent data to estimate performance on new observations. |
+| Fit without validation | Cox can simulate survival from the fitted model. A validation count of zero means separate performance was not measured. |
 
-전체 데이터 OLS는 관측값과 시드를 이용한 해시 분할을 사용합니다. 같은 설명변수·목표 값을 가진 행은 한쪽에 배정되어 실제 비율이 요청값과 다를 수 있습니다. 표본 실행에서는 scikit-learn 무작위 분할을 사용합니다.
+Full-data OLS hashes values with the seed. Identical predictor/target rows land on the same side, so the actual split can differ from the request. Sampled runs use scikit-learn's random split.
 
-## 매개변수와 평가 지표 비교하기
+## Compare parameters and metrics
 
-1. **모델 설정·평가**에서 사용하려는 매개변수와 평가 비율·시드를 확인합니다. 예를 들어 로지스틱 분류는 정규화 강도와 반복 수를 바꿀 수 있습니다. [모델별 매개변수](../model-parameters.md)
-2. 교차검증 탐색을 지원하는 모델은 학습 자료 안에서만 표준화와 후보 비교를 수행합니다. 2~5개 폴드, 2~8개 후보, 학습 20,000행 이내에서 비교하며, 홀드아웃 자료는 최종 평가에 남겨 둡니다.
-3. 일반 회귀의 탐색 점수는 음수 RMSE이므로 큰 쪽이 좋습니다. 분위수 회귀는 지정 분위수의 핀볼 손실을 줄이며, 분류는 균형 정확도를 비교합니다. 분류 결과에서는 혼동행렬로 어떤 범주를 서로 혼동했는지 확인하고 Macro F1·로그 손실도 함께 봅니다. [추정치 구간과 분류 기준](../chart-analysis-reassessment.md)
+1. Review parameters, holdout fraction and seed under **Model settings and evaluation**. For example, change logistic regularization and iterations. [Method-specific parameters](../model-parameters.md)
+2. Supported CV search fits preprocessing and candidates within training folds only. Compare 2–8 candidates across 2–5 folds on up to 20,000 training rows, keeping the holdout for final evaluation.
+3. For ordinary regression, larger negative RMSE is better. Quantile regression minimizes pinball loss at the selected quantile. Classification compares balanced accuracy. Also inspect the confusion matrix, macro F1 and log loss. [Estimates and classification thresholds](../chart-analysis-reassessment.md)

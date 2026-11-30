@@ -1,11 +1,13 @@
-# 분석·데이터 연결 참고자료
+# Analysis and connector references
 
-알고리즘의 가정·해석 제한과 공급자별 연결 계약을 확인할 때 사용하는 자료입니다.
+English · [한국어](README.ko.md)
 
-- [분포·검정·이상치 분석](analysis-capabilities.md)
-- [통계 분석 안내의 근거와 설계 원칙](statistical-guidance.md)
-- [고전 통계·다변량·회귀·마이닝](advanced-analysis.md)
-- [데이터 연결 방식과 설정](connectors.md)
-- [조사 출처 기록](sources.json)
+These references record algorithm assumptions, interpretation limits and provider contracts.
 
-조사 문서의 “이번 구현”, 측정 건수와 온라인 문서 버전은 작성 당시의 기록입니다. 현재 연결 보장 범위는 [커넥터 계약](../../product/connector-guarantees.md), 설치 설정은 [연결 설치](../../install/04-connectors.md)를 우선합니다. 학술·공급자 출처를 보존하기 위해 자료를 유지합니다.
+- [Distributions, tests and outliers](analysis-capabilities.md)
+- [Evidence and design principles behind statistical guidance](statistical-guidance.md)
+- [Classical statistics, multivariate methods, regression and mining](advanced-analysis.md)
+- [Connector types and configuration](connectors.md)
+- [Source inventory](sources.json)
+
+Implementation counts, measurements and upstream documentation versions describe the time of the research. For current guarantees and configuration, use the [connector contract](../../product/connector-guarantees.md) and [installation guide](../../install/04-connectors.md).

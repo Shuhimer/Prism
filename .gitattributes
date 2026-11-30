@@ -19,6 +19,15 @@
 "/docs/images" -export-ignore
 "/docs/images/change-points" -export-ignore
 "/docs/images/change-points/02-result.png" -export-ignore
+"/docs/images/en-guide" -export-ignore
+"/docs/images/en-guide/analysis.webp" -export-ignore
+"/docs/images/en-guide/chart-builder.webp" -export-ignore
+"/docs/images/en-guide/dashboard-report.webp" -export-ignore
+"/docs/images/en-guide/data-management.webp" -export-ignore
+"/docs/images/en-guide/group-comparison-result.webp" -export-ignore
+"/docs/images/en-guide/multiple-charts.webp" -export-ignore
+"/docs/images/en-guide/preparation.webp" -export-ignore
+"/docs/images/en-guide/qq-result.webp" -export-ignore
 "/docs/images/header-brush-7684db9" -export-ignore
 "/docs/images/header-brush-7684db9/06-category-distribution-popup.png" -export-ignore
 "/docs/images/import-20261118" -export-ignore

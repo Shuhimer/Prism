@@ -1,49 +1,35 @@
-# 추정치 구간과 분석 결과 비교
+# Compare supplied intervals, groups and evaluation results
 
-이미 계산한 값과 구간을 보고하려면 차트 빌더의 **추정치·구간 비교**를 사용하세요. 집단 간 평균 차이의 신뢰구간이나 분류 확률을 계산하려면 아래의 해당 분석 방법을 선택합니다. [목적별 차트 유형](reference/chart-inputs.md) · [분석 방법 카탈로그](analysis-methodology.md)
+**English** · [한국어](chart-analysis-reassessment.ko.md)
 
-## 입력된 추정치와 구간 비교
+## Display estimates and intervals
 
-차트 빌더에서 **추정치·구간 비교**를 검색합니다. 항목명, 추정치, 입력 하한, 입력 상한 컬럼을 지정하고 필요하면 기준선 0 또는 1을 선택합니다.
+In Chart Builder, choose **Estimate and interval comparison**. Supply a label, estimate, lower bound and upper bound. Optionally add a reference at zero or one. Each source row has its own line, including repeated labels. Filter to at most 500 valid rows. The visual scrolls within this limit and does not silently sample.
 
-각 원본 행은 별도 줄입니다. 같은 항목명이 반복돼도 평균으로 합치지 않으며, 유효 행을 최대 500개까지 모두 표시합니다. 줄이 많으면 차트 안에서 이동합니다. 500개를 넘으면 필터로 줄여야 하며 숨겨진 표본 추출은 하지 않습니다.
+Lower must be ≤ upper. Estimates outside the bounds are allowed. Inspect the data table for missing, nonfinite and reversed bounds. Use the original values alongside the axis offset/scale for very large or small numbers. Clicking selects all source rows with the same label, estimate and bounds. Row position is not an identifier. These are supplied intervals, not newly computed confidence intervals.
 
-하한은 상한 이하여야 합니다. 추정치가 구간 밖에 있는 입력도 허용합니다. 숫자 결측·비유한 값·역전된 경계는 제외하고 **추정치·구간 데이터**에서 이유별 개수를 확인합니다. 큰 수나 매우 작은 수는 축의 원점·배율과 원래 값 표를 함께 확인하세요.
+## Pairwise contrasts after Welch ANOVA
 
-점을 클릭하면 항목명·추정치·하한·상한이 같은 원본 조합을 모두 선택합니다. 줄 번호는 원본 행 ID가 아닙니다. 이 차트는 입력한 구간을 보여 주며 신뢰구간·유의성·인과관계를 새로 추정하지 않습니다.
+Choose a measurement, a grouping variable and the all-pairs mean contrast option. Each pair reports first group minus second, standard error, degrees of freedom, pointwise confidence interval and p-value. Holm adjustment spans all requested columns × group pairs, counting infeasible requests. Read raw and adjusted p-values together. Intervals are pointwise, not simultaneous Games–Howell intervals. Pair calculations do not require a significant omnibus result. Feasible pairs remain available when another group prevents the overall test.
 
-## 여러 집단의 평균 차이
+Up to 30 measurements × 190 pairs (20 groups) gives 5,700 rows. The virtual table retains reasons for unavailable contrasts. Sending a table to a dashboard references the existing run. The omnibus adjustment across columns and the adjustment across contrasts have separate families.
 
-**Welch ANOVA**에서 측정 컬럼과 집단 컬럼을 지정합니다. **집단 쌍 평균 대비**의 전체 쌍 옵션을 선택하면, 전체 검정과 별도로 각 집단 쌍의 차이·표준오차·자유도·신뢰구간·p값을 계산합니다.
+## Choose a classification event
 
-- 차이는 표에 표시된 **첫째 집단 − 둘째 집단**입니다.
-- 선택한 전체 컬럼 × 전체 집단 쌍이 하나의 Holm 보정 대상입니다. 계산 불가 쌍도 요청 수에서 빠지지 않습니다.
-- 원래 p값과 Holm 보정 p값을 함께 확인합니다. **신뢰구간은 지정 신뢰수준의 점별 구간**이며 동시 구간이나 Games–Howell 구간이 아닙니다.
-- 전체 ANOVA가 유의해야만 쌍 비교를 계산하는 방식은 아닙니다. 다른 집단의 결측 때문에 전체 검정이 불가능해도, 계산 가능한 쌍의 결과는 유지합니다.
-- 최대 30개 측정 컬럼·20개 집단은 5,700개 비교입니다. 결과 표는 가상 스크롤을 사용하며, 계산 불가 이유도 같은 표에 남습니다.
+After selecting target and predictors, inspect actual eligible classes and counts. **Positive class** sets the event for binary ROC, PR, Brier and reliability diagnostics. It changes the probability direction, leaving model fitting, threshold and evaluation cohort intact. Automatic uses the existing class order and records the event. Older saved runs need sufficient stored evidence to reverse the direction.
 
-**대시보드로 보내기**에서 대비 결과 표를 선택하면 저장된 실행을 참조합니다. 표를 다시 열거나 대시보드로 보내는 것으로 분석을 재실행하지 않습니다. 여러 컬럼의 전체 검정에 대한 보정과, 컬럼·집단 쌍 전체의 대비 보정은 별도로 구분합니다.
+## Read distribution, survival and one-dimensional results
 
-## 분류에서 관심 클래스 선택
+ECDF and normal Q–Q plots can describe a constant column or a single valid observation. A normality test has stricter observation and variation requirements. Counts and ranks precede display approximation. Inspect ECDF binning, any explicit sample and Q–Q reference-line availability.
 
-분류 설정에서 예측 대상과 설명변수를 선택하면 실제 분석 가능한 클래스와 건수가 표시됩니다. **양성 클래스**에서 관심 사건을 선택하세요. 예를 들어 `event`와 `no_event` 중 `event`를 직접 지정할 수 있습니다.
+Kaplan–Meier starts at time zero with survival one. Events precede censoring within ties, and the curve is right-continuous. Counts at risk, events and censored observations refer to the same cohort. Display limits are separate from estimation. Greenwood standard error alone gives neither a confidence interval nor evidence for independent censoring.
 
-선택은 ROC·PR·Brier·신뢰도 진단의 확률 방향을 바꿉니다. 모델 학습, 평가 데이터, 분류 임계값을 바꾸지 않습니다. 자동을 유지하면 기존 클래스 순서를 사용하고 실제 기준을 결과에 기록합니다. 명시적 양성 클래스는 이진 분류에서만 지원합니다. 저장된 과거 진단을 반대 방향으로 바꿔 그릴 충분한 정보가 없으면 새 결과를 꾸며 내거나 자동으로 재학습하지 않습니다.
+K-means, DBSCAN, Isolation Forest and LOF accept one feature. PCA permits one component. A one-dimensional chart places values or PC1 on the horizontal axis and uses zero vertically to draw a strip. PC1 explained variance ratio of 0.5 means 50%. Eligible models retain the same input dimension on saving and reuse.
 
-## 분포·생존·1차원 결과
+## Choose the correct heatmap and scale
 
-**ECDF·정규 Q–Q**는 값이 모두 같거나 유효 관측이 1개여도 기술적인 분포 그림으로 확인할 수 있습니다. 정규성 검정의 최소 관측·변동 조건은 그대로입니다. 전체 데이터의 개수·순위를 먼저 계산하고 표시만 구간 근사·분위수 축소를 적용합니다. 명시적 표본을 선택했다면 표본 범위를 결과에 기록합니다. ECDF가 구간 근사인지, Q–Q의 기준선이 계산 가능한지도 결과에서 확인하세요.
+A correlation matrix compares numeric columns. An aggregate heatmap groups a measure by two categories, scales valid values relative to zero and distinguishes missing from observed zero. Read original values, numerical status, contributing rows and omitted categories in the table. Apply a category filter if showing only part of a composition would misrepresent shares.
 
-**Kaplan–Meier**는 시간 0의 생존확률 1에서 시작하는 우연속 계단 곡선입니다. 실제 위험 집합·사건·검열 건수를 같은 분석 범위에서 계산합니다. 같은 시간의 사건은 검열보다 먼저 처리합니다. 그림·표의 표시 개수 제한은 추정에 사용한 관측 수와 구분합니다. Greenwood 표준오차는 자동 신뢰구간이나 독립 검열의 증명이 아닙니다.
+Density curves and violins retain original groups and meaningful bandwidth units. Box plots distinguish total, displayed and omitted outliers and preserve both tails. Offset/scaled axes for large values retain original tooltip values. Unrepresentable stack totals are flagged, with observed nulls distinguished from absent category combinations.
 
-**K-means·DBSCAN·Isolation Forest·LOF**는 수치 변수 1개로도 실행할 수 있습니다. **PCA 성분 수**도 1개를 선택할 수 있습니다. 이 경우 PC1 또는 원래 변수의 값은 가로축, 세로 0은 표시용 띠입니다. 두 번째 측정 변수를 만든 것이 아니며 학습에는 실제 선택한 변수만 사용합니다. 저장을 지원하는 모델은 같은 차원으로 모델·전체 행 결과를 보관하고 재조회합니다. PCA 지표의 **PC1 설명 분산 비율**은 해당 성분이 설명하는 전체 분산의 비율입니다. 예를 들어 0.5는 50%이며 원래 단위의 분산 값이 아닙니다.
-
-## 기존 차트를 고를 때
-
-**상관 행렬**은 수치 컬럼 사이의 상관계수입니다. **집계 히트맵**은 두 범주별 측정값을 집계합니다. 이름이 비슷해도 입력과 의미가 다릅니다. 집계 히트맵의 색은 유효한 측정값과 0을 기준으로 정규화하므로 단위를 바꿔도 상대적인 색 의미를 유지합니다. 조회 불가 값은 정상 0으로 채색하지 않습니다. 검색은 차트 이름뿐 아니라 비교·구성·목표·밀도 같은 목적도 찾도록 보강했습니다.
-
-밀도 곡선·바이올린은 측정 단위에 맞는 평활 폭과 원래 집단을 유지합니다. 상자그림의 이상치는 전체 수와 표시·누락 수를 구분하고 양쪽 꼬리를 보존합니다. 집계 데이터에서는 원래 값·수치 상태·기여 행·누락 범주를 확인할 수 있습니다. 일부만 표시해 구성 비율이 달라지는 차트는 범주 필터로 해결하도록 안내합니다. 큰 수의 구간·막대·선·영역·안전한 누적 막대는 배율 축과 원래 툴팁 값을 함께 사용합니다. 원래 누적 합계 자체가 표현 범위를 넘으면 안내를 표시합니다. 스택의 실제 조회 불가 값(null)은 0으로 바꾸지 않으며, 범주 조합 자체가 없는 경우의 0과 구분합니다.
-
-**2D 밀도**에서 값이 모두 같은 축은 원래 값 하나의 관측 띠로 표시합니다. 큰 값도 배율 축으로 읽을 수 있으며, 띠를 클릭하면 해당 원본 값과 상대 축 구간이 선택됩니다. 관측값을 임의로 흩뜨리거나 실제로 없는 분산을 만들지 않습니다. 서로 가까운 큰 수는 원점을 옮겨 표시하되 툴팁·조회 조건은 원래 값을 유지합니다. **집계·분포 데이터**를 열면 요청/유효 구간 수와 원래 경계·건수를 확인합니다. 표현할 수 없는 중복 경계는 합치며, 상수 축은 구간 하나를 사용합니다. 다른 위젯 필터로 원점이 바뀌어도 기존 선택 조건을 현재 축에 맞춰 다시 표시합니다.
-
-밀도 곡선의 배율 좌표에서 범위를 선택하면 원래 측정 단위의 필터를 적용합니다. 정밀한 Decimal 원점 이동이 필요한 경우에는 잘못된 경계를 만들지 않도록 범위 선택을 제공하지 않습니다. 그룹이 지정됐다면 원래 그룹 클릭은 유지하며, 다른 위젯에서 들어오는 필터와 원본 필터도 사용할 수 있습니다.
+For 2D density, a constant axis becomes a single observed-value strip. Clicking selects that value and the other axis's interval. Close, large values use a shifted origin while filters retain source units. Consult requested/effective bins, merged boundaries and counts in the data table. Linked filters can change the axis offset without changing stored selections. Density brushing maps back to source units where reliable. When exact Decimal offset boundaries cannot be recovered, use group clicks or source filters. [Chart inputs](reference/chart-inputs.md) · [Analysis catalog](analysis-methodology.md)

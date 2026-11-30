@@ -1,38 +1,40 @@
-# 기능별 상세 참고
+# Feature reference
 
-처음 사용하는 경우 [예제 데이터로 첫 대시보드 만들기](../guide/first-dashboard.md)에서 시작하세요. 아래 표에서는 작업 중 필요한 입력 조건, 계산 방식, 권한과 복구 절차를 찾을 수 있습니다.
+**English** · [한국어](README.ko.md)
 
-## 데이터
+Start with [Build your first dashboard](../guide/first-dashboard.md) for a guided introduction. Use this index when you need a particular input, calculation, permission or recovery procedure.
 
-| 하려는 일 | 안내 |
+## Data
+
+| Task | Reference |
 | --- | --- |
-| 파일·클립보드에서 등록하거나 기존 연결에서 가져오기 | [데이터 등록](../guide/add-data.md) · [SQL 테스트와 등록·날짜 매개변수](../query-datasets.md) |
-| 연결 등록·교체, 드라이버와 권한 확인 | [관리자 데이터 연결 설정](../data-connections.md) · [유형별 연결 테스트 범위](../connector-guarantees.md) |
-| 자동 갱신 일정·증분 기준·보관 한도 설정 | [SQL 데이터셋 갱신](../sql-refresh.md) · [갱신 API와 장애 복구](../sql-refresh-reference.md) |
-| 분포·결측과 실제 값을 비교하며 표 좁히기 | [데이터 탐색](../data-exploration.md) · [셀 필터·헤더 분포·다중 정렬](../exploration-reporting.md) |
-| 조인·계산 열·자료형 변환으로 새 데이터셋 만들기 | [GUI 워크플로우](../data-preparation.md) · [Python 노드](../preparation-python.md) · [Python 실행 환경](../preparation-runtime.md) |
-| 독립된 데이터셋을 연결해 함께 분석하기 | [관계 모델과 필터 방향](../dataset-relationships.md) · [연결 분석과 키 검증](../connected-analysis.md) |
+| Import a file, paste data or query a connection | [Add data](../guide/add-data.md) · [Test SQL, supply date parameters and register a dataset](../query-datasets.md) |
+| Register or replace a connection and verify access | [Manage connections](../data-connections.md) · [Connector coverage](../connector-guarantees.md) |
+| Set refresh schedules, incremental keys and retention limits | [SQL refresh](../sql-refresh.md) · [Refresh API and recovery](../sql-refresh-reference.md) |
+| Inspect distributions, missingness and values | [Data exploration](../data-exploration.md) · [Cell filters, header distributions and multi-column sorting](../exploration-reporting.md) |
+| Create datasets with joins, calculated columns and type conversions | [Preparation workflows](../data-preparation.md) · [Python nodes](../preparation-python.md) · [Python runtime](../preparation-runtime.md) |
+| Connect independent datasets for analysis | [Relationships and filter direction](../dataset-relationships.md) · [Connected analysis and key checks](../connected-analysis.md) |
 
-## 시각화와 분석
+## Visualization and analysis
 
-| 하려는 일 | 안내 |
+| Task | Reference |
 | --- | --- |
-| 데이터에 맞는 차트와 축 선택 | [목적별 입력 컬럼](chart-inputs.md) · [차트 빌더와 시간축](../charts.md) · [분포·시간·관계 차트와 확장 분석](../chart-analysis-expansion.md) |
-| 연구 질문에 맞는 방법 선택 | [분석 길잡이](../analysis-guide.md) · [분야별 방법 목록](../analysis-methodology.md) |
-| 입력 컬럼·표본 크기·모델 설정 정하기 | [방법별 컬럼과 유효 후보](analysis-input-selection.md) · [분석별 처리 범위](../analysis-scope.md) · [하이퍼파라미터](../model-parameters.md) |
-| 검정 결과·오차·신뢰구간 해석 | [분석 실행과 결과](../analytics.md) · [통계 방법별 입력과 해석](../statistics-input-guide.md) · [추정치·구간 비교](../chart-analysis-reassessment.md) |
-| 모델 평가·진단·예측값 비교 | [평가 방법](analysis-evaluation.md) · [진단 그림](../diagnostics.md) · [예측 시뮬레이션](prediction-simulation.md) · [결과의 계산·표시 범위](../result-contracts.md) |
-| 시계열에서 변화점 찾기 | [변화점 모델과 ruptures 설정](../change-points.md) |
+| Choose a chart and its axes | [Chart inputs by purpose](chart-inputs.md) · [Chart builder and time axes](../charts.md) · [Distribution, time and relationship charts](../chart-analysis-expansion.md) |
+| Choose a method for your question | [Analysis guide](../analysis-guide.md) · [Method catalog](../analysis-methodology.md) |
+| Specify columns, sample size and model options | [Input selection and eligible candidates](analysis-input-selection.md) · [Processing scope](../analysis-scope.md) · [Hyperparameters](../model-parameters.md) |
+| Interpret a test, error estimate or confidence interval | [Run an analysis and read its results](../analytics.md) · [Statistical inputs and interpretation](../statistics-input-guide.md) · [Compare estimates and intervals](../chart-analysis-reassessment.md) |
+| Evaluate a model or compare predictions | [Evaluation](analysis-evaluation.md) · [Diagnostic figures](../diagnostics.md) · [Prediction simulation](prediction-simulation.md) · [Calculation and display limits](../result-contracts.md) |
+| Find changes in a time series | [Change-point models and ruptures settings](../change-points.md) |
 
-## 대시보드와 워크스페이스
+## Dashboards and workspaces
 
-| 하려는 일 | 안내 |
+| Task | Reference |
 | --- | --- |
-| 위젯을 배치하고 선택한 값으로 다른 위젯 좁히기 | [대시보드 편집·필터·보고 보기](../dashboards.md) |
-| 보고서를 주기적으로 메일로 받거나 담당자 변경 | [보고서 예약](../report-schedules.md) · [결과 갱신과 담당자 이전](../reusable-results.md) |
-| 현재 화면에서 AI 에이전트에 작업 요청 | [사용할 모델 선택·질문·작업 적용](../agent-app-control.md) |
-| 공간·메뉴·언어·시간대·권한 설정 | [워크스페이스](../workspaces.md) · [메뉴와 목록](../navigation.md) · [언어와 시간대](../localization.md) · [계정·권한](../accounts.md) |
-| 진행 중인 작업 확인·복구 | [운영 상태](../operations.md) · [자산 복구](../guide/recover-assets.md) |
-| 마우스·키보드로 작업하기 | [화면별 조작](../ui-actions.md) |
+| Arrange widgets and filter across them | [Dashboard editing, filters and report view](../dashboards.md) |
+| Schedule report mail or transfer ownership | [Report schedules](../report-schedules.md) · [Refresh and transfer saved results](../reusable-results.md) |
+| Ask the agent to work on the current screen | [Choose a model, ask questions and apply changes](../agent-app-control.md) |
+| Set workspace preferences and permissions | [Workspaces](../workspaces.md) · [Menus and lists](../navigation.md) · [Language and time zone](../localization.md) · [Accounts and roles](../accounts.md) |
+| Inspect running jobs or recover an asset | [Operational status](../operations.md) · [Asset recovery](../guide/recover-assets.md) |
+| Use the mouse or keyboard | [Actions by screen](../ui-actions.md) |
 
-[사용자 가이드 목차](../user-guide.md) · [설치 가이드](../../install/README.md)
+[User guide](../user-guide.md) · [Installation guide](../../install/README.md)

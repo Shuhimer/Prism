@@ -113,7 +113,7 @@ function DashboardLibrary({ workspace, mode }: { workspace: Workspace; mode: str
 }
 
 export function Home() {
-  useLocale();
+  const language = useLocale();
   const [directory, setDirectory] = useState<Directory>();
   const [selected, setSelected] = useState('');
   const [workspaceQuery, setWorkspaceQuery] = useState('');
@@ -301,6 +301,9 @@ export function Home() {
             )}
           </div>
         )}
+        <footer className="home-resources">
+          <a href={`https://github.com/Shuhimer/Prism/blob/main/docs/product/${language === 'ko' ? 'user-guide.ko.md' : 'user-guide.md'}`} hrefLang={language === 'ko' ? 'ko' : 'en'}>{t('User guide')}</a>
+        </footer>
       </main>
     </div>
   );

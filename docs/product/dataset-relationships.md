@@ -1,68 +1,35 @@
-# 데이터 관계 모델
+# Model dataset relationships
 
-**데이터 → 데이터 관계 모델**에서 여러 데이터셋의 연결 컬럼과 필터 전달 방향을 설정합니다. 원본을 합치는 Join과 달리, 데이터셋은 각각 유지하고 대시보드의 조회 조건을 전달합니다. 워크스페이스마다 하나의 관계 모델을 저장합니다.
+**English** · [한국어](dataset-relationships.ko.md)
 
-## 관계 만들기
+In **Data → Dataset relationships**, map columns and choose how selections travel across datasets on a dashboard. Each workspace has one saved model. The datasets remain separate. To create a joined dataset, use [Connected analysis](connected-analysis.md).
 
-관계를 만들려면 등록된 데이터셋이 두 개 이상 필요합니다. 빈 캔버스의 시작 안내에서 데이터셋 추가를 열거나 데이터 관리로 이동할 수 있습니다. 자료를 등록한 뒤 연결할 데이터셋을 캔버스에 추가하고 키를 검토하세요.
+## Create a relationship
 
-공통 컬럼을 고를 때 이름뿐 아니라 같은 업무 단위의 값인지 확인하세요.
+1. Register at least two datasets and add them to the canvas.
+2. Drag from a connector or use **Add relationship**, especially on a narrow screen. Search the source and target columns.
+3. Match keys with the same business meaning and data type. Names may differ. Convert incompatible types in preparation first. Add up to eight ordered component pairs to form a composite key. Arrays and structs are unsupported.
+4. Choose filter direction (source to target, target to source or both) and declare cardinality (1:N, N:1, 1:1 or N:M). Cardinality describes the intended relationship and does not enforce uniqueness.
+5. Apply the mapping, then save the model. Node positions are saved too. Click a line or relation in the list to edit it. Apply or cancel pending edits before saving. Removing a node from the model removes its incident links when saved and leaves the source data intact.
 
-1. **데이터셋 추가**에서 필요한 데이터셋을 검색하고 추가합니다.
-2. 노드의 연결점을 끌거나 **관계 추가**를 선택합니다. 키 컬럼은 검색하여 선택할 수 있습니다.
-3. 원본·대상 컬럼을 매핑합니다. 컬럼명은 달라도 되지만 자료형은 같아야 합니다. 다르면 데이터 준비에서 먼저 변환하세요. **복합 키 추가**로 최대 8개 컬럼을 함께 매핑합니다.
-4. **필터 전달 방향**을 선택합니다. `원본 → 대상`, `대상 → 원본`, `양방향`을 지원합니다. 방향은 행 결합 방식이 아니라 대시보드 선택 조건의 이동 방향입니다.
-5. **관계 유형**은 1:N, N:1, 1:1, N:M 중 선택합니다. 설명용 설정이며 고유성을 강제하거나 데이터를 변경하지 않습니다.
-6. **적용 → 저장**을 누릅니다. 매핑 편집 중에는 먼저 적용하거나 취소해야 모델을 저장할 수 있습니다. 긴 폼에서도 검증 안내와 적용·취소 버튼은 편집 영역 아래에 보입니다. 노드 위치도 저장됩니다. 선이나 오른쪽 관계 목록을 클릭해 수정할 수 있습니다.
+Search and scroll through virtualized columns. Validation identifies duplicate or missing keys, incompatible types and overlong paths.
 
-휴대폰에서는 화면 폭에 맞춰 두 노드가 함께 보입니다. 연결점을 끌기 어려우면 **관계 추가**를 누르세요. 화면이 매핑 폼으로 이동하면 원본과 대상 컬럼을 선택할 수 있습니다.
+## Review suggestions
 
-![수도권 영업 실적과 온라인 채널 실적 데이터셋을 지역 컬럼으로 연결한 캔버스](../images/ko-guide/relationships.webp)
+**Workspace connections** includes accessible datasets outside the canvas. **Recommend relationships** considers only the current 2–30 canvas datasets. It scores candidates by column names, types and distinct-count metadata without sending source rows to an AI service. Browse/search up to 100 top results, ten per page. Empty datasets and already indirectly connected pairs are excluded. Removing a node also removes its suggestions.
 
-컬럼 목록은 검색과 스크롤을 지원하며, 화면에 보이는 행 주변만 렌더링합니다. 수백 개 컬럼이 있어도 모든 컬럼 행을 한 번에 그리지 않습니다. 키가 중복되거나, 컬럼이 없거나, 자료형이 다르거나, 경로가 12개 연결을 넘으면 적용 전에 안내합니다. 배열·구조체는 관계 키로 사용할 수 없습니다.
+Open a candidate to inspect the mapping. A score does not verify actual key overlap or composite uniqueness. Use **Check key matches**, confirm the business key and direction, then apply and save. You can map differently named columns manually. The agent can read models, suggest relationships and plan analysis over saved paths with the same permission and validation checks.
 
-**데이터셋 관리 → 모델에서 제거**는 모델의 노드와 해당 관계만 제거합니다. 원본 데이터셋은 삭제하지 않습니다. 관계 삭제도 저장해야 적용됩니다.
+## Follow dashboard selections
 
-## 추천 사용하기
+For customer → orders ← product, selecting a customer region restricts orders to matching customer keys. With a permitted path onward, product views can show the matching products. Click, brush or select a table cell. Conditions from one source apply together to the same row, and conditions across sources combine with AND. Server-side semijoins avoid multiplying target rows when keys repeat. Null keys never match.
 
-**워크스페이스 연결** 보기에서는 캔버스에 추가하지 않은 데이터셋까지 자동으로 검토합니다. **키 일치 확인**으로 실제 값을 검사하고, **연결 분석**에서 여러 관계를 따라 분석 데이터를 생성할 수 있습니다. [연결 분석 가이드](connected-analysis.md)를 참고하세요.
+A widget needs a valid directed path and enabled interactions. Clearing selections removes filters. Saved statistical/mining results and AI explanations remain snapshots. Report and shared views also support propagation, subject to the visible chart/table columns allowed by the share. Intermediate relationships and internal dataset IDs stay private.
 
-아래 **관계 추천** 버튼은 현재 캔버스에 추가한 데이터셋만 대상으로 합니다.
+## Limits and recovery
 
-모델에 2~30개 데이터셋을 추가한 후 **관계 추천**을 누릅니다. 컬럼명·자료형·고유값 메타데이터로 후보와 추천 점수를 제시합니다. 점수는 일치 확률이 아닙니다. 원본 행을 스캔하거나 외부 AI에 전송하지 않습니다.
+The model supports 100 datasets, 100 relationships and paths of up to 12 edges. A filter request supports 20 source datasets and 100 conditions per source. Cycles and ambiguous multiple paths are rejected. Repair stale mappings after deleting a source or changing a key type. Another tab picks up saved changes on refresh or periodic checks.
 
-추천은 모든 일치 후보를 평가해 점수가 높은 최대 100건을 보여줍니다. 추천 목록에서 데이터셋명·컬럼명으로 검색하고 10건씩 페이지를 넘길 수 있습니다. 빈 데이터셋과 이미 간접 연결된 두 데이터셋은 추천에서 제외합니다. 노드를 제거하면 관련 추천도 정리합니다.
+Storage uses workspace SQLite locally and PostgreSQL in a cluster, with migration `dataset-relationships-v1`. Existing Polars streaming, DuckDB spill and worker paths handle queries. Check the planned execution path for large key sets. The schema endpoint `/api/datasets/{id}/schema` loads names, counts and metadata without sample rows. Retry an unavailable node independently.
 
-후보를 선택하면 매핑 편집기가 열립니다. 업무 의미, 실제 키 값의 일치 여부, 방향을 확인한 후 적용·저장하세요. 추천 자체는 관계를 생성하지 않습니다. 추천 계산 자체는 값의 일치율과 복합 키 고유성을 검증하지 않습니다. 매핑의 **키 일치 확인**을 사용하세요. 컬럼명이 다른 관계는 직접 설정할 수 있습니다.
-
-AI 에이전트는 `dataset_relationships`·`recommend_relationships`와 워크스페이스 연결 탐색·키 검사·연결 분석 계획/실행 도구를 사용합니다. 추천과 계획만으로 관계를 저장하지 않으며, 새 매핑은 관계 모델 화면에서 검토·저장해야 합니다. 저장된 경로를 이용한 분석 데이터 준비는 기존 작업 워커에서 실행합니다.
-
-## 대시보드에서 사용하기
-
-예를 들어 `고객.customer_id ↔ 주문.customer_id`와 `상품.product_id ↔ 주문.product_id`를 저장합니다. 고객 차트에서 `region = East`를 선택하면 일치하는 고객의 주문만 주문 차트·표에 표시됩니다. 양방향 경로가 있으면 그 주문에 포함된 상품의 차트도 필터링됩니다.
-
-- 차트 클릭·범위 선택·항목 선택과 테이블 셀 선택을 사용할 수 있습니다.
-- 한 원본 데이터셋에 걸린 여러 조건은 같은 원본 행에 AND로 적용합니다. 다른 원본 데이터셋의 조건도 AND로 결합합니다.
-- 서버의 세미조인으로 키가 일치하는 대상 행만 남깁니다. 원본에 같은 키가 여러 번 있어도 대상 행과 합계는 배가되지 않습니다. NULL 키끼리는 연결하지 않습니다.
-- 전달 가능한 경로가 없거나 방향이 반대이면 해당 위젯은 연동 대상이 아닙니다. 위젯 연동 OFF와 전체 초기화는 기존처럼 동작합니다.
-- 저장된 통계·마이닝 분석과 AI 설명은 스냅샷입니다. 이번 관계 모델은 차트·테이블 조회에 적용되며, 분석을 자동 재실행하거나 AI 설명을 재생성하지 않습니다.
-- 보고 보기 및 공유 대시보드에서도 적용됩니다. 외부 공유에서는 표시된 차트·표의 허용된 컬럼만 선택 조건으로 보낼 수 있습니다. 내부 데이터셋 ID와 중간 관계 구조는 공개하지 않습니다.
-
-## 제한과 운영
-
-모델은 최대 100개 데이터셋·100개 관계, 필터 요청은 최대 20개 원본 데이터셋과 원본별 100개 조건을 지원합니다. 실행 경로는 최대 12개 연결입니다. 순환·여러 경로가 생기는 관계는 저장을 거부합니다. 현재는 활성/비활성 관계나 여러 이름의 모델을 선택하는 기능은 없습니다.
-
-원본 삭제·자료형 변경 시 관계를 자동으로 다른 컬럼에 연결하지 않습니다. 조회 오류가 나면 해당 관계를 수정하거나 제거하세요. 동시에 수정하면 리비전 충돌을 알립니다. 대시보드는 관계 변경을 주기적으로 확인하며, 수정 직후 열린 다른 탭은 새로고침하면 즉시 적용됩니다.
-
-로컬은 워크스페이스 SQLite, 클러스터는 PostgreSQL에 저장합니다. 기존 설치에는 `dataset-relationships-v1` 마이그레이션이 적용됩니다. 추가 서비스는 필요하지 않습니다. 조회는 기존 Polars streaming / DuckDB spill 및 작업 워커를 사용합니다. 관계 키를 만드는 쪽이 100만 행을 넘거나 기존 가상 데이터셋의 spill 조건에 해당하면 메모리·임시 디스크 한도가 있는 DuckDB 경로를 사용합니다. 관계 쿼리는 일반 단일 데이터셋 결과 캐시를 재사용하지 않으며, 온라인 데이터셋의 연결 경로 전체를 작업 버전에 고정합니다. 1억 행 성능은 키 분포·파일 분할·동시 조회량과 서버 자원에 따라 별도 부하 시험이 필요합니다.
-
-## 실패 복구와 편집 내용 유지
-
-- 노드 하나의 컬럼 조회가 실패해도 다른 노드와 관계는 사용할 수 있습니다. 실패한 노드의 **다시 조회**로 복구합니다. 바뀌지 않은 다른 데이터셋의 컬럼 정보는 재사용합니다.
-- 관계 화면은 `/api/datasets/{id}/schema`로 이름·행 수·컬럼 메타만 받고 샘플 행을 전송받지 않습니다. 일반 데이터 탐색 조회는 기존처럼 표본을 포함합니다.
-- 같은 작업 화면 안에서 메뉴를 오가면 저장 전 그래프와 매핑 편집을 유지합니다. 미저장 편집이 없는 모델은 돌아올 때 서버의 최신 구조를 확인합니다. 다른 워크스페이스·계정으로 이동하거나 페이지를 완전히 새로 불러오는 경우의 영구 자동 저장은 아닙니다. 새로고침·닫기에는 미저장 경고를 표시합니다.
-- 다른 매핑을 열기 전에 현재 매핑을 수정했다면 변경을 버릴지 확인합니다. **계속 편집**을 누르면 입력을 유지합니다.
-- 저장 중에는 관계·키·노드 위치를 수정할 수 없습니다. 연속 클릭해도 저장 요청은 한 번만 보냅니다.
-- 버전 충돌이나 저장 실패 시 초안은 유지됩니다. **다시 불러오기 → 변경 버리기**를 선택하면 서버의 최신 모델로 돌아갑니다. **계속 편집**은 현재 초안을 유지하며 다른 편집자의 변경을 자동으로 덮어쓰지 않습니다.
-
-[반복 점검 결과·테스트와 화면](https://github.com/Shuhimer/prism/blob/main/docs/validation/relationships-fifty-round-review-20261108.md)에서 현재 검증 범위를 확인할 수 있습니다.
+Moving between views in the same workspace session retains draft mappings. Reloading, closing or switching user/workspace can discard them. Confirm before discarding modified mappings. Saving locks editing until the request completes. A conflict or failed save retains the draft. **Reload → Discard changes** loads the current server revision. **Continue editing** keeps your draft.

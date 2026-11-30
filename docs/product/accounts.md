@@ -1,83 +1,56 @@
-# 계정 관리와 개인 설정
+# Accounts, roles and personal settings
 
-설정의 **개인 설정 → 내 프로필**에서 표시 이름, 계정 ID, 현재 워크스페이스, 역할, 로그인 방식을 확인합니다. **로컬 단일 사용자**이면 해당 설치의 모든 접속이 같은 관리자 ID(`local`)를 사용합니다. 표시 이름을 바꾸거나 홈에 공간을 추가해도 사용자 계정은 하나입니다. 다른 사람을 계정으로 등록하려면 팀 서비스가 필요합니다. [설치 방식별 요구사항](../install/00-requirements.md#다중-사용자-설치-여부)
+**English** · [한국어](accounts.ko.md)
 
-**외부 인증 서비스**이면 계정 ID와 현재 공간에 따라 개인 설정과 역할이 적용됩니다. 조직 인증 서비스가 로그인과 공간 소속을 관리하고, Prism의 워크스페이스 관리자가 그 공간의 역할과 이용 상태를 관리합니다.
+Open **Settings → My profile** to check your display name, account ID, current workspace, role and sign-in method. On a local single-user installation, every connection uses the administrator ID `local`. Adding workspaces or changing your name still uses the same account. Install the team service for separate identities. [Installation requirements](../install/00-requirements.md)
 
-![비즈니스 분석팀의 내 프로필에서 표시 이름, 계정 역할과 로그인 방식을 확인하는 화면](../images/ko-guide/profile.webp)
+With external authentication, the identity provider handles sign-in and workspace membership. Each workspace administrator manages roles and suspensions within that workspace. Open settings from the workspace header or the profile in the left navigation. Closing settings takes you back to your previous task.
 
-## 개인 설정
+## Personal preferences
 
-`GET/PATCH /api/me`: 표시 이름, 테마(시스템/라이트/다크), IANA 시간대, 시작 화면, 업로드 후 AI 추천 자동 열기. 워크스페이스와 외부 인증 subject 조합으로 저장한다. 로컬은 SQLite, 클러스터는 PostgreSQL을 사용한다. revision이 맞지 않으면 409로 덮어쓰기를 막는다. 개인 설정은 설정 화면의 **내 프로필**과 **화면·분석 설정**으로 나뉘며, 저장 결과와 저장되지 않은 변경을 화면에서 확인할 수 있다. 상단에서 해(라이트), 달(다크), 모니터(시스템) 중 하나를 선택한다. 시스템을 선택하면 운영체제의 테마 변경을 따른다. 작업공간 상단에서 선택한 테마는 개인 설정에 저장한다. 명시적 대시보드 링크와 사용자의 현재 탐색을 시작 화면 설정으로 덮어쓰지 않는다.
+**My profile** and **Display and analysis settings** let you change your name, theme, IANA time zone, start screen and automatic AI recommendations after upload. The sun, moon and monitor in the header select light, dark and system mode. System mode follows operating-system changes. The start-screen preference applies when entering the workspace without an explicit destination. Dashboard links open their requested dashboard.
 
-## 관리자 기능과 경계
+`GET/PATCH /api/me` reads and saves preferences under the workspace and authenticated subject. Local installations use SQLite and clusters use PostgreSQL. A stale revision returns HTTP 409 so that another session's change survives. Look for the unsaved indicator and save confirmation.
 
-- `/api/admin/accounts`: 검색·조회·외부 계정 ID 사전 등록.
-- `/api/admin/accounts/{subject}`: 관리자/구성원 역할, 이용 중지·재개. 자기 관리자 계정과 초기 관리자 보호, 마지막 활성 관리자 보호, revision 충돌 검사.
-- `/api/admin/audit`: 등록·권한·상태·프로필 변경 기록. 프로필 실제 값과 비밀값은 감사 상세에 저장하지 않는다.
-- `/api/admin/configuration`: 허용 연결 이름·타입·테이블 수와 격리 Python/AI 암호화 설정 여부. DSN·비밀번호·인증 키는 반환하지 않는다.
-- 공용 AI 모델 관리는 워크스페이스 관리자와 지정된 모델 관리 위임 계정에게 허용한다. 기본 운영 상태는 활성 구성원도 확인하며 상세 실행 용량은 관리자에게만 제공한다.
+## Who can do what?
 
-인증은 기존 외부 JWT 인증 서비스가 담당한다. 유효한 워크스페이스 인증으로 처음 접속하면 구성원으로 등록된다. UI의 계정 등록은 외부 인증 서비스에 사용자를 만들거나 초대 메일을 발송하지 않는다. 비밀번호·이메일·MFA·로그아웃 세션 정책은 연결된 인증 서비스에서 관리한다. DB 접속 인증정보는 워크스페이스 관리자가 **설정 → 데이터 연결**에서 등록·교체한다. 저장된 비밀번호는 다시 공개하지 않는다. JDBC 드라이버 설치, 연결·AI 인증정보 암호화 키 공급, Python 실행 이미지와 배포 Secret은 배포 운영자가 관리한다. 환경 보고서는 설정 상태를 확인하는 화면이며 비밀값을 반환하지 않는다.
-
-계정을 중지하면 이후 인증 요청과 작업 실행·결과 게시를 차단한다. 이미 시작된 읽기 요청이나 계산 프로세스는 종료까지 시간이 걸릴 수 있다.
-
-## 역할별 작업 범위
-
-배포 운영자는 서버와 인프라를 관리합니다. 워크스페이스 관리자는 앱 안에서 자신이 맡은 공간을 관리합니다. 한 사람이 두 역할을 맡을 수 있습니다. 앱은 각 요청에서 현재 워크스페이스의 계정 상태와 해당 자산의 접근 권한을 확인합니다.
-
-| 작업 | 허용 역할과 조건 |
+| Task | Required access |
 | --- | --- |
-| 개인 설정·허용된 데이터 조회/분석 | 활성 워크스페이스 구성원. 연결 허용 목록과 자산별 권한 적용 |
-| 계정·언어/시간대 기본값·보존·SMTP·AI 접근 정책 관리, 환경 보고서 조회 | 워크스페이스 관리자 |
-| DB 연결·허용 테이블·접속 인증정보 등록/교체 | 워크스페이스 관리자. 비밀값은 저장 후 다시 조회할 수 없음 |
-| JDBC 드라이버·암호화 키·Python 실행 이미지·실행 용량 한도 공급 | 배포 운영자. 배포 구성과 Secret에서 관리 |
-| SQL 데이터셋 수동 갱신·예약 변경 | 소유자, 활성 워크스페이스 관리자, 기존 `PRISM_MANAGED_SOURCE_ADMINS` 위임 계정 또는 초기 관리자. 연결·테이블 허용 목록을 계속 적용 |
-| 전처리 데이터셋 수동 갱신·예약 변경 | 소유자 또는 활성 워크스페이스 관리자. 모든 입력의 접근 권한 필요 |
-| SQL 고착 실행 예약 해제 등 민감한 관리 작업 | 기존 소유자·위임/초기 관리자 정책 유지. 워크스페이스 관리자 역할만으로 자동 확대되지 않음 |
-| 워크스페이스 기본 운영 상태 조회 | 클러스터의 활성 구성원. 현재 공간의 작업 요약만 조회 |
-| 상세 실행 용량·관리 운영 정보 조회 | 워크스페이스 관리자. 전체 서비스 지표 CLI는 배포 운영자 |
-| 개인 AI 모델 등록·수정 | 워크스페이스 정책이 개인 모델을 허용하는 경우 해당 사용자 |
-| 공용 AI 모델 관리 | 워크스페이스 관리자 또는 `PRISM_AI_ADMIN_SUBJECTS`로 지정된 해당 공간의 활성 구성원 |
-| 대시보드 편집·공유·삭제/복구 | 기존 소유자/editor/viewer ACL에 따름. 관리자 역할로 ACL을 우회하지 않음 |
-| 내 보고서 예약·수신자 설정 | 대시보드 편집 권한이 있는 사용자. 워크스페이스 관리자는 새 담당자의 편집 권한과 수신자를 확인한 뒤 예약 소유권 이전 가능 |
+| View and analyze data, change personal preferences | Active member with access to the connection and asset |
+| Manage accounts, language/time-zone defaults, retention, SMTP and AI policies, inspect environment report | Workspace administrator |
+| Register DB credentials and permitted tables | Workspace administrator. Stored secrets cannot be retrieved. |
+| Install JDBC drivers, supply encryption keys, Python runner images, deployment secrets and capacity | Deployment operator |
+| Refresh or reschedule SQL datasets | Owner, active workspace administrator, existing delegate in `PRISM_MANAGED_SOURCE_ADMINS`, or bootstrap administrator. Table and connection restrictions apply. |
+| Refresh or reschedule a preparation dataset | Owner or active workspace administrator with access to every input |
+| Release a stuck SQL run reservation | Existing owner/delegate/bootstrap policy applies independently of workspace administration |
+| Read operations status | Active cluster members see their workspace queue and longest wait. Workspace administrators also see capacity. Deployment operators use the service metrics CLI. |
+| Manage AI models | Users manage their own if workspace policy allows it. Administrators and designated active `PRISM_AI_ADMIN_SUBJECTS` delegates manage shared models. Only workspace administrators change the access policy. |
+| Edit, share, remove or restore dashboards | Dashboard owner/editor/viewer ACLs govern access, including administrator access |
+| Schedule reports | Dashboard editors choose recipients. An administrator can transfer a schedule after checking recipients and the new owner's edit access. |
 
-### 설정 화면에서 확인하기
+## Account administration
 
-**설정 → 운영 상태**에서 구성원은 현재 워크스페이스의 대기·실행·실패 작업 수와 최장 대기 시간을 확인할 수 있습니다. 워크스페이스 관리자로 열면 실행 용량도 표시됩니다.
+Use `/api/admin/accounts` to search accounts or preregister an external subject. A user with valid workspace authentication is registered as a member on first access. Preregistration creates a Prism record. The identity provider handles invitations, passwords, email, MFA and session policy. At `/api/admin/accounts/{subject}`, admins change roles or suspend/reactivate access with a revision check. Self-administration, bootstrap accounts and the last active administrator have additional protections. Suspension blocks subsequent requests, executions and result publication. Already running reads or computation may take time to finish.
 
-![구성원의 운영 상태 화면에 표시된 작업 수와 대기 시간](../images/workspace-permissions/member-operations.png)
+`/api/admin/audit` records registration, role, status and profile changes without raw profile values or secrets. `/api/admin/configuration` shows connector names/types, permitted-table counts and whether isolated Python and AI encryption are configured. DSNs, passwords and encryption keys remain private.
 
-**설정 → AI 모델 설정**에서 공용 모델 관리 권한을 위임받은 사용자는 모델의 사용 범위를 **워크스페이스**로 선택할 수 있습니다. 같은 화면에서 워크스페이스 AI 접근 정책은 조회할 수 있으며 정책 변경은 워크스페이스 관리자가 담당합니다.
+## Bootstrap a team administrator
 
-![워크스페이스 사용 범위 아래에 표시된 공용 모델 관리 위임 안내](../images/workspace-permissions/shared-model-delegate.png)
-
-## 배포 시 초기 관리자
-
-DB migration에 `accounts-v1`, `activity-v1`, `assets-v1`, `report-delivery-v1`을 추가했다. 기존 migration 명령/Helm migration Job을 실행한 뒤 API와 worker를 함께 갱신한다. readiness는 이 migration 적용 여부도 검사한다.
-
-초기 관리자를 명시적으로 지정한다. 첫 접속자를 자동 관리자로 만들지 않는다.
+Apply the database migrations, including `accounts-v1`, `activity-v1`, `assets-v1` and `report-delivery-v1`, before updating the API and workers. Readiness checks these migrations. Explicitly designate bootstrap administrators in Helm:
 
 ```yaml
-# Helm values
 runtime:
   workspaceAdmins:
     analytics-team:
       - external-auth-subject-id
 ```
 
-동일한 환경 변수 표현:
+Equivalent environment setting:
 
 ```text
 PRISM_WORKSPACE_ADMINS={"analytics-team":["external-auth-subject-id"]}
 ```
 
-workspace는 JWT 워크스페이스 값, ID는 검증된 JWT `sub`와 일치해야 한다. 초기 관리자 목록에 있는 계정은 UI에서 강등·중지할 수 없다. 운영자가 목록을 변경한 후 다른 관리자가 역할을 변경할 수 있다. 로컬 모드는 단일 관리자이며 다중 계정 등록을 지원하지 않는다.
+Match the validated JWT workspace and `sub`. The first visitor receives no implicit admin privileges. To demote or suspend a bootstrap administrator, first remove the subject from the deployment list and then use another administrator account. Local mode supports one administrator.
 
-## 검증
-
-계정·권한·개인 설정의 모듈 테스트는 [개발 안내](../development/README.md)를 따릅니다. `scripts/settings-qa.py`는 테스트 계정의 이름과 설정을 변경하므로 격리된 테스트 URL에만 실행하세요.
-
-운영 이력·보존·예약 메일은 [운영 가이드](../operations/retention-reporting.md)를 참고하세요.
-
-작업 화면의 상단 설정 또는 좌측 하단 프로필에서 설정을 엽니다. 설정은 현재 워크스페이스의 이름을 헤더에 표시하고 전체 화면으로 열립니다. **설정 닫기**를 누르면 설정을 열었던 워크스페이스와 작업 맥락으로 돌아갑니다. 현재 계정의 권한에 따라 개인·관리 메뉴가 달라집니다. 긴 항목은 설정 콘텐츠 영역에서 스크롤하며, 변경 후 저장 상태를 확인합니다.
+Run `scripts/settings-qa.py` only against an isolated test URL because it changes test-account names and settings. [Development tests](../development/README.md) · [Retention and reporting](../operations/retention-reporting.md)

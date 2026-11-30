@@ -1,53 +1,47 @@
-# 갱신 가능한 데이터와 재사용 결과
+# Refreshable datasets and reusable results
 
-## 전처리 결과를 주기적으로 갱신하기
+English · [한국어](reusable-results.ko.md)
 
-기존 전처리 결과는 실행 당시 입력 버전으로 만든 **불변 스냅샷**입니다. 데이터 관리에서 해당 결과를 선택하고 **전처리 자동 갱신**을 펼치면, 저장된 레시피를 반복 실행하는 별도 데이터셋을 만들 수 있습니다.
+## Refresh a prepared output
 
-1. 입력 확인 주기를 지정합니다. 기본 60초, 최소 60초입니다.
-2. 저장한 레시피의 반복 실행에 동의하고 **갱신형 데이터셋 만들기**를 누릅니다.
-3. 생성된 데이터셋을 차트·대시보드의 원천으로 사용합니다. 빌드 상태와 마지막 성공 여부는 데이터 빌드 화면에서 확인합니다.
+A preparation run produces an immutable snapshot pinned to its inputs. To create a separate refreshable dataset, select the result under Data management and open **Preparation auto-refresh** beneath its name.
 
-입력 버전이 같으면 새 물리 데이터셋을 만들지 않습니다. 여러 소스를 사용하는 DAG도 모든 입력 버전을 고정해 실행합니다. 입력이 빌드 중이면 다시 시도해야 하며, 실패하거나 스키마가 호환되지 않으면 직전 성공 버전을 유지합니다. 원래 스냅샷은 그대로 남습니다. SQL 원천을 사용하는 경우 원천 빌드가 먼저 성공해야 하위 전처리에 반영됩니다. 입력 발행 즉시 실행하는 이벤트 방식이 아니라 주기적 확인 방식입니다.
+1. Set the interval for checking inputs. The minimum and default are both 60 seconds.
+2. Confirm repeated execution of the stored recipe and select **Create refreshable dataset**.
+3. Use the new dataset as a chart or dashboard source. Inspect build status and the last success on the builds screen.
 
-갱신형 전처리 결과도 목록에서는 **생성 데이터**입니다. 원천 계보는 접근 가능한 데이터셋만 보여줍니다. **전처리 자동 갱신**은 선택한 데이터셋 이름 아래에서 열며, 유효한 주기와 동의가 있어야 생성할 수 있습니다. 성공 안내는 설정을 접어도 보입니다.
+Prism checks periodically. Unchanged inputs require no new physical dataset. Multi-source workflows pin all inputs for each run. Retry if a source is building. A failure or incompatible schema leaves the last successful version available. The original snapshot stays intact. Upstream SQL builds must publish before their changes reach dependent preparation runs.
 
-갱신형 전처리 데이터셋의 수동 갱신과 예약 변경은 소유자 또는 활성 워크스페이스 관리자에게 허용합니다. 모든 입력의 현재 접근 권한을 다시 검사합니다. SQL 소스용 위임 목록만으로 전처리 관리 권한이 생기지는 않습니다. 화면은 서버의 `can_refresh`, `can_edit_schedule`에 따라 실행·예약 기능을 제공합니다.
+Refreshable outputs are labeled **Derived data**. Lineage shows accessible datasets. Success feedback remains visible when settings are collapsed. Manual refresh and schedule changes require ownership or an active workspace administrator role and current access to all inputs. SQL source delegation grants no preparation management rights. The UI follows server flags `can_refresh` and `can_edit_schedule`. Python code retains its normal isolation, permission checks and container resource limits.
 
-Python 노드의 자유 코드는 기존 격리 실행 환경이 필요합니다. 자동 갱신을 켠다고 실행 권한이나 컨테이너 자원 제한이 완화되지는 않습니다.
+## Reuse aggregate metrics
 
-## 집계 지표 재사용하기
+In the chart builder choose **Metric calculation** when saving an aggregation.
 
-차트 빌더의 재사용 지표에서 현재 집계를 저장할 때 **지표 계산 방식**을 선택합니다.
-
-| 계산 | 의미 | 설정 |
+| Calculation | Result | Inputs |
 | --- | --- | --- |
-| 단일 집계 | 기존 합계·평균·개수·중앙값·최솟값·최댓값 | 집계 대상과 집계 방식 |
-| 고유값 수 | 결측값을 제외한 고유값 수 | 문자형을 포함한 대상 컬럼 |
-| 집계 후 비율 | 분자 집계 ÷ 분모 집계 | 각 컬럼과 합계 또는 개수 |
+| Single aggregate | Sum, mean, count, median, minimum or maximum | Column and aggregate |
+| Distinct count | Count of distinct nonmissing values | Column, including text |
+| Ratio of aggregates | Numerator aggregate divided by denominator aggregate | Column and sum or count on each side |
 
-지표 이름·계산 방식·컬럼을 먼저 선택합니다. 비율은 **분자 → 분모** 순서로 설정하며 바로 아래 계산식에서 확인합니다. 설명·단위·행 고유키·기본 필터는 **추가 설정**을 펼쳐 입력합니다. 행 고유키가 필수인 조인 데이터에서는 이 영역이 기본으로 열립니다. 고유값 수에는 별도 집계 방식을 선택하지 않습니다.
+Enter the metric name and columns. For ratios configure numerator first, then denominator, and check the displayed formula. Additional settings include description, unit, unique row key and default filters. If a joined source requires a unique row key, additional settings open automatically. Distinct count needs no second aggregation setting.
 
-문자형 합계나 빠진 분모처럼 불가능한 설정은 저장 전에 설명이 표시됩니다. **지표 저장**은 정의를 만드는 동작입니다. 저장 후 **이 버전 적용**을 눌러야 현재 차트가 바뀌므로 편집 중인 계산식과 왼쪽 차트는 다를 수 있습니다.
+The form explains invalid configurations, such as summing text or missing a denominator. **Save metric** creates a definition. **Apply this version** updates the chart. A ratio uses the two aggregates and returns missing when the denominator is zero. Metric definitions accept structured calculations rather than arbitrary SQL. Saved versions pin the dataset version, filters and definition. Select another version explicitly. Some chart mappings, including multiple measures, cannot use a reusable metric.
 
-비율은 행별 비율의 평균이 아닙니다. 분모 집계가 0이면 결과는 결측값입니다. 임의 SQL 수식은 입력하지 않습니다. 데이터 버전·기본 필터·지표 정의를 저장하므로 기존 차트가 새 정의로 자동 변경되지 않습니다. 사용하는 버전을 명시적으로 바꾸세요. 여러 측정값을 한 번에 사용하는 차트 등 지원하지 않는 구성에서는 기존 안내를 따릅니다.
+Open **ⓘ** in a dashboard metric chart to see definition version, unit, definition save time and pinned dataset version. Escape, Close or clicking outside returns you to the info button. The save timestamp uses your display zone and language. Check source freshness separately. Saved analysis widgets show input and sample evidence for the relevant run.
 
-대시보드 지표 차트의 **ⓘ**에서 정의 버전, 단위, 정의 저장 시각과 고정 데이터 버전을 확인합니다. 정보는 작은 위젯에서도 잘리지 않는 대화상자로 열립니다. **Esc**, 닫기 버튼 또는 바깥 영역 클릭으로 닫으면 원래 정보 버튼으로 돌아갑니다. 저장 시각은 개인 언어·시간대 설정으로 표시합니다. 정의 저장 시각은 원천의 최신 데이터 시각을 의미하지 않습니다. 저장된 분석 위젯은 산출 근거에서 해당 실행의 데이터·표본 기준을 확인할 수 있습니다.
+## Read large integers and small numbers
 
-## 큰 정수와 작은 수 읽기
+Row queries and dataset previews transmit integers outside JavaScript's safe range as exact decimal strings, preserving the final digits when copying or filtering identifiers. Server-side types and calculations remain unchanged. Numeric chart coordinates still use display precision. Nonzero absolute values below 0.001 use scientific notation, for example `0.0000004`. Zero, missing values and text identifiers remain distinct.
 
-행 조회와 데이터셋 미리보기에서 JavaScript의 안전 정수 범위를 넘는 정수는 정확한 십진 문자열로 전달합니다. 식별자를 복사하거나 해당 값으로 필터링해도 마지막 자릿수를 보존합니다. 서버의 원본 정수 자료형과 연산은 유지됩니다. 차트의 수치 좌표에 대한 임의 정밀도 보장을 뜻하지 않습니다.
+## Resume agent proposals
 
-절댓값이 0보다 크고 0.001보다 작은 수는 과학적 표기법으로 표시합니다. 예를 들어 `0.0000004`가 `0`으로 보이지 않습니다. 실제 0, 결측값, 문자형 식별자는 구분됩니다.
+Each proposal keeps its own application state. Applying one of two leaves the task ready so you can return through history. A dashboard is marked applied after save confirmation. **Open in chart builder** changes the working screen. Save separately if you need a persistent asset.
 
-## Agent 제안 적용과 이력
+<a id="보고서-스케줄-담당자-변경"></a>
 
-제안은 각각 적용 상태를 보관합니다. 두 개 중 하나만 적용하면 작업은 준비 상태로 남고, 이력을 다시 열어 나머지를 적용할 수 있습니다. 대시보드는 저장 확인 후 적용 처리합니다. **차트 빌더에서 열기**는 작업 화면에 적용하는 기능이며 별도 저장 자산을 생성했다는 뜻은 아닙니다.
+## Transfer a report schedule
 
-## 보고서 스케줄 담당자 변경
+In report settings, administrators can open **Transfer report schedule ownership**, search for a schedule, select an active user and review recipients. The new owner needs dashboard edit access. Wait for any delivery in progress to finish.
 
-관리자는 설정의 보고서에서 **보고서 스케줄 소유권 이전**을 펼칩니다. 스케줄을 검색하고 활성 사용자를 선택한 다음 수신자를 검토합니다. 새 소유자는 해당 대시보드 편집 권한이 있어야 합니다. 실행 중인 발송이 있으면 완료 후 이전하세요.
-
-기본값은 이전 후 일시정지입니다. **이전 후 향후 예약 발송 재개**을 선택한 경우에만 향후 예약을 재개합니다. 기존 발송 이력의 소유자는 바꾸지 않으며 과거 메일을 재발송하지 않습니다. SMTP 목적지 승인 정책은 이번 변경에 포함되지 않습니다.
-
-스케줄·소유자 또는 검색 조건을 바꾸면 확인 동의와 발송 재개 선택이 초기화됩니다. 바뀐 대상을 검토하고 다시 동의하세요. 좁은 화면에서는 검색·선택 입력을 한 열로 보여줍니다.
+Transfer defaults to paused. Enable **Resume future scheduled deliveries after transfer** to keep sending. Historical delivery ownership stays intact and old messages are not resent. Changing the schedule, owner or search resets confirmation and resume choices. Review the revised target and confirm again. On narrow screens selection fields stack vertically.

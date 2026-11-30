@@ -1,40 +1,42 @@
-# 목적별 차트와 입력 컬럼
+# Chart inputs by purpose
 
-| 목적 | 차트 | 입력 |
+**English** · [한국어](chart-inputs.ko.md)
+
+| Purpose | Chart | Inputs and interpretation |
 | --- | --- | --- |
-| 비교 | 막대, 가로 막대, 그룹 막대 | X 분류·수치·시간, Y 측정값. 그룹 막대는 그룹 컬럼 또는 추가 측정값 |
-| 변화 | 선, 영역, 다중 선, 누적 영역 | X 수치·분류·시간, Y 측정값. 추가 측정값 또는 시리즈 그룹 |
-| 구성 | 누적 막대, 100% 누적 막대 | X, Y, 그룹. 100%는 음수 불가, X별 합계로 정규화 |
-| 구성 | 원형, 도넛, 퍼널, 트리맵, 레이더 | X 분류, Y 비음수 측정값. 시간도 분류로 사용할 수 있으나 연속 시간축 아님 |
-| 기여 | 워터폴, 파레토 | X 분류, Y 측정값. 워터폴은 시간축도 지원하며 부호별 누적, 파레토는 비음수 크기순과 누적 비율 |
-| 복합 비교 | 막대+선 | X, Y, 보조 Y. 단위가 다르면 오른쪽 축 사용 |
-| 목표 | 불릿 | X 분류·시간, Y 실제값, 목표 측정값 |
-| 구간 | 구간 밴드 | X 수치·시간·분류, Y 중심값, 하한·상한. 입력된 경계의 범위이며 추정 신뢰구간 아님 |
-| 보고된 추정치 | 추정치·구간 비교 (Forest) | 항목명·추정치·입력 하한·입력 상한, 선택적 기준선 0/1. 원본 행별 표시, 유효 행 최대 500개. [입력·필터·화면](../chart-analysis-reassessment.md) |
-| 관계 | 산점도, 버블 | X와 Y 모두 수치 또는 날짜·시간. 버블 크기는 수치, 색상 그룹은 선택 |
-| 밀집도 | 2D 밀도 | X와 Y 수치·시간, 축별 구간 수 5–60. 전체 유효 좌표의 사각 구간별 빈도 |
-| 분포 | 히스토그램 | Y 수치, 구간 수 5–60 |
-| 분포 | 상자그림, 바이올린 | Y 수치, 선택적 X 그룹·시간 구간. 바이올린은 대역폭 설정 |
-| 분포 | KDE 밀도 곡선 | Y 수치, 선택적 그룹, 대역폭 0은 자동 |
-| 분포 | 누적분포 (ECDF) | 숫자 측정 열, 선택적 비교 집단. 전수 누적 빈도와 구간 근사를 구별 |
-| 데이터 품질 | 공동 결측 | NULL 패턴2–8컬럼 또는 공동 결측 행렬2–20컬럼. 전체 집계·관측/유한값/생략 수를 구별 |
-| 시계열 진단 | 편자기상관 (PACF) | 규칙적 순서·수치 측정값. 편향 자기공분산의 Yule–Walker/Durbin 추정과 점별 백색잡음 기준 |
-| 분포 진단 | 정규 Q–Q | 수치 측정값, 선택적 집단. 전체 순위·사분위수 기준선과 표시 분위수 수를 구별 |
-| 관계 | 방향 네트워크 | 출발·도착 노드와 선택적 비음수 가중치. 순환·자기 연결을 유지 |
-| 일치도 | Bland–Altman | 같은 대상의 수치 측정 A·B. 전수 평균 차이·일치한계와 제한된 표시점을 구별 |
-| 비교 | 전후 값 비교 (Dumbbell) | 범주, 시작·종료 측정값. 두 값이 모두 유효한 동일 행의 평균 |
-| 구성 | 모자이크 | 서로 다른 두 범주 열. 타일 면적은 전체 유효 행의 교차 비율 |
-| 시계열 진단 | 자기상관 (ACF) | 고유한 규칙적 순서와 수치 측정값. 최대 시차·연속창·달력/경과 간격 설정 |
-| 작업 구간 | Gantt | 날짜·시간 시작과 종료, 작업 이름, 선택적 자원. 전체 구간을 유지하고 작업 표시 영역만 이동 |
-| 순위 변화 | Bump | 숫자·날짜·시간 순서, 집단, 수치 집계. 동률은 경쟁 순위이며 결측은 연결하지 않음 |
-| 시간 범위 | 캔들 (OHLC) | 고유한 날짜·시간, 이미 계산된 시가·종가·저가·고가. 단일 계열 |
-| 행렬 | 상관 히트맵 | 선택한 수치 차원 2–20개, Pearson 상관계수 |
-| 행렬 | 집계 히트맵 | X 분류·수치·시간, 행 그룹 컬럼, Y 측정값과 집계 |
-| 흐름·계층 | Sankey, Sunburst | Sankey는 출발 X·도착 그룹·비음수 가중치 Y, 순환 불가. Sunburst는 순서가 있는 계층 컬럼 2–4개와 Y |
-| 달력 | 달력 히트맵 | 날짜·시간 X, Y, 표시 시간대. 일별 집계, 최대 3개 연도 |
-| 다변량 | 평행 좌표, 산점도 행렬 | 수치·시간 차원 각각 2–8개 / 2–5개 |
-| 위치 | 지리 산점도 | X 경도 -180…180, Y 위도 -90…90, 선택적 크기. 오프라인 세계 지도 |
+| Compare values | Bar, horizontal bar, grouped bar | Categorical, numeric or time X and a Y measure. Grouped bars take a grouping column or additional measures. |
+| Track change | Line, area, multi-line, stacked area | Numeric, categorical or time X and a Y measure. Add measures or a series group. |
+| Compare composition | Stacked and 100% stacked bar | X, Y and group. A 100% stack requires nonnegative values and normalizes by the total for each X. |
+| Show composition | Pie, donut, funnel, treemap, radar | Categorical X and a nonnegative Y measure. Time values can serve as category labels. |
+| Show contribution | Waterfall, Pareto | Category and measure. Waterfalls also accept time X and accumulate signed contributions. Pareto sorts nonnegative magnitudes and displays cumulative share. |
+| Compare measures | Bar and line combination | X, Y and secondary Y. Use a right-hand axis for a different unit. |
+| Compare actual with target | Bullet | Categorical or time X, actual Y and a target measure. |
+| Display a range | Interval band | Numeric, time or categorical X, central Y and supplied lower and upper bounds. The chart displays the bounds you provide. |
+| Display published estimates | Forest | Item label, estimate and supplied lower and upper bounds. Optional reference at 0 or 1. Shows up to 500 valid source rows. [Inputs and interaction](../chart-analysis-reassessment.md) |
+| Explore relationships | Scatter, bubble | Both coordinates can be numeric or typed dates/times. Bubble size is numeric. Color group is optional. |
+| Locate concentrations | 2D density | Numeric or time X and Y, with 5–60 bins per axis. Each rectangle counts all valid coordinates inside it. |
+| Inspect a distribution | Histogram | Numeric Y and 5–60 bins. |
+| Compare distributions | Box, violin | Numeric Y and optional X group or time bucket. Violin also accepts a bandwidth. |
+| Estimate density | KDE | Numeric Y, optional group and bandwidth. Zero bandwidth selects automatic estimation. |
+| Find a cumulative proportion | ECDF | Numeric measure and optional comparison group. The result identifies full cumulative counts or a binned approximation. |
+| Inspect missingness | Co-missingness | Select 2–8 columns for NULL patterns or 2–20 for a co-missing matrix. Check total, observed, finite and omitted counts. |
+| Inspect partial autocorrelation | PACF | Regular order column and numeric measure. Yule–Walker/Durbin estimates use biased autocovariances and pointwise white-noise references. |
+| Check distribution shape | Normal Q–Q | Numeric measure and optional group. Ranks and the quartile reference use the population. The displayed quantile count can be limited. |
+| Show directed relationships | Network | Source and destination nodes and an optional nonnegative weight. Cycles and self-loops are retained. |
+| Examine agreement | Bland–Altman | Matched numeric measurements A and B from the same subjects. Full-data mean difference and limits of agreement are separate from the displayed point count. |
+| Compare two measures | Dumbbell | Category and two measures. Both means use the same rows with a complete pair. |
+| Compare joint proportions | Mosaic | Two distinct categorical columns. Each tile's area represents its share of all valid rows. |
+| Inspect autocorrelation | ACF | Unique, regularly spaced order and a numeric measure. Set maximum lag, contiguous window and calendar or elapsed interval. |
+| Display task intervals | Gantt | Date/time start and end, task name, optional resource. All accepted intervals are retained as you scroll through tasks. |
+| Track rank | Bump | Numeric or time order, group and numeric aggregate. Ties use competition ranks. Missing values break the line. |
+| Show an OHLC series | Candlestick | Unique date/time X and already calculated open, close, low and high for one series. |
+| Compare correlations | Correlation heatmap | 2–20 numeric dimensions. Cells show Pearson correlation. |
+| Compare grid aggregates | Aggregate heatmap | Categorical, numeric or time X, row grouping column, Y measure and aggregation. |
+| Show flow or hierarchy | Sankey, sunburst | Sankey uses source X, destination group and nonnegative weight Y. Cycles are unsupported. Sunburst takes 2–4 ordered hierarchy levels and Y. |
+| Compare by day | Calendar heatmap | Date/time X, Y and display time zone. Daily aggregation, up to three calendar years. |
+| Explore multiple variables | Parallel coordinates, scatter matrix | Select numeric or temporal dimensions, 2–8 for parallel coordinates and 2–5 for a scatter matrix. |
+| Map points | Geographic scatter | Longitude X (−180 to 180), latitude Y (−90 to 90) and optional size. Uses an offline world map. |
 
-선·영역의 기존 저장 설정은 단일 시리즈로 유지됩니다. 그룹별로 나누려면 **시리즈 방식 → 그룹별 시리즈**를 선택합니다. 여러 측정값과 그룹 컬럼은 동시에 사용하지 않습니다. 서로 단위가 다른 값을 같은 축에 나열하기보다는 복합 차트 또는 별도 차트를 사용하세요.
+Existing line and area configurations open as a single series. To split by group, choose **Series mode → Group series**. Use additional measures or a grouping column, one at a time. For measures in different units, use a combination chart or separate charts.
 
-[차트 빌더 사용법](../charts.md) · [시간·관계 차트별 계산](time-and-relationship-charts.md) · [분포 차트별 계산](distribution-charts.md)
+[Chart builder](../charts.md) · [Time and relationship calculations](time-and-relationship-charts.md) · [Distribution calculations](distribution-charts.md)

@@ -1,97 +1,45 @@
-# 대시보드 작성과 보고
+# Build and share an interactive dashboard
 
-[사용자 가이드](user-guide.md) · [차트 종류](charts.md) · [데이터셋 관계](dataset-relationships.md)
+**English** · [한국어](dashboards.ko.md)
 
-![대시보드 빌더에서 위젯을 배치한 캔버스](../images/ko-guide/dashboard-builder.webp)
+[User guide](user-guide.md) · [Chart Builder](charts.md) · [Dataset relationships](dataset-relationships.md)
 
-## 1. 객체를 보내고 배치하기
+![Dashboard report with interactive charts and tables](../images/en-guide/dashboard-report.webp)
 
-차트 빌더·분석 결과의 **대시보드로 보내기**를 사용하거나, 대시보드 상단 **객체 추가**에서 표·텍스트·Markdown·이미지를 추가합니다. 새 객체는 미배치 목록에서 찾을 수 있습니다. 목록의 검색·유형·배치 상태 필터로 찾고 **배치**하거나 캔버스로 드래그하세요.
+## Place objects
 
-미배치 차트와 표를 함께 올리려면 목록 위 **위젯 N개 자동 배치**를 누릅니다. 현재 검색·필터에 맞는 위젯이 두 개 이상일 때 표시됩니다. 먼저 보낸 순서로 한 줄에 최대 두 개씩 배치하며, 새 표는 한 줄 폭을 사용합니다. 배경은 개별로 배치합니다. 파일이나 주소를 지정하지 않은 이미지는 목록에 남습니다. 기존 위젯의 위치를 유지하며, 목록의 **자동 배치 되돌리기**로 방금 올린 위젯을 함께 미배치로 돌릴 수 있습니다.
+From Chart Builder or an analysis result choose **Send to dashboard**. In Dashboard Builder, **Add object** also creates a table, text, Markdown or image. New objects appear on the unplaced shelf. Search or filter by type and placement status, then choose **Place** or drag onto the canvas. The chart thumbnails identify types without querying source data. For a blank dashboard, **Create chart** opens the builder and lets you send your finished chart back.
 
-차트 목록의 썸네일은 차트 빌더의 유형 선택과 같은 그림으로 선·막대·산점도 등 차트 종류를 구별합니다. 실제 조회 결과는 배치한 위젯에서 확인합니다. 홈의 대시보드 미리보기에도 객체 유형 아이콘과 제목이 표시되며, 이 미리보기를 위해 원본 데이터를 조회하지는 않습니다.
+When two or more eligible unplaced widgets match the shelf filter, **Auto-place** arranges them in arrival order, up to two per row. A new table spans its row. Existing widgets stay where they are. Undo auto-placement to return the group to the shelf. Place backgrounds individually. Set an image file or HTTPS URL before placing an image or background.
 
-![차트 2개와 표 1개의 자동 배치를 제공하는 한국어 대시보드 위젯 목록](../images/source-design-20261118/dashboard-object-shelf.png)
+## Position, size and edit
 
-이미지·배경은 먼저 편집창에서 파일 또는 HTTPS 주소를 설정합니다. 아직 설정하지 않은 이미지는 미배치 초안으로 저장되며 배치 버튼은 비활성화됩니다. 파일을 설정한 후 배치할 수 있습니다.
+Drag the move handle or lower-right resize handle. Nearby edges snap. Escape cancels an active drag. With keyboard focus on a widget or resize handle, arrows move/resize by 10 px and Shift+arrows by 1 px. For precise placement use the position/size fields. Layer controls and the context menu bring objects to the front or send them back.
 
-빈 작성 캔버스에서는 **차트 만들기**로 차트 빌더를 열고, 완성한 차트를 이 대시보드로 보낸 뒤 배치합니다. 미배치 목록이 접혀 있으면 **미배치 객체 보기**로 목록을 엽니다. 읽기 전용 화면은 소유자가 객체를 추가할 수 있다는 안내를 표시합니다.
+**Align to another widget** matches an edge, width or height to a chosen reference. **Swap positions** exchanges their X and Y coordinates, preserving sizes and layer order. Chart titles default on; other widget titles default off. Select a widget to change title visibility.
 
-## 2. 위치·크기·제목 조정
+Use the pencil to edit a chart alongside its preview. A presentation-only change reuses data and retains linked selections. Changing axes or aggregation computes a new result. Save once the new mapping is valid and the preview is ready. The metric information icon on a saved metric shows the pinned source version and expression.
 
-작성 화면에서 위젯 위쪽 이동 막대를 끌어 이동하고 오른쪽 아래 조절점을 끌어 크기를 바꿉니다. 가까운 객체의 가장자리에는 자석처럼 맞춰집니다. **Esc**로 진행 중인 드래그를 취소할 수 있으며 취소된 위치는 저장하지 않습니다.
+## Filter across widgets
 
-Tab으로 위젯에 포커스를 두고 방향키를 누르면 10px, Shift+방향키는 1px씩 이동합니다. 크기 조절점의 방향키로도 크기를 조절할 수 있습니다. 위젯을 선택하면 나타나는 위치·크기 입력으로 정확한 값을 지정하세요. 레이어 버튼·우클릭 메뉴의 **맨 앞으로 / 맨 뒤로**로 겹침 순서를 바꿉니다.
+Click a native chart mark or table cell, or brush a supported chart range. Filter chips identify each condition. Remove one chip, pause/resume a chart's filter group, or reset all selections. **Undo/Redo linked filter change** steps through up to 20 changes. Making a new selection after undo starts a new history. Changes to source versions or widget data bindings invalidate old selection history.
 
-선택 위젯의 **다른 위젯에 맞추기**를 열면 배치된 기준 위젯을 고를 수 있습니다. 왼쪽·오른쪽·위쪽·아래쪽 가장자리를 정렬하거나 너비·높이를 맞추면 현재 캔버스에 바로 저장됩니다. 보기 권한만 있는 보고 화면에서는 편집 도구가 표시되지 않습니다.
+**Affected widgets** identifies charts and tables reached through the same dataset or a saved directed relationship. The selecting chart receives conditions from other widgets. To keep a baseline fixed, switch off **Receive dashboard filters** for that widget. Its selections can still filter the rest. Saved widget filters and incoming selections combine. If a chart fixed to East receives West and becomes empty, clear the incoming selection from the empty chart. Other widgets receiving that same selection update as well. Unrelated and saved conditions remain intact.
 
-기준 위젯과 **위치 맞바꾸기**를 사용하면 두 위젯의 X/Y 위치를 서로 교환합니다. 각 위젯의 너비·높이와 앞뒤 레이어 순서는 그대로 유지됩니다.
+Sampled-point badges show drawn points when a scatter/bubble exceeds the display budget. Counts can differ across axes because only valid pairs are plotted. Saved statistical widgets retain their run. Regenerating an AI insight uses the current filters, including mapped conditions. A stale explanation is marked and a shared explanation retains its generation-time data.
 
-![선택한 위젯의 가장자리와 크기를 기준 위젯에 맞추는 대시보드 편집 화면](../images/ko-guide/dashboard-alignment.webp)
+## Present, save and share
 
-차트 제목은 기본 표시, 다른 위젯 제목은 기본 숨김입니다. 선택 위젯의 **위젯 제목 표시**로 변경합니다. 차트의 연필 아이콘은 설정 팝업을 엽니다. 제목·색상만 바꾸면 데이터 계산 결과를 재사용하며 기존 연동 선택을 유지합니다. 축·집계 등을 바꾸면 새 결과를 계산합니다.
+**Report view** offers a fitted canvas and a single-column reading view. At widths up to 700 px the reading view orders widgets by top position then left position. Switch to canvas for overlapping designs. Changing views preserves the layout and filters. **Fit all** scales to show all placed widgets and responds to resizing. Nearby charts/tables load first, then additional widgets as they approach the viewport. Escape or **Back** returns to the previous screen.
 
-저장된 지표를 사용하는 차트에서는 지표 정보 아이콘을 눌러 고정된 원본 버전과 계산식(예: 매출 합계 또는 매출 대비 비용 비율)을 확인할 수 있습니다.
+Check source/registration time and last successful refresh under the report title. Unknown source time and failed or delayed refreshes have explicit states. Commit a name with Enter or blur; Escape restores the saved name. Other edits autosave. On a revision conflict the draft is retained. **Preserve draft and load server version** creates a separate recovery draft you can reopen.
 
-미리보기 옆에서 차트 유형·축·집계를 수정하고 **저장**을 누르면 해당 위젯에 반영됩니다. 설정에 오류가 있거나 계산 중이면 저장을 기다리세요. 변경을 버리려면 **닫기**를 누릅니다.
+In cluster mode the owner manages internal permissions, external invitations and revocation. Shared users see saved widgets and permitted queries. **Dashboard actions → Delete dashboard → Move to trash** removes the dashboard and leaves source datasets intact.
 
-## 3. 연동 필터와 보고 화면
+## Export
 
-![여러 위젯을 한 화면에 배치한 보고 보기](../images/ko-guide/dashboard-report.webp)
+From the download menu choose dashboard PNG, configuration JSON or print/PDF. PNG and printing wait for every widget, including offscreen charts, tables and images. Resolve loading errors first. Changing filters, view or configuration during export requires another attempt. PNG shows active filter indicators, omits empty controls and captures the virtual table's current viewport.
 
-차트 항목이나 표 셀을 클릭하거나 차트에서 범위를 선택하면 연동된 위젯이 함께 바뀝니다. 선택하면 위젯 위에 **적용된 필터**가 나타납니다. 산점도처럼 범위 선택이 여러 조건을 만들면 조건마다 칩이 표시됩니다. 하나만 지우려면 해당 칩을 누르세요. 마지막 조건을 지우면 그 선택이 해제됩니다. 모든 조건은 **전체 초기화**로 지웁니다. 실수로 항목을 선택했거나 조건을 지웠다면 **연동 필터 변경 되돌리기**로 최근 20번의 변경을 차례로 되짚을 수 있습니다. **연동 필터 변경 다시 실행**으로 같은 조건을 다시 적용해 두 결과를 비교하세요. 되돌린 뒤 다른 항목을 선택하면 그 선택에서 새 이력이 시작됩니다. 기준 데이터가 갱신되거나 위젯의 데이터 연결이 바뀌면 이전 선택의 되돌리기도 종료됩니다. 캔버스 도구 모음의 **연동 필터 도움말**에서 조작 방법을 확인할 수 있습니다.
+For the full dataset choose the source-data export and confirm its name. A single Excel sheet supports 1,048,575 data rows plus a header, 16,384 columns and 32,767 characters per cell. Unsupported control characters or oversize cells fail explicitly. Large integers, Decimal values, timestamps with zones and sub-millisecond timestamps may use strings for precision. Use CSV or Parquet for larger output.
 
-산점도나 버블 오른쪽 위의 **표본 점**은 유효한 점이 표시 한도를 넘었을 때 실제로 그린 점 수입니다. 같은 데이터셋이어도 선택한 축의 결측값에 따라 위젯마다 다를 수 있습니다.
-
-차트에 저장한 조건은 대시보드에서도 계속 적용됩니다. 예를 들어 서울만 포함한 매출 차트에서 다른 위젯으로 부산을 선택하면 두 조건을 모두 만족하는 행이 없어 빈 차트가 됩니다. 빈 차트에서 **이 차트에 전달된 선택 해제**를 누르면 부산 선택이 해제되어 서울 매출이 다시 보입니다. 같은 선택으로 필터링하던 다른 위젯도 함께 갱신됩니다. 이 차트와 관계없는 선택과 저장된 조건은 유지됩니다.
-
-![서울만 표시하는 위젯에서 부산 선택이 충돌해 관련 선택을 해제할 수 있는 화면](../images/ko-guide/dashboard-filter-recovery.webp)
-
-서로 다른 데이터셋에 필터를 전달하려면 연결 컬럼과 방향을 지정하세요. AI 인사이트를 다시 생성하면 현재 데이터셋의 조건과 관계로 전달된 조건을 함께 적용해 통계를 계산합니다. 저장한 설명과 현재 조건이 달라지면 대시보드에서 이를 표시합니다. 공유된 설명은 생성 시점의 결과입니다. 저장된 분석 결과도 실행 당시의 값을 보여줍니다. [데이터 관계 모델](dataset-relationships.md)
-
-작성 화면의 **보고 보기**를 누르면 제목 옆에 **캔버스 / 읽기 보기** 전환 버튼이 나타납니다. 캔버스는 기본적으로 가로폭에 맞춰지고 읽기 보기는 위젯을 한 열로 쌓습니다. 화면을 바꿔도 저장한 배치와 선택한 필터는 유지됩니다. **돌아가기** 또는 **Esc**를 누르면 보고서를 연 화면으로 돌아갑니다.
-
-보고서 제목 아래에서 데이터 등록 시각 또는 연결 원본의 기준 시각·최근 성공 갱신을 확인하세요. 갱신 실패나 지연은 경고 아이콘으로 표시됩니다. 원본 기준 시각을 알 수 없으면 그렇게 표시하고, 성공한 갱신 이력이 있을 때만 해당 시각을 보여줍니다.
-
-캔버스의 **전체 맞춤**은 현재 보이는 캔버스 영역 안에 배치된 모든 위젯이 들어오도록 축소합니다. 창이나 패널 크기가 바뀌면 다시 맞추며, 저장된 위젯 위치·크기는 유지합니다.
-
-처음에는 화면 근처의 차트·표·저장 분석부터 불러옵니다. 스크롤하거나 캔버스를 이동하면 다음 위젯이 표시되며, 한 번 본 위젯의 선택 상태와 갱신은 유지합니다. 많은 객체가 있는 보고서에서 첫 화면의 대기를 줄이기 위한 동작입니다.
-
-### 휴대폰에서 읽기 보기
-
-화면 너비가 700px 이하이면 위젯이 한 열로 열립니다. 캔버스 위쪽의 객체를 먼저 표시하고, 같은 높이에서는 왼쪽부터 보여줍니다. 배경이나 위젯을 겹쳐 배치한 구성을 보려면 **캔버스**를 선택하세요. 보기 방식을 바꿔도 선택한 필터를 유지합니다.
-
-![휴대폰에서 영업 성과 대시보드의 지표와 차트를 한 열로 읽는 화면](../images/ko-guide/dashboard-mobile.webp)
-
-## 4. 저장·복구·공유
-
-이름은 입력한 뒤 Enter 또는 다른 곳을 클릭해 확정합니다. 빈 이름은 안내하고 서버로 보내지 않습니다. 입력 중 Esc는 저장된 이름으로 되돌립니다. 다른 변경은 자동 저장되며 상단 저장 상태를 확인하세요.
-
-다른 탭·사용자의 변경과 충돌하면 현재 초안을 유지하고 저장을 중단합니다. **초안 보존 후 서버본 불러오기**를 누르면 서버본을 불러오고 미저장 변경을 별도 **복구 초안**으로 보존합니다. 목록에서 복구 초안을 열어 이어서 작업하세요.
-
-클러스터 모드의 소유자는 공유 메뉴에서 내부 권한·외부 초대·회수를 관리합니다. 외부 공유에는 저장된 위젯과 허용된 조회 범위만 노출됩니다. 삭제는 대시보드 작업 메뉴에서 **대시보드 삭제 → 휴지통으로 이동**을 사용합니다. 원천 데이터셋은 함께 삭제하지 않습니다.
-
-## 5. PNG와 인쇄
-
-워크스페이스의 대시보드 빌더에서 다운로드 아이콘을 누르세요. **보고 보기**를 열었다면 보기 전환 버튼 옆에 있습니다. 메뉴에서 **대시보드 PNG**, 설정 JSON 또는 인쇄/PDF를 선택합니다. PNG와 인쇄/PDF는 차트·표·이미지의 로딩을 기다립니다. 오류나 불러오지 못한 이미지는 먼저 해결하세요. 내보내는 도중 화면·설정·연동 필터가 바뀌거나 캔버스/읽기 보기를 전환하면 취소하고 다시 시도하도록 안내합니다. 진행 중에는 PNG·인쇄 버튼이 잠시 비활성화됩니다.
-
-내보내기는 아직 화면에 들어오지 않은 위젯까지 불러와 완료를 기다립니다. 첫 화면보다 시간이 더 걸릴 수 있으며, 준비되지 않은 위젯을 빈칸으로 내보내지는 않습니다.
-
-PNG에서는 비어 있는 필터 안내줄, 표의 조작 아이콘과 스크롤바를 제외합니다. 적용된 연동 필터 표시는 유지합니다. 표는 현재 가상 조회 영역을 담으며 전체 행을 한꺼번에 렌더링하지 않습니다. 전체 데이터 파일은 원본 데이터 내보내기를 사용하세요. 메뉴에 표시된 원본 데이터셋 이름을 먼저 확인하세요. Excel 한 시트는 헤더를 제외한 데이터 1,048,575행·16,384개 컬럼까지 지원하며 초과하면 선택할 수 없습니다. 셀은 최대 32,767자이며 한도 초과나 지원하지 않는 제어 문자가 있으면 실패로 안내합니다. 큰 정수·Decimal·시간대 포함 또는 밀리초 미만 정밀도의 시각은 원문 보존을 위해 문자열로 저장합니다. 더 큰 데이터는 CSV·Parquet를 선택하세요. 파일 다운로드의 최종 상태는 브라우저 다운로드 목록에서 확인합니다.
-
-대시보드는 미배치를 포함해 **100개 객체**, 위젯 설정·콘텐츠 합계 **4MiB(UTF-8 기준)**까지 저장합니다. 큰 이미지는 줄여 사용하세요. PNG는 레이아웃 범위 8,192px를 넘으면 나누어 내보내도록 안내합니다.
-
-[대시보드 보고서 예약과 발송](report-schedules.md)
-
-## 연동 필터의 적용 범위 확인
-
-![지역별 매출을 선택했을 때 제품별 매출과 반품 사유가 필터를 받고 전체 매출 기준은 고정되는 화면](../images/ko-guide/dashboard-filter-impact.webp)
-
-차트에서 지역을 선택한 뒤 필터 표시줄의 **적용 대상**을 누르면 어떤 위젯이 같은 데이터셋이나 데이터 관계를 통해 조건을 받는지 확인할 수 있습니다. 숫자는 현재 조건을 받는 차트와 테이블의 수입니다. 선택한 차트 자신은 다른 위젯에서 넘어온 조건만 받습니다. 저장된 분석 결과는 고정되어 있고, AI 인사이트에는 다시 생성할 때 조건이 적용됩니다.
-
-전체 매출을 비교 기준으로 유지하려면 편집 화면에서 해당 차트나 테이블을 선택하고 **대시보드 필터 받기**를 끄세요. 이 위젯에서 값을 선택해 다른 위젯을 탐색하는 기능은 계속 사용할 수 있습니다.
-
-필터 표시줄에서 특정 차트가 만든 조건만 잠시 빼고 비교하려면 해당 조건 묶음의 **필터 일시 중지** 버튼을 누르세요. 그 차트에서 선택한 값은 유지됩니다. **필터 다시 적용**을 누르면 같은 값이 다시 적용됩니다. 다른 차트에서 선택한 필터는 계속 적용되며, 되돌리기와 다시 실행으로 비교 과정을 오갈 수 있습니다.
-
-![지역 조건은 유지한 채 필터를 일시 중지해 적용 대상이 0개로 바뀐 필터 표시줄](../images/ko-guide/dashboard-paused-filter.webp)
+A dashboard stores up to 100 objects including unplaced ones and 4 MiB of UTF-8 widget settings/content. Split PNG layouts over 8,192 px. [Schedule a report](report-schedules.md)

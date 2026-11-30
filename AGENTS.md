@@ -1,21 +1,27 @@
-# 개발 작업 배정
+# Assigning development work
 
-이 저장소의 Codex 코디네이터는 작업별로 적합한 역할을 사용한다. 모델과 추론 수준은 `.codex/agents/*.toml`을 따른다. 사용자가 특정 모델을 지정하면 그 지시를 우선한다.
+English · [한국어](AGENTS.ko.md)
 
-| 역할 | 배정 기준 |
+The Codex coordinator for this repository assigns each task to the appropriate role. Use the models and reasoning levels in `.codex/agents/*.toml`. An explicit model request from the user takes precedence.
+
+| Role | Assignment criteria |
 | --- | --- |
-| research | 코드 위치 검색, 자료 조사, 요약, 기존 프런트엔드·백엔드 테스트 실행 |
-| implementation | 요구 사항과 수정 범위가 명확한 기능, 버그 수정, 반복 작업 |
-| planning | 제품 기획, UX 의사결정, 기능 간 계약과 작업 순서 설계 |
-| algorithms | 복잡한 분석 로직, 성능 병목, 수치 정확성 구현 |
-| expert | Sol 검토 후에도 정확성·동시성·아키텍처의 핵심 문제가 남거나, 여러 계층에 걸쳐 높은 복잡도가 처음부터 명확한 작업 |
+| research | Locate code, research sources, summarize findings, or run existing frontend and backend tests. |
+| implementation | Implement clearly scoped features, bug fixes, and routine changes. |
+| planning | Plan product features, make UX decisions, define contracts between features, and sequence work. |
+| algorithms | Develop complex logic, address performance bottlenecks, or implement numerically sensitive calculations. |
+| expert | Resolve correctness, concurrency, or architectural questions remaining after Sol's review, or handle work known from the outset to be highly complex across multiple layers. |
 
-기획과 복잡한 구현은 Sol로 시작한다. Astra에 넘길 때는 해결해야 할 문제, 확인한 근거, 완료 조건을 전달한다. 필요한 모델을 사용할 수 없으면 그 사실을 보고한다.
+Start planning and complex implementation with Sol. When escalating to Astra, provide the problem, the evidence already gathered, and the completion criteria. Report any required model that is unavailable.
 
-## 병렬 작업과 컨텍스트
+## Parallel work and context
 
-- 독립적인 조사·구현·검증이 둘 이상이면 코디네이터가 서브 에이전트로 병렬 배정한다. 작은 변경은 직접 처리한다. 로컬 명령 하나로 확인할 수 있는 작업에는 별도 모델 호출을 쓰지 않는다.
-- 각 작업에 목표, 읽을 경로와 심볼, 수정할 파일 범위, 완료 조건만 전달한다. 기본은 새 컨텍스트이며 동일한 검색 결과는 경로와 요약으로 공유한다.
-- 쓰기 대상이 겹치거나 선행 결과가 필요한 작업은 순차 실행한다. 서브 에이전트는 재위임하거나 공유 체크아웃의 브랜치를 변경하지 않는다. 코디네이터가 통합·커밋을 담당한다.
-- 결과는 변경 위치, 검증한 명령과 결과, 남은 문제를 중심으로 기본 5–8줄로 반환한다. 전체 로그는 실패 원인을 설명하는 데 필요한 부분만 인용한다.
-- 코디네이터는 작업 간 계약과 통합 결과를 검증한다. 입력이 바뀌거나 통합 후 재검증이 필요한 경우에 같은 검사를 다시 실행한다. 토큰·키·사용자 원본 데이터는 인계문에서 제외한다.
+- When two or more investigations, implementations, or checks can proceed independently, assign them to subagents in parallel. Make small changes directly. A check that requires a single local command does not require a separate model call.
+- Give each agent its goal, relevant paths and symbols, permitted edit scope, and completion criteria. Start agents with fresh context by default. Share repeated search results as paths and summaries.
+- Sequence tasks with overlapping writes or dependencies. Subagents must not delegate again or switch branches in the shared checkout. The coordinator integrates and commits.
+- Return the changed locations, verification commands and results, and outstanding issues in about five to eight lines. Quote long logs only to explain a failure.
+- The coordinator checks contracts between tasks and verifies the integrated result. Rerun checks when inputs change or integration requires them. Exclude tokens, keys, and original user data from handoffs.
+
+## Public documentation
+
+Write source comments and canonical README, installation and user guide pages in English. Keep each Korean guide beside its English counterpart as `<name>.ko.md`. Update the two editions together when changing a documented workflow. Match screenshots and sample column names to the language of the tutorial.

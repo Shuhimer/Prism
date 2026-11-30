@@ -1,35 +1,29 @@
-# 언어 및 시간대
+# Language and time zone
 
-화면 언어로 한국어, 영어, 일본어, 중국어(간체), 독일어, 스페인어, 프랑스어, 포르투갈어, 러시아어, 아랍어, 힌디어, 이탈리아어를 선택할 수 있습니다.
+English · [한국어](localization.ko.md)
 
-## 내 화면의 언어와 시간대 선택
+Prism supports English, Korean, Japanese, Simplified Chinese, German, Spanish, French, Portuguese, Russian, Arabic, Hindi and Italian.
 
-프로필 및 설정에서 **개인 설정 → 화면·분석 설정**을 선택합니다. 화면 언어와 시간대를 지정한 뒤 **변경사항 저장**을 누릅니다. 같은 화면에서 테마와 메뉴 위치도 설정할 수 있습니다. 언어·시간대 설정은 개인 기본값으로 저장되며, 워크스페이스 관리자가 설정한 기본값을 따르거나 직접 선택할 수 있습니다.
+The **User guide** link on Home opens the Korean edition when your display language is Korean. All other display languages open the English guide. You can switch editions at the top of either page.
 
-![한국어 PC의 화면·분석 설정에서 언어와 시간대를 선택하는 화면](../images/ko-guide/settings.webp)
+## Set your preferences
 
-| 선택 | 화면에 적용되는 값 |
+Open **Settings → Personal settings → Display and analysis**. Choose your display language and time zone, then save. The same page controls the theme and menu placement.
+
+| Choice | Value used |
 | --- | --- |
-| 워크스페이스 기본값 | 관리자가 저장한 언어와 시간대 |
-| 시스템 | 현재 기기 브라우저가 제공하는 언어 목록과 IANA 시간대 |
-| 직접 지정 | 선택한 언어와 시간대. 워크스페이스 기본값이 바뀌어도 유지 |
+| Workspace default | Defaults saved by the workspace administrator |
+| System | Browser language preferences and IANA time zone |
+| Explicit choice | Your selected language and zone, retained across changes to workspace defaults |
 
-## 기본값과 우선순위
+## Workspace defaults and fallback
 
-새 워크스페이스의 기본값은 시스템입니다. 지원하지 않는 언어는 영어로, 유효하지 않은 시간대는 UTC로 표시합니다. 개별 문구에 선택한 언어의 번역이 없으면 영어를 표시합니다.
+New workspaces default to System. Unsupported languages and missing translations fall back to English. Invalid time zones fall back to UTC. Administrators can change defaults in **Workspace administration → Language and time zone**. Open sessions following the workspace default pick up changes within one minute. Personal overrides remain independent.
 
-관리자는 설정의 **워크스페이스 관리 → 언어·시간대**에서 워크스페이스 기본값을 저장할 수 있습니다. 변경한 기본값은 이를 따르는 사용자의 열린 화면에 1분 이내 반영됩니다. 개인 설정은 워크스페이스 기본값과 별도로 유지됩니다.
+## Timestamps and scheduled reports
 
-## 표시 및 예약
+Operational, access, analysis and delivery timestamps appear in the selected zone. Stored UTC instants, dataset names and values, user titles, Markdown, Python and SQL remain as authored. Time-series data retains its source semantics and existing UTC axes.
 
-운영/접속/분석/발송 시각은 선택한 시간대로 표시한다. 저장된 UTC 시각,
-데이터셋의 컬럼명·값, 사용자 제목·Markdown·Python·SQL은 번역하거나 변경하지 않는다.
-시계열 차트의 원본 시간 의미와 기존 UTC 축은 그대로 유지한다.
+New report schedules save a concrete IANA time zone and language from the current screen. Workers have no browser in which to resolve System. A direct API request that omits the zone defaults to UTC. Existing schedules keep their saved zone across preference changes. ZoneInfo accounts for daylight saving. The capture time in report email is explicitly UTC.
 
-새 보고서 예약은 현재 화면의 시간대와 언어를 저장한다. 예약은 구체적인 IANA
-시간대를 필요로 하며, 브라우저가 없는 워커에서 `system`을 해석하지 않는다.
-브라우저 정보 없이 HTTP API로 직접 예약하며 시간대를 생략한 경우 UTC를 사용한다.
-기존 예약 시간대는 개인/관리자 기본값 변경으로 이동하지 않는다. 예약 실행은
-ZoneInfo로 서머타임을 반영한다. 보고서 메일의 캡처 시각은 명시적으로 UTC이다.
-
-[보고서 예약과 발송](report-schedules.md) · [배포 기본값과 번역 사전 관리](reference/localization.md)
+[Report schedules](report-schedules.md) · [Deployment defaults and translation catalogs](reference/localization.md)

@@ -1,34 +1,36 @@
-# Prism · 데이터 분석 워크스페이스
+# Prism · Data analytics workspace
 
-Prism은 브라우저에서 데이터를 준비하고, 분석 결과를 대시보드로 공유하는 서비스입니다. 파일을 올리거나 데이터베이스를 연결한 뒤, 컬럼의 분포를 살펴보고 차트와 통계·머신러닝 모델로 질문을 검토할 수 있습니다.
+English · [한국어](README.ko.md)
 
-**처음 설치한다면** 개인 PC용 소스·Docker와 팀용 Kubernetes 중 환경을 고르세요. [설치 방식 선택](docs/install/README.md)
+Prism lets you take a question from a source file or database to an interactive dashboard in your browser. Explore distributions, prepare and join datasets, run statistical tests or machine learning models, and share the results.
 
-**이미 설치했다면** 예제 매출 CSV를 올리고 지역별 매출을 클릭해 월별 추이가 바뀌는 첫 대시보드를 만들어 보세요. [첫 대시보드 실습](docs/product/guide/first-dashboard.md) · [사용자 가이드](docs/product/user-guide.md)
+**Installing Prism?** Choose a local source or Docker installation for one person, or Kubernetes for an authenticated team. [Installation guide](docs/install/README.md)
 
-![한국어 PC 화면에서 본 Prism 대시보드](docs/images/ko-guide/dashboard-report.webp)
+**Already have a workspace?** Upload the example sales CSV, build two charts, and select a region to see its monthly sales. [Build your first dashboard](docs/product/guide/first-dashboard.md) · [User guide](docs/product/user-guide.md)
 
-## Prism에서 하는 일
+![Interactive sales dashboard in the Prism report view](docs/images/en-guide/dashboard-report.webp)
 
-| 단계 | 할 수 있는 일 |
+## What you can do
+
+| Task | In the workspace |
 | --- | --- |
-| 데이터 준비 | CSV·Parquet·JSON·Excel과 외부 데이터 소스를 등록합니다. 전처리 워크플로우에서 자료형을 바꾸거나 여러 데이터셋을 결합합니다. |
-| 탐색과 시각화 | 컬럼별 분포와 결측을 확인하고, 관심 있는 항목을 필터링하거나 여러 지표를 차트로 비교합니다. |
-| 통계·머신러닝 분석 | 질문에 맞는 검정이나 모델을 선택하고, 결과표·진단 차트·예측 시뮬레이션으로 결과를 해석합니다. |
-| 대시보드와 보고 | 차트·표·분석 결과를 배치합니다. 한 위젯에서 고른 조건으로 다른 위젯을 탐색하고, 팀에 공유하거나 보고서를 예약 발송합니다. |
+| Prepare data | Import CSV, Parquet, JSON and Excel files or connect an external source. Clean columns, change types and combine datasets in a workflow. |
+| Explore and visualize | Inspect distributions and missing values, filter records, and compare measures in charts. |
+| Analyze | Choose a test or model for your question. Read the result alongside diagnostic charts and explore predictions by changing inputs. |
+| Report | Arrange charts, tables and saved analyses on a dashboard. Filter across widgets, share a report or schedule delivery. |
 
-AI 모델을 연결하면 현재 워크스페이스의 데이터를 바탕으로 전처리, 차트 구성, 분석, 대시보드 작성을 자연어로 요청할 수 있습니다.
+Connect an optional AI model to ask questions about the current workspace and create transformations, charts, analyses and dashboards through chat.
 
-## 문서 목차
+## Documentation
 
-이미지 빌드부터 Kubernetes 배포, AI·Python·메일 연동까지 순서대로 진행할 때는 [전체 기능 설치](docs/install/08-full-service.md)를 따르세요. [전체 문서 목차](docs/README.md)
-
-| 읽는 목적 | 시작할 곳 |
+| Goal | Start here |
 | --- | --- |
-| 내 PC에서 처음 실행하기 | [로컬 설치와 실행](docs/install/01-local.md) |
-| 팀원이 각자 로그인하는 서비스 설치하기 | [설치 요구사항](docs/install/00-requirements.md) · [Kubernetes 설치](docs/install/02-cluster.md) |
-| 데이터를 올려 첫 대시보드 만들기 | [화면으로 따라 하는 사용자 가이드](docs/product/user-guide.md) |
-| 계정·권한·보고서·백업 관리하기 | [계정과 역할](docs/product/accounts.md) · [운영 가이드](docs/operations/README.md) |
-| 서비스 구조와 개발·검증 절차 확인하기 | [서비스 아키텍처](docs/architecture/service.md) · [개발 가이드](docs/development/README.md) |
+| Run on your computer | [Requirements](docs/install/00-requirements.md) · [Local installation](docs/install/01-local.md) |
+| Set up a team service | [Kubernetes](docs/install/02-cluster.md) · [Images, deployment and optional integrations](docs/install/08-full-service.md) |
+| Learn the product | [User guide](docs/product/user-guide.md) · [Chart and analysis reference](docs/product/reference/README.md) |
+| Manage access, reports and backups | [Accounts and roles](docs/product/accounts.md) · [Operations](docs/operations/README.md) |
+| Work on Prism | [Developer guide](docs/development/README.md) · [Architecture decisions](docs/architecture/decisions/README.md) |
 
-이 저장소는 비공개 프로젝트이며 외부 배포·재사용 조건은 저장소 소유자가 정합니다. [변경 내역](CHANGELOG.md) · [보안 정책](SECURITY.md)
+[Documentation index](docs/README.md) · [Change history (Korean)](CHANGELOG.md) · [Security policy](SECURITY.md)
+
+Contact the repository owner about redistribution and reuse terms.

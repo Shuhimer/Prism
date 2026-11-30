@@ -1,30 +1,30 @@
-# 여러 Y 컬럼으로 차트 한 번에 만들기
+# Create several charts from multiple Y columns
 
-매출과 이익처럼 같은 날짜에 기록된 여러 지표의 추이를 각각 보고 싶을 때 사용합니다. 공통 X축을 하나 선택하고 Y 컬럼마다 차트를 한 개씩 만듭니다.
+**English** · [한국어](multiple-charts.ko.md)
 
-## 차트 모음 구성하기
+Use one shared X axis and a separate chart for each Y column when measures such as sales and profit were recorded on the same dates.
 
-1. **시각화 → 차트 빌더**에서 데이터셋을 고른 뒤 상단 **차트 유형**에서 선·영역·막대 계열, 산점도·버블·2D 밀도 중 하나를 선택합니다.
-2. **차트 설정 → 데이터 매핑**에서 **다중 차트**를 누른 뒤 공통 X축에 날짜 또는 비교할 항목을 지정합니다. 날짜라면 시간 집계와 시간대를 확인하세요.
-3. Y 컬럼 목록에서 필요한 지표를 검색해 여러 개 선택합니다. 예제 매출 데이터에서는 X를 `날짜`, Y를 `매출`과 `이익`, 시간 집계를 월, 집계를 합계로 지정하면 두 그래프를 나란히 비교할 수 있습니다.
-4. 미리보기 위의 **행당 차트 수**를 자동 또는 1~4개로 바꿉니다. 화면에 보이는 차트부터 조회합니다. 행당 개수는 차트 빌더에만 적용되며 대시보드에서는 개별 위젯을 원하는 크기로 배치합니다.
+## Build the collection
 
-![같은 날짜 축에 월별 매출과 월별 이익을 각각 그린 두 개의 선 차트](../../images/ko-guide/multiple-charts.webp)
+1. In **Visualization → Chart builder**, choose a dataset and a supported chart type, such as a line, area, bar, scatter, bubble, or 2D density chart.
+2. Under **Chart settings → Data mapping**, enable multiple charts. Choose the shared X column. For dates, check the time unit and time zone.
+3. Search for and select the Y columns. With the [sample sales CSV](../examples/sales-demo-en.csv), choose `Date` for X and `Sales` and `Profit` for Y. Select **Month** and **Sum** to compare the two monthly totals.
+4. Above the preview, set **Charts per row** to automatic or a number from one to four. Each widget can have its own size once it is placed on a dashboard.
 
-스크롤할 때 화면 주변의 카드부터 불러옵니다. 앞서 본 파일 데이터의 작은 차트는 돌아왔을 때 최근 결과를 다시 사용합니다. 큰 차트나 연결 데이터의 차트는 다시 조회할 수 있습니다. 같은 수치 X축을 쓰는 필터 없는 표본 산점도는 최대 네 개까지 함께 요청합니다. 각 Y의 결측 처리와 표본은 개별 차트와 동일하며, 날짜 축·전체 점 보기 등 다른 설정은 개별로 조회합니다. 대시보드에 보낸 차트에서는 계속 점을 선택해 다른 위젯을 필터링할 수 있습니다.
+![Separate sales and profit charts using one shared date axis](../../images/en-guide/multiple-charts.webp)
 
-같은 그래프에 여러 선을 겹쳐 공통 단위로 비교하려면 단일 차트의 **다중 측정값**을 사용하세요.
+Charts load as you approach them while scrolling. When you return to a small chart made from an uploaded file, Prism can reuse its recent result. Large charts and charts from connected data may be queried again. Up to four unfiltered sampled scatter plots with a shared numeric X axis can be requested together. Missing values and samples are handled independently for each Y column. Time axes and full-point mode use individual requests. Selecting points continues to filter other widgets after the chart is placed on a dashboard.
 
-### 같은 원본에서 표시한 점 수가 다를 때
+For several lines on the same plot, use **Multiple measures** in single-chart mode when the measures have compatible units.
 
-아래 두 산점도는 240행의 같은 원본을 사용합니다. 매출은 표시 한도를 넘어 **표본 점 12개**가 그려졌습니다. 할인 기록은 유효한 값이 8개여서 모두 표시했습니다.
+### Why two charts may show different point counts
 
-![왼쪽 매출 차트에는 표본 점 12개가 표시되고, 오른쪽 할인 차트에는 유효한 점 8개가 모두 그려진 실제 차트 빌더](../../images/ko-guide/chart-point-sample.webp)
+Consider two scatter plots from the same 240-row dataset. With a sample limit of 12, the sales chart displays 12 sampled points if more are valid. If the discount column has only eight valid points, all eight appear.
 
-## 개별 편집과 대시보드 전송
+## Edit and send charts
 
-- 카드의 연필로 편집할 차트 하나를 선택할 수 있습니다. 공통 설정을 바꾸기 전에는 현재 편집 대상이 한 카드인지 전체 모음인지 확인하세요.
-- **보낼 대시보드**에서 편집할 수 있는 대상 보드를 선택합니다. 필요한 카드만 보내려면 해당 카드의 **＋**를 누릅니다. 모두 보내려면 **차트 N개 보내기**를 누르세요. 대상 보드의 기존 위젯과 합계가 100개 이내여야 합니다.
-- 전송 안내의 **대시보드에서 배치**로 이동해 강조된 미배치 위젯을 놓습니다. 전송 후에도 캔버스에서 위치·크기·필터를 개별로 조정할 수 있습니다.
+- Use the pencil on a card to edit that chart. Check whether you are editing one card or the collection before changing a shared setting.
+- Choose a destination dashboard that you can edit. Use **+** on an individual card or send the whole collection. The destination can contain up to 100 widgets, including existing ones.
+- Follow the placement action to the dashboard and place the highlighted unplaced widgets. You can adjust each widget’s position, size, and filters on the canvas.
 
-[차트 입력과 표시 범위](../charts.md) · [대시보드 배치](../dashboards.md) · [사용자 가이드 목차](../user-guide.md)
+[Chart inputs and display limits](../charts.md) · [Dashboard layout](../dashboards.md) · [User guide](../user-guide.md)

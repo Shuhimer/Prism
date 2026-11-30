@@ -1,86 +1,72 @@
-# 모델 설정과 하이퍼파라미터 실험
+# Model settings and hyperparameter experiments
 
-**분석 설정 → 모델 설정·평가**에서 현재 모델의 주요 값을 바꾸고 **분석 실행**으로 다시 계산합니다. 주요 설정은 기본으로 펼치며, 덜 자주 쓰는 값은 **추가 모델 설정**, 평가용 홀드아웃·난수 시드는 **평가·재현 설정**에 둡니다. 모델을 바꾸면 해당 모델에서 사용하는 컨트롤만 표시합니다.
+English · [한국어](model-parameters.ko.md)
 
-학습률 `0.17`, 반복 수 `150`, 음수 커널 상수처럼 숫자를 직접 입력할 수 있습니다. 입력을 지우거나 범위 밖 값을 편집하는 중에는 분석 실행을 막습니다. 입력을 완성하면 사전 검증을 갱신합니다. 설정값을 실행 때 임의로 바꾸는 대신, 성분 수·반복 수 등 실행할 수 없는 조합은 먼저 설명합니다. SDK가 정의한 상한 조정(LOF 이웃 수, 격리 트리당 행 수)은 UI에서 안내하고 실제 적용값을 기록합니다.
+In **Analysis settings → Model settings and evaluation**, change the parameters and run the analysis again. Frequently used controls are visible immediately. Expand additional settings or evaluation/reproducibility for less common options, holdout and seed. Only controls used by the current path appear.
 
-변경 요약에서 현재 값과 기본값을 비교할 수 있습니다. **모델 설정 초기화**를 누르면 선택한 데이터와 주요 입력을 유지하면서 추가 설정을 기본값으로 되돌립니다.
+Enter numeric values directly. An empty or out-of-range input disables Run until validation succeeds. Unsupported combinations show a reason before execution. Where the SDK bounds a value (e.g. LOF neighbors or observations per isolation tree), the UI explains the adjustment and records the applied value. Compare current values to defaults in the change summary. **Reset model settings** retains the dataset and primary inputs.
 
-## 모델별 주요 컨트롤
+## Common controls
 
-| 모델 | 변경할 수 있는 주요 설정 |
+| Method | Controls |
 | --- | --- |
-| OLS | 전진 선택·후진 제거·단계적 선택, 두 설명변수 간 상호작용, 홀드아웃 비율·난수 시드. 기본값은 전체 주효과와 상호작용 끔입니다. |
-| Ridge·Lasso·Elastic Net | 규제 강도 α, Lasso/Elastic Net 최대 반복 수, Elastic Net L1 혼합 비율, 홀드아웃·시드 |
-| Huber·분위수 회귀 | α, Huber ε·최대 반복 수, 목표 분위수, 홀드아웃·시드 |
-| Random Forest 회귀·분류 | 트리 수·깊이, 리프·노드 분할 최소 행 수, 분할 후보 피처 수, 부트스트랩, 분류 클래스 가중치, 홀드아웃·시드 |
-| Histogram Gradient Boosting 회귀·분류 | 학습률, 최대 반복 수·깊이·리프 수, 리프 최소 행 수, L2 규제, 분류 클래스 가중치, 홀드아웃·시드 |
-| Logistic classification | 역규제 강도 C, 최적화 알고리즘(기본 lbfgs), 수렴 허용오차(0.0001), 최대 반복 수, 클래스 가중치, 홀드아웃·시드 |
-| SVR | C, ε, rbf/linear/poly/sigmoid 커널, Gamma scale/auto/직접 수치, 다항식 차수, poly/sigmoid 상수 coef0, 최적화 반복 한도, 홀드아웃·시드 |
-| PLS | 잠재 성분 수, 홀드아웃·시드. 미지정 시 설명변수 수 이내에서 최대 2개를 사용합니다. |
-| PCA | 성분 수, 일반 실행의 분해 알고리즘(기본 auto), 대규모 실행의 배치 행 수 |
-| K-means | 군집 수, Lloyd/Elkan(기본 Lloyd), k-means++/random 초기화, 초기화 횟수·최대 반복 수·수렴 오차·시드 |
-| 대규모 MiniBatchKMeans | 군집 수·초기화·시드·배치 행 수·전체 데이터 학습 횟수. `partial_fit` 경로에는 Lloyd 반복 수·초기화 횟수·수렴 오차를 적용하지 않습니다. |
-| DBSCAN | eps·최소 이웃 수, euclidean/manhattan/chebyshev 거리, 이웃 탐색 방식(기본 auto), 트리 리프 크기 |
-| LOF | 이웃 수·이상치 비율, 거리·이웃 탐색 방식(기본 auto)·트리 리프 크기. 이웃 수는 분석 행 수 − 1 이내로 적용합니다. |
-| Isolation Forest | 트리 수·이상치 비율·시드, 트리당 행 수·피처 비율·부트스트랩. 트리당 행 수는 실제 학습 행 수로 제한합니다. |
-| 자기회귀 | 지연 수·예측 단계·Ridge α·시간순 홀드아웃, 설정 탐색용 시드 |
-| Cox | L2 α·최대 반복 수·시뮬레이션 생존 시점 |
-| 연관규칙 | 최소 지지도·신뢰도·최대 항목 집합 크기 |
-| ruptures | 알고리즘·비용/커널·페널티/경계 수·구간 길이·탐색 간격·표준화 등 [전용 설정](change-points.md) |
-| 통계검정·상관 | 방법에 해당하는 기준 평균·그룹·대응 변수·Pearson/Spearman 등을 사용합니다. 학습 알고리즘용 설정을 억지로 표시하지 않습니다. |
+| OLS | Forward, backward or stepwise selection, pairwise interactions, holdout, seed. Default uses all main effects without interactions. |
+| Ridge, Lasso, Elastic Net | Regularization α, Lasso/Elastic Net iteration cap, Elastic Net L1 ratio, holdout and seed |
+| Huber and quantile regression | α, Huber ε and iterations, target quantile, holdout and seed |
+| Random forest regression/classification | Trees, depth, minimum leaf/split size, candidate features, bootstrap, classification weights, holdout and seed |
+| Histogram gradient boosting | Learning rate, iterations, depth, leaves, minimum leaf size, L2, classification weights, holdout and seed |
+| Logistic classification | Inverse regularization C, solver (lbfgs default), tolerance (0.0001), iterations, class weights, holdout and seed |
+| SVR | C, ε, rbf/linear/poly/sigmoid, gamma (scale/auto/numeric), degree, coef0 for poly/sigmoid, iteration limit, holdout and seed |
+| PLS | Components, holdout and seed. Default at most two components and no more than the predictor count. |
+| PCA | Components, decomposition solver (auto default) or batch size for incremental execution |
+| K-means | Clusters, Lloyd (default) or Elkan, random or k-means++ initialization, restarts, iterations, tolerance and seed |
+| Large MiniBatchKMeans | Clusters, initialization, seed, batch rows and full passes. The partial_fit path does not apply Lloyd iteration, restart or tolerance controls. |
+| DBSCAN | eps, minimum samples, Euclidean/Manhattan/Chebyshev distance, neighbor search (auto default), tree leaf size |
+| LOF | Neighbors (at most rows − 1), contamination, distance, neighbor search and tree leaf size |
+| Isolation Forest | Trees, contamination, seed, observations per tree (bounded by training rows), feature fraction and bootstrap |
+| Autoregression | Lags, forecast horizon, Ridge α, chronological holdout and parameter-search seed |
+| Cox | L2 α, iterations and survival horizon for simulation |
+| Association rules | Minimum support, confidence and maximum itemset size |
+| ruptures | Algorithm, cost/kernel, penalty/break count, segment length, jump and standardization. [Change points](change-points.md) |
+| Statistical tests and correlations | Method-specific quantities such as reference mean, group, pair, Pearson or Spearman |
 
-## 선형 회귀에서 변수와 상호작용 선택하기
+## Select variables and interactions in OLS
 
-1. **선형 회귀**에서 목표 변수와 후보 설명변수를 고릅니다. 기본 **선택 안 함**은 입력한 설명변수 전체로 적합합니다.
-2. **설명변수 선택 방식**에서 전진 선택, 후진 제거 또는 단계적 선택을 고릅니다. 전진 선택은 절편에서 시작해 항을 추가하고, 후진 제거는 전체 모형에서 항을 뺍니다. 단계적 선택은 추가와 제거를 모두 검토합니다. 각 단계에서 훈련 데이터의 BIC가 낮아지는 후보를 선택합니다.
-3. 예를 들어 광고비의 효과가 가격에 따라 달라진다고 보면, 두 변수를 고르고 **두 변수 간 상호작용 포함**을 켭니다. 선택한 수치 설명변수 2~8개의 모든 쌍을 후보로 만들며, 선택된 곱항의 두 주효과도 유지합니다.
-4. 실행 후 계수표와 선택 경로에서 채택한 항과 단계별 BIC 변화를 확인합니다. 예측 시뮬레이션에서는 원래 변수 값을 조정하면 곱항도 함께 다시 계산합니다. 예측 성능은 평가용 데이터에서 별도로 확인하세요.
+1. Choose a target and candidate predictors. No selection fits all supplied predictors.
+2. Forward selection starts at the intercept and adds terms. Backward elimination starts with the full model and removes terms. Stepwise considers both. Each step selects a candidate that lowers training BIC.
+3. Enable pairwise interactions for 2–8 numeric predictors. Prism considers all pairs and retains both main effects for any selected product. For example, model an advertising effect that varies with price.
+4. Review coefficients, adopted terms and the BIC path. Simulations take original predictor inputs and recompute products. Evaluate predictive performance on separate data. Selection can change with the sample or seed and does not establish causation.
 
-![선형 회귀의 단계적 선택과 두 변수 간 상호작용 설정](../images/ko-guide/regression-controls.webp)
+[Minitab stepwise regression](https://support.minitab.com/en-us/minitab/help-and-how-to/statistical-modeling/regression/how-to/fit-regression-model/perform-the-analysis/perform-stepwise-regression/) · [JMP stepwise regression](https://www.jmp.com/support/help/en/19.2/jmp/overview-of-stepwise-regression.shtml)
 
-변수 선택은 훈련 자료에 의존하므로 표본이나 시드가 달라지면 선택 결과도 달라질 수 있습니다. 단계적으로 선택된 항을 인과효과로 해석할 수는 없습니다. Minitab은 진입·제거 기준과 단계별 상세 결과를 제공하고 JMP는 전진·후진·혼합 선택을 구분합니다. 이 서비스의 채택 기준은 BIC입니다. [Minitab 단계적 회귀](https://support.minitab.com/en-us/minitab/help-and-how-to/statistical-modeling/regression/how-to/fit-regression-model/perform-the-analysis/perform-stepwise-regression/) · [JMP Stepwise](https://www.jmp.com/support/help/en/19.2/jmp/overview-of-stepwise-regression.shtml)
+## Additional settings for tests and mining
 
-## 검정·마이닝에서 추가로 조정할 값
+Levene centers on the median (default) or mean. Wilcoxon and Mann–Whitney offer two-sided (default) and one-sided alternatives and continuity correction. Wilcoxon uses first column minus second and supports zero-difference handling. Mann–Whitney uses groups in ascending name order. Decision trees support split strategy and minimum split size; Gaussian mixtures support initialization choices. Kernel PCA shows degree/offset according to kernel. FastICA exposes algorithm and contrast, NMF its solver and tolerance.
 
-- Levene 검정은 중심값을 중앙값(기본) 또는 평균으로 정합니다. Wilcoxon과 Mann–Whitney는 양측(기본)·단측 대립가설과 연속성 보정을 설정할 수 있습니다. 단측 검정의 방향은 Wilcoxon에서 첫 컬럼 − 둘째 컬럼, Mann–Whitney에서 이름 오름차순의 첫 그룹과 둘째 그룹 순서입니다. Wilcoxon은 차이가 0인 관측쌍을 다루는 방식도 선택합니다.
-- 결정 트리 분류·회귀는 분할 전략과 분할 최소 관측 수를, 가우시안 혼합은 초기화 방식을 조정합니다.
-- Kernel PCA는 커널에 따라 차수와 오프셋을 표시합니다. FastICA는 알고리즘과 대비 함수, NMF는 최적화 알고리즘과 수렴 허용오차를 설정합니다.
+Full large-data PCA and K-means train incrementally. Choose a sample to use ordinary decomposition or Elkan. PCA seeds affect randomized solvers; neighbor leaf size applies to tree searches.
 
-대규모 전체 데이터의 PCA와 K-means는 점진 학습을 사용합니다. 일반 적합 전용 분해 방식이나 Elkan을 지정하려면 **처리 범위**에서 표본 실행을 선택하세요. PCA 난수 시드는 무작위 분해에, 이웃 탐색의 리프 크기는 트리 방식에 영향을 줍니다.
+## Catalog parameters and effective values
 
-## 추가 알고리즘과 `algorithm_parameters`
+Send only method-specific keys in `algorithm_parameters`, for example:
 
-신규 알고리즘의 컨트롤은 방법별로 다르며, 화면에는 해당 방법의 **모델 설정·평가** 항목만 표시됩니다. API 실행 요청은 `algorithm_parameters` 객체에 해당 방법의 키만 넣습니다. 예를 들어 `{"method":"decision_tree_classification","algorithm_parameters":{"max_depth":6,"criterion":"gini"}}`처럼 보냅니다. 기본값을 생략할 수 있고, 정의되지 않은 키·허용 범위 밖 값은 입력 검증에서 거절됩니다. `/api/analysis-runs/catalog`의 `algorithm_parameters` 정의가 현재 기본값·타입·범위의 기준입니다.
+```json
+{"method":"decision_tree_classification","algorithm_parameters":{"max_depth":6,"criterion":"gini"}}
+```
 
-추가 컨트롤은 분류의 홀드아웃·seed·트리 깊이·이웃 수·SVM 커널, 회귀의 다항 차수·트리/이웃·Bayesian prior·부스팅 반복/깊이/학습률, 혼합모형 반복 수, 군집 수·배치·이웃·BIRCH 반경, 임베딩 성분·커널·perplexity·UMAP 이웃/거리, 이상치 임계값/`nu`, 검정 신뢰수준·사전분포·표본 수, FP-Growth 지지도·항목 상한, 시계열 모델 차수·계절 주기·예측 지평, 최적화 방향·변수 경계·시간 한도입니다. BIRCH는 전체 자료형 집계의 최대 입력을 2,000행으로 제한해 군집 메모리 사용을 제한합니다. 정확한 이름과 범위는 선택한 방법의 카탈로그 정의를 사용하세요.
+Defaults may be omitted. Unknown keys or out-of-range values fail validation. See `/api/analysis-runs/catalog` for current keys, types, defaults and limits. The catalog covers tree, neighbor and kernel controls, polynomial degree, Bayesian priors, boosting settings, mixed-model iterations, BIRCH threshold and batches, embedding dimensions, perplexity and distances, anomaly thresholds and nu, test confidence levels, priors and repetition counts, FP-Growth support and item caps, time-series orders, seasonal period, forecast horizon and LP/MILP objective, bounds and timeout. BIRCH limits its inputs to 2,000 rows to bound memory.
 
-이 신규 방법들은 별도 전체 행 추론 모델 자산이나 자동 교차검증 튜닝을 제공하지 않습니다. 다만 추가된 지도 분류·회귀 15종은 저장된 분석 실행에 포함된 최대 8 MB JSON 예측 상태를 사용해 새 입력, 민감도 곡선, 두 변수 응답 표면을 계산할 수 있습니다. 결과와 시나리오는 실행 이력에 저장해 비교하고 대시보드에 연결할 수 있습니다. 이 데이터 전용 시나리오 상태는 기존 모델 보관 기능과 별개입니다.
+New catalog methods do not automatically run cross-validation tuning or create full-row inference assets. Supported supervised methods can store up to 8 MB of JSON prediction state in the saved analysis for scenarios, sensitivity curves and two-variable surfaces. This is separate from retaining a trained model. Always check the [analysis scope](analysis-scope.md), especially when interpreting DBSCAN/LOF settings or evaluation metrics from a sample.
 
-전체 데이터와 표본 중 무엇을 분석했는지는 [분석별 자동 처리 범위](analysis-scope.md)를 먼저 확인하세요. 모델은 선택한 입력 범위에서 학습·평가합니다. 표본 기반 DBSCAN/LOF의 eps·이웃 수, 표본 코호트의 평가 수치를 원본 전체의 결과로 취급하지 마세요.
+Expand **Applied model settings** to see actual estimator and SDK values, including the selected final estimator after tuning. Incremental fits show actual batch sizes and passes. UI, API and agent use the same `parameter_controls` catalog. Requested values are in `AnalysisConfig.hyperparameters`, applied values in `applied_parameters`.
 
-### 실제 적용값 확인
+## Example experiments
 
-결과의 **실제 적용한 모델 설정**을 펼치면 실제 적합한 추정기의 값을 볼 수 있습니다. 여기에는 SDK 기본값도 포함합니다. 설정 탐색을 켠 경우 요청 초기값 대신 선택된 최종 추정기를 기록합니다. 실행 경로가 배치 `partial_fit`이면 사용하지 않는 Lloyd 설정은 제외하고 실제 배치 설정·학습 횟수를 표시합니다.
+- Fit gradient boosting to numeric predictors x, z, w and target y, learning rate 0.17, 150 iterations, 7 maximum leaf nodes and L2 of 0.4. Compare holdout metrics, plots and saved settings.
+- Try SVR with poly, gamma 0.3, degree 2 and coef0 of 0.2. A linear kernel hides irrelevant settings. All four kernels use corresponding predictions in saved simulations. Legacy RBF state is supported. Inspect convergence warnings.
+- Select three features and three PCA components. The chart shows PC1/PC2; explained variance and loadings include PC3. Retained inference output includes `analysis_PC3` with the normal collision-safe prefix rules.
 
-API와 에이전트는 모델별 활성 필드와 허용 범위를 같은 `parameter_controls` 카탈로그에서 확인합니다. 요청한 값은 `AnalysisConfig.hyperparameters`, 학습에 실제 사용된 값은 결과의 `applied_parameters`에 있습니다.
+## Search and resource constraints
 
-## 설정값을 바꿔 비교하기
+Supported regression, classification and autoregression models can search a bounded subset of candidates using training folds. The final holdout remains separate. Gradient boosting iterations and tree counts cap at 200, tree depth at 12, PCA at 10 components and at most the feature count. SVR iterations default to 10,000 and cap at 50,000. Large gamma and high degree can affect numerical stability. Batch execution defaults to 8,192 rows (128–32,768); MiniBatchKMeans accepts 1–10 full passes. These are service resource limits.
 
-아래는 수치형 설명변수와 목표가 있는 경우의 입력 예시입니다.
-
-1. **Gradient Boosting 회귀**에서 설명변수 `x`, `z`, `w`와 목표 `y`를 선택합니다. 학습률 `0.17`, 최대 반복 수 `150`을 직접 입력합니다. **추가 모델 설정**에서 최대 리프 노드 수 `7`, L2 규제 `0.4`를 지정하고 실행합니다.
-
-2. 홀드아웃 지표·예측 그림을 확인합니다. 실행 이력으로 이전 설정과 비교할 수 있습니다. 수치가 좋아졌다는 사실만으로 일반화·인과관계나 운영 성능을 입증하지는 않습니다.
-
-3. **Support Vector 회귀**에서 커널을 `poly`, Gamma를 직접 입력 `0.3`, 차수를 `2`, coef0를 `0.2`로 바꿉니다. `linear`를 고르면 사용하지 않는 Gamma·차수·상수 입력은 숨깁니다. 지원하는 네 커널은 저장된 시뮬레이션에서도 같은 예측식을 사용합니다. 기존 RBF 시뮬레이션도 읽을 수 있습니다. 최적화가 수렴하지 않았다면 결과의 수렴 경고를 확인하고 값을 조정하세요.
-
-4. PCA에서 수치 피처 3개와 성분 수 `3`을 지정합니다. 그림은 PC1·PC2를 사용하고 설명 분산·가중치에는 PC3도 제공합니다. 모델 보관을 선택한 경우 저장·새 데이터 추론 결과에도 `analysis_PC3`를 포함합니다. 원본 컬럼과 이름이 겹치면 기존 규칙대로 접두사를 추가합니다.
-
-## 설정 탐색과 제약
-
-지원하는 회귀·분류·자기회귀에서 **교차검증으로 설정 탐색**을 켤 수 있습니다. 학습 폴드만 설정 선택에 사용하고 최종 홀드아웃은 따로 평가합니다. 후보 수·폴드 수·입력 행 수는 서버 예산 안에서 제한합니다. 탐색은 일부 설정의 제한된 후보를 비교하는 방식이며, 모든 하이퍼파라미터의 모든 조합을 탐색하지 않습니다.
-
-Gradient Boosting 최대 반복 수는 200, 트리 수는 최대 200, 최대 깊이는 12, PCA 성분은 최대 10 및 피처 수 이하입니다. SVR 반복 한도는 기본 10,000·최대 50,000입니다. 큰 수치 Gamma나 고차 다항식이 좋은 모델을 보장하지 않으며 수렴·수치 범위를 확인해야 합니다. 배치 학습은 기본 8,192행, 128~32,768행을 설정할 수 있고 MiniBatchKMeans의 전체 학습 횟수는 1~10입니다. 이 값은 공유 서비스의 자원 제약이며 최적 설정이나 처리 시간 보장이 아닙니다.
-
-대시보드·시뮬레이션은 저장된 실행을 참조합니다. 설정을 바꿔 새로 분석한 후 필요한 결과를 대시보드로 보내세요. 모델 보관은 평가 이후 고정 원본 스냅샷에서 별도로 재학습하므로, 평가 모델과 배포용 보관 모델이 항상 같은 관측으로 적합되었다고 가정하지 않습니다.
+Dashboards and simulations refer to saved runs. Refit after changing parameters and send the required result to the board. Optional model retention retrains on a fixed source snapshot after evaluation, so the retained and evaluated estimators may have different training observations.

@@ -1,63 +1,39 @@
-# 분석별 자동 처리 범위
+# How Prism chooses analysis rows
 
-**분석 설정 → 처리 범위**의 기본값은 **자동 · 분석별 범위 선택**입니다. 행 수가 많다는 이유만으로 실행을 막는 대신, 모델의 관측 구조에 맞춰 입력 범위를 정합니다. 명시적으로 **전체 분석 · 한도 초과 시 중단**을 선택한 요청과 기존 저장 실행의 `exact` 설정은 유지합니다.
+**English** · [한국어](analysis-scope.ko.md)
 
-## 모델에 맞는 처리 방식
+In **Analysis settings → Processing scope**, **Automatic** chooses a strategy that preserves the model's observation unit. Choose **Full analysis** to stop before execution if the exact calculation would exceed its budget. Existing saved `exact` requests retain that behavior.
 
-| 분석 | 자동 모드의 처리 |
+| Analysis | Automatic processing |
 | --- | --- |
-| 기술통계·OLS·Pearson 상관·Welch t·ANOVA | 전체 데이터를 서버 집계로 계산합니다. 표본으로 줄이지 않습니다. 기술통계는 컬럼별, Pearson은 변수 쌍별 결측 처리를 유지합니다. |
-| K-means·PCA | 큰 데이터는 전체 유효 행을 MiniBatchKMeans·IncrementalPCA로 배치 처리합니다. Lloyd/SVD 결과와 동일하다는 뜻은 아닙니다. |
-| 정규성 검정 | 유효값이 10,000개를 넘으면 최대 10,000행을 추출합니다. Shapiro–Wilk p-value는 5,000개 초과에서 정확도가 낮아질 수 있으므로, 정확도 안내 범위에 맞추려면 **명시적 표본**으로 최대 5,000행을 선택하세요. |
-| ECDF | 고유값 5,000개 초과 또는 로딩 한도 초과 시 최대 5,000행을 추출합니다. 그 외 범위에서는 전체 유효값의 ECDF를 유지합니다. |
-| Spearman 상관 | 큰 입력은 같은 관측 행을 함께 추출하고 **변수 쌍별** 유효값으로 계산합니다. 모든 변수의 동시 완전성을 요구하지 않습니다. 결과에 변수 쌍별 관측 수 표를 제공합니다. |
-| 대응 t·Wilcoxon·Kendall·Friedman·Hotelling 등 | 완전한 관측 행·대응 블록을 추출합니다. 대응 변수·반복 조건을 따로 샘플링하지 않습니다. |
-| Mann–Whitney·Kruskal–Wallis·Levene·분류 모델 | 그룹·클래스별로 완전한 행을 추출합니다. 비례 할당을 기본으로 하되 가능한 작은 층을 유지합니다. 클래스 비율과 종합 평가 점수는 선택한 표본 기준입니다. |
-| Ridge·Lasso·Elastic Net·Huber·분위수·트리·부스팅·SVR·PLS 등 | 설명변수와 목표가 함께 유효한 행을 추출한 다음 학습·홀드아웃을 나눕니다. SVR·분위수 회귀의 분석 입력은 최대 10,000행입니다. |
-| DBSCAN·LOF·Isolation Forest | 표본에서 밀도·이상치를 분석합니다. DBSCAN·LOF는 최대 10,000행입니다. 표본 크기를 바꾸면 eps·최소 이웃 수·이상치 비율을 재검토해야 합니다. 표본 라벨을 전체 원본 라벨로 해석하지 마세요. |
-| 연관규칙 | 거래 행 전체를 함께 추출합니다. 지지도·신뢰도는 선택한 거래 기준이며 드문 패턴을 놓칠 수 있습니다. |
-| Kaplan–Meier·Cox | 기간·사건/검열·설명변수를 같은 **개체 행**으로 유지한 균일 무작위 코호트를 사용합니다. 기간이 큰 행을 ‘최근 데이터’로 취급하거나 사건 여부에 따라 과표집하지 않습니다. Cox는 최대 20,000행입니다. 독립 개체·검열 가정은 별도 확인이 필요합니다. |
-| 자기회귀·CUSUM·Pettitt | 한도 초과 시 시간·복합 순서 기준 최근 연속 구간을 사용합니다. 무작위 표본은 허용하지 않습니다. 일반 한도는 100,000행이며 자기회귀 설정 탐색은 20,000행으로 제한합니다. |
-| ruptures | [변화점 전용 최근 구간 정책](change-points.md)을 사용합니다. 비용·알고리즘별 3,000/20,000행 한도와 `change_points.window_rows`를 적용합니다. |
+| Descriptive statistics, OLS, Pearson correlation, Welch t, ANOVA | Server aggregation across all rows. Missingness is handled per column for summaries and per pair for Pearson. |
+| K-means, PCA | Large datasets use MiniBatchKMeans or IncrementalPCA across eligible rows. Batch solutions can differ from Lloyd/SVD. |
+| Normality | At most 10,000 valid values per column. Shapiro–Wilk p-values can be inaccurate above 5,000. Set an explicit sample of up to 5,000 if needed. |
+| ECDF | Use all valid values unless there are over 5,000 distinct values or the loading budget is exceeded, then sample up to 5,000 rows. |
+| Spearman | Sample the same observation rows and apply pairwise deletion. Check the pairwise observation counts. |
+| Paired t, Wilcoxon, Kendall, Friedman, Hotelling | Preserve complete rows or matched blocks. |
+| Mann–Whitney, Kruskal–Wallis, Levene, classification | Stratify complete rows by group/class. Proportional allocation retains small strata where feasible. Evaluation metrics refer to that sample. |
+| Ridge, Lasso, Elastic Net, Huber, quantile, trees, boosting, SVR, PLS | Sample rows complete for predictors and target before train/holdout splitting. SVR and quantile regression use at most 10,000 rows. |
+| DBSCAN, LOF, Isolation Forest | Detect clusters/outliers in the sample. DBSCAN and LOF use at most 10,000 rows. Reconsider neighborhood size, eps and contamination when changing sample size. |
+| Association rules | Sample whole transactions. Rare patterns can be missed. |
+| Kaplan–Meier, Cox | Sample subjects uniformly, keeping duration, event/censoring and predictors together. No event oversampling or latest-duration shortcut. Cox uses up to 20,000 rows. Verify independent subjects and censoring assumptions. |
+| Autoregression, CUSUM, Pettitt | Use the latest contiguous observations by time/composite order, up to 100,000. Autoregressive tuning uses up to 20,000. Random sampling would break the order. |
+| ruptures | Latest ordered window, up to 3,000 or 20,000 rows depending on algorithm/cost. Configure `change_points.window_rows`. [Change points](change-points.md) |
 
-위 한도는 분석용 입력·메모리 예산이며 원본 데이터 등록 한도가 아닙니다. 일반 비스트리밍 모델의 로딩 예산은 100,000행이고, 자동 표본의 기본 요청 크기는 50,000행입니다. 실제 크기는 **사용자 최대 행 수·모델 한도·유효 후보 행 수** 중 작은 값입니다. 설정 탐색을 켜면 20,000행 예산도 적용합니다. 정렬·집계·후보 계산에는 원본 스캔이 필요할 수 있으며 처리 시간이나 1억 행 성능을 보장하지 않습니다.
+The usual nonstreaming loading budget is 100,000 rows. Automatic sampling requests 50,000 by default. The actual size is bounded by the requested maximum, model budget and eligible population. Parameter search also applies a 20,000-row budget. Scanning or sorting the original source can still take time.
 
-## UI에서 선택하기
+## Choose a scope
 
-- **자동 · 분석별 범위 선택**: 범위를 줄여야 할 때만 모델에 맞게 조정합니다. **한도 초과 시 최대 분석 행 수**를 바꿀 수 있습니다.
-- **전체 분석 · 한도 초과 시 중단**: 원본 범위 그대로 실행합니다. 비스트리밍 모델의 예산을 넘으면 실행 전에 안내합니다.
-- **명시적 표본 분석**: 사용자가 지정한 크기로 추출합니다. 그룹·클래스는 층별로, 생존 분석은 개체 행 단위로, 상관은 변수 쌍의 관측 구조를 보존합니다. 원본보다 큰 N은 실제 후보 수까지만 사용합니다.
-- **최근 순서 구간**: 자기회귀·CUSUM·Pettitt에서만 선택할 수 있습니다. 한도 이하 데이터에서도 최근 N행으로 실행합니다. 정렬 키를 명시하고 복합 조합은 완전하고 고유해야 합니다.
+Use **Automatic** to reduce the scope only when necessary. **Explicit sample** takes the requested size up to the available observations and preserves group, pair or subject structure. **Latest ordered window** is available for autoregression, CUSUM and Pettitt even below the cap. Supply complete, unique composite order keys. Use the dedicated window policy for ruptures. For dependent observations, choose a suitable time-series method or prepare independent units first. A setting alone cannot establish independence.
 
-시간·그룹 종속성이 선언된 입력을 일반 무작위 표본으로 바꾸면 관측 구조가 깨질 수 있습니다. 이런 요청은 독립 관측 단위로 전처리하거나 적합한 시계열 분석을 선택하도록 안내합니다. 설정을 ‘독립’으로 바꾼 사실만으로 통계적 독립성이 증명되지는 않습니다.
+For example, on a 100,200-row dataset ECDF can use 5,000 rows. A normality run can use 10,000 observations for each dense variable but all 50 valid values of a sparse one. Its multiple-column comparison retains Holm correction. A Kruskal–Wallis run can use a stratified sample of 50,000, retaining a five-row group. An ordered CUSUM window can use the last 50,000 by `time → sequence`, with positions renumbered from one.
 
-## 실제 실행 예시
+## Read the result
 
-같은 100,200행 데이터셋을 선택해도 각 분석은 다음처럼 다른 범위를 사용할 수 있습니다.
-
-1. ECDF에서 자동 범위를 선택하면 5,000행으로 그립니다. 실행 전 계획과 결과 모두 표본임을 표시합니다. 원본 전체의 정확한 ECDF로 표현하지 않습니다.
-
-2. 정규성 검정의 `x`, `z`는 각 10,000행의 표본, `sparse`는 모든 유효값 50개를 분석합니다. 원본 행이 많아도 유효값 전체가 예산 안에 들어오면 불필요한 표본 추출을 하지 않습니다. 컬럼별 범위·선택 행 수·사용 행·제외 행을 비교하며 p-value의 Holm 보정을 유지합니다.
-
-3. Kruskal–Wallis는 50,000행의 그룹별 표본을 사용합니다. 이 예시의 작은 그룹 5행은 유지합니다. 원래도 유효 관측이 부족한 그룹까지 임의로 채우지는 않습니다. 그룹·클래스 수, 유효 행, 학습 분할 조건은 실제 선택 범위에서 다시 검증합니다.
-
-4. CUSUM은 `time → sequence`로 정렬한 최근 50,000행을 사용합니다. 실제 선택 구간의 시작·끝 키를 표시하고 관측 순번을 구간 내 1부터 계산합니다. 자기회귀는 기존의 시간순 평가·재귀 예측을 유지합니다. CUSUM·Pettitt의 결측 측정 제외, 자기회귀의 완전한 관측·시간 간격 조건도 유지합니다.
-
-## 결과 해석과 API
-
-`automatic_selection`은 실제 입력 선택 명세입니다. `strategy`는 `full`, `uniform`, `stratified`, `subject_uniform`, `pairwise_uniform`, `pairwise_all`, `valid_only`, `latest`, `per_column` 중 적용한 방식을 기록합니다. `population_rows`, `eligible_rows`, `selected_rows`, 예산, 제외·미선택 후보 수와 표본 난수 시드를 제공합니다. 집계에서 통계를 따로 계산하지 않은 항목은 `null`일 수 있습니다. 정렬 기반 후보는 정렬 키 기준이고, 실제 측정의 결측 조건은 분석별로 확인합니다.
-
-단일 결과의 `source_rows`는 필터 적용 후 원본 범위, `used_rows`는 실제 사용 관측, `dropped_rows`는 그 결과에 사용하지 않은 행 수입니다. **제외 행 수가 곧 결측 행 수인 것은 아닙니다.** 추출 전 불완전 행, 미선택 후보, 선택 후 모델에서 제외한 행을 구분하려면 입력 선택 명세와 모델별 사용 행을 함께 확인하세요. 다중 컬럼 독립 분석은 자식 결과에 각각 기록하며 서로 더하지 않습니다.
+`automatic_selection` records the final strategy (`full`, `uniform`, `stratified`, `subject_uniform`, `pairwise_uniform`, `pairwise_all`, `valid_only`, `latest` or `per_column`), population, eligibility, selected rows, limits, excluded/unselected counts and sample seed. Uncomputed counts can be null. `source_rows` is the filtered population, `used_rows` the observations used, and `dropped_rows` includes all unused rows. Missing data is one possible reason. Independently analyzed columns each have their own counts.
 
 ```json
-{
-  "method": "normality",
-  "features": ["pressure", "temperature"],
-  "execution_mode": "auto",
-  "sample_size": 10000
-}
+{"method":"normality","features":["pressure","temperature"],"execution_mode":"auto","sample_size":10000}
 ```
 
-기존 저장 결과는 실행 당시의 스냅샷입니다. 대시보드에서 필터를 바꾸거나 데이터가 갱신되어도 자동 재학습하지 않습니다. 대시보드·공유 화면에는 선택한 분석 범위 표시를 전달하고 Agent도 `automatic_selection`을 바탕으로 결과를 해석합니다. SQL·Parquet 경로는 선택한 입력만 데이터프레임으로 적재하며, 분석 전에 원본 전체를 브라우저로 전송하지 않습니다.
-
-[주요 모델 설정](model-parameters.md) · [분석 전체 가이드](analytics.md)
+Saved results retain their original scope when shared or placed on dashboards. Filters and source refreshes do not automatically retrain them. The agent can read the selection metadata. SQL and Parquet paths load the selected input server-side. [Model settings](model-parameters.md) · [Running an analysis](analytics.md)

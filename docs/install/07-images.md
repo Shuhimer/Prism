@@ -1,35 +1,37 @@
-# 이미지 빌드와 배포 레지스트리
+# Build and publish container images
 
-[설치 목차](README.md) · [요구사항](00-requirements.md)
+English · [한국어](07-images.ko.md)
 
-명령은 저장소 루트에서 실행한다. Docker Engine과 BuildKit/buildx, 레지스트리 push 권한이 필요하다. 앱은 Node.js 22로 웹을 빌드하고 Python 3.12 런타임에 합친다. 호스트에서 Node/Python을 따로 설치하지 않아도 이미지 빌드는 가능하다.
+[Installation guide](README.md) · [Requirements](00-requirements.md)
 
-## 빌드할 이미지
+Run commands at repository root. Use Docker Engine, BuildKit/buildx and registry push access. The multi-stage app builds the web client with Node.js 22 and combines it with Python 3.12. The build host needs neither runtime installed locally.
 
-| 이미지 | Dockerfile/컨텍스트 | 사용처 |
+## Images
+
+| Image | Dockerfile and build context | Used for |
 | --- | --- | --- |
-| Prism 앱 | 루트 `Dockerfile`, 컨텍스트 `.` | 웹·API·interactive/batch worker·dispatcher·마이그레이션·유지보수 |
-| Python executor | `deploy/python-preparation/Dockerfile`, 컨텍스트 해당 디렉터리 | 자유 pandas/Polars 코드 실행과 결과 exporter |
+| Prism app | Root `Dockerfile`, context `.` | Web, API, interactive/batch workers, dispatcher, migrations and maintenance |
+| Python executor | `deploy/python-preparation/Dockerfile`, context its directory | User pandas/Polars code and result export |
 
-앱 이미지에는 Chromium, Noto 글꼴, Java, unixODBC/FreeTDS와 잠긴 Python 런타임 의존성이 포함된다. 공급자별 JDBC JAR, Oracle thick-client 라이브러리, 외부 DB·AI·SMTP 서버까지 포함하는 것은 아니다. executor에는 별도로 고정한 pandas/Polars/PyArrow와 runner가 들어간다. 추가 Python 패키지는 executor 이미지를 확장해 설치하고 검증한다.
+The app image includes Chromium, Noto fonts, Java, unixODBC/FreeTDS and locked Python dependencies. Supply vendor JDBC JARs, Oracle thick-client libraries and external DB/AI/SMTP services separately. The executor includes pinned pandas, Polars, PyArrow and the runner. Extend and test that image for additional packages.
 
-## 로컬 빌드
+## Local builds
 
 ```bash
 docker build -t prism:local .
 docker build -t prism-python-preparation:local deploy/python-preparation
 ```
 
-앱 실행과 `/api/health` 확인, UID 10001의 볼륨 권한은 [Docker 실행과 볼륨 권한](reference/local-manual.md#하나의-docker-컨테이너로-실행)을 따른다. executor는 독립 웹 서버가 아니므로 포트를 열지 않는다. [Python 설정](reference/python-executor.md)의 실제 전처리 DAG로 확인한다.
+Start the app, check `/api/health` and verify volume access for UID 10001 using [Local Docker](reference/local-manual.md#run-one-docker-container). The executor needs no HTTP port. Test it with an actual DAG following [Python setup](reference/python-executor.md).
 
-## 릴리스 이미지 빌드·push
+## Build and push release images
 
-배포할 소스 변경을 확정한 뒤 재사용하지 않는 릴리스 태그를 정한다. Git SHA를 쓰는 경우 작업 트리의 미커밋 변경까지 같은 SHA의 이미지로 배포하지 않는다. 아래 값은 실제 레지스트리와 릴리스로 교체한다. 기본 chart의 GHCR 태그가 공개 배포되어 있다고 가정하지 않는다.
+Build from a known source revision and choose a release tag you will never reuse. When tagging by Git SHA, use a clean working tree. Replace sample registry and tag below. Supply your own published image references.
 
 ```bash
 export PRISM_REGISTRY=registry.example.com/analytics
 export PRISM_RELEASE_TAG=REPLACE_WITH_RELEASE_TAG
-# 레지스트리 정책에 따라 credential helper 또는 password-stdin으로 로그인한다.
+# Log in using the registry's credential helper or password-stdin policy.
 docker login registry.example.com
 
 docker buildx build --platform linux/amd64 \
@@ -41,11 +43,11 @@ docker buildx imagetools inspect "$PRISM_REGISTRY/prism:$PRISM_RELEASE_TAG"
 docker buildx imagetools inspect "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG"
 ```
 
-`linux/amd64` 기준이다. ARM64/혼합 노드는 DB 드라이버·Python wheel·Chromium·JDBC 네이티브 의존성을 해당 아키텍처에서 검증하고 멀티아키텍처 이미지를 배포한다. 태그와 digest를 릴리스 기록에 남기고 레지스트리의 태그 덮어쓰기 방지를 사용한다. 현재 앱 chart는 `repository:tag` 형식이며 `image.digest` 값은 없다. Python의 `image`는 전체 참조 문자열이어서 digest 참조도 가능하다.
+The example builds `linux/amd64`. For ARM64 or mixed nodes, validate DB drivers, Python wheels, Chromium and JDBC native dependencies on each architecture and publish a multi-architecture image. Record tag and digest and enable registry tag immutability. The app chart takes `repository:tag` with no `image.digest` value. The Python `image` accepts a full reference, including a digest.
 
-## 사내 CA·프록시·오프라인 빌드
+## Internal CAs, proxies and offline builds
 
-Dockerfile은 npm/pip 다운로드에 사용할 CA를 BuildKit secret으로 받을 수 있다.
+Dockerfiles can accept a BuildKit secret containing the CA bundle for npm and pip downloads.
 
 ```bash
 docker build --secret id=build_ca,src=/absolute/path/company-ca-bundle.pem \
@@ -54,13 +56,13 @@ docker build --secret id=build_ca,src=/absolute/path/company-ca-bundle.pem \
   -t prism-python-preparation:local deploy/python-preparation
 ```
 
-이 secret은 npm/pip의 빌드 중 신뢰 설정이다. apt/base-image pull, 실행 중 DB·S3·AI·SMTP 연결의 CA까지 설치하지 않는다. 프록시 환경에서는 Docker daemon/빌더, apt 미러, 런타임 CA를 각각 구성한다. 인증서 검증을 끄지 않는다. 토큰·DB 비밀번호를 Dockerfile, build arg 또는 이미지 레이어에 넣지 않는다.
+The secret configures build-time npm/pip trust. Configure apt, base-image pulls, Docker daemon/builders, proxy mirrors and runtime DB/S3/AI/SMTP CA trust separately. Keep certificate verification enabled. Keep tokens and DB passwords out of Dockerfiles, build arguments and layers.
 
-완전 폐쇄망은 base image와 npm/Python/apt 저장소를 내부로 미러링하거나 승인된 외부 빌드에서 완성 이미지를 반입한다. 의존성 lock 파일과 Helm chart, 외부 플랫폼 이미지, JDBC JAR도 함께 준비한다. 런타임에 인터넷 패키지 설치를 요구하지 않도록 한다.
+For disconnected environments, mirror base images and npm/Python/apt repositories internally or import finished images from an approved builder. Include dependency locks, Helm chart, external platform images and JDBC JARs. Install runtime dependencies before deployment.
 
-## Kubernetes pull 권한과 values
+## Kubernetes pull credentials and values
 
-private registry는 앱과 Python Job이 사용하는 namespace에 pull Secret을 먼저 만든다. 아래는 이미 안전하게 보관한 Docker 인증 파일을 사용하는 예다. 해당 파일에는 자격증명이 있으므로 Git에 넣지 않는다.
+Create a pull Secret in the namespace used by both the application and Python Jobs. This example uses a securely stored Docker authentication file. Keep that file outside Git.
 
 ```bash
 kubectl create namespace prism --dry-run=client -o yaml | kubectl apply -f -
@@ -80,17 +82,17 @@ pythonPreparation:
   image: registry.example.com/analytics/prism-python:REPLACE_WITH_RELEASE_TAG
 ```
 
-Python 기능 활성화에는 이미지 외에 RWX PVC/CNI/RBAC가 필요하다. [전체 기능 설치](08-full-service.md)를 따른다. 앱 API/worker와 executor는 같은 릴리스에서 함께 갱신한다. 이전 executor는 현재 결과 전달 규약(`--hold/--ready/--read/--export`)과 호환되지 않는다.
+Enabling Python also requires an RWX PVC, enforced CNI isolation and RBAC. [Full deployment](08-full-service.md). Upgrade the app and executor in the same release. Older executors are incompatible with the current result handoff protocol (`--hold/--ready/--read/--export`).
 
-## 배포 전 확인
+## Before deployment
 
-- 잠긴 의존성 설치와 웹 빌드 성공, 이미지 취약점/라이선스 정책 검사.
-- 이미지 사용자 10001, 쓰기 가능한 scratch, `/api/health`와 `/api/ready` 확인.
-- 실제 대상 아키텍처에서 업로드·차트·분석·보고서 캡처, 선택 기능의 작은 Python DAG 확인.
-- 레지스트리에서 대상 노드가 pull 가능한지 확인하고 [Kubernetes 설치](02-cluster.md) 및 [업그레이드](reference/upgrade-recovery.md#업그레이드)를 수행.
+- Verify reproducible dependency installation, the web build and your image vulnerability/license policies.
+- Confirm UID 10001, writable scratch, `/api/health` and `/api/ready`.
+- On the target architecture test upload, charts, analysis, report capture and, if enabled, a small Python workflow.
+- Verify that target nodes can pull images. Follow [Kubernetes installation](02-cluster.md) and the [upgrade procedure](reference/upgrade-recovery.md#upgrade).
 
-이미지 빌드 성공은 외부 인프라 연결과 다중 사용자 부하 검증을 대신하지 않는다.
+Validate external integrations and concurrent user loads separately from image builds.
 
-## 빌드 중 디스크 부족
+## Build runs out of disk
 
-`docker info --format '{{.Driver}}'`로 드라이버를 확인하세요. `vfs`를 쓰면 컨테이너마다 전체 레이어를 복사하므로 이미지 크기보다 많은 디스크 공간이 필요합니다. Docker 데이터 디렉터리의 여유 공간을 확보한 뒤 다시 빌드하세요. [설치 자원 산정](reference/cluster-capacity.md#용량-계획)
+Check the driver with `docker info --format '{{.Driver}}'`. The `vfs` driver copies full layers per container and can require considerably more space than the image. Free Docker data-directory space and retry. [Capacity planning](reference/cluster-capacity.md#capacity-planning)

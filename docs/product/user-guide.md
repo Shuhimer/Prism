@@ -1,34 +1,36 @@
-# Prism 사용자 가이드
+# Prism user guide
 
-Prism에서는 데이터를 등록한 뒤 차트와 분석 결과를 만들고, 필요한 결과를 한 대시보드에 모을 수 있습니다. 처음이라면 설치된 서비스에 접속해 워크스페이스를 열고, 예제 파일로 차트 두 개를 만들어 보세요. [예제 매출로 첫 대시보드 만들기](guide/first-dashboard.md)
+**English** · [한국어](user-guide.ko.md)
 
-작업 화면의 **데이터**, **시각화**, **분석**, **보고** 메뉴에서 각 작업으로 이동합니다. 메뉴는 개인 설정에 따라 화면 위쪽 또는 왼쪽에 표시됩니다. [작업 화면과 메뉴](navigation.md)
+Start with a question you can answer using two charts. Open a workspace, upload the sample sales file, then click a region in one chart to see that region’s sales over time in the other. [Build your first dashboard](guide/first-dashboard.md)
 
-## 작업별 안내
+Use **Data**, **Visualization**, **Analysis**, and **Reports** to move between tasks. Your preferences determine whether the menu appears at the top or on the left. [Workspace navigation](navigation.md)
 
-| 하고 싶은 일 | 따라 할 문서 |
+## Find a task
+
+| Goal | Guide |
 | --- | --- |
-| 내 파일이나 복사한 표로 시작하기 | [데이터 등록하기](guide/add-data.md) |
-| 사내 DB·API·스토리지에서 가져오기 | [연결로 데이터셋 등록](query-datasets.md) · [SQL 데이터 갱신](sql-refresh.md) |
-| 값의 분포·결측을 살피거나 표를 정렬·필터링하기 | [데이터 탐색](data-exploration.md) |
-| 컬럼을 변환하거나 여러 데이터셋을 함께 쓰기 | [결합·가상 피벗·전처리 선택하기](guide/prepare-data.md) |
-| 차트를 고르고 같은 기준으로 여러 지표 비교하기 | [차트 유형과 입력](charts.md) · [여러 Y 컬럼으로 차트 만들기](guide/multiple-charts.md) |
-| 데이터를 요약하거나 내 질문에 맞는 분석 실행하기 | [첫 분석 결과 읽기](guide/read-results.md) · [분석 방법 선택](analysis-guide.md) |
-| 보고 화면에 차트·표를 배치하고 다른 사람에게 전달하기 | [대시보드 편집·공유](dashboards.md) · [이메일 보고 예약](report-schedules.md) |
-| AI와 대화해 데이터·차트·보고서 구성하기 | [AI 에이전트 사용](agent-app-control.md) |
-| 데이터셋·대시보드를 삭제하거나 복구하기 | [삭제 전 영향과 복구 범위](guide/recover-assets.md) |
+| Upload a file or paste a spreadsheet | [Add data](guide/add-data.md) |
+| Import from a database, API, or object store | [Register a connected dataset](query-datasets.md) · [Refresh SQL data](sql-refresh.md) |
+| Inspect distributions, check missing values, or sort and filter rows | [Explore data](data-exploration.md) |
+| Transform columns or use multiple datasets together | [Choose a join, pivot, or preparation workflow](guide/prepare-data.md) |
+| Choose a chart or compare several measures along one axis | [Chart types and inputs](charts.md) · [Create charts from multiple Y columns](guide/multiple-charts.md) |
+| Summarize data or choose a statistical test | [Read your first analysis result](guide/read-results.md) · [Choose an analysis](analysis-guide.md) |
+| Arrange charts and tables for other people | [Edit and share a dashboard](dashboards.md) · [Schedule an email report](report-schedules.md) |
+| Ask AI to prepare data, build charts, or create a report | [Work with the AI agent](agent-app-control.md) |
+| Remove or restore a dataset or dashboard | [Deletion and recovery](guide/recover-assets.md) |
 
-차트 입력, 분석 모델, 데이터 연결 등 기능별 설정을 찾으려면 [기능별 참고 문서](reference/README.md)를 이용하세요.
+For individual chart inputs, model options, and connector settings, see the [feature reference](reference/README.md).
 
-## 내 계정과 사용 방식 확인
+## Check your account and preferences
 
-작업 화면 오른쪽 위 설정 또는 좌측 하단 프로필을 열고 **개인 설정 → 내 프로필**을 선택합니다. 여기서 현재 계정 ID, 워크스페이스와 역할도 확인할 수 있습니다.
+Open Settings at the top right, or open your profile at the bottom left. Under **Personal settings → My profile**, check your account ID, workspace, and role.
 
-- **로컬 단일 사용자**이면 한 사람이 여러 공간을 만들어 자료를 나눌 수 있습니다. 같은 공간을 다른 브라우저에서 열어도 같은 관리자 계정과 프로필을 사용합니다. 결과를 전달할 때는 대시보드를 PNG로 내보낼 수 있습니다.
-- **외부 인증 서비스**이면 조직 계정으로 로그인한 뒤 홈에서 소속 공간을 고릅니다. 팀의 데이터셋은 기본적으로 함께 사용하고, 대시보드는 소유자가 조회·편집 권한을 정합니다. 공간이 홈에 없으면 조직 로그인 담당자에게, 특정 대시보드만 열리지 않으면 보드 소유자에게 문의하세요.
+- **Local, single-user installation.** You can create multiple workspaces. Opening the same space in another browser uses the same administrator account and profile. Export a dashboard as PNG to send it to someone.
+- **Organization sign-in.** Sign in and choose one of your workspaces on Home. Members normally share team datasets. Dashboard owners control who can view or edit their dashboards. Contact your sign-in administrator if a workspace is missing, or the board owner if a particular dashboard is inaccessible.
 
-표시 이름은 **내 프로필**, 언어·시간대·테마·메뉴 위치는 **화면·분석 설정**에서 바꾼 뒤 **변경사항 저장**을 누릅니다. 설정은 현재 워크스페이스를 유지하고 전체 화면으로 열리며, **설정 닫기**나 브라우저 뒤로 가기로 원래 작업으로 돌아올 수 있습니다. [홈과 공간 전환](workspaces.md) · [작업 화면과 메뉴](navigation.md) · [계정과 권한](accounts.md)
+Change your display name in **My profile**. Set language, time zone, theme, and menu position under display and analysis preferences, then save. Settings opens full-screen in the current workspace. Close Settings or use the browser’s Back button to return. [Switch workspaces](workspaces.md) · [Navigation](navigation.md) · [Accounts and roles](accounts.md)
 
-표의 셀이나 대시보드 위젯을 우클릭하면 선택한 항목에서 할 수 있는 작업이 열립니다. 키보드에서는 해당 항목에 포커스를 두고 `Shift+F10`으로 연 뒤 방향키와 Enter로 선택하고 Esc로 닫습니다. [표의 정렬과 셀 필터](exploration-reporting.md#셀-우클릭과-자료형별-필터)
+Right-click a table cell or dashboard widget for actions specific to it. With a keyboard, focus the item, press **Shift+F10**, use the arrow keys and **Enter** to choose, or press **Esc** to close. [Table sorting and filters](exploration-reporting.md)
 
-서비스 설치 또는 운영을 담당한다면 해당 안내에서 시작하세요. [설치 가이드](../install/README.md) · [운영 가이드](../operations/README.md) · [전체 문서](../README.md)
+[Installation](../install/README.md) · [Operations](../operations/README.md) · [All documentation](../README.md)

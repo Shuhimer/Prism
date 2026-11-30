@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 const options=await readFile(new URL('../../src/features/analytics/AnalysisOptions.tsx',import.meta.url),'utf8');
 const series=await readFile(new URL('../../src/features/analytics/SeriesReceipt.tsx',import.meta.url),'utf8');
 const analysis=await readFile(new URL('../../src/Analysis.tsx',import.meta.url),'utf8');
-const docs=await readFile(new URL('../../../docs/product/analytics.md',import.meta.url),'utf8');
+const docs=await readFile(new URL('../../../docs/product/analytics.ko.md',import.meta.url),'utf8');
 const ko=JSON.parse(await readFile(new URL('../../src/locales/ko.json',import.meta.url),'utf8'));
 
 test('core method parameters stay directly visible while optional settings remain disclosed',()=>{
