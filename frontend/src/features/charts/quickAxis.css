@@ -5,3 +5,11 @@
 .quick-axis button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-subtle);color:var(--accent);font-weight:600}
 .quick-axis button:disabled{opacity:.45;cursor:not-allowed}
 .quick-axis-step{flex:none}
+.quick-axis-group{min-width:0;max-width:100%}
+.quick-axis-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;color:var(--text-muted);font-size:12px}
+.quick-axis-step{display:grid;place-items:center}
+.quick-axis[data-layout=vertical]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr}
+.quick-axis[data-layout=vertical] .quick-axis-candidates{grid-area:1/1/3/2;flex-direction:column}
+.quick-axis[data-layout=vertical] .quick-axis-candidates button{text-align:start;max-width:100%}
+.quick-axis[data-layout=vertical] .quick-axis-step{grid-column:2}
+.quick-axis[data-layout=horizontal] .quick-axis-candidates{flex:1}

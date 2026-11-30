@@ -1,4 +1,8 @@
 {
+  "Quick column selection": "Quick column selection",
+  "Horizontal column list": "Horizontal column list",
+  "Show columns horizontally": "Show columns horizontally",
+  "Show columns vertically": "Show columns vertically",
   "Show average reference line": "Show average reference line",
   "Average (displayed bars)": "Average (displayed bars)",
   "Arithmetic mean of displayed finite bar values; each category has equal weight.": "Arithmetic mean of displayed finite bar values; each category has equal weight.",

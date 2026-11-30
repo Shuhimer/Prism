@@ -1,4 +1,8 @@
 {
+  "Quick column selection": "빠른 컬럼 선택",
+  "Horizontal column list": "컬럼 목록 가로 배치",
+  "Show columns horizontally": "컬럼 목록을 가로로 보기",
+  "Show columns vertically": "컬럼 목록을 세로로 보기",
   "Show average reference line": "평균 기준선 표시",
   "Average (displayed bars)": "평균 (표시된 막대)",
   "Arithmetic mean of displayed finite bar values; each category has equal weight.": "표시된 유한한 막대 값의 산술평균이며, 각 범주에 같은 가중치를 적용합니다.",

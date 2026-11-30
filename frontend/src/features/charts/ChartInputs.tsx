@@ -1,6 +1,6 @@
-import {useMemo} from 'react';
+import {useMemo,useState} from 'react';
 import {chartGuidance} from './chartGuidance';
-import {QuickAxis} from './QuickAxis';
+import {QuickAxis, type AxisListLayout} from './QuickAxis';
 import {MAX_BATCH_CHARTS,batchColumns} from './batchCharts';
 import {RegularSeriesControls} from '../analytics/RegularSeriesControls';
 import {HelpTip} from '../inputs/HelpTip';
@@ -13,6 +13,15 @@ import {chartXAxis,timeKinds,pointKinds,multiKinds,noX,noY,distribution,temporal
 export {chartDefaults,temporal,timeKinds} from './builderContract';
 export function ChartInputs({dataset,config,setConfig,issues,ySelection}:{ySelection?:{value:string[];onChange:(names:string[])=>void};issues?:string[];dataset:Dataset|null;config:ChartConfig;setConfig:(value:ChartConfig)=>void}) {
   const columns=dataset?.columns||[],kind=config.kind,guide=chartGuidance[kind];
+  const [axisLayout,setAxisLayout]=useState<AxisListLayout>(()=>{
+    try{return localStorage.getItem('prism.quickAxisLayout')==='horizontal'?'horizontal':'vertical';}
+    catch{return 'vertical';}
+  });
+  function toggleAxisLayout(){
+    const next=axisLayout==='vertical'?'horizontal':'vertical';
+    setAxisLayout(next);
+    try{localStorage.setItem('prism.quickAxisLayout',next);}catch{/* Keep the choice for this view. */}
+  }
   const change=<K extends keyof ChartConfig>(key:K,value:ChartConfig[K])=>setConfig(changeChartInput(config,dataset,key,value));
   // Eligibility only depends on these mapping fields, not presentation settings.
   const optionCache=useMemo(()=>new Map<string,{value:string;label:string}[]>(),[dataset?.columns,kind,config.aggregation,config.x,config.y]);
@@ -25,13 +34,14 @@ export function ChartInputs({dataset,config,setConfig,issues,ySelection}:{ySelec
     const choices=options(numeric,time,key), disabled=key==='y'&&!!config.metric;
     return <>
       <SelectField searchable disabled={disabled} label={label} value={config[key]||''} options={choices} empty={empty} onChange={value=>change(key,value)}/>
-      {quick&&!disabled&&(key==='x'||key==='y')&&<QuickAxis axis={key} value={config[key]||''} options={choices} onChange={value=>change(key,value)}/>}
+      {quick&&!disabled&&(key==='x'||key==='y')&&<QuickAxis axis={key} value={config[key]||''} options={choices} layout={axisLayout} onToggleLayout={key==='x'||!hasQuickX?toggleAxisLayout:undefined} onChange={value=>change(key,value)}/>}
     </>;
   };
   const timeX=temporal(columns.find(c=>c.name===config.x)?.dtype||'')&&timeKinds.has(kind);
   const groupable=['qq','bump','mosaic','ecdf','stacked','grouped','percent_stacked','stacked_area','multi_line','scatter','bubble','matrix_heatmap','sankey','kde','line','area'].includes(kind);
   const aggregate=!pointKinds.has(kind)&&!distribution.has(kind)&&!noY.has(kind)&&!['forest','gantt','pacf','acf','geo','dumbbell','candlestick','bland_altman'].includes(kind);
   const validation=issues||chartInputIssues(config,dataset);
+  const hasQuickX=!noX.has(kind)&&options(pointKinds.has(kind)||kind==='geo'||kind==='bland_altman',pointKinds.has(kind),'x').length>0;
   const yInput=!noY.has(kind)&&select(aggregate&&config.aggregation==='count'?t('Counted column'):guide.y?t(guide.y):kind==='forest'?t('Supplied estimate'):['pacf','acf'].includes(kind)?t('Measured column (numeric)'):kind==='bump'?t('Ranked measure'):kind==='bland_altman'?t('Second measurement (B)'):kind==='candlestick'?t('Open price'):kind==='dumbbell'?t('Starting measure (A)'):kind==='geo'?t('Latitude'):['qq','ecdf'].includes(kind)?t('Measured column (numeric)'):t('Y · measure / coordinate'),'y',kind==='bump'||config.aggregation!=='count'||!aggregate,pointKinds.has(kind),undefined,true);
   return <>
     {!!validation.length&&<p className="small-note" data-chart-guide={kind}>{t(guide.inputs)}</p>}
