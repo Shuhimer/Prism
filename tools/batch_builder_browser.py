@@ -1,5 +1,5 @@
 """Real local-API browser regression for multi-chart selection, lazy fetches and saves."""
-import io, json, shutil
+import io, json, re, shutil
 from datetime import datetime, timedelta
 import polars as pl
 from playwright.sync_api import sync_playwright, expect
@@ -162,6 +162,17 @@ def run_browser(url, provider, output, rows):
         page.reload();navigation_item(page,'차트 빌더').click()
         page.get_by_label('차트 유형 검색',exact=True).fill('scatter');page.locator('.chart-gallery-grid button[data-chart-kind="scatter"]').click()
         select_value(page.get_by_label('가로 좌표',exact=True),'time');select_value(page.get_by_label('세로 좌표',exact=True),'feature_01')
+        # A small row count can still have a long tooltip label. Only expand
+        # one result so normal cards exercise reuse in the same collection.
+        def expand_label(route):
+            if route.request.method!='POST' or route.request.post_data_json.get('y')!='feature_19':
+                route.continue_()
+                return
+            response=route.fetch()
+            payload=response.json()
+            payload['data'][0]['tooltip_label']='x'*(1024*1024+1)
+            route.fulfill(response=response,json=payload)
+        page.route(re.compile(r'/datasets/[^/]+/chart(?:\?|$)'),expand_label)
         scatter_start=len(requests)
         page.get_by_role('button',name='다중 차트',exact=True).click();point_selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True))
         point_selector.get_by_role('button',name='전체 선택',exact=True).click()
@@ -177,6 +188,12 @@ def run_browser(url, provider, output, rows):
         assert len({request.get('y') for request in scatter_requests if request.get('y')})==21, {'scatter':scatter_requests,'all':requests[scatter_start:]}
         assert all(request.get('x')=='time' for request in scatter_requests)
         assert {request.get('y') for request in scatter_requests}=={'event_time',*(f'feature_{i:02}' for i in range(20))}
+        large_card=page.locator('.batch-chart-card').filter(has=page.locator('h3',has_text='feature_19'))
+        expect(large_card.locator('.chart-canvas')).to_have_count(0)
+        before_return=sum(request.get('y')=='feature_19' for request in requests)
+        large_card.scroll_into_view_if_needed()
+        expect(large_card.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
+        assert sum(request.get('y')=='feature_19' for request in requests)==before_return+1,'Oversized card was retained offscreen'
         assert not errors,errors
         (output/'batch-result.json').write_text(json.dumps({'status':'passed','descriptive_source_order_after_select_all':expected_columns,'manual_table_sort_reset_preserves_source_order':True,'selected_y':20,'shared_x':'time','scatter_temporal_y':'event_time','scatter_numeric_y_count':20,'scatter_shared_x':'time','grid_columns':[1,2,3,4],'aspect_measurements':aspect_measurements,'mobile_forces_single_column':True,'initial_unique_visible_y':initial,'final_unique_y':final_unique,'request_count_with_single_chart_setup':request_total,'saved_widgets':len(added),'capacity_guarded_at_99_existing':True,'page_errors':errors},indent=2))
         browser.close();print(f'PASS: shared time X + 20 numeric Y; point charts retain temporal Y; 3:2 preview, lazy load, save and capacity checks pass')

@@ -7,8 +7,11 @@ const source=await readFile(new URL('../../src/features/charts/previewScheduler.
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/import .*?;\n/g,'');
 let calls=[],handler=async()=>({results:[]}),workspace='w';
 class ApiError extends Error {constructor(status){super('request failed');this.status=status;}}
-globalThis.previewMocks={api:(...args)=>{calls.push(args);return handler(...args);},ApiError,post:body=>({method:'POST',body:JSON.stringify(body)}),selectedWorkspace:()=>workspace};
-const module=await import('data:text/javascript;base64,'+Buffer.from('const {api,ApiError,post,selectedWorkspace}=globalThis.previewMocks;\n'+js).toString('base64'));
+const contract=await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8');
+const contractJs=ts.transpileModule(contract,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {chartColumns}=await import('data:text/javascript;base64,'+Buffer.from(contractJs).toString('base64'));
+globalThis.previewMocks={chartColumns,api:(...args)=>{calls.push(args);return handler(...args);},ApiError,post:body=>({method:'POST',body:JSON.stringify(body)}),selectedWorkspace:()=>workspace};
+const module=await import('data:text/javascript;base64,'+Buffer.from('const {chartColumns,api,ApiError,post,selectedWorkspace}=globalThis.previewMocks;\n'+js).toString('base64'));
 const dataset={id:'d',columns:['x','a','b','c','d','e'].map(name=>({name,numeric:true}))};
 dataset.columns.push(...Array.from({length:24},(_,index)=>({name:String(index),numeric:true})));
 const config=y=>({kind:'scatter',x:'x',y,point_mode:'sample',max_points:5000});
@@ -81,4 +84,23 @@ test('prioritizes an interactive single over waiting batches',async()=>{
  assert.equal(JSON.parse(calls[5][1].body).y,'b');
  while(pending.length){pending.shift()();await tick();}
  await Promise.all([...batch,interactive,nextInteractive]);
+});
+test('reuses numeric column lookup for a schema and refreshes it for a replacement',()=>{
+ let reads=0;
+ const columns=Array.from({length:10000},(_,index)=>({get name(){reads++;return `c${index}`;},numeric:true}));
+ const large={id:'large',columns};
+ const c={...config('c9999'),x:'c0'};
+ for(let i=0;i<100;i++)assert.notEqual(module.previewBatchKey(large,'v',c,c,'w'),null);
+ assert.equal(reads,10000);
+ const replacement={...large,columns:[{name:'c0',numeric:true},{name:'c9999',numeric:false}]};
+ assert.equal(module.previewBatchKey(replacement,'v',c,c,'w'),null);
+});
+test('cancelling an entire pending group allows a fresh group with the same key',async()=>{
+ calls=[];workspace='w';handler=async(_url,init)=>({data:[JSON.parse(init.body).y]});
+ const controller=new AbortController();
+ const cancelled=request('a',controller.signal);controller.abort();
+ const fresh=request('b');
+ await assert.rejects(cancelled,{name:'AbortError'});
+ assert.deepEqual((await fresh).data,['b']);
+ assert.equal(calls.length,1);
 });

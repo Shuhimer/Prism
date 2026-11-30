@@ -151,7 +151,7 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
 
 // Columns are immutable API snapshots; refetching the schema supplies a new array.
 const columnIndexes=new WeakMap<Dataset['columns'],Map<string,Dataset['columns'][number]>>();
-function chartColumns(dataset:Dataset){
+export function chartColumns(dataset:Dataset){
  let index=columnIndexes.get(dataset.columns);
  if(!index){
   index=new Map(dataset.columns.map(column=>[column.name,column]));

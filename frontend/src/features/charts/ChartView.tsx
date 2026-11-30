@@ -17,6 +17,7 @@ import type { ChartSelection } from '../../types';
 import { GpuScatter, hasScatterRenderer, originalChartOption, type ChartRendererMode } from './GpuScatter';
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
+import { chartImageExportOption } from './chartImageExport';
 
 echarts.use([LabelLayout, BarChart, LineChart, CandlestickChart, ScatterChart, PieChart, BoxplotChart, HeatmapChart, RadarChart, FunnelChart, TreemapChart, CustomChart, SankeyChart, SunburstChart, ParallelChart, CalendarComponent, ParallelComponent, GeoComponent, GraphicComponent, GridComponent, TooltipComponent, MarkLineComponent, LegendComponent, VisualMapComponent, RadarComponent, AriaComponent, BrushComponent, DataZoomComponent, CanvasRenderer, SVGRenderer]);
 echarts.registerMap('prism-world', world as Parameters<typeof echarts.registerMap>[1]);
@@ -159,7 +160,7 @@ export function exportImage(chart: ChartInstance | null, name: string, type: 'pn
   const option = themedChartOption(originalChartOption(chart), theme);
   const renderer = echarts.init(type === 'svg' ? null : document.createElement('div'), undefined, { renderer: type === 'svg' ? 'svg' : 'canvas', ssr: type === 'svg', width: chart.getWidth(), height: chart.getHeight() });
   try {
-    renderer.setOption({ ...option, animation: false });
+    renderer.setOption(chartImageExportOption(option));
     if (type === 'png') {
       const link = document.createElement('a');
       link.href = renderer.getDataURL(chartExportOptions(theme));
