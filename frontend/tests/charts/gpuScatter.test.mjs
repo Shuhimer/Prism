@@ -6,7 +6,7 @@ const frameSource=await readFile(new URL('../../src/lib/async/frameTask.ts',impo
 const frameURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(frameSource,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText).toString('base64');
 const source = (await readFile(new URL('../../src/features/charts/GpuScatter.ts', import.meta.url), 'utf8')).replace("'../../lib/async/frameTask'",JSON.stringify(frameURL));
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { legendSelections, gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer, scatterAccess } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { legendSelections, gpuScatterEligible, GpuScatter, originalChartOption, isSoftwareRenderer, scatterAccess, fastCanvasOption, FAST_CANVAS_THRESHOLD } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 const option = count => ({ series: [{type:'scatter',data:Array.from({length:count},(_,i)=>({value:[i,i],linkedSelection:{conditions:[{column:'x',values:[i]}]}})),itemStyle:{color:'#ff0099',opacity:.72}}] });
 test('GPU threshold applies only to scatter and yields to selection/brush', () => {
   assert.equal(gpuScatterEligible(option(999)),false);
@@ -248,4 +248,118 @@ test('legend visibility reads model state without cloning the full point option'
  const chart={getModel:()=>({eachComponent(type,visit){assert.equal(type,'legend');visit({get:key=>{assert.equal(key,'selected');return selected;}});}}),getOption(){fallback++;return {legend:[{selected}]};}};
  assert.deepEqual(legendSelections(chart),[{selected}]);assert.equal(fallback,0);
  assert.deepEqual(legendSelections({getOption:chart.getOption}),[{selected}]);assert.equal(fallback,1);
+});
+
+const fastOption = (count = FAST_CANVAS_THRESHOLD) => ({ ...option(count), xAxis: { type: 'value' }, yAxis: { type: 'value' } });
+
+test('fast Canvas batches uniform circle series and retains points and passive overlays by reference', () => {
+  const original = fastOption();
+  const data = original.series[0].data;
+  const large = { ...original.series[0], progressiveChunkMode: 'mod' };
+  const small = fastOption(10).series[0];
+  const line = { type: 'line', silent: true, showSymbol: false, z: 1, data: [[0, 0], [1, 1]] };
+  const rendered = fastCanvasOption({ ...original, series: [large, small, line] });
+  assert.equal(rendered.series[0].data, data);
+  assert.equal(rendered.series[0].data.at(-1), data.at(-1));
+  assert.equal(rendered.series[0].large, true);
+  assert.equal(rendered.series[0].progressiveChunkMode, 'sequential');
+  assert.ok(rendered.series[0].progressive < data.length);
+  assert.equal(large.large, undefined);
+  assert.equal(rendered.series[1], small);
+  assert.equal(rendered.series[2], line);
+});
+
+test('fast Canvas preserves unsupported geometry, styles and nonfinite data in exact Canvas', () => {
+  const original = fastOption();
+  const series = original.series[0];
+  const fallback = [
+    fastOption(FAST_CANVAS_THRESHOLD - 1),
+    { ...original, xAxis: { type: 'log' } },
+    { ...original, xAxis: { type: 'value', min: 1 } },
+    { ...original, visualMap: {} },
+    { ...original, dataZoom: { filterMode: 'empty' } },
+    ...[{ symbol: 'triangle' }, { symbolSize: () => 8 }, { symbolSize: 2 }, { itemStyle: { decal: {} } }, { label: { show: true } }, { encode: { x: 2 } }, { colorBy: 'data' }]
+      .map(style => ({ ...original, series: [{ ...series, ...style }] })),
+    { ...original, series: [...original.series, { type: 'line', data: [[0, 0]] }] },
+    ...[{ value: [null, 0] }, { value: [0, 0], itemStyle: { color: '#ff0000' } }]
+      .map(point => ({ ...original, series: [{ ...series, data: [...series.data.slice(1), point] }] })),
+  ];
+  for (const item of fallback) assert.equal(fastCanvasOption(item), item);
+});
+
+test('fast Canvas resumes across repeated exact transitions and leaves zoom, legend and originals intact', () => {
+  const savedDocument = globalThis.document;
+  const canvas = { style: {}, setAttribute() {}, addEventListener() {}, removeEventListener() {}, remove() {}, getContext() { throw Error('Fast Canvas requires no WebGL'); } };
+  globalThis.document = { createElement: () => canvas };
+  const original = fastOption();
+  const zoom = [{ type: 'inside', start: 25, end: 75 }];
+  const legend = [{ selected: { group: false } }];
+  let current = {};
+  const chart = { on() {}, off() {}, getOption: () => current };
+  const host = { dataset: {}, appendChild() {} };
+  const gpu = new GpuScatter(chart, host);
+  try {
+    current = gpu.apply(original, false, 'fast-canvas');
+    for (let i = 0; i < 2; i++) {
+      assert.equal(host.dataset.renderer, 'fast-canvas');
+      assert.equal(current.series[0].large, true);
+      current = { ...current, xAxis: [original.xAxis], yAxis: [original.yAxis], dataZoom: zoom, legend, visualMap: [] };
+      assert.equal(gpu.updateRenderer(false, 'fast-canvas'), null);
+      assert.equal(originalChartOption(chart).series, original.series);
+      const fallback = gpu.updateRenderer(true, 'fast-canvas');
+      assert.equal(fallback.series, original.series);
+      assert.equal(fallback.dataZoom, zoom);
+      assert.equal(fallback.legend, legend);
+      assert.equal(host.dataset.renderer, 'canvas');
+      current = fallback;
+      current = gpu.updateRenderer(false, 'fast-canvas');
+    }
+    assert.equal(gpu.updateRenderer(false, 'canvas').series, original.series);
+    assert.equal(host.dataset.renderer, 'canvas');
+  } finally {
+    gpu.dispose();
+    globalThis.document = savedDocument;
+  }
+});
+
+test('native large hit indices resolve direct clicks after progressive chunks and filtering', async () => {
+  const echarts = await import('echarts');
+  const chart = echarts.init(null, undefined, { renderer: 'svg', ssr: true, width: 600, height: 400 });
+  const savedDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ style: {}, setAttribute() {}, addEventListener() {}, removeEventListener() {}, remove() {} }) };
+  const gpu = new GpuScatter(chart, { dataset: {}, appendChild() {} });
+  globalThis.document = savedDocument;
+  const original = fastOption(20_001);
+  const data = original.series[0].data;
+  data.forEach(datum => { datum.value[1] = 0; });
+  const probes = [5_002, 10_003, 15_004];
+  probes.forEach(i => { data[i].value[1] = 100; });
+  original.animation = false;
+  original.yAxis.max = 120;
+  original.dataZoom = [{ type: 'inside', xAxisIndex: 0 }];
+  const zr = chart.getZr();
+  const hits = [];
+  zr.on('click', gpu.prepareClick);
+  chart.on('click', event => hits.push([event.dataIndex, event.data.linkedSelection.conditions[0].values[0]]));
+  const clickProbes = () => {
+    for (let i = 0; chart._scheduler.unfinished && i < 20; i++) chart._onframe();
+    assert.ok(!chart._scheduler.unfinished);
+    zr.storage.getDisplayList(true);
+    for (const rawIndex of probes) {
+      const [x, y] = chart.convertToPixel({ seriesIndex: 0 }, data[rawIndex].value);
+      const hovered = zr.handler.findHover(x, y);
+      assert.ok(hovered.target, `index ${rawIndex} at ${x}, ${y}`);
+      zr.handler.dispatchToElement(hovered, 'click', { zrX: x, zrY: y });
+    }
+    assert.deepEqual(hits.splice(0), probes.map(i => [i, i]));
+  };
+  try {
+    chart.setOption(gpu.apply(original, false, 'fast-canvas'));
+    clickProbes();
+    chart.dispatchAction({ type: 'dataZoom', start: 15, end: 85 });
+    clickProbes();
+  } finally {
+    gpu.dispose();
+    chart.dispose();
+  }
 });

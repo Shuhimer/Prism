@@ -31,6 +31,7 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--repeats', type=positive_integer, default=5)
     parser.add_argument('--points', type=positive_integer, nargs='+', default=[100, 5000])
+    parser.add_argument('--modes', choices=['canvas', 'webgl', 'fast-canvas', 'auto'], nargs='+', default=['canvas', 'webgl'])
     args = parser.parse_args()
     if not (args.directory / 'index.html').is_file():
         parser.error('benchmark directory must contain index.html')
@@ -49,7 +50,7 @@ def main():
                 page.wait_for_function('typeof window.runTrial === "function"')
                 cases = []
                 for count in args.points:
-                    for mode in ('canvas', 'webgl'):
+                    for mode in args.modes:
                         results = [page.evaluate('([mode,count]) => window.runTrial(mode,count)', [mode, count]) for _ in range(args.repeats)]
                         samples = sorted(result['milliseconds'] for result in results)
                         cases.append({

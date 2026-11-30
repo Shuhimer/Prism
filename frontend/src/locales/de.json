@@ -5935,5 +5935,8 @@
   "Align right": "Rechts ausrichten",
   "Align left": "Links ausrichten",
   "Reference widget": "Referenz-Widget",
-  "Align with another widget": "An anderem Widget ausrichten"
+  "Align with another widget": "An anderem Widget ausrichten",
+  "빠른 Canvas": "Schneller Canvas",
+  "빠른 Canvas 활성": "Schneller Canvas aktiv",
+  "Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.": "Schneller Canvas wird auf Streudiagrammreihen mit mindestens 10.000 einheitlichen Kreismarkierungen angewendet. Canvas verarbeitet andere Reihen, aktive Auswahlen und Bereichsauswahlen."
 }

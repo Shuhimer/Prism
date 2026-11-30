@@ -5935,5 +5935,8 @@
   "Align right": "محاذاة لليمين",
   "Align left": "محاذاة لليسار",
   "Reference widget": "العنصر المرجعي",
-  "Align with another widget": "محاذاة مع عنصر آخر"
+  "Align with another widget": "محاذاة مع عنصر آخر",
+  "빠른 Canvas": "Canvas سريع",
+  "빠른 Canvas 활성": "Canvas السريع نشط",
+  "Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.": "يُطبَّق Canvas السريع على سلاسل المخطط المبعثر التي تحتوي على 10,000 علامة دائرية موحّدة على الأقل. يعالج Canvas السلاسل الأخرى والتحديدات النشطة والتحديد بالفرشاة."
 }

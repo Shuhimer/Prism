@@ -5935,5 +5935,8 @@
   "Align right": "Alinear a la derecha",
   "Align left": "Alinear a la izquierda",
   "Reference widget": "Widget de referencia",
-  "Align with another widget": "Alinear con otro widget"
+  "Align with another widget": "Alinear con otro widget",
+  "빠른 Canvas": "Canvas rápido",
+  "빠른 Canvas 활성": "Canvas rápido activo",
+  "Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.": "Canvas rápido se aplica a series de dispersión con al menos 10.000 marcadores circulares uniformes. Las demás series y las selecciones activas o de área usan Canvas."
 }

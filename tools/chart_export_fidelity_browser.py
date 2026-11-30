@@ -39,11 +39,15 @@ with tempfile.TemporaryDirectory(prefix='chart-export-fidelity-') as directory:
           const blobs=[]; URL.createObjectURL=blob=>{blobs.push(blob);return 'blob:test-export';};URL.revokeObjectURL=()=>{};
           const checks=[];
           try {
-            for(const mode of ['canvas','webgl']) {
+            for(const mode of ['canvas','webgl','fast-canvas']) {
+              if(mode==='fast-canvas'){
+                option.xAxis.max=12000;
+                option.series[0].data=Array.from({length:12000},(_,i)=>[i,i%20]);
+              }
               chart.setOption(gpu.apply(option,false,mode),{notMerge:true});
-              if(mode==='webgl'&&document.getElementById('chart').dataset.renderer!=='webgl') throw Error('WebGL did not activate');
+              if(document.getElementById('chart').dataset.renderer!==mode) throw Error(mode+' did not activate');
               chart.dispatchAction({type:'legendUnSelect',name:'hidden'});
-              chart.dispatchAction({type:'dataZoom',start:20,end:80});
+              chart.dispatchAction({type:'dataZoom',startValue:1000,endValue:4000});
               exportImage(chart,'snapshot','png');
               const actual=downloads.at(-1);
               if(actual.name!=='snapshot.png') throw Error('PNG filename');
@@ -52,6 +56,7 @@ with tempfile.TemporaryDirectory(prefix='chart-export-fidelity-') as directory:
                 const theme=readChartTheme(),source=themedChartOption(originalChartOption(chart),theme);
                 expected.setOption({...source,animation:false,series:source.series.map(series=>({...series,progressive:0}))});
                 const data=expected.getModel().getSeriesByIndex(0).getData();
+                if(source.series.some(series=>series.large))throw Error('Export retained batched point shapes');
                 if(data.count()!==3001)throw Error(`Wrong zoom population: ${data.count()}`);
                 if(actual.href!==expected.getDataURL(chartExportOptions(theme)))throw Error(`${mode}: PNG differs from complete independent Canvas render`);
                 exportImage(chart,'snapshot','svg');

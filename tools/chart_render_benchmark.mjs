@@ -17,7 +17,7 @@ window.runTrial=(mode,count)=>new Promise((resolve,reject)=>{
  const host=document.createElement('div');Object.assign(host.style,{width:'900px',height:'500px',position:'relative'});document.body.appendChild(host);
  const started=performance.now();const chart=echarts.init(host,undefined,{renderer:'canvas'});const gpu=new GpuScatter(chart,host);
  const option={animation:false,color:['#6c5ce7'],backgroundColor:'#ffffff',grid:{left:60,right:30,top:30,bottom:50},xAxis:{type:'value'},yAxis:{type:'value'},series:[{type:'scatter',symbolSize:8,itemStyle:{opacity:.72},data:Array.from({length:count},(_,i)=>[i,(i*73)%1009])}]};
- const timer=setTimeout(()=>{gpu.dispose();chart.dispose();host.remove();reject(Error('render timeout'));},15000);
+ const timer=setTimeout(()=>{gpu.dispose();chart.dispose();host.remove();reject(Error('render timeout'));},count>=100000?180000:15000);
  chart.on('finished',()=>{const milliseconds=performance.now()-started;clearTimeout(timer);requestAnimationFrame(()=>{
    const canvas=host.querySelector('canvas[aria-hidden=true]');const gl=host.dataset.renderer==='webgl'?canvas?.getContext('webgl'):null;const ext=gl?.getExtension('WEBGL_debug_renderer_info');
    const result={milliseconds,renderer:host.dataset.renderer,driver:gl ? gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL||gl.RENDERER):null};

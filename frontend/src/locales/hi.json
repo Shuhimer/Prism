@@ -5935,5 +5935,8 @@
   "Align right": "दाएँ संरेखित करें",
   "Align left": "बाएँ संरेखित करें",
   "Reference widget": "संदर्भ विजेट",
-  "Align with another widget": "दूसरे विजेट के साथ संरेखित करें"
+  "Align with another widget": "दूसरे विजेट के साथ संरेखित करें",
+  "빠른 Canvas": "तेज़ Canvas",
+  "빠른 Canvas 활성": "तेज़ Canvas सक्रिय है",
+  "Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.": "तेज़ Canvas उन स्कैटर शृंखलाओं पर लागू होता है जिनमें कम से कम 10,000 एक जैसे गोल मार्कर हों। अन्य शृंखलाओं, सक्रिय चयनों और क्षेत्र चयन के लिए Canvas का उपयोग होता है।"
 }

@@ -5935,5 +5935,8 @@
   "Align right": "По правому краю",
   "Align left": "По левому краю",
   "Reference widget": "Эталонный виджет",
-  "Align with another widget": "Выровнять по другому виджету"
+  "Align with another widget": "Выровнять по другому виджету",
+  "빠른 Canvas": "Быстрый Canvas",
+  "빠른 Canvas 활성": "Быстрый Canvas активен",
+  "Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.": "Быстрый Canvas применяется к рядам диаграммы рассеяния с 10 000 или более одинаковых круглых маркеров. Для остальных рядов, активных выделений и выделения области используется Canvas."
 }

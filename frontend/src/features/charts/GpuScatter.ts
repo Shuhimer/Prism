@@ -3,9 +3,12 @@ import type { EChartsType } from 'echarts/core';
 import type { EChartsOption } from 'echarts';
 
 export const GPU_SCATTER_THRESHOLD = 1000;
-export type ChartRendererMode = 'auto' | 'webgl' | 'canvas';
+export const FAST_CANVAS_THRESHOLD = 10_000;
+const FAST_CANVAS_CHUNK = 5_000;
+export type ChartRenderer = 'webgl' | 'canvas' | 'fast-canvas';
+export type ChartRendererMode = 'auto' | ChartRenderer;
 export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpipe|software|microsoft basic|warp/i.test(name);
-type Series = { symbol?:unknown;coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object; silent?:boolean; showSymbol?:boolean; z?:number };
+type Series = { symbol?:unknown;coordinateSystem?:string; xAxisIndex?:number; yAxisIndex?:number; name?: string; type?: string; data?: unknown[]; symbolSize?: number | ((value: number[]) => number); itemStyle?: { opacity?: number }; emphasis?: object; silent?:boolean; showSymbol?:boolean; z?:number } & Record<string, unknown>;
 // Such lines render behind the points in Canvas and do not own hit targets.
 const isPassiveLine = (series:Series) => series.type==='line'&&series.silent&&series.showSymbol===false&&series.z===1;
 const isCartesianScatter = (series:Series) => series.type==='scatter'&&(!series.coordinateSystem||series.coordinateSystem==='cartesian2d')&&!series.xAxisIndex&&!series.yAxisIndex;
@@ -21,6 +24,69 @@ export function gpuScatterEligible(option: EChartsOption, interacting = false, t
   const points = series.reduce((n, item) => n + (item.data?.length || 0), 0);
   return points >= threshold && series.every(item => (item.symbol===undefined||item.symbol==='circle')
     && !item.data?.some(value=>value&&typeof value==='object'&&!Array.isArray(value)&&'symbol' in value&&(value as {symbol?:unknown}).symbol!=='circle'));
+}
+
+const pointStyleKeys = ['itemStyle', 'symbol', 'symbolSize', 'symbolRotate', 'symbolOffset', 'symbolKeepAspect', 'label', 'labelLine', 'emphasis', 'blur', 'select', 'selected'];
+const uniformStyleKeys = new Set(['color', 'opacity', 'borderColor', 'borderWidth']);
+type ScatterAxis = { type?: string; breaks?: unknown[]; data?: unknown; min?: unknown; max?: unknown };
+function fastAxis(option: ScatterAxis | ScatterAxis[] | undefined) {
+  // getOption() normalizes a single axis to an array on renderer transitions.
+  const axis = Array.isArray(option) ? option.length === 1 ? option[0] : undefined : option;
+  if (!axis || !['value', 'time'].includes(axis.type ?? (axis.data ? 'category' : 'value')) || axis.breaks?.length) return;
+  const { min, max } = axis;
+  if ((min != null && min !== 'dataMin' && !Number.isFinite(min)) || (max != null && max !== 'dataMax' && !Number.isFinite(max))) return;
+  return { min: typeof min === 'number' ? min : -Infinity, max: typeof max === 'number' ? max : Infinity };
+}
+
+function fastCanvasSeries(option: EChartsOption) {
+  const eligible = new Set<Series>();
+  const x = fastAxis(option.xAxis), y = fastAxis(option.yAxis);
+  const zoom = Array.isArray(option.dataZoom) ? option.dataZoom : [option.dataZoom];
+  const visualMaps = Array.isArray(option.visualMap) ? option.visualMap : [option.visualMap];
+  if (!hasScatterRenderer(option) || visualMaps.some(Boolean) || option.aria?.decal?.show
+    || !x || !y || zoom.some(item => item?.filterMode && item.filterMode !== 'filter')) return eligible;
+
+  for (const item of getSeries(option)) {
+    if (!isCartesianScatter(item) || !Array.isArray(item.data) || item.data.length < FAST_CANVAS_THRESHOLD) continue;
+    const size = item.symbolSize ?? 10;
+    const label = item.label as { show?: boolean } | undefined;
+    const style = item.itemStyle as Record<string, unknown> | undefined;
+    const encode = item.encode as { x?: unknown; y?: unknown } | undefined;
+    // LargeSymbolDraw uses one shape/style per batch and draws a rectangle for sizes below 4px.
+    if ((item.symbol !== undefined && item.symbol !== 'circle') || typeof size !== 'number' || !Number.isFinite(size) || size < 4
+      || item.symbolRotate != null || item.symbolOffset != null || label?.show || item.labelLayout || item.labelLine
+      || item.emphasis || item.blur || item.select || item.selectedMode || item.universalTransition || item.clip === false
+      || item.seriesLayoutBy === 'row' || item.xAxisId != null || item.yAxisId != null || item.colorBy === 'data' || item.stack
+      || (encode?.x != null && encode.x !== 0) || (encode?.y != null && encode.y !== 1)
+      || (style && Object.entries(style).some(([key, value]) => value != null && (!uniformStyleKeys.has(key)
+        || (key === 'color' || key === 'borderColor' ? typeof value !== 'string' : !Number.isFinite(value)))))) continue;
+
+    let uniform = true;
+    for (const point of item.data) {
+      const datum = point as Record<string, unknown> | null;
+      const value: unknown = Array.isArray(point) ? point : datum?.value;
+      // Missing coordinates poison native hit bounds, and clipped points retain native hit targets.
+      if (!Array.isArray(value) || !Number.isFinite(value[0]) || !Number.isFinite(value[1])
+        || value[0] < x.min || value[0] > x.max || value[1] < y.min || value[1] > y.max
+        || (!Array.isArray(point) && pointStyleKeys.some(key => datum?.[key] != null))) {
+        uniform = false;
+        break;
+      }
+    }
+    if (uniform) eligible.add(item);
+  }
+  return eligible;
+}
+
+export function fastCanvasOption(option: EChartsOption, eligible = fastCanvasSeries(option)): EChartsOption {
+  if (!eligible.size) return option;
+  const apply = (item: Series) => eligible.has(item) ? {
+    ...item, large: true, largeThreshold: 1, progressive: FAST_CANVAS_CHUNK,
+    progressiveThreshold: FAST_CANVAS_THRESHOLD,
+    // LargeSymbolDraw resolves hover and click by adding the contiguous chunk's start index.
+    progressiveChunkMode: 'sequential',
+  } : item;
+  return { ...option, series: Array.isArray(option.series) ? option.series.map(item => apply(item as Series)) : apply(option.series as Series) } as EChartsOption;
 }
 // Isolate ECharts internals behind feature checks. Its own affine matrix is
 // absent for nonlinear/broken scales; unknown renderer versions use public APIs.
@@ -100,14 +166,14 @@ export class GpuScatter {
   private locations: {outline:WebGLUniformLocation|null;position:number;size:number;color:number}|null=null;
   private pointSizeLimit:number|undefined;
   private option: EChartsOption | null = null;
-  private active = false;
+  private renderer: ChartRenderer = 'canvas';
   private started = 0;
   private failed = false;
   private software = false;
   private hovered: [number, number] | null = null;
   private hoverTask:ReturnType<typeof frameTask>|null=null;
   private outline:number[]|null=null;
-  constructor(private chart: EChartsType, private host: HTMLDivElement, private onRenderer?: (renderer: 'webgl' | 'canvas') => void) {
+  constructor(private chart: EChartsType, private host: HTMLDivElement, private onRenderer?: (renderer: ChartRenderer) => void) {
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     Object.assign(this.canvas.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: '1', display: 'none' });
@@ -149,7 +215,7 @@ export class GpuScatter {
   };
   private refresh = () => { this.hoverTask?.cancel(); this.draw(); if (this.started) { this.host.dataset.renderMs = (performance.now() - this.started).toFixed(2); this.host.dataset.renderSequence = String(Number(this.host.dataset.renderSequence || 0) + 1); this.started = 0; } };
   private requestHover() {
-    if(!this.active||!this.geometry)return;
+    if(this.renderer!=='webgl'||!this.geometry)return;
     this.hoverTask ||= frameTask(()=>this.draw());this.hoverTask.request(undefined);
   }
   private over = (event: unknown) => {
@@ -159,37 +225,57 @@ export class GpuScatter {
     this.hovered=next;this.requestHover();
   };
   private out = () => {if(!this.hovered)return;this.hovered=null;this.requestHover();};
-  private lost = (event: Event) => { this.hoverTask?.cancel(); event.preventDefault(); this.failed = true; this.active = false; this.started = performance.now(); this.canvas.style.display = 'none'; this.host.dataset.renderer = 'canvas'; this.onRenderer?.('canvas'); if (this.option) this.chart.setOption(originalChartOption(this.chart), { notMerge: true }); };
-  private canRender(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
-    if (interacting || mode === 'canvas' || this.failed || (mode === 'auto' && this.software)) return false;
+  prepareClick = (event: unknown) => {
+    if (this.renderer !== 'fast-canvas') return;
+    const target = (event as { target?: { hoverDataIdx?: number; findDataIndex?: unknown; trigger?: (eventName: string, event: unknown) => void } }).target;
+    // Native large paths record the hit during containment, but attach the datum on mousemove.
+    // Refresh that same metadata before ECharts forwards a click, including direct clicks and taps.
+    if (typeof target?.hoverDataIdx === 'number' && typeof target.findDataIndex === 'function') target.trigger?.('mousemove', event);
+  };
+  private lost = (event: Event) => {
+    event.preventDefault();
+    this.failed = true;
+    if (this.renderer !== 'webgl') return;
+    const option = this.renderOption(originalChartOption(this.chart), 'canvas');
+    this.chart.setOption(option, { notMerge: true });
+  };
+  private canRenderWebGL(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
+    if (interacting || mode === 'canvas' || mode === 'fast-canvas' || this.failed || (mode === 'auto' && this.software)) return false;
     if (!gpuScatterEligible(option, false, mode === 'webgl' ? 1 : GPU_SCATTER_THRESHOLD)) return false;
     if (!this.program) this.initialize(mode);
     return Boolean(this.gl && this.program && !this.failed);
   }
-  private renderOption(option: EChartsOption, active: boolean) {
+  private resolveRenderer(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
+    const fastSeries = mode === 'fast-canvas' && !interacting ? fastCanvasSeries(option) : undefined;
+    const renderer: ChartRenderer = fastSeries?.size ? 'fast-canvas' : this.canRenderWebGL(option, interacting, mode) ? 'webgl' : 'canvas';
+    return { renderer, fastSeries };
+  }
+  private renderOption(option: EChartsOption, renderer: ChartRenderer, fastSeries?: Set<Series>) {
     this.outline=null;
     this.started = performance.now();
     originals.set(this.chart, option); this.option = option;
     this.invalidate();
-    this.active = active;
-    this.host.dataset.renderer = this.active ? 'webgl' : 'canvas';
-    this.onRenderer?.(this.active ? 'webgl' : 'canvas');
-    this.canvas.style.display = this.active ? 'block' : 'none';
-    if (!this.active) return option;
+    this.renderer = renderer;
+    this.host.dataset.renderer = renderer;
+    this.onRenderer?.(renderer);
+    this.canvas.style.display = renderer === 'webgl' ? 'block' : 'none';
+    if (renderer === 'fast-canvas') return fastCanvasOption(option, fastSeries);
+    if (renderer === 'canvas') return option;
     return { ...option, series: getSeries(option).map(item => item.type==='scatter'?{ ...item, itemStyle: { ...item.itemStyle, opacity: 0 }, emphasis: { ...item.emphasis, itemStyle: { opacity: 0 } } }:item) } as EChartsOption;
   }
   apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
-    return this.renderOption(option, this.canRender(option, interacting, mode));
+    const { renderer, fastSeries } = this.resolveRenderer(option, interacting, mode);
+    return this.renderOption(option, renderer, fastSeries);
   }
   updateRenderer(interacting: boolean, mode: ChartRendererMode) {
     if (!this.option) return null;
-    const active = this.canRender(this.option, interacting, mode);
-    if (active === this.active) return null;
+    const { renderer, fastSeries } = this.resolveRenderer(this.option, interacting, mode);
+    if (renderer === this.renderer) return null;
     // A renderer transition preserves the chart's current legend and zoom state.
-    return this.renderOption(originalChartOption(this.chart), active);
+    return this.renderOption(originalChartOption(this.chart), renderer, fastSeries);
   }
   private draw = () => {
-    if (!this.active || !this.gl || !this.program || !this.option) return;
+    if (this.renderer !== 'webgl' || !this.gl || !this.program || !this.option) return;
     const gl = this.gl, width = this.chart.getWidth(), height = this.chart.getHeight();
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;

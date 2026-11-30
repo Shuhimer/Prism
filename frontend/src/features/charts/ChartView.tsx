@@ -15,7 +15,7 @@ import { LabelLayout } from 'echarts/features';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ChartSelection } from '../../types';
-import { GpuScatter, hasScatterRenderer, originalChartOption, type ChartRendererMode } from './GpuScatter';
+import { GpuScatter, hasScatterRenderer, originalChartOption, type ChartRenderer, type ChartRendererMode } from './GpuScatter';
 import { download } from '../../api';
 import { chartExportOptions, readChartTheme, themedChartOption } from './chartTheme';
 import { chartImageExportOption } from './chartImageExport';
@@ -34,8 +34,8 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   selection?: ChartSelection | null; rangeSelection?: boolean;
 }) {
   const language=useLocale();
-  const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' ? saved : 'auto'; } catch { return 'auto'; } });
-  const [activeRenderer, setActiveRenderer] = useState<'canvas' | 'webgl'>('canvas');
+  const [rendererMode, setRendererMode] = useState<ChartRendererMode>(() => { try { const saved = localStorage.getItem('prism.chartRenderer.v1'); return saved === 'webgl' || saved === 'canvas' || saved === 'fast-canvas' ? saved : 'auto'; } catch { return 'auto'; } });
+  const [activeRenderer, setActiveRenderer] = useState<ChartRenderer>('canvas');
   const modeRef = useRef(rendererMode); modeRef.current = rendererMode;
   const scatter = hasScatterRenderer(option);
   const container = useRef<HTMLDivElement>(null);
@@ -57,7 +57,9 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const chart = echarts.init(node, undefined, { renderer: 'canvas' });
     instance.current = chart;
     const stopTooltipDismissal=listenForTooltipDismissal(node,chart,()=>dismissTooltip.current);
-    gpu.current = new GpuScatter(chart, container.current, setActiveRenderer);
+    const scatterRenderer = new GpuScatter(chart, node, setActiveRenderer);
+    gpu.current = scatterRenderer;
+    chart.getZr().on('click', scatterRenderer.prepareClick);
     const finished=()=>{node.dataset.chartReady='true';};chart.on('finished',finished);
     callbacks.current.onReady?.(chart);
     chart.on('click', event => {
@@ -107,7 +109,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('prism-theme-change', updateTheme);
-    return () => { stopTooltipDismissal();resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); gpu.current?.dispose(); gpu.current = null; /* Flush an empty frame to supersede progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
+    return () => { stopTooltipDismissal();resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); chart.getZr().off('click', scatterRenderer.prepareClick); scatterRenderer.dispose(); gpu.current = null; /* Flush an empty frame to supersede progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
   }, [awake]);
   useEffect(() => {
     const chart = instance.current;
@@ -152,7 +154,21 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
       if(batch.length)chart.dispatchAction({type:'highlight',batch});
     }
   }, [awake, language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
-  return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>{t("차트 렌더러")}<select aria-label={t("차트 렌더러")} value={rendererMode} onChange={event => { const mode = event.target.value as ChartRendererMode; setRendererMode(mode); try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ } }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}><option value="auto">{t("자동")}</option><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><span role="status">{activeRenderer === 'webgl' ? t("WebGL 활성") : t("Canvas 활성")}</span></label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={accessibleLabel ?? (compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다."))} role="img" aria-label={accessibleLabel ?? (onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트"))} /></>;
+  const rendererStatus = activeRenderer === 'webgl' ? t('WebGL 활성') : activeRenderer === 'fast-canvas' ? t('빠른 Canvas 활성') : t('Canvas 활성');
+  return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+    {t('차트 렌더러')}
+    <select aria-label={t('차트 렌더러')} value={rendererMode} onChange={event => {
+      const mode = event.target.value as ChartRendererMode;
+      setRendererMode(mode);
+      try { localStorage.setItem('prism.chartRenderer.v1', mode); } catch { /* Storage may be disabled. */ }
+    }} style={{ color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4 }}>
+      <option value="auto">{t('자동')}</option>
+      <option value="webgl">WebGL</option>
+      <option value="canvas">Canvas</option>
+      <option value="fast-canvas">{t('빠른 Canvas')}</option>
+    </select>
+    <span role="status" title={rendererMode === 'fast-canvas' ? t('Fast Canvas applies to scatter series with at least 10,000 uniform circle markers. Canvas handles other series, active selections, and brushing.') : undefined}>{rendererStatus}</span>
+  </label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={accessibleLabel ?? (compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다."))} role="img" aria-label={accessibleLabel ?? (onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트"))} /></>;
 }
 
 
