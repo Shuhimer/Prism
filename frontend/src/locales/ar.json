@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "إظهار خط المتوسط",
+  "Average (displayed bars)": "المتوسط (الأشرطة المعروضة)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "المتوسط الحسابي للقيم المحدودة المعروضة، مع إعطاء كل فئة الوزن نفسه.",
   "Export chart": "تصدير المخطط",
   "Chart result rows (CSV)": "صفوف نتائج المخطط (CSV)",
   "Pause filter": "إيقاف عامل التصفية مؤقتًا",

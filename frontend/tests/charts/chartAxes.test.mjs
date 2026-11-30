@@ -566,3 +566,18 @@ test('combo can replace its bars with selectable points while retaining a separa
    assert.deepEqual(option.series[0].data.map(point=>point.linkedSelection),selections);
  }
 });
+
+test('real native aggregate bar options support persisted average annotations',async()=>{
+ const compile=async path=>ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const url=js=>'data:text/javascript;base64,'+Buffer.from(js).toString('base64');
+ const limits=url(await compile('../../src/features/analytics/analysisAxisLimits.ts'));
+ const presentation=url((await compile('../../src/features/charts/chartPresentation.ts')).replace('../analytics/analysisAxisLimits',limits));
+ const {applyChartPresentation}=await import(presentation);
+ for(const kind of ['bar','horizontal']){
+  const config={kind,x:'product',y:'amount',aggregation:'sum',sort_by:'value',presentation:{bar_average_line:true}};
+  const payload={kind,extended:true,source_rows:3,x_axis_type:'category',data:[{x:'A',label:'A',value:500},{x:'B',label:'B',value:200}]};
+  const option=applyChartPresentation(chartOption(config,payload),config.presentation,kind);
+  assert.equal(option.series.at(-1).id,'prism-bar-average-line');
+  assert.equal(option.series.at(-1).markLine.data[0][kind==='horizontal'?'xAxis':'yAxis'],350);
+ }
+});

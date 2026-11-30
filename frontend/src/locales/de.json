@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "Durchschnittslinie anzeigen",
+  "Average (displayed bars)": "Durchschnitt (angezeigte Balken)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "Arithmetisches Mittel der angezeigten endlichen Werte. Jede Kategorie zählt gleich.",
   "Export chart": "Diagramm exportieren",
   "Chart result rows (CSV)": "Diagrammergebnisse (CSV)",
   "Pause filter": "Filter pausieren",

@@ -7,9 +7,11 @@ export const MAX_CACHE_ESTIMATE_BYTES = 4 * 1024 * 1024;
 const MAX_ESTIMATE_NODES = 24_000;
 
 /** LRU result cache bounded by both result count and retained payload size. */
-export class ChartResultCache<T> {
+export class ChartResultCache<T extends object> {
   private readonly entries = new Map<string, { value: T; bytes: number }>();
-  private readonly current = new Map<string, { key: string; value: T }>();
+  // Mounted charts already own their result. A panned-away chart must not pin
+  // an oversized payload outside the LRU byte budget.
+  private readonly current = new Map<string, { key: string; value: WeakRef<T> }>();
   private bytes = 0;
   private readonly maxEntries: number;
   private readonly maxBytes: number;
@@ -25,12 +27,16 @@ export class ChartResultCache<T> {
 
   getForRequest(widgetId: string, requestKey: string): T | undefined {
     const current = this.current.get(widgetId);
-    if (current?.key === requestKey) return current.value;
+    if (current?.key === requestKey) {
+      const live = current.value.deref();
+      if (live !== undefined) return live;
+      this.current.delete(widgetId);
+    }
     return this.get(chartResultCacheKey(widgetId, requestKey));
   }
 
   setCurrent(widgetId: string, requestKey: string, value: T): void {
-    this.current.set(widgetId, { key: requestKey, value });
+    if (typeof WeakRef !== 'undefined') this.current.set(widgetId, { key: requestKey, value: new WeakRef(value) });
   }
 
   deleteWidget(widgetId: string): void {
@@ -96,7 +102,7 @@ export function estimatePayloadBytes(value: unknown): number {
   let bytes = 0;
   let nodes = 0;
   while (stack.length) {
-    if (++nodes > MAX_ESTIMATE_NODES) return MAX_CACHE_ESTIMATE_BYTES + 1;
+    if (++nodes > MAX_ESTIMATE_NODES) return Infinity;
     const item = stack.pop();
     if (item === null || item === undefined) { bytes += 8; continue; }
     if (typeof item === 'string') bytes += item.length * 2 + 8;
@@ -108,19 +114,19 @@ export function estimatePayloadBytes(value: unknown): number {
       if (Array.isArray(item)) {
         const length = item.length;
         bytes += 24 + length * 8;
-        if (bytes > MAX_CACHE_ESTIMATE_BYTES || length > MAX_ESTIMATE_NODES - nodes) return MAX_CACHE_ESTIMATE_BYTES + 1;
+        if (bytes > MAX_CACHE_ESTIMATE_BYTES || length > MAX_ESTIMATE_NODES - nodes - stack.length) return Infinity;
         for (let index = 0; index < length; index++) stack.push(item[index]);
       } else {
         bytes += 48;
         for (const key in item) {
           if (!Object.prototype.hasOwnProperty.call(item, key)) continue;
           bytes += key.length * 2 + 8;
-          if (bytes > MAX_CACHE_ESTIMATE_BYTES || stack.length + nodes > MAX_ESTIMATE_NODES) return MAX_CACHE_ESTIMATE_BYTES + 1;
+          if (bytes > MAX_CACHE_ESTIMATE_BYTES || stack.length + nodes > MAX_ESTIMATE_NODES) return Infinity;
           stack.push((item as Record<string, unknown>)[key]);
         }
       }
     }
-    if (bytes > MAX_CACHE_ESTIMATE_BYTES) return MAX_CACHE_ESTIMATE_BYTES + 1;
+    if (bytes > MAX_CACHE_ESTIMATE_BYTES) return Infinity;
   }
   return Math.max(1, bytes);
 }

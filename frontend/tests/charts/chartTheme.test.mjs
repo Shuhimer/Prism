@@ -51,3 +51,21 @@ test('decorative chart grids use quiet separators while axes retain control cont
   assert.equal(result.yAxis.axisLine.lineStyle.color, dark.border);
 });
 test('unavailable diagnostic text follows actual foreground theme without recoloring shape glyphs',()=>{const source={graphic:[{type:'text',style:{text:'PACF unavailable',fill:'#8b9aaf'}},{type:'rect',style:{fill:'#123456'}}]};for(const theme of [dark,light]){const output=themedChartOption(source,theme);assert.equal(output.graphic[0].style.fill,theme.text);assert.equal(output.graphic[1].style.fill,'#123456');}assert.equal(source.graphic[0].style.fill,'#8b9aaf');});
+
+test('manual and average reference annotations follow light and dark theme without mutating source',()=>{
+ const formatter=()=> 'Average (displayed bars) · 12';
+ const source={series:['prism-reference-line','prism-bar-average-line'].map(id=>({id,type:'scatter',data:[],markLine:{lineStyle:{type:'dotted'},label:{formatter,backgroundColor:'#fff'},data:[{yAxis:12}]}}))};
+ for(const theme of [light,dark]){
+  const option=themedChartOption(source,theme);
+  for(const [index,series] of option.series.entries()){
+   assert.equal(series.markLine.lineStyle.color,theme.text);
+   assert.equal(series.markLine.label.color,theme.text);
+   assert.equal(series.markLine.label.backgroundColor,theme.surface);
+   assert.equal(series.markLine.label.formatter,formatter);
+   assert.equal(series.markLine.lineStyle.type,'dotted');
+   assert.equal(series.markLine.data,source.series[index].markLine.data);
+  }
+ }
+ assert.equal(source.series[1].markLine.label.backgroundColor,'#fff');
+ assert.equal(source.series[1].markLine.lineStyle.color,undefined);
+});

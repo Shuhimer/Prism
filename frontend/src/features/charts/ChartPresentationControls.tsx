@@ -7,7 +7,7 @@ import {ReferenceLineEditor} from './ReferenceLineEditor';
 import {AxisLimitsEditor} from '../analytics/AxisLimitsEditor';
 import {chartXAxis,temporal} from './builderContract';
 import {batchChartKinds} from './batchCharts';
-import {barValueLabelKinds,outsideBarValueLabelKinds,measurementAxes,presentationControls,updateChartPresentation} from './chartPresentation';
+import {barValueLabelKinds,outsideBarValueLabelKinds,measurementAxes,supportsBarAverage,presentationControls,updateChartPresentation} from './chartPresentation';
 
 type Props={config:ChartConfig;dataset:Dataset|null;preview:EChartsOption|null;batch:boolean;onChange:(value:ChartConfig)=>void};
 
@@ -36,7 +36,8 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
  const xType=chartXAxis(config,dataset);
  const yType=['scatter','bubble'].includes(config.kind)&&temporal(dataset?.columns.find(field=>field.name===config.y)?.dtype||'')?'time':'value';
  const horizontal=config.kind==='horizontal';
- const axes=measurementAxes(config.kind,preview??{grid:{},xAxis:{type:horizontal?yType:xType},yAxis:{type:horizontal?xType:yType}});
+ const axesOption=preview??{grid:{},xAxis:{type:horizontal?yType:xType},yAxis:{type:horizontal?xType:yType}};
+ const axes=measurementAxes(config.kind,axesOption);
  const settings=config.presentation||{};
  const update=(patch:ChartPresentation)=>onChange(updateChartPresentation(config,patch));
  return <div className="config-section chart-presentation-controls">
@@ -50,6 +51,10 @@ export function ChartPresentationControls({config,dataset,preview,batch,onChange
    options={[{value:'inside',label:t('Inside bars')},{value:'outside',label:t('Outside bar ends')}]}
    onChange={value=>update({bar_value_position:value==='outside'?'outside':undefined})}/>}
   {controls.grid&&<label><input type="checkbox" checked={!settings.hide_gridlines} onChange={event=>update({hide_gridlines:event.target.checked?undefined:true})}/>{t('Show chart gridlines')}</label>}
+  {supportsBarAverage(config.kind,axesOption)&&<div>
+   <label><input type="checkbox" checked={!!settings.bar_average_line} onChange={event=>update({bar_average_line:event.target.checked?true:undefined})}/>{t('Show average reference line')}</label>
+   <p className="small-note">{t('Arithmetic mean of displayed finite bar values; each category has equal weight.')}</p>
+  </div>}
   <ReferenceLineEditor key={JSON.stringify(['reference',dataset?.id,config.kind,config.x,config.y,axes.x,axes.y])}
    axes={axes} option={preview} line={settings.reference_line} limits={settings.axis_limits} onChange={line=>update({reference_line:line})}/>
   <AxisLimitsEditor key={JSON.stringify([dataset?.id,config.kind,config.x,config.y,axes.x,axes.y])} axes={axes} limits={settings.axis_limits??{}}

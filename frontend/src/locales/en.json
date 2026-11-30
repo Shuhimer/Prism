@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "Show average reference line",
+  "Average (displayed bars)": "Average (displayed bars)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "Arithmetic mean of displayed finite bar values; each category has equal weight.",
   "Export chart": "Export chart",
   "Chart result rows (CSV)": "Chart result rows (CSV)",
   "Resume filter": "Resume filter",

@@ -1,5 +1,7 @@
 """Exercise a regional sales review with returns in a separate dataset and a fixed benchmark."""
 import argparse
+import csv
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from chart_analysis_review.runtime import Review, chromium
@@ -88,9 +90,55 @@ def check(dist, output):
             editor.get_by_role('button', name='가로 막대로 전환').click()
         assert rotation.value.json()['data'] == ranked
         expect(editor.locator('.chart-canvas[data-chart-ready="true"]')).to_be_visible()
+        reads_before_return = len(requests)
+        editor.get_by_role('button', name='세로 막대로 전환').click()
+        expect(editor.get_by_role('button', name='가로 막대로 전환')).to_be_visible()
+        expect(editor.locator('.chart-canvas[data-chart-ready="true"]')).to_be_visible()
+        editor.locator('details.advanced-settings > summary').click()
+        editor.get_by_role('checkbox', name='평균 기준선 표시').check()
+        editor.get_by_role('button', name='차트 내보내기', exact=True).click()
+        with page.expect_download() as file:
+            page.get_by_role('menuitem', name='SVG 벡터 이미지', exact=True).click()
+        labels = list(ET.parse(file.value.path()).getroot().itertext())
+        assert any('평균' in label and '350' in label for label in labels), labels
+        page.mouse.move(0,0)
+        editor.locator('.chart-preview').screenshot(path=str(output / 'average-line.png'))
+        page.wait_for_timeout(400)  # Include the builder debounce window.
+        assert len(requests) == reads_before_return, 'Returning to a cached chart or adding a guide requeried data'
+        # Deliver a real, already-computed response after the user has returned
+        # to the cached descending order. The obsolete result must not win.
+        page.evaluate("""() => {
+          const fetchOriginal=window.fetch;
+          window.fetch=async (...args)=>{
+            const response=await fetchOriginal(...args);
+            if(String(args[0]).endsWith('/chart') && args[1]?.body &&
+               JSON.parse(args[1].body).sort_desc===false){
+              const buffered=new Response(await response.arrayBuffer(), {status:response.status,headers:response.headers});
+              window.fetch=fetchOriginal;
+              await new Promise(resolve=>{window.releaseChartResponse=resolve;});
+              return buffered;
+            }
+            return response;
+          };
+        }""")
+        editor.get_by_role('button', name='값 오름차순 정렬').click()
+        page.wait_for_function("typeof window.releaseChartResponse === 'function'")
+        editor.get_by_role('button', name='값 내림차순 정렬').click()
+        expect(editor.locator('.chart-canvas[data-chart-ready="true"]')).to_be_visible()
+        page.evaluate('window.releaseChartResponse()')
+        editor.get_by_role('button', name='차트 내보내기', exact=True).click()
+        with page.expect_download() as exported:
+            page.get_by_role('menuitem', name='차트 결과 행 (CSV)', exact=True).click()
+        with exported.value.path().open(encoding='utf-8-sig',newline='') as stream:
+            assert [float(row['value']) for row in csv.DictReader(stream)]==[500,200]
+        with page.expect_response(lambda r: '/dashboards/sales-review' in r.url and r.request.method == 'PUT') as saved:
+            editor.get_by_role('button', name='저장', exact=True).click()
+        assert saved.value.ok
+        saved_board = next(b for b in api.get('/api/dashboards').json() if b['id'] == 'sales-review')
+        assert next(w for w in saved_board['widgets'] if w['id']=='product')['config']['presentation']['bar_average_line']
         assert not review.report['page_errors'], review.report['page_errors']
         browser.close()
-        print('PASS: region → products and returns, fixed benchmark, directional impact, reset and keyboard focus')
+        print('PASS: linked filters, cached orientation changes, mean line SVG, and stale-response protection')
 
 
 if __name__ == '__main__':

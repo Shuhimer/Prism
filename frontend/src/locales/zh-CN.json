@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "显示平均参考线",
+  "Average (displayed bars)": "平均值（显示的柱条）",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "对显示的有限数值求算术平均，各类别权重相同。",
   "Export chart": "导出图表",
   "Chart result rows (CSV)": "图表结果行 (CSV)",
   "Pause filter": "暂停筛选",

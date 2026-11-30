@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "平均線を表示",
+  "Average (displayed bars)": "平均（表示中の棒）",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "表示されている有限の値を対象に、各カテゴリを等しく重み付けして平均します。",
   "Export chart": "チャートをエクスポート",
   "Chart result rows (CSV)": "チャートの結果行 (CSV)",
   "Pause filter": "フィルターを一時停止",

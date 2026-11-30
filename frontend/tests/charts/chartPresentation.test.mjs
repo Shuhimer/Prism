@@ -210,3 +210,118 @@ test('saved outside placement keeps stacked segments inside and works after valu
  const restored=updateChartPresentation(hidden,{show_bar_values:true});
  assert.equal(applyChartPresentation(cartesian,restored.presentation,'bar').series[0].label.position,'outside');
 });
+
+test('bar average uses finite displayed categories, keeps original units and coexists with a manual target',()=>{
+ const selected={conditions:[{column:'category',operator:'in',values:['A']}]};
+ const source={...cartesian,yAxis:{type:'value',prismDataScale:1e200},series:[{type:'bar',data:[
+  {value:2,valueEvidence:{value:2e200,source_count:100},linkedSelection:selected},
+  {value:-1,valueEvidence:{value:-1e200,source_count:1}},
+  {value:0,valueEvidence:{value:0}},
+  {value:0,valueEvidence:{value:null}},
+  {value:null,valueEvidence:{value:4e200}},
+  {value:Infinity,valueEvidence:{value:Infinity}},
+ ]}]};
+ const result=applyChartPresentation(source,{bar_average_line:true,reference_line:{axis:'y',value:2e200,label:'Target'}},'bar');
+ assert.equal(result.series[0],source.series[0]);
+ assert.equal(result.series[0].data[0].linkedSelection,selected);
+ assert.equal(source.series.length,1);
+ assert.equal(result.series[1].id,'prism-bar-average-line');
+ assert.ok(Math.abs(result.series[1].markLine.data[0].yAxis-1/3)<1e-15);
+ assert.equal(result.series[1].markLine.label.formatter(),'Average (displayed bars) · 3.3333e+199');
+ assert.equal(result.series[2].id,'prism-reference-line');
+ assert.equal(result.series[2].markLine.data[0].yAxis,2);
+ assert.ok(result.series.slice(1).every(s=>s.silent&&s.data.length===0&&!s.tooltip.show));
+ const refreshed=applyChartPresentation({...cartesian,series:[{type:'bar',data:[2,4]}]},{bar_average_line:true},'bar');
+ assert.equal(refreshed.series[1].markLine.data[0].yAxis,3);
+ const cleared=updateChartPresentation({presentation:{bar_average_line:true,reference_line:{axis:'y',value:7}}},{bar_average_line:undefined});
+ assert.deepEqual(cleared.presentation.reference_line,{axis:'y',value:7});
+ assert.equal(updateChartPresentation({presentation:{bar_average_line:true}},{bar_average_line:undefined}).presentation,undefined);
+});
+
+test('bar average handles signed cancellation, extreme values, zeros, single and empty data',()=>{
+ const average=(data,axis={type:'value'})=>applyChartPresentation({...cartesian,yAxis:axis,series:[{type:'bar',data}]},{bar_average_line:true},'bar').series[1];
+ assert.ok(Math.abs(average([1e150,1,-1e150],{type:'value',prismDataScale:1e150}).markLine.data[0].yAxis-1/3)<1e-15);
+ const extreme=average([{value:1,valueEvidence:{value:Number.MAX_VALUE}},{value:1,valueEvidence:{value:Number.MAX_VALUE}}],{type:'value',prismDataScale:Number.MAX_VALUE});
+ assert.equal(extreme.markLine.data[0].yAxis,1);
+ assert.equal(average([0,0]).markLine.data[0].yAxis,0);
+ assert.equal(average([-9]).markLine.data[0].yAxis,-9);
+ for(const data of [[],[null,undefined,NaN,Infinity], [{value:0,valueEvidence:{value:null}}]])assert.equal(average(data),undefined);
+});
+
+test('average supports only categorical simple bars and honors manual range on both orientations',()=>{
+ for(const kind of ['bar','horizontal']){
+  const source=kind==='bar'?cartesian:{...cartesian,xAxis:cartesian.yAxis,yAxis:cartesian.xAxis};
+  const axis=kind==='bar'?'y':'x';
+  const average=applyChartPresentation(source,{bar_average_line:true},kind);
+  assert.equal(average.series[1].markLine.data[0][`${axis}Axis`],12);
+  assert.equal(applyChartPresentation(source,{bar_average_line:true,axis_limits:{[axis]:{max:10}}},kind).series,source.series);
+  assert.equal(applyChartPresentation(source,{bar_average_line:true,axis_limits:{[axis]:{max:12}}},kind).series[1].markLine.data[0][`${axis}Axis`],12);
+ }
+ for(const kind of ['grouped','stacked','percent_stacked','histogram','line','scatter'])assert.equal(applyChartPresentation(cartesian,{bar_average_line:true},kind).series,cartesian.series);
+ for(const type of ['value','time']){
+  const source={...cartesian,xAxis:{type}};
+  assert.equal(applyChartPresentation(source,{bar_average_line:true},'bar').series,source.series);
+ }
+ const multi={...cartesian,series:[...cartesian.series,...cartesian.series]};
+ assert.equal(applyChartPresentation(multi,{bar_average_line:true},'bar').series,multi.series);
+});
+
+test('average exports, follows its bars in legend interaction, and toggles off',()=>{
+ const graph=echarts.init(null,null,{renderer:'svg',ssr:true,width:560,height:340});
+ try{
+  const option=applyChartPresentation(cartesian,{bar_average_line:true,reference_line:{axis:'y',value:20,label:'Target'}},'bar',undefined,'평균 (표시된 막대)');
+  graph.setOption(option);
+  assert.match(graph.renderToSVGString(),/평균 \(표시된 막대\) · 12/);
+  assert.match(graph.renderToSVGString(),/Target · 20/);
+  graph.dispatchAction({type:'legendUnSelect',name:'Storefront'});
+  assert.doesNotMatch(graph.renderToSVGString(),/평균 \(표시된 막대\) · 12/);
+  assert.match(graph.renderToSVGString(),/Target · 20/);
+  graph.setOption(applyChartPresentation(cartesian,{},'bar'),{notMerge:true});
+  assert.doesNotMatch(graph.renderToSVGString(),/평균 \(표시된 막대\)/);
+ }finally{graph.dispose();}
+});
+
+
+test('native aggregate category-coordinate tuples produce a mean in either orientation',()=>{
+ for(const kind of ['bar','horizontal']){
+  const source={...cartesian,xAxis:kind==='bar'?cartesian.xAxis:cartesian.yAxis,yAxis:kind==='bar'?cartesian.yAxis:cartesian.xAxis,
+   series:[{type:'bar',data:[500,200].map((value,index)=>({value:kind==='bar'?[index,value]:[value,index],sourceRow:{value}}))}]};
+  const result=applyChartPresentation(source,{bar_average_line:true},kind);
+  assert.equal(result.series[1].markLine.data[0][kind==='bar'?'yAxis':'xAxis'],350);
+  assert.equal(result.series[1].markLine.label.formatter(),'Average (displayed bars) · 350');
+ }
+});
+
+test('average display control is available for categorical bars and saves only presentation',async()=>{
+ const stub='data:text/javascript;base64,'+Buffer.from(`
+  export const t=key=>key,SelectField=()=>null,ReferenceLineEditor=()=>null,AxisLimitsEditor=()=>null;
+  export const chartXAxis=config=>config.x_type||'category',temporal=()=>false,batchChartKinds=new Set(['bar','horizontal']);
+ `).toString('base64');
+ const source=await readFile(new URL('../../src/features/charts/ChartPresentationControls.tsx',import.meta.url),'utf8');
+ let js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ js=js.replace(/(['"])react\/jsx-runtime\1/g,JSON.stringify(new URL('../../node_modules/react/jsx-runtime.js',import.meta.url).href))
+  .replace(/(['"])react\1/g,JSON.stringify(new URL('../../node_modules/react/index.js',import.meta.url).href))
+  .replace(/(['"])\.\/chartPresentation\1/g,JSON.stringify(presentation))
+  .replace(/(['"])(?:\.\.?\/[^'"]+)\1/g,JSON.stringify(stub));
+ const {ChartPresentationControls}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+ const labels=element=>{
+  if(!element||typeof element!=='object')return [];
+  const children=[element.props?.children].flat(Infinity);
+  return [...(element.type==='label'?[element]:[]),...children.flatMap(labels)];
+ };
+ for(const kind of ['bar','horizontal']){
+  const config={kind,x:'category',y:'value',presentation:{reference_line:{axis:kind==='bar'?'y':'x',value:10}}};
+  let changed;
+  const tree=ChartPresentationControls({config,dataset:null,preview:null,batch:true,onChange:value=>{changed=value;}});
+  const label=labels(tree).find(item=>item.props.children.includes('Show average reference line'));
+  assert.ok(label);
+  const input=label.props.children[0];
+  assert.equal(input.props.checked,false);
+  input.props.onChange({target:{checked:true}});
+  assert.equal(changed.presentation.bar_average_line,true);
+  assert.deepEqual(changed.presentation.reference_line,config.presentation.reference_line);
+  assert.equal(changed.x,config.x);
+ }
+ const numeric=ChartPresentationControls({config:{kind:'bar',x_type:'time'},dataset:null,preview:null,batch:true,onChange:()=>{}});
+ assert.ok(!labels(numeric).some(item=>item.props.children.includes('Show average reference line')));
+});

@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "औसत संदर्भ रेखा दिखाएँ",
+  "Average (displayed bars)": "औसत (दिखाए गए बार)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "दिखाए गए परिमित मानों का अंकगणितीय औसत है। हर श्रेणी का भार समान है।",
   "Export chart": "चार्ट निर्यात करें",
   "Chart result rows (CSV)": "चार्ट परिणाम की पंक्तियाँ (CSV)",
   "Pause filter": "फ़िल्टर रोकें",

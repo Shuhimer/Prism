@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "평균 기준선 표시",
+  "Average (displayed bars)": "평균 (표시된 막대)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "표시된 유한한 막대 값의 산술평균이며, 각 범주에 같은 가중치를 적용합니다.",
   "Export chart": "차트 내보내기",
   "Chart result rows (CSV)": "차트 결과 행 (CSV)",
   "Resume filter": "필터 다시 적용",

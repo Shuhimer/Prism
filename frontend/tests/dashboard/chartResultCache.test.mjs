@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source = await readFile(new URL('../../src/features/charts/chartResultCache.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { ChartResultCache, chartResultCacheKey, estimatePayloadBytes, MAX_CACHE_ESTIMATE_BYTES, retryCountForKey, incrementRetryForKey, completeRetryForKey } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { ChartResultCache, chartResultCacheKey, estimatePayloadBytes, retryCountForKey, incrementRetryForKey, completeRetryForKey } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 
 test('filter result A → B → A reuses only the exact widget query', () => {
   const cache = new ChartResultCache({ maxEntries: 8, maxBytes: 1000 }, value => value.size);
@@ -57,7 +57,7 @@ test('payload estimation does not serialize and stops at large array bounds', ()
     if (key === '0') readIndex = true;
     return Reflect.get(target, key, receiver);
   } });
-  assert.equal(estimatePayloadBytes({ points: huge }), MAX_CACHE_ESTIMATE_BYTES + 1);
+  assert.equal(estimatePayloadBytes({ points: huge }), Infinity);
   assert.equal(readIndex, false);
 });
 
@@ -74,7 +74,7 @@ test('retry bypass is scoped to its query and resets only after that query succe
 });
 
 
-test('keeps one current oversized result per placed widget and purges it on removal', () => {
+test('can reuse a still-live oversized result per placed widget and purges it on removal', () => {
   const cache = new ChartResultCache({ maxEntries: 2, maxBytes: 10, maxEntryBytes: 10 }, value => value.size);
   const key = JSON.stringify(['widget', 'oversized-query']);
   const result = { size: 11, points: ['large chart data'] };
@@ -85,4 +85,28 @@ test('keeps one current oversized result per placed widget and purges it on remo
   cache.deleteWidget('large-widget');
   assert.equal(cache.getForRequest('large-widget', key), undefined);
   assert.deepEqual(cache.widgetIds(), []);
+});
+
+test('an incomplete estimate is refused even when the LRU byte budget exceeds the estimation cutoff', () => {
+  const cache = new ChartResultCache();
+  const value = {points: new Array(25_000)};
+  assert.equal(cache.set('dense',value),false);
+  assert.equal(cache.retainedBytes,0);
+});
+
+test('a collected current result falls back to the bounded cache or a miss', () => {
+  const cache = new ChartResultCache({maxEntryBytes:64}, value=>value.size);
+  const nativeWeakRef=globalThis.WeakRef;
+  try {
+    globalThis.WeakRef=class { deref(){return undefined;} };
+    cache.setCurrent('w','old',{size:100});
+    assert.equal(cache.getForRequest('w','old'),undefined);
+    assert.deepEqual(cache.widgetIds(),[]);
+    const small={size:8};
+    cache.set(chartResultCacheKey('w','small'),small);
+    cache.setCurrent('w','small',small);
+    assert.equal(cache.getForRequest('w','small'),small);
+  } finally {
+    globalThis.WeakRef=nativeWeakRef;
+  }
 });

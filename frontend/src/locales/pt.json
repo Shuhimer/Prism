@@ -1,4 +1,7 @@
 {
+  "Show average reference line": "Mostrar linha de média",
+  "Average (displayed bars)": "Média (barras exibidas)",
+  "Arithmetic mean of displayed finite bar values; each category has equal weight.": "Média aritmética dos valores finitos exibidos, com o mesmo peso para cada categoria.",
   "Export chart": "Exportar gráfico",
   "Chart result rows (CSV)": "Linhas de resultado do gráfico (CSV)",
   "Pause filter": "Pausar filtro",

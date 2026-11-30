@@ -70,7 +70,7 @@ function withReferenceExtent<T extends Axis>(axis:T,coordinate:number):T{
  };
 }
 
-function addReferenceLine(option:EChartsOption,kind:ChartKind|undefined,settings:ChartPresentation) {
+function addReferenceLine(option:EChartsOption,kind:ChartKind|undefined,settings:ChartPresentation,id='prism-reference-line',displayValue?:string,seriesName='') {
  const line=settings.reference_line;
  if(!line||!measurementAxes(kind,option)[line.axis]||outsideReferenceBounds(line,settings.axis_limits?.[line.axis]))return;
  const axis=option[`${line.axis}Axis`];
@@ -79,17 +79,58 @@ function addReferenceLine(option:EChartsOption,kind:ChartKind|undefined,settings
  if(value===undefined||!series)return;
  if(line.axis==='x'&&option.xAxis&&!Array.isArray(option.xAxis))option.xAxis=withReferenceExtent(option.xAxis,value);
  if(line.axis==='y'&&option.yAxis&&!Array.isArray(option.yAxis))option.yAxis=withReferenceExtent(option.yAxis,value);
- const name=[line.label?.trim(),String(line.value)].filter(Boolean).join(' · ');
- // An annotation has no observations or selections of its own. Keeping it off
- // the measured series also preserves it when a report reader hides one series.
+ const name=[line.label?.trim(),displayValue??String(line.value)].filter(Boolean).join(' · ');
+ // An annotation has no observations or selections of its own. Manual lines
+ // remain independent; a derived average shares the measured legend name.
  option.series=[...(Array.isArray(series)?series:[series]),{
-  id:'prism-reference-line',name:'',type:'scatter',silent:true,data:[],tooltip:{show:false},
+  id,name:seriesName,type:'scatter',silent:true,data:[],tooltip:{show:false},
   markLine:{
-   silent:true,animation:false,symbol:['none','none'],lineStyle:{type:'dashed',width:1.5},
-   label:{show:true,position:'insideEndTop',formatter:()=>name,backgroundColor:'#fff',padding:[2,4],borderRadius:2},
+   silent:true,animation:false,symbol:['none','none'],lineStyle:{type:id==='prism-bar-average-line'?'dotted':'dashed',width:1.5},
+   label:{show:true,position:id==='prism-bar-average-line'?'insideStartTop':'insideEndTop',formatter:()=>name,backgroundColor:'#fff',padding:[2,4],borderRadius:2},
    data:[line.axis==='x'?{xAxis:value}:{yAxis:value}],
   },
  }];
+}
+
+/** A mean of categories is meaningful only for a single categorical bar chart. */
+export function supportsBarAverage(kind:ChartKind|undefined,option:EChartsOption):boolean {
+ if(!['bar','horizontal'].includes(kind||'')||!option.grid||Array.isArray(option.grid))return false;
+ const category=kind==='horizontal'?option.yAxis:option.xAxis;
+ const measure=kind==='horizontal'?option.xAxis:option.yAxis;
+ return !!category&&!Array.isArray(category)&&category.type==='category'&&!!measure&&!Array.isArray(measure)
+  &&measure.type==='value'&&measure.show!==false&&measure.axisLabel?.show!==false;
+}
+
+function addBarAverageLine(option:EChartsOption,kind:ChartKind|undefined,settings:ChartPresentation,label:string){
+ if(!supportsBarAverage(kind,option)||!option.series)return;
+ const series=Array.isArray(option.series)?option.series:[option.series];
+ if(series.length!==1||series[0].type!=='bar'||series[0].stack||!Array.isArray(series[0].data))return;
+ const axis=kind==='horizontal'?'x':'y';
+ const measure=option[`${axis}Axis`] as Axis & {prismDataScale?:number};
+ const factor=measure.prismDataScale??1;
+ const values:number[]=[];
+ for(const point of series[0].data){
+  const item=point as {value?:unknown;valueEvidence?:{value?:unknown};sourceRow?:{value?:unknown}}|null;
+  const coordinate=Array.isArray(point)?point:typeof point==='number'?point:item?.value;
+  const plotted=Array.isArray(coordinate)?coordinate[kind==='horizontal'?0:1]:coordinate;
+  if(typeof plotted!=='number'||!Number.isFinite(plotted))continue;
+  const evidence=item?.valueEvidence??item?.sourceRow;
+  const raw=evidence?evidence.value:plotted*factor;
+  if(typeof raw==='number'&&Number.isFinite(raw))values.push(raw);
+ }
+ if(!values.length)return;
+ // Normalize before summing so even near-MAX_VALUE bars have a finite mean.
+ // Compensated summation preserves small terms when signed bars cancel.
+ const scale=values.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
+ let sum=0,correction=0;
+ for(const value of values){
+  const normalized=scale?value/scale:0,next=sum+normalized;
+  correction+=Math.abs(sum)>=Math.abs(normalized)?(sum-next)+normalized:(normalized-next)+sum;
+  sum=next;
+ }
+ const value=Math.max(-1,Math.min(1,(sum+correction)/values.length))*scale;
+ const displayValue=value!==0&&(Math.abs(value)>=1e9||Math.abs(value)<1e-4)?value.toExponential(4):String(Number(value.toPrecision(6)));
+ addReferenceLine(option,kind,{...settings,reference_line:{axis,value,label}},'prism-bar-average-line',displayValue,String(series[0].name??''));
 }
 
 function scatterMeanLine(points:readonly unknown[]):[number,number][] {
@@ -149,7 +190,7 @@ function withLimits<T extends Axis>(axis:T,raw:AxisLimits,zeroBaseline:boolean):
  return {...axis,min:limits.min??((data:Extent)=>automatic(data).min),max:limits.max??((data:Extent)=>automatic(data).max)};
 }
 
-export function applyChartPresentation(option:EChartsOption,settings:ChartPresentation,kind?:ChartKind,scatterMeanLabel='Mean Y by X (displayed points)'):EChartsOption {
+export function applyChartPresentation(option:EChartsOption,settings:ChartPresentation,kind?:ChartKind,scatterMeanLabel='Mean Y by X (displayed points)',barAverageLabel='Average (displayed bars)'):EChartsOption {
  const controls=presentationControls(option);
  const result={...option};
  if(controls.legend&&settings.hide_legend){
@@ -183,6 +224,7 @@ export function applyChartPresentation(option:EChartsOption,settings:ChartPresen
    }},labelLayout:{hideOverlap:true}});
  }
  if(kind==='scatter'&&settings.scatter_line==='x_mean')addScatterMeanLines(result,scatterMeanLabel);
+ if(settings.bar_average_line)addBarAverageLine(result,kind,settings,barAverageLabel);
  if(settings.reference_line)addReferenceLine(result,kind,settings);
  if(settings.axis_limits){
   const axes=measurementAxes(kind,result);

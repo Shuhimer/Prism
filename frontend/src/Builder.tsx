@@ -94,7 +94,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const requestKey=chartResultKey(dataset?.id||'',sourceVersion,config);
   // Source version alone cannot identify a live related filter or an upstream join.
   const reusable=dataset?.kind==='file'&&!config.metric&&!config.related_filters?.length;
-  const previewCache=useMemo(()=>new ChartResultCache<ChartResult>({maxEntries:6,maxBytes:6*1024*1024,maxEntryBytes:2*1024*1024}),[dataset,sourceVersion,config.kind]);
+  const previewCache=useMemo(()=>new ChartResultCache<ChartResult>({maxEntries:6,maxBytes:6*1024*1024,maxEntryBytes:2*1024*1024}),[dataset,sourceVersion]);
 
   const inputIssues=config.metric&&!matchingMetric?[]:chartInputIssues(config,mappingDataset);
   const issueKey=inputIssues.join('\n');
