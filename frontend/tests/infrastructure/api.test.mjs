@@ -219,3 +219,9 @@ test('metadata fan-out is bounded independently and abandoned schemas never star
  pending.splice(0).forEach(done=>done());
  await Promise.all([...requests.filter((_,i)=>i!==4),chart]);
 });
+
+test('spreadsheet exports quote fields and keep numeric negatives distinct from formulas',async()=>{
+  const {csvText}=await load();
+  const csv=csvText([{category:'=1+2',value:-12},{category:'East, "A"',value:null}],['category','value']);
+  assert.equal(csv,'\uFEFF"category","value"\r\n"\'=1+2","-12"\r\n"East, ""A""",""');
+});

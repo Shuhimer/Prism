@@ -80,6 +80,14 @@ def run_browser(url, provider, output, rows):
             card.scroll_into_view_if_needed();expect(card.locator('.chart-canvas')).to_be_visible(timeout=30000)
         final_unique=len({request.get('y') for request in batch_requests() if request.get('y')})
         assert final_unique==20,(initial,final_unique)
+        last_card=cards[-1]
+        before_export=len(requests)
+        last_card.locator('button[aria-label^="차트 내보내기"]').click()
+        with page.expect_download() as exported:
+            page.get_by_role('menuitem',name='차트 결과 행 (CSV)',exact=True).click()
+        assert exported.value.suggested_filename.endswith('.csv')
+        assert len(exported.value.path().read_text(encoding='utf-8-sig').splitlines())>1
+        assert len(requests)==before_export,'Export recomputed a loaded preview'
         requests_before_layout=len(requests);aspect_measurements={}
         for count in ('1','2','3','4'):
             select_value(per_row,count);page.wait_for_timeout(180)

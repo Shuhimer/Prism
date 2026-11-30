@@ -104,7 +104,7 @@ class Review:
     def exports(self, page):
         for label, suffix, signature in [('PNG image', '.png', b'\x89PNG\r\n\x1a\n'),
                                          ('SVG vector image', '.svg', b'<svg')]:
-            page.get_by_role('button', name=re.compile(r'^(Export chart image|Send the map image\.)$')).click()
+            page.get_by_role('button', name=re.compile(r'^(Export chart|Send the map image\.)$')).click()
             with page.expect_download() as downloaded:
                 page.get_by_role('menuitem', name=re.compile(r'^SVG (vector )?image$') if suffix == '.svg' else label).click()
             download = downloaded.value

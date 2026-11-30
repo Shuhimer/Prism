@@ -53,6 +53,7 @@ class ChartPresentation(BaseModel):
     hide_legend: bool = False
     hide_gridlines: bool = False
     show_bar_values: StrictBool = False
+    bar_value_position: Literal['inside','outside'] | None = None
     scatter_line: Literal['x_mean'] | None = None
     combo_points: StrictBool | None = None
 

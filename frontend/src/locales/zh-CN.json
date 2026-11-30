@@ -1,4 +1,11 @@
 {
+  "Export chart": "导出图表",
+  "Chart result rows (CSV)": "图表结果行 (CSV)",
+  "Pause filter": "暂停筛选",
+  "Resume filter": "恢复筛选",
+  "Bar value position": "数值标签位置",
+  "Inside bars": "柱条内部",
+  "Outside bar ends": "柱条末端外侧",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

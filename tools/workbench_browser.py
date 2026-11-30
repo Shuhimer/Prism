@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  rows='region,x,y\n'+''.join(f'{["서울","부산","대전","광주"][i%4]},{i%70+10},{(i%70)*2+i%7+20}\n' for i in range(1200))
  assert page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Workbench QA.csv','mimeType':'text/csv','buffer':rows.encode()}}).ok
  page.goto(args.url.rstrip('/')+'/?view=work');expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=20000)
- page.get_by_role('button',name='차트 이미지 내보내기',exact=True).click()
+ page.get_by_role('button',name='차트 내보내기',exact=True).click()
  with page.expect_download() as download:page.get_by_role('menuitem',name='PNG 이미지',exact=True).click()
  assert download.value.suggested_filename.endswith('.png')
  for theme in ['light','dark']:

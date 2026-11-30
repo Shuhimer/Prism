@@ -136,7 +136,15 @@ def test_reference_line_requires_finite_coordinates_known_axis_and_short_label(l
         ChartConfig(kind='scatter',presentation={'reference_line':line})
 
 
+def test_bar_value_position_rejects_unknown_placement():
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        ChartConfig(kind='bar',presentation={'bar_value_position':'above'})
+
+
 @pytest.mark.parametrize(('kind','presentation'),[
+    ('bar',{'show_bar_values':True,'bar_value_position':'outside'}),
+    ('horizontal',{'show_bar_values':True,'bar_value_position':'inside'}),
     ('scatter',{'scatter_line':'x_mean'}),
     ('combo',{'combo_points':True}),
     ('combo',{'combo_points':False}),

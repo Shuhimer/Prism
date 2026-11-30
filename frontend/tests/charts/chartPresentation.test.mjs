@@ -166,3 +166,47 @@ test('stacked percentage labels survive SVG export in the plotted units',()=>{
   assert.match(chart.renderToSVGString(),/>37\.5%<\/text>/);
  }finally{chart.dispose();}
 });
+
+test('outside bar values render beyond positive and negative ends on both orientations',()=>{
+ const graph=echarts.init(null,null,{renderer:'svg',ssr:true,width:600,height:400});
+ try{
+  for(const kind of ['bar','horizontal','grouped']){
+   const horizontal=kind==='horizontal';
+   const category={type:'category',data:['Positive','Negative']},measure={type:'value'};
+   const source={animation:false,grid:{left:100,right:100,top:50,bottom:50},
+    xAxis:horizontal?measure:category,yAxis:horizontal?category:measure,
+    series:[{type:'bar',data:[3,-2].map(value=>({value,valueEvidence:{value}}))}]};
+   const result=applyChartPresentation(source,{show_bar_values:true,bar_value_position:'outside'},kind);
+   assert.equal(result.series[0].label.position,'outside');
+   assert.equal(source.series[0].label,undefined);
+   graph.setOption(result,{notMerge:true});
+   assert.match(graph.renderToSVGString(),/>3<\/text>/);
+   assert.match(graph.renderToSVGString(),/>-2<\/text>/);
+   const data=graph.getModel().getSeries()[0].getData();
+   for(let i=0;i<2;i++){
+    const bar=data.getItemGraphicEl(i),label=bar.getTextContent();
+    const rect=label.getBoundingRect().clone();rect.applyTransform(label.getComputedTransform());
+    const shape=bar.shape;
+    if(horizontal){
+     if(i===0)assert.ok(rect.x>shape.x+shape.width);
+     else assert.ok(rect.x+rect.width<shape.x+shape.width);
+    }else{
+     if(i===0)assert.ok(rect.y+rect.height<shape.y+shape.height);
+     else assert.ok(rect.y>shape.y+shape.height);
+    }
+   }
+  }
+ }finally{graph.dispose();}
+});
+
+test('saved outside placement keeps stacked segments inside and works after values are toggled',()=>{
+ for(const kind of ['stacked','percent_stacked']){
+  assert.equal(applyChartPresentation(cartesian,{show_bar_values:true,bar_value_position:'outside'},kind).series[0].label.position,'inside');
+ }
+ const config={presentation:{show_bar_values:true,bar_value_position:'outside'}};
+ const hidden=updateChartPresentation(config,{show_bar_values:undefined});
+ assert.equal(hidden.presentation.bar_value_position,'outside');
+ assert.equal(applyChartPresentation(cartesian,hidden.presentation,'bar').series,cartesian.series);
+ const restored=updateChartPresentation(hidden,{show_bar_values:true});
+ assert.equal(applyChartPresentation(cartesian,restored.presentation,'bar').series[0].label.position,'outside');
+});

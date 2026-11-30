@@ -1,4 +1,11 @@
 {
+  "Export chart": "चार्ट निर्यात करें",
+  "Chart result rows (CSV)": "चार्ट परिणाम की पंक्तियाँ (CSV)",
+  "Pause filter": "फ़िल्टर रोकें",
+  "Resume filter": "फ़िल्टर फिर से लागू करें",
+  "Bar value position": "मान लेबल की स्थिति",
+  "Inside bars": "बार के अंदर",
+  "Outside bar ends": "बार के सिरे के बाहर",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

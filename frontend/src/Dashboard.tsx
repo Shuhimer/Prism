@@ -23,11 +23,12 @@ import type {ReactNode} from 'react';
 import {brushMode,brushSelection,densitySelectionForDisplay,selectionLabel,type BrushArea} from './features/charts/chartInteraction';
 import {conditionLabel,removeSelectionCondition} from './features/dashboards/linkedFilterConditions';
 import {recordFilterChange,stepFilterHistory,type FilterHistory} from './features/dashboards/filterUndo';
+import {enabledFilterSelections,toggleFilterPause} from './features/dashboards/filterPause';
 import { useLocale, t, tr, tx } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Redo2, Scan, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Redo2, Scan, Trash2, X, Pause, Play } from 'lucide-react';
 import {MarkdownView} from './components/MarkdownView';
 import './canvas.css';
 import { useDialogFocus } from './useDialogFocus';
@@ -45,7 +46,7 @@ import { Empty, Loading } from './components';
 import { initialChart, uuid } from './types';
 import type { AnalysisRun, Board, ChartConfig, ChartResult, ChartSelection, CrossFilter, Dataset, DatasetInfo, Widget } from './types';
 
-type ActiveSelection = { widgetId: string; datasetId: string; signature: string; selection: ChartSelection };
+type ActiveSelection = { widgetId: string; datasetId: string; signature: string; selection: ChartSelection; paused?: boolean };
 const sameSelection = (a: ChartSelection, b: ChartSelection) => JSON.stringify(a.conditions) === JSON.stringify(b.conditions);
 
 type ChartOutcome={key:string;retry:number;data?:ChartResult;error?:string};
@@ -176,6 +177,7 @@ function ContentDialog({ widget, save, close }: { widget: Widget; save: (content
 
 export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, returnLabel, exportControl, onDelete, destination, onDestinationConsumed, onSchedule, board, datasets, update, add, create, shared = false, presenting = false, onPresentingChange, onContext, onAgent, agentFilter }: {agentWidgetId?:string; onPromptEvidence?:(e:ChartPromptEvidence)=>void; onChartDisplayScope?:(scope:ChartDisplayScope|undefined)=>void; returnLabel?:string; exportControl?:ReactNode; onDelete?:()=>void; destination?:string; onDestinationConsumed?: (id: string) => void; onSchedule?:()=>void; onAgent?:(widget:Widget) => void; agentFilter?:{datasetId:string;filters:CrossFilter[];nonce:number;widgetId?:string;boardId:string}; onContext?: (filters: {datasetId:string; conditions: CrossFilter[]}[]) => void; presenting?: boolean; onPresentingChange: (value: boolean) => void; shared?: boolean; board: Board; datasets: DatasetInfo[]; update: (board: Board) => void; add: () => void; create: () => void }) {
   const language=useLocale();
+  const filterSection=useRef<HTMLElement>(null);
   const reportView=useReportView(board.id,presenting);
   const [relationshipGraph,setRelationshipGraph]=useState<RelationshipGraph>({revision:0,relationships:[],positions:{}});
   const [relationshipError,setRelationshipError]=useState('');
@@ -236,13 +238,14 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   useEffect(() => { setState({ boardId: board.id, selections: [] });setFilterUndo(null); }, [board.id]);
   useEffect(() => {if(!agentFilter || !canEdit || agentFilter.boardId !== board.id) return; if(agentFilter.filters.length)setLinking(true); const id = `agent-filter:${agentFilter.datasetId}`;setState(previous => ({boardId:board.id,selections:[...previous.selections.filter(x => x.widgetId !== id),...(agentFilter.filters.length ? [{widgetId:id,datasetId:agentFilter.datasetId,signature:'agent',selection:{label:t("AI 조건 · ")+agentFilter.filters.map(f => f.column + ': ' + (f.values?.join(', ') || `${f.lower ?? ''}–${f.upper ?? ''}`)).join(' · '),conditions:agentFilter.filters}}] : [])]}));setFilterUndo(null);},[agentFilter?.nonce]);
   const active = useMemo(() => !linking || state.boardId !== board.id ? [] : state.selections.filter(item => item.signature === 'agent' || board.widgets.some(widget => widget.placed !== false && widget.id === item.widgetId && widget.datasetId === item.datasetId && chartQueryKey(widget.config) === item.signature)), [board, linking, state]);
+  const enabled=useMemo(()=>enabledFilterSelections(active),[active]);
   const filterUndoGuardKey=useMemo(()=>JSON.stringify({boardId:board.id,role:board.role,shared:board.shared,versions:Object.entries(datasetVersions).sort(([a],[b])=>a.localeCompare(b)),relationships:relationshipRevision,widgets:board.widgets.map(widget=>({id:widget.id,datasetId:widget.datasetId,placed:widget.placed!==false,receive:widget.receiveLinkedFilters!==false,signature:chartQueryKey(widget.config)})).sort((a,b)=>a.id.localeCompare(b.id)),agent:agentFilter?{boardId:agentFilter.boardId,datasetId:agentFilter.datasetId,nonce:agentFilter.nonce,filters:agentFilter.filters}:null}),[board.id,board.role,board.shared,datasetVersions,relationshipRevision,board.widgets,agentFilter?.boardId,agentFilter?.datasetId,agentFilter?.nonce,agentFilter?.filters]);
   const history=filterUndo?.boardId===board.id&&filterUndo.guardKey===filterUndoGuardKey?filterUndo:null;
   useEffect(()=>setFilterUndo(current=>current?.guardKey===filterUndoGuardKey?current:null),[filterUndoGuardKey]);
   const undo=stepFilterHistory(history,-1);
   const redo=stepFilterHistory(history,1);
   const routeIndex=useMemo(()=>indexFilterRoutes(routes),[routes]);
-  const targets=useMemo(()=>dashboardFilterTargets(board.widgets,active,routeIndex),[board.widgets,active,routeIndex]);
+  const targets=useMemo(()=>dashboardFilterTargets(board.widgets,enabled,routeIndex),[board.widgets,enabled,routeIndex]);
   const sourceNames=useMemo(()=>new Map(board.widgets.map(widget=>[widget.id,widgetTitle(widget)])),[board.widgets,language]);
   const relatedFor=(widget:Widget)=>targets.get(widget.id)?.related||[];
   const directFor=(widget:Widget)=>targets.get(widget.id)?.direct||[];
@@ -262,7 +265,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     ...interactiveChartFilters(directFor(selectedChart),relatedFor(selectedChart),relationshipRevision),
   } satisfies ChartDisplayScope):'';
   useEffect(()=>{onChartDisplayScope?.(displayScopeKey?JSON.parse(displayScopeKey):undefined);},[displayScopeKey,onChartDisplayScope]);
-  const contextKey = JSON.stringify(active.map(item => ({datasetId:item.datasetId,conditions:item.selection.conditions})));
+  const contextKey = JSON.stringify(enabled.map(item => ({datasetId:item.datasetId,conditions:item.selection.conditions})));
   useEffect(() => {onContext?.(JSON.parse(contextKey));},[contextKey,onContext]);
   const clear = () => commitFilterState([]);
   const discardFilterState=()=>{setState({boardId:board.id,selections:[]});setFilterUndo(null);};
@@ -353,27 +356,39 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
     <div id="dashboard-export" className={`dashboard-export ${reportView.reading?'reading-export':''}`}>
       <div className="export-only"><h1>{board.name}</h1><p>Prism Data Workspace · {formatDate(new Date().toISOString(),true)}</p>{!presenting&&<ReportDataStatus widgets={board.widgets} datasets={datasets}/>}</div>
       {presenting && <div className="report-context-row"><ReportDataStatus widgets={board.widgets} datasets={datasets}/>{reportView.reading && idleFilters}</div>}
-      {((linking&&active.length>0)||undo||redo) && <section className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
-        <div className="link-description">{active.length>0&&<><Link2 size={16}/><span>{t('적용된 필터')}</span>{filterHelp}<FilterImpact targets={targets} sourceNames={sourceNames}/>
+      {((linking&&active.length>0)||undo||redo) && <section ref={filterSection} className="dashboard-links filtering" aria-label={t('대시보드 연동 필터')}>
+        <div className="link-description">{active.length>0&&<><Link2 size={16}/><span>{t(enabled.length?'적용된 필터':'대시보드 연동 필터')}</span>{filterHelp}<FilterImpact targets={targets} sourceNames={sourceNames}/>
           <button className="text-button" onClick={clear}><RotateCcw size={13}/>{t('전체 초기화')}</button></>}
-          {undo&&<button className="text-button" aria-label={t('Undo linked filter change')} onClick={()=>applyHistory(undo)}><RotateCcw size={13}/>{t('Undo linked filter change')}</button>}
+          {undo&&<button className="text-button" data-filter-undo aria-label={t('Undo linked filter change')} onClick={()=>applyHistory(undo)}><RotateCcw size={13}/>{t('Undo linked filter change')}</button>}
           {redo&&<button className="text-button" onClick={()=>applyHistory(redo)}><Redo2 size={13}/>{t('Redo linked filter change')}</button>}
         </div>
-        {linking&&active.length>0&&<div className="filter-chips" role="status" aria-live="polite">{active.flatMap(item => {
+        {linking&&active.length>0&&<div className="filter-chips" role="status" aria-live="polite">{active.map(item => {
           const source=board.widgets.find(widget=>widget.id===item.widgetId);
+          const pauseLabel=`${t(item.paused?'Resume filter':'Pause filter')} · ${source?widgetTitle(source):t('AI 에이전트')}`;
+          const pause=<button type="button" className="icon-button text-button" aria-label={pauseLabel} title={pauseLabel} onClick={()=>commitFilterState(toggleFilterPause(state.selections,item.widgetId))}>{item.paused?<Play size={13}/>:<Pause size={13}/>}</button>;
           const config=source?.config||({} as ChartConfig);
           const formatCondition=(condition:CrossFilter,index:number)=>item.selection.condition_labels?.[index]||conditionLabel(condition,config);
           const conditions=item.selection.conditions;
-          const remove=(index:number)=>commitFilterState((state.boardId===board.id?state.selections:[]).flatMap(choice=>{
-            if(choice.widgetId!==item.widgetId)return [choice];
-            const next=removeSelectionCondition(choice.selection,index,condition=>formatCondition(condition,choice.selection.conditions.indexOf(condition)));
-            return next?[{...choice,selection:next}]:[];
-          }));
-          if(conditions.length<2)return [<button className="filter-chip" key={item.widgetId} title={`${source?widgetTitle(source):t('AI 에이전트')} · ${item.selection.label}`} aria-label={tr`${item.selection.label} 조건 해제`} onClick={()=>remove(0)}><span>{item.selection.label}</span><X size={12}/></button>];
-          return conditions.map((condition,index)=>{
-            const label=formatCondition(condition,index);
-            return <button className="filter-chip" data-filter-widget-id={item.widgetId} data-filter-condition-index={index} key={`${item.widgetId}:${index}`} title={`${source?widgetTitle(source):t('AI 에이전트')} · ${label}`} aria-label={tr`${label} 조건 해제`} onClick={()=>remove(index)}><span>{label}</span><X size={12}/></button>;
-          });
+          const remove=(index:number,button:HTMLButtonElement)=>{
+            const chips=Array.from(filterSection.current?.querySelectorAll<HTMLButtonElement>('.filter-chip')||[]);
+            const position=chips.indexOf(button);
+            const hadFocus=document.activeElement===button;
+            commitFilterState((state.boardId===board.id?state.selections:[]).flatMap(choice=>{
+              if(choice.widgetId!==item.widgetId)return [choice];
+              const next=removeSelectionCondition(choice.selection,index,condition=>formatCondition(condition,choice.selection.conditions.indexOf(condition)));
+              return next?[{...choice,selection:next}]:[];
+            }));
+            if(hadFocus)requestAnimationFrame(()=>{
+              if(document.activeElement!==document.body&&document.activeElement!==button)return;
+              const remaining=filterSection.current?.querySelectorAll<HTMLButtonElement>('.filter-chip');
+              (remaining?.[Math.min(position,remaining.length-1)]||filterSection.current?.querySelector<HTMLButtonElement>('[data-filter-undo]'))?.focus();
+            });
+          };
+          const labels=conditions.length<2?[item.selection.label]:conditions.map(formatCondition);
+          return <span className={`filter-source${item.paused?' paused':''}`} key={item.widgetId}>
+            {pause}{item.paused&&<small>{t('Paused')}</small>}
+            {labels.map((label,index)=><button type="button" className="filter-chip" data-filter-widget-id={item.widgetId} data-filter-condition-index={index} key={index} title={`${source?widgetTitle(source):t('AI 에이전트')} · ${label}`} aria-label={tr`${label} 조건 해제`} onClick={event=>remove(index,event.currentTarget)}><span>{label}</span><X size={12}/></button>)}
+          </span>;
         })}</div>}
       </section>}
       {presenting && !placed.length ? <p className="report-no-widgets" role="status">{t('배치된 위젯이 없는 대시보드입니다.')}</p> :

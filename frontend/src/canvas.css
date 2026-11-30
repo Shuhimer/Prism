@@ -181,3 +181,4 @@
 .dashboard-widget .dashboard-chart-empty { flex:1; min-height:0; justify-content:safe center; overflow:auto; padding:12px; }
 .dashboard-chart-empty p { max-width:100%; }
 .empty-filter-value { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.filter-source{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:100%}.filter-source.paused .filter-chip{border-style:dashed}.filter-source.paused small{color:var(--text-muted)}

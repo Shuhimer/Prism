@@ -44,7 +44,7 @@ def chart_checks(review,page,url,client):
     low=client.post(f'/api/datasets/{dataset}/chart',json=ranking_config('low')).json()
     assert [row['rank'] for row in low['data'] if row['original_x']==1]==[2,2,1]
     page.wait_for_load_state('networkidle')
-    expect(page.get_by_role('button',name='Export chart image',exact=True)).to_be_enabled(timeout=30000)
+    expect(page.get_by_role('button',name='Export chart',exact=True)).to_be_enabled(timeout=30000)
     review.exports(page)
     with page.expect_response(lambda r:'/api/dashboards/' in r.url and r.request.method=='PUT') as saved:
         page.get_by_role('button',name='Send to dashboard',exact=True).click()

@@ -4,7 +4,9 @@ import {HelpTip} from '../inputs/HelpTip';
 import {chartGuidance} from './chartGuidance';
 import {requestChartPreview} from './previewScheduler';
 import {t} from '../../i18n';
-import {ChartView,exportImage,type ChartInstance} from './ChartView';
+import {chartExportActions} from './chartExport';
+import {useContextMenu} from '../context-menu/ContextMenu';
+import {ChartView,type ChartInstance} from './ChartView';
 import {chartOption} from './localizedChartOptions';
 import {chartComputation,chartInputIssues,chartQueryKey,chartResultKey,chartRenderKey} from './builderContract';
 import {useLocale} from '../../i18n';
@@ -12,6 +14,7 @@ import type {ChartConfig,ChartResult,Dataset} from '../../types';
 
 /** Fetch and mount only visible cards. Keep completed data when scrolling back. */
 export function BatchChartPreview({dataset,version,config,showTitle=false,onSave,onEdit,canSave}:{dataset:Dataset;version:string;config:ChartConfig;onSave:(config:ChartConfig[])=>void;canSave:boolean;showTitle?:boolean;onEdit?:()=>void}){
+ const contextMenu=useContextMenu();
  const node=useRef<HTMLElement|null>(null),chart=useRef<ChartInstance|null>(null);
  const [visible,setVisible]=useState(false),[computed,setComputed]=useState<{key:string;value:ChartResult}|null>(null);
  const [error,setError]=useState(''),[retry,setRetry]=useState(0),[loading,setLoading]=useState(false);
@@ -41,7 +44,7 @@ export function BatchChartPreview({dataset,version,config,showTitle=false,onSave
  const title=(showTitle||config.auto_title)&&config.title ? config.title : `${config.x} × ${config.y}`;
  return <article ref={node} className="panel batch-chart-card" aria-label={title}>
   <div className="preview-heading"><div className="chart-preview-title"><h3 title={config.title}>{title}</h3><HelpTip label={t('How to read this chart')}>{t(chartGuidance[config.kind].read)}</HelpTip></div><div className="preview-actions">{onEdit&&<button type="button" className="icon-button" aria-label={`${t('Edit chart')} · ${title}`} title={t('Edit chart')} onClick={onEdit}><Pencil size={16}/></button>}
-   <button type="button" className="icon-button" title={t('PNG 이미지')} aria-label={`${t('PNG 이미지')} · ${title}`} disabled={!result||!visible} onClick={()=>exportImage(chart.current,config.title,'png')}><ArrowDownToLine size={16}/></button>
+   <button type="button" className="icon-button" aria-haspopup="menu" title={t('Export chart')} aria-label={`${t('Export chart')} · ${title}`} disabled={!result||!visible} onClick={event=>contextMenu(event,chartExportActions(chart.current,result,title))}><ArrowDownToLine size={16}/></button>
    <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${title}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
   </div></div>
   <div className="batch-chart-viewport">{issues.length?<p className="small-note" role="alert">{issues.map(t).join(' · ')}</p>:error?<div className="batch-chart-placeholder" role="alert"><p>{error}</p><button type="button" className="button" onClick={()=>{setError('');setRetry(value=>value+1);}}>{t('다시 시도')}</button></div>:option?<ChartView compact option={option} onReady={value=>{chart.current=value;}}/>:<div className="batch-chart-placeholder" role="status">{t(visible&&loading?'Loading chart…':'Charts load as you scroll.')}</div>}</div>

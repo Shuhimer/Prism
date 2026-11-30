@@ -1,4 +1,11 @@
 {
+  "Export chart": "تصدير المخطط",
+  "Chart result rows (CSV)": "صفوف نتائج المخطط (CSV)",
+  "Pause filter": "إيقاف عامل التصفية مؤقتًا",
+  "Resume filter": "استئناف عامل التصفية",
+  "Bar value position": "موضع تسميات القيم",
+  "Inside bars": "داخل الأشرطة",
+  "Outside bar ends": "خارج نهايات الأشرطة",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

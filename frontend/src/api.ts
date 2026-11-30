@@ -116,13 +116,13 @@ export function download(content: BlobPart, filename: string, mime = 'applicatio
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function downloadJSON(value: unknown, name: string) { download(JSON.stringify(value, null, 2), name); }
+export function csvCell(value: unknown) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^\s*[=+@\-\t\r]/.test(text) && typeof value !== 'number') text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
 export function csvText(rows: Record<string, unknown>[], columns: string[]) {
-  const cell = (value: unknown) => {
-    let text = value === null || value === undefined ? '' : String(value);
-    if (/^\s*[=+@\-\t\r]/.test(text) && typeof value !== 'number') text = `'${text}`;
-    return `"${text.replaceAll('"', '""')}"`;
-  };
-  return '\uFEFF' + [columns.map(cell).join(','), ...rows.map(row => columns.map(col => cell(row[col])).join(','))].join('\r\n');
+  return '\uFEFF' + [columns.map(csvCell).join(','), ...rows.map(row => columns.map(col => csvCell(row[col])).join(','))].join('\r\n');
 }
 
 export async function waitJob(initial: Job, onStatus?: (job: Job) => void, signal?: AbortSignal): Promise<Job> {

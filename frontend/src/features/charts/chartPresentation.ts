@@ -5,6 +5,7 @@ import {axisDimensions,paddedAxisExtent,resolveAxisExtent,type AxisLimits,type P
 type Axis=Exclude<NonNullable<EChartsOption['xAxis']|EChartsOption['yAxis']>,unknown[]>;
 
 export const barValueLabelKinds: ReadonlySet<ChartKind> = new Set(['bar', 'horizontal', 'stacked', 'grouped', 'percent_stacked']);
+export const outsideBarValueLabelKinds: ReadonlySet<ChartKind> = new Set(['bar', 'horizontal', 'grouped']);
 
 export function updateChartPresentation(config:ChartConfig,patch:ChartPresentation):ChartConfig {
  const presentation={...config.presentation,...patch};
@@ -167,7 +168,10 @@ export function applyChartPresentation(option:EChartsOption,settings:ChartPresen
  }
  if(settings.show_bar_values&&kind&&barValueLabelKinds.has(kind)&&result.series){
   const series=Array.isArray(result.series)?result.series:[result.series];
-  result.series=series.map(item=>item.type!=='bar'?item:{...item,label:{...item.label,show:true,position:'inside',
+  // ECharts resolves outside to the signed end of each bar, including horizontal
+  // and inverted axes. Stacked segments keep labels inside their own segment.
+  const position=settings.bar_value_position==='outside'&&outsideBarValueLabelKinds.has(kind)?'outside':'inside';
+  result.series=series.map(item=>item.type!=='bar'?item:{...item,label:{...item.label,show:true,position,
    formatter:(params:unknown)=>{
     const data=(params as {data?:{valueEvidence?:{value?:unknown};sourceRow?:{value?:unknown}}}).data;
     const row=data?.valueEvidence??data?.sourceRow;

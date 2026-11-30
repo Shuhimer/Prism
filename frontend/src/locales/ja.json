@@ -1,4 +1,11 @@
 {
+  "Export chart": "チャートをエクスポート",
+  "Chart result rows (CSV)": "チャートの結果行 (CSV)",
+  "Pause filter": "フィルターを一時停止",
+  "Resume filter": "フィルターを再開",
+  "Bar value position": "値ラベルの位置",
+  "Inside bars": "棒の内側",
+  "Outside bar ends": "棒の先端の外側",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

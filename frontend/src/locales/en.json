@@ -1,4 +1,8 @@
 {
+  "Export chart": "Export chart",
+  "Chart result rows (CSV)": "Chart result rows (CSV)",
+  "Resume filter": "Resume filter",
+  "Pause filter": "Pause filter",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",
@@ -39,6 +43,9 @@
   "The line is outside the manual axis range.": "The line is outside the manual axis range.",
   "Swap positions": "Swap positions",
   "Show bar values": "Show bar values",
+  "Bar value position": "Bar value position",
+  "Inside bars": "Inside bars",
+  "Outside bar ends": "Outside bar ends",
   "Redo linked filter change": "Redo linked filter change",
   "Undo linked filter change": "Undo linked filter change",
   "No numeric summaries are available for this dataset.": "No numeric summaries are available for this dataset.",

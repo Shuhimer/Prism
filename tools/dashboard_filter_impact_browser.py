@@ -55,6 +55,13 @@ def check(dist, output):
                                   r.request.method == 'POST' and r.request.post_data_json.get('related_filters')) as filtered:
             source.get_by_role('combobox').select_option(label='region: East')
         assert filtered.value.json()['source_rows'] == 1, filtered.value.json()
+        page.get_by_role('button', name='필터 일시 중지 · 지역별 매출').click()
+        expect(page.locator('.filter-source.paused .filter-chip')).to_have_count(1)
+        expect(page.get_by_role('button', name='적용 대상 (0)')).to_be_visible()
+        page.locator('.dashboard-links.filtering').screenshot(path=str(output / 'paused-filter.png'))
+        page.get_by_role('button', name='필터 다시 적용 · 지역별 매출').click()
+        expect(page.locator('.filter-source.paused')).to_have_count(0)
+        expect(page.get_by_role('button', name='적용 대상 (2)')).to_be_visible()
         page.get_by_role('button', name='적용 대상 (2)').click()
         dialog = page.get_by_role('dialog', name='필터 적용 범위')
         for title, basis in [('제품별 매출', '같은 데이터셋'), ('반품 사유', '데이터 관계로 연결됨'),

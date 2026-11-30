@@ -1,4 +1,11 @@
 {
+  "Export chart": "Экспорт диаграммы",
+  "Chart result rows (CSV)": "Строки результата диаграммы (CSV)",
+  "Pause filter": "Приостановить фильтр",
+  "Resume filter": "Возобновить фильтр",
+  "Bar value position": "Положение подписей значений",
+  "Inside bars": "Внутри столбцов",
+  "Outside bar ends": "За концами столбцов",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

@@ -1,4 +1,11 @@
 {
+  "Export chart": "Exporter le graphique",
+  "Chart result rows (CSV)": "Lignes de résultats du graphique (CSV)",
+  "Pause filter": "Suspendre le filtre",
+  "Resume filter": "Réactiver le filtre",
+  "Bar value position": "Position des valeurs",
+  "Inside bars": "Dans les barres",
+  "Outside bar ends": "Au-delà des extrémités",
   "Quick X selection": "Quick X selection",
   "Quick Y selection": "Quick Y selection",
   "Previous column": "Previous column",

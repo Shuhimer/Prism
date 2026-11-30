@@ -1,4 +1,8 @@
 {
+  "Export chart": "차트 내보내기",
+  "Chart result rows (CSV)": "차트 결과 행 (CSV)",
+  "Resume filter": "필터 다시 적용",
+  "Pause filter": "필터 일시 중지",
   "Quick X selection": "X축 빠른 선택",
   "Quick Y selection": "Y축 빠른 선택",
   "Previous column": "이전 컬럼",
@@ -39,6 +43,9 @@
   "The line is outside the manual axis range.": "기준선이 직접 설정한 축 범위 밖에 있습니다.",
   "Swap positions": "위치 맞바꾸기",
   "Show bar values": "막대에 값 표시",
+  "Bar value position": "막대 값 위치",
+  "Inside bars": "막대 안쪽",
+  "Outside bar ends": "막대 끝 바깥쪽",
   "Redo linked filter change": "연동 필터 변경 다시 실행",
   "Undo linked filter change": "연동 필터 변경 되돌리기",
   "No numeric summaries are available for this dataset.": "이 데이터셋에는 조회할 수치 요약 통계가 없습니다.",

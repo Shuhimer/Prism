@@ -1,5 +1,6 @@
 """Verify discovery and aggregation of the last of 10,000 columns in a real browser."""
 import argparse
+import csv
 import io
 import shutil
 from pathlib import Path
@@ -50,6 +51,14 @@ def verify(review):
         expect(field).to_have_attribute('data-value', 'c9999')
         expect(page.locator('.chart-preview .chart-canvas[data-chart-ready="true"] canvas').first).to_be_visible()
         review.report['selection_to_ready_chart_ms'] = round(1000 * (perf_counter() - started), 1)
+        reads = []
+        page.on('request', lambda r: reads.append(r.url) if r.url.endswith(('/chart', '/query')) else None)
+        page.get_by_role('button', name='Export chart', exact=True).click()
+        with page.expect_download() as downloaded:
+            page.get_by_role('menuitem', name='Chart result rows (CSV)', exact=True).click()
+        with downloaded.value.path().open(encoding='utf-8-sig', newline='') as exported:
+            assert {row['label']: float(row['value']) for row in csv.DictReader(exported)} == sums
+        assert not reads, reads
         review.capture(page, 'wide-chart.png')
         assert not review.report['page_errors'], review.report['page_errors']
         browser.close()
