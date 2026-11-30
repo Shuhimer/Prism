@@ -1,6 +1,6 @@
 import {useChartActivation} from './useChartActivation';
 import {hasEnterableTooltip,listenForTooltipDismissal,pointerTooltipOption} from './tooltipPointerPolicy';
-import {brushNeedsReset} from './brushState';
+import {brushAreasNeedUpdate,brushCursorNeedsUpdate} from './brushState';
 import {selectionHighlights} from './selectionHighlights';
 import {frameTask} from '../../lib/async/frameTask';
 import {brushAreaWithAxisEndpoints,type BrushArea,type BrushMode,type BrushAxisEndpoints} from './chartInteraction';
@@ -46,7 +46,8 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   const interacting = useRef(false);
   const interactionActive = Boolean(selection || rangeSelection);
   interacting.current = interactionActive;
-  const hadSelection = useRef(false);
+  const highlighted = useRef<{selection:ChartSelection;series:EChartsOption['series'];batch:ReturnType<typeof selectionHighlights>} | null>(null);
+  const pendingSelection = useRef<(()=>void)|null>(null);
   const appliedTheme = useRef('');
   const callbacks = useRef({ onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange });
   callbacks.current = { onReady, onSelect, onRangeSelect, onBrushSelect,axisSelections,onParallelRange };
@@ -60,7 +61,15 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const scatterRenderer = new GpuScatter(chart, node, setActiveRenderer);
     gpu.current = scatterRenderer;
     chart.getZr().on('click', scatterRenderer.prepareClick);
-    const finished=()=>{node.dataset.chartReady='true';};chart.on('finished',finished);
+    const finished=()=>{
+      node.dataset.chartReady='true';
+      const apply=pendingSelection.current;
+      if(apply)queueMicrotask(()=>{
+        if(pendingSelection.current!==apply || chart.isDisposed() || progressivePaintPending(chart))return;
+        pendingSelection.current=null;
+        apply();
+      });
+    };chart.on('finished',finished);
     callbacks.current.onReady?.(chart);
     chart.on('click', event => {
       const radarEvent=event as unknown as {componentType?:string;name?:string;radarIndex?:number};
@@ -109,7 +118,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('prism-theme-change', updateTheme);
-    return () => { stopTooltipDismissal();resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); chart.getZr().off('click', scatterRenderer.prepareClick); scatterRenderer.dispose(); gpu.current = null; /* Flush an empty frame to supersede progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
+    return () => { pendingSelection.current=null; stopTooltipDismissal();resizeTask.cancel(); themeTask.cancel(); themeObserver.disconnect(); window.removeEventListener('prism-theme-change', updateTheme); observer.disconnect(); callbacks.current.onReady?.(null);chart.off('finished',finished); chart.getZr().off('click', scatterRenderer.prepareClick); scatterRenderer.dispose(); gpu.current = null; /* Flush an empty frame to supersede progressive paints before disposal. */ chart.clear(); chart.getZr().flush(); chart.dispose(); instance.current = null; };
   }, [awake]);
   useEffect(() => {
     const chart = instance.current;
@@ -132,6 +141,7 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
     }
     if(container.current)container.current.dataset.chartReady='false';
     chart.setOption(rendered, { notMerge: true });
+    highlighted.current=null;
     recordMeasurement('chart_option_submission',performance.now()-started);
     const painted=requestAnimationFrame(()=>recordMeasurement('chart_next_frame',performance.now()-started));
     // Next-frame latency includes scheduling; it is not GPU completion time.
@@ -140,19 +150,41 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   useEffect(() => {
     const chart = instance.current;
     if (!chart) return;
-    if ((onRangeSelect || onBrushSelect) && (rangeSelection || brushNeedsReset(chart,'cursor'))) chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
+    if ((onRangeSelect || onBrushSelect) && brushCursorNeedsUpdate(chart,rangeSelection ? brushType : false)) {
+      chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: rangeSelection ? brushType : false, brushMode: 'single' } });
+    }
   },[awake,language,option,interactionActive,rangeSelection,!!onRangeSelect,!!onBrushSelect,brushType,rendererMode]);
   useEffect(()=>{
     const chart=instance.current;if(!chart)return;
-    if((onRangeSelect||onBrushSelect)&&(selection?.bounds||brushNeedsReset(chart,'areas')))chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
     if(onParallelRange){const axes=(Array.isArray(option.parallelAxis)?option.parallelAxis:[option.parallelAxis]).filter(Boolean) as {id:string;name:string}[];axes.forEach(axis=>{const condition=selection?.conditions.find(c=>c.column===axis.name&&c.operator==='range');chart.dispatchAction({type:'axisAreaSelect',parallelAxisId:axis.id,intervals:condition?[[condition.lower,condition.upper]]:[]},{silent:true});});}
-    if (selection || hadSelection.current) chart.dispatchAction({type:'downplay'});
-    hadSelection.current = !!selection;
-    if (selection) {
-      const series = (Array.isArray(option.series) ? option.series : [option.series]) as { data?: { linkedSelection?: ChartSelection }[] }[];
-      const batch=selectionHighlights(series,selection);
-      if(batch.length)chart.dispatchAction({type:'highlight',batch});
-    }
+    const applyHighlight=()=>{
+      const previous=highlighted.current;
+      if(previous && previous.selection===selection && previous.series===option.series){
+        // A cursor change may recreate symbols while the selected rows stay the same.
+        if(previous.batch.length)chart.dispatchAction({type:'highlight',batch:previous.batch});
+        return;
+      }
+      if(previous?.batch.length)chart.dispatchAction({type:'downplay',batch:previous.batch});
+      highlighted.current=null;
+      if(selection){
+        const series=(Array.isArray(option.series)?option.series:[option.series]) as {data?:{linkedSelection?:ChartSelection}[]}[];
+        const batch=selectionHighlights(series,selection);
+        if(batch.length)chart.dispatchAction({type:'highlight',batch});
+        highlighted.current={selection,series:option.series,batch};
+      }
+    };
+    const afterPaint=(apply:()=>void)=>{
+      if(selection && gpu.current?.usesProgressiveInteraction && progressivePaintPending(chart)){
+        pendingSelection.current=apply;
+      }else apply();
+    };
+    afterPaint(()=>{
+      // Native brush membership and emphasis both need the last progressive chunk.
+      // Updating brush geometry can schedule another paint before emphasis is applied.
+      if((onRangeSelect||onBrushSelect)&&brushAreasNeedUpdate(chart,selection?.bounds))chart.dispatchAction({ type: 'brush', areas: selection?.bounds ? [{ brushType: 'rect', xAxisIndex: 0, yAxisIndex: 0, coordRange: selection.bounds }] : [] });
+      afterPaint(applyHighlight);
+    });
+    return ()=>{pendingSelection.current=null;};
   }, [awake, language, option, selection, rangeSelection, !!onRangeSelect, !!onBrushSelect, !!onParallelRange, brushType, rendererMode]);
   const rendererStatus = activeRenderer === 'webgl' ? t('WebGL 활성') : activeRenderer === 'fast-canvas' ? t('빠른 Canvas 활성') : t('Canvas 활성');
   return <>{scatter && !compact && <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>
@@ -171,6 +203,10 @@ export function ChartView({ defer=false, compact = false, option, onReady, class
   </label>}<div className={`chart-canvas ${onSelect ? 'interactive-chart' : ''} ${className}`} ref={container} aria-busy={!awake} data-chart-deferred={awake?undefined:"true"} style={{ position: 'relative' }} title={accessibleLabel ?? (compact ? undefined : t("자동 모드는 산점도·버블 차트의 점이 1,000개 이상이고 소프트웨어 렌더러로 감지되지 않는 WebGL을 사용할 수 있을 때 활성화됩니다. 선택·브러시 조작 중이거나 WebGL을 사용할 수 없으면 Canvas로 표시합니다."))} role="img" aria-label={accessibleLabel ?? (onSelect ? t("항목을 클릭하면 다른 차트가 필터링되는 시각화") : t("데이터 시각화 차트"))} /></>;
 }
 
+
+function progressivePaintPending(chart:ChartInstance) {
+  return (chart as unknown as {_scheduler?:{unfinished?:boolean}})._scheduler?.unfinished===true;
+}
 
 export function exportImage(chart: ChartInstance | null, name: string, type: 'png' | 'svg') {
   if (!chart||chart.isDisposed()) return;

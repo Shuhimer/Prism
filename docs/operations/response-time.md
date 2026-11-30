@@ -107,6 +107,14 @@ PRISM_BENCHMARK_PYTHON="$PWD/.venv/bin/python" node tools/chart_render_benchmark
   --modes canvas fast-canvas --points 200000 --repeats 1 --report /tmp/prism-fast-canvas.json
 ```
 
+빠른 Canvas에서 영역 선택을 켜면 ECharts가 점마다 선택할 수 있는 도형을 만듭니다. 로컬 Chromium의 900×500 화면에서 합성 산점도 10만 점을 이 상태로 그렸을 때, 한 번에 처리하는 점을 400개에서 5,000개로 조정하자 전체 그리기 시간이 29.78초에서 3.32초로 줄었습니다(조건별 1회). 같은 실험의 첫 설정 호출은 0.38초와 0.40초였습니다. 이때 가장 긴 프레임 간격은 467ms에서 567ms로 늘었습니다. 같은 환경에서 개선 후 20만 점 산점도를 모두 그리는 데는 16.48초가 걸렸습니다. 사용자 환경에서는 실제 포인터 입력 지연도 함께 측정하세요.
+
+24,001행 산점도에서 두 점만 둘러싸는 영역 선택, 연결된 막대의 집계, 선택 해제 후 전체 건수 복원은 다음 명령으로 확인합니다.
+
+```bash
+.venv/bin/python tools/scatter_fast_canvas_browser.py --output /tmp/prism-scatter-interaction
+```
+
 WebGL에서는 마우스가 같은 점에 머물고 좌표와 스타일이 그대로면 점을 다시 그리지 않습니다. 다른 점을 가리키면 이전 점과 새 점을 포함한 사각형 안의 픽셀을 원래 순서로 합성합니다. 점이 밀집된 정도와 GPU에 따라 이득이 다릅니다. 확대·축소, 범례 변경, 캔버스 크기 변경 후에는 새 화면의 좌표를 사용합니다. 대시보드의 영역 선택 도구와 선택 영역이 이미 비어 있으면 초기화 호출도 생략합니다.
 
 ```bash

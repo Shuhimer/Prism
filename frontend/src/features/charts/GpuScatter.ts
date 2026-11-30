@@ -5,6 +5,8 @@ import type { EChartsOption } from 'echarts';
 export const GPU_SCATTER_THRESHOLD = 1000;
 export const FAST_CANVAS_THRESHOLD = 10_000;
 const FAST_CANVAS_CHUNK = 5_000;
+// Larger exact batches spread Canvas painting over fewer frames while retaining one hit target per datum.
+const INTERACTIVE_CANVAS_CHUNK = 5_000;
 export type ChartRenderer = 'webgl' | 'canvas' | 'fast-canvas';
 export type ChartRendererMode = 'auto' | ChartRenderer;
 export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpipe|software|microsoft basic|warp/i.test(name);
@@ -88,6 +90,20 @@ export function fastCanvasOption(option: EChartsOption, eligible = fastCanvasSer
   } : item;
   return { ...option, series: Array.isArray(option.series) ? option.series.map(item => apply(item as Series)) : apply(option.series as Series) } as EChartsOption;
 }
+
+const progressiveKeys = ['progressive', 'progressiveThreshold', 'progressiveChunkMode'] as const;
+function interactiveCanvasSeries(option: EChartsOption) {
+  if (!hasScatterRenderer(option) || option.baseOption || option.media?.length
+    || option.options?.length || progressiveKeys.some(key => option[key] != null)) return;
+  return new Set(getSeries(option).filter(item => isCartesianScatter(item) && Array.isArray(item.data)
+    && item.data.length >= FAST_CANVAS_THRESHOLD && !item.large
+    && progressiveKeys.every(key => item[key] == null)));
+}
+
+function interactiveCanvasOption(option: EChartsOption, eligible: Set<Series>): EChartsOption {
+  const apply = (item: Series) => eligible.has(item) ? { ...item, progressive: INTERACTIVE_CANVAS_CHUNK } : item;
+  return { ...option, series: Array.isArray(option.series) ? option.series.map(item => apply(item as Series)) : apply(option.series as Series) } as EChartsOption;
+}
 // Isolate ECharts internals behind feature checks. Its own affine matrix is
 // absent for nonlinear/broken scales; unknown renderer versions use public APIs.
 type ScatterRuntime = {
@@ -147,7 +163,15 @@ export function legendSelections(chart:EChartsType):{selected?:Record<string,boo
 const originals = new WeakMap<EChartsType, EChartsOption>();
 export const originalChartOption = (chart: EChartsType): EChartsOption => {
   const current = chart.getOption() as EChartsOption, original = originals.get(chart);
-  return original ? { ...current, series: original.series } : current;
+  if (!original) return current;
+  const restored: EChartsOption = { ...current, series: original.series };
+  // The runtime fills in default progressive settings even when the caller has
+  // left them unset. Keep explicit overrides distinguishable when replaying.
+  for (const key of progressiveKeys) {
+    if (key in original) restored[key] = original[key];
+    else delete restored[key];
+  }
+  return restored;
 };
 
 // ECharts retains its transparent point hit targets, axes, tooltip and legend. Only
@@ -167,6 +191,8 @@ export class GpuScatter {
   private pointSizeLimit:number|undefined;
   private option: EChartsOption | null = null;
   private renderer: ChartRenderer = 'canvas';
+  private progressiveInteraction = false;
+  get usesProgressiveInteraction() { return this.progressiveInteraction; }
   private started = 0;
   private failed = false;
   private software = false;
@@ -236,7 +262,7 @@ export class GpuScatter {
     event.preventDefault();
     this.failed = true;
     if (this.renderer !== 'webgl') return;
-    const option = this.renderOption(originalChartOption(this.chart), 'canvas');
+    const option = this.renderOption(originalChartOption(this.chart), { renderer: 'canvas' });
     this.chart.setOption(option, { notMerge: true });
   };
   private canRenderWebGL(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
@@ -248,31 +274,34 @@ export class GpuScatter {
   private resolveRenderer(option: EChartsOption, interacting: boolean, mode: ChartRendererMode) {
     const fastSeries = mode === 'fast-canvas' && !interacting ? fastCanvasSeries(option) : undefined;
     const renderer: ChartRenderer = fastSeries?.size ? 'fast-canvas' : this.canRenderWebGL(option, interacting, mode) ? 'webgl' : 'canvas';
-    return { renderer, fastSeries };
+    const interactiveSeries = mode === 'fast-canvas' && interacting ? interactiveCanvasSeries(option) : undefined;
+    return { renderer, fastSeries, interactiveSeries };
   }
-  private renderOption(option: EChartsOption, renderer: ChartRenderer, fastSeries?: Set<Series>) {
+  private renderOption(option: EChartsOption, { renderer, fastSeries, interactiveSeries }: {
+    renderer: ChartRenderer; fastSeries?: Set<Series>; interactiveSeries?: Set<Series>;
+  }) {
     this.outline=null;
     this.started = performance.now();
     originals.set(this.chart, option); this.option = option;
     this.invalidate();
     this.renderer = renderer;
+    this.progressiveInteraction = Boolean(interactiveSeries?.size);
     this.host.dataset.renderer = renderer;
     this.onRenderer?.(renderer);
     this.canvas.style.display = renderer === 'webgl' ? 'block' : 'none';
     if (renderer === 'fast-canvas') return fastCanvasOption(option, fastSeries);
-    if (renderer === 'canvas') return option;
+    if (renderer === 'canvas') return interactiveSeries?.size ? interactiveCanvasOption(option, interactiveSeries) : option;
     return { ...option, series: getSeries(option).map(item => item.type==='scatter'?{ ...item, itemStyle: { ...item.itemStyle, opacity: 0 }, emphasis: { ...item.emphasis, itemStyle: { opacity: 0 } } }:item) } as EChartsOption;
   }
   apply(option: EChartsOption, interacting = false, mode: ChartRendererMode = 'auto') {
-    const { renderer, fastSeries } = this.resolveRenderer(option, interacting, mode);
-    return this.renderOption(option, renderer, fastSeries);
+    return this.renderOption(option, this.resolveRenderer(option, interacting, mode));
   }
   updateRenderer(interacting: boolean, mode: ChartRendererMode) {
     if (!this.option) return null;
-    const { renderer, fastSeries } = this.resolveRenderer(this.option, interacting, mode);
-    if (renderer === this.renderer) return null;
+    const next = this.resolveRenderer(this.option, interacting, mode);
+    if (next.renderer === this.renderer && Boolean(next.interactiveSeries?.size) === this.progressiveInteraction) return null;
     // A renderer transition preserves the chart's current legend and zoom state.
-    return this.renderOption(originalChartOption(this.chart), renderer, fastSeries);
+    return this.renderOption(originalChartOption(this.chart), next);
   }
   private draw = () => {
     if (this.renderer !== 'webgl' || !this.gl || !this.program || !this.option) return;

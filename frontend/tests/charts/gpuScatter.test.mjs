@@ -303,19 +303,65 @@ test('fast Canvas resumes across repeated exact transitions and leaves zoom, leg
     for (let i = 0; i < 2; i++) {
       assert.equal(host.dataset.renderer, 'fast-canvas');
       assert.equal(current.series[0].large, true);
-      current = { ...current, xAxis: [original.xAxis], yAxis: [original.yAxis], dataZoom: zoom, legend, visualMap: [] };
+      current = { ...current, xAxis: [original.xAxis], yAxis: [original.yAxis], dataZoom: zoom, legend, visualMap: [], progressive: 400, progressiveThreshold: 3000 };
       assert.equal(gpu.updateRenderer(false, 'fast-canvas'), null);
       assert.equal(originalChartOption(chart).series, original.series);
       const fallback = gpu.updateRenderer(true, 'fast-canvas');
-      assert.equal(fallback.series, original.series);
+      assert.deepEqual(fallback.series[0], { ...original.series[0], progressive: 5_000 });
+      assert.equal(fallback.series[0].data, original.series[0].data);
+      assert.equal(fallback.progressive, undefined);
+      assert.equal(gpu.usesProgressiveInteraction, true);
+      assert.equal(gpu.updateRenderer(true, 'fast-canvas'), null);
       assert.equal(fallback.dataZoom, zoom);
       assert.equal(fallback.legend, legend);
       assert.equal(host.dataset.renderer, 'canvas');
       current = fallback;
       current = gpu.updateRenderer(false, 'fast-canvas');
+      assert.equal(gpu.usesProgressiveInteraction, false);
     }
     assert.equal(gpu.updateRenderer(false, 'canvas').series, original.series);
     assert.equal(host.dataset.renderer, 'canvas');
+  } finally {
+    gpu.dispose();
+    globalThis.document = savedDocument;
+  }
+});
+
+test('exact Canvas tunes large bubbles during interaction and respects explicit progressive settings', () => {
+  const savedDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ style: {}, setAttribute() {}, addEventListener() {}, removeEventListener() {}, remove() {} }) };
+  const size = values => Math.sqrt(values[2]);
+  const bubble = { ...fastOption().series[0], symbolSize: size };
+  const small = fastOption(10).series[0];
+  const overlay = { type: 'line', silent: true, showSymbol: false, z: 1, data: [[0, 0], [1, 1]] };
+  const original = { ...fastOption(0), series: [bubble, small, overlay] };
+  let current = original, optionReads = 0;
+  const chart = { on() {}, off() {}, getOption() { optionReads++; return current; } };
+  const gpu = new GpuScatter(chart, { dataset: {}, appendChild() {} });
+  try {
+    assert.equal(gpu.apply(original, false, 'fast-canvas'), original);
+    current = gpu.updateRenderer(true, 'fast-canvas');
+    assert.equal(gpu.usesProgressiveInteraction, true);
+    assert.equal(current.series[0].symbolSize, size);
+    assert.equal(current.series[0].data, bubble.data);
+    assert.equal(current.series[1], small);
+    assert.equal(current.series[2], overlay);
+    assert.equal(gpu.updateRenderer(true, 'fast-canvas'), null);
+    assert.equal(optionReads, 1);
+    assert.equal(originalChartOption(chart).series, original.series);
+    assert.equal(gpu.updateRenderer(true, 'canvas').series, original.series);
+    assert.equal(gpu.usesProgressiveInteraction, false);
+
+    for (const overrides of [{ progressive: 0 }, { progressive: 300 }, { progressiveThreshold: 20_000 }, { progressiveChunkMode: 'mod' }]) {
+      const globalOverride = { ...original, ...overrides };
+      const seriesOverride = { ...original, series: [{ ...bubble, ...overrides }] };
+      for (const source of [globalOverride, seriesOverride]) {
+        assert.equal(gpu.apply(source, true, 'fast-canvas'), source);
+        assert.equal(gpu.usesProgressiveInteraction, false);
+      }
+    }
+    assert.equal(gpu.apply({ ...original, series: [small] }, true, 'fast-canvas').series[0], small);
+    assert.equal(gpu.usesProgressiveInteraction, false);
   } finally {
     gpu.dispose();
     globalThis.document = savedDocument;
