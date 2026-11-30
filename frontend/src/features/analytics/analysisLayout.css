@@ -229,6 +229,8 @@
 .analysis-results>.section-heading { flex-wrap:wrap;gap:10px; }
 .analysis-results>.section-heading>.analysis-result-actions { display:flex;flex:1;justify-content:flex-end;gap:8px;padding:0;min-width:0;margin:0;border:0; }
 .analysis-results>.section-heading>.analysis-result-actions select { max-width:190px; }
+.analysis-results .analysis-result-table .section-heading .result-table-actions { display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap; }
+.analysis-result-table .result-table-actions>.button { min-height:36px; }
 .analysis-results>.diagnostic-picker { display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:8px 20px;border-bottom:1px solid var(--divider); }
 .analysis-results>.diagnostic-picker>.field { flex:0 1 300px;margin:0; }
 .analysis-results>.diagnostic-picker>.small-note { flex:1 1 240px;margin:0; }

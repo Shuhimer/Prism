@@ -104,3 +104,15 @@
   .builder-layout > .config-panel { grid-template-columns:minmax(0,1fr); }
   .builder-layout > .config-panel > * { min-width:0; }
 }
+
+/* Align bar shortcuts with the preview heading and allow the row to wrap. */
+.chart-preview > .chart-bar-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin:4px 23px 12px;
+}
+@media(max-width:700px) {
+  .chart-preview > .chart-bar-actions { margin-inline:16px; }
+}

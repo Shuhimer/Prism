@@ -138,6 +138,9 @@
 .canvas-guidance, .canvas-zoom-controls { display: flex; align-items: center; }
 .canvas-guidance { flex: 1 1 auto; min-width: 0; gap: 14px; }
 .canvas-zoom-controls { margin-inline-start: auto; gap: 4px; }
+.canvas-zoom-controls .icon-button {min-height: 32px; min-width: 32px;}
+.canvas-zoom-controls .canvas-fit-width {width: auto; gap: 5px; padding-inline: 8px; margin-inline-start: 4px;}
+.canvas-zoom-controls .icon-button[aria-pressed="true"] {background: var(--accent-subtle); color: var(--accent);}
 .canvas-zoom-controls > span { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 .dashboard-links.dashboard-filter-hint:not(.filtering) {
   display: inline-flex;
@@ -158,7 +161,7 @@
 @container (max-width: 420px) {
   .canvas-controls { padding-inline: 6px; }
   .canvas-guidance .dashboard-filter-hint > span { display: none; }
-  .canvas-zoom-controls .button { padding-inline: 8px; }
+
 }
 /* Keep PNG geometry stable while ResizeObserver updates the viewing projection. */
 .exporting[data-png-export=true] .canvas-world{transform:var(--png-export-transform)!important}

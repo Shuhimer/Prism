@@ -134,7 +134,7 @@
   font-size: 12px;
   margin: 16px 0 0;
 }
-.settings-local-note summary {display: list-item; cursor: pointer;}
+.settings-warning-title {display: flex; align-items: center; gap: 4px;}
 .settings-local-note p {max-width: 70ch; margin: 8px 0 0; line-height: 1.6;}
 .settings-local-warning {border-inline-start:4px solid var(--warning);background:var(--warning-subtle);padding:14px 16px;border-radius:8px;}
 .settings-identity {display: grid; grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); gap: 14px; padding: 20px 0; border-block: 1px solid var(--divider);}

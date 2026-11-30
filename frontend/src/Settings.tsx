@@ -133,9 +133,11 @@ export function Settings({profile,close,onSaved,onModelsChanged,initial,onTabCha
       }}
     />}
     {tab==='profile'&&profile.mode==='local'&&<div className="settings-local-note settings-local-warning" role="note">
-      <strong>{t('Local mode: no authentication, administrator access')}</strong>
+      <div className="settings-warning-title">
+        <strong>{t('Local mode: no authentication, administrator access')}</strong>
+        <HelpTip label={t('Shared deployment guidance')}>{t('Use authenticated cluster mode for shared deployments.')}</HelpTip>
+      </div>
       <p>{t('Local mode has no authentication. Anyone who can access this service has administrator access.')}</p>
-      <HelpTip label={t('Shared deployment guidance')}>{t('Use authenticated cluster mode for shared deployments.')}</HelpTip>
     </div>}
     {tab==='preferences'&&<Diagnostics/>}
     {tab==='accounts'&&profile.can_manage_accounts&&<><h3>{t("계정 관리")}</h3>{profile.mode==='cluster'&&<p className="small-note">{t("인증 서비스의 계정 ID를 이 워크스페이스에 등록합니다. 계정 생성·비밀번호 발급·초대 메일 발송은 인증 서비스에서 처리합니다. 유효한 워크스페이스 인증을 가진 사용자는 첫 접속 시 구성원으로 등록됩니다.")}</p>}{profile.mode==='cluster'?<form className="account-create" onSubmit={e=>{e.preventDefault();void act(async()=>{await api('/admin/accounts',post({subject,display_name:newName,role:newRole}));setSubject('');setNewName('');setRevision(v=>v+1);setMessage(t("계정을 등록했습니다."));});}}><label className="field"><span>{t("등록할 계정 ID")}</span><input required value={subject} maxLength={200} onChange={e=>setSubject(e.target.value)} disabled={busy}/></label><label className="field"><span>{t("등록할 표시 이름")}</span><input required value={newName} maxLength={80} onChange={e=>setNewName(e.target.value)} disabled={busy}/></label><SelectField label={t("등록할 역할")} value={newRole} options={[{value:'member',label:t("구성원")},{value:'admin',label:t("관리자")}]} onChange={v=>setNewRole(v as typeof newRole)} disabled={busy}/><button className="button primary" disabled={busy||!subject.trim()||!newName.trim()}>{t("계정 등록")}</button></form>:<p className="settings-note">{t("로컬 모드는 한 명의 사용자만 사용합니다. 다중 계정 관리는 서버 모드에서 제공됩니다.")}</p>}
