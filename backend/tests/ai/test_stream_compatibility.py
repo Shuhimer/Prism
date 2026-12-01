@@ -64,3 +64,37 @@ def test_malformed_nested_provider_shapes_are_normalized(payload,stream):
     body=json.dumps(payload).encode()
     if stream:body=b'data: '+body+b'\n\ndata: [DONE]\n\n'
     with pytest.raises(ValueError):read_completion(Response(body),5)
+
+
+def test_complete_message_in_sse_keeps_parallel_tools_separate():
+    calls = [
+        {'id':'a', 'type':'function', 'function':{'name':'describe_screen', 'arguments':'{}'}},
+        {'id':'b', 'type':'function', 'function':{'name':'dataset_metadata', 'arguments':'{"dataset_id":"one"}'}},
+    ]
+    choice = {'message':{'role':'assistant', 'content':None, 'tool_calls':calls}, 'finish_reason':'tool_calls'}
+    wire = b'data: ' + json.dumps({'choices':[choice]}).encode() + b'\n\ndata: [DONE]\n\n'
+    assert read_completion(Response(wire), 5)['choices'][0]['message']['tool_calls'] == calls
+
+
+def test_parallel_deltas_reject_unindexed_continuation():
+    first = [{'index':i, 'id':str(i), 'function':{'name':'describe_screen','arguments':'{'}} for i in range(2)]
+    body = event({'tool_calls':first}) + event({'tool_calls':[{'function':{'arguments':'}'}}]}, 'tool_calls')
+    with pytest.raises(ValueError, match='tool index'):
+        read_completion(Response(body), 5)
+
+
+def test_json_progress_respects_explicit_deadline_but_chat_can_continue(monkeypatch):
+    from app.features import ai_stream
+    clock = [0]
+    monkeypatch.setattr(ai_stream.time, 'monotonic', lambda:clock[0])
+
+    class SlowJson:
+        def iter_content(self, size):
+            for chunk in [b'{"choices":', b'[{"message":{"content":"hello"}}]}']:
+                clock[0] += .75
+                yield chunk
+
+    with pytest.raises(TimeoutError):
+        read_completion(SlowJson(), idle_seconds=1, hard_deadline=1.25)
+    clock[0] = 0
+    assert read_completion(SlowJson(), idle_seconds=1)['choices'][0]['message']['content'] == 'hello'

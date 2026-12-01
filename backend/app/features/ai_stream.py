@@ -85,10 +85,19 @@ def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES, *, hard_
                 text=text_content(delta.get(key))
                 if text:
                     message[key]=message.get(key,'')+text;text_size+=len(text.encode('utf-8'));progress=True
-            for item in delta.get('tool_calls') or []:
+            tool_calls = delta.get('tool_calls') or []
+            for position, item in enumerate(tool_calls):
                 function=item.get('function') or {}
-                index=item.get('index',0)
-                if not isinstance(index,int) or not 0<=index<32:raise ValueError('Invalid tool index')
+                if choice.get('delta') is None:
+                    # Complete messages use list order and normally omit stream indexes.
+                    index = position
+                elif 'index' in item:
+                    index = item['index']
+                elif len(tool_calls) == 1 and len(calls) <= 1:
+                    index = next(iter(calls), 0)
+                else:
+                    raise ValueError('Missing parallel tool index')
+                if type(index) is not int or not 0<=index<32:raise ValueError('Invalid tool index')
                 call=calls.setdefault(index,{'id':'','type':'function','function':{'name':'','arguments':''}})
                 for key,value,target in [('id',item.get('id'),call),('name',function.get('name'),call['function']),('arguments',function.get('arguments'),call['function'])]:
                     if value:
@@ -128,7 +137,7 @@ def read_completion(response, idle_seconds, limit=MAX_COMPLETION_BYTES, *, hard_
         if not events:
             body.extend(pending);pending.clear()
             if len(body)>limit:raise ValueError('Provider response exceeds limit')
-            expires=time.monotonic()+idle_seconds;continue
+            expires=next_expiry();continue
         while b'\n' in pending:
             value,_,rest=pending.partition(b'\n');pending=bytearray(rest)
             line(value)

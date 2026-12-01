@@ -163,6 +163,20 @@ def fixture_csv(rows):
     return target.getvalue().encode()
 
 
+def verify_report_widgets(page, chart_count, statistic_rows):
+    # The initial width fit can leave lower widgets outside the canvas viewport.
+    page.get_by_role('button', name='전체 위젯 맞춤', exact=True).click()
+    items = page.locator('.canvas-item')
+    for widget in items.all():
+        widget.scroll_into_view_if_needed()
+        expect(widget.locator('.canvas-item-content')).to_have_attribute('aria-busy', 'false')
+    expect(items.locator('.loading')).to_have_count(0, timeout=30000)
+    expect(items.locator('.chart-canvas[data-chart-ready="true"]')).to_have_count(chart_count, timeout=30000)
+    grid = items.locator('.analysis-widget').get_by_role('grid')
+    expect(grid).to_have_attribute('aria-rowcount', str(statistic_rows + 1))
+    expect(grid.get_by_role('gridcell').first).to_be_visible()
+
+
 def run_browser(url, provider, output, rows):
     chart_count = provider.report_charts
     widget_count = chart_count + 1 + (1 if chart_count == 6 else 0)
@@ -265,7 +279,7 @@ def run_browser(url, provider, output, rows):
             assert 'PRIVATE_FIXTURE_REASONING' not in panel.inner_text()
             assert not provider.errors, provider.errors
             assert not errors, errors
-            expect(page.locator('.canvas-item .loading')).to_have_count(0, timeout=30000)
+            verify_report_widgets(page, chart_count, len(verified['tables'][0]['rows']))
             page.screenshot(path=str(output / '02-report.png'))
             def assert_markdown_turn():
                 turn = panel.locator('.agent-turn.assistant').filter(has=page.locator('.markdown-view h2', has_text='검증 결과')).last
@@ -354,7 +368,7 @@ def run_browser(url, provider, output, rows):
             page.goto(url + '/?view=work&board=' + saved['id'], wait_until='networkidle')
             expect(dashboard_name).to_have_value(TITLE)
             expect(page.locator('.canvas-item')).to_have_count(widget_count)
-            expect(page.locator('.canvas-item .loading')).to_have_count(0, timeout=30000)
+            verify_report_widgets(page, chart_count, len(verified['tables'][0]['rows']))
             page.screenshot(path=str(output / '07-saved-report.png'))
             assert not api_errors, api_errors
             assert not errors, errors

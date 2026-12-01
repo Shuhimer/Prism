@@ -16,11 +16,18 @@ export async function waitAgentRun(run:AgentRun,signal:AbortSignal,onProgress:(r
       signal.addEventListener('abort',abort,{once:true});
     })});
 }
-export async function requestAgentRun(request:Record<string,unknown>,requestId:string,signal:AbortSignal,onProgress:(reply:AgentReply)=>void,onRun:(id:string)=>void,pending?:{id:string;question_id:string;answer:string}){
-  const lease=pending?undefined:await beginAgentBrowserRun();
+export async function requestAgentRun(request:Record<string,unknown>,requestId:string,signal:AbortSignal,onProgress:(reply:AgentReply)=>void,onRun:(id:string)=>void){
+  const lease=await beginAgentBrowserRun();
   let run:AgentRun;
-  try {run=await api<AgentRun>(pending?`/agent/runs/${pending.id}/answer`:'/agent/runs',{...post(pending?{question_id:pending.question_id,answer:pending.answer}:{request_id:requestId,request,browser_session:lease!.browserSession}),signal});}
-  finally {lease?.finish();}
+  try {run=await api<AgentRun>('/agent/runs',{...post({request_id:requestId,request,browser_session:lease.browserSession}),signal});}
+  finally {lease.finish();}
   onRun(run.id);
+  return waitAgentRun(run,signal,onProgress);
+}
+
+/** The server resumes the saved goal, model and input scope for an accepted answer. */
+export async function answerAgentRun(id:string,questionId:string,answer:string,signal:AbortSignal,onAccepted:()=>void,onProgress:(reply:AgentReply)=>void){
+  const run=await api<AgentRun>(`/agent/runs/${id}/answer`,{...post({question_id:questionId,answer}),signal});
+  onAccepted();
   return waitAgentRun(run,signal,onProgress);
 }

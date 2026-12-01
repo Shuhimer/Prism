@@ -627,3 +627,12 @@ def test_saved_context_preserves_explicit_ui_fields_without_added_chart_defaults
     validated = agent.ChatRequest.model_validate(restored['request'])
     assert validated.context.chart.max_points == 5000
     assert 'board_id' not in restored['request']['context']
+
+
+def test_late_stop_preserves_completed_run_and_its_receipts(run_source, monkeypatch):
+    reply = {'message': 'Report saved', 'applied_assets': [{'kind': 'dashboard', 'id': 'weekly'}]}
+    row = seed(run_source, monkeypatch, state='completed', reply=reply)
+    for _ in range(2):
+        assert runs.cancel(row['id']) == {'id': row['id'], 'state': 'completed'}
+    saved = runs.get(row['id'])
+    assert (saved['revision'], saved['reply']) == (row['revision'], reply)

@@ -556,6 +556,8 @@ def cancel(identifier:str):
     with connection(write=True) as conn:
         accounts.assert_active(conn)
         row=read(conn,identifier)
+        if row['state']=='completed':
+            return {'id':identifier,'state':'completed'}
         queued=cancel_locked(conn,row)
     for job_id in queued:jobs.release_cancelled_future(job_id)
     return {'id':identifier,'state':'cancelled'}
