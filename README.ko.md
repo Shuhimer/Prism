@@ -1,25 +1,48 @@
-# Prism · 데이터 분석 워크스페이스
+# Prism
 
 [English](README.md) · 한국어
 
-Prism은 브라우저에서 데이터를 준비하고, 분석 결과를 대시보드로 공유하는 서비스입니다. 파일을 올리거나 데이터베이스를 연결한 뒤, 컬럼의 분포를 살펴보고 차트와 통계·머신러닝 모델로 질문을 검토할 수 있습니다.
+**Prism은 데이터를 탐색하고 인터랙티브 대시보드를 공유하는 자체 호스팅 분석 서비스입니다.** 분석가는 브라우저에서 데이터를 정리하고 결합한 뒤, 가설을 검정하고 근거가 되는 차트와 통계 결과를 함께 게시할 수 있습니다. 보고서를 보는 사람은 지역·상품·기간을 선택해 관심 있는 데이터를 살펴볼 수 있습니다.
 
-**처음 설치한다면** 개인 PC용 소스·Docker와 팀용 Kubernetes 중 환경을 고르세요. [설치 방식 선택](docs/install/README.ko.md)
+[첫 대시보드 만들기](docs/product/guide/first-dashboard.ko.md) · [Prism 설치](docs/install/README.ko.md) · [서비스 아키텍처](#서비스-아키텍처)
 
-**이미 설치했다면** 예제 매출 CSV를 올리고 지역별 매출을 클릭해 월별 추이가 바뀌는 첫 대시보드를 만들어 보세요. [첫 대시보드 실습](docs/product/guide/first-dashboard.ko.md) · [사용자 가이드](docs/product/user-guide.ko.md)
+![지역별 매출과 월별 추이, 채널별 매출과 이익을 보여주는 대시보드](docs/images/ko-guide/dashboard-report.webp)
 
-![한국어 PC 화면에서 본 Prism 대시보드](docs/images/ko-guide/dashboard-report.webp)
+*실습에서는 거래 1,440건으로 매출 보고서를 만듭니다. 지역 막대를 선택하면 해당 지역의 월별 추이를 볼 수 있습니다.* [예제 CSV로 따라 하기](docs/product/guide/first-dashboard.ko.md)
 
-## Prism에서 하는 일
+## 데이터에서 보고서까지
 
 | 단계 | 할 수 있는 일 |
 | --- | --- |
-| 데이터 준비 | CSV·Parquet·JSON·Excel과 외부 데이터 소스를 등록합니다. 전처리 워크플로우에서 자료형을 바꾸거나 여러 데이터셋을 결합합니다. |
-| 탐색과 시각화 | 컬럼별 분포와 결측을 확인하고, 관심 있는 항목을 필터링하거나 여러 지표를 차트로 비교합니다. |
-| 통계·머신러닝 분석 | 질문에 맞는 검정이나 모델을 선택하고, 결과표·진단 차트·예측 시뮬레이션으로 결과를 해석합니다. |
-| 대시보드와 보고 | 차트·표·분석 결과를 배치합니다. 한 위젯에서 고른 조건으로 다른 위젯을 탐색하고, 팀에 공유하거나 보고서를 예약 발송합니다. |
+| **연결·준비** | CSV·Parquet·JSON·Excel 파일이나 데이터베이스 쿼리를 등록합니다. 전처리 그래프에서 데이터를 결합하고 자료형과 결측값을 처리합니다. [전처리 가이드](docs/product/guide/prepare-data.ko.md) |
+| **탐색·시각화** | 컬럼 분포와 결측을 확인하고 차트 축을 바꾸거나 여러 측정값을 같은 X축으로 비교합니다. [차트 빌더](docs/product/charts.ko.md) |
+| **검정·해석** | ‘지역별 건당 평균 매출이 다른가?’와 같은 질문에서 출발해 적합한 검정을 고릅니다. 집단별 표본 수와 추정치를 확인하고 결과를 차트와 함께 저장합니다. [분석 결과 읽기](docs/product/guide/read-results.ko.md) |
+| **보고·공유** | 캔버스에 차트·표·분석 결과를 배치합니다. 컬럼을 연결해 서로 다른 데이터셋의 위젯을 함께 필터링하고, 보고서를 공유하거나 메일 발송을 예약합니다. [대시보드 가이드](docs/product/dashboards.ko.md) |
 
-AI 모델을 연결하면 현재 워크스페이스의 데이터를 바탕으로 전처리, 차트 구성, 분석, 대시보드 작성을 자연어로 요청할 수 있습니다.
+AI 모델을 연결하면 에이전트가 사용자의 권한 안에서 데이터셋 메타데이터를 살펴보고, 필요한 내용을 되묻고, 분석을 실행해 대시보드를 만들 수 있습니다. [에이전트 사용법](docs/product/agent-app-control.ko.md)
+
+## 서비스 아키텍처
+
+React·TypeScript 클라이언트는 차트 렌더링, 표 탐색, 대시보드 조작을 담당합니다. FastAPI는 접근 권한을 확인하고 서버에서 데이터를 조회합니다. 컬럼 연산에는 Parquet와 Polars를 사용하며, 중간 결과를 디스크에 기록해야 하는 일부 조회에는 DuckDB를 사용합니다.
+
+다음은 팀 배포에서 백그라운드 작업이 실행되는 경로입니다. 대화형 조회는 API가 직접 처리할 수도 있습니다.
+
+```mermaid
+flowchart TD
+    Browser["브라우저 워크스페이스"] --> API["FastAPI"]
+    API -->|작업 등록| DB["PostgreSQL · 카탈로그, 작업, 전송 대기열"]
+    DB -->|대기 작업| Dispatch["Dispatcher"]
+    Dispatch --> Broker["RabbitMQ"]
+    Broker --> Workers["Celery 워커 · 대화형 및 배치"]
+    Workers -->|작업 상태 갱신| DB
+    Workers -->|데이터 조회 및 결과 저장| Store["S3 호환 객체 저장소"]
+    API -->|데이터 및 결과 조회| Store
+```
+
+| 설치 방식 | 구성 |
+| --- | --- |
+| **개인용** | API 프로세스 하나에 SQLite, 로컬 파일, 프로세스 내 작업 큐를 사용합니다. 소스 또는 Docker로 실행합니다. [로컬 설치](docs/install/01-local.ko.md) |
+| **팀용** | Kubernetes에 Helm으로 배포하고 조직 로그인을 연결합니다. API와 워커 수를 별도로 조정하며, 워커를 늘리면 더 많은 작업을 동시에 실행할 수 있습니다. [클러스터 설치](docs/install/02-cluster.ko.md) · [용량 산정](docs/install/reference/cluster-capacity.ko.md) |
 
 ## 문서 목차
 
