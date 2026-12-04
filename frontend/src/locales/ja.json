@@ -1,4 +1,13 @@
 {
+  "Find a person": "ユーザーを検索",
+  "Use account ID": "アカウント ID を入力",
+  "Choose a person": "ユーザーを選択",
+  "Back to parent department": "上位部署に戻る",
+  "More departments": "部署をさらに表示",
+  "More people": "ユーザーをさらに表示",
+  "Previous page": "前のページ",
+  "No people found.": "ユーザーが見つかりません。",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "名前またはアカウント ID で招待できます。リンクを開くにはアクセス権が必要です。データセットにはワークスペースの権限が適用されます。",
   "User guide": "ユーザーガイド",
   "Show average reference line": "平均線を表示",
   "Average (displayed bars)": "平均（表示中の棒）",

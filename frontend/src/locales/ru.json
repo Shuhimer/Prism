@@ -1,4 +1,13 @@
 {
+  "Find a person": "Найти пользователя",
+  "Use account ID": "Ввести ID аккаунта",
+  "Choose a person": "Выбрать пользователя",
+  "Back to parent department": "В вышестоящий отдел",
+  "More departments": "Ещё отделы",
+  "More people": "Ещё пользователи",
+  "Previous page": "Предыдущая страница",
+  "No people found.": "Пользователи не найдены.",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "Приглашайте по имени или ID аккаунта. Для открытия ссылки требуется доступ. Для наборов данных действуют права рабочего пространства.",
   "User guide": "Руководство пользователя",
   "Show average reference line": "Показать линию среднего",
   "Average (displayed bars)": "Среднее по видимым столбцам",

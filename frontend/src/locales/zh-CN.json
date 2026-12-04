@@ -1,4 +1,13 @@
 {
+  "Find a person": "搜索用户",
+  "Use account ID": "输入账户 ID",
+  "Choose a person": "选择用户",
+  "Back to parent department": "返回上级部门",
+  "More departments": "更多部门",
+  "More people": "更多用户",
+  "Previous page": "上一页",
+  "No people found.": "未找到用户。",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "通过姓名或账户 ID 邀请用户。打开链接需要访问权限。数据集仍受工作区权限约束。",
   "User guide": "用户指南",
   "Show average reference line": "显示平均参考线",
   "Average (displayed bars)": "平均值（显示的柱条）",

@@ -4,6 +4,15 @@ metadata:
   name: {{ include "prism.name" . }}
 data:
   DATA_VIZ_MODE: cluster
+  {{- with .Values.runtime.directoryProvider }}
+  PRISM_DIRECTORY_PROVIDER: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.runtime.directoryUrl }}
+  PRISM_DIRECTORY_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.runtime.directoryTimeoutSeconds }}
+  PRISM_DIRECTORY_TIMEOUT_SECONDS: {{ . | quote }}
+  {{- end }}
   PRISM_DEFAULT_TIMEZONE: {{ .Values.runtime.defaultTimezone | quote }}
   PRISM_DEFAULT_LANGUAGE: {{ .Values.runtime.defaultLanguage | quote }}
   PRISM_WORKSPACE_ADMINS: {{ toJson .Values.runtime.workspaceAdmins | quote }}

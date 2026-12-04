@@ -92,21 +92,24 @@ def main():
   schedule='ux-schedule-'+stamp
   assert p.request.put(base+'/api/report-schedules/'+schedule,data={'name':'주간 영업 보고서','board_id':board,'recipients':['reports@example.test'],'enabled':False}).ok
   def account_choices(route):
-   response=route.fetch();value=response.json();value['accounts']+= [{'subject':'ui-fixture-a','display_name':'후보 A','status':'active'},{'subject':'ui-fixture-b','display_name':'후보 B','status':'active'}];route.fulfill(response=response,json=value)
-  p.route('**/api/admin/accounts?*',account_choices)
+   response=route.fetch();value=response.json();value['items']+= [{'subject':'ui-fixture-a','display_name':'후보 A','status':'active'},{'subject':'ui-fixture-b','display_name':'후보 B','status':'active'}];route.fulfill(response=response,json=value)
+  p.route('**/api/directory/people?*',account_choices)
   p.get_by_role('button',name='설정 열기',exact=True).click();p.locator('.settings-nav-group button').filter(has_text='SMTP').click()
   ownership=p.locator('.settings-content .action-disclosure');ownership.locator('summary').click()
   assert p.locator('.settings-content>h3').bounding_box()['y']<ownership.bounding_box()['y']
   expect(ownership.locator('.action-disclosure-body')).to_have_attribute('aria-busy','false')
-  select_value(ownership.get_by_label(L('Report schedule'),exact=True),schedule);select_value(ownership.get_by_label(L('New owner'),exact=True),'ui-fixture-a')
+  def choose_owner(subject):
+   ownership.get_by_role('button',name=L('New owner'),exact=True).click()
+   ownership.locator('.principal-result-page li button').filter(has_text=subject).click()
+  select_value(ownership.get_by_label(L('Report schedule'),exact=True),schedule);choose_owner('ui-fixture-a')
   review=ownership.get_by_role('checkbox').nth(0);resume=ownership.get_by_role('checkbox').nth(1);review.check();resume.check()
-  select_value(ownership.get_by_label(L('New owner'),exact=True),'ui-fixture-b');expect(review).not_to_be_checked();expect(resume).not_to_be_checked()
+  choose_owner('ui-fixture-b');expect(review).not_to_be_checked();expect(resume).not_to_be_checked()
   expect(ownership.get_by_role('button',name=L('Transfer ownership'),exact=True)).to_be_disabled()
-  select_value(ownership.get_by_label(L('New owner'),exact=True),profile['subject']);review.check()
+  choose_owner(profile['subject']);review.check()
   for width,theme in [(1440,'light'),(1440,'dark'),(390,'light')]:
    p.set_viewport_size({'width':width,'height':1000});p.evaluate('(theme)=>document.documentElement.dataset.theme=theme',theme);ownership.scroll_into_view_if_needed();shot(f'05-report-ownership-{theme}-{width}')
    assert ownership.bounding_box()['width']<=width
-  p.set_viewport_size({'width':1440,'height':1000});select_value(ownership.get_by_label(L('New owner'),exact=True),profile['subject']);review.check()
+  p.set_viewport_size({'width':1440,'height':1000});choose_owner(profile['subject']);review.check()
   ownership.get_by_role('button',name=L('Transfer ownership'),exact=True).click();expect(ownership.get_by_role('status')).to_contain_text(L('Schedule ownership transferred. Historical deliveries were not resent.'),timeout=10000)
   saved=p.request.get(base+'/api/report-schedules?all_users=true').json();actual=next(s for s in saved if s['id']==schedule);assert actual['owner']==profile['subject'] and not actual['enabled']
   assert not errors,errors

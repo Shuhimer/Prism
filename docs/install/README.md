@@ -13,6 +13,8 @@ Choose your environment. Run the commands from the root of the downloaded reposi
 
 A local user can create several workspaces. Choose the team deployment for individual accounts and shared dashboards. [Multi-user support](00-requirements.md#multi-user-support)
 
+For an internal deployment with a company identity provider or people directory, see [Connect an internal deployment](reference/enterprise-directory.md).
+
 ## Using the installer
 
 Run `bash scripts/install.sh --help` for options. Choose `local` (default), `docker` or `cluster`. Use `--dry-run` to preview local actions or the rendered cluster configuration.

@@ -1,4 +1,13 @@
 {
+  "Find a person": "사용자 검색",
+  "Use account ID": "계정 ID 직접 입력",
+  "Choose a person": "사용자 선택",
+  "Back to parent department": "상위 부서로",
+  "More departments": "부서 더 보기",
+  "More people": "사용자 더 보기",
+  "Previous page": "이전 페이지",
+  "No people found.": "검색된 사용자가 없습니다.",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "이름이나 계정 ID로 초대하세요. 링크를 열려면 접근 권한이 필요하며, 데이터셋에는 워크스페이스 권한이 적용됩니다.",
   "User guide": "사용자 가이드",
   "Quick column selection": "빠른 컬럼 선택",
   "Horizontal column list": "컬럼 목록 가로 배치",

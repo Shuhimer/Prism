@@ -63,6 +63,7 @@ case "$PRISM_INSTALL_MODE" in
     # Pass only explicit local feature settings. Docker takes their values from the environment.
     runtime_env=(--env DATA_VIZ_MODE=local)
     for key in PRISM_MODEL_SIGNING_KEY PRISM_CONNECTOR_ENCRYPTION_KEY PRISM_AI_ENCRYPTION_KEY \
+               PRISM_DIRECTORY_PROVIDER PRISM_DIRECTORY_URL PRISM_DIRECTORY_TOKEN PRISM_DIRECTORY_TIMEOUT_SECONDS \
                PRISM_SMTP_ENCRYPTION_KEY PRISM_AI_ALLOWED_HOSTS PRISM_DEFAULT_LANGUAGE \
                PRISM_DEFAULT_TIMEZONE DATA_VIZ_MAX_UPLOAD_BYTES POLARS_MAX_THREADS DATA_VIZ_QUERY_THREADS; do
       if [[ -n ${!key:-} ]]; then runtime_env+=(--env "$key"); fi

@@ -43,3 +43,5 @@ From the download menu choose dashboard PNG, configuration JSON or print/PDF. PN
 For the full dataset choose the source-data export and confirm its name. A single Excel sheet supports 1,048,575 data rows plus a header, 16,384 columns and 32,767 characters per cell. Unsupported control characters or oversize cells fail explicitly. Large integers, Decimal values, timestamps with zones and sub-millisecond timestamps may use strings for precision. Use CSV or Parquet for larger output.
 
 A dashboard stores up to 100 objects including unplaced ones and 4 MiB of UTF-8 widget settings/content. Split PNG layouts over 8,192 px. [Schedule a report](report-schedules.md)
+
+For internal sharing, search by name or stable account ID. With an organization directory connected, you can browse departments. Confirm the account ID before inviting someone with a common name. A known ID also works before first sign-in. Guest invitations use the destination workspace and account ID. [Directory setup](../install/reference/enterprise-directory.md)

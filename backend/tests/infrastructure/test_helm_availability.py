@@ -66,3 +66,16 @@ def test_worker_launcher_receives_its_own_limits_and_lane_settings():
         assert env['PRISM_MEMORY_MIB']['valueFrom']['resourceFieldRef'] == {'resource':'limits.memory','divisor':'1Mi'}
         assert env['PRISM_WORKER_MAX_PROCESSES']['value'] == processes
         assert env['PRISM_WORKER_PROCESS_MEMORY_MIB']['value'] == memory
+
+
+def test_directory_runtime_config_is_opt_in_and_supports_existing_secret():
+    def config(documents):
+        return next(item['data'] for item in documents if item['kind']=='ConfigMap')
+    assert not any(key.startswith('PRISM_DIRECTORY_') for key in config(render()))
+    documents = render('--set-string', 'runtime.directoryProvider=http,runtime.directoryUrl=https://directory.test',
+                       '--set', 'runtime.directoryTimeoutSeconds=45,runtime.existingSecret=private-runtime')
+    settings = {key:value for key,value in config(documents).items() if key.startswith('PRISM_DIRECTORY_')}
+    assert settings == {'PRISM_DIRECTORY_PROVIDER':'http', 'PRISM_DIRECTORY_URL':'https://directory.test',
+                        'PRISM_DIRECTORY_TIMEOUT_SECONDS':'45'}
+    api = deployments(documents)['api']['containers'][0]
+    assert {'secretRef':{'name':'private-runtime'}} in api['envFrom']

@@ -1,4 +1,13 @@
 {
+  "Find a person": "Find a person",
+  "Use account ID": "Use account ID",
+  "Choose a person": "Choose a person",
+  "Back to parent department": "Back to parent department",
+  "More departments": "More departments",
+  "More people": "More people",
+  "Previous page": "Previous page",
+  "No people found.": "No people found.",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.",
   "User guide": "User guide",
   "Quick column selection": "Quick column selection",
   "Horizontal column list": "Horizontal column list",

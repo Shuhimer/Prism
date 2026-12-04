@@ -1,4 +1,13 @@
 {
+  "Find a person": "البحث عن مستخدم",
+  "Use account ID": "إدخال معرّف الحساب",
+  "Choose a person": "اختيار مستخدم",
+  "Back to parent department": "العودة إلى القسم الأعلى",
+  "More departments": "المزيد من الأقسام",
+  "More people": "المزيد من المستخدمين",
+  "Previous page": "الصفحة السابقة",
+  "No people found.": "لم يتم العثور على مستخدمين.",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "يمكنك الدعوة بالاسم أو معرّف الحساب. يتطلب فتح الرابط صلاحية وصول، وتبقى أذونات مساحة العمل سارية على مجموعات البيانات.",
   "User guide": "دليل المستخدم",
   "Show average reference line": "إظهار خط المتوسط",
   "Average (displayed bars)": "المتوسط (الأشرطة المعروضة)",

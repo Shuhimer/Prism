@@ -1,4 +1,13 @@
 {
+  "Find a person": "Buscar pessoa",
+  "Use account ID": "Inserir ID da conta",
+  "Choose a person": "Escolher pessoa",
+  "Back to parent department": "Voltar ao departamento superior",
+  "More departments": "Mais departamentos",
+  "More people": "Mais pessoas",
+  "Previous page": "Página anterior",
+  "No people found.": "Nenhuma pessoa encontrada.",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "Convide pelo nome ou ID da conta. É necessário ter acesso para abrir o link. Os conjuntos de dados seguem as permissões do espaço de trabalho.",
   "User guide": "Guia do usuário",
   "Show average reference line": "Mostrar linha de média",
   "Average (displayed bars)": "Média (barras exibidas)",

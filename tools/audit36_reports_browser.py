@@ -18,7 +18,7 @@ def run(url,provider,out,rows):
    if r.request.method=='GET':
     if fails[0]:fails[0]=False;r.fulfill(status=503,json={'detail':'Schedule fixture unavailable'});return
     r.fulfill(json=[schedule]);return
-   writes.append(r.request.post_data_json);r.fulfill(json={'status':'saved'})
+   value=r.request.post_data_json;writes.append(value);r.fulfill(json={**schedule,**value,'revision':schedule['revision']+1})
   p.route('**/api/report-schedules*',schedules);p.route('**/api/report-schedules/*',schedules)
   pending_deliveries=[];hold_deliveries=[False]
   def delivery(r):
@@ -32,7 +32,8 @@ def run(url,provider,out,rows):
     if savefail[0]:savefail[0]=False;r.fulfill(status=409,json={'detail':'SMTP fixture conflict'});return
     writes.append(value);smtp.update({k:v for k,v in value.items() if k!='password'});smtp['revision']+=1;r.fulfill(json=smtp)
   p.route('**/api/admin/smtp',smtp_route)
-  p.route('**/api/admin/accounts?*',lambda r:r.fulfill(json={'accounts':[{'subject':'owner2','display_name':'Reviewer','status':'active'}]}))
+  p.route('**/api/directory/units?*',lambda r:r.fulfill(json={'items':[], 'next_cursor':None}))
+  p.route('**/api/directory/people?*',lambda r:r.fulfill(json={'items':[{'subject':'owner2','display_name':'Reviewer'}], 'next_cursor':None}))
   transfers=[]
   def transfer(r):transfers.append(r.request.post_data_json);r.fulfill(json={'transferred':True})
   p.route('**/api/admin/report-schedules/*/transfer',transfer)
@@ -51,7 +52,7 @@ def run(url,provider,out,rows):
   expect(content.get_by_role('status')).to_contain_text('SMTP 설정을 저장했습니다.');assert len(writes)==2 and writes[1]['password']=='replacement-fixture-password';expect(content.get_by_role('button',name='저장된 연결 확인',exact=True)).to_be_enabled()
   p.screenshot(path=str(out/'03-smtp-saved.png'))
   if args.round>=2:
-   content.get_by_text(L('Transfer report schedule ownership'),exact=True).click();selector=content.get_by_role('combobox',name=L('Report schedule'),exact=True);selector.click();p.get_by_role('option').filter(has_text='Executive daily report').click();owner=content.get_by_role('combobox',name=L('New owner'),exact=True);owner.click();p.get_by_role('option').filter(has_text='Reviewer').click();agree=content.get_by_role('checkbox',name=L('I reviewed the recipients and the new owner must have dashboard edit access.'),exact=True);agree.check();nav.get_by_role('button',name='내 프로필',exact=True).click();expect(confirm).to_be_visible();confirm.get_by_role('button',name=L('Keep editing'),exact=True).click();expect(agree).to_be_checked();content.get_by_role('button',name=L('Transfer ownership'),exact=True).evaluate('(button)=>{button.click();button.click();}');expect(content.get_by_role('status').filter(has_text=L('Schedule ownership transferred. Historical deliveries were not resent.'))).to_be_visible();assert len(transfers)==1 and transfers[0]=={'owner':'owner2','revision':1,'recipients_confirmed':True,'resume':False},transfers;p.screenshot(path=str(out/'05-owner-transfer.png'))
+   content.get_by_text(L('Transfer report schedule ownership'),exact=True).click();selector=content.get_by_role('combobox',name=L('Report schedule'),exact=True);selector.click();p.get_by_role('option').filter(has_text='Executive daily report').click();owner=content.get_by_role('button',name=L('New owner'),exact=True);owner.click();content.get_by_role('button',name='Reviewer · owner2',exact=True).click();agree=content.get_by_role('checkbox',name=L('I reviewed the recipients and the new owner must have dashboard edit access.'),exact=True);agree.check();nav.get_by_role('button',name='내 프로필',exact=True).click();expect(confirm).to_be_visible();confirm.get_by_role('button',name=L('Keep editing'),exact=True).click();expect(agree).to_be_checked();content.get_by_role('button',name=L('Transfer ownership'),exact=True).evaluate('(button)=>{button.click();button.click();}');expect(content.get_by_role('status').filter(has_text=L('Schedule ownership transferred. Historical deliveries were not resent.'))).to_be_visible();assert len(transfers)==1 and transfers[0]=={'owner':'owner2','revision':1,'recipients_confirmed':True,'resume':False},transfers;p.screenshot(path=str(out/'05-owner-transfer.png'))
   p.set_viewport_size({'width':390,'height':844});p.screenshot(path=str(out/'04-reports-mobile.png'));assert not errors,errors;b.close();print('PASS reports: failure retry, unsaved settings/tab/New/Edit keep-discard, revision save once, timezone/recipients, stored SMTP credential preservation, responsive UI. No email sent.')
 harness.run_browser=run
 if __name__=='__main__':harness.main()

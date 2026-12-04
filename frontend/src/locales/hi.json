@@ -1,4 +1,13 @@
 {
+  "Find a person": "उपयोगकर्ता खोजें",
+  "Use account ID": "खाता आईडी दर्ज करें",
+  "Choose a person": "उपयोगकर्ता चुनें",
+  "Back to parent department": "मूल विभाग पर लौटें",
+  "More departments": "और विभाग",
+  "More people": "और उपयोगकर्ता",
+  "Previous page": "पिछला पृष्ठ",
+  "No people found.": "कोई उपयोगकर्ता नहीं मिला।",
+  "Invite people by name or account ID. Opening the link requires access. Workspace dataset permissions still apply.": "नाम या खाता आईडी से आमंत्रित करें। लिंक खोलने के लिए पहुँच की अनुमति चाहिए। डेटासेट पर कार्यक्षेत्र की अनुमतियाँ लागू रहती हैं।",
   "User guide": "उपयोगकर्ता मार्गदर्शिका",
   "Show average reference line": "औसत संदर्भ रेखा दिखाएँ",
   "Average (displayed bars)": "औसत (दिखाए गए बार)",

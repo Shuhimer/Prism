@@ -98,6 +98,35 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("127.0.0.1:8124", result.stdout)
 
+    def test_directory_docker_settings_are_forwarded_by_name(self) -> None:
+        docker_stub = self.cwd / "docker"
+        docker_stub.write_text("#!/bin/sh\n[ \"$1\" = run ] || exit 1\nprintf '%s\\n' \"$@\"\n")
+        docker_stub.chmod(0o755)
+        env = dict(self.env, PATH=f"{self.cwd}{os.pathsep}{self.env['PATH']}")
+        plain = self.run_script(RUN_LOCAL, "--mode", "docker", env=env)
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertNotIn("PRISM_DIRECTORY_", plain.stdout)
+        settings = {"PRISM_DIRECTORY_PROVIDER": "http", "PRISM_DIRECTORY_TIMEOUT_SECONDS": "30",
+                    "PRISM_DIRECTORY_URL": "https://directory.test/prism", "PRISM_DIRECTORY_TOKEN": "private-test-token"}
+        env_file = self.cwd / "directory.env"
+        env_file.write_text("".join(f"{key}={value}\n" for key, value in settings.items()))
+        result = self.run_script(RUN_LOCAL, "--mode", "docker", "--env-file", str(env_file), env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for key in settings:
+            self.assertIn(f"--env\n{key}\n", result.stdout)
+        self.assertNotIn(settings["PRISM_DIRECTORY_TOKEN"], result.stdout + result.stderr)
+
+    def test_directory_cluster_overrides_omit_credentials_and_unset_values(self) -> None:
+        import sys
+        command = [sys.executable, str(SCRIPTS / "cluster_install_config.py"), "overrides", "existing"]
+        def runtime(settings):
+            output = subprocess.check_output(command, env={**self.env, **settings}, text=True)
+            return json.loads(output)["runtime"]
+        self.assertEqual(runtime({"PRISM_DIRECTORY_URL": ""}), {})
+        self.assertEqual(runtime({"PRISM_DIRECTORY_URL": "https://directory.test/prism",
+                                  "PRISM_DIRECTORY_PROVIDER": "http", "PRISM_DIRECTORY_TIMEOUT_SECONDS": "45"}),
+                         {"directoryUrl": "https://directory.test/prism", "directoryProvider": "http", "directoryTimeoutSeconds": "45"})
+
     def test_cli_mode_overrides_environment_and_env_file(self) -> None:
         env_file = self.cwd / "settings.env"
         env_file.write_text("PRISM_INSTALL_MODE=docker\n")
@@ -206,6 +235,7 @@ else:
         )
         secrets = (
             "PRISM_SECRET_MODE=create\n"
+            "PRISM_DIRECTORY_TOKEN=example-directory-token\n"
             f"PRISM_DATABASE_URL=postgresql://app:{password}@db.acme.test/app\n"
             f"PRISM_BROKER_URL=amqp://app:{password}@mq.acme.test/vhost\n"
             "PRISM_MODEL_SIGNING_KEY=long-enough-dry-run-signing-key-123456789\n"
@@ -243,6 +273,8 @@ else:
             f"postgresql://app:{password}@db.acme.test/app",
         )
         self.assertEqual(base64.b64decode(manifest["data"]["unrelated-existing-key"]), b"keep-me")
+        self.assertEqual(base64.b64decode(manifest["data"]["PRISM_DIRECTORY_TOKEN"]), b"example-directory-token")
+        self.assertNotIn("example-directory-token", command_log + created.stdout + created.stderr + dry_run.stdout + dry_run.stderr)
         state_before_rerun = state.read_text()
 
         rerun = install()

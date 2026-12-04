@@ -11,3 +11,5 @@ Administrators configure the server, transport security, credentials and sender 
 To transfer ownership, check the current recipients and the new owner's dashboard edit permission. The transferred schedule defaults to paused. Previously sent mail is not resent. A version or recipient change requires renewed confirmation.
 
 Review delivery history. SMTP acceptance confirms the server accepted the message. In ambiguous cases such as a lost response or partial recipient rejection, automatic retries could duplicate mail and are suppressed. Production delivery requires Chromium for capture, working SMTP settings, a worker and a scheduler.
+
+When transferring a schedule, choose the new owner using the people picker. If a directory is configured, search by name or browse departments. The server checks current workspace membership and dashboard edit access when saving. Mail recipients are maintained separately as email addresses.

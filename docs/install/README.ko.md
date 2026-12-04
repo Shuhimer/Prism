@@ -13,6 +13,8 @@
 
 개인용 설치에서는 한 사람이 여러 워크스페이스를 만들 수 있습니다. 여러 사용자가 각자 로그인해 대시보드를 공유하려면 팀 서비스를 선택하세요. [설치 방식별 요구사항](00-requirements.ko.md#다중-사용자-설치-여부)
 
+사내 DB·SSO·조직도 연결 방법은 [사내 환경과 Prism 연결](reference/enterprise-directory.ko.md)을 참고하세요.
+
 ## 설치 스크립트 사용법
 
 `bash scripts/install.sh --help`에서 설치 옵션을 확인합니다. 모드는 `local`, `docker`, `cluster` 중 하나이며 기본값은 `local`입니다. `--dry-run`으로 실행 전에 로컬 작업 계획이나 클러스터의 Helm 구성을 확인할 수 있습니다.

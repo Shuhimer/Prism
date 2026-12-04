@@ -12,7 +12,7 @@ from .. import (
 from ..cluster import sharing, control, shared_boards, uploads, metrics
 from ..features.datasets import api as datasets
 from ..features.dashboards import api as dashboards
-from ..api import system
+from ..api import directory, system
 from ..features.agent_support import prompt_rollout
 from ..features.relationships import api as relationships
 from ..features.metrics import api as business_metrics
@@ -28,7 +28,7 @@ def create_app():
         dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
         localization, agent, prompt_rollout, agent_runs, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
-        preparation, datasets, dashboards, relationships, business_metrics, connections, system,
+        preparation, datasets, dashboards, relationships, business_metrics, connections, directory, system,
     ):
         app.include_router(module.router)
     if os.environ.get('PRISM_STATIC_DIR'):
