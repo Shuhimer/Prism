@@ -1,4 +1,5 @@
 from browser_inputs import select_value
+from browser_navigation import navigation_item
 """End-to-end UX acceptance against a disposable API + deterministic local AI provider.
 The provider must expose GET / returning {calls: N}; never point at production.
 """
@@ -79,7 +80,7 @@ with sync_playwright() as pw:
  expect(selector).to_have_attribute('data-value',board_id)
  page.keyboard.press('Escape');expect(dialog).not_to_be_visible()
  # Build -> shelf -> placement keeps the destination board and focuses the object.
- page.locator('.sidebar').get_by_role('button',name=L('차트 빌더'),exact=True).click()
+ navigation_item(page,L('차트 빌더')).click()
  page.get_by_label(L('차트 제목'),exact=True).fill('Journey destination')
  page.get_by_role('button',name=L('대시보드로 보내기'),exact=True).click()
  page.get_by_role('button',name='Place in dashboard',exact=True).click()

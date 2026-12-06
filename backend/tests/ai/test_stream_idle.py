@@ -1,11 +1,10 @@
 """Real streaming HTTP requests: total runtime may exceed the inactivity budget."""
 import json
-import threading
 import time
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import pytest
 from app import agent,ai_models,storage
 from fastapi import HTTPException
+from ..support.provider_servers import event, provider_server
 
 
 @pytest.fixture(autouse=True)
@@ -13,28 +12,6 @@ def isolated_catalog(tmp_path,monkeypatch):
     monkeypatch.setenv('DATA_VIZ_MODE','local')
     with storage.use_catalog(tmp_path/'stream.sqlite'):
         yield
-
-
-@pytest.fixture
-def provider_server():
-    state={'events':[],'payload':None,'closed':threading.Event()}
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self,*args):pass
-        def do_POST(self):
-            state['payload']=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-            self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()
-            try:
-                for delay,data in state['events']:
-                    time.sleep(delay);self.wfile.write(data);self.wfile.flush()
-            except (BrokenPipeError,ConnectionResetError):pass
-            finally:state['closed'].set()
-    server=ThreadingHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    yield state,f'http://127.0.0.1:{server.server_port}/v1'
-    server.shutdown();server.server_close();thread.join(timeout=2)
-
-
-def event(delta,finish=None):
-    return ('data: '+json.dumps({'choices':[{'index':0,'delta':delta,'finish_reason':finish}]})+'\n\n').encode()
 
 
 @pytest.mark.parametrize('registered',[False,True])
