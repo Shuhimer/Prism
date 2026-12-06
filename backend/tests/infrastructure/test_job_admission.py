@@ -40,7 +40,7 @@ def test_pin_persistence_failure_releases_direct_admission(queue,monkeypatch):
     class FailingPins:
         def __init__(self,connection):self.connection=connection
         def execute(self,sql,args=()):
-            if sql.startswith('INSERT OR REPLACE INTO job_dataset_pins'):raise RuntimeError('pin write failed')
+            if sql.startswith('INSERT') and 'INTO job_dataset_pins' in sql:raise RuntimeError('pin write failed')
             return self.connection.execute(sql,args)
     @contextmanager
     def failing_connection():

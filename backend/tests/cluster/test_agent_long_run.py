@@ -2,7 +2,7 @@
 import time
 from uuid import uuid4
 
-from ..ai.test_agent_http_integration import completion, fake_provider
+from ..support.provider_servers import completion, fake_provider
 
 
 def test_long_task_finishes_on_remote_workers_after_client_disconnect(cluster, fake_provider):
