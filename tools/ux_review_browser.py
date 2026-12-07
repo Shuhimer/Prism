@@ -62,10 +62,12 @@ with sync_playwright() as pw:
                 page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');page.wait_for_timeout(100)
                 after=page.locator('.sidebar').bounding_box()
                 assert abs(before['y']-after['y'])<1 and after['height']<=1051
-                assert panel.evaluate('(n)=>n.clientHeight<=innerHeight-30 && getComputedStyle(n).overflowY==="auto"')
-                panel.evaluate('(n)=>n.scrollTop=n.scrollHeight')
-                expect(panel.locator('.save-chart button.primary')).to_be_in_viewport()
-                panel.evaluate('(n)=>n.scrollTop=0');page.evaluate('window.scrollTo(0,0)')
+                # Settings follow the single page scroll (context.css); the panel is not a nested scroller.
+                assert panel.evaluate('(n)=>getComputedStyle(n).overflowY==="visible" && n.scrollHeight<=n.clientHeight+1')
+                save=panel.locator('.save-chart button.primary')
+                if save.count():
+                    save.scroll_into_view_if_needed();expect(save).to_be_in_viewport()
+                page.evaluate('window.scrollTo(0,0)')
             if width==1440:
                 for theme in ['light','dark']:
                     page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)

@@ -428,6 +428,8 @@ def main():
             ) as linked:
                 subject.get_by_role("combobox").select_option("0")
             assert linked.value.json()["source_rows"] == 800, linked.value.json()
+            # Scroll the reading wrapper first; a deferred widget has no rendered body yet.
+            page.locator('[data-reading-widget-id="table"]').scroll_into_view_if_needed()
             table = page.locator('[data-widget-id="table"]')
             table.scroll_into_view_if_needed()
             expect(table.get_by_role("grid")).to_have_attribute(

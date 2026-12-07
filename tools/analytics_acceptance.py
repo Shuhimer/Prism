@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 navigation_item(page,'분류 모델').click()
 
                 page.get_by_role('button',name=L('Logistic classification'),exact=False).click()
-                select_value(page.get_by_label(L('Outcome to explain or predict (Y)'),exact=True),'renewal')
+                select_value(page.get_by_label(L('Category to predict'),exact=True),'renewal')
                 page.get_by_role('checkbox',name=L('usage'),exact=True).check();page.get_by_role('checkbox',name=L('visits'),exact=True).check()
                 page.get_by_role('checkbox',name=L('Enable bounded cross-validation search'),exact=True).check()
                 page.get_by_label(L('CV folds'),exact=True).fill('2');page.get_by_label(L('Maximum candidates'),exact=True).fill('2')
