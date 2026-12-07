@@ -1,0 +1,175 @@
+"""Capture the core user-guide screenshots in docs/images/{ko,en}-guide.
+
+Runs a disposable local API with the language's sample sales CSV, drives the real
+UI and writes WebP images referenced by the guides. Build the frontend first:
+  npm run build --prefix frontend
+  .venv/bin/python tools/capture_guide_screens.py --language ko
+"""
+import argparse, io, json, os, shutil, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+import httpx
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+from browser_navigation import navigation_item
+from browser_inputs import select_value
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCALES = ROOT / 'frontend/src/locales'
+SAMPLES = {
+    'ko': dict(file='sales-demo.csv', name='월별 매출 현황.csv', date='날짜', region='지역', channel='채널', sales='매출', profit='이익',
+               board='매출 실적', titles=['지역별 매출', '월별 매출', '채널별 매출', '월별 이익'], zone='Asia/Seoul', locale='ko-KR'),
+    'en': dict(file='sales-demo-en.csv', name='Sales transactions.csv', date='Date', region='Region', channel='Channel', sales='Sales', profit='Profit',
+               board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US'),
+}
+SCREENS = ['data-management', 'chart-builder', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result']
+
+
+def labels(language):
+    """Translate a Korean UI label, whether the catalog key is Korean or English."""
+    catalog = json.loads((LOCALES / f'{language}.json').read_text())
+    korean = json.loads((LOCALES / 'ko.json').read_text())
+    def lookup(label):
+        if label in catalog: return catalog[label]
+        keys = [key for key, value in korean.items() if value == label and key in catalog]
+        return catalog[keys[0]] if keys else label
+    return lookup
+
+
+def start_api(directory):
+    listener = socket.socket(); listener.bind(('127.0.0.1', 0)); listener.listen()
+    url = f'http://127.0.0.1:{listener.getsockname()[1]}'
+    env = {**os.environ, 'DATA_VIZ_MODE': 'local', 'DATA_VIZ_DATA_DIR': directory, 'PRISM_STATIC_DIR': str(ROOT / 'frontend/dist'),
+           'POLARS_MAX_THREADS': '2', 'OPENBLAS_NUM_THREADS': '1'}
+    log = open(Path(directory) / 'api.log', 'w')
+    process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.main:app', '--app-dir', str(ROOT / 'backend'), '--fd', str(listener.fileno())],
+                               pass_fds=(listener.fileno(),), env=env, stdout=log, stderr=log)
+    listener.close()
+    with httpx.Client(trust_env=False) as client:
+        for _ in range(150):
+            if process.poll() is not None: raise RuntimeError('Disposable API exited during startup')
+            try:
+                if client.get(url + '/api/ready').status_code == 200: return process, url
+            except httpx.HTTPError: pass
+            time.sleep(.1)
+    raise RuntimeError('API readiness timed out')
+
+
+def seed(url, language, sample):
+    with httpx.Client(base_url=url, trust_env=False, timeout=60) as client:
+        profile = client.get('/api/me').json()
+        profile['preferences'].update(language=language, theme='light', timezone=sample['zone'], auto_recommend=False)
+        client.patch('/api/me', json={k: profile[k] for k in ['display_name', 'preferences', 'revision']}).raise_for_status()
+        data = (ROOT / 'docs/product/examples' / sample['file']).read_bytes()
+        response = client.post('/api/datasets', files={'file': (sample['name'], data, 'text/csv')}); response.raise_for_status()
+        dataset = response.json()['id']
+        base = dict(kind='bar', title='', x='', y=sample['sales'], group='', size='', aggregation='sum', bins=15, color='#6c5ce7',
+                    filter_column='', filter_op='contains', filter_value='')
+        specs = [('bar', sample['region'], sample['sales']), ('line', sample['date'], sample['sales']),
+                 ('donut', sample['channel'], sample['sales']), ('area', sample['date'], sample['profit'])]
+        widgets = []
+        for index, ((kind, x, y), title) in enumerate(zip(specs, sample['titles'])):
+            config = dict(base, kind=kind, x=x, y=y, title=title)
+            if x == sample['date']: config.update(time_unit='month', time_zone=sample['zone'])
+            widgets.append(dict(id=f'chart-{index}', kind='chart', datasetId=dataset, config=config, placed=True,
+                                layout=dict(x=(index % 2) * 640, y=(index // 2) * 400, w=624, h=380, z=index + 1)))
+        client.put('/api/dashboards/guide-report', json={'name': sample['board'], 'widgets': widgets}).raise_for_status()
+        return dataset
+
+
+def capture(url, language, sample, screens, out):
+    L = labels(language)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'), args=['--no-sandbox'])
+        page = browser.new_page(viewport={'width': 1440, 'height': 960}, locale=sample['locale'], timezone_id=sample['zone'])
+        errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
+
+        def snap(name):
+            page.evaluate('document.activeElement?.blur()'); page.wait_for_timeout(800); page.evaluate('document.fonts.ready')
+            expect(page.locator('.loading:visible')).to_have_count(0, timeout=20000)
+            image = Image.open(io.BytesIO(page.screenshot(full_page=False)))
+            image.save(out / f'{name}.webp', 'WEBP', quality=88, method=6)
+            print('Captured', out.name + '/' + name, flush=True)
+
+        def open_dataset():
+            page.locator('#library-data-tab').click()
+            page.locator('.dataset-list button').filter(has_text=sample['name']).first.click()
+
+        def analysis(category, method):
+            navigation_item(page, category).click()
+            search = page.locator('.method-picker:visible .picker-search input').first
+            search.wait_for(timeout=20000); search.fill(L(method))
+            option = page.locator('.method-picker:visible .picker-options button').filter(has=page.get_by_text(L(method), exact=True)).first
+            option.wait_for(timeout=20000); option.click()
+
+        def choose_measures(names):
+            columns = [sample[key] for key in ('date', 'region', 'channel', 'sales', 'profit')]
+            for column in columns:
+                box = page.locator('main label').filter(has_text=column).locator('input[type=checkbox]')
+                if not box.count(): continue
+                wanted = column in names
+                if box.first.is_checked() != wanted: box.first.set_checked(wanted)
+
+        def run_analysis():
+            run = page.get_by_role('button', name=L('분석 실행'), exact=True)
+            expect(run).to_be_enabled(timeout=20000); run.click()
+            expect(page.locator('.analysis-results:visible').first).to_be_visible(timeout=60000)
+            page.locator('.analysis-results').scroll_into_view_if_needed()
+
+        page.goto(url + '/?view=work'); open_dataset()
+        if 'data-management' in screens:
+            navigation_item(page, L('데이터 관리')).click()
+            page.locator('.management-inventory, main').get_by_role('button').filter(has_text=sample['name']).first.click()
+            snap('data-management')
+        if 'chart-builder' in screens:
+            navigation_item(page, L('차트 빌더')).click()
+            page.locator('[data-chart-kind="bar"]').first.click()
+            select_value(page.get_by_role('combobox', name=L('범주'), exact=True), sample['region'])
+            select_value(page.get_by_role('combobox', name=L('Measure'), exact=True), sample['sales'])
+            page.evaluate('window.scrollTo(0,0)')
+            snap('chart-builder')
+        if 'dashboard-report' in screens:
+            page.goto(url + '/?view=work&board=guide-report')
+            page.get_by_role('button', name=L('보고 보기'), exact=True).click()
+            page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=4", timeout=30000)
+            snap('dashboard-report')
+            page.keyboard.press('Escape')
+        if 'analysis' in screens:
+            page.goto(url + '/?view=work'); open_dataset()
+            navigation_item(page, L('기술통계·분포')).click()
+            run_analysis(); snap('analysis')
+        if 'group-comparison-result' in screens:
+            analysis(L('통계적 추론·검정'), 'Welch ANOVA')
+            select_value(page.get_by_role('combobox', name=L('집단 구분 열'), exact=True), sample['region'])
+            choose_measures([sample['sales']])
+            run_analysis(); snap('group-comparison-result')
+        if 'qq-result' in screens:
+            analysis(L('기술통계·분포'), '정규 Q-Q 그림')
+            choose_measures([sample['sales'], sample['profit']])
+            run_analysis()
+            option = page.locator('.column-result-option-name').filter(has_text=sample['profit']).first
+            option.click(); option.scroll_into_view_if_needed(); page.mouse.wheel(0, 200)
+            page.wait_for_timeout(1500); snap('qq-result')
+        browser.close()
+        if errors: raise AssertionError(errors)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--language', choices=sorted(SAMPLES), required=True)
+    parser.add_argument('--screens', nargs='+', choices=SCREENS, default=SCREENS)
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    out = args.output or ROOT / f'docs/images/{args.language}-guide'; out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='prism-guide-') as directory:
+        process, url = start_api(directory)
+        try:
+            seed(url, args.language, SAMPLES[args.language])
+            capture(url, args.language, SAMPLES[args.language], args.screens, out)
+        finally:
+            process.terminate()
+            try: process.wait(timeout=10)
+            except subprocess.TimeoutExpired: process.kill()
+
+
+if __name__ == '__main__':
+    main()
