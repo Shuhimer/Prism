@@ -464,6 +464,11 @@ def main():
             page.goto(args.url + "/?board=" + board_id)
             page.get_by_role("button", name="보고 보기", exact=True).click()
             page.get_by_role("button", name="읽기 보기", exact=True).click()
+            reading = page.locator(".report-reading-item")
+            expect(reading).to_have_count(11, timeout=30000)
+            for index in range(11):
+                reading.nth(index).scroll_into_view_if_needed()
+                expect(reading.nth(index)).not_to_have_attribute("data-chart-deferred", "true")
             expect(page.locator(".report-reading .chart-canvas")).to_have_count(
                 8, timeout=30000
             )

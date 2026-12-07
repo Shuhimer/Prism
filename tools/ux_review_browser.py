@@ -40,7 +40,12 @@ with sync_playwright() as pw:
                 menu.click();expect(page.get_by_role('menuitem',name=L('텍스트'),exact=True)).to_be_visible();page.keyboard.press('Escape')
 
             if width==1440 and name=='modeler':
-                open_node_properties(page);page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
+                # Node properties open in the node settings dialog for the selected node.
+                page.locator('.react-flow__node').last.locator('.dag-card-heading strong').click()
+                page.get_by_role('button',name=L('Node settings'),exact=True).click()
+                node_dialog=page.get_by_role('dialog',name=L('Node settings'),exact=True)
+                open_node_properties(node_dialog);node_dialog.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
+                node_dialog.get_by_role('button',name=L('Apply node settings'),exact=True).click();expect(node_dialog).to_have_count(0)
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
                 expect(page.locator('.react-flow__node')).to_have_count(3)
                 for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()

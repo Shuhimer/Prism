@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 if SURFACE:
                     scenario.get_by_role('checkbox',name=L('Vary two predictors together'),exact=True).check()
                     select_value(scenario.get_by_label(L('Probability class'),exact=True),'renew')
-                    scenario.get_by_label(L('X lower'),exact=True).fill('-1')
+                    scenario.get_by_label('X · '+L('Lower bound'),exact=True).fill('-1')
                 scenario.get_by_role('button',name=L('Compare predictions'),exact=True).click()
                 expect(scenario.get_by_text(L('Scenario'),exact=False).first).to_be_visible()
                 if SURFACE:
