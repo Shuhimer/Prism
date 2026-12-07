@@ -179,7 +179,7 @@ def round_run(domain,number,out,dist):
    if domain==14 and number%3==2:select_value(page.get_by_role('combobox',name='상관계수',exact=True),'spearman')
    if domain==13:select_value(page.get_by_role('combobox',name='집단 구분 열',exact=True),'group')
    if domain==15:
-    label=L('Class target') if 'classification' in chosen else '목표 변수 (Y)'
+    label=L('Category to predict') if 'classification' in chosen else '목표 변수 (Y)'
     combos=page.locator('.config-panel').get_by_role('combobox');target=page.get_by_role('combobox',name=label,exact=True)
     if not target.count():target=combos.filter(has=page.locator('option[value="class"]')).first
     select_value(target,'class' if 'classification' in chosen else 'y')
