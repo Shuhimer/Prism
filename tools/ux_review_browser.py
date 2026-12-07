@@ -79,9 +79,17 @@ with sync_playwright() as pw:
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':800})
         go('데이터 연결·준비')
-        for name in ['전처리','결합 (Join)','가상 피벗','서버 파일 가져오기','데이터 연결']:
+        for name in ['전처리','결합 (Join)','가상 피벗']:
             page.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+        # Connections and server file imports open from data management in a drawer.
+        go('데이터 관리')
+        page.get_by_role('button',name=L('Import / Connect'),exact=True).click()
+        drawer=page.get_by_role('dialog',name=L('Import / Connect'),exact=True)
+        for name in ['데이터 연결','Advanced file import']:
+            drawer.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+        drawer.get_by_role('button',name=L('Close data registration'),exact=True).click();expect(drawer).to_have_count(0)
         page.locator('.hierarchical-navigation > button').nth(2).click()
         names=page.locator('#workspace-navigation-popup button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
         for name in names:
