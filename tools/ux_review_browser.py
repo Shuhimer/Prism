@@ -53,6 +53,9 @@ with sync_playwright() as pw:
                 page.get_by_role('button',name=L('전체 보기'),exact=True).click()
             check_icons()
             if name=='mining':
+                # Model persistence lives in the collapsed optional model settings.
+                closed=page.locator('details:has(.analysis-persist-option):not([open]) > summary')
+                if closed.count():closed.first.click()
                 checkbox=page.get_by_role('checkbox',name=L('모델 보관 · 전체 행 결과 데이터셋 만들기'),exact=True)
                 box=checkbox.bounding_box();assert 16<=box['width']<=20 and 16<=box['height']<=20,(width,box)
                 assert checkbox.locator('xpath=..').evaluate('(n)=>parseFloat(getComputedStyle(n).fontSize)>=12')

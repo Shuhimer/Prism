@@ -92,7 +92,10 @@ def main():
 
         def shot(name, note):
             page.wait_for_timeout(350)
-            expect(page.locator(".loading:visible")).to_have_count(0, timeout=30000)
+            # Deferred off-screen widgets keep a placeholder until scrolled into view.
+            expect(
+                page.locator('.loading:visible:not([data-chart-deferred="true"] .loading)')
+            ).to_have_count(0, timeout=30000)
             page.screenshot(path=str(args.output / (name + ".png")))
             shots.append(
                 {
