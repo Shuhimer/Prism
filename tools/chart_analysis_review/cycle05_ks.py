@@ -95,7 +95,7 @@ def analysis_checks(review, page, url, client):
         for i, view in enumerate(('summary', 'plot'))]}
     client.put('/api/dashboards/c05-ks-review', json=board).raise_for_status()
     page.goto(url+'/?board=c05-ks-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     displayed = page.locator('.dashboard-widget [data-ks-receipt=true]')
     expect(displayed).to_have_count(2, timeout=30000)
     for i in range(2):

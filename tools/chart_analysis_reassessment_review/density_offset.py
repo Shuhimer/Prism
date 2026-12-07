@@ -49,19 +49,19 @@ def offset_checks(review,page,url,client,builder_only=False,replay_only=False):
       {'id':'matches','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','title':'Original matching rows','x':'cohort','y':'numeric_y','aggregation':'count'}},
       {'id':'subset','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':840,'y':0,'w':400,'h':300,'z':3},'config':{'kind':'bar','title':'Incoming native subset','x':'subset','y':'numeric_y','aggregation':'count'}}]
     board='reassessment-tight-density';client.put('/api/dashboards/'+board,json={'name':'Tight offset density: native source membership','widgets':widgets}).raise_for_status()
-    page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="density"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
+    page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="density"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
     state=inspect(canvas);assert_grid(canvas)
     assert len(state['cells'])==2 and all(c['shape']['width']>100 for c in state['cells']),state
     assert all(math.isfinite(v) for a in state['axes'] for v in a['extent']),state
     review.report['tight_density']['compact']=state
     if not replay_only:
         for i,n in [(0,4),(1,8)]:
-            if i:page.get_by_role('button',name='Clear linked filters',exact=True).click()
+            if i:page.get_by_role('button',name='Reset all',exact=True).click()
             current=inspect(canvas);box=canvas.bounding_box();x,y=current['cells'][i]['center']
             with page.expect_response(expected_bar) as clicked:page.mouse.click(box['x']+x,box['y']+y)
             assert clicked.value.ok and clicked.value.json()['source_rows']==n,(n,clicked.value.json())
             review.report['tight_density'][f'click_{i}']={'rows':n,'conditions':clicked.value.request.post_data_json['cross_filters']}
-        page.get_by_role('button',name='Clear linked filters',exact=True).click()
+        page.get_by_role('button',name='Reset all',exact=True).click()
         widget.get_by_role('button',name='Select chart range',exact=True).click()
         # The render offset is raw-origin, so the middle native value is coordinate2.
         for label,lo,hi,n in [('middle',1.5,2.5,4),('full',0,4,12)]:
@@ -75,7 +75,7 @@ def offset_checks(review,page,url,client,builder_only=False,replay_only=False):
         review.capture(page,'18b-density-tight-offset-native-membership.png')
         review.check('Actual400px tight-offset density has useful finite cell widths and native first/last clicks4/8; real original-coordinate brushes select middle4 and full12')
     # Keep a nonconstant mid/high cohort while another native filter changes the origin.
-    if not replay_only:page.get_by_role('button',name='Clear linked filters',exact=True).click()
+    if not replay_only:page.get_by_role('button',name='Reset all',exact=True).click()
     else:widget.get_by_role('button',name='Select chart range',exact=True).click()
     page.wait_for_timeout(400)
     coords=pixel(canvas,[[1.5,.92],[4,1.08]]);box=canvas.bounding_box()
@@ -112,7 +112,7 @@ def offset_checks(review,page,url,client,builder_only=False,replay_only=False):
     assert [r['value'] for r in zero20['data']]==[4,4,4]
     zero_widget={**widgets[0],'datasetId':zero,'config':{**config,'bins':20,'title':'Zero-origin requested20 control'}}
     client.put('/api/dashboards/reassessment-density-zero-control',json={'name':'Zero-origin requested20: distinct effective resolution','widgets':[zero_widget]}).raise_for_status()
-    page.goto(url+'/?board=reassessment-density-zero-control');page.get_by_label('The whole widget.',exact=True).click();canvas=page.locator('[data-widget-id="density"] canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,page.locator('[data-widget-id="density"]'));control=inspect(canvas)
+    page.goto(url+'/?board=reassessment-density-zero-control');page.get_by_label('Fit all widgets',exact=True).click();canvas=page.locator('[data-widget-id="density"] canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,page.locator('[data-widget-id="density"]'));control=inspect(canvas)
     assert len(control['cells'])==3
     for actual in control['cells']:
         fraction=(actual['raw']['x_end']-actual['raw']['x'])/4

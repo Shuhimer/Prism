@@ -42,7 +42,7 @@ def density_checks(review,page,url,client,only=None):
              'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','title':'Original matching rows','x':'cohort','y':'numeric_y','aggregation':'count'}}]
         board='reassessment-density-'+key
         client.put('/api/dashboards/'+board,json={'name':f'Constant coordinate density: {key}','widgets':widgets}).raise_for_status()
-        page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click()
+        page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click()
         widget=page.locator('[data-widget-id="density"]');canvas=widget.locator('canvas').first
         expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
         grid=assert_grid(canvas);state=cell_state(canvas)

@@ -107,8 +107,8 @@ def editing(review,page,url,client,optimized):
     physical_canvas(page,source,width=360,height=280)
     settle(page)
     page.evaluate('window.__captureCharts();window.__reset()')
-    source.get_by_role('button',name='Chart Editing',exact=True).click()
-    dialog=page.get_by_role('dialog',name='Chart Editing',exact=True)
+    source.get_by_role('button',name='Edit chart',exact=True).click()
+    dialog=page.get_by_role('dialog',name='Edit chart',exact=True)
     dialog.get_by_label('Chart title',exact=True).fill('Updated report heading')
     with page.expect_response(lambda r:'/api/dashboards/rendering-review' in r.url and r.request.method=='PUT') as saved:
         dialog.get_by_role('button',name='Save',exact=True).click()

@@ -81,7 +81,7 @@ def chart_checks(review, page, url, client):
          'config': {'kind': 'scatter', 'title': 'Matching original measurements', 'x': 'a', 'y': 'b'}}]}
     client.put('/api/dashboards/c05-pair-review', json=board).raise_for_status()
     page.goto(url+'/?board=c05-pair-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     widget = page.locator('[data-widget-id="agreement"]')
     expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     expect(widget.get_by_role('button', name='Select chart range', exact=True)).to_have_count(0)

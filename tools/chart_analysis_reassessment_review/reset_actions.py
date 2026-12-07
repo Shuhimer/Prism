@@ -64,7 +64,7 @@ def reset_checks(review,page,url,client):
     def stored():return next(board for board in client.get('/api/dashboards').json() if board['id']==board_id)['widgets']
     before=stored()
     with no_refit(page):
-        page.goto(url+'/?board='+board_id);page.get_by_label('The whole widget.',exact=True).click()
+        page.goto(url+'/?board='+board_id);page.get_by_label('Fit all widgets',exact=True).click()
         source=page.locator('[data-widget-id="source"]');expect(source.locator('canvas').first).to_be_visible(timeout=30000)
         source.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()
         with page.expect_response(lambda response:response.request.method=='POST' and '/chart' in response.url and bool(response.request.post_data_json.get('cross_filters'))) as linked:
@@ -83,7 +83,7 @@ def reset_checks(review,page,url,client):
         review.check('Canvas Clear selection closes only geometry selection; the linked filter, both objects and every saved widget setting remain intact')
         item.locator('.canvas-item-bar').click(position={'x':10,'y':10});expect(page.locator('.canvas-geometry')).to_be_visible()
         with page.expect_response(lambda response:response.request.method=='POST' and '/chart' in response.url and response.request.post_data_json.get('kind')=='bar' and not response.request.post_data_json.get('cross_filters')) as cleared:
-            keyboard_click(page,page.get_by_role('button',name='Clear linked filters',exact=True))
+            keyboard_click(page,page.get_by_role('button',name='Reset all',exact=True))
         assert cleared.value.ok and cleared.value.json()['source_rows']==240
         expect(page.locator('.filter-chip')).to_have_count(0)
         expect(page.locator('.canvas-geometry')).to_be_visible()

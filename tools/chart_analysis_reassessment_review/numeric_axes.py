@@ -36,7 +36,7 @@ def axis_checks(review,page,url,client,only=None):
         widgets=[{'id':'extreme','kind':'chart','datasetId':source,'placed':True,'showTitle':False,'layout':{'x':0,'y':0,'w':400,'h':300,'z':1},'config':{**config,'title':f'Finite {kind} source coordinates'}},
           {'id':'matching','kind':'chart','datasetId':source,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','x':'cohort','y':config['y'],'aggregation':'count','title':'Original X membership'}}]
         board='reassessment-cartesian-'+kind;client.put('/api/dashboards/'+board,json={'name':f'Finite source {kind}: original coordinates','widgets':widgets}).raise_for_status()
-        page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="extreme"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=model(canvas)
+        page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="extreme"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=model(canvas)
         assert finite_numbers(state['axes']) and '308' in state['axes'][1]['name'],state
         for series in state['series']:
             for item in series['items']:
@@ -105,7 +105,7 @@ def waterfall_checks(review,page,url,client,only=None):
         widgets=[{'id':'waterfall','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':0,'y':0,'w':400,'h':300,'z':1},'config':config},
           {'id':'matching','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','x':'cohort','y':'measure','aggregation':'count','title':'Native source membership'}}]
         board='reassessment-waterfall-'+key;client.put('/api/dashboards/'+board,json={'name':f'Raw-prefix validity: {key}','widgets':widgets}).raise_for_status()
-        page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="waterfall"]');canvas=widget.locator('.chart-canvas') if key=='unsafe' else widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
+        page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="waterfall"]');canvas=widget.locator('.chart-canvas') if key=='unsafe' else widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
         if key=='unsafe':
             for _ in range(10):
                 sentinel=canvas.evaluate("""node=>{const e=node.closest('.chart-canvas'),k=Object.keys(e).find(k=>k.startsWith('__reactFiber'));for(let f=e[k];f;f=f.return)for(let h=f.memoizedState;h&&typeof h==='object';h=h.next){const c=h.memoizedState?.current;if(c&&typeof c.getModel==='function'&&c.getDom()===e)return c.getZr().storage.getDisplayList().filter(v=>v.type==='text'||v.type==='tspan').map(v=>v.style.text).filter(Boolean);}return [];}""")

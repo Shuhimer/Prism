@@ -95,7 +95,7 @@ def main():
                 # Fit the canvas to activate all widgets, then verify that the
                 # complete dashboard is ready before recording/exporting it.
                 expect(page.locator('.canvas-stage .canvas-item')).to_have_count(12,timeout=30000)
-                page.get_by_label('The whole widget.', exact=True).click()
+                page.get_by_label('Fit all widgets', exact=True).click()
                 try:
                     expect(page.locator('.canvas-item-content[data-chart-deferred="true"]')).to_have_count(0,timeout=30000)
                     expect(page.locator('.canvas-stage .chart-canvas')).to_have_count(12,timeout=30000)

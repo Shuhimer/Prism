@@ -39,7 +39,7 @@ def chart_checks(review,page,url,client):
         {'id':'qq','kind':'chart','datasetId':dataset,'placed':True,'showTitle':True,'layout':{'x':0,'y':0,'w':650,'h':460,'z':1},'config':config},
         {'id':'count','kind':'chart','datasetId':dataset,'placed':True,'showTitle':True,'layout':{'x':670,'y':0,'w':620,'h':460,'z':2},'config':{'kind':'bar','title':'Matching original measurements','x':'group','y':'value','aggregation':'count'}}]}
     client.put('/api/dashboards/c10-qq-review',json=board).raise_for_status()
-    page.goto(url+'/?board=c10-qq-review');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=c10-qq-review');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="qq"]');expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     widget.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()
     with page.expect_response(lambda r:'/chart' in r.url and r.request.method=='POST' and r.request.post_data_json.get('kind')=='bar' and len(r.request.post_data_json.get('cross_filters',[]))==2) as filtered:

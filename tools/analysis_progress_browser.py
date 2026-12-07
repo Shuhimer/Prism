@@ -130,7 +130,7 @@ def scenario_history_progress_cancel_409(browser, url, dataset_id, filename, out
 
     cancel_requests = []
     page.route('**/api/jobs/ux-running-job/cancel', lambda route: cancel_requests.append(route))
-    cancel = page.get_by_role('button', name='Cancel work.', exact=True)
+    cancel = page.get_by_role('button', name='Cancel task', exact=True)
     expect(cancel).to_be_visible(timeout=10000)
     cancel.evaluate('(button)=>{button.click();button.click()}')
     page.wait_for_timeout(150)
@@ -183,9 +183,9 @@ def scenario_cancel_success_restore(browser, url, dataset_id, filename, run_id, 
     page.route('**/api/jobs/ux-cancel-race-job/cancel', cancel_finishes)
     page.get_by_role('button', name='Run analysis', exact=True).click()
     expect(page.locator('.analysis-progress')).to_have_attribute('data-phase', 'running', timeout=10000)
-    page.get_by_role('button', name='Cancel work.', exact=True).click()
+    page.get_by_role('button', name='Cancel task', exact=True).click()
     expect(page.locator('.analysis-results .badge')).to_have_text('Done', timeout=20000)
-    expect(page.get_by_role('button', name='Cancel work.', exact=True)).to_have_count(0)
+    expect(page.get_by_role('button', name='Cancel task', exact=True)).to_have_count(0)
     assert page.locator('.analysis-results').inner_text().find('new insights') < 0
     report.check('Cancel endpoint returns succeeded; following succeeded poll with a real analysis payload renders the completed result and no cancelled-empty state.')
 
@@ -228,7 +228,7 @@ def scenario_cancel_success_restore(browser, url, dataset_id, filename, run_id, 
     expect(page.locator('.analysis-progress')).to_have_attribute('data-phase', 'restoring', timeout=5000)
     expect(page.locator('.analysis-results .badge')).to_have_count(0)
     expect(page.get_by_role('button', name='Analysis result actions', exact=True)).to_have_count(0)
-    expect(page.get_by_role('button', name='Cancel work.', exact=True)).to_have_count(0)
+    expect(page.get_by_role('button', name='Cancel task', exact=True)).to_have_count(0)
     assert len(held) == 1, f'Expected one held restore detail request, got {len(held)}'
     page.locator('.analysis-results').scroll_into_view_if_needed()
     page.screenshot(path=str(out / 'analysis-restore-pending.png'), full_page=False)

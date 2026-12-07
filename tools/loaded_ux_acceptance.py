@@ -186,7 +186,15 @@ def main():
                 theme,
             )
             first = p.locator('[data-widget-id="metric"]')
-            first.scroll_into_view_if_needed()
+            # The theme change re-renders widgets; retry if the node is replaced mid-scroll.
+            for attempt in range(3):
+                try:
+                    first.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    p.wait_for_timeout(300)
             first.hover()
             first.get_by_role(
                 "button", name="매출·비용 비율 · " + L("Metric provenance"), exact=True

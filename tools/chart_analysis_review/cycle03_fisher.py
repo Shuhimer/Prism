@@ -47,7 +47,7 @@ def analysis_checks(review, page, url, client, dataset):
     assert reduced['conditional_odds_ratio'] == evidence['conditional_odds_ratio']
     assert reduced['ci_lower'] > evidence['ci_lower'] and reduced['ci_upper'] < evidence['ci_upper']
     review.check('Changing confidence to 90% narrows the interval while keeping p, OR and the N13 cohort unchanged')
-    select_value(page.get_by_label('Dashboard Results', exact=True), 'plot')
+    select_value(page.get_by_label('Dashboard result type', exact=True), 'plot')
     with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method == 'PUT') as saved:
         page.get_by_role('button', name='Send to dashboard', exact=True).click()
     assert saved.value.ok
@@ -84,7 +84,7 @@ def analysis_checks(review, page, url, client, dataset):
     response = client.put('/api/dashboards/c03-fisher-status', json={'name': 'Fisher full-count inference status', 'widgets': widgets})
     response.raise_for_status()
     page.goto(url + '/?board=c03-fisher-status')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     status = page.locator('.dashboard-widget [data-inference-status=true]')
     expect(status).to_have_count(2, timeout=30000)
     for index in range(2):

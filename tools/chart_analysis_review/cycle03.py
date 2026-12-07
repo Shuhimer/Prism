@@ -60,7 +60,7 @@ def chart_checks(review, page, url, client, dataset):
     response = client.put('/api/dashboards/c03-mosaic-review', json=board)
     response.raise_for_status()
     page.goto(url + '/?board=c03-mosaic-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     widget = page.locator('.dashboard-widget').filter(has=page.locator('canvas')).first
     expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     expect(page.locator('.dashboard-widget .distribution-data')).to_have_count(0)
@@ -89,7 +89,7 @@ def chart_checks(review, page, url, client, dataset):
     response = client.put('/api/dashboards/c03-mosaic-400', json=board)
     response.raise_for_status()
     page.goto(url + '/?board=c03-mosaic-400')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     expect(page.locator('.dashboard-widget canvas').first).to_be_visible(timeout=30000)
     page.locator('.dashboard-widget').get_by_role('button', name=re.compile(r'^(Select items|Choice of item)$')).click()
     selector = page.locator('.widget-selector select')
