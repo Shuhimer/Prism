@@ -21,7 +21,7 @@ SAMPLES = {
     'en': dict(file='sales-demo-en.csv', name='Sales transactions.csv', date='Date', region='Region', channel='Channel', sales='Sales', profit='Profit',
                board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US', extra=['Capital region sales.csv', 'Direct channel sales.csv']),
 }
-SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation']
+SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation', 'home', 'data-exploration', 'settings']
 
 
 def labels(language):
@@ -173,6 +173,20 @@ def capture(url, language, sample, screens, out):
             page.locator('.management-inventory, main').get_by_role('button').filter(has_text=sample['name']).first.click()
             page.get_by_role('button', name=L('데이터'), exact=True).click()
             page.wait_for_timeout(500); snap('workspace-navigation', blur=False)
+        if 'home' in screens:
+            page.goto(url + '/'); page.get_by_text(L('Open workspace'), exact=True).first.wait_for(timeout=20000)
+            snap('home')
+        if 'data-exploration' in screens:
+            page.goto(url + '/?view=work'); open_dataset()
+            navigation_item(page, L('데이터 탐색')).click()
+            page.get_by_role('tab', name=L('분포'), exact=True).click()
+            page.locator('.column-list, main').get_by_role('button').filter(has_text=sample['profit']).first.click()
+            page.evaluate('window.scrollTo(0,0)'); snap('data-exploration')
+        if 'settings' in screens:
+            page.goto(url + '/?view=work')
+            page.get_by_role('button', name=L('설정 열기'), exact=True).click()
+            page.get_by_role('button', name=L('화면·분석 설정')).first.click()
+            snap('settings')
         browser.close()
         if errors: raise AssertionError(errors)
 
