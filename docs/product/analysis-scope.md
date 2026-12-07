@@ -2,7 +2,7 @@
 
 **English** · [한국어](analysis-scope.ko.md)
 
-In **Analysis settings → Processing scope**, **Automatic** chooses a strategy that preserves the model's observation unit. Choose **Full analysis** to stop before execution if the exact calculation would exceed its budget. Existing saved `exact` requests retain that behavior.
+In **Analysis settings → Processing scope**, **Automatic** chooses a strategy that preserves the model's observation unit. Choose **All rows · stop above the method limit** to stop before execution if the exact calculation would exceed its budget. Existing saved `exact` requests retain that behavior.
 
 | Analysis | Automatic processing |
 | --- | --- |
@@ -24,7 +24,7 @@ The usual nonstreaming loading budget is 100,000 rows. Automatic sampling reques
 
 ## Choose a scope
 
-Use **Automatic** to reduce the scope only when necessary. **Explicit sample** takes the requested size up to the available observations and preserves group, pair or subject structure. **Latest ordered window** is available for autoregression, CUSUM and Pettitt even below the cap. Supply complete, unique composite order keys. Use the dedicated window policy for ruptures. For dependent observations, choose a suitable time-series method or prepare independent units first. A setting alone cannot establish independence.
+Use **Automatic** to reduce the scope only when necessary. **Explicit sample analysis** takes the requested size up to the available observations and preserves group, pair or subject structure. **Latest ordered rows** is available for autoregression, CUSUM and Pettitt even below the cap. Supply complete, unique composite order keys. Use the dedicated window policy for ruptures. For dependent observations, choose a suitable time-series method or prepare independent units first. A setting alone cannot establish independence.
 
 For example, on a 100,200-row dataset ECDF can use 5,000 rows. A normality run can use 10,000 observations for each dense variable but all 50 valid values of a sparse one. Its multiple-column comparison retains Holm correction. A Kruskal–Wallis run can use a stratified sample of 50,000, retaining a five-row group. An ordered CUSUM window can use the last 50,000 by `time → sequence`, with positions renumbered from one.
 

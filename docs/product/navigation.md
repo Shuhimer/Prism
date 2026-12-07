@@ -6,13 +6,13 @@ English · [한국어](navigation.ko.md)
 
 | Area | Use it to |
 | --- | --- |
-| Data | Register, delete, correct source types and inspect lineage in **Data management**. Review rows and distributions in **Data exploration**. Build transformations, joins and pivots in **Data preparation**. Map cross-dataset filter keys in **Data relationship model**. |
+| Data | Register, delete, correct source types and inspect lineage in **Data management**. Review rows and distributions in **Explore data**. Build transformations, joins and pivots in **Data preprocessing**. Map cross-dataset filter keys in **Data relationship model**. |
 | Visualization | Choose charts, map axes, configure aggregates and send results to a dashboard in **Chart builder**. |
-| Analysis | Choose a method in one of twelve subject areas. Reopen saved runs in **Analysis history and comparison**. |
+| Analysis | Choose a method in one of twelve subject areas. Reopen saved runs in **Analysis history & comparison**. |
 | Reporting | Arrange and edit widgets, view reports, share dashboards and schedule deliveries in **Dashboard builder**. |
 | Settings | Edit personal preferences and use administration features available to your role. |
 
-Menu navigation moves focus to the new page and starts at the top, including actions such as **Use in preparation**. When the agent changes the screen it keeps focus in chat. Hover, focus or tap **?** for contextual help. Close it with Escape or an outside click. Derived datasets show whether versions are pinned. Expand the list for individual input versions.
+Menu navigation moves focus to the new page and starts at the top, including actions such as **Use in preprocessing**. When the agent changes the screen it keeps focus in chat. Hover, focus or tap **?** for contextual help. Close it with Escape or an outside click. Derived datasets show whether versions are pinned. Expand the list for individual input versions.
 
 ## Jump to a named item
 

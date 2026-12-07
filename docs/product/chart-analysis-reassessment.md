@@ -4,7 +4,7 @@
 
 ## Display estimates and intervals
 
-In Chart Builder, choose **Estimate and interval comparison**. Supply a label, estimate, lower bound and upper bound. Optionally add a reference at zero or one. Each source row has its own line, including repeated labels. Filter to at most 500 valid rows. The visual scrolls within this limit and does not silently sample.
+In Chart Builder, choose **Reported estimates with intervals**. Supply a label, estimate, lower bound and upper bound. Optionally add a reference at zero or one. Each source row has its own line, including repeated labels. Filter to at most 500 valid rows. The visual scrolls within this limit and does not silently sample.
 
 Lower must be ≤ upper. Estimates outside the bounds are allowed. Inspect the data table for missing, nonfinite and reversed bounds. Use the original values alongside the axis offset/scale for very large or small numbers. Clicking selects all source rows with the same label, estimate and bounds. Row position is not an identifier. These are supplied intervals, not newly computed confidence intervals.
 

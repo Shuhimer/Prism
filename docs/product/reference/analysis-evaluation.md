@@ -18,7 +18,7 @@ Descriptive statistics uses each column's valid observations. Correlations requi
 
 ## Adjust result-chart axes
 
-Open **Axis range**. Ordinary numeric axes add 5% of the observed range at each end. Observations from 100,000 to 110,000 produce a default range of 99,500–110,500. Probabilities have meaningful fixed bounds; frequency histograms retain a zero baseline.
+Open **Axis limits**. Ordinary numeric axes add 5% of the observed range at each end. Observations from 100,000 to 110,000 produce a default range of 99,500–110,500. Probabilities have meaningful fixed bounds; frequency histograms retain a zero baseline.
 
 Enter a lower and/or upper X or Y bound and apply. A missing bound remains automatic. Time inputs use UTC; numeric limits do not apply to category labels. Reset to automatic to see the full data again. Manual bounds belong to the current result view. Dashboards start with automatic axes. [Plotly axis bounds](https://plotly.com/javascript/reference/layout/yaxis/) · [ECharts axes](https://echarts.apache.org/handbook/en/concepts/axis/)
 
@@ -37,6 +37,6 @@ Full-data OLS hashes values with the seed. Identical predictor/target rows land 
 
 ## Compare parameters and metrics
 
-1. Review parameters, holdout fraction and seed under **Model settings and evaluation**. For example, change logistic regularization and iterations. [Method-specific parameters](../model-parameters.md)
+1. Review parameters, holdout fraction and seed under **Model parameters and evaluation**. For example, change logistic regularization and iterations. [Method-specific parameters](../model-parameters.md)
 2. Supported CV search fits preprocessing and candidates within training folds only. Compare 2–8 candidates across 2–5 folds on up to 20,000 training rows, keeping the holdout for final evaluation.
 3. For ordinary regression, larger negative RMSE is better. Quantile regression minimizes pinball loss at the selected quantile. Classification compares balanced accuracy. Also inspect the confusion matrix, macro F1 and log loss. [Estimates and classification thresholds](../chart-analysis-reassessment.md)

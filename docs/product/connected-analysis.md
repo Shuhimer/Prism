@@ -8,13 +8,13 @@ Open **Data → Dataset relationships**. **Relationship model** edits key mappin
 
 ## Discover links
 
-Workspace connections shows connected and unconnected accessible datasets and suggestions. Results are paged. Search up to 100 of the highest-scoring candidates from the full workspace. Registration or refresh changes the inventory. Results may be reused for 30 seconds per data version, model revision and access scope. Choose **Check connections again** to recalculate immediately. No separate AI server or graph database is required.
+Workspace connections shows connected and unconnected accessible datasets and suggestions. Results are paged. Search up to 100 of the highest-scoring candidates from the full workspace. Registration or refresh changes the inventory. Results may be reused for 30 seconds per data version, model revision and access scope. Choose **Refresh connections** to recalculate immediately. No separate AI server or graph database is required.
 
 The local recommender compares types, key names, exact distinct counts and qualified names, e.g. `customers.id` against `orders.customer_id`. Unrelated generic IDs, same-name continuous measures and disjoint numeric ranges are poor candidates. A score ranks candidates and does not measure the probability of a match. Selecting a suggestion opens the mapping editor and adds required nodes. Inspect, apply and save it explicitly.
 
 ## Check actual keys
 
-**Check key matches** examines matching rows, missing keys and duplicates on either side, including composite keys. Null keys never match. The default examines the first 10,000 rows per source. When both sources fit, this is a full check. Otherwise, a low overlap in the leading rows may reflect source ordering. Only a full check with valid keys can apply the observed 1:1, 1:N, N:1 or N:M type. Verify business meaning independently.
+**Check matching keys** examines matching rows, missing keys and duplicates on either side, including composite keys. Null keys never match. The default examines the first 10,000 rows per source. When both sources fit, this is a full check. Otherwise, a low overlap in the leading rows may reflect source ordering. Only a full check with valid keys can apply the observed 1:1, 1:N, N:1 or N:M type. Verify business meaning independently.
 
 For example, 1,200 orders linked to 120 unique customers can legitimately have 1,080 repeated customer-key rows on the order side.
 

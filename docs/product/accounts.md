@@ -8,7 +8,7 @@ With external authentication, the identity provider handles sign-in and workspac
 
 ## Personal preferences
 
-**My profile** and **Display and analysis settings** let you change your name, theme, IANA time zone, start screen and automatic AI recommendations after upload. The sun, moon and monitor in the header select light, dark and system mode. System mode follows operating-system changes. The start-screen preference applies when entering the workspace without an explicit destination. Dashboard links open their requested dashboard.
+**My profile** and **Display and analysis** let you change your name, theme, IANA time zone, start screen and automatic AI recommendations after upload. The sun, moon and monitor in the header select light, dark and system mode. System mode follows operating-system changes. The start-screen preference applies when entering the workspace without an explicit destination. Dashboard links open their requested dashboard.
 
 `GET/PATCH /api/me` reads and saves preferences under the workspace and authenticated subject. Local installations use SQLite and clusters use PostgreSQL. A stale revision returns HTTP 409 so that another session's change survives. Look for the unsaved indicator and save confirmation.
 

@@ -9,7 +9,7 @@ Managed SQL datasets publish immutable Parquet versions under a stable logical I
 ## Configure a refreshable source
 
 1. Choose a saved SQL connection, write a read-only query and define unquoted parameters such as `:dt`. Test and inspect the results.
-2. Enable **Register as refreshable SQL dataset**, set the interval, then review and confirm. The dataset appears after its first successful extraction. Retry failed registrations from managed SQL datasets.
+2. Enable **Register as refreshable SQL dataset**, set the interval, then review and confirm. The dataset appears after its first successful extraction. Retry failed registrations from **Source registrations awaiting first dataset** in **Import / Connect**.
 3. Use the logical dataset in charts and dashboards. **Refresh now** validates and publishes a new version.
 4. New remote SQL registrations default to **60 minutes**. Set 1–43,200 minutes or leave empty for manual refresh. The API uses seconds, default 3,600, range 60 seconds to 30 days, and `null` disables scheduling. File-backed SQLite and DuckDB refresh on replacement. Existing schedules retain their settings. Queue and source load can delay execution.
 

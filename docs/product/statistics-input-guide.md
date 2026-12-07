@@ -8,7 +8,7 @@ Methods with similar inputs or interpretations are grouped here even if they app
 
 ## First run
 
-From Data management or Data exploration select **Basic statistical analysis**. Descriptive statistics initially selects every column, including categorical columns, in source order. Narrow the selection if needed, then run. Opening settings does not execute the analysis. Read the interpretation with the original table, valid count and exclusions.
+From Data management or Explore data select **Summarize this dataset**. Descriptive statistics initially selects every column, including categorical columns, in source order. Narrow the selection if needed, then run. Opening settings does not execute the analysis. Read the interpretation with the original table, valid count and exclusions.
 
 ## Interpret the values from a run
 
@@ -54,7 +54,7 @@ All three use complete valid observations in Auto/Full (strict) with no random o
 
 ## Correlation and association
 
-Each correlation coefficient uses pairwise valid observations. Inspect **Result tables → Valid observations per pair**: in a 12-row dataset a pair with four joint observations has n=4. Pearson constants and pairs with fewer than three valid values have blank entries. Kendall tau-b needs variation in both paired columns.
+Each correlation coefficient uses pairwise valid observations. Inspect **Analysis result table → Pairwise observation counts**: in a 12-row dataset a pair with four joint observations has n=4. Pearson constants and pairs with fewer than three valid values have blank entries. Kendall tau-b needs variation in both paired columns.
 
 Apriori treats a row as a transaction and numeric 0/1 columns as items. Missing transactions are excluded rather than interpreted as absent items. Record support, confidence, lift, parameters and sampling scope. Rules establish association only.
 
@@ -82,7 +82,7 @@ Marginal statistics alone cannot establish joint completeness, group sizes after
 
 ## Automatic selection and input requirements
 
-**Auto-select** reuses complete versioned column profiles for type, valid count, cardinality, dispersion and missingness. Exclude selected target, group, order and event roles from predictors. Current parameters affect eligibility. For example, t-SNE perplexity and UMAP neighbors must be below N, KNN neighbors must fit training N after holdout, and polynomial terms/components and training windows must fit available data. NMF requires nonnegative values and Gamma/Weibull fits positive values. Open the recommendation evidence for minimum N, time window and exclusions.
+**Auto select** reuses complete versioned column profiles for type, valid count, cardinality, dispersion and missingness. Exclude selected target, group, order and event roles from predictors. Current parameters affect eligibility. For example, t-SNE perplexity and UMAP neighbors must be below N, KNN neighbors must fit training N after holdout, and polynomial terms/components and training windows must fit available data. NMF requires nonnegative values and Gamma/Weibull fits positive values. Open the recommendation evidence for minimum N, time window and exclusions.
 
 On explicit auto-selection only, Hotelling, mixed effects, ICA and Poisson can check joint missingness and dependence on up to 2,000 valid sample rows and 60 leading candidates. These sample checks supplement cached profiles, not catalog availability. They cannot prove full rank across the final training split or predictive value.
 
@@ -90,11 +90,11 @@ Auto-selection preserves compatible configured hypotheses for exact binomial and
 
 ## Choose a method and follow up
 
-The [analysis guide](analysis-guide.md) asks about purpose and study design to narrow candidates. Selecting a candidate opens its configuration. Choose inputs, review preflight and run explicitly. Choose **Unsure** to explore or investigate assumptions without committing to a design. The expert path groups methods into twelve areas in editorial order. Shapiro–Wilk alone is not a gate for all other tests. Use Q–Q, ECDF, descriptive summaries and design evidence together. [Methodology](analysis-methodology.md)
+The [analysis guide](analysis-guide.md) asks about purpose and study design to narrow candidates. Selecting a candidate opens its configuration. Choose inputs, review preflight and run explicitly. Choose **I am not sure** to explore or investigate assumptions without committing to a design. The expert path groups methods into twelve areas in editorial order. Shapiro–Wilk alone is not a gate for all other tests. Use Q–Q, ECDF, descriptive summaries and design evidence together. [Methodology](analysis-methodology.md)
 
 ### Screen a thousand candidate columns
 
-- For linear associations choose a numeric target in regression and **Evaluate all dataset columns**. Compare absolute Pearson correlations and paired counts. Apply the top N or individual choices; the target method rechecks the combination.
+- For linear associations choose a numeric target in regression and **Screen all dataset columns**. Compare absolute Pearson correlations and paired counts. Apply the top N or individual choices; the target method rechecks the combination.
 - For class differences choose a classification target and evaluate all columns. Correlation ratio η measures separation of numeric predictor means across classes, treating text labels and numeric codes as categories.
 - For nonlinear associations use **Dimensionality reduction and features → Mutual information feature scores** with a numeric target and **All numeric predictors**. Review each score and N and open a new linear regression from selected top-ranked variables.
 
