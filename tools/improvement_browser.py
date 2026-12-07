@@ -89,6 +89,8 @@ with sync_playwright() as pw:
  # The shelf focuses the sent widget's place action so Enter completes the journey.
  expect(place).to_be_focused()
  place.click()
+ # The destination journey filters the shelf to unplaced widgets; show all to confirm the placed state.
+ page.locator('.object-shelf .shelf-filters').get_by_role('button',name=L('전체'),exact=True).click()
  expect(card.get_by_text(L('배치됨'),exact=True)).to_be_visible()
  assert page.request.get(args.provider).json()['calls']==calls
  expect(page.locator('.dashboard-table-widget [role=grid]')).to_have_attribute('aria-rowcount','2401',timeout=15000)

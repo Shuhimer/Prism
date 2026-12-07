@@ -53,10 +53,10 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1100})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
-                navigation_item(page,'회귀·분류').click()
+                navigation_item(page,'분류 모델').click()
 
                 page.get_by_role('button',name=L('Logistic classification'),exact=False).click()
-                select_value(page.get_by_label(L('Class target'),exact=True),'renewal')
+                select_value(page.get_by_label(L('Outcome to explain or predict (Y)'),exact=True),'renewal')
                 page.get_by_role('checkbox',name=L('usage'),exact=True).check();page.get_by_role('checkbox',name=L('visits'),exact=True).check()
                 page.get_by_role('checkbox',name=L('Enable bounded cross-validation search'),exact=True).check()
                 page.get_by_label(L('CV folds'),exact=True).fill('2');page.get_by_label(L('Maximum candidates'),exact=True).fill('2')
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 if NAVIGATION:
                     # The same analysis survives navigation to another task screen.
                     navigation_item(page,'데이터 탐색').click()
-                    navigation_item(page,'회귀·분류').click()
+                    navigation_item(page,'분류 모델').click()
                     expect(page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).to_be_visible()
                     navigation_item(page,'통계검정').click()
 
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
 
                     navigation_item(page,'분석 이력·비교').click()
                     page.get_by_role('button',name=L('분석 열기'),exact=True).first.click()
-                    expect(navigation_item(page,'회귀·분류')).to_have_attribute('aria-current','page')
+                    expect(navigation_item(page,'분류 모델')).to_have_attribute('aria-current','page')
                     expect(page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).to_be_visible()
                     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
                     assert page.locator('.agent-settings').count()==0

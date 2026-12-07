@@ -330,6 +330,8 @@ def main():
             )
             assert response.ok, response.text()
             page.goto(args.url + "/?board=" + board_id)
+            # Off-screen widgets stay deferred until the canvas brings them into view.
+            page.get_by_role("button", name="전체 위젯 맞춤", exact=True).click()
             expect(page.locator(".canvas-stage .chart-canvas")).to_have_count(
                 8, timeout=30000
             )
@@ -385,9 +387,12 @@ def main():
             # Automatic mobile reading is a viewing projection, never a saved re-layout.
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(args.url + "/?view=report&board=" + board_id)
-            expect(page.locator(".report-reading-item")).to_have_count(
-                11, timeout=30000
-            )
+            items = page.locator(".report-reading-item")
+            expect(items).to_have_count(11, timeout=30000)
+            # The reading column defers off-screen charts; scroll through once to open each.
+            for index in range(11):
+                items.nth(index).scroll_into_view_if_needed()
+                expect(items.nth(index)).not_to_have_attribute("data-chart-deferred", "true")
             expect(page.locator(".report-reading-item .chart-canvas")).to_have_count(
                 8, timeout=30000
             )
