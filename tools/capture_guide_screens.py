@@ -5,7 +5,7 @@ UI and writes WebP images referenced by the guides. Build the frontend first:
   npm run build --prefix frontend
   .venv/bin/python tools/capture_guide_screens.py --language ko
 """
-import argparse, io, json, os, shutil, socket, subprocess, sys, tempfile, time
+import argparse, csv, io, json, os, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 import httpx
 from PIL import Image
@@ -17,11 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / 'frontend/src/locales'
 SAMPLES = {
     'ko': dict(file='sales-demo.csv', name='월별 매출 현황.csv', date='날짜', region='지역', channel='채널', sales='매출', profit='이익',
-               board='매출 실적', titles=['지역별 매출', '월별 매출', '채널별 매출', '월별 이익'], zone='Asia/Seoul', locale='ko-KR'),
+               board='매출 실적', titles=['지역별 매출', '월별 매출', '채널별 매출', '월별 이익'], zone='Asia/Seoul', locale='ko-KR', extra=['수도권 영업 실적.csv', '온라인 채널 실적.csv']),
     'en': dict(file='sales-demo-en.csv', name='Sales transactions.csv', date='Date', region='Region', channel='Channel', sales='Sales', profit='Profit',
-               board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US'),
+               board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US', extra=['Capital region sales.csv', 'Direct channel sales.csv']),
 }
-SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result']
+SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation']
 
 
 def labels(language):
@@ -83,8 +83,9 @@ def capture(url, language, sample, screens, out):
         page = browser.new_page(viewport={'width': 1440, 'height': 960}, locale=sample['locale'], timezone_id=sample['zone'])
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
 
-        def snap(name):
-            page.evaluate('document.activeElement?.blur()'); page.wait_for_timeout(800); page.evaluate('document.fonts.ready')
+        def snap(name, blur=True):
+            if blur: page.evaluate('document.activeElement?.blur()')
+            page.wait_for_timeout(800); page.evaluate('document.fonts.ready')
             expect(page.locator('.loading:visible')).to_have_count(0, timeout=20000)
             image = Image.open(io.BytesIO(page.screenshot(full_page=False)))
             image.save(out / f'{name}.webp', 'WEBP', quality=88, method=6)
@@ -159,6 +160,19 @@ def capture(url, language, sample, screens, out):
             option = page.locator('.column-result-option-name').filter(has_text=sample['profit']).first
             option.click(); option.scroll_into_view_if_needed(); page.mouse.wheel(0, 200)
             page.wait_for_timeout(1500); snap('qq-result')
+        if 'workspace-navigation' in screens:
+            rows = (ROOT / 'docs/product/examples' / sample['file']).read_text(encoding='utf-8').splitlines()
+            header = rows[0].split(','); region, channel = header.index(sample['region']), header.index(sample['channel'])
+            first_region, first_channel = rows[1].split(',')[region], rows[1].split(',')[channel]
+            with httpx.Client(base_url=url, trust_env=False, timeout=60) as client:
+                for name, keep in ((sample['extra'][0], lambda r: r[region] == first_region), (sample['extra'][1], lambda r: r[channel] == first_channel)):
+                    body = '\n'.join([rows[0]] + [line for line in rows[1:] if keep(next(csv.reader([line])))]) + '\n'
+                    client.post('/api/datasets', files={'file': (name, body.encode(), 'text/csv')}).raise_for_status()
+            page.goto(url + '/?view=work'); open_dataset()
+            navigation_item(page, L('데이터 관리')).click()
+            page.locator('.management-inventory, main').get_by_role('button').filter(has_text=sample['name']).first.click()
+            page.get_by_role('button', name=L('데이터'), exact=True).click()
+            page.wait_for_timeout(500); snap('workspace-navigation', blur=False)
         browser.close()
         if errors: raise AssertionError(errors)
 
