@@ -6,7 +6,7 @@ Use the diagnostic selector above a saved result to investigate a particular fai
 
 ## Missingness and time dependence
 
-In Chart Builder, **Co-missingness** accepts columns directly. **Missingness patterns** compares exact combinations of 2–8 columns, including fully observed rows. Counts distinguish displayed and omitted patterns. **Co-missing matrix** compares pairs across 2–20 columns. Diagonal counts describe missing values in one column. The table gives joint observations and denominators. Pairwise completeness does not establish that all columns were observed together.
+In Chart Builder, **Joint missingness** accepts columns directly. **NULL patterns** compares exact combinations of 2–8 columns, including fully observed rows. Counts distinguish displayed and omitted patterns. **Co-missing matrix** compares pairs across 2–20 columns. Diagonal counts describe missing values in one column. The table gives joint observations and denominators. Pairwise completeness does not establish that all columns were observed together.
 
 This is a server aggregate of stored NULLs across filtered rows. Blank strings, NaN and infinities can have different meanings, and original spellings converted to NULL during import are unavailable. Cost increases with rows and selected columns. The visual accepts incoming native filters but cannot express arbitrary null/non-null combinations as outgoing filters. Use domain knowledge when considering MCAR, MAR, MNAR or imputation.
 
@@ -20,7 +20,7 @@ For one-sample Hotelling T², use a shared reference mean or exactly one finite 
 
 ## Binary classification
 
-Choose **Default result** for the confusion matrix, or inspect:
+Choose **Original result** for the confusion matrix, or inspect:
 
 | Diagnostic | What to read |
 | --- | --- |
@@ -32,7 +32,7 @@ Confirm the event class and evaluation count. Empty bins stay empty. AP uses its
 
 ## Regression
 
-Residuals are **observed − predicted**. Use **Residuals versus fitted** to examine changing direction or spread, the residual histogram for counts and shape, and **Residual Q–Q** to inspect tails or asymmetry. Compare these with observed-versus-predicted values and check whether the result uses a holdout or a small training sample. Streaming SQL regression can calculate aggregate diagnoses without loading all source rows into Python. An unavailable diagnostic reports its reason. A residual plot alone does not prove normality, equal variance or causation.
+Residuals are **observed − predicted**. Use **Residual versus fitted** to examine changing direction or spread, the residual histogram for counts and shape, and **Residual Q–Q** to inspect tails or asymmetry. Compare these with observed-versus-predicted values and check whether the result uses a holdout or a small training sample. Streaming SQL regression can calculate aggregate diagnoses without loading all source rows into Python. An unavailable diagnostic reports its reason. A residual plot alone does not prove normality, equal variance or causation.
 
 ## Sharing and numerical range
 

@@ -18,7 +18,7 @@ Search and scroll through virtualized columns. Validation identifies duplicate o
 
 **Workspace connections** includes accessible datasets outside the canvas. **Recommend relationships** considers only the current 2–30 canvas datasets. It scores candidates by column names, types and distinct-count metadata without sending source rows to an AI service. Browse/search up to 100 top results, ten per page. Empty datasets and already indirectly connected pairs are excluded. Removing a node also removes its suggestions.
 
-Open a candidate to inspect the mapping. A score does not verify actual key overlap or composite uniqueness. Use **Check key matches**, confirm the business key and direction, then apply and save. You can map differently named columns manually. The agent can read models, suggest relationships and plan analysis over saved paths with the same permission and validation checks.
+Open a candidate to inspect the mapping. A score does not verify actual key overlap or composite uniqueness. Use **Check matching keys**, confirm the business key and direction, then apply and save. You can map differently named columns manually. The agent can read models, suggest relationships and plan analysis over saved paths with the same permission and validation checks.
 
 ## Follow dashboard selections
 

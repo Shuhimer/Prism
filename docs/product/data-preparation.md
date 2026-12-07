@@ -8,11 +8,11 @@ Open **Data → Data preparation**. Build a graph of source, transform and outpu
 
 ## Build and edit the graph
 
-Start with an actual issue: inspect a sample, trim a category with stray spaces or review extreme numeric values. Select a node, then click a tool to extend its path, or drag a tool onto the graph. Edit it in the settings dialog. **Preview changes** highlights changed values, new columns and type changes on the result. On wide screens the controls and result sit side by side. On narrow screens the result follows the settings. Apply a change to keep it in the graph.
+Start with an actual issue: inspect a sample, trim a category with stray spaces or review extreme numeric values. Select a node, then click a tool to extend its path, or drag a tool onto the graph. Edit it in the settings dialog. **Preview this change** highlights changed values, new columns and type changes on the result. On wide screens the controls and result sit side by side. On narrow screens the result follows the settings. Apply a change to keep it in the graph.
 
 The palette groups row/missing-value operations, calculations/types, text/names and sources/combinations. **Grouped icons** is the default. Drag the divider to resize it and change how many icons fit. **Icons only** gives a single scrollable rail with tooltips. **Detailed view** shows names and descriptions and has its own width. On narrow screens the tools leave room for the graph. Use the actions beside preview and run to edit or delete the selected node.
 
-Connect ports or use the searchable input selectors. Join and Concat each take a left and right input. Cycles, missing inputs and duplicate IDs are rejected. Name any intermediate or terminal output you want to publish. The workflow supports up to 40 nodes. **Create selected output** or **Create all outputs** submits independent persistent jobs. Each output publishes after all of its ancestors succeed. One failed branch does not undo another completed output.
+Connect ports or use the searchable input selectors. Join and Concat each take a left and right input. Cycles, missing inputs and duplicate IDs are rejected. Name any intermediate or terminal output you want to publish. The workflow supports up to 40 nodes. **Generate selected outputs** or **Create all output datasets** submits independent persistent jobs. Each output publishes after all of its ancestors succeed. One failed branch does not undo another completed output.
 
 ## Join and concatenate sources
 
@@ -33,7 +33,7 @@ A join accepts up to 20 ordered key pairs and left, inner, right, full, semi and
 
 GUI formulas support arithmetic, comparisons, parentheses and boolean combinations. They compile an allowed syntax tree to Polars expressions. For arbitrary Python use the separately configured [isolated executor](preparation-python.md).
 
-**IQR** flags values strictly beyond Q1 − k×IQR or Q3 + k×IQR (default k=1.5). Fewer than four finite observations or zero IQR produces no flags. **Z-score** uses population standard deviation about the mean (default 3). **MAD** uses 1.4826 × median absolute deviation about the median (default 3.5). Both need at least two values and nonzero spread. **Two-sided percentiles** defaults to 1% in each tail. Values on boundaries remain. Review the business meaning before removing valid extremes. Removing time-series rows can disrupt the observation grid.
+**IQR** flags values strictly beyond Q1 − k×IQR or Q3 + k×IQR (default k=1.5). Fewer than four finite observations or zero IQR produces no flags. **Z-score** uses population standard deviation about the mean (default 3). **MAD** uses 1.4826 × median absolute deviation about the median (default 3.5). Both need at least two values and nonzero spread. **Percentile tails** defaults to 1% in each tail. Values on boundaries remain. Review the business meaning before removing valid extremes. Removing time-series rows can disrupt the observation grid.
 
 ## Convert dates and infer types
 
@@ -45,18 +45,18 @@ Inferred conversion requires every meaningful value to parse as the same support
 
 ## Preview, validate and publish
 
-**Preview through selected node** runs its upstream graph, starting with the first 1,000 rows per source. A Python preview output also has a 1,000-row cap. Joins or concatenations may expand intermediate results. The virtual preview displays up to 100 rows and 50 columns, prioritizing changed/new columns. Search for specific columns to preview. Preview counts, medians, quantiles and outlier thresholds describe the sample. Full data can produce a different result or expose invalid values.
+**Preview selected node** runs its upstream graph, starting with the first 1,000 rows per source. A Python preview output also has a 1,000-row cap. Joins or concatenations may expand intermediate results. The virtual preview displays up to 100 rows and 50 columns, prioritizing changed/new columns. Search for specific columns to preview. Preview counts, medians, quantiles and outlier thresholds describe the sample. Full data can produce a different result or expose invalid values.
 
-Publishing pins input versions. If a version changed before submission, reload and preview again after HTTP 409. Once submitted, the job continues on the server if you leave. Source access is checked again for derived outputs and stored results. **Analyze this data** or **Create chart** opens a completed output in context.
+Publishing pins input versions. If a version changed before submission, reload and preview again after HTTP 409. Once submitted, the job continues on the server if you leave. Source access is checked again for derived outputs and stored results. **Analyze this dataset** or **Create chart** opens a completed output in context.
 
 The quality summary compares existing input and output version statistics (row changes, added/dropped columns, type/missing-count changes) rather than rescanning each intermediate node. Multiple inputs are compared separately. Preview metadata uses `quality.scope=preview_sample` and `full_data_validated=false`; completed results use `full_output` and `cached_version_statistics`. Counts are descriptive and cannot assert semantic correctness or per-row equivalence.
 
 ## Reopen or refresh an existing recipe
 
-In **Data Management**, select the derived dataset and choose **Edit preparation workflow**. The graph reopens on the original inputs and selects the corresponding branch. Edit, preview and create the output to publish a new dataset. Existing charts keep their original data. You can also reuse settings on the source or download recipe JSON. To publish a separately refreshable result from saved recipes, see [Reusable results](reusable-results.md).
+In **Data management**, select the derived dataset and choose **Edit preprocessing workflow**. The graph reopens on the original inputs and selects the corresponding branch. Edit, preview and create the output to publish a new dataset. Existing charts keep their original data. You can also reuse settings on the source or download recipe JSON. To publish a separately refreshable result from saved recipes, see [Reusable results](reusable-results.md).
 
 ## Ask the agent
 
-With a configured model, **AI preparation recommendations** uses the current DAG, screen and column statistics to propose GUI operations, pandas/Polars code or a same-database SQL improvement. The panel supports docking, floating, separate window and close. `dataset_metadata` and `propose_preparation` provide source evidence and a proposed workflow. **Apply preparation settings** changes the draft only. Inspect the graph, generated SQL/code and preview, then explicitly submit the build. Stale proposals cannot overwrite a changed graph, selected node or source version.
+With a configured model, **AI preprocessing recommendations** uses the current DAG, screen and column statistics to propose GUI operations, pandas/Polars code or a same-database SQL improvement. The panel supports docking, floating, separate window and close. `dataset_metadata` and `propose_preparation` provide source evidence and a proposed workflow. **Apply preprocessing settings** changes the draft only. Inspect the graph, generated SQL/code and preview, then explicitly submit the build. Stale proposals cannot overwrite a changed graph, selected node or source version.
 
 The agent can inspect source types, permitted tables and the registered source identifier with `preparation_sql_sources`. It can propose same-database filter, projection, aggregation or join pushdown for review/download. Connection URLs, DSNs, passwords and environment-variable names stay out of the proposal. The proposal does not execute SQL or change a refresh schedule. Measure any improvement with the actual database plan. File uploads and legacy imports without provenance cannot establish common database identity. Administrators can use the same connector `resource_id` for aliases of one database.

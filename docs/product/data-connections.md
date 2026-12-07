@@ -32,7 +32,7 @@ For JDBC, also specify the registered JAR filename, driver class, username and p
 
 ### REST resources
 
-Supply an HTTPS base URL. Add one unique resource name and path per row, for example `orders` and `/orders`. Use a leading slash and omit full URLs, query strings and parent traversal. Legacy advanced mappings use the same allowlisted name as the JSON key, e.g. `{"orders":"/orders"}`. Data Management preselects the resource if only one is allowed. Select **Import connected data** to register it.
+Supply an HTTPS base URL. Add one unique resource name and path per row, for example `orders` and `/orders`. Use a leading slash and omit full URLs, query strings and parent traversal. Legacy advanced mappings use the same allowlisted name as the JSON key, e.g. `{"orders":"/orders"}`. Data Management preselects the resource if only one is allowed. Select **Import from connection** to register it.
 
 The connection test inspects the first resource's GET response headers. Verify JSON rows and pagination via an actual import.
 
