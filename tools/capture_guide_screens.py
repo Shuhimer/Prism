@@ -23,7 +23,7 @@ SAMPLES = {
                board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US', extra=['Capital region sales.csv', 'Direct channel sales.csv'],
                kpis=['Total sales', 'Total profit', 'Transactions'], detail='Transaction details', report='Sales performance dashboard'),
 }
-SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation', 'home', 'data-exploration', 'settings', 'dashboard-builder']
+SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation', 'home', 'data-exploration', 'settings', 'dashboard-builder', 'group-comparison-setup']
 
 
 def labels(language):
@@ -150,6 +150,13 @@ def capture(url, language, sample, screens, out):
             page.goto(url + '/?view=work'); open_dataset()
             navigation_item(page, L('기술통계·분포')).click()
             run_analysis(); snap('analysis')
+        if 'group-comparison-setup' in screens:
+            page.goto(url + '/?view=work'); open_dataset()
+            analysis(L('통계적 추론·검정'), 'Welch ANOVA')
+            select_value(page.get_by_role('combobox', name=L('집단 구분 열'), exact=True), sample['region'])
+            choose_measures([sample['sales']])
+            page.get_by_text(L('분석 설정'), exact=True).first.scroll_into_view_if_needed()
+            page.evaluate('window.scrollBy(0, -170)'); snap('group-comparison-setup')
         if 'group-comparison-result' in screens:
             analysis(L('통계적 추론·검정'), 'Welch ANOVA')
             select_value(page.get_by_role('combobox', name=L('집단 구분 열'), exact=True), sample['region'])
