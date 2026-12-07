@@ -17,11 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / 'frontend/src/locales'
 SAMPLES = {
     'ko': dict(file='sales-demo.csv', name='월별 매출 현황.csv', date='날짜', region='지역', channel='채널', sales='매출', profit='이익',
-               board='매출 실적', titles=['지역별 매출', '월별 매출', '채널별 매출', '월별 이익'], zone='Asia/Seoul', locale='ko-KR', extra=['수도권 영업 실적.csv', '온라인 채널 실적.csv']),
+               board='매출 실적', titles=['지역별 매출', '월별 매출', '채널별 매출', '월별 이익'], zone='Asia/Seoul', locale='ko-KR', extra=['수도권 영업 실적.csv', '온라인 채널 실적.csv'],
+               kpis=['누적 매출', '누적 이익', '거래 건수'], detail='거래 상세', report='영업 성과 대시보드'),
     'en': dict(file='sales-demo-en.csv', name='Sales transactions.csv', date='Date', region='Region', channel='Channel', sales='Sales', profit='Profit',
-               board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US', extra=['Capital region sales.csv', 'Direct channel sales.csv']),
+               board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US', extra=['Capital region sales.csv', 'Direct channel sales.csv'],
+               kpis=['Total sales', 'Total profit', 'Transactions'], detail='Transaction details', report='Sales performance dashboard'),
 }
-SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation', 'home', 'data-exploration', 'settings']
+SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result', 'workspace-navigation', 'home', 'data-exploration', 'settings', 'dashboard-builder']
 
 
 def labels(language):
@@ -173,6 +175,28 @@ def capture(url, language, sample, screens, out):
             page.locator('.management-inventory, main').get_by_role('button').filter(has_text=sample['name']).first.click()
             page.get_by_role('button', name=L('데이터'), exact=True).click()
             page.wait_for_timeout(500); snap('workspace-navigation', blur=False)
+        if 'dashboard-builder' in screens:
+            lines = (ROOT / 'docs/product/examples' / sample['file']).read_text(encoding='utf-8-sig').splitlines()
+            header, rows = lines[0].split(','), [line.split(',') for line in lines[1:]]
+            total, profit = sum(float(r[4]) for r in rows), sum(float(r[5]) for r in rows)
+            with httpx.Client(base_url=url, trust_env=False, timeout=60) as client:
+                dataset = next(d['id'] for d in client.get('/api/datasets').json() if d['name'] == sample['name'])
+                widgets = []
+                def add(identifier, kind, title, x, y, w, h, **extra):
+                    config = dict(kind='bar', title=title, x='', y=sample['sales'], group='', size='', aggregation='sum', bins=15, color='#6c5ce7', filter_column='', filter_op='contains', filter_value='')
+                    widgets.append(dict(id=identifier, kind=kind, datasetId=dataset, config=config, placed=True, layout=dict(x=x, y=y, w=w, h=h, z=len(widgets) + 1), **extra))
+                for index, (title, value) in enumerate(zip(sample['kpis'], (f'{total:,.1f}', f'{profit:,.1f}', f'{len(rows):,}'))):
+                    add(f'kpi-{index}', 'markdown', title, index * 480, 0, 464, 125, content=f'### {title}\n# {value}')
+                for index, ((kind, x, y), title) in enumerate(zip([('bar', sample['region'], sample['sales']), ('line', sample['date'], sample['sales']), ('donut', sample['channel'], sample['sales']), ('area', sample['date'], sample['profit'])], sample['titles'])):
+                    if index == 3: add('chart-3', 'chart', title, 0, 465, 624, 300)
+                    else: add(f'chart-{index}', 'chart', title, index * 480, 145, 464, 300)
+                    widgets[-1]['config'].update(kind=kind, x=x, y=y)
+                    if x == sample['date']: widgets[-1]['config'].update(time_unit='month', time_zone=sample['zone'])
+                add('table', 'table', sample['detail'], 640, 465, 784, 300, tableColumns=[header[1], sample['region'], sample['channel'], sample['sales'], sample['profit']])
+                client.put('/api/dashboards/guide-builder', json={'name': sample['report'], 'widgets': widgets}).raise_for_status()
+            page.goto(url + '/?view=work&board=guide-builder')
+            page.wait_for_function("document.querySelectorAll('.chart-canvas canvas').length>=4", timeout=30000)
+            snap('dashboard-builder')
         if 'home' in screens:
             page.goto(url + '/'); page.get_by_text(L('Open workspace'), exact=True).first.wait_for(timeout=20000)
             snap('home')
