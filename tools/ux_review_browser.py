@@ -138,8 +138,10 @@ with sync_playwright() as pw:
         page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
         display=page.get_by_label(L('표시 이름'),exact=True)
         original=display.input_value();display.fill('Draft profile')
+        # Leaving a tab with unsaved edits asks first; keeping them returns to the same draft.
         page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
+        unsaved=page.get_by_role('alertdialog',name=L('Unsaved settings'),exact=True)
+        unsaved.get_by_role('button',name=L('Keep editing'),exact=True).click();expect(unsaved).to_have_count(0)
         expect(display).to_have_value('Draft profile');display.fill(original)
         page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
         expect(page.locator('.settings-content').get_by_label(L('이름'),exact=True)).to_have_value('Unsaved model draft')

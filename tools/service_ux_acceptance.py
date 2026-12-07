@@ -97,7 +97,7 @@ def main():
   p.route('**/api/directory/people?*',account_choices)
   p.get_by_role('button',name='설정 열기',exact=True).click();p.locator('.settings-nav-group button').filter(has_text='SMTP').click()
   ownership=p.locator('.settings-content .action-disclosure');ownership.locator('summary').click()
-  assert p.locator('.settings-content>h3').bounding_box()['y']<ownership.bounding_box()['y']
+  assert p.locator('.settings-pane>h3').bounding_box()['y']<ownership.bounding_box()['y']
   expect(ownership.locator('.action-disclosure-body')).to_have_attribute('aria-busy','false')
   def choose_owner(subject):
    ownership.get_by_role('button',name=L('New owner'),exact=True).click()
