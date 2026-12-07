@@ -125,6 +125,8 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 card=page.locator('.shelf-card').filter(has_text=L('Saved scenario')).first
                 with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method=='PUT' and r.status==200):
                     card.get_by_role('button',name=L('배치'),exact=True).click()
+                # The placement journey filters the shelf to unplaced widgets; show all to see the placed card.
+                page.locator('.object-shelf .shelf-filters').get_by_role('button',name=L('전체'),exact=True).click()
                 expect(card.get_by_text(L('배치됨'),exact=True)).to_be_visible()
                 with httpx.Client(base_url=URL,trust_env=False) as client:
                     board=next(b for b in client.get('/api/dashboards').json() if b['id']=='analytics-guide')
