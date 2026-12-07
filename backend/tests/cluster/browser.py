@@ -2,7 +2,8 @@
 import os,shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
-from browser_support import navigation_item,seed_demo
+from browser_support import activate_widgets,navigation_item,seed_demo
+from browser_inputs import select_value
 expect.set_options(timeout=30000)
 BASE='http://127.0.0.1:18080';TOKEN=os.environ['PRISM_TEST_TOKEN']
 with sync_playwright() as p:
@@ -15,17 +16,20 @@ with sync_playwright() as p:
     try:
         page.goto(BASE+'/?view=work',wait_until='networkidle')
         assert all(b['name']!='DO NOT IMPORT' for b in context.request.get(BASE+'/api/dashboards',headers={'Authorization':'Bearer '+TOKEN}).json())
+        # The workspace opens on data management; charts start in the chart builder.
+        navigation_item(page,'차트 빌더').click()
         page.locator('.chart-preview canvas').first.wait_for()
         for column in ('revenue','cost'):
-            field=page.get_by_label('Y축 · 측정값 / 좌표',exact=True)
-            field.fill(column)
-            page.get_by_role('option').filter(has_text=column).click()
+            select_value(page.get_by_label('측정값',exact=True),column)
             page.get_by_role('button',name='대시보드로 보내기',exact=True).click()
         navigation_item(page,'대시보드 빌더').click()
         shelf=page.get_by_role('button',name='위젯 목록 펼치기 · 미배치 2개',exact=True)
         if shelf.count():shelf.click()
-        for card in page.locator('.shelf-card').all():
-            card.get_by_role('button',name='배치',exact=True).click()
+        # Wait for both sent widgets; each placement removes one place action.
+        place=page.locator('.shelf-card').get_by_role('button',name='배치',exact=True)
+        for remaining in (2,1):
+            expect(place).to_have_count(remaining)
+            place.first.click()
         expect(page.locator('.dashboard-widget')).to_have_count(2)
         expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
         page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
@@ -38,10 +42,10 @@ with sync_playwright() as p:
             page.get_by_label('대시보드 이름',exact=True).fill('실제 클러스터 브라우저')
             page.get_by_label('대시보드 이름',exact=True).press('Enter')
         assert renamed.value.status==200
-        expect(page.locator('.private-label')).to_contain_text('서버 저장 완료')
+        # Persistence is proven by the PUT above and the reload below; the left-rail sync label is hidden in top navigation.
         page.reload(wait_until='networkidle')
         expect(page.get_by_label('대시보드 이름',exact=True)).to_have_value('실제 클러스터 브라우저')
-        expect(page.locator('.dashboard-widget')).to_have_count(2)
+        expect(activate_widgets(page,2)).to_have_count(2)
         page.get_by_role('button',name='내보내기',exact=True).click()
         with page.expect_download(timeout=45000) as download:
             page.get_by_role('button',name='PARQUET',exact=True).click()

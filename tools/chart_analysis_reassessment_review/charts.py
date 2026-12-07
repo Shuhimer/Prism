@@ -45,7 +45,7 @@ def forest_checks(review,page,url,client):
         'layout':{'x':680,'y':0,'w':620,'h':480,'z':2},'config':{
             'kind':'bar','title':'Matching original rows','x':'study','y':'estimate','aggregation':'count'}}]
     client.put('/api/dashboards/reassessment-forest',json={'name':'Reported interval evidence','widgets':widgets}).raise_for_status()
-    page.goto(url+'/?board=reassessment-forest');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=reassessment-forest');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="forest"]')
     expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     widget.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()

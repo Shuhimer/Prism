@@ -118,7 +118,7 @@ PRISM_BENCHMARK_PYTHON=.venv/bin/python node tools/chart_render_benchmark.mjs --
 
 CI는 두 엔진의 backend, frontend, 실제 cluster, 독립 browser 작업을 실행한다. browser는 `improvement_acceptance`, `charts_acceptance`, `analytics_acceptance --surface --navigation`을 실행하며 `.tools/acceptance/`를 7일 artifact로 보존한다. cluster는 `PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1`을 사용한다. Chromium은 CI에서 설치하고 테스트의 Python 인터프리터를 자식 프로세스에도 유지한다.
 
-`python tools/charts_acceptance.py`는 기본적으로 `.tools/acceptance/charts/`를 사용한다. 차트 가이드 갱신은 `python tools/charts_acceptance.py --output docs/images/charts`로 실행한다. `capture_user_guide.py`는 문서 전용 도구이므로 기존처럼 추적 문서·화면을 갱신한다. 일반 acceptance가 가이드 파일을 바꾸면 CI에서 실패한다.
+`python tools/charts_acceptance.py`는 기본적으로 `.tools/acceptance/charts/`를 사용한다. 차트 가이드 갱신은 `python tools/charts_acceptance.py --output docs/images/charts`로 실행한다. `capture_user_guide.py`는 문서 전용 도구이므로 기존처럼 추적 문서·화면을 갱신한다. 일반 acceptance가 가이드 파일을 바꾸면 CI에서 실패한다. `python tools/capture_guide_screens.py --language ko`(또는 `en`)는 실습용 매출 CSV로 `docs/images/{ko,en}-guide/`의 핵심 가이드 화면를 다시 촬영한다. 먼저 프런트엔드를 빌드한다.
 
 `cluster_infra.py up`은 상태 파일만 있고 실제 서비스가 없거나 중지된 경우 실패한다. `down`은 지정된 시험 컨테이너 제거에 성공한 뒤 해당 도구가 만든 자격증명·상태 파일만 제거한다. daemon 장애 때는 재시도에 필요한 상태를 보존한다.
 

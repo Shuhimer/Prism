@@ -6,7 +6,7 @@ Open **Settings → My report schedules**. Select a dashboard you can edit, reci
 
 Saving leaves the current title, recipients and enabled state in the form. Save again to update that schedule. Select **New schedule** to create another. Paused schedules resume automatic delivery only after you enable them. Deleting the schedule being edited resets the form. Leaving with unsaved changes prompts you to continue editing or discard them. If loading fails, select **Retry**.
 
-Administrators configure the server, transport security, credentials and sender in **SMTP and reporting**. Save first, then test the saved connection and authentication. The test does not send email. A saved password is never displayed. Leave it empty to keep the credential for an unchanged endpoint and account. Re-enter it when changing server, port, security mode or account.
+Administrators configure the server, transport security, credentials and sender in **SMTP and reports**. Save first, then test the saved connection and authentication. The test does not send email. A saved password is never displayed. Leave it empty to keep the credential for an unchanged endpoint and account. Re-enter it when changing server, port, security mode or account.
 
 To transfer ownership, check the current recipients and the new owner's dashboard edit permission. The transferred schedule defaults to paused. Previously sent mail is not resent. A version or recipient change requires renewed confirmation.
 

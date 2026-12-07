@@ -42,7 +42,7 @@ def point_checks(review,page,url,client):
     client.put('/api/dashboards/reassessment-native-points',json={'name':'Finite native coordinates and original membership','widgets':widgets}).raise_for_status()
     evidence={}
     for kind in ('scatter','bubble'):
-        page.goto(url+'/?board=reassessment-native-points');page.get_by_label('The whole widget.',exact=True).click()
+        page.goto(url+'/?board=reassessment-native-points');page.get_by_label('Fit all widgets',exact=True).click()
         widget=page.locator(f'[data-widget-id="{kind}"]');canvas=widget.locator('canvas').first
         expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget)
         grid=assert_grid(canvas);state=point_state(canvas)
@@ -101,7 +101,7 @@ def kde_brush_checks(review,page,url,client):
         {'id':'matching','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,
         'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','title':'Original tiny measurements','x':'cohort','y':'measure','aggregation':'count'}}]
     client.put('/api/dashboards/reassessment-kde-brush',json={'name':'Density brush in original measurement units','widgets':widgets}).raise_for_status()
-    page.goto(url+'/?board=reassessment-kde-brush');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=reassessment-kde-brush');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="density"]');canvas=widget.locator('canvas').first
     expect(canvas).to_be_visible(timeout=30000);assert_grid(canvas);physical_canvas(page,widget)
     widget.get_by_role('button',name='Select chart range',exact=True).click()
@@ -127,7 +127,7 @@ def kde_brush_checks(review,page,url,client):
     for widget in widgets:widget['datasetId']=offset
     widgets[0]['config']=offset_config
     client.put('/api/dashboards/reassessment-offset-kde',json={'name':'Offset density group-only selection','widgets':widgets}).raise_for_status()
-    page.goto(url+'/?board=reassessment-offset-kde');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=reassessment-offset-kde');page.get_by_label('Fit all widgets',exact=True).click()
     offset_widget=page.locator('[data-widget-id="density"]')
     expect(offset_widget.locator('canvas').first).to_be_visible(timeout=30000)
     expect(offset_widget.get_by_role('button',name='Select chart range',exact=True)).to_have_count(0)

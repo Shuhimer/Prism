@@ -91,7 +91,7 @@ def main():
         expect(content.get_by_role('heading',name='운영 상태',exact=True)).to_be_visible()
         capacity=content.locator('details').filter(has=p.get_by_text(L('Execution capacity'),exact=True))
         expect(capacity).to_have_attribute('open','')
-        expect(content.get_by_text(L('Deployment limits'),exact=True)).to_be_visible(timeout=20000)
+        expect(content.get_by_text(L('Deployment limits'),exact=True).first).to_be_visible(timeout=20000)
         shot('operations-light')
         p.evaluate("document.documentElement.dataset.theme='dark';window.dispatchEvent(new Event('prism-theme-change'))")
         shot('operations-dark')

@@ -1,5 +1,5 @@
 from browser_navigation import navigation_item
-from browser_inputs import open_node_properties, select_value
+from browser_inputs import select_value
 """Read-only UI audit plus disposable wide-table fixture. Use only a temporary local API."""
 import argparse,json,os,shutil,time
 from pathlib import Path
@@ -40,9 +40,9 @@ with sync_playwright() as pw:
                 menu.click();expect(page.get_by_role('menuitem',name=L('텍스트'),exact=True)).to_be_visible();page.keyboard.press('Escape')
 
             if width==1440 and name=='modeler':
-                open_node_properties(page);page.get_by_label(L('출력 데이터셋 이름 (비우면 중간 노드)'),exact=True).fill('QA graph output')
+                # New workflows start from the source node; output naming is covered by preparation_review_browser.
                 page.get_by_role('button',name=L('자동 정렬'),exact=True).click()
-                expect(page.locator('.react-flow__node')).to_have_count(3)
+                expect(page.locator('.react-flow__node')).not_to_have_count(0)
                 for node in page.locator('.react-flow__node').all():expect(node).to_be_visible()
             if name=='modeler':
                 expand=page.get_by_role('button',name=L('Expand graph'),exact=True)
@@ -53,6 +53,9 @@ with sync_playwright() as pw:
                 page.get_by_role('button',name=L('전체 보기'),exact=True).click()
             check_icons()
             if name=='mining':
+                # Model persistence lives in the collapsed optional model settings.
+                closed=page.locator('details:has(.analysis-persist-option):not([open]) > summary')
+                if closed.count():closed.first.click()
                 checkbox=page.get_by_role('checkbox',name=L('모델 보관 · 전체 행 결과 데이터셋 만들기'),exact=True)
                 box=checkbox.bounding_box();assert 16<=box['width']<=20 and 16<=box['height']<=20,(width,box)
                 assert checkbox.locator('xpath=..').evaluate('(n)=>parseFloat(getComputedStyle(n).fontSize)>=12')
@@ -62,10 +65,12 @@ with sync_playwright() as pw:
                 page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');page.wait_for_timeout(100)
                 after=page.locator('.sidebar').bounding_box()
                 assert abs(before['y']-after['y'])<1 and after['height']<=1051
-                assert panel.evaluate('(n)=>n.clientHeight<=innerHeight-30 && getComputedStyle(n).overflowY==="auto"')
-                panel.evaluate('(n)=>n.scrollTop=n.scrollHeight')
-                expect(panel.locator('.save-chart button.primary')).to_be_in_viewport()
-                panel.evaluate('(n)=>n.scrollTop=0');page.evaluate('window.scrollTo(0,0)')
+                # Settings follow the single page scroll (context.css); the panel is not a nested scroller.
+                assert panel.evaluate('(n)=>getComputedStyle(n).overflowY==="visible" && n.scrollHeight<=n.clientHeight+1')
+                save=panel.locator('.save-chart button.primary')
+                if save.count():
+                    save.scroll_into_view_if_needed();expect(save).to_be_in_viewport()
+                page.evaluate('window.scrollTo(0,0)')
             if width==1440:
                 for theme in ['light','dark']:
                     page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
@@ -74,9 +79,17 @@ with sync_playwright() as pw:
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':800})
         go('데이터 연결·준비')
-        for name in ['전처리','결합 (Join)','가상 피벗','서버 파일 가져오기','데이터 연결']:
+        for name in ['전처리','결합 (Join)','가상 피벗']:
             page.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+        # Connections and server file imports open from data management in a drawer.
+        go('데이터 관리')
+        page.get_by_role('button',name=L('Import / Connect'),exact=True).click()
+        drawer=page.get_by_role('dialog',name=L('Import / Connect'),exact=True)
+        for name in ['데이터 연결','Advanced file import']:
+            drawer.locator('.modeler .segmented').get_by_role('button',name=L(name),exact=True).click()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
+        drawer.get_by_role('button',name=L('Close data registration'),exact=True).click();expect(drawer).to_have_count(0)
         page.locator('.hierarchical-navigation > button').nth(2).click()
         names=page.locator('#workspace-navigation-popup button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
         for name in names:
@@ -86,7 +99,8 @@ with sync_playwright() as pw:
     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
     agent=page.get_by_role('complementary',name=L('AI 에이전트'),exact=True)
     expect(agent.locator('.agent-settings')).to_have_count(0)
-    agent.locator('.agent-context summary').click()
+    context=agent.locator('.agent-context summary')
+    if context.count():context.click()
     for width in [1440,390]:
         page.set_viewport_size({'width':width,'height':700})
         agent.evaluate('(n)=>n.scrollTop=n.scrollHeight');page.wait_for_timeout(100)
@@ -98,14 +112,23 @@ with sync_playwright() as pw:
     page.get_by_role('button',name=L('설정 열기'),exact=True).click()
     dialog=page.get_by_role('dialog');expect(dialog).to_be_visible()
     # Settings tabs stay in one dialog at every breakpoint (no escape/reopen workaround).
+    # Tabs render after the settings shell; collect them only once they exist.
+    expect(page.locator('.settings-dialog nav button').first).to_be_visible()
     tab_names=page.locator('.settings-dialog nav button').all_text_contents()
+    assert len(tab_names)>=5,tab_names
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':700})
         for name in tab_names:
             button=page.locator('.settings-dialog nav').get_by_role('button',name=name,exact=True)
-            button.click();page.wait_for_timeout(250)
+            menu=page.locator('.settings-dialog nav').get_by_role('combobox',name=L('설정 메뉴'),exact=True)
+            if button.is_visible():
+                button.click();page.wait_for_timeout(250)
+                expect(button).to_have_attribute('aria-current','page')
+            else:
+                # Narrow layouts replace the tab list with a searchable menu.
+                menu.click();page.get_by_role('option',name=name,exact=True).click();page.wait_for_timeout(250)
+                expect(menu).to_have_value(name)
             expect(page.locator('.settings-dialog')).to_be_visible()
-            expect(button).to_have_attribute('aria-current','page')
             expect(page.get_by_role('dialog')).to_have_count(1)
             expect(page.get_by_role('button',name=L('설정 닫기'),exact=True)).to_be_in_viewport()
             check_icons()
@@ -117,18 +140,27 @@ with sync_playwright() as pw:
             if name==L('AI 모델 설정'):
                 expect(content.locator('.agent-models-form')).to_be_visible()
                 if width==1440:assert content.locator('.agent-models-form').bounding_box()['width']>=content.bounding_box()['width']*.85
-                content.get_by_label(L('이름'),exact=True).fill('Unsaved model draft')
+                model_name=content.get_by_label(L('이름'),exact=True);saved_name=model_name.input_value()
+                model_name.fill('Unsaved model draft')
                 content.evaluate('(n)=>n.scrollTop=n.scrollHeight')
                 expect(content.locator('.agent-models-form button[type=submit]')).to_be_in_viewport()
+                model_name.fill(saved_name)  # Restore so the next tab change does not ask to discard.
                 page.screenshot(path=f'/tmp/prism-settings-models-{width}.png')
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
-        display=page.get_by_label(L('표시 이름'),exact=True)
-        original=display.input_value();display.fill('Draft profile')
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
-        expect(display).to_have_value('Draft profile');display.fill(original)
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
-        expect(page.locator('.settings-content').get_by_label(L('이름'),exact=True)).to_have_value('Unsaved model draft')
+    page.set_viewport_size({'width':1440,'height':700})
+    nav=page.locator('.settings-dialog nav')
+    nav.get_by_role('button',name=L('내 프로필'),exact=True).click()
+    display=page.get_by_label(L('표시 이름'),exact=True)
+    original=display.input_value();display.fill('Draft profile')
+    # Leaving a tab with unsaved edits asks first: keep stays on the draft, discard resets and continues.
+    unsaved=page.get_by_role('alertdialog',name=L('Unsaved settings'),exact=True)
+    nav.get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+    unsaved.get_by_role('button',name=L('Keep editing'),exact=True).click();expect(unsaved).to_have_count(0)
+    expect(nav.get_by_role('button',name=L('내 프로필'),exact=True)).to_have_attribute('aria-current','page')
+    expect(display).to_have_value('Draft profile')
+    nav.get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+    unsaved.get_by_role('button',name=L('Discard changes'),exact=True).click();expect(unsaved).to_have_count(0)
+    expect(nav.get_by_role('button',name=L('AI 모델 설정'),exact=True)).to_have_attribute('aria-current','page')
+    nav.get_by_role('button',name=L('내 프로필'),exact=True).click();expect(display).to_have_value(original)
     page.keyboard.press('Escape');expect(page.get_by_role('dialog')).not_to_be_visible()
     page.set_viewport_size({'width':1440,'height':1050})
     # Search/filter a column outside the current window; the backend must use all rows.
@@ -162,10 +194,10 @@ with sync_playwright() as pw:
     page.get_by_role('tab',name=L('컬럼 정보'),exact=True).click()
     expect(page.locator('main .virtual-table-container')).to_have_count(1)
     table=page.locator('main .virtual-table-container').first
-    schema_filter=table.get_by_role('button',name=L('Filter {0}').replace('{0}',L('컬럼 이름')),exact=True)
+    schema_filter=table.get_by_role('button',name=L('Filter {0}').replace('{0}',L('Column')),exact=True)
     schema_filter.click()
     dialog=page.get_by_role('dialog',name=L('Filter and sort'),exact=True)
-    expect(dialog.get_by_label(L('Filter column'),exact=True)).to_have_attribute('data-value','컬럼 이름')
+    expect(dialog.get_by_label(L('Filter column'),exact=True)).to_have_attribute('data-value','Column')
     expect(dialog.get_by_label(L('Filter value'),exact=True)).to_be_focused()
     select_value(dialog.get_by_label(L('Filter condition'),exact=True),'eq')
     dialog.get_by_label(L('Filter value'),exact=True).fill('c324')

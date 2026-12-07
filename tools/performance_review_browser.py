@@ -117,7 +117,7 @@ def selection_checks(review,page,url,optimized):
         wrapper_state=page.locator('[data-widget-id="chart-9"]').evaluate("el=>el.closest('.canvas-item')?.querySelector('.canvas-item-content')?.getAttribute('data-chart-deferred')")
         assert wrapper_state is None,wrapper_state
         review.report['feature_009_requests_after_canvas_pan']=sum(request.get('y')=='feature_009' for request in chart_requests)
-        page.get_by_label('The whole widget.',exact=True).click()
+        page.get_by_label('Fit all widgets',exact=True).click()
         expect(page.locator('.canvas-item-content[data-chart-deferred="true"]')).to_have_count(0,timeout=30000)
         expect(page.locator('.canvas-item .chart-canvas')).to_have_count(12,timeout=30000)
         review.capture(page,'dashboard-12-fit-all.png')

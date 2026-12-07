@@ -7,6 +7,14 @@ import pytest
 
 ROUNDS=[1] if os.environ.get('PRISM_SHARING_BASELINE')=='1' else [int(value) for value in os.environ.get('PRISM_SHARING_ROUNDS','5,6,7').split(',')]
 
+
+def account_field(panel):
+    """The share picker searches the directory first; typing a subject needs manual entry."""
+    field=panel.get_by_label('계정 ID (로그인 subject)',exact=True)
+    if not field.count():panel.get_by_role('button',name='계정 ID 직접 입력',exact=True).click()
+    return field
+
+
 @pytest.mark.parametrize('round_number',ROUNDS)
 def test_sharing_full_round(cluster,round_number):
     if os.environ.get('PRISM_BROWSER_TESTS')!='1':pytest.skip('Opt in to actual sharing browser')
@@ -33,7 +41,7 @@ def test_sharing_full_round(cluster,round_number):
             trigger=page.get_by_role('button',name='공유 설정',exact=True);trigger.click();panel=page.get_by_role('region',name='대시보드 공유 설정',exact=True)
             expect(panel).to_contain_text('marker-a');held=[]
             page.route('**/api/dashboards/'+a+'/members',lambda route:held.append(route) if route.request.method=='PUT' else route.continue_())
-            account=panel.get_by_label('계정 ID (로그인 subject)',exact=True);account.fill('double-member')
+            account=account_field(panel);account.fill('double-member')
             panel.locator('form').first.evaluate('(form)=>{form.requestSubmit();form.requestSubmit()}')
             page.wait_for_timeout(200);assert len(held)==(2 if round_number==1 else 1),len(held)
             if round_number>=2:expect(account).to_be_disabled()
@@ -52,7 +60,7 @@ def test_sharing_full_round(cluster,round_number):
             if round_number>=3:
                 trigger.click();expect(panel).to_contain_text('marker-b');writes=[];reads=[]
                 page.route('**/api/dashboards/'+b+'/members',lambda route:writes.append(route) if route.request.method=='PUT' else route.continue_())
-                panel.get_by_label('계정 ID (로그인 subject)',exact=True).fill('epoch-member');panel.get_by_role('button',name='초대 / 권한 변경',exact=True).click();page.wait_for_timeout(100);assert len(writes)==1
+                account_field(panel).fill('epoch-member');panel.get_by_role('button',name='초대 / 권한 변경',exact=True).click();page.wait_for_timeout(100);assert len(writes)==1
                 panel.get_by_role('button',name='닫기',exact=True).click()
                 old=owner.get('/api/dashboards/'+b+'/sharing');assert old.status_code==200
                 page.route('**/api/dashboards/'+b+'/sharing',lambda route:reads.append(route) if route.request.method=='GET' else route.continue_())

@@ -16,11 +16,13 @@ with sync_playwright() as p:
     seed_demo(context,BASE)
     page.goto(BASE+'/?view=work',wait_until='networkidle')
     expect(page.locator('html')).to_have_attribute('data-theme','dark')
-    toggle=page.get_by_role('button',name='다크 테마',exact=True)
-    expect(toggle).to_have_attribute('aria-pressed','true')
-    toggle.focus();toggle.press('Space')
+    # Light, dark and system are separate pressed buttons; no saved choice follows the OS.
+    buttons={'light':page.get_by_role('button',name='라이트',exact=True),'dark':page.get_by_role('button',name='다크 테마',exact=True)}
+    expect(page.get_by_role('button',name='시스템 테마 사용',exact=True)).to_have_attribute('aria-pressed','true')
+    buttons['light'].focus();buttons['light'].press('Space')
     expect(page.locator('html')).to_have_attribute('data-theme','light')
-    assert toggle.evaluate('(element)=>getComputedStyle(element).outlineStyle')!='none'
+    expect(buttons['light']).to_have_attribute('aria-pressed','true')
+    assert buttons['light'].evaluate('(element)=>getComputedStyle(element).outlineStyle')!='none'
     assert page.evaluate("localStorage.getItem('prism.theme.v1')")=='light'
     page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('data-theme','light')
     navigation_item(page,'차트 빌더').click()
@@ -28,7 +30,7 @@ with sync_playwright() as p:
     page.locator('.data-preview').get_by_role('button',name='펼치기',exact=True).click()
     expect(page.locator('.dataset-viewport [role=gridcell]').first).not_to_have_text('…')
     for theme in ('light','dark'):
-        if page.locator('html').get_attribute('data-theme')!=theme: toggle.click()
+        if page.locator('html').get_attribute('data-theme')!=theme: buttons[theme].click()
         expect(page.locator('html')).to_have_attribute('data-theme',theme)
         page.wait_for_timeout(350)
         # Compare actual CSS output, including helper text and selected controls.
@@ -42,9 +44,9 @@ with sync_playwright() as p:
         expect(page.get_by_role('dialog')).to_be_visible()
         page.screenshot(path=str(ARTIFACTS/f'prism-theme-{theme}-modal.png'),full_page=True)
         page.get_by_role('button',name='가이드 닫기',exact=True).click()
-        page.get_by_role('button',name='차트 이미지 내보내기',exact=True).click()
+        page.get_by_role('button',name='내보내기',exact=True).click()
         with page.expect_download() as download:
-            page.get_by_role('menuitem',name='PNG 이미지',exact=True).click()
+            page.get_by_role('button',name='PNG 이미지',exact=True).click()
         target=ARTIFACTS/f'prism-chart-{theme}.png';download.value.save_as(target)
         from PIL import Image,ImageColor
         actual=Image.open(target).convert('RGB').getpixel((0,0))

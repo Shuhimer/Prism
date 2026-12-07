@@ -48,7 +48,7 @@ def chart_checks(review,page,url,client):
          'layout':{'x':670,'y':0,'w':620,'h':450,'z':2},
          'config':{'kind':'bar','title':'Matching native edges','x':'source','y':'weight','aggregation':'count'}}]}
     client.put('/api/dashboards/c09-network-review',json=board).raise_for_status()
-    page.goto(url+'/?board=c09-network-review');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=c09-network-review');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="network"]');expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     widget.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()
     selector=widget.locator('.widget-selector select');expect(selector.locator('option')).to_have_count(7)

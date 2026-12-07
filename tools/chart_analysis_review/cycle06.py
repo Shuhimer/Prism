@@ -57,7 +57,7 @@ def chart_checks(review,page,url,client):
          'layout':{'x':670,'y':0,'w':620,'h':440,'z':2},
          'config':{'kind':'bar','title':'Linked source rows','x':'entity','y':'score','aggregation':'count'}}]}
     client.put('/api/dashboards/c06-rank-review',json=board).raise_for_status()
-    page.goto(url+'/?board=c06-rank-review');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=c06-rank-review');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="ranks"]');expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     widget.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()
     selector=widget.locator('.widget-selector select');expect(selector.locator('option')).to_have_count(10)

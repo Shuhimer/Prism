@@ -12,7 +12,7 @@ Start with a question: compare categories with bars, follow time with a line, in
 
 Under each eligible X or Y field, click a column to update the chart immediately. Up to five eligible neighbors appear around the selection. Arrows step through all candidates, and typing into the selector searches even very wide schemas (up to 100 choices per page). The quick lists default to **vertical**. The layout button beside **Quick column selection** switches both axes to horizontal and remembers the choice in this browser.
 
-**Recommended columns** shows a proposed mapping based on cached type, distinct count, coverage and variation; **Auto-configure** applies an available change. Check business meaning, units and specific roles (e.g. intervals, targets, OHLC). Points require numeric or supported temporal coordinates. Size, bounds and prices require numeric values. Network nodes and Q–Q group fields are scalar categories. Convert date strings to date/time first. Use preview validation to diagnose incompatible inputs before saving.
+**Recommended columns** shows a proposed mapping based on cached type, distinct count, coverage and variation; **Auto configure** applies an available change. Check business meaning, units and specific roles (e.g. intervals, targets, OHLC). Points require numeric or supported temporal coordinates. Size, bounds and prices require numeric values. Network nodes and Q–Q group fields are scalar categories. Convert date strings to date/time first. Use preview validation to diagnose incompatible inputs before saving.
 
 ### Mapping and preview shortcuts
 

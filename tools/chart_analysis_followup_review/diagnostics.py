@@ -61,7 +61,7 @@ def diagnostic_checks(review,page,url,client,part):
         dataset=review.upload(client,name,supervised())
         method='Logistic classification' if kind=='classification' else 'Ridge regression'
         open_analysis(page,url,name,'Regression & classification',method,('x','z'))
-        select_value(page.get_by_role('combobox',name='Class target' if kind=='classification' else 'The target variable (Y)',exact=True),'class' if kind=='classification' else 'response')
+        select_value(page.get_by_role('combobox',name='Category to predict' if kind=='classification' else 'Target variable (Y)',exact=True),'class' if kind=='classification' else 'response')
         unit=page.get_by_role('combobox',name='Observation unit',exact=True)
         select_value(unit,'independent')
         identifier,result=execute_analysis(page,client)
@@ -123,7 +123,7 @@ def diagnostic_checks(review,page,url,client,part):
             multiple='\n'.join([lines[0],*[row.rsplit(',',1)[0]+f',class{i%3}' for i,row in enumerate(lines[1:])]])+'\n'
             multi_name='Follow-up explicitly unsupported multiclass diagnostics.csv';review.upload(client,multi_name,multiple.encode())
             open_analysis(page,url,multi_name,'Regression & classification','Logistic classification',('x','z'))
-            select_value(page.get_by_role('combobox',name='Class target',exact=True),'class')
+            select_value(page.get_by_role('combobox',name='Category to predict',exact=True),'class')
             select_value(page.get_by_role('combobox',name='Observation unit',exact=True),'independent')
             _,multi=execute_analysis(page,client)
             assert all(multi['diagnostics'][key]['status']=='unavailable' and multi['diagnostics'][key]['plot'] is None for key in KEYS['classification'])
@@ -177,7 +177,7 @@ def compact_checks(review,page,url,client):
     reply.raise_for_status()
     with no_refit(page):
         page.goto(url+'/?board=followup-diagnostic-compact')
-        page.get_by_label('The whole widget.',exact=True).click()
+        page.get_by_label('Fit all widgets',exact=True).click()
         first_widget=page.locator('[data-widget-id="reliability"]')
         expect(first_widget.locator('canvas').first).to_be_visible(timeout=30000)
         for selected_key,artifact in [('roc','table'),('reliability','plot')]:

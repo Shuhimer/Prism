@@ -50,7 +50,8 @@ with sync_playwright() as p:
     expect(grid.locator('thead th[aria-colindex="1001"]').get_by_role('button', name='col_0999 기준 정렬', exact=True)).to_contain_text('col_0999')
     assert_bounded(page)
     assert any(q['offset'] > 0 and 'col_0999' in q['columns'] for q in queries)
-    assert all(0 < q['limit'] <= 32 and 0 < len(q['columns']) <= 20 for q in queries), queries
+    # DatasetTable prefetches 20 rows beyond each side of the visible window; still far below the 200-row dataset.
+    assert all(0 < q['limit'] <= 80 and 0 < len(q['columns']) <= 20 for q in queries), queries
     # Header and row index remain pinned after both axes scroll.
     bounds = scroller.bounding_box()
     header = grid.locator('thead').bounding_box()
@@ -95,7 +96,7 @@ with sync_playwright() as p:
     assert_bounded(page)
     assert scroller.evaluate('(node) => node.scrollHeight') <= 8_000_000
     assert any(q['offset'] > 99_999_000 for q in synthetic_queries)
-    assert all(q['limit'] <= 32 and len(q['columns']) <= 20 for q in synthetic_queries)
+    assert all(q['limit'] <= 80 and len(q['columns']) <= 20 for q in synthetic_queries)
     assert not errors, errors
     print('Wide grid browser: real 1000x200 dataset viewport/DOM bounds, sticky axes and final cell passed; synthetic 100,000,001-row precise middle-row/keyboard jump and end-of-scroll geometry passed.')
     browser.close()

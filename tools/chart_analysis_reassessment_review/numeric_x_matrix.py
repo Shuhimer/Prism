@@ -29,7 +29,7 @@ def numeric_x_checks(review,page,url,client,representative=False):
         widgets=[{'id':'numeric','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':0,'y':0,'w':400,'h':300,'z':1},'config':config},
           {'id':'matching','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','x':'cohort','y':'measure','aggregation':'count','title':'Original source membership'}}]
         board='reassessment-numeric-x-'+kind;client.put('/api/dashboards/'+board,json={'name':f'Numeric X coordinates and raw membership: {kind}','widgets':widgets}).raise_for_status()
-        page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="numeric"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=model(canvas)
+        page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="numeric"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=model(canvas)
         assert finite_numbers(state['axes']) and '308' in state['axes'][0]['name'],state
         for series in state['series']:
             for item in series['items']:assert item['bounds'] is not None and finite_numbers(item['layout']) and finite_numbers(item['bounds']) and finite_numbers(item['shapes']),(kind,item)
@@ -45,7 +45,7 @@ def numeric_x_checks(review,page,url,client,representative=False):
         assert selected.value.ok and selected.value.json()['source_rows']==1,(kind,selected.value.json())
         raw=selected.value.request.post_data_json['cross_filters'];condition=next(c for c in raw if c['column']=='position');assert condition['lower']==condition['upper']==(-magnitude if representative else magnitude),condition
         evidence[kind]['native_click']=raw
-        page.get_by_role('button',name='Clear linked filters',exact=True).click();page.wait_for_timeout(400);widget.get_by_role('button',name='Select chart range',exact=True).click();page.wait_for_timeout(250)
+        page.get_by_role('button',name='Reset all',exact=True).click();page.wait_for_timeout(400);widget.get_by_role('button',name='Select chart range',exact=True).click();page.wait_for_timeout(250)
         if representative:
             before=view_state(canvas);box=canvas.bounding_box();xs=point_pixels(canvas,[-.25,.25]);y=before['grid']['y']+before['grid']['height']/2
             with page.expect_response(chart_reply) as middle:
@@ -90,7 +90,7 @@ def matrix_checks(review,page,url,client,representative=False):
         widgets=[{'id':'matrix','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':0,'y':0,'w':400,'h':300,'z':1},'config':config},
           {'id':'matching','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','x':'cohort','y':'measure','aggregation':'count','title':'Original pair membership'}}]
         board='reassessment-matrix-'+key;client.put('/api/dashboards/'+board,json={'name':f'Matrix color geometry: {key}','widgets':widgets}).raise_for_status()
-        page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="matrix"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=matrix_state(canvas)
+        page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="matrix"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);grid=assert_grid(canvas);state=matrix_state(canvas)
         factor=1e308 if key=='huge' else 1e-300 if key=='tiny' else 1;projected=[v/factor for v in values];low=min(0,*projected);high=max(0,*projected);high=high if low!=high else low+1
         assert math.isclose(state['min'],low,rel_tol=1e-12,abs_tol=0) and math.isclose(state['max'],high,rel_tol=1e-12,abs_tol=0),(key,state)
         assert state['legend_labels'][0]!=state['legend_labels'][1],state
@@ -129,11 +129,11 @@ def matrix_native_rows_checks(review,page,url,client,representative=False):
     widgets=[{'id':'matrix','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':0,'y':0,'w':400,'h':300,'z':1},'config':config},
       {'id':'matching','kind':'chart','datasetId':dataset,'placed':True,'showTitle':False,'layout':{'x':420,'y':0,'w':400,'h':300,'z':2},'config':{'kind':'bar','x':'cohort','y':'measure','aggregation':'count','title':'Original native row membership'}}]
     board='reassessment-matrix-native-rows';client.put('/api/dashboards/'+board,json={'name':'Native matrix NULL versus literal rows','widgets':widgets}).raise_for_status()
-    page.goto(url+'/?board='+board);page.get_by_label('The whole widget.',exact=True).click();widget=page.locator('[data-widget-id="matrix"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);state=matrix_state(canvas);assert_grid(canvas)
+    page.goto(url+'/?board='+board);page.get_by_label('Fit all widgets',exact=True).click();widget=page.locator('[data-widget-id="matrix"]');canvas=widget.locator('canvas').first;expect(canvas).to_be_visible(timeout=30000);physical_canvas(page,widget);state=matrix_state(canvas);assert_grid(canvas)
     assert len(state['cells'])==2 and state['cells'][0]['shape']['y']!=state['cells'][1]['shape']['y'],state
     review.report['matrix_native_rows']={'api_rows':body['data'],'rendered':state,'cases':{}}
     for value,n in [(None,2),('(결측)',3)]:
-        if value is not None:page.get_by_role('button',name='Clear linked filters',exact=True).click();page.wait_for_timeout(400)
+        if value is not None:page.get_by_role('button',name='Reset all',exact=True).click();page.wait_for_timeout(400)
         if value is None:widget.get_by_role('button',name='Select chart range',exact=True).click()
         page.wait_for_timeout(250);current=matrix_state(canvas)
         cell=next(c for c in current['cells'] if any(p['column']=='row' and p.get('values')==[value] for p in c['selection']['conditions']))

@@ -45,7 +45,7 @@ def chart_checks(review,page,url,client):
          'layout':{'x':680,'y':0,'w':620,'h':480,'z':2},
          'config':{'kind':'bar','title':'Native matching records','x':'resource','y':'duration','aggregation':'count'}}]}
     client.put('/api/dashboards/c08-gantt-review',json=board).raise_for_status()
-    page.goto(url+'/?board=c08-gantt-review');page.get_by_label('The whole widget.',exact=True).click()
+    page.goto(url+'/?board=c08-gantt-review');page.get_by_label('Fit all widgets',exact=True).click()
     widget=page.locator('[data-widget-id="tasks"]');expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     widget.get_by_role('button',name=re.compile(r'^(Select items|Choice of item)$')).click()
     selector=widget.locator('.widget-selector select');expect(selector.locator('option')).to_have_count(20)

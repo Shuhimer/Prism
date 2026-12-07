@@ -3,6 +3,7 @@ import shutil
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from browser_support import activate_widgets
 
 BASE = 'http://127.0.0.1:18080'
 GUEST_TOKEN = os.environ['PRISM_TEST_GUEST_TOKEN']
@@ -27,7 +28,7 @@ with sync_playwright() as playwright:
     page.goto(BASE + '/?shared=' + GRANT, wait_until='networkidle')
     expect(page.get_by_label('대시보드 이름', exact=True)).to_have_value('외부 공유 브라우저')
     expect(page.get_by_label('대시보드 이름', exact=True)).to_have_attribute('readonly', '')
-    expect(page.locator('.dashboard-widget')).to_have_count(2)
+    expect(activate_widgets(page, 2)).to_have_count(2)
     expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     expect(page.locator('.dataset-list .dataset-item')).to_have_count(0)
     for label in ('차트 편집', '차트 삭제', '차트 너비 변경', '차트 앞으로 이동', '차트 뒤로 이동'):
@@ -39,6 +40,7 @@ with sync_playwright() as playwright:
     page.locator('.dashboard-widget').first.get_by_role('combobox').select_option('0')
     page.wait_for_function('window.sharedResults.some(v=>v.source_rows===2)')
     page.reload(wait_until='networkidle')
+    activate_widgets(page, 2)
     expect(page.locator('.dashboard-widget canvas:not([aria-hidden="true"])')).to_have_count(2)
     page.wait_for_function('window.sharedResults.some(v=>v.source_rows===4)')
     revoked = page.request.delete(BASE + '/api/dashboards/' + BOARD + '/guests/' + GRANT, headers={'Authorization': 'Bearer ' + OWNER_TOKEN})

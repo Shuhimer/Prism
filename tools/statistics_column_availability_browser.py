@@ -81,7 +81,7 @@ def main():
                     assert sparse_target['minimum_rows'] == 5, sparse_target
                     expect(page.get_by_role('button', name='Run analysis', exact=True)).to_be_visible()
 
-                    target = page.get_by_role('combobox', name='The target variable (Y)', exact=True)
+                    target = page.get_by_role('combobox', name='Target variable (Y)', exact=True)
                     # Set a valid target so sparse can move out of its feature
                     # role and be inspected in both role-specific selectors.
                     with page.expect_response(lambda item: availability_response(item, 'regression')) as role_refresh:

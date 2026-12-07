@@ -22,7 +22,7 @@ To delete only a dashboard, choose **Delete dashboard** from its actions menu. I
 | Symptom | What to check |
 | --- | --- |
 | Dataset list looks empty | Check the workspace, source/derived filter, and search text. Reset the filters. Use the handle at the left edge to reopen a hidden library. |
-| A preparation output has not appeared | Open **Recent server jobs** for the status and output name. After a successful build, refresh the list and look for a derived dataset. |
+| A preparation output has not appeared | Open **Recent server tasks** for the status and output name. After a successful build, refresh the list and look for a derived dataset. |
 | SQL refresh is blocked | Check the last successful refresh and schema change in Data management. Restore the expected source schema and retry, or register the revised SQL as a new dataset. |
 | A chart was sent but is missing from the report | Open the destination dashboard, find the widget in the unplaced list, and place it. |
 | A dashboard save conflicts with someone else’s edits | Use the action to keep your draft and load the server copy. Reapply the changes you want to retain. |

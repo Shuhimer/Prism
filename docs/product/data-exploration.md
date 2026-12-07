@@ -12,11 +12,11 @@ Click a header to cycle through ascending, descending and unsorted and the magni
 
 For tied sort values on very wide files, the source file order provides a stable tie-break when more than 1,024 keys would otherwise be needed.
 
-**Header summary** defaults off. Visible headers load distributions on demand. Rounded boundary chips display ≈; hover to see the exact filter boundaries. Numeric histograms show value ranges and support click/drag filtering. Text headers show leading categories and a **More** control for their distribution. Choosing a value in the header popup filters the table.
+**Header summary** defaults off. Visible headers load distributions on demand. Rounded boundary chips display ≈; hover to see the exact filter boundaries. Numeric histograms show value ranges and support click/drag filtering. Text headers show leading categories and a **More distribution** control for their distribution. Choosing a value in the header popup filters the table.
 
 ## Compare distributions
 
-Browse columns in source order on the left. Select one to see a detailed distribution on the right. The list loads visible summaries on demand. Numeric columns use bins and text columns show category counts and shares. Use **More** to search or page through other values. The exploration distribution popup only inspects the data. A separate header popup can apply filters.
+Browse columns in source order on the left. Select one to see a detailed distribution on the right. The list loads visible summaries on demand. Numeric columns use bins and text columns show category counts and shares. Use **More distribution** to search or page through other values. The exploration distribution popup only inspects the data. A separate header popup can apply filters.
 
 Whitespace markers distinguish categories with leading/trailing spaces. To merge these values, choose **Prepare this column → Trim whitespace** and preview the change before creating a derived dataset. Shares use the selected row count as denominator, including missing and invalid values. Constant and all-missing columns have explicit states. Binary previews use hexadecimal strings. Convert to a suitable numeric/string representation for meaningful distributions; flatten nested data upstream when needed.
 
@@ -33,4 +33,4 @@ Use N from 1 to 1,000,000. Values above the dataset size use all rows. Press **A
 
 **Column information** lists type, distinct count, missing count/rate and approximate flags. **Descriptive statistics** shows valid count, mean, median, sample standard deviation (ddof=1), minimum and maximum. Approximate medians are labeled. Tables reuse registration/refresh metadata. Only finite numeric values contribute to numeric statistics. Older missing statistics display a dash. For an all-text dataset, switch to Distribution to inspect frequencies.
 
-Open **Manage source and types → Correct types** for automatic inference or per-column overrides. Preview uses the first 1,000 rows. Saving a derived dataset validates against all data and preserves the source and existing charts. [Preparation workflows](data-preparation.md)
+Open **Manage source and column types**, select a managed source and choose **Create corrected dataset**, then use **Auto-correct types** for automatic inference or **Change column type** for per-column overrides. Preview uses the first 1,000 rows. Saving a derived dataset validates against all data and preserves the source and existing charts. [Preparation workflows](data-preparation.md)

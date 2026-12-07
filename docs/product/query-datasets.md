@@ -4,7 +4,7 @@ English · [한국어](query-datasets.ko.md)
 
 [Connection administration](data-connections.md) · [SQL refresh](sql-refresh.md)
 
-Open **Data → Data management → Import / Connect → Data connection**. Choose a connection registered by an administrator. SQL databases require a successful query preview. REST and object storage use an approved resource or path.
+Open **Data → Data management → Import / Connect → Data connections**. Choose a connection registered by an administrator. SQL databases require a successful query preview. REST and object storage use an approved resource or path.
 
 ## Test and register SQL
 
@@ -15,7 +15,7 @@ Wide screens place the table browser and editor side by side. Zooming out opens 
 3. Enter SQL, for example `SELECT * FROM public.orders WHERE order_date >= :dt ORDER BY order_id`. Bind values with unquoted `:name`; parameters cannot stand in for identifiers.
 4. Set each parameter's value, type and time zone. For the example, use a `date` named `dt` with value `2026-01-01`. Click **Test SQL**. No dataset is created at this stage.
 5. Review the values and up to 100 preview rows. Change SQL, parameters, zone, timeout or connection revision and test again. Changing only the output name does not invalidate the preview. Empty or failed previews cannot be registered. If another administrator edits the connection, refresh its revision and retest.
-6. Choose a valid name, refresh settings and, for incremental builds, keys, retention and confirmation. Open **Review registration** to inspect name, connection, mode, SQL and test values. Return with Edit or Escape. **Confirm registration** runs the full query and resolves dates again. Open the created dataset to explore the result.
+6. Choose a valid name, refresh settings and, for incremental builds, keys, retention and confirmation. Open **Review registration** to inspect name, connection, mode, SQL and test values. Return with Edit or Escape. **Confirm and register** runs the full query and resolves dates again. Open the created dataset to explore the result.
 
 ### Registration options and first build
 
@@ -52,11 +52,11 @@ Week/day shifts use the local calendar. Hour/minute/second shifts use elapsed ti
 
 ## Incremental keys and retention
 
-The incremental pilot supports single-table `SELECT *` on SQLite, PostgreSQL and JDBC. Use full refresh for WHERE, joins and parameterized SQL. Choose **Extract appended rows using an integer cursor** and configure:
+The incremental pilot supports single-table `SELECT *` on SQLite, PostgreSQL and JDBC. Use full refresh for WHERE, joins and parameterized SQL. Choose **Extract appended rows with an integer cursor** and configure:
 
-- **Unique key** identifies each row and detects duplicates and changes.
+- **Unique append-only key** identifies each row and detects duplicates and changes.
 - **Integer watermark** identifies new rows and may equal the unique key.
 - **Maximum retained rows** keeps the newest N by descending watermark, then descending key. New UI registrations default to 1,000,000 rows.
-- **Retention period** keeps the last N × 24 hours using a date/time, ISO or `YYYYMMDD[HHmmss]` column. A missing or invalid timestamp fails safely and retains the published version. Use either limit or both; time retention runs first.
+- **Retention period (days)** keeps the last N × 24 hours using a date/time, ISO or `YYYYMMDD[HHmmss]` column. A missing or invalid timestamp fails safely and retains the published version. Use either limit or both; time retention runs first.
 
 Choose nonnull signed integer cursor columns on an append-only source with unique keys. A source-side index on (watermark, unique key) helps, but Prism does not create it. The retention zone interprets naive timestamps. Explicit offsets take precedence. Retention affects the published dataset, not the source DB. Expired rows drop on the next refresh even with no arrivals. All rows expiring publishes a zero-row version with schema intact. History shows additions, exclusions and retained counts. Older snapshots use the asset retention policy.

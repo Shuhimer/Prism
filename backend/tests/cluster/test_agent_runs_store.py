@@ -54,7 +54,12 @@ def test_pg_run_budget_reservation_serializes_concurrent_calls(cluster, monkeypa
     monkeypatch.setattr(runs, 'limits', lambda: {'calls': 5, 'tokens': 1000, 'retention_days': 30})
     with scope('owner', workspace):
         first = runs.start(runs.Start(request_id='request', request={'message': 'Report', 'context': {'page': 'builder'}}))
-        assert runs.update(first['id'], first['revision'], state='running')
+        # The fixture's dispatcher also scans running runs; a leased running job keeps it from pausing this one.
+        from app.cluster import db
+        job = uuid4().hex
+        with db.connection() as conn:
+            conn.execute("INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,status,attempt,lease_until) VALUES (%s,%s,'owner','agent_chat','{}','budget','running',1,now()+interval '10 minutes')", (job, workspace))
+        assert runs.update(first['id'], first['revision'], state='running', active_job=job)
     def reserve(_):
         with scope('owner', workspace), runs.execution(first['id'], 0):
             try:

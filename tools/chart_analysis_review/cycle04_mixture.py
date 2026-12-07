@@ -62,7 +62,7 @@ def analysis_checks(review, page, url, client):
     expect(page.locator('[data-mixture-receipt=true]')).to_contain_text('One-feature')
     review.capture(page, '04-mixture-one-feature-one-component.png')
     review.check('One feature and one mixture component are valid, with an explicit standardized one-dimensional strip')
-    select_value(page.get_by_label('Dashboard Results', exact=True), 'plot')
+    select_value(page.get_by_label('Dashboard result type', exact=True), 'plot')
     with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method == 'PUT') as saved:
         page.get_by_role('button', name='Send to dashboard', exact=True).click()
     assert saved.value.ok
@@ -95,7 +95,7 @@ def analysis_checks(review, page, url, client):
     response = client.put('/api/dashboards/c04-mixture-review', json=board)
     response.raise_for_status()
     page.goto(url + '/?board=c04-mixture-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     receipt = page.locator('.dashboard-widget [data-mixture-receipt=true]')
     expect(receipt).to_have_count(2, timeout=30000)
     for index in range(2):

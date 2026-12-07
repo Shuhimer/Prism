@@ -92,7 +92,10 @@ def main():
 
         def shot(name, note):
             page.wait_for_timeout(350)
-            expect(page.locator(".loading:visible")).to_have_count(0, timeout=30000)
+            # Deferred off-screen widgets keep a placeholder until scrolled into view.
+            expect(
+                page.locator('.loading:visible:not([data-chart-deferred="true"] .loading)')
+            ).to_have_count(0, timeout=30000)
             page.screenshot(path=str(args.output / (name + ".png")))
             shots.append(
                 {
@@ -330,6 +333,8 @@ def main():
             )
             assert response.ok, response.text()
             page.goto(args.url + "/?board=" + board_id)
+            # Off-screen widgets stay deferred until the canvas brings them into view.
+            page.get_by_role("button", name="전체 위젯 맞춤", exact=True).click()
             expect(page.locator(".canvas-stage .chart-canvas")).to_have_count(
                 8, timeout=30000
             )
@@ -385,9 +390,12 @@ def main():
             # Automatic mobile reading is a viewing projection, never a saved re-layout.
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(args.url + "/?view=report&board=" + board_id)
-            expect(page.locator(".report-reading-item")).to_have_count(
-                11, timeout=30000
-            )
+            items = page.locator(".report-reading-item")
+            expect(items).to_have_count(11, timeout=30000)
+            # The reading column defers off-screen charts; scroll through once to open each.
+            for index in range(11):
+                items.nth(index).scroll_into_view_if_needed()
+                expect(items.nth(index)).not_to_have_attribute("data-chart-deferred", "true")
             expect(page.locator(".report-reading-item .chart-canvas")).to_have_count(
                 8, timeout=30000
             )
@@ -423,6 +431,8 @@ def main():
             ) as linked:
                 subject.get_by_role("combobox").select_option("0")
             assert linked.value.json()["source_rows"] == 800, linked.value.json()
+            # Scroll the reading wrapper first; a deferred widget has no rendered body yet.
+            page.locator('[data-reading-widget-id="table"]').scroll_into_view_if_needed()
             table = page.locator('[data-widget-id="table"]')
             table.scroll_into_view_if_needed()
             expect(table.get_by_role("grid")).to_have_attribute(
@@ -454,6 +464,11 @@ def main():
             page.goto(args.url + "/?board=" + board_id)
             page.get_by_role("button", name="보고 보기", exact=True).click()
             page.get_by_role("button", name="읽기 보기", exact=True).click()
+            reading = page.locator(".report-reading-item")
+            expect(reading).to_have_count(11, timeout=30000)
+            for index in range(11):
+                reading.nth(index).scroll_into_view_if_needed()
+                expect(reading.nth(index)).not_to_have_attribute("data-chart-deferred", "true")
             expect(page.locator(".report-reading .chart-canvas")).to_have_count(
                 8, timeout=30000
             )

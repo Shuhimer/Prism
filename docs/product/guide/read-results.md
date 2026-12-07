@@ -6,7 +6,7 @@ Start with **Descriptive statistics** for an unfamiliar dataset. Counts, ranges,
 
 ## Run descriptive statistics
 
-1. Select a dataset in **Data management** or **Data exploration**, then open basic statistical analysis.
+1. Select a dataset in **Data management** or **Explore data**, then open basic statistical analysis.
 2. Choose **Descriptive statistics** and review the columns in analysis settings. The method proposes all columns, including text, in source order. Search by name or keep just the fields you want to compare.
 3. Run the analysis. Read the interpretation in the results, then find each column in the table to check the underlying figures.
 

@@ -53,11 +53,12 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page=browser.new_page(locale='ko-KR',viewport={'width':1600,'height':1100})
                 errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(URL+'/?board=analytics-guide')
-                navigation_item(page,'회귀·분류').click()
+                navigation_item(page,'분류 모델').click()
 
                 page.get_by_role('button',name=L('Logistic classification'),exact=False).click()
-                select_value(page.get_by_label(L('Class target'),exact=True),'renewal')
+                select_value(page.get_by_label(L('Category to predict'),exact=True),'renewal')
                 page.get_by_role('checkbox',name=L('usage'),exact=True).check();page.get_by_role('checkbox',name=L('visits'),exact=True).check()
+                page.locator('details:not([open]) > summary').filter(has_text=L('Optional model settings')).first.click()
                 page.get_by_role('checkbox',name=L('Enable bounded cross-validation search'),exact=True).check()
                 page.get_by_label(L('CV folds'),exact=True).fill('2');page.get_by_label(L('Maximum candidates'),exact=True).fill('2')
                 page.get_by_label(L('최대 반복 수'),exact=True).fill('200')
@@ -66,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 if NAVIGATION:
                     # The same analysis survives navigation to another task screen.
                     navigation_item(page,'데이터 탐색').click()
-                    navigation_item(page,'회귀·분류').click()
+                    navigation_item(page,'분류 모델').click()
                     expect(page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).to_be_visible()
                     navigation_item(page,'통계검정').click()
 
@@ -74,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
 
                     navigation_item(page,'분석 이력·비교').click()
                     page.get_by_role('button',name=L('분석 열기'),exact=True).first.click()
-                    expect(navigation_item(page,'회귀·분류')).to_have_attribute('aria-current','page')
+                    expect(navigation_item(page,'분류 모델')).to_have_attribute('aria-current','page')
                     expect(page.get_by_role('heading',name=L('Prediction simulation'),exact=True)).to_be_visible()
                     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
                     assert page.locator('.agent-settings').count()==0
@@ -104,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 if SURFACE:
                     scenario.get_by_role('checkbox',name=L('Vary two predictors together'),exact=True).check()
                     select_value(scenario.get_by_label(L('Probability class'),exact=True),'renew')
-                    scenario.get_by_label(L('X lower'),exact=True).fill('-1')
+                    scenario.get_by_label('X · '+L('Lower bound'),exact=True).fill('-1')
                 scenario.get_by_role('button',name=L('Compare predictions'),exact=True).click()
                 expect(scenario.get_by_text(L('Scenario'),exact=False).first).to_be_visible()
                 if SURFACE:
@@ -124,6 +125,8 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 card=page.locator('.shelf-card').filter(has_text=L('Saved scenario')).first
                 with page.expect_response(lambda r: '/api/dashboards/' in r.url and r.request.method=='PUT' and r.status==200):
                     card.get_by_role('button',name=L('배치'),exact=True).click()
+                # The placement journey filters the shelf to unplaced widgets; show all to see the placed card.
+                page.locator('.object-shelf .shelf-filters').get_by_role('button',name=L('전체'),exact=True).click()
                 expect(card.get_by_text(L('배치됨'),exact=True)).to_be_visible()
                 with httpx.Client(base_url=URL,trust_env=False) as client:
                     board=next(b for b in client.get('/api/dashboards').json() if b['id']=='analytics-guide')

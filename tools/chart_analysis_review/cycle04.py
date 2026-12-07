@@ -76,7 +76,7 @@ def chart_checks(review, page, url, client, dataset):
     response = client.put('/api/dashboards/c04-candle-review', json=board)
     response.raise_for_status()
     page.goto(url + '/?board=c04-candle-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     widget = page.locator('[data-widget-id="candles"]')
     expect(widget.locator('canvas').first).to_be_visible(timeout=30000)
     expect(page.locator('.dashboard-widget .distribution-data')).to_have_count(0)

@@ -2,7 +2,7 @@
 
 English · [한국어](model-parameters.ko.md)
 
-In **Analysis settings → Model settings and evaluation**, change the parameters and run the analysis again. Frequently used controls are visible immediately. Expand additional settings or evaluation/reproducibility for less common options, holdout and seed. Only controls used by the current path appear.
+In **Analysis settings → Model parameters and evaluation**, change the parameters and run the analysis again. Frequently used controls are visible immediately. Expand additional settings or evaluation/reproducibility for less common options, holdout and seed. Only controls used by the current path appear.
 
 Enter numeric values directly. An empty or out-of-range input disables Run until validation succeeds. Unsupported combinations show a reason before execution. Where the SDK bounds a value (e.g. LOF neighbors or observations per isolation tree), the UI explains the adjustment and records the applied value. Compare current values to defaults in the change summary. **Reset model settings** retains the dataset and primary inputs.
 

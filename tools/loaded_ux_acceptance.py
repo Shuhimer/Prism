@@ -167,8 +167,10 @@ def main():
         ).to_be_visible()
         close = dialog.get_by_role("button", name="닫기", exact=True)
         expect(close).to_be_focused()
+        # The calculation basis is always shown, so focus stays trapped on the only control.
+        expect(dialog.get_by_role("heading", name=L("Calculation basis"), exact=True)).to_be_visible()
         close.press("Shift+Tab")
-        expect(dialog.locator("summary")).to_be_focused()
+        expect(close).to_be_focused()
         p.keyboard.press("Tab")
         expect(close).to_be_focused()
         shot("01-metric-information")
@@ -184,7 +186,15 @@ def main():
                 theme,
             )
             first = p.locator('[data-widget-id="metric"]')
-            first.scroll_into_view_if_needed()
+            # The theme change re-renders widgets; retry if the node is replaced mid-scroll.
+            for attempt in range(3):
+                try:
+                    first.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    p.wait_for_timeout(300)
             first.hover()
             first.get_by_role(
                 "button", name="매출·비용 비율 · " + L("Metric provenance"), exact=True
@@ -205,6 +215,8 @@ def main():
         p.evaluate(
             "()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
         )
+        # Reading widgets mount their content only once scrolled near the viewport.
+        p.locator('[data-reading-widget-id="w8"]').scroll_into_view_if_needed()
         table = p.locator('[data-widget-id="w8"]')
         table.scroll_into_view_if_needed()
         cell = table.locator('[role=gridcell][data-cell-row="0"][data-cell-column="1"]')

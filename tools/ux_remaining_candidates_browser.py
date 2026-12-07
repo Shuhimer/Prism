@@ -210,12 +210,8 @@ def main():
             assert chart.evaluate(
                 "node=>node.isConnected"
             ), "Jump must preserve the chart"
-            with page.expect_response(
-                lambda r: r.url.endswith("/chart")
-                and r.request.method == "POST"
-                and r.status == 200
-            ):
-                title.fill("모바일 변경 확인")
+            # Titles are presentation-only (chartComputation); the computed data is reused.
+            title.fill("모바일 변경 확인")
             expect(page.locator(".chart-canvas")).to_be_visible()
             chart = page.locator(".chart-canvas").element_handle()
             nav.get_by_role("button", name="미리보기", exact=True).click()

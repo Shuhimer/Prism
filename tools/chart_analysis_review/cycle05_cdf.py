@@ -58,7 +58,7 @@ def curve_checks(review, page, url, client):
          'config': {'kind': 'bar', 'title': 'Matching original values', 'x': 'g', 'y': 'value', 'aggregation': 'count'}}]}
     client.put('/api/dashboards/c05-cdf-brush-review', json=board).raise_for_status()
     page.goto(url+'/?board=c05-cdf-brush-review')
-    page.get_by_label('The whole widget.', exact=True).click()
+    page.get_by_label('Fit all widgets', exact=True).click()
     widget = page.locator('[data-widget-id="cdf"]')
     canvas = widget.locator('canvas').first
     expect(canvas).to_be_visible(timeout=30000)

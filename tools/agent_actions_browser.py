@@ -11,13 +11,15 @@ with sync_playwright() as pw:
     rows='group,x,y\n'+''.join(f'{"A" if i%2 else "B"},{i+1},{i+2}\n' for i in range(12))
     assert page.request.post(args.url+'/api/datasets',multipart={'file':{'name':'Agent action QA.csv','mimeType':'text/csv','buffer':rows.encode()}}).ok
     page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-data-tab').click();page.locator('.library-search input').fill('Agent action QA');page.locator('.dataset-list button').filter(has_text='Agent action QA').click()
+    # The workspace opens on data management; the agent edits the chart builder's chart.
+    navigation_item(page,'차트 빌더').click()
     expect(page.get_by_label('차트 제목',exact=True)).to_be_visible()
     page.get_by_role('button',name='AI 에이전트',exact=True).click()
     agent=page.locator('.agent-panel')
     expect(agent.locator('.agent-settings')).to_have_count(0)
     expect(agent.locator('form').get_by_role('combobox',name='AI 응답 모델',exact=True)).to_be_visible()
     expect(agent.locator('form')).to_be_visible()
-    if agent.locator('.agent-prompts').count()==0:agent.get_by_role('button',name='추천 질문 보기',exact=True).click(timeout=20000)
+    if agent.locator('.agent-prompts').count()==0:agent.get_by_role('button',name='다음 질문',exact=True).click(timeout=20000)
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
     assert agent.locator('.agent-conversation').evaluate('(n)=>n.clientHeight')>agent.evaluate('(n)=>n.clientHeight')*.5
     def send(command):
@@ -43,12 +45,12 @@ with sync_playwright() as pw:
     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Agent edited chart',timeout=20000)
     expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=20000)
     expect(agent.locator('.agent-prompts')).to_have_count(0)
-    agent.get_by_role('button',name='추천 질문 보기',exact=True).click(timeout=20000)
+    agent.get_by_role('button',name='다음 질문',exact=True).click(timeout=20000)
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible(timeout=20000)
     assert agent.locator('.agent-prompts').evaluate('(e)=>e.scrollHeight<=e.clientHeight+1')
     agent.get_by_role('button',name='추천 알림 닫기',exact=True).click()
     expect(agent.locator('.agent-prompts')).to_have_count(0)
-    agent.get_by_role('button',name='추천 질문 보기',exact=True).click()
+    agent.get_by_role('button',name='다음 질문',exact=True).click()
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible()
     page.screenshot(path='/tmp/agent-composer.png')
     send('qa:new dashboard')
@@ -70,8 +72,11 @@ with sync_playwright() as pw:
     shelf.click(button='right')
     menu.get_by_role('menuitem',name='배치',exact=True).click()
     expect(page.locator('.canvas-item')).to_have_count(2)
-    agent.get_by_role('button',name='추천 질문 보기',exact=True).click(timeout=20000)
-    expect(agent.get_by_role('button',name='Model suggestion for dashboard',exact=True)).to_be_visible(timeout=20000)
+    # Dashboard suggestions are scoped to a selected chart (agent_prompts_browser covers that path);
+    # with no chart selected the board offers none instead of generic page prompts.
+    if agent.locator('.agent-prompts').count()==0:agent.get_by_role('button',name='다음 질문',exact=True).click(timeout=20000)
+    expect(agent.locator('.agent-prompts')).to_contain_text('추천할 다음 질문이 없습니다.',timeout=20000)
+    expect(agent.get_by_role('button',name='Model suggestion for dashboard',exact=True)).to_have_count(0)
     expect(agent.get_by_text('차트 구현해줘',exact=True)).to_be_visible()
     send('qa:add chart');expect(page.locator('.canvas-item')).to_have_count(3,timeout=20000)
     expect(agent.get_by_text('현재 작업 화면에 적용했습니다.',exact=True)).to_have_count(4)
@@ -83,6 +88,9 @@ with sync_playwright() as pw:
     else:raise AssertionError('Applied dashboard was not saved')
     send('qa:update dashboard')
     expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Agent renamed dashboard',timeout=20000)
+    # Off-screen widgets render lazily; fit the board so every widget's content mounts.
+    fit=page.get_by_role('button',name='전체 위젯 맞춤',exact=True)
+    if fit.count():fit.click()
     expect(page.locator('.canvas-item').get_by_role('heading',name='Updated dashboard chart',exact=True)).to_be_visible()
     # Explicit filtering also works after the user disabled widget linking.
     agent.get_by_role('button',name='에이전트 닫기',exact=True).click()

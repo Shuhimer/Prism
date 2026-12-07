@@ -25,10 +25,10 @@ Reports default to fit-to-width and adapt to viewport changes. Long canvases scr
 
 ## Where to find these actions
 
-- Send a chart or analysis to a dashboard, then select **Place on dashboard**.
+- Send a chart or analysis to a dashboard, then select **Place in dashboard**.
 - Open **Schedule this dashboard**. Save and send permissions and revision checks still apply.
 - Check input changes and reuse recipes in **Data → Data preparation**. Declare units under **Data meaning and units** in Data exploration.
-- In statistical analysis, choose **Common-holdout regression comparison** and declare the observation unit. Compare stored run settings with **Compare analysis conditions**.
+- In statistical analysis, choose **Shared-holdout regression comparison** and declare the observation unit. Compare stored run settings with **Compare analysis conditions**.
 - In an AI widget choose **Generate and save** or **Regenerate and save**. Filters, reopening and language changes do not trigger regeneration.
 - Open recent jobs from Data management or Data preparation. Open **Performance diagnostics** in display and analysis settings.
 

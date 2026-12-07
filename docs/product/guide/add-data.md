@@ -29,4 +29,4 @@ Search the inventory by name or filter to source or derived datasets. Select a d
 
 If dates or numbers were inferred as text, open type correction in the source dataset details. Review suggestions or set the type manually. Compare the old and new values for digit-only dates and codes with leading zeros.
 
-Server import jobs continue when you leave the screen. If the dataset does not appear, open **Import / Connect → Recent server jobs** and check the job status and output name. [Distributions and column types](../data-exploration.md) · [User guide](../user-guide.md)
+Server import jobs continue when you leave the screen. If the dataset does not appear, open **Import / Connect → Recent server tasks** and check the job status and output name. [Distributions and column types](../data-exploration.md) · [User guide](../user-guide.md)

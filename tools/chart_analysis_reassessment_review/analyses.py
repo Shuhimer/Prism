@@ -86,7 +86,7 @@ def positive_class_checks(review,page,url,client):
     name='Reassessment explicit event orientation.csv'
     dataset=review.upload(client,name,classification())
     open_analysis(page,url,name,'Regression & classification','Logistic classification',())
-    select_value(page.get_by_role('combobox',name='Class target',exact=True),'outcome')
+    select_value(page.get_by_role('combobox',name='Category to predict',exact=True),'outcome')
     features(page,('predictor','second'))
     positive=page.get_by_role('combobox',name='Positive class',exact=True)
     expect(page.locator('[data-positive-class]')).to_contain_text('no_event',timeout=30000)
