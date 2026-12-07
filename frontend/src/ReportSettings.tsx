@@ -27,7 +27,8 @@ export function ReportSettings({admin=false,builds=false,initialBoardId}:{admin?
  const dirty=!builds&&!!baseline&&(admin?JSON.stringify(smtp)!==JSON.stringify(baseline.smtp)||!!password:JSON.stringify(draft)!==JSON.stringify(baseline.draft)||addresses!==baseline.addresses);
  const smtpCredentialBlocked=admin&&!!baseline?.smtp.password_set&&!password&&JSON.stringify([smtp.host.toLowerCase(),smtp.port,smtp.security,smtp.username])!==JSON.stringify([baseline.smtp.host.toLowerCase(),baseline.smtp.port,baseline.smtp.security,baseline.smtp.username]);
  function discard(){if(!baseline)return;setSmtp(baseline.smtp);setDraft(baseline.draft);setAddresses(baseline.addresses);setPassword('');setPendingEdit(null);}
- useSettingsDraft({dirty,busy:busy||!!sending,discard});
+ // Only writes hold the dialog open; closing during the initial read simply cancels it.
+ useSettingsDraft({dirty,busy:action.pending||!!sending,discard});
  function edit(value:Schedule){setDraft(value);const recipients=value.recipients.join('\n');setAddresses(recipients);setBaseline({smtp,draft:value,addresses:recipients});setPendingEdit(null);}
  function requestEdit(value:Schedule){if(dirty)setPendingEdit(value);else edit(value);}
  async function act(fn:()=>Promise<void>){if(loading)return;await action.run(async()=>{setError('');setMessage('');try{await fn();}catch(e){setError((e as Error).message);}});}
