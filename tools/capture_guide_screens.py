@@ -21,7 +21,7 @@ SAMPLES = {
     'en': dict(file='sales-demo-en.csv', name='Sales transactions.csv', date='Date', region='Region', channel='Channel', sales='Sales', profit='Profit',
                board='Sales performance', titles=['Sales by region', 'Monthly sales', 'Sales by channel', 'Monthly profit'], zone='UTC', locale='en-US'),
 }
-SCREENS = ['data-management', 'chart-builder', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result']
+SCREENS = ['data-management', 'chart-builder', 'multiple-charts', 'dashboard-report', 'analysis', 'group-comparison-result', 'qq-result']
 
 
 def labels(language):
@@ -127,6 +127,16 @@ def capture(url, language, sample, screens, out):
             select_value(page.get_by_role('combobox', name=L('Measure'), exact=True), sample['sales'])
             page.evaluate('window.scrollTo(0,0)')
             snap('chart-builder')
+        if 'multiple-charts' in screens:
+            navigation_item(page, L('차트 빌더')).click()
+            page.locator('[data-chart-kind="line"]').first.click()
+            page.get_by_role('button', name=L('Multiple charts'), exact=True).click()
+            select_value(page.get_by_role('combobox', name=L('Ordered column'), exact=True), sample['date'])
+            choose_measures([sample['sales'], sample['profit']])
+            expect(page.locator('.chart-canvas canvas')).to_have_count(2, timeout=30000)
+            page.get_by_text(L('Charts per row'), exact=True).first.scroll_into_view_if_needed()
+            page.evaluate('window.scrollTo(0, 350)')
+            snap('multiple-charts')
         if 'dashboard-report' in screens:
             page.goto(url + '/?view=work&board=guide-report')
             page.get_by_role('button', name=L('보고 보기'), exact=True).click()
