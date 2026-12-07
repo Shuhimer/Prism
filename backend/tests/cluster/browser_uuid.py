@@ -15,8 +15,9 @@ with sync_playwright() as p:
     page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(BASE+'/?view=work',wait_until='networkidle')
     assert page.evaluate('typeof crypto.randomUUID')=='undefined'
+    navigation_item(page,'차트 빌더').click()
     page.locator('.chart-preview canvas').first.wait_for()
-    page.get_by_role('tab',name=re.compile('대시보드 목록')).click()
+    page.get_by_role('tab',name=re.compile(r'^대시보드 \d+$')).click()
     with page.expect_response(lambda r:'/api/dashboards/' in r.url and r.request.method=='PUT') as created:
         page.get_by_role('button',name='새 대시보드',exact=True).click()
     assert created.value.status==200

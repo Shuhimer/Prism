@@ -18,6 +18,8 @@ with sync_playwright() as p:
                 if(chart.kind==='bubble'&&Number.isFinite(chart.source_rows))window.chartResults.push(chart);
             }).catch(()=>{});}return response;};""")
     page.goto(BASE+'/?board='+os.environ['PRISM_TEST_BOARD'],wait_until='networkidle')
+    # Off-screen widgets stay deferred; fit the canvas so both WebGL charts paint together.
+    page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
     widgets=page.locator('.dashboard-widget');expect(widgets).to_have_count(2)
     first=widgets.nth(0);second=widgets.nth(1)
     chart=first.locator('.chart-canvas');other=second.locator('.chart-canvas')

@@ -17,3 +17,18 @@ def seed_demo(context,base):
         time.sleep(.2)
         job=context.request.get(base+'/api/jobs/'+job['id'],headers=headers).json()
     assert job['status']=='succeeded',job
+
+
+def activate_widgets(page,count):
+    """Bring every placed widget into view; the canvas defers and pauses off-screen charts."""
+    from playwright.sync_api import expect
+    items=page.locator('.canvas-item:not(.canvas-background)')
+    expect(items).to_have_count(count)
+    fit=page.get_by_role('button',name='전체 위젯 맞춤',exact=True)
+    if fit.count():
+        fit.click()
+    else:
+        for index in range(count):
+            items.nth(index).scroll_into_view_if_needed()
+            expect(items.nth(index).locator('.canvas-item-content')).not_to_have_attribute('data-chart-deferred','true')
+    return page.locator('.dashboard-widget')
