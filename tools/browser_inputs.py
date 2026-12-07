@@ -17,7 +17,12 @@ def select_value(control,value):
     identifier=control.get_attribute('aria-controls')
     target=control.page.locator('[id='+json.dumps(identifier)+'] [role=option][data-value='+json.dumps(value,ensure_ascii=False)+']')
     try:
-        target.click(timeout=10000)
+        try:
+            target.click(timeout=3000)
+        except Exception:
+            # Long option lists are paged; searching for the value brings it into the first page.
+            control.fill(value)
+            target.click(timeout=10000)
     except Exception:
         control.page.screenshot(path='/tmp/select-failure.png')
         print('Selector failure:',control.get_attribute('aria-label'),control.get_attribute('aria-expanded'),control.page.locator('.search-select-popup').all_text_contents(),flush=True)

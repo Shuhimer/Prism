@@ -1,7 +1,9 @@
 from browser_navigation import navigation_item
 """Pre-submit analysis feedback and model discovery UI; disposable API only."""
-import argparse,os,shutil
+import argparse,json,os,shutil
+from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+KO=json.loads((Path(__file__).resolve().parents[1]/'frontend/src/locales/ko.json').read_text())
 parser=argparse.ArgumentParser();parser.add_argument('--url',required=True);args=parser.parse_args()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),args=['--no-sandbox'])
@@ -19,7 +21,7 @@ with sync_playwright() as pw:
     run=page.get_by_role('button',name='분석 실행',exact=True)
     expect(run).to_be_enabled(timeout=15000)
     page.get_by_role('checkbox',name='z',exact=True).uncheck()
-    expect(page.locator('.analysis-preflight')).to_contain_text('exactly two',timeout=15000)
+    expect(page.locator('.analysis-preflight [data-preflight-severity=error]')).to_contain_text('두 컬럼을 하나의 대응',timeout=15000)
     expect(run).to_be_disabled()
     page.get_by_role('checkbox',name='z',exact=True).check()
     expect(run).to_be_enabled(timeout=15000)
@@ -34,13 +36,13 @@ with sync_playwright() as pw:
         route.fulfill(json={'models':['local-text','local-vision']})
     page.route('**/api/ai-models/discover',discover)
     page.get_by_role('button',name='모델 목록 조회',exact=True).click()
-    page.get_by_label('Discovered models',exact=True).select_option('local-text')
+    page.get_by_label(KO['Discovered models'],exact=True).select_option('local-text')
     expect(page.get_by_label('모델 ID',exact=True)).to_have_value('local-text')
     page.get_by_label('모델 ID',exact=True).fill('manual-model')
     assert 'api_key' not in calls[0]
     page.get_by_label('API 키 (필요한 경우)',exact=False).fill('synthetic-token')
     page.get_by_role('button',name='모델 목록 조회',exact=True).click()
-    expect(page.get_by_label('Discovered models',exact=True)).to_be_visible()
+    expect(page.get_by_label(KO['Discovered models'],exact=True)).to_be_visible()
     assert calls[-1]['api_key']=='synthetic-token'
     page.unroute('**/api/ai-models/discover')
     page.route('**/api/ai-models/discover',lambda route:route.fulfill(status=422,headers={'X-Prism-Error-Code':'ai_host_blocked'},json={'detail':'untrusted secret-token'}))

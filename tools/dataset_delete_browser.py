@@ -105,7 +105,15 @@ with sync_playwright() as pw:
     expect(page.get_by_role('button',name='샘플로 시작하기',exact=True)).to_have_count(0)
     page.locator('#library-boards-tab').click();page.locator('.library-search input').fill('Board deletion QA')
     item=page.locator('.board-list button').filter(has_text='Board deletion QA')
-    item.click(button='right');page.get_by_role('menuitem',name='대시보드 삭제',exact=True).click()
+    expect(item).to_have_count(1,timeout=20000)
+    page.wait_for_load_state('networkidle')
+    # A late library refresh can re-render the list and close the context menu; reopen it.
+    for attempt in range(3):
+        item.click(button='right')
+        try:
+            page.get_by_role('menuitem',name='대시보드 삭제',exact=True).click(timeout=5000);break
+        except Exception:
+            if attempt==2:raise
     board_dialog=page.get_by_role('dialog',name='대시보드 삭제',exact=True)
     expect(board_dialog).to_contain_text('원본 데이터셋은 유지됩니다.')
     board_dialog.get_by_role('button',name='취소',exact=True).click()

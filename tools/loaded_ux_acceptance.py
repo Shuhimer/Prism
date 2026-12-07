@@ -207,6 +207,8 @@ def main():
         p.evaluate(
             "()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
         )
+        # Reading widgets mount their content only once scrolled near the viewport.
+        p.locator('[data-reading-widget-id="w8"]').scroll_into_view_if_needed()
         table = p.locator('[data-widget-id="w8"]')
         table.scroll_into_view_if_needed()
         cell = table.locator('[role=gridcell][data-cell-row="0"][data-cell-column="1"]')
