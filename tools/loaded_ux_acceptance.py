@@ -167,8 +167,10 @@ def main():
         ).to_be_visible()
         close = dialog.get_by_role("button", name="닫기", exact=True)
         expect(close).to_be_focused()
+        # The calculation basis is always shown, so focus stays trapped on the only control.
+        expect(dialog.get_by_role("heading", name=L("Calculation basis"), exact=True)).to_be_visible()
         close.press("Shift+Tab")
-        expect(dialog.locator("summary")).to_be_focused()
+        expect(close).to_be_focused()
         p.keyboard.press("Tab")
         expect(close).to_be_focused()
         shot("01-metric-information")

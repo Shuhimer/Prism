@@ -112,7 +112,10 @@ with sync_playwright() as pw:
     page.get_by_role('button',name=L('설정 열기'),exact=True).click()
     dialog=page.get_by_role('dialog');expect(dialog).to_be_visible()
     # Settings tabs stay in one dialog at every breakpoint (no escape/reopen workaround).
+    # Tabs render after the settings shell; collect them only once they exist.
+    expect(page.locator('.settings-dialog nav button').first).to_be_visible()
     tab_names=page.locator('.settings-dialog nav button').all_text_contents()
+    assert len(tab_names)>=5,tab_names
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':700})
         for name in tab_names:
@@ -131,20 +134,26 @@ with sync_playwright() as pw:
             if name==L('AI 모델 설정'):
                 expect(content.locator('.agent-models-form')).to_be_visible()
                 if width==1440:assert content.locator('.agent-models-form').bounding_box()['width']>=content.bounding_box()['width']*.85
-                content.get_by_label(L('이름'),exact=True).fill('Unsaved model draft')
+                model_name=content.get_by_label(L('이름'),exact=True);saved_name=model_name.input_value()
+                model_name.fill('Unsaved model draft')
                 content.evaluate('(n)=>n.scrollTop=n.scrollHeight')
                 expect(content.locator('.agent-models-form button[type=submit]')).to_be_in_viewport()
+                model_name.fill(saved_name)  # Restore so the next tab change does not ask to discard.
                 page.screenshot(path=f'/tmp/prism-settings-models-{width}.png')
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('내 프로필'),exact=True).click()
+        nav=page.locator('.settings-dialog nav')
+        nav.get_by_role('button',name=L('내 프로필'),exact=True).click()
         display=page.get_by_label(L('표시 이름'),exact=True)
         original=display.input_value();display.fill('Draft profile')
-        # Leaving a tab with unsaved edits asks first; keeping them returns to the same draft.
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+        # Leaving a tab with unsaved edits asks first: keep stays on the draft, discard resets and continues.
         unsaved=page.get_by_role('alertdialog',name=L('Unsaved settings'),exact=True)
+        nav.get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
         unsaved.get_by_role('button',name=L('Keep editing'),exact=True).click();expect(unsaved).to_have_count(0)
-        expect(display).to_have_value('Draft profile');display.fill(original)
-        page.locator('.settings-dialog nav').get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
-        expect(page.locator('.settings-content').get_by_label(L('이름'),exact=True)).to_have_value('Unsaved model draft')
+        expect(nav.get_by_role('button',name=L('내 프로필'),exact=True)).to_have_attribute('aria-current','page')
+        expect(display).to_have_value('Draft profile')
+        nav.get_by_role('button',name=L('AI 모델 설정'),exact=True).click()
+        unsaved.get_by_role('button',name=L('Discard changes'),exact=True).click();expect(unsaved).to_have_count(0)
+        expect(nav.get_by_role('button',name=L('AI 모델 설정'),exact=True)).to_have_attribute('aria-current','page')
+        nav.get_by_role('button',name=L('내 프로필'),exact=True).click();expect(display).to_have_value(original)
     page.keyboard.press('Escape');expect(page.get_by_role('dialog')).not_to_be_visible()
     page.set_viewport_size({'width':1440,'height':1050})
     # Search/filter a column outside the current window; the backend must use all rows.
