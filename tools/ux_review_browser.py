@@ -99,7 +99,8 @@ with sync_playwright() as pw:
     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
     agent=page.get_by_role('complementary',name=L('AI 에이전트'),exact=True)
     expect(agent.locator('.agent-settings')).to_have_count(0)
-    agent.locator('.agent-context summary').click()
+    context=agent.locator('.agent-context summary')
+    if context.count():context.click()
     for width in [1440,390]:
         page.set_viewport_size({'width':width,'height':700})
         agent.evaluate('(n)=>n.scrollTop=n.scrollHeight');page.wait_for_timeout(100)

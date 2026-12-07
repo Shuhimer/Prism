@@ -37,7 +37,8 @@ def main():
   p.evaluate('scrollTo(0,document.documentElement.scrollHeight)');assert p.evaluate('scrollY')>0
   go('Descriptive statistics & distributions');expect(p.locator('.page-heading')).to_be_in_viewport();expect(p.locator('#main-content')).to_be_focused();assert p.evaluate('scrollY')==0
   shot('00-navigation-restored')
-  p.get_by_role('button',name=L('Go to analysis settings'),exact=True).click();expect(p.locator('.analysis-layout>.config-panel')).to_be_focused();shot('01-analysis-settings')
+  # Before a result, analysis settings are already open in the page flow (no jump control).
+  expect(p.locator('.analysis-layout .config-panel').first).to_be_visible();shot('01-analysis-settings')
   go('차트 빌더');expect(p.get_by_label('차트 제목',exact=True)).to_have_value('사용자 차트 초안')
   panel=p.locator('.metric-picker');panel.locator('summary').first.click();panel.get_by_role('button',name=L('Save current measure as a metric'),exact=True).click()
   expect(panel.locator('.metric-optional')).not_to_have_attribute('open','')
