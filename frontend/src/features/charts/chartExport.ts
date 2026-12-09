@@ -1,7 +1,7 @@
 import {csvCell,download} from '../../api';
 import {t} from '../../i18n';
 import type {ChartResult} from '../../types';
-import {exportImage,type ChartInstance} from './ChartView';
+import {exportImage,type ChartInstance} from './ChartViewLazy';
 
 function record(value:unknown):Record<string,unknown>{
   if(Array.isArray(value))return Object.fromEntries(value.map((cell,index)=>[`value_${index+1}`,cell]));

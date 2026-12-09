@@ -1,4 +1,5 @@
 import {HelpTip} from '../inputs/HelpTip';
+import {useBeforeUnloadGuard} from '../../lib/useBeforeUnloadGuard';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ReactFlow,useReactFlow,useNodesInitialized,useStore,Background,Controls,MarkerType,applyNodeChanges} from '@xyflow/react';
 import {Plus,Save,Sparkles,Trash2,RotateCcw,Network,GitMerge,Workflow} from 'lucide-react';
@@ -50,7 +51,7 @@ export function RelationshipModel({datasets,active=true,onCreated,onManage}:{dat
  useEffect(()=>{locked.current=false;void load();return()=>{action.current?.abort();locked.current=false;};},[]);
  const previousActive=useRef(active);
  useEffect(()=>{const returning=active&&!previousActive.current;previousActive.current=active;if(returning&&loaded&&!dirty&&!draft)void load(false);},[active]);
- useEffect(()=>{if(!dirty&&!draft)return;const warn=(event:BeforeUnloadEvent)=>event.preventDefault();window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,draft]);
+ useBeforeUnloadGuard(dirty||!!draft);
  function openDraft(value:Relationship){if(locked.current)return;if(draft&&JSON.stringify(draft)!==draftBaseline.current){setPendingDraft(value);return;}draftBaseline.current=JSON.stringify(value);setDraft(value);}
  function acceptDraft(value:Relationship){if(locked.current)return;draftBaseline.current=JSON.stringify(value);setDraft(value);setPendingDraft(null);}
  const ids=useMemo(()=>[...new Set([...Object.keys(graph.positions),...graph.relationships.flatMap(e=>[e.source,e.target])])], [graph.positions,graph.relationships]);

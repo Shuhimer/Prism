@@ -61,6 +61,7 @@ import { WorkspaceSearch, useWorkspaceSearch } from './features/navigation/Works
 import { pageNames, pageGroup, type WorkspacePage } from './features/navigation/navigationModel';
 import { uploadFile } from './DirectUpload';
 import { useBoards } from './useBoards';
+import { pollDelay } from './lib/pollBackoff';
 
 const loadBuilder=()=>import('./Builder');
 const loadDashboard=()=>import('./Dashboard');
@@ -379,18 +380,20 @@ export function WorkspaceApp() {
   const hasManagedSources = datasets.some(item => item.managed_source);
   useEffect(() => {
     if (!hasManagedSources) return;
-    let alive = true, polling = false;
+    let alive = true, polling = false, failures = 0, timer = 0;
     const controller = new AbortController();
+    const schedule = () => { if (alive) timer = window.setTimeout(() => void poll(), pollDelay(failures)); };
     const poll = async () => {
-      if (document.hidden || polling) return;
+      if (document.hidden || polling) { schedule(); return; }
       polling = true;
-      try { const items = await api<DatasetInfo[]>('/datasets', { signal: controller.signal }); if (alive) setDatasets(previous=>retainSnapshot(previous,items)); }
-      catch { /* Preserve the last known version; failed reads do not prove freshness. */ }
-      finally { polling = false; }
+      try { const items = await api<DatasetInfo[]>('/datasets', { signal: controller.signal }); failures = 0; if (alive) setDatasets(previous=>retainSnapshot(previous,items)); }
+      catch { /* Preserve the last known version; failed reads do not prove freshness. */ if (!controller.signal.aborted) failures += 1; }
+      finally { polling = false; schedule(); }
     };
-    const timer = window.setInterval(() => void poll(), 5000);
-    document.addEventListener('visibilitychange', poll);
-    return () => { alive = false; controller.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
+    const onVisible = () => { if (document.hidden || polling) return; window.clearTimeout(timer); void poll(); };
+    schedule();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { alive = false; controller.abort(); window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [hasManagedSources]);
   const uploadInFlight = useRef(false);
   async function upload(event: ChangeEvent<HTMLInputElement>) {

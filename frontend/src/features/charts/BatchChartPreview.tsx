@@ -7,7 +7,7 @@ import {t} from '../../i18n';
 import type {ChartResultCache} from './chartResultCache';
 import {chartExportActions} from './chartExport';
 import {useContextMenu} from '../context-menu/ContextMenu';
-import {ChartView,type ChartInstance} from './ChartView';
+import {ChartView,type ChartInstance} from './ChartViewLazy';
 import {chartOption} from './localizedChartOptions';
 import {chartComputation,chartInputIssues,chartQueryKey,chartResultKey,chartRenderKey} from './builderContract';
 import {useLocale} from '../../i18n';
