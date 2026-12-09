@@ -69,7 +69,9 @@ def test_rest_scoped_pages(client, monkeypatch):
         def get(self,url,**kwargs):
             calls.append((url,kwargs))
             return Response({'items':[{'id':len(calls),'value':float(len(calls))}], 'next_cursor':'next' if len(calls)==1 else None})
-    monkeypatch.setattr(requests,'Session',Session)
+    from app import net_safety
+    monkeypatch.setattr(net_safety,'safe_session',lambda:Session())
+    monkeypatch.setattr(net_safety,'validate_endpoint',lambda url:None)
     result = lake_connectors.import_table({'connection':'partner','table':'orders','name':'REST orders','timeout_seconds':15})
     assert result['rows']==2
     assert len(calls)==2 and calls[1][1]['params']=={'cursor':'next'}

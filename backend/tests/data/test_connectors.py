@@ -144,12 +144,12 @@ def test_https_object_allowlist_and_timeout(client,monkeypatch):
             status_code=200
             def iter_content(self,size):return iter([payload])
         yield Result()
-    def get(url,stream,timeout,allow_redirects):
+    def get(method,url,stream,timeout):
         assert url=='https://data.example/exports/curated/facts.csv'
-        assert (stream,timeout,allow_redirects)==(True,17,False)
+        assert (stream,timeout)==(True,17)
         return response()
-    import requests
-    monkeypatch.setattr(requests,'get',get)
+    from app import net_safety
+    monkeypatch.setattr(net_safety,'safe_request',get)
     configure_connectors(monkeypatch, {'web':{'kind':'https','base_url':'https://data.example/exports','prefix':'curated/'}})
     result=connectors.import_object({'connection':'web','key':'facts.csv','name':'HTTPS facts','timeout_seconds':17})
     assert result['rows']==2

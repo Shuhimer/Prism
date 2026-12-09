@@ -72,3 +72,5 @@ endpoint도 유지됩니다. HTTPS 파일과 REST JSON은 HTTPS만 지원합니�
 `PRISM_AI_ALLOWED_HOSTS`는 AI 주소에만 적용되며 데이터 연결용 허용 목록이
 아닙니다. 이 정책도 명시적 자격증명을 쓰는 연결의 네트워크 목적지를 제한하는
 기능은 아닙니다.
+
+HTTPS 파일, REST JSON, S3 `endpoint_url` 목적지는 API와 워커가 이름을 확인하며, loopback, link-local(169.254.169.254 포함), 사설, 예약, multicast, 미지정 주소로 확인되는 호스트는 거부하고 검증된 주소로 연결을 고정합니다. 사내망 배포에서는 API와 워커에 `PRISM_CONNECTOR_ALLOWED_HOSTS`를 정확한 호스트명, IP, CIDR의 쉼표 목록으로 설정하세요. 예: `PRISM_CONNECTOR_ALLOWED_HOSTS=minio.internal.example.com,10.20.0.0/16`. SFTP와 SQL/JDBC 호스트에는 적용되지 않습니다.

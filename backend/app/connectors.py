@@ -257,6 +257,8 @@ def import_s3(spec:dict):
     full_key=prefix.rstrip('/')+'/'+str(key) if prefix else str(key)
     from botocore.config import Config
     timeout=int(spec.get('timeout_seconds',60))
+    from .net_safety import check_s3_endpoint
+    check_s3_endpoint(entry)
     client=boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,**aws_credentials(entry),config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':3}))
     path=temporary(key.suffix.lower())
     try:
@@ -324,7 +326,8 @@ def import_object(spec:dict):
             parts=urlsplit(base)
             if parts.scheme!='https' or not parts.hostname or parts.query or parts.fragment or parts.username or parts.password: raise HTTPException(503,'HTTPS 연결 설정을 확인해 주세요.')
             url=base.rstrip('/')+'/'+quote(full_key,safe='/')
-            with requests.get(url,stream=True,timeout=timeout,allow_redirects=False) as response:
+            from .net_safety import safe_request
+            with safe_request('GET',url,stream=True,timeout=timeout) as response:
                 if response.status_code!=200: raise HTTPException(422,'HTTPS 객체를 읽을 수 없습니다.')
                 with path.open('wb') as output:
                     for chunk in response.iter_content(1024*1024):

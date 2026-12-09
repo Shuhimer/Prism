@@ -153,7 +153,9 @@ def _batches(spec, entry, deadline):
         if token: headers['Authorization'] = 'Bearer ' + token
         cursor = None
         seen = set()
-        with requests.Session() as session:
+        from .net_safety import safe_session, validate_endpoint
+        validate_endpoint(base)
+        with safe_session() as session:
             for _ in range(int(entry.get('max_pages', REST_MAX_PAGES))):
                 if time.monotonic() > deadline: raise HTTPException(504, 'REST 조회 시간이 초과되었습니다.')
                 params = {'cursor':cursor} if cursor else None
