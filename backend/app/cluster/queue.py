@@ -77,11 +77,11 @@ def _execute(identifier, request):
             try:
                 message=str(exc.detail) if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 서버 로그와 자원을 확인해 주세요.'
                 repository.finish(identifier,row['attempt'],error=message,retry=not isinstance(exc,HTTPException) or exc.status_code>=500)
-            except repository.LostLease: pass
+            except repository.LostLease: logging.getLogger(__name__).debug('Lease lost before recording job failure: %s',identifier)
             logging.getLogger(__name__).exception('Job attempt failed')
         finally:
             stop.set();thread.join(timeout=5)
-            shutil.rmtree(working,ignore_errors=True)
+            shutil.rmtree(working,onexc=lambda function,path,exc:logging.getLogger(__name__).warning('Could not remove job working directory entry %s: %s',path,exc))
 
 
 # A worker deployment becomes ready only after Celery has connected and started consumers.

@@ -357,12 +357,24 @@ def register(name, definition, identifier=None, *, result_key=None, allow_empty=
         raise
 
 
+@contextmanager
+def atomic_path(path):
+    """Yield a sibling ``<name>.partial`` path and move it onto ``path`` only on success."""
+    path=Path(path)
+    partial=path.with_name(path.name+'.partial')
+    try:
+        yield partial
+        os.replace(partial,path)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def save(name, frame):
     folder=catalog_path().parent/'files'
     folder.mkdir(parents=True,exist_ok=True)
     identifier=uuid4().hex
     path=folder/f'{identifier}.parquet'
-    frame.to_parquet(path,index=False)
+    with atomic_path(path) as partial: frame.to_parquet(partial,index=False)
     try: return register(name,{'kind':'file','path':str(path.relative_to(catalog_path().parent))},identifier)
     except BaseException:
         path.unlink(missing_ok=True)
