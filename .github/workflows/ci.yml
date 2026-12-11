@@ -181,7 +181,7 @@ jobs:
       - name: Collect allowlisted cluster diagnostics
         if: always()
         run: .venv/bin/python tools/collect_cluster_artifacts.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cluster-diagnostics
@@ -240,7 +240,7 @@ jobs:
           PRISM_RUN_BROWSER_TESTS=1 python -m pytest backend/tests/dashboard/test_report_delivery.py -q
       - name: Keep acceptance artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-acceptance
           path: .tools/acceptance/
