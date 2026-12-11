@@ -20,7 +20,7 @@
     "test:ui": "node --test tests/ui/*.test.mjs"
   },
   "dependencies": {
-    "@xyflow/react": "^12.12.1",
+    "@xyflow/react": "^13.0.3",
     "echarts": "^6.0.0",
     "html-to-image": "^1.11.13",
     "lucide-react": "^0.468.0",
