@@ -39,7 +39,7 @@ import { Builder } from './Builder';
 import { TableDialog, TableWidget } from './features/tables/DashboardTable';
 import { ObjectShelf } from './ObjectShelf';
 import { api, post } from './api';
-import { ChartView,exportImage,type ChartInstance } from './features/charts/ChartView';
+import { ChartView,exportImage,type ChartInstance } from './features/charts/ChartViewLazy';
 import { chartOption } from './features/charts/localizedChartOptions';
 import { AgentDialog, AgentWidget } from './features/ai/AgentWidget';
 import { AnalysisWidget } from './AnalysisWidget';

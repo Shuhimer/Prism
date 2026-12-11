@@ -30,4 +30,7 @@ COPY --from=web /bundle/ /app/
 ENV HOME=/scratch TMPDIR=/scratch/tmp DATA_VIZ_DATA_DIR=/scratch/data PRISM_STATIC_DIR=/app/frontend/dist
 USER 10001:10001
 EXPOSE 8000
+# API role only; the Helm chart defines its own probes for dispatcher and worker roles.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD ["python","-c","import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=4).status==200 else 1)"]
 CMD ["python","-m","app.bootstrap.compute_runtime","api","--host","0.0.0.0","--port","8000"]

@@ -96,10 +96,12 @@ def write_parquet(names, fetch, declared, root, *, allow_empty=False):
             if allow_empty:return 0
             raise HTTPException(422,'SQL returned no rows. Adjust filters or parameter values.')
         schema=pa.unify_schemas(schemas,promote_options='permissive')
-        with pq.ParquetWriter(root,schema,compression='zstd') as writer:
-            for part in parts:
-                writer.write_table(pq.read_table(part).cast(schema));part.unlink()
-                if root.stat().st_size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
+        from ....storage import atomic_path
+        with atomic_path(root) as partial:
+            with pq.ParquetWriter(partial,schema,compression='zstd') as writer:
+                for part in parts:
+                    writer.write_table(pq.read_table(part).cast(schema));part.unlink()
+                    if partial.stat().st_size>byte_limit: raise HTTPException(413,'SQL result size limit exceeded.')
     return count
 
 def run(payload,preview=False):

@@ -256,7 +256,7 @@ def snapshot(identifier, prefix):
             conn.execute('SET threads=1');conn.execute('SET preserve_insertion_order=true')
             batch_rows=max(1,min(8192,262144//(len(names)+1)))
             reader=conn.execute(f'SELECT row_number() OVER ()::BIGINT AS {e.ident(column)},* FROM ({e.source(identifier)})').fetch_record_batch(rows_per_batch=batch_rows)
-            with pq.ParquetWriter(path,reader.schema,compression='zstd') as writer:
+            with storage.atomic_path(path) as partial, pq.ParquetWriter(partial,reader.schema,compression='zstd') as writer:
                 for batch in reader: writer.write_batch(batch,row_group_size=batch_rows)
     except BaseException:
         path.unlink(missing_ok=True)
@@ -426,7 +426,7 @@ def infer(artifact,data):
 
 
 def write_output(path,artifact,row_id,dbscan_labels=None):
-    output=path.with_name(uuid4().hex+'.parquet');writer=None;ordinal=0
+    output=path.with_name(uuid4().hex+'.parquet');partial=output.with_name(output.name+'.partial');writer=None;ordinal=0
     source_names=pq.ParquetFile(path).schema_arrow.names
     def safe_name(name):
         candidate='analysis_'+name
@@ -448,12 +448,15 @@ def write_output(path,artifact,row_id,dbscan_labels=None):
             for name,prediction in predictions.items():
                 values=np.full(len(data),np.nan);values[valid]=prediction
                 table=table.append_column(result_names[name],pa.array(values,mask=~output_valid))
-            if writer is None: writer=pq.ParquetWriter(output,table.schema,compression='zstd')
+            if writer is None: writer=pq.ParquetWriter(partial,table.schema,compression='zstd')
             writer.write_table(table)
+        if writer: writer.close();writer=None
+        if partial.exists(): os.replace(partial,output)
     except BaseException:
-        output.unlink(missing_ok=True);raise
-    finally:
-        if writer: writer.close()
+        if writer:
+            try: writer.close()
+            except Exception: pass
+        partial.unlink(missing_ok=True);output.unlink(missing_ok=True);raise
     return output,result_names
 
 

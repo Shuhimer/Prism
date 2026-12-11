@@ -1,16 +1,36 @@
 """Bounded local queue with durable states and atomic managed-source publication."""
 import time
 import json
+import logging
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 from fastapi import HTTPException
 from . import storage
 from .features.jobs.resources import LIGHT, admission
 
-EXECUTOR=ThreadPoolExecutor(max_workers=2,thread_name_prefix='prism-job')
-PENDING=threading.BoundedSemaphore(8)
+logger=logging.getLogger(__name__)
+
+
+def _env_int(name,default,low,high):
+    """Read a bounded integer setting, falling back to the default when invalid."""
+    raw=os.environ.get(name)
+    if raw is None or not raw.strip(): return default
+    try: value=int(raw)
+    except ValueError: value=None
+    if value is None or not low<=value<=high:
+        logger.warning('Ignoring invalid %s=%r; using %d (allowed %d-%d)',name,raw,default,low,high)
+        return default
+    return value
+
+
+JOB_WORKERS=_env_int('PRISM_JOB_WORKERS',2,1,64)
+JOB_PENDING=_env_int('PRISM_JOB_PENDING',8,1,1024)
+EXECUTOR=ThreadPoolExecutor(max_workers=JOB_WORKERS,thread_name_prefix='prism-job')
+PENDING=threading.BoundedSemaphore(JOB_PENDING)
 PREVIEW_EXECUTOR=ThreadPoolExecutor(max_workers=1,thread_name_prefix='prism-preview')
 PREVIEW_PENDING=threading.BoundedSemaphore(4)
 _LOCAL_WORK={}
@@ -33,6 +53,7 @@ def dataset_references(kind,args):
     if kind in {'prepare','prepare_preview'} and len(args)>1:
         refs['sources']=[{'dataset_id':n['dataset_id']} for n in args[1].get('graph',[]) if n.get('mode')=='source' and n.get('dataset_id')]
     if kind.startswith('agent_') and len(args)>1 and isinstance(args[1],dict): refs=args[1]
+    if kind=='upload' and len(args)>1 and args[1] is not None: refs['input_file']=str(args[1])
     if kind=='join' and args: refs['spec']=args[0].model_dump()
     if kind=='predict' and len(args)>1: refs.update(identifier=args[1],model_id=args[0])
     return refs
@@ -192,7 +213,39 @@ def recover_interrupted():
     # This local queue is designed for one API process. It does not pretend to
     # resume a native query after its process has exited.
     with storage.connect() as connection:
+        for path in _active_inputs(connection):
+            try: path.unlink(missing_ok=True)
+            except OSError: logger.warning('Could not remove input of interrupted job: %s',path)
         connection.execute("UPDATE jobs SET status='failed',updated_at=?,error=? WHERE status IN ('queued','running')",(now(),INTERRUPTED_ERROR))
+
+
+def _active_inputs(connection):
+    """Spooled input files referenced by queued or running jobs in this catalog."""
+    rows=connection.execute("SELECT p.pins FROM job_dataset_pins p JOIN jobs j ON j.id=p.job_id WHERE j.status IN ('queued','running')").fetchall()
+    paths=[]
+    for row in rows:
+        try: value=json.loads(row[0]).get('input_file')
+        except (ValueError,AttributeError): continue
+        if value: paths.append(Path(value))
+    return paths
+
+
+def sweep_stale_uploads(max_age_hours=None):
+    """Delete aged spooled uploads and orphaned ``*.partial`` files; return the number removed."""
+    if max_age_hours is None: max_age_hours=_env_int('PRISM_UPLOAD_SWEEP_HOURS',24,1,24*365)
+    root=storage.catalog_path().parent
+    cutoff=time.time()-max_age_hours*3600
+    with storage.connect() as connection: protected={p.resolve() for p in _active_inputs(connection)}
+    removed=0
+    for folder,pattern in ((root/'uploads','*'),(root/'files','*.partial')):
+        if not folder.is_dir(): continue
+        for path in folder.glob(pattern):
+            try:
+                if not path.is_file() or path.resolve() in protected or path.stat().st_mtime>=cutoff: continue
+                path.unlink();removed+=1
+            except OSError: logger.warning('Could not sweep stale file: %s',path)
+    if removed: logger.info('Swept %d stale upload/partial file(s)',removed)
+    return removed
 
 
 def release_cancelled_future(identifier):

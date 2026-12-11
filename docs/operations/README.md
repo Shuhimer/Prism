@@ -17,3 +17,11 @@ Management commands use the PostgreSQL and object storage configured for the tar
 ## Recovery rehearsal
 
 For a recovery rehearsal, start with an empty restore environment. Follow the backup, restore and verification commands in order and record exit codes and evidence as described in the recovery procedure.
+
+## Continuous integration behaviour
+
+- Pull request runs are cancelled when a newer commit is pushed; runs on `main` are never cancelled.
+- The `checks` job (dependency locks, documentation links, agent API contract) always runs. Backend, frontend, cluster and browser jobs are skipped for pull requests that change only documentation (`docs/**`, `*.md`); they always run on pushes to `main` and manual runs.
+- Every job has a timeout, pip and Playwright browsers are cached, and the runtime image build uses the GitHub Actions layer cache.
+- `security-audit.yml` runs weekly (and on demand) with `pip-audit` and `npm audit`. Dependabot opens grouped weekly update pull requests.
+- The runtime image defines a `HEALTHCHECK` against `/api/health` on port 8000 (API role).

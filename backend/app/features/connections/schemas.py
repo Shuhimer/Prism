@@ -80,6 +80,9 @@ def validate(spec, secrets):
             try:u=urlsplit(spec.settings[key]);valid=u.scheme in {'http','https'} and bool(u.hostname) and not u.username and not u.password and not u.query and not u.fragment
             except ValueError:valid=False
             if not valid or spec.kind in {'https','rest'} and u.scheme!='https':raise HTTPException(422,'Use a valid endpoint URL without credentials or query parameters.')
+            if spec.kind in {'https','rest','s3'}:
+                from ...net_safety import validate_host_form
+                validate_host_form(spec.settings[key])
     prefix=spec.settings.get('prefix','')
     if prefix.startswith('/') or '..' in prefix.split('/') or '\\' in prefix:raise HTTPException(422,'Use a relative allowed prefix without parent traversal.')
     if spec.settings.get('port',22)>65535:raise HTTPException(422,'Invalid port.')

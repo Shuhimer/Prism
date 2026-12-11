@@ -59,6 +59,8 @@ def probe(entry,timeout):
     if kind=='s3':
         import boto3
         from botocore.config import Config
+        from ...net_safety import check_s3_endpoint
+        check_s3_endpoint(entry)
         with boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,**registry.aws_credentials(entry),config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':0})) as client:
             client.list_objects_v2(Bucket=entry['bucket'],Prefix=entry.get('prefix',''),MaxKeys=1)
         return 'bucket / prefix listing'
@@ -89,7 +91,8 @@ def probe(entry,timeout):
             url+='/'+resource.lstrip('/')
             token=get('token',False)
             if token:headers['Authorization']='Bearer '+token
-        with requests.request('HEAD' if kind=='https' else 'GET',url,headers=headers,timeout=timeout,stream=True,allow_redirects=False) as response:
+        from ...net_safety import safe_request
+        with safe_request('HEAD' if kind=='https' else 'GET',url,headers=headers,timeout=timeout,stream=True) as response:
             if not 200<=response.status_code<300:raise ValueError('Endpoint did not accept probe')
         return 'HTTP endpoint headers (no data extraction)'
     if kind=='iceberg':

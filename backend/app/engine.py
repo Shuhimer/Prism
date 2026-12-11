@@ -1,4 +1,5 @@
 """Bounded DuckDB sessions over immutable Parquet and declarative views."""
+import logging
 import math
 import os
 import re
@@ -155,7 +156,7 @@ def session(timeout_seconds=None):
     finally:
         if timer: timer.cancel()
         if connection: connection.close()
-        if folder: shutil.rmtree(folder, ignore_errors=True)
+        if folder: shutil.rmtree(folder, onexc=lambda function, path, exc: logging.getLogger(__name__).warning('Could not remove query temp entry %s: %s', path, exc))
         SLOTS.release()
 
 

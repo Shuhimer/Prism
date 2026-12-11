@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import type { ChartResult } from '../../types';
 import { useLocale } from '../../i18n';
-import { ChartView } from '../charts/ChartView';
+import { ChartView } from '../charts/ChartViewLazy';
 import { AxisLimitsEditor } from './AxisLimitsEditor';
 import { ResponseSurface, type SurfaceData } from './ResponseSurface';
 import { analysisAxisOption, editablePlotAxes, type PlotLimits } from './analysisAxisLimits';

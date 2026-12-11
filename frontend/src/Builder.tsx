@@ -39,10 +39,10 @@ import {ChartResultCache} from './features/charts/chartResultCache';
 import {ChartTypeGallery} from './features/charts/ChartTypeGallery';
 import { chartPickerItems } from './pickerCatalog';
 import { DatasetTable } from './features/tables/DatasetTable';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDownToLine, Check, ChevronDown, Filter, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { api, number, post } from './api';
-import { ChartView, type ChartInstance } from './features/charts/ChartView';
+import { ChartView, type ChartInstance } from './features/charts/ChartViewLazy';
 import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, ChartSelection, Dataset } from './types';
@@ -88,6 +88,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const [requestRevision,setRequestRevision]=useState(0);
   const hasRequestedPreview=useRef(false);
   const [chart, setChart] = useState<ChartInstance | null>(null);
+  const handleChartReady = useCallback((instance: ChartInstance | null) => { setChart(instance); onChart(instance); }, [onChart]);
   const [tableVisible, setTableVisible] = useState(false);
   const [pinnedMetric,setPinnedMetric]=useState<MetricVersion|null>(null);
   const [metricError,setMetricError]=useState('');
@@ -200,7 +201,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
             setPointViews({...pointView,drill:undefined});
           }}>{t('Back to full density')}</button><p className="small-note" role="status">{tx('Density cell: {0}',[drill.selection.label])}</p></>}
         </div>}
-        {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : inputIssues.length ? <Empty title={t('Complete the required chart inputs.')}>{t('Check the input requirements under data mapping.')}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("Unable to load the chart.")}</h3><p>{error}</p><button type="button" className="button" onClick={()=>{setMetricError('');setRequestRevision(value=>value+1);}}>{t("다시 시도")}</button></div> : option && <ChartView option={option} onSelect={drillDensityCell} accessibleLabel={drillDensityCell?t('Click an occupied cell to see its raw points.'):undefined} onReady={instance => { setChart(instance); onChart(instance); }} />}
+        {!dataset ? <Empty title={t("데이터를 불러와 시작하세요")}>{t("Upload a file or select a connected dataset.")}</Empty> : inputIssues.length ? <Empty title={t('Complete the required chart inputs.')}>{t('Check the input requirements under data mapping.')}</Empty> : loading ? <Loading text={t(config.metric&&!matchingMetric?'Loading metric definition…':'전체 데이터로 차트를 계산하고 있습니다…')} /> : error ? <div className="inline-error" role="alert"><SlidersHorizontal size={22} /><h3>{t("Unable to load the chart.")}</h3><p>{error}</p><button type="button" className="button" onClick={()=>{setMetricError('');setRequestRevision(value=>value+1);}}>{t("다시 시도")}</button></div> : option && <ChartView option={option} onSelect={drillDensityCell} accessibleLabel={drillDensityCell?t('Click an occupied cell to see its raw points.'):undefined} onReady={handleChartReady} />}
         {result&&<div className="chart-caption">
           <span className="chart-row-scope">
             {result.basis?.filter_count&&result.total_rows!=null
