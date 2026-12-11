@@ -1,4 +1,4 @@
-import ts from '../frontend/node_modules/typescript/lib/typescript.js';
+import ts from '../frontend/node_modules/@typescript/typescript6/lib/typescript.js';
 import{readdirSync,readFileSync,writeFileSync}from'node:fs';
 const path='frontend/src/locales/ko.json',catalog=JSON.parse(readFileSync(path,'utf8'));
 const original=new Set(Object.keys(catalog));

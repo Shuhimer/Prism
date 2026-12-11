@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,url=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
 const load=async name=>import(url(compile(await readFile(new URL(`../../src/features/analytics/${name}.ts`,import.meta.url),'utf8'))));
 const {encodePositiveClass,decodePositiveClass,positiveClassOptions}=await load('classificationControls');

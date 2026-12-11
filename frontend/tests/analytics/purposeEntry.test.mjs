@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 const source=new URL('../../src/features/analytics/',import.meta.url);
 const catalog=JSON.parse(await readFile(new URL('analysisCatalog.generated.json',source),'utf8'));

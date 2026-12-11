@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const selectionURL=url(compile(await readFile(new URL('../../src/features/analytics/diagnosticSelection.ts',import.meta.url),'utf8'))),{selectDiagnostic,analysisProjectionIdentity}=await import(selectionURL);
 const widgetLayoutURL=url(compile(await readFile(new URL('../../src/features/analytics/analysisPresentation.ts',import.meta.url),'utf8')));

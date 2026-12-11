@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const data=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const jsx=data('export const jsx=(type,props)=>({type,props});export const jsxs=jsx;');
 const i18n=data('export const t=value=>value;');

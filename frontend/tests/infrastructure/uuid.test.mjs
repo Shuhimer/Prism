@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { webcrypto } from 'node:crypto';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 await setTestLanguage('ko');
 

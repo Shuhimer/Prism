@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 let code=ts.transpileModule(await readFile(new URL('../../src/features/analytics/bootstrapPresentation.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 code=code.replace(/(['"])\.\.\/\.\.\/i18n\1/g,JSON.stringify(url('export const t=x=>x;'))).replace(/(['"])react\/jsx-runtime\1/g,JSON.stringify(new URL('../../node_modules/react/jsx-runtime.js',import.meta.url).href));

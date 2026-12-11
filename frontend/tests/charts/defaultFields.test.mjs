@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';
 const source=await readFile(new URL('../../src/features/charts/defaultFields.ts',import.meta.url),'utf8');const {defaultChartFields}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
 const numeric=name=>({name,numeric:true,unique:100}),category=name=>({name,numeric:false,unique:4});
 test('model row identities never become initial axes and prediction is the starting measure',()=>{

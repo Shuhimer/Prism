@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const frameSource=await readFile(new URL('../../src/lib/async/frameTask.ts',import.meta.url),'utf8');
 const frameURL='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(frameSource,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText).toString('base64');
 const source = (await readFile(new URL('../../src/features/charts/GpuScatter.ts', import.meta.url), 'utf8')).replace("'../../lib/async/frameTask'",JSON.stringify(frameURL));

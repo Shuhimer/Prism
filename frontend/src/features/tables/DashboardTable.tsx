@@ -43,7 +43,7 @@ export function TableWidget({ relationVersionKey,widget, filters, relatedFilters
   useEffect(() => {
     if (viewport.columnEnd <= viewport.columnStart) return;
     const cached = retained.current;
-    if (containsViewport(cached, key, viewport)) { setError(''); setLoading(false); return; }
+    if (containsViewport<never>(cached, key, viewport)) { setError(''); setLoading(false); return; }
     const rowStart = Math.max(0, viewport.rowStart - 20);
     const rowEnd = Math.max(viewport.rowEnd, rowStart + 1) + 20;
     const columnStart = widget.sharedBoardId ? 0 : Math.max(0, viewport.columnStart - 2);
