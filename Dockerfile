@@ -11,7 +11,7 @@ COPY backend/app /bundle/app
 COPY frontend/src/locales /bundle/locales
 RUN mkdir -p /bundle/frontend && cp -a /build/dist /bundle/frontend/dist && chmod -R a+rX /bundle
 
-FROM python:3.12-slim-bookworm
+FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
