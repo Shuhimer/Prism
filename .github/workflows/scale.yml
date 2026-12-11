@@ -17,7 +17,7 @@ jobs:
       matrix:
         engine: [polars, duckdb]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -33,7 +33,7 @@ jobs:
           POLARS_MAX_THREADS: '2'
           DATA_VIZ_QUERY_THREADS: '2'
         run: python backend/benchmarks/large_scale.py --rows "$BENCHMARK_ROWS" --engine "$BENCHMARK_ENGINE" --report "benchmark-${BENCHMARK_ENGINE}.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: benchmark-${{ matrix.engine }}

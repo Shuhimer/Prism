@@ -21,7 +21,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Detect code changes
         id: filter
         env:
@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -75,7 +75,7 @@ jobs:
       POLARS_MAX_THREADS: '2'
       OPENBLAS_NUM_THREADS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -98,7 +98,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -121,7 +121,7 @@ jobs:
       POLARS_MAX_THREADS: '2'
       OPENBLAS_NUM_THREADS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -153,7 +153,7 @@ jobs:
         run: PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python tools/required_pg_metrics.py
       - name: Test two APIs, two workers and dispatcher failover
         run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build runtime image
         uses: docker/build-push-action@v6
         with:
@@ -181,7 +181,7 @@ jobs:
       - name: Collect allowlisted cluster diagnostics
         if: always()
         run: .venv/bin/python tools/collect_cluster_artifacts.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cluster-diagnostics
@@ -201,7 +201,7 @@ jobs:
       POLARS_MAX_THREADS: '2'
       OPENBLAS_NUM_THREADS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -240,7 +240,7 @@ jobs:
           PRISM_RUN_BROWSER_TESTS=1 python -m pytest backend/tests/dashboard/test_report_delivery.py -q
       - name: Keep acceptance artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-acceptance
           path: .tools/acceptance/
