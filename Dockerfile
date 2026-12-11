@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM node:22-bookworm-slim AS web
+FROM node:25-bookworm-slim AS web
 WORKDIR /build
 COPY frontend/package*.json ./
 RUN --mount=type=secret,id=build_ca,required=false \
