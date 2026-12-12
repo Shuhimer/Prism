@@ -165,7 +165,9 @@ def screen_checks(review,page,url,optimized):
     expect(page.locator('.react-flow')).to_be_visible(timeout=30000)
     assert page.locator('.topbar').is_visible()
     navigation_item(page,'Data relationship model').click()
-    expect(page.locator('.react-flow')).to_be_visible(timeout=30000)
+    # A single uploaded dataset now lands on the relationship setup state;
+    # the React Flow canvas only appears after datasets are added to a model.
+    expect(page.locator('.relationship-get-started')).to_be_visible(timeout=30000)
     page.get_by_role('button',name='Open settings',exact=True).click()
     expect(page.locator('.settings-dialog .settings-navigation')).to_be_visible(timeout=30000)
     page.locator('.settings-dialog > header .icon-button').click()
