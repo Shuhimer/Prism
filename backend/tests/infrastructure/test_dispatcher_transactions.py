@@ -1,5 +1,7 @@
 from contextlib import contextmanager
+from types import SimpleNamespace
 
+import psycopg
 import pytest
 
 from app.cluster import dispatcher
@@ -45,6 +47,45 @@ def test_recovery_and_retention_failures_do_not_block_other_phases(monkeypatch):
     dispatcher.run_iteration(retention=True)
     dispatcher.run_iteration(retention=True)
     assert calls==['dispatch','agent-runs','reports','dispatch','agent-runs','reports']
+
+
+def test_listener_disconnect_keeps_polling_and_reconnects_before_scanning(monkeypatch):
+    calls=[]
+    now=0.0
+    stopped=False
+
+    def wait(timeout):
+        nonlocal now
+        now+=timeout
+
+    def wakeup(**_):
+        nonlocal now
+        now+=.1
+        return [object()]
+
+    def disconnected(**_):
+        raise psycopg.OperationalError('listener disconnected')
+
+    broken=SimpleNamespace(notifies=disconnected,close=lambda:calls.append('close broken'))
+    live=SimpleNamespace(notifies=wakeup,close=lambda:calls.append('close live'))
+    connections=iter([broken,live])
+
+    def listen():
+        calls.append('listen')
+        return next(connections)
+
+    def dispatch():
+        nonlocal stopped
+        calls.append('dispatch')
+        stopped=True
+
+    monkeypatch.setattr(dispatcher,'time',SimpleNamespace(monotonic=lambda:now))
+    monkeypatch.setattr(dispatcher,'listen_for_dispatch',listen)
+    monkeypatch.setattr(dispatcher,'run_iteration',lambda retention:calls.append(('scan',retention)))
+    monkeypatch.setattr(dispatcher,'dispatch_once',dispatch)
+    monkeypatch.setattr(dispatcher.dispatcher_health,'beat',lambda:None)
+    dispatcher.dispatch_loop(SimpleNamespace(is_set=lambda:stopped,wait=wait))
+    assert calls==['listen',('scan',True),'close broken','listen',('scan',False),'dispatch','close live']
 
 
 def test_slow_source_scheduler_does_not_block_dispatch(monkeypatch):

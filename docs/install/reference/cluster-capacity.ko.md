@@ -87,4 +87,6 @@ chart 기본값은 API HPA가 켜져 있지만 이 장의 `cluster-values.yaml` 
 
 기본 replica 8개(API 2, worker 4, dispatcher 2)의 앱 리소스 요청 합은 약 **4.7 CPU / 9.25 GiB RAM / 42 GiB ephemeral-storage**이며 기반 서비스·시스템 Pod·migration·rolling update 여유는 별도다. 이 값은 노드 최소 사양이나 큰 데이터 작업의 메모리 보장이 아니다. 기본 `runtime.cacheBytes`는 8 GiB, worker scratch는 24 GiB다. 현재 Parquet 조회는 S3 range read를 사용하므로 8 GiB 전체 객체 캐시보다 큰 Parquet라는 이유만으로 조회가 차단되지는 않는다. 업로드·포맷 변환·가져오기·결과 물질화는 로컬 staging/spill과 해당 실행 경로의 캐시 공간이 여전히 필요하다. 여러 Pod를 늘리기 전에 단일 최대 작업이 들어갈 메모리·캐시·spill 공간부터 확보한다. `PRISM_DB_POOL_SIZE`는 프로세스별 한도이므로 worker 자식 프로세스·migration·모니터링 여유까지 DB 연결 예산에 반영한다.
 
+작업 알림을 받는 PostgreSQL 연결을 dispatcher replica당 하나씩 추가로 확보한다. 작업이 실행 가능해지거나 실행 슬롯이 비었을 때 알림을 받으려면 직접 연결하거나 세션 풀링을 사용한다. dispatcher는 누락된 알림과 지연된 재시도도 처리할 수 있도록 영속 outbox를 1초 간격으로 조회한다.
+
 설치 후 [운영 인수 검사](../06-operations.ko.md)를 완료한다. 로컬 SQLite 데이터를 cluster로 자동 이전하는 설치 절차는 없으며 데이터 재등록/별도 이관 계획이 필요하다.

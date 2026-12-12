@@ -63,12 +63,10 @@ _metadata_profiles = contextvars.ContextVar('metadata_profiles', default=None)
 
 
 def metadata_entry(function):
-    """Share local catalog reads inside one synchronous operation."""
+    """Share catalog metadata inside one synchronous operation."""
     @wraps(function)
     def wrapped(*args, **kwargs):
         from .cluster.context import enabled
-        if enabled():
-            return function(*args, **kwargs)
         current = _metadata_profiles.get()
         from threading import get_ident
         if current is not None and current['active'] and current['thread'] == get_ident():
@@ -77,7 +75,7 @@ def metadata_entry(function):
         state = {'thread': get_ident(), 'profiles': {}, 'active': True}
         token = _metadata_profiles.set(state)
         try:
-            with reuse_connections():
+            with (nullcontext() if enabled() else reuse_connections()):
                 return function(*args, **kwargs)
         finally:
             state['active'] = False
@@ -93,21 +91,39 @@ def metadata_entry(function):
 
 def metadata_profile(identifier):
     """Request-only profile snapshot; revalidate visibility/dependencies on reuse."""
+    from .cluster.context import enabled
+    if enabled():
+        return get(identifier)
+    return _profile_snapshot(identifier, get)
+
+
+def chart_profile(identifier):
+    """Read only the statistics needed by chart plans and point sampling."""
+    from .cluster.context import enabled
+    if not enabled():
+        return metadata_profile(identifier)
+    return _profile_snapshot(identifier, _cluster_chart_profile)
+
+
+def _cluster_chart_profile(identifier):
+    return get(identifier, _chart_only=True)
+
+
+def _profile_snapshot(identifier, load):
     from threading import get_ident
     import pickle
-    from .cluster.context import identity
+    from .cluster.context import attempt, identity
     state = _metadata_profiles.get()
     if state is None or not state['active'] or state['thread'] != get_ident():
-        return get(identifier)
+        return load(identifier)
     def cache_key():
-        return (str(catalog_path().resolve()), identity(), identifier, (_pins.get() or {}).get(identifier))
+        return (str(catalog_path().resolve()), identity(), attempt(), load, identifier, (_pins.get() or {}).get(identifier))
     key = cache_key()
     cache = state['profiles']
     if key not in cache:
-        value = get(identifier)
+        value = load(identifier)
         key = cache_key()
-        # Only serialize the local metadata object produced by get(). This
-        # private request cache accepts no serialized input from callers.
+        # Only serialize the metadata object produced by the internal loader.
         cache[key] = pickle.dumps(value, protocol=5)
         return value
     from . import assets
@@ -116,9 +132,7 @@ def metadata_profile(identifier):
     return pickle.loads(cache[key])
 
 
-# Compatibility for existing chart integrations.
 chart_entry = metadata_entry
-chart_profile = metadata_profile
 
 
 def catalog_path(): return Path(_catalog.get() or DB_PATH)
@@ -386,7 +400,7 @@ def numeric_profile(profile):
     return {**profile,'columns':[{**column,'numeric':engine.numeric(column['dtype'])} for column in profile.get('columns',[])]}
 
 
-def get(identifier, *, dimensions_only=False):
+def get(identifier, *, dimensions_only=False, _chart_only=False):
     from . import managed_sources,assets
     from .infrastructure.persistence.metadata_cache import profile_copy, table_dimensions
     assets.visible('dataset',identifier)
@@ -396,6 +410,8 @@ def get(identifier, *, dimensions_only=False):
         if pins is not None: resolved=pins.setdefault(identifier,resolved)
         if dimensions_only:
             return get(resolved, dimensions_only=True)
+        if _chart_only:
+            return get(resolved, _chart_only=True)
         item=get(resolved)
         # Metadata describes the version actually selected by this request. A
         # concurrent pointer update must not label old profile data as new.
@@ -404,11 +420,14 @@ def get(identifier, *, dimensions_only=False):
     from .cluster.context import enabled
     if enabled():
         from .cluster.repository import dataset_row
-        row=dataset_row(identifier, projection='dimensions') if dimensions_only else dataset_row(identifier)
+        projection = 'chart' if _chart_only else 'dimensions' if dimensions_only else 'full'
+        row=dataset_row(identifier, projection=projection)
         if row['definition']['kind'] in {'join','pivot'} or row['definition'].get('preparation'): authorize_payload({'identifier':identifier})
         profile=row['profile'] or {}
         if dimensions_only:
             return table_dimensions(profile)
+        if _chart_only:
+            return profile
         from .features.tables.preview import ensure_decimal_preview
         profile=ensure_decimal_preview(identifier,profile)
         return {'id':identifier,'name':row['name'],'created_at':row['created_at'].isoformat(),'kind':row['definition']['kind'],**numeric_profile(profile),'pinned_dependencies':row['definition'].get('pinned_dependencies',[]),'preparation':row['definition'].get('preparation')}

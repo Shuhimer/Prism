@@ -89,6 +89,47 @@ def seed_job(conn,workspace,kind='demo'):
     return identifier
 
 
+def test_dispatch_wakes_both_replicas_after_commit_and_on_capacity_release(database):
+    from app.cluster import dispatcher
+
+    with db.connection() as conn:
+        scheduling.migrate_dispatch_wakeup(conn)
+
+    def assert_wakeup():
+        for listener in listeners:
+            notifications=list(listener.notifies(timeout=1,stop_after=1))
+            assert [(item.channel,item.payload) for item in notifications]==[('prism_dispatch','')]
+
+    def assert_quiet():
+        for listener in listeners:
+            assert list(listener.notifies(timeout=.02,stop_after=1))==[]
+
+    with dispatcher.listen_for_dispatch() as first,dispatcher.listen_for_dispatch() as second:
+        listeners=(first,second)
+        with scope('alice','team'),db.connection() as conn:
+            repository.submit('demo',{},conn=conn)
+            assert_quiet()
+            raise psycopg.Rollback()
+        assert_quiet()
+        with scope('alice','team'):
+            active=repository.submit('demo',{})
+            waiting=repository.submit('demo',{})
+        # Each committed admission wakes each replica. Drain the coalesced pair.
+        for listener in listeners:
+            notifications=list(listener.notifies(timeout=1,stop_after=2))
+            assert [(item.channel,item.payload) for item in notifications]==[('prism_dispatch','')]*2
+        row=repository.claim(active['id'])
+        assert row and repository.heartbeat(active['id'],row['attempt'])
+        with db.connection() as conn:
+            assert scheduling.dispatch_rows(conn)==[]
+        assert_quiet()
+        with scope('alice','team',Attempt(active['id'],row['attempt'],'unused')):
+            repository.finish(active['id'],row['attempt'],result={})
+        assert_wakeup()
+        with db.connection() as conn:
+            assert [candidate['job_id'] for candidate in scheduling.dispatch_rows(conn)]==[waiting['id']]
+
+
 def test_fair_claim_defers_without_consuming_attempts(database):
     with db.connection() as conn:
         a1=seed_job(conn,'abusive');a2=seed_job(conn,'abusive');b=seed_job(conn,'other')
@@ -115,6 +156,34 @@ def test_dispatch_reservations_round_robin_and_retry(database):
         conn.execute("UPDATE prism_dispatch_reservations SET expires_at=now()-interval '1 second'")
         rows=scheduling.dispatch_rows(conn,limit=20)
         assert {row['workspace'] for row in rows}=={'abusive','other'}
+
+
+def test_slot_freed_during_scan_does_not_reorder_same_lane(database):
+    with db.connection() as conn:
+        active=seed_job(conn,'team')
+        earlier=seed_job(conn,'team')
+        later=seed_job(conn,'team')
+        conn.execute("UPDATE prism_jobs SET actor='bob' WHERE id=%s",(later,))
+        other=seed_job(conn,'other')
+        assert scheduling.claim(conn,active,90)
+
+    def finish():
+        with db.connection() as conn:
+            conn.execute("UPDATE prism_jobs SET status='succeeded',lease_until=NULL WHERE id=%s",(active,))
+
+    with ThreadPoolExecutor(max_workers=1) as worker,db.connection() as conn:
+        class ObservedConnection:
+            cursor=conn.cursor
+
+            def execute(self,query,params=()):
+                result=conn.execute(query,params)
+                if query.startswith('SELECT kind,actor,count(*)') and params==('team','batch'):
+                    worker.submit(finish).result(timeout=5)
+                return result
+
+        assert [row['job_id'] for row in scheduling.dispatch_rows(ObservedConnection(),limit=1)]==[other]
+    with db.connection() as conn:
+        assert [row['job_id'] for row in scheduling.dispatch_rows(conn,limit=1)]==[earlier]
 
 
 def test_cancellation_cannot_terminate_another_actor_job(database):

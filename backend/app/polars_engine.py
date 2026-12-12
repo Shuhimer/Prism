@@ -241,11 +241,13 @@ def profile(identifier):
     return {'rows':count,'columns':columns,'summary':summary,'preview':rows(frame.select(selected).limit(limit),exact_decimals=True),**preview_meta,'engine':'polars','profile_cached':True,'statistics_version':1}
 
 
-def unsafe_reason(identifier,seen=None):
+def unsafe_reason(identifier,seen=None,*,definition=None):
     """Use the spilling engine for large join build sides or huge pivot states."""
     seen=set() if seen is None else set(seen)
     if identifier in seen: return '복잡한 관계 정의'
-    seen.add(identifier);definition=storage.definition(identifier)
+    seen.add(identifier)
+    if definition is None:
+        definition=storage.definition(identifier)
     if definition['kind']=='join':
         right=storage.metadata_profile(definition['right_id']);left=storage.metadata_profile(definition['left_id'])
         if min(left['rows'],right['rows'])>1_000_000 or (definition['how']=='left' and right['rows']>1_000_000): return '큰 join build-side의 디스크 spill'

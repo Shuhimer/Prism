@@ -25,6 +25,26 @@ def migrate(conn):
     ''')
 
 
+def migrate_dispatch_wakeup(conn):
+    # Send an anonymous hint at commit. Multiple writes in one transaction
+    # coalesce, and consumers still read eligibility from the durable tables.
+    conn.execute("""
+    CREATE FUNCTION prism_notify_dispatch() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      PERFORM pg_notify('prism_dispatch', '');
+      RETURN NULL;
+    END;
+    $$;
+    CREATE TRIGGER prism_outbox_wake_dispatch AFTER INSERT ON prism_outbox
+      FOR EACH ROW WHEN (NEW.delivered_at IS NULL AND NEW.available_at <= now())
+      EXECUTE FUNCTION prism_notify_dispatch();
+    CREATE TRIGGER prism_job_wake_dispatch AFTER UPDATE OF status ON prism_jobs
+      FOR EACH ROW WHEN ((OLD.status='running' AND NEW.status<>'running') OR
+                        (OLD.status='queued' AND NEW.status='cancelled'))
+      EXECUTE FUNCTION prism_notify_dispatch();
+    """)
+
+
 def release(conn,identifier):
     conn.execute('DELETE FROM prism_dispatch_reservations WHERE job_id=%s',(identifier,))
 
@@ -80,17 +100,24 @@ def dispatch_rows(conn,limit=20):
             if not batch:return
             yield from batch
     rows=[]
+    full_lanes=set()
     try:
         for candidate in pages():
             if len(rows)>=limit: break
-            held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
-              (CASE WHEN kind IN ('chart','chart_previews','query') THEN 'interactive' ELSE 'batch' END)=%s AND
-              ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
-                (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',(candidate['workspace'],candidate['lane'])).fetchall()
             if units(candidate['kind'])>resource_capacity(candidate['kind']):
                 conn.execute("UPDATE prism_jobs SET error=%s WHERE id=%s AND status='queued'",('Configured execution credits are below this operation cost. Increase the lane budget or cancel this job.',candidate['job_id']))
                 continue
-            if sum(row['n'] for row in held)>=capacity(candidate['kind']): continue
+            workspace_lane=(candidate['workspace'],candidate['lane'])
+            if workspace_lane in full_lanes: continue
+            held=conn.execute('''SELECT kind,actor,count(*) AS n FROM prism_jobs j WHERE workspace=%s AND
+              (CASE WHEN kind IN ('chart','chart_previews','query') THEN 'interactive' ELSE 'batch' END)=%s AND
+              ((status='running' AND lease_until>now()) OR (status='queued' AND EXISTS
+                (SELECT 1 FROM prism_dispatch_reservations r WHERE r.job_id=j.id AND r.expires_at>now()))) GROUP BY kind,actor''',workspace_lane).fetchall()
+            if sum(row['n'] for row in held)>=capacity(candidate['kind']):
+                # Revisit earlier candidates on the next scan if a slot opens
+                # concurrently. Later candidates in this lane would overtake them.
+                full_lanes.add(workspace_lane)
+                continue
             if sum(row['n']*units(row['kind']) for row in held)+units(candidate['kind'])>resource_capacity(candidate['kind']): continue
             if sum(row['n'] for row in held if row['actor']==candidate['actor'])>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2): continue
             conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))

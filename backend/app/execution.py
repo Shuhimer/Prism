@@ -47,14 +47,15 @@ def _chart(identifier,config):
 
 @storage.pinned_entry
 def _query(identifier,spec):
-    if backend()=='polars':
+    definition = None
+    if backend()=='polars' and not spill_reason():
         from . import polars_engine as p
-        if not (spill_reason() or p.unsafe_reason(identifier)):
+        definition = storage.definition(identifier)
+        if not p.unsafe_reason(identifier, definition=definition):
             from .features.tables import operations as table_operations, paging
             profile=storage.metadata_profile(identifier) if spec.related_filters else storage.get(identifier, dimensions_only=True)
             columns={column['name']:column['dtype'] for column in profile['columns']}
             selected,limit,window=engine.query_window(columns,spec)
-            definition=storage.definition(identifier)
             kind=definition['kind']
             sort_names,descending,ordinal=(),(),None
             if spec.sort or kind!='file':
@@ -84,7 +85,7 @@ def _query(identifier,spec):
                 )
             return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
     from .relational import table_query
-    return {**table_query(identifier,spec),'engine':'duckdb'}
+    return {**table_query(identifier,spec,definition=definition),'engine':'duckdb'}
 
 
 @storage.pinned_entry

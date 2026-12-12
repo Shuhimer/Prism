@@ -89,4 +89,6 @@ The chart enables API HPA by default, while the example `cluster-values.yaml` di
 
 The eight default replicas (2 API, 4 workers, 2 dispatcher) request about **4.7 CPUs, 9.25 GiB RAM and 42 GiB ephemeral storage**. Budget infrastructure, system Pods, migrations and surge separately. Default `runtime.cacheBytes` is 8 GiB and worker scratch is 24 GiB. Parquet larger than the whole-object cache can be read using S3 ranges. Upload, conversion, import and materialization still require local staging/spill. Size the largest single job before scaling Pod count. `PRISM_DB_POOL_SIZE` is per process. Include worker children, migrations and monitoring in the connection budget.
 
+Budget one additional PostgreSQL connection per dispatcher replica for job wakeups. Use a direct or session-pooled connection to receive notifications when a ready job is submitted or an execution slot opens. Dispatchers also poll the durable outbox on a one-second interval to recover missed notifications and pick up delayed retries.
+
 Complete [operational acceptance](../06-operations.md). Plan re-registration or a separate migration from local SQLite. The cluster installer does not migrate it automatically.

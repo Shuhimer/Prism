@@ -176,6 +176,48 @@ def test_cached_chart_profile_returns_copy_and_rechecks_authorization(chart_sour
     assert any(payload.get('identifier') == chart_source for payload in checks)
 
 
+def test_cluster_chart_reuses_projected_profile_and_rechecks_visibility(monkeypatch):
+    from app import assets, managed_sources
+    from app.cluster import repository
+    from app.features.visualization.point_sampling import complete_coordinates
+
+    monkeypatch.setenv('DATA_VIZ_MODE', 'cluster')
+    monkeypatch.setattr(managed_sources, 'resolve', lambda identifier: (identifier, None))
+    projections = []
+    hidden = set()
+
+    def visible(kind, identifier):
+        if kind == 'dataset' and identifier in hidden:
+            raise HTTPException(410, 'hidden')
+
+    def row(identifier, *, projection):
+        projections.append(projection)
+        result = {'definition': {'kind': 'file'}}
+        if projection == 'chart':
+            result['profile'] = {'rows': 5, 'columns': [{'name': 'x', 'dtype': 'BIGINT'}],
+                                 'summary': [{'column': 'x', 'count': 5}]}
+        return result
+
+    monkeypatch.setattr(assets, 'visible', visible)
+    monkeypatch.setattr(repository, 'dataset_row', row)
+
+    @storage.chart_entry
+    def read_twice(identifier):
+        first = storage.chart_profile(identifier)
+        first['summary'][0]['count'] = 0
+        second = storage.chart_profile(identifier)
+        assert complete_coordinates(second, ['x'])
+        hidden.add(identifier)
+        with pytest.raises(HTTPException) as error:
+            storage.chart_profile(identifier)
+        assert error.value.status_code == 410
+        hidden.remove(identifier)
+
+    read_twice('cluster-id')
+    read_twice('cluster-id')
+    assert projections == ['chart', 'definition', 'chart', 'definition']
+
+
 def test_cluster_chart_admission_checks_access_before_queue_without_full_profile(monkeypatch):
     from app.charts import ChartRequest
     from app.features.datasets import api

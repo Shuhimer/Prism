@@ -216,6 +216,8 @@ def dataset_row(identifier, *, dataset_reader=None, projection='full'):
         'full': '*',
         'definition': 'definition',
         'dimensions': "definition,jsonb_build_object('rows',profile->'rows','columns',profile->'columns') AS profile",
+        'chart': "definition,jsonb_build_object('rows',profile->'rows','columns',profile->'columns',"
+                 "'summary',COALESCE(profile->'summary','[]'::jsonb)) AS profile",
     }[projection]
     with db.connection() as conn:
         row=conn.execute(f'SELECT {fields} FROM prism_datasets WHERE workspace=%s AND id=%s AND (published OR (origin_job=%s AND fence=%s))',(identity().workspace,identifier,current.job_id if current else '',current.fence if current else -1)).fetchone()

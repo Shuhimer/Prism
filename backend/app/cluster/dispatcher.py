@@ -4,6 +4,7 @@ import os
 import signal
 import threading
 import time
+import psycopg
 from . import db,repository,scheduling,dispatcher_health,component_progress
 from .queue import app
 
@@ -35,14 +36,19 @@ def dispatch_once():
     return published
 
 
+def run_phase(phase):
+    try:
+        phase()
+    except Exception:
+        logging.getLogger(__name__).exception('Dispatcher phase failed: %s.%s', phase.__module__, phase.__name__)
+
+
 def run_iteration(retention=False):
     from .. import activity,report_delivery,agent_runs
     phases=[repository.recover_expired,dispatch_once,agent_runs.tick]
     if retention: phases.extend([activity.tick,report_delivery.tick])
     for phase in phases:
-        try: phase()
-        except Exception:
-            logging.getLogger(__name__).exception('Dispatcher phase failed: %s.%s',phase.__module__,phase.__name__)
+        run_phase(phase)
 
 
 def source_scheduler(stop):
@@ -63,22 +69,70 @@ def source_scheduler(stop):
         stop.wait(interval)
 
 
+def listen_for_dispatch():
+    # LISTEN belongs to a dedicated, autocommit session. Never hold a pool
+    # connection or transaction while waiting for notifications.
+    conn = psycopg.connect(os.environ['PRISM_DATABASE_URL'], autocommit=True,
+                           connect_timeout=5, application_name='prism-dispatch-listener')
+    try:
+        conn.execute('LISTEN prism_dispatch')
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
+def dispatch_loop(stop):
+    log = logging.getLogger(__name__)
+    listener = None
+    next_poll = 0.0
+    next_retention = 0.0
+    try:
+        while not stop.is_set():
+            now = time.monotonic()
+            if now >= next_poll:
+                if listener is None:
+                    try:
+                        listener = listen_for_dispatch()
+                    except psycopg.Error:
+                        log.warning('Dispatch notifications unavailable; polling the outbox')
+                # Scan after LISTEN commits, including after reconnect, to
+                # pick up work that committed before the subscription.
+                retention = now >= next_retention
+                run_iteration(retention=retention)
+                # Polling also covers future retries, expired leases and missed notifications.
+                dispatcher_health.beat()
+                next_poll = time.monotonic() + 1
+                if retention:
+                    next_retention = time.monotonic() + 60
+            else:
+                run_phase(dispatch_once)
+            timeout = max(0, next_poll - time.monotonic())
+            if listener is not None and timeout and not stop.is_set():
+                try:
+                    # Consume the packet as one wakeup, regardless of how many
+                    # transactions committed while this replica was dispatching.
+                    for _ in listener.notifies(timeout=timeout, stop_after=1):
+                        pass
+                    continue
+                except psycopg.Error:
+                    log.warning('Dispatch notification connection lost; polling the outbox')
+                    listener.close()
+                    listener = None
+            stop.wait(timeout)
+    finally:
+        if listener is not None:
+            listener.close()
+
+
 def main():
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
     dispatcher_health.clear()
     scheduler=threading.Thread(target=source_scheduler,args=(stop,),name='managed-source-scheduler',daemon=True)
     scheduler.start()
-    next_retention=0.0
     try:
-        while not stop.is_set():
-            retention=time.monotonic()>=next_retention
-            run_iteration(retention=retention)
-            # Broker/DB errors are isolated by run_iteration: a live retry loop
-            # remains healthy during dependency outages instead of restarting.
-            dispatcher_health.beat()
-            if retention: next_retention=time.monotonic()+60
-            stop.wait(1)
+        dispatch_loop(stop)
     finally:
         stop.set()
         dispatcher_health.clear()
