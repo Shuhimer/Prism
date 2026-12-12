@@ -19,7 +19,7 @@ def test_publish_releases_all_database_transactions(monkeypatch,broker_fails):
         active.append(True)
         try:yield Connection()
         finally:active.pop()
-    pending=[{'kind':'query','lane':'interactive','job_id':'job','outbox_id':1,'queue':'prism.interactive'}]
+    pending=[{'kind':'query','lane':'interactive','job_id':'job','outbox_id':1,'queue':'prism.interactive','reservation_expiry':'expiry'}]
     def allocate(conn,limit):
         assert active and limit==1
         return [pending.pop()] if pending else []
@@ -28,10 +28,10 @@ def test_publish_releases_all_database_transactions(monkeypatch,broker_fails):
         if broker_fails:raise OSError('broker unavailable')
     monkeypatch.setattr(dispatcher.db,'connection',connection)
     monkeypatch.setattr(dispatcher.scheduling,'dispatch_rows',allocate)
-    monkeypatch.setattr(dispatcher.scheduling,'release',lambda conn,identifier:released.append(identifier))
+    monkeypatch.setattr(dispatcher.scheduling,'release',lambda conn,identifier,expires_at:released.append((identifier,expires_at)))
     monkeypatch.setattr(dispatcher.app,'send_task',publish)
     assert dispatcher.dispatch_once()==1
-    assert released==(['job'] if broker_fails else [])
+    assert released==([('job','expiry')] if broker_fails else [])
     assert any(('attempts=attempts+1' if broker_fails else 'delivered_at=now()') in sql for sql in statements)
 
 

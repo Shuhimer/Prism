@@ -144,6 +144,38 @@ def test_fair_claim_defers_without_consuming_attempts(database):
         assert scheduling.claim(conn,a2,90)['attempt']==1
 
 
+@pytest.mark.parametrize('broker_fails',[False,True])
+def test_worker_defer_survives_the_original_publish_result(database,monkeypatch,broker_fails):
+    from app.cluster import dispatcher
+
+    with db.connection() as conn:
+        active=seed_job(conn,'team')
+        waiting=seed_job(conn,'team')
+        # An older delivery can be claimed after this scan has reserved a slot.
+        conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE job_id=%s',(active,))
+        original=conn.execute('SELECT id FROM prism_outbox WHERE job_id=%s',(waiting,)).fetchone()['id']
+
+    def publish(*args,**kwargs):
+        assert kwargs['args']==[waiting]
+        with db.connection() as conn:
+            assert scheduling.claim(conn,active,90)
+            assert scheduling.claim(conn,waiting,90) is None
+            retry=conn.execute('SELECT id,available_at>now() AS delayed FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL',(waiting,)).fetchone()
+            assert retry and retry['id']!=original and retry['delayed']
+            conn.execute("UPDATE prism_jobs SET status='succeeded',lease_until=NULL WHERE id=%s",(active,))
+            conn.execute('UPDATE prism_jobs SET available_at=now() WHERE id=%s',(waiting,))
+            conn.execute('UPDATE prism_outbox SET available_at=now() WHERE id=%s',(retry['id'],))
+            assert [candidate['outbox_id'] for candidate in scheduling.dispatch_rows(conn)]==[retry['id']]
+        if broker_fails: raise OSError('confirmation lost after the broker accepted delivery')
+
+    monkeypatch.setattr(dispatcher.app,'send_task',publish)
+    assert dispatcher.dispatch_once()==1
+    with db.connection() as conn:
+        assert conn.execute('SELECT 1 FROM prism_dispatch_reservations WHERE job_id=%s',(waiting,)).fetchone()
+        assert conn.execute('SELECT count(*) AS n FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL',(waiting,)).fetchone()['n']==1
+        assert scheduling.claim(conn,waiting,90)['attempt']==1
+
+
 def test_dispatch_reservations_round_robin_and_retry(database):
     with db.connection() as conn:
         a=[seed_job(conn,'abusive') for _ in range(20)];b=seed_job(conn,'other')
@@ -370,4 +402,5 @@ def test_concurrent_claims_cannot_exceed_weighted_workspace_budget(database,monk
         rows=conn.execute('SELECT status,attempt FROM prism_jobs WHERE workspace=%s',('team',)).fetchall()
         assert sum(row['status']=='running' for row in rows)==2
         assert all(row['attempt']==(1 if row['status']=='running' else 0) for row in rows)
-        assert conn.execute('SELECT count(*) AS n FROM prism_outbox').fetchone()['n']==8
+        pending=conn.execute('SELECT job_id FROM prism_outbox WHERE delivered_at IS NULL').fetchall()
+        assert len(pending)==len({row['job_id'] for row in pending})==8

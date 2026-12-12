@@ -11,6 +11,7 @@ from . import db,cache,scheduling
 from .context import identity,attempt
 
 INTERACTIVE={'chart','chart_previews','query'}
+PRIVATE_TRANSPORT_KINDS=('agent_chat','agent_prompts')
 KINDS={'analysis_candidates','feature_screening','connector_query','connector_query_preview','connection_test','distribution','report_delivery','agent_chat','agent_metadata','agent_insight','agent_prompts','upload','join','pivot','analysis','chart','chart_previews','query','export','demo','import','predict','connector_postgres','connector_s3','connector_sql','connector_object','connector_jdbc','connector_table','managed_refresh','prepare','prepare_preview'}
 
 
@@ -97,7 +98,7 @@ def public(row):
 
 def get(identifier,raw=False,conn=None):
     with (nullcontext(conn) if conn is not None else db.connection()) as conn: row=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s AND id=%s',(identity().workspace,identifier)).fetchone()
-    if not row or (row['kind'] in {'agent_chat','agent_prompts'} and row['actor']!=identity().subject): raise HTTPException(404,'작업이 없습니다.')
+    if not row or (row['kind'] in PRIVATE_TRANSPORT_KINDS and row['actor']!=identity().subject): raise HTTPException(404,'작업이 없습니다.')
     from .. import storage
     storage.authorize_payload(row['payload'])
     from ..features.agent_support.transport_authorization import authorize_transport
@@ -106,18 +107,28 @@ def get(identifier,raw=False,conn=None):
 
 
 def list_jobs():
-    with db.connection() as conn: rows=conn.execute('SELECT * FROM prism_jobs WHERE workspace=%s ORDER BY created_at DESC LIMIT 20',(identity().workspace,)).fetchall()
     from .. import storage
+    from ..features.agent_support.transport_authorization import authorize_transport
+    who = identity()
+    # Ordinary results can contain megabytes of table cells or chart points.
+    # The list only displays a dataset link, but private AI jobs still need
+    # their reply for transport authorization.
+    with db.connection() as conn:
+        rows = conn.execute('''
+            SELECT id,kind,status,attempt,created_at,updated_at,error,actor,payload,
+                   CASE WHEN result ? 'dataset_id' THEN jsonb_build_object('dataset_id',result->'dataset_id') END AS result,
+                   CASE WHEN actor=%s AND kind=ANY(%s) THEN result END AS private_result
+            FROM prism_jobs WHERE workspace=%s ORDER BY created_at DESC LIMIT 20
+        ''', (who.subject, list(PRIVATE_TRANSPORT_KINDS), who.workspace)).fetchall()
     visible=[]
     for row in rows:
-        if row['kind'] in {'agent_chat','agent_prompts'} and row['actor']!=identity().subject:continue
+        if row['kind'] in PRIVATE_TRANSPORT_KINDS and row['actor']!=who.subject:continue
         try:
             storage.authorize_payload(row['payload'])
-            from ..features.agent_support.transport_authorization import authorize_transport
-            authorize_transport(row['kind'],row['payload'],row['result'],row['id'])
+            authorize_transport(row['kind'],row['payload'],row['private_result'],row['id'])
         except HTTPException: continue
-        visible.append(row)
-    return [{**public(row),'result':({'dataset_id':row['result']['dataset_id']} if row['result'] and 'dataset_id' in row['result'] else None)} for row in visible]
+        visible.append(public(row))
+    return visible
 
 
 def cancel(identifier,conn=None):

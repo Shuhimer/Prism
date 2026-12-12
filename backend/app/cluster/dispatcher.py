@@ -24,14 +24,14 @@ def dispatch_once():
             app.send_task('prism.execute_ai' if streaming_ai else 'prism.execute',args=[row['job_id']],queue=row['queue'],retry=False,time_limit=0 if streaming_ai else limit)
         except Exception as exc:
             with db.connection() as conn:
-                scheduling.release(conn,row['job_id'])
+                scheduling.release(conn,row['job_id'],expires_at=row['reservation_expiry'])
                 conn.execute("UPDATE prism_outbox SET attempts=attempts+1,available_at=now()+interval '5 seconds' WHERE id=%s AND delivered_at IS NULL",(row['outbox_id'],))
             logging.getLogger(__name__).warning('Broker unavailable (%s); durable outbox retained',type(exc).__name__)
         else:
             # A crash after publish remains an at-least-once delivery; the job
             # claim fence makes redelivery safe after the reservation expires.
             with db.connection() as conn:
-                conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s',(row['outbox_id'],))
+                conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s AND delivered_at IS NULL',(row['outbox_id'],))
         published+=1
     return published
 

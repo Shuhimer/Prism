@@ -5,7 +5,7 @@ this module. Execution retains dataset authorization, version pins and basis.
 """
 import numpy as np
 import pandas as pd
-from ... import storage, imports, execution, relational, sql_analysis, exports
+from ... import assets, storage, imports, execution, relational, sql_analysis, exports
 
 
 def list_datasets():
@@ -17,7 +17,10 @@ def get(identifier):
 
 
 def check_read_access(identifier):
-    storage.get(identifier, dimensions_only=True)
+    # Admission only checks visibility and dependencies. The worker reads
+    # the profile when it needs to plan the operation.
+    assets.visible('dataset', identifier)
+    storage.authorize_payload({'identifier': identifier})
 
 
 def public_definition(identifier):

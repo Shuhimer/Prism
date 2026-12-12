@@ -45,8 +45,11 @@ def migrate_dispatch_wakeup(conn):
     """)
 
 
-def release(conn,identifier):
-    conn.execute('DELETE FROM prism_dispatch_reservations WHERE job_id=%s',(identifier,))
+def release(conn,identifier,*,expires_at=None):
+    if expires_at is not None:
+        conn.execute('DELETE FROM prism_dispatch_reservations WHERE job_id=%s AND expires_at=%s',(identifier,expires_at))
+    else:
+        conn.execute('DELETE FROM prism_dispatch_reservations WHERE job_id=%s',(identifier,))
 
 
 def claim(conn,identifier,lease):
@@ -65,10 +68,17 @@ def claim(conn,identifier,lease):
         # Ack this duplicate/deferred broker delivery, but retain a durable retry.
         # Attempt increments only when actual execution starts.
         conn.execute("UPDATE prism_jobs SET status='queued',lease_until=NULL,available_at=now()+interval '1 second',updated_at=now() WHERE id=%s",(identifier,))
-        conn.execute('''INSERT INTO prism_outbox(job_id,queue,available_at)
-            SELECT id,%s,available_at FROM prism_jobs WHERE id=%s AND NOT EXISTS
-            (SELECT 1 FROM prism_outbox WHERE job_id=%s AND delivered_at IS NULL)''',('prism.'+lane(row['kind']),identifier,identifier))
         release(conn,identifier)
+        # A publisher can still be recording the outcome of the delivery that
+        # reached this worker. Give the retry a new outbox ID so its acknowledgement
+        # cannot consume the retry. Preserve any pending broker backoff.
+        conn.execute('''WITH retired AS (
+            UPDATE prism_outbox SET delivered_at=now()
+            WHERE job_id=%s AND delivered_at IS NULL RETURNING available_at
+          )
+          INSERT INTO prism_outbox(job_id,queue,available_at)
+          SELECT id,%s,GREATEST(available_at,(SELECT max(available_at) FROM retired))
+          FROM prism_jobs WHERE id=%s''',(identifier,'prism.'+lane(row['kind']),identifier))
         return None
     result=conn.execute("UPDATE prism_jobs SET status='running',error=NULL,attempt=attempt+1,lease_until=now()+(%s*interval '1 second'),updated_at=now() WHERE id=%s RETURNING *",(lease,identifier)).fetchone()
     release(conn,identifier)
@@ -120,9 +130,12 @@ def dispatch_rows(conn,limit=20):
                 continue
             if sum(row['n']*units(row['kind']) for row in held)+units(candidate['kind'])>resource_capacity(candidate['kind']): continue
             if sum(row['n'] for row in held if row['actor']==candidate['actor'])>=configured_limit('PRISM_ACTOR_RUNNING_PER_LANE',2): continue
-            conn.execute("INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at) VALUES (%s,%s,%s,now()+interval '30 seconds') ON CONFLICT DO NOTHING",(candidate['job_id'],candidate['workspace'],candidate['lane']))
+            reservation=conn.execute("""INSERT INTO prism_dispatch_reservations(job_id,workspace,lane,expires_at)
+                VALUES (%s,%s,%s,clock_timestamp()+interval '30 seconds')
+                ON CONFLICT DO NOTHING RETURNING expires_at""",(candidate['job_id'],candidate['workspace'],candidate['lane'])).fetchone()
+            if not reservation: continue
             conn.execute('''INSERT INTO prism_workspace_schedule(workspace,lane) VALUES (%s,%s)
                 ON CONFLICT(workspace,lane) DO UPDATE SET last_dispatch=now()''',(candidate['workspace'],candidate['lane']))
-            rows.append(candidate)
+            rows.append({**candidate,'reservation_expiry':reservation['expires_at']})
     finally:cursor.close()
     return rows

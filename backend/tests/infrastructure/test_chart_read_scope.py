@@ -218,18 +218,21 @@ def test_cluster_chart_reuses_projected_profile_and_rechecks_visibility(monkeypa
     assert projections == ['chart', 'definition', 'chart', 'definition']
 
 
-def test_cluster_chart_admission_checks_access_before_queue_without_full_profile(monkeypatch):
+def test_cluster_chart_admission_checks_access_before_queue_without_reading_a_profile(monkeypatch):
+    from app import assets
     from app.charts import ChartRequest
     from app.features.datasets import api
 
     calls = []
     monkeypatch.setattr(api, 'enabled', lambda: True)
-    def read(identifier, *, dimensions_only=False):
-        assert dimensions_only
+    def read(identifier):
         calls.append(('read', identifier))
         if identifier == 'hidden':
             raise HTTPException(404, 'hidden')
-    monkeypatch.setattr(storage, 'get', read)
+        return {'kind': 'file'}
+    monkeypatch.setattr(assets, 'visible', lambda *args: None)
+    monkeypatch.setattr(storage, 'definition', read)
+    monkeypatch.setattr(storage, 'get', lambda *args, **kwargs: pytest.fail('Admission read a profile'))
     monkeypatch.setattr(api, 'enqueue', lambda kind, payload, key: calls.append((kind, payload['identifier'])))
     spec = ChartRequest(kind='bar', x='group', y='sales')
     api.chart('visible', spec, 'key')
