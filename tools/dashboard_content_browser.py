@@ -75,7 +75,7 @@ with sync_playwright() as pw:
  page.goto(args.url+'?view=report&board=toolbar-qa')
  expect(page.locator('.chart-canvas').first).to_be_visible(timeout=20000)
  # Bring all nine objects into view before counting lazily mounted headings.
- page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
+ page.get_by_role('button',name='한 화면 맞춤',exact=True).click()
  expect(page.locator('.widget-heading h3')).to_have_count(8)
  layout=page.locator('.report-heading').get_by_role('group',name='보고 화면')
  expect(layout.get_by_role('button',name='캔버스',exact=True)).to_have_attribute('aria-pressed','true')
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
  expect(page.locator('.report-context-row .dashboard-filter-hint')).to_be_visible()
  layout.get_by_role('button',name='캔버스',exact=True).click()
  expect(page.locator('.canvas-stage')).to_be_visible()
- page.get_by_role('button',name='전체 위젯 맞춤',exact=True).click()
+ expect(page.get_by_role('button',name='한 화면 맞춤',exact=True)).to_have_attribute('aria-pressed','true')
  expect(page.locator('.dashboard-table-widget')).to_be_visible()
  page.wait_for_timeout(1600)
  for theme in ['light','dark']:

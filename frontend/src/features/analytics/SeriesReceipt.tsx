@@ -30,6 +30,15 @@ export function DecompositionReceipt({result,context}:{result:AnalysisResult;con
 }
 
 export function ForecastReceipt({result}:{result:AnalysisResult}){
- const cohort=result.series_cohort;if(!cohort)return null;
- return <details className="analysis-compact-receipt" data-forecast-receipt><summary>{tx('Forecast window · {0} rows',[number(cohort.selected_rows)])}{cohort.older_rows>0&&<> · {tx('Earlier rows excluded: {0}',[number(cohort.older_rows)])}</>}</summary><SeriesFacts cohort={cohort}/></details>;
+ const cohort=result.series_cohort||result.decomposition?.scope;if(!cohort)return null;
+ const isForecast=result.method!=='seasonal_decompose';
+ return <details className="analysis-compact-receipt analysis-series-window" data-forecast-receipt={isForecast||undefined}>
+   <summary>
+     {isForecast?tx('Forecast window · {0} rows',[number(cohort.selected_rows)]):<>{t('Series scope')} · {t('Selected rows')} {number(cohort.selected_rows)}</>}
+     {' · '}{t(cohort.scope_applied==='latest'?'Latest contiguous window':'All ordered observations')}
+     {cohort.older_rows>0&&<> · {tx('Earlier rows excluded: {0}',[number(cohort.older_rows)])}</>}
+     {cohort.window_start!=null&&cohort.window_end!=null&&<span> · <bdi>{cohort.window_start}</bdi> → <bdi>{cohort.window_end}</bdi></span>}
+   </summary>
+   <SeriesFacts cohort={cohort}/>
+ </details>;
 }

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from '@typescript/typescript6';
 const source=await readFile(new URL('../../src/features/analytics/fisherPresentation.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const analysisSource=await readFile(new URL('../../src/features/analytics/analysisPresentation.ts',import.meta.url),'utf8');
+const analysisJS=ts.transpileModule(analysisSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const analysisURL='data:text/javascript;base64,'+Buffer.from(analysisJS).toString('base64');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/(['"])\.\/analysisPresentation\1/g,JSON.stringify(analysisURL));
 const {confidenceOptions,inferenceValue,fisherMetricText}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const t=value=>value,format=value=>String(value);
 test('valid custom confidence is visible and retains its exact restored value',()=>{
@@ -18,7 +21,8 @@ test('partial inference distinguishes numerical underflow, zero, unboundedness a
  assert.equal(inferenceValue(null,'infinite',format,t),'∞');assert.equal(inferenceValue(null,'unbounded',format,t),'∞');
  for(const status of ['unavailable_budget','unavailable_timeout','unavailable_error','unavailable_selected_levels'])assert.doesNotMatch(inferenceValue(null,status,format,t),/^0$|^—$/);
  const result={method:'fisher_exact',tables:[{title:'Metrics',rows:[{p_value:0,p_status:'underflow',conditional_odds_ratio:null,odds_ratio_status:'unavailable_budget'}]}]};
- assert.equal(fisherMetricText(result,{label:'p-value (two-sided)',value:0},format,t),'Below numerical precision');
+ assert.equal(fisherMetricText(result,{label:'p-value (exact two-sided)',value:0},format,t),'Below numerical precision');
+ assert.equal(fisherMetricText({method:'fisher_exact'},{label:'p-value',value:.0001},format,t),'p < 0.001');
  assert.equal(fisherMetricText(result,{label:'Conditional odds ratio',value:null},format,t),'Not computed · component budget');
  assert.equal(fisherMetricText({method:'chi_square'},{label:'p-value',value:0},format,t),null);
 });

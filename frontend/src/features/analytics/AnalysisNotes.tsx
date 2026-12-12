@@ -9,9 +9,16 @@ export function analysisNote(note:string) {
   return translateMessage(note);
 }
 
-/** Keep the first scope notes visible; preserve all additional explanations. */
-export function AnalysisNotes({notes}:{notes:string[]}) {
-  if(!notes.length)return null;
-  const render=(note:string,index:number)=><p key={index}><Info size={13} aria-hidden="true"/>{analysisNote(note)}</p>;
-  return <div className="analysis-notes">{notes.slice(0,2).map(render)}{notes.length>2&&<details className="analysis-more-notes"><summary>{t('분석 참고')} ({notes.length-2})</summary>{notes.slice(2).map(render)}</details>}</div>;
+export function isAnalysisWarning(note:string) {
+  return /insufficient|too (?:few|small)|fewer than|at least .*required|zero (?:variance|valid)|did not converge|non.?convergence|미만|부족|제외합니다/iu.test(note)
+    || /\b(?:failed|unavailable)\b/iu.test(note)&&!/[Ff]ailed (?:columns are shown|tests remain unreported)/u.test(note);
+}
+
+export function AnalysisNotes({notes,warnings=false}:{notes:string[];warnings?:boolean}) {
+  const visible = [...new Set(notes)].filter(note=>isAnalysisWarning(note)===warnings);
+  if(!visible.length)return null;
+  const content=visible.map(note=><p key={note}><Info size={13} aria-hidden="true"/>{analysisNote(note)}</p>);
+  return warnings
+    ? <div className="analysis-notes analysis-result-warnings" role="note">{content}</div>
+    : <details className="analysis-notes analysis-more-notes"><summary>{t('분석 참고')}</summary>{content}</details>;
 }

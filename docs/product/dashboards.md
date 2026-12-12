@@ -30,7 +30,9 @@ Sampled-point badges show drawn points when a scatter/bubble exceeds the display
 
 ## Present, save and share
 
-**View report** offers a fitted canvas and a single-column **Reading view**. At widths up to 700 px the reading view orders widgets by top position then left position. Switch to canvas for overlapping designs. Changing views preserves the layout and filters. **Fit all** scales to show all placed widgets and responds to resizing. Nearby charts/tables load first, then additional widgets as they approach the viewport. Escape or the return button (**← Back to …**) returns to the previous screen.
+**View report** offers a fitted canvas and a single-column **Reading view**. In a narrow report area, reading view opens automatically and orders widgets by top position, then left position. It includes text, Markdown, and images but omits background layers. Switch to **Canvas** for overlapping designs. Changing views preserves the saved layout and filters. Escape or the return button (**← Back to …**) returns to the previous screen and restores the editor viewport.
+
+In report canvas view, **Fit to width** fits the dashboard horizontally; **Fit to one screen** scales all placed widgets into the available area. The editor calls the latter action **Fit all widgets**. Automatic fitting adjusts when the available area changes. In a narrow toolbar, choose these options from **Canvas fit**; **Manual zoom** preserves a manually adjusted view. Nearby charts and tables load first, then additional widgets as they approach the viewport.
 
 Check source/registration time and last successful refresh under the report title. Unknown source time and failed or delayed refreshes have explicit states. Commit a name with Enter or blur; Escape restores the saved name. Other edits autosave. On a revision conflict the draft is retained. **Load server copy (keep draft)** creates a separate recovery draft you can reopen.
 

@@ -14,6 +14,7 @@ export function AnalysisRows({result}:{result:AnalysisResult}){
   </>}
   {result.method==='correlation'&&<HelpTip label={t('Pairwise observation counts')}>{t('Overall rows describe the analysis scope. Check the pairwise observation counts table for each coefficient.')}</HelpTip>}
   <ScopeReceipt compact value={result.automatic_selection}/>
+  {result.distribution_diagnostic?.constant_or_singleton===true&&<span role="note">{t('No observed variation')}</span>}
   {result.analysis_window&&<span>{t('Analyzed order range')}: <b>{result.analysis_window.first_order_key}</b> → <b>{result.analysis_window.last_order_key}</b></span>}
  </div>;
 }

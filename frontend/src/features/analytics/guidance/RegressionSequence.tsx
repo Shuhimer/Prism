@@ -32,7 +32,7 @@ export function RegressionSequenceGuide({dataset,reason,onLaunch}:{dataset:Datas
   </section>;
 }
 
-export function RegressionSequenceStep({method,target,result,diagnosticKey,reason,onLaunch,onDiagnostic}:{method:RegressionSequenceMethod;target:string;result?:AnalysisResult;diagnosticKey:string;reason:MethodReason;onLaunch:SequenceLaunch;onDiagnostic:(key:DiagnosticKey)=>void}){
+export function RegressionSequenceStep({method,target,result,diagnosticKey,reason,onLaunch,onDiagnostic,compact=false}:{method:RegressionSequenceMethod;target:string;result?:AnalysisResult;diagnosticKey:string;reason:MethodReason;onLaunch:SequenceLaunch;onDiagnostic:(key:DiagnosticKey)=>void;compact?:boolean}){
   const active=diagnosticKey?'diagnostics':method;
   const current=regressionSequenceSteps.find(step=>step.id===active);
   const next=method==='correlation'?vif:method==='vif'?regression:diagnostics;
@@ -42,9 +42,9 @@ export function RegressionSequenceStep({method,target,result,diagnosticKey,reaso
   }
   return <section className="regression-sequence regression-sequence-step" aria-label={t('Regression workflow')}>
     <ol className="regression-sequence-trail" aria-label={t('Regression workflow')}>{regressionSequenceSteps.map(step=><li key={step.id} aria-current={step.id===active?'step':undefined}>{t(step.label)}</li>)}</ol>
-    {(!result||diagnosticKey)&&current&&<p>{t(current.reason)}</p>}
-    {target&&method!=='regression'&&<p>{tr`The regression outcome (Y) is ${target}.`}</p>}
-    {result&&!diagnosticKey&&<p>{t(method==='regression'&&!residual?'Residual diagnostics were not recorded for this run.':next.reason)}</p>}
+    {!compact&&(!result||diagnosticKey)&&current&&<p>{t(current.reason)}</p>}
+    {!compact&&target&&method!=='regression'&&<p>{tr`The regression outcome (Y) is ${target}.`}</p>}
+    {result&&!diagnosticKey&&(!compact||method==='regression'&&!residual)&&<p>{t(method==='regression'&&!residual?'Residual diagnostics were not recorded for this run.':next.reason)}</p>}
     {result&&!diagnosticKey&&(next.id!=='diagnostics'||residual)&&<div className="button-row">
       {next.id==='vif'&&<ExplainedButton className="button" reason={reason('vif')} onClick={()=>launch('vif')}>{t('Continue to VIF')}</ExplainedButton>}
       {next.id==='regression'&&<ExplainedButton className="button" reason={reason('regression')} onClick={()=>launch('regression')}>{t('Continue to linear regression')}</ExplainedButton>}

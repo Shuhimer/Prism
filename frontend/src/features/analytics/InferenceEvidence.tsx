@@ -3,11 +3,13 @@ import type {AnalysisResult,Cell,ResultTable} from '../../types';
 import {t} from '../../i18n';
 import {diagnosticNumber} from './diagnosticPresentation';
 import {intervalNumber} from './bootstrapPresentation';
+import {pValueText} from './analysisPresentation';
 const fields:Record<string,string>={'Mean effect':'estimate','CI lower':'ci_lower','CI upper':'ci_upper','Standard error':'standard_error',df:'df',t:'statistic','p-value':'p_value'};
 export function inferenceMetricText(result:AnalysisResult,metric:{label:string;value:number|null}){
  const r=result.mean_inference||result.hotelling,key=result.mean_inference?fields[metric.label]:({'Hotelling T²':'statistic',F:'f_statistic','p-value':'p_value'} as Record<string,string>)[metric.label];if(!r||!key)return null;const value=r[key],status=r[`${key}_status`],text=r[`${key}_text`];
  if(status==='overflow'||status==='underflow')return `${text??'—'} · ${t(status==='overflow'?'Exceeds numeric range':'Below numerical precision')}`;
  if(typeof status==='string'&&status.startsWith('unavailable'))return t('Unavailable');
+ if(key==='p_value')return pValueText(value)??diagnosticNumber(value);
  return result.mean_inference&&['estimate','ci_lower','ci_upper'].includes(key)?intervalNumber(value,r.ci_lower,r.ci_upper):diagnosticNumber(value);
 }
 export function InferenceEvidence({result,context}:{result:AnalysisResult;context?:ReactNode}){

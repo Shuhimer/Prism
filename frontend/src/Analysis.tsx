@@ -24,7 +24,7 @@ import {AdditionalModelOptions} from './features/analytics/AdditionalModelOption
 import {AnalysisProgress} from './features/analytics/AnalysisProgress';
 import {additionalIds,additionalFamily,additionalMethods} from './features/analytics/additionalMethods';
 import {analysisFeatureLimit,descriptiveInitialFeatures,compatibleAnalysisFeatures,analysisRoleColumns,compatibleAnalysisGroup} from './features/analytics/featureSelectionPolicy';
-import {analysisMetricLabel} from './features/analytics/analysisPresentation';
+import {analysisMetricLabel,pValueCellText,pValueMetricText} from './features/analytics/analysisPresentation';
 import {DistributionDiagnosticReceipt} from './features/analytics/DistributionDiagnosticReceipt';
 import {encodePositiveClass,decodePositiveClass,positiveClassOptions} from './features/analytics/classificationControls';
 import {SurvivalReceipt} from './features/analytics/SurvivalReceipt';
@@ -61,7 +61,7 @@ import { supportTable } from './features/analytics/inputSupport';
 import { EvaluationDetails } from './features/analytics/EvaluationDetails';
 import { randomHoldoutMethods } from './features/analytics/evaluation';
 import {ColumnResults} from './features/analytics/ColumnResults';
-import {initialColumnResultView} from './features/analytics/columnResults';
+import {initialColumnResultView,selectedColumnIndex} from './features/analytics/columnResults';
 import {AnalysisScope,type ExecutionScope} from './features/analytics/AnalysisScope';
 import {ToolbarDisclosure} from './features/workbench/ToolbarDisclosure';
 import {useContextMenu} from './features/context-menu/ContextMenu';
@@ -91,7 +91,7 @@ import {correlationCellText,correlationPlot} from './features/analytics/correlat
 import { AnalysisPlot } from './features/analytics/AnalysisPlot';
 import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, SelectField, Table } from './components';
-import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job, AnalysisRun, AnalysisRunInfo, Widget, SeriesCohort, VisibleAnalysisReference, DiagnosticKey } from './types';
+import type { AnalysisConfig, AnalysisMethod, AnalysisResult, Dataset, Job, AnalysisRun, AnalysisRunInfo, Widget, SeriesCohort, VisibleAnalysisReference, DiagnosticKey, Cell } from './types';
 
 type AnalysisPreflight={contrast_family?:Partial<import('./types').ContrastFamily>;class_levels?:{label:string;count:number}[];positive_class?:string|null;positive_class_source?:string;class_count?:number;class_levels_truncated?:boolean;cohort_validation?:AgglomerativeValidation;series_cohort?:SeriesCohort;test_status?:string;group_summaries?:WelchCheck["group_summaries"];group_counts?:KsGroup[];column_checks?:({column:string;group_counts?:KsGroup[]}&WelchCheck)[];valid:boolean;errors:string[];warnings:string[];valid_rows:number|null;scope?:ExecutionScope;automatic_selection?:AnalysisResult['automatic_selection'];category_levels?:{token:string;label:string;type:string}[];inference_budget?:{support_width:number;conditional_support_limit:number;effects_available:boolean;worker_timeout_seconds:number;p_available:boolean}};
 const categoricalSingle=(method:AnalysisMethod)=>['binomial_test','chi_square_gof'].includes(method);
@@ -132,6 +132,7 @@ type AnalysisProps = {
 export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false,initialPreparedConfig,onAnalyzePreparedDataset,initialRegressionSequence,initialAnalysisSequence,onAnalysisSequence,availableMethods,onRegressionSequence,guideSetup,guide,onGuide,onPurpose,onExplore,onChart,category,requestedRun,onRestored,dataset,mining,onResult,initialMethod,onSave,canSave=true,shared=false,onOpenDataset,onConfig}:AnalysisProps) {
   const contextMenu=useContextMenu();
   const reuseComparison=guideSetup?.confirmRoles?guideSetup:undefined;
+  const methodChoiceRef=useRef<HTMLDetailsElement>(null);
   const settingsRef=useRef<HTMLElement>(null);
   const settingsDisclosureRef=useRef<HTMLDetailsElement>(null);
   const runStatusId=useId();
@@ -162,7 +163,15 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const selectedDiagnostic=useMemo(()=>selectDiagnostic(storedResult,diagnosticKey),[storedResult,diagnosticKey]);
   const result=selectedDiagnostic.result;
   const plottedColumnBatch=!!result?.column_results&&initialColumnResultView(result)==='column';
-  useEffect(()=>{setDiagnosticKey('');setTableIndex('0');},[storedResult]);
+  const [qqSelection,setQQSelection]=useState<{result:AnalysisResult;index:number}>();
+  const qqBatch=result?.method==='qq'&&!!result.column_results;
+  const qqIndex=qqBatch?(qqSelection?.result===result?qqSelection.index:selectedColumnIndex(result)):undefined;
+  const qqEntry=qqIndex===undefined?undefined:result?.column_results?.[qqIndex];
+  const actionResult=qqBatch?qqEntry?.result:result;
+  useEffect(()=>{
+    setDiagnosticKey('');
+    setTableIndex(String(Math.max(0,storedResult?.tables.findIndex(table=>isRegressionCoefficientTable(storedResult.method,table))??0)));
+  },[storedResult]);
   const [busy, setBusy] = useState(false);
   const [preparingDataset,setPreparingDataset]=useState(false);
   const [restoring,setRestoring]=useState(false);
@@ -181,7 +190,7 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   const [historyVersion, setHistoryVersion] = useState(0);
   const [historyOpened,setHistoryOpened]=useState(false);
   const historyNeeded=historyOpened||!!storedResult;
-  useEffect(()=>{if(result)setView(diagnosticKey&&result.plot?'plot':result.metrics.length?'summary':result.tables.length?'table':result.plot?'plot':'summary');},[result,diagnosticKey]);
+  useEffect(()=>{if(result)setView(qqBatch||(diagnosticKey||result.method==='qq')&&result.plot?'plot':result.metrics.length?'summary':result.tables.length?'table':result.plot?'plot':'summary');},[result,diagnosticKey,qqBatch]);
   useEffect(() => { setHistoryOffset(0); }, [dataset?.id]);
   useEffect(() => {
     if (!dataset||!historyNeeded) return;
@@ -225,11 +234,21 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   }
   const pending = useRef<AbortController | null>(null);
   const submission=useRef(false);
-  useEffect(() => () => {pending.current?.abort();cancellation.current?.abort();}, []);
+  useEffect(() => () => {pending.current?.abort();cancellation.current?.abort();}, [dataset?.id]);
   useEffect(() => {onConfig?.(config);},[config,onConfig]);
   const descriptiveSelection=useRef<string[]|null>(null);
   const numeric = useMemo(()=>dataset?.columns.filter(col=>col.numeric)||[],[dataset?.columns]);
   useEffect(() => {
+    pending.current=null;
+    cancellation.current=null;
+    submission.current=false;
+    setBusy(false);
+    setRestoring(false);
+    setCancelling(false);
+    setRunId('');
+    setActiveJob(null);
+    setError('');
+    setCancelError('');
     const columns=dataset?.columns.filter(col=>col.numeric).map(col=>col.name)||[];
     if(initialPreparedConfig){
       setConfig(structuredClone(initialPreparedConfig));setResult(null);onResult(null);return;
@@ -284,7 +303,7 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
   },[guideSetup?.id,requestedRun,config.method]);
   useEffect(()=>{if(requestedRun)void restore(requestedRun);},[requestedRun]);
   const language=useLocale();
-  const option = useMemo(() => result?.plot ? chartOption({ kind: result.plot.kind, color: '#6c5ce7', x: config.method === 'pca' ? 'PC1' : config.features[0], y: config.method === 'pca' ? 'PC2' : config.features[1] }, correlationPlot(result)||result.plot) : null, [result,language]);
+  const option = useMemo(() => result?.plot ? chartOption({ kind: result.plot.kind, color: '#6c5ce7', x: result.method === 'pca' ? 'PC1' : result.parameters.features[0], y: result.method === 'pca' ? 'PC2' : result.parameters.features[1] }, correlationPlot(result)||result.plot) : null, [result,language]);
   const change = <K extends keyof AnalysisConfig>(key: K, value: AnalysisConfig[K]) => {
     if(busy)return;
     if(key==='method'&&value!==config.method){setConfirmedComparison(reuseComparison?.id);setSequence(undefined);setWorkflow(undefined);}
@@ -494,9 +513,17 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
     setConfig(next);setResult(null);onResult(null);setMethodChoiceOpen(false);
     requestAnimationFrame(()=>showSettings());
   }
+  function chooseAnotherMethod(){
+    setMethodChoiceOpen(true);
+    requestAnimationFrame(()=>{
+      const picker=methodChoiceRef.current;
+      picker?.scrollIntoView({block:'start'});
+      picker?.querySelector('summary')?.focus({preventScroll:true});
+    });
+  }
   const sequenceStep=sequenceMethod&&<RegressionSequenceStep
     method={sequenceMethod} target={reservedOutcome||''} result={storedResult??undefined}
-    diagnosticKey={diagnosticKey} reason={followUpMethodReason} onLaunch={onRegressionSequence}
+    diagnosticKey={diagnosticKey} reason={followUpMethodReason} onLaunch={onRegressionSequence} compact={!!storedResult}
     onDiagnostic={key=>{chooseDiagnostic(key);resultsRef.current?.focus({preventScroll:true});}}
   />;
   const analysisSettings=(<details ref={settingsDisclosureRef} className="panel analysis-settings-disclosure" open={!result}><summary><Settings2 size={16} aria-hidden="true"/>{t("분석 설정")}<span>{method.label}</span></summary><aside ref={settingsRef} tabIndex={-1} className="config-panel"><header className="analysis-settings-heading"><h2><Settings2 size={17} aria-hidden="true"/>{t("분석 설정")}</h2>
@@ -527,23 +554,149 @@ export function Analysis({initialDescriptiveColumn,initialGuidedComparison=false
         {['isolation_forest', 'lof'].includes(config.method) && <NumericParameter label="예상 이상치 비율" value={config.contamination??.05} min={.001} max={.5} step="any" onChange={value=>change('contamination',value)}/>}
         {['kmeans','dbscan','pca','isolation_forest'].includes(config.method) && <div className="context-help">{t('Input preprocessing')}<HelpTip label={t('Input preprocessing')}>{t('Standardizes features and excludes missing rows. Row counts and parameters appear in results.')}</HelpTip></div>}
 <button type="button" className="button" disabled={!changedSettings.length||busy} onClick={()=>{setConfig(resetAnalysisSettings(config));setResult(null);onResult(null);}}>{t('Reset model settings')}</button><AnalysisOptions config={config} dataset={dataset} section="parameters" change={next=>{setConfig(next);setResult(null);onResult(null);}}/>{modelMethod && <label className="field analysis-persist-option"><span><input type="checkbox" aria-label={t("모델 보관 · 전체 행 결과 데이터셋 만들기")} checked={!!config.persist_model} disabled={busy} onChange={e => change('persist_model', e.target.checked)} /> {t("모델 보관 · 전체 행 결과 데이터셋 만들기")}</span><small>{t("Optional: creates an input snapshot and a full-row result dataset. Leave off for analysis and dashboard results. DBSCAN: up to 10,000 rows.")}</small></label>}</fieldset></details>}{changedSettings.length>0&&<p className="analysis-changed-settings">{changedSettings.join(' · ')}</p>}    </aside></details>);
-  const analysisResultTable=(result && !result.column_results && result.tables.length > 0 && <section className="analysis-result-table"><div className="section-heading"><div className="result-table-heading"><h2>{t("결과 테이블")}</h2><ResultTablePicker tables={result.tables} value={tableIndex} onChange={setTableIndex}/></div>{selectedTable&&<div className="result-table-actions"><button type="button" className="button" disabled={busy||!canSave||!runId} aria-label={t('Send selected table to dashboard')} title={t('Send selected table to dashboard')} onClick={()=>saveResult('table')}><LayoutDashboard size={16} aria-hidden="true"/>{t('Send selected table to dashboard')}</button><button type="button" className="button" aria-label={t("선택 테이블 CSV 내보내기")} title={t("선택 테이블 CSV 내보내기")} onClick={() => download(csvText(selectedTable.rows, selectedTable.columns),`${result.method}-${tableIndex}.csv`, 'text/csv')}><ArrowDownToLine size={16} aria-hidden="true"/>{t("선택 테이블 CSV 내보내기")}</button></div>}</div>{displayedTable && !(regressionTable && coefficientDetailsOpen) && <Table columns={displayedTable.columns} rows={displayedTable.rows} translateHeaders={regressionTable||selectedTable.title==='Stepwise selection path'||!!result?.mean_inference||!!result?.hotelling||!!result?.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result?.method||'')} cellText={result?.diagnostic_key?(column,value,row)=>diagnosticCellText(column,value,row,t):(result?.mean_inference||result?.hotelling)?inferenceCellText:result?.method==='bootstrap_mean_ci'?bootstrapCellText:result?.method==='welch_anova'?(column,value,row)=>welchCellText(column,value,row,t):result?.method==='ks_2samp'?(column,value,row)=>ksCellText(column,value,row,t):result&&selectedTable?(column,value,row)=>correlationCellText(result,selectedTable,column,value,row,number):undefined} />}{regressionTable && selectedTable && <details className="regression-coefficient-details" open={coefficientDetailsOpen} onToggle={event=>setCoefficientDetailsOpen(event.currentTarget.open)}><summary>{t("Coefficient precision and status")}</summary>{coefficientDetailsOpen && (()=>{const details=regressionCoefficientDetails(selectedTable,t);return <Table columns={details.columns} rows={details.rows} translateHeaders label={t("Coefficient precision and status")}/>;})()}</details>}</section>);
-  const diagnosticPicker=(storedResult&&<DiagnosticPicker result={storedResult} value={diagnosticKey} change={chooseDiagnostic}/>);
-  const analysisResultSummary=(result&&<div className="analysis-result-summary">{!plottedColumnBatch&&<ResultInterpretation result={result}/>}{!result.column_results&&<GroupMeans result={result}/>}{!plottedColumnBatch&&<AnalysisRows result={result}/>}<ForecastReceipt result={result}/><EvaluationDetails result={result}/><InferenceEvidence result={result}/><FisherInference result={result}/>{result.metrics.length > 0 && <div className="analysis-metrics">{result.metrics.map(metric => <div key={metric.label}><span>{analysisMetricLabel(result.method,metric.label,t,tx)}</span><strong title={(result.method==='bootstrap_mean_ci'||result.mean_inference||result.hotelling||result.diagnostic_key)?String(metric.value??''):undefined} className={(!!result.diagnostic_key||inferenceMetricText(result,metric)!=null||bootstrapMetricText(result,metric)!=null||fisherLimitedMetric(result,metric)||ksMetricText(result,metric,t)!=null||welchMetricText(result,metric,t)!=null)?'inference-metric-status':undefined}>{diagnosticMetricText(result,metric,t)??inferenceMetricText(result,metric)??bootstrapMetricText(result,metric)??welchMetricText(result,metric,t)??ksMetricText(result,metric,t)??fisherMetricText(result,metric,number,t)??number(metric.value)}</strong></div>)}</div>}</div>);
-  const analysisResults=(<div className="analysis-main">
-      <section ref={resultsRef} tabIndex={-1} className="panel analysis-results"><div className="section-heading"><div><FlaskConical size={18} /><h2>{t("분석 결과")}</h2>{result && <span className="badge">{t("완료")}</span>}</div>{result && runId && <div className="analysis-result-actions"><select aria-label={t("대시보드 결과 종류")} value={view} onChange={e => setView(e.target.value as typeof view)}><option value="summary">{t("지표 · 요약")}</option>{result.plot && <option value="plot">{t("결과 그림")}</option>}{result.tables.length > 0 && <option value="table">{t("선택한 결과 테이블")}</option>}</select><button className="button primary" disabled={busy || !canSave || (view === 'plot' && !result.plot)} onClick={()=>saveResult()}>{t("대시보드로 보내기")}</button></div>}{result && <button className="icon-button" aria-label={t('Analysis result actions')} title={t('Analysis result actions')} aria-haspopup="menu" onClick={event=>contextMenu(event,[{label:t("JSON 내보내기"),run:()=>downloadJSON(result,`${result.method}-result.json`)},...(result.output_dataset_id?[{label:t("전체 행 결과를 차트로 열기"),run:()=>onOpenDataset(result.output_dataset_id!).catch(e=>setError(e.message))}]:[])])}><MoreHorizontal size={18}/></button>}</div>
-        {!busy&&storedResult&&<AnalysisFollowUps result={storedResult} dataset={dataset} availableMethods={availableMethods.filter(method=>!category||category.methods.includes(method)||!!onRestored)} guided={!!workflow||!!sequence} busy={busy} featureLimit={method=>analysisFeatureLimit(method,featurePolicies,dataset?.columns.length||0)} onSelect={applyAnalysisFollowUp} onChooseAnother={()=>setMethodChoiceOpen(true)} reason={followUpMethodReason}/>}
-        {!busy&&storedResult&&workflow&&<AnalysisSequenceStep sequence={workflow} config={storedResult.parameters} hasResult reason={method=>!availableMethods.includes(method)?t('Not available on this server'):methodSampleReason(method,dataset?.rows)||unavailableReason(availability?.methods[method],t)} onLaunch={onAnalysisSequence}/>}
-        {!busy&&storedResult&&!workflow&&sequenceStep}
-        {!busy&&storedResult?.method==='mutual_information'&&dataset&&availableMethods.includes('regression')&&!(storedResult.basis?.filter_count)&&<ScreeningHandoff key={runId} result={storedResult} dataset={dataset} limit={analysisFeatureLimit('regression',featurePolicies,dataset.columns.length)} openRegression={inputs=>onRegressionSequence('regression',inputs)}/>}
-        {(!result||busy||error||selectedDiagnostic.error)&&diagnosticPicker}{busy ? <AnalysisProgress restoring={restoring} status={activeJob?.status||null} cancelling={cancelling} error={cancelError} onCancel={!restoring&&shared&&activeJob&&['queued','running'].includes(activeJob.status)?()=>void cancel():undefined}/> : error || selectedDiagnostic.error ? <div className="inline-error" role="alert"><Info size={22} /><h3>{t("분석 조건을 확인해 주세요")}</h3><p>{error||t(selectedDiagnostic.error||'')}</p></div> : activeJob?.status==='cancelled' ? <Empty title={t("분석 작업을 취소했습니다.")}>{t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}</Empty> : !result ? <Empty title={t("데이터에서 새로운 인사이트를 발견하세요")}>{t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}<br/><button type="button" className="button analysis-start-settings" onClick={()=>{showSettings();}}><Sparkles size={15}/>{t("Go to analysis settings")}</button></Empty> : <>{result.plot?<div className={`analysis-output-workspace ${analysisResultTable?'has-result-table':''}`}><div className={`analysis-visual-review analysis-plot-${result.plot.kind}`}>{analysisResultSummary}<div className="analysis-primary-plot">{diagnosticPicker}<AnalysisPlot plot={result.plot} option={option} resultKey={JSON.stringify([runId, diagnosticKey])}/></div></div>{analysisResultTable}</div>:<>{diagnosticPicker}{analysisResultSummary}{analysisResultTable}</>}{result.column_results&&<ColumnResults key={runId} result={result} onSelect={(index,selection)=>{if(storedResult&&runId)onResult(storedResult,{job_id:runId,...(index!==null?{column_index:index}:{})},selection);}} onSave={saveColumn} canSave={canSave}/>}<ResultReadingGuide method={storedResult?.method||result.method}/><details className="analysis-run-details"><summary>{t('Run details')}</summary>{plottedColumnBatch&&<AnalysisRows result={result}/>}<p className="small-note">{t("저장된 실행의 스냅샷 · 필터 변경 시 재학습하지 않음")}</p><DiagnosticReceipt result={result}/><SurvivalReceipt result={result}/><DistributionDiagnosticReceipt result={result}/><MixtureReceipt result={result}/><KsReceipt result={result}/><WelchReceipt result={result}/><DecompositionReceipt result={result}/><AgglomerativeReceipt result={result}/><DensityReceipt result={result}/>{!result.column_results&&<BootstrapReceipt result={result}/>}<ResultBasisView basis={result.basis}/><AnalysisCompare key={runId} runId={runId} history={history}/><AppliedParameters value={result.applied_parameters} centering={result.ols?.interaction_centering}/></details><AnalysisNotes notes={result.notes}/></>}
-      </section>
-            {result?.simulation && runId && <ScenarioPanel key={runId} result={result} runId={runId} onSave={onSave} canSave={canSave}/>}
-
-    </div>);
+  function formatResultCell(column:string,value:Cell,row:Record<string,Cell>){
+    if(!result||!selectedTable)return undefined;
+    const specialized=result.diagnostic_key?diagnosticCellText(column,value,row,t)
+      :result.mean_inference||result.hotelling?inferenceCellText(column,value,row)
+      :result.method==='bootstrap_mean_ci'?bootstrapCellText(column,value,row)
+      :result.method==='welch_anova'?welchCellText(column,value,row,t)
+      :result.method==='ks_2samp'?ksCellText(column,value,row,t)
+      :correlationCellText(result,selectedTable,column,value,row,number);
+    return specialized??pValueCellText(result.method,column,value,row,t);
+  }
+  const analysisResultTable=result&&!result.column_results&&result.tables.length>0&&
+    <section className="analysis-result-table">
+      <div className="section-heading">
+        <div className="result-table-heading">
+          <h2>{t("결과 테이블")}</h2>
+          <ResultTablePicker tables={result.tables} value={tableIndex} onChange={setTableIndex}/>
+        </div>
+        {selectedTable&&<div className="result-table-actions">
+          <button type="button" className="button" disabled={busy||!canSave||!runId} onClick={()=>saveResult('table')}>
+            <LayoutDashboard size={16} aria-hidden="true"/>{t('Send selected table to dashboard')}
+          </button>
+          <button type="button" className="button" onClick={()=>download(csvText(selectedTable.rows,selectedTable.columns),`${result.method}-${tableIndex}.csv`,'text/csv')}>
+            <ArrowDownToLine size={16} aria-hidden="true"/>{t("선택 테이블 CSV 내보내기")}
+          </button>
+        </div>}
+      </div>
+      {displayedTable&&selectedTable&&!(regressionTable&&coefficientDetailsOpen)&&<Table
+        columns={displayedTable.columns} rows={displayedTable.rows} cellText={formatResultCell}
+        translateHeaders={regressionTable||selectedTable.title==='Stepwise selection path'||!!result.mean_inference||!!result.hotelling||!!result.diagnostic_key||['hdbscan','bootstrap_mean_ci','ks_2samp','welch_anova','seasonal_decompose','agglomerative_clustering','binomial_test','sign_test','chi_square_gof','poisson_regression'].includes(result.method)}/>}
+      {regressionTable&&selectedTable&&<details className="regression-coefficient-details" open={coefficientDetailsOpen} onToggle={event=>setCoefficientDetailsOpen(event.currentTarget.open)}>
+        <summary>{t("Coefficient precision and status")}</summary>
+        {coefficientDetailsOpen&&(()=>{const details=regressionCoefficientDetails(selectedTable,t);return <Table columns={details.columns} rows={details.rows} translateHeaders label={t("Coefficient precision and status")}/>;})()}
+      </details>}
+    </section>;
+  const diagnosticPicker=storedResult&&<DiagnosticPicker result={storedResult} value={diagnosticKey} change={chooseDiagnostic}/>;
+  const workflowControl=<AnalysisWorkflow guide={guide} method={config.method} busy={busy} hasResult={!!result}
+    checking={checking||validatedKey!==validationKey} valid={!!preflight?.valid}
+    onGuide={onGuide} onExplore={onExplore} onChart={onChart} onConfigure={showSettings}
+    onRead={()=>{resultsRef.current?.scrollIntoView({block:'start'});resultsRef.current?.focus({preventScroll:true});}}/>;
+  const analysisResultSummary=result&&<div className="analysis-result-summary">
+    {!plottedColumnBatch&&<AnalysisRows result={result}/>}
+    <ForecastReceipt result={result}/>
+    <EvaluationDetails result={result} showRows={classifiers.includes(result.method)}/>
+    <InferenceEvidence result={result}/>
+    <FisherInference result={result}/>
+    {!plottedColumnBatch&&<ResultInterpretation result={result}/>}
+    {!result.column_results&&<GroupMeans result={result}/>}
+    {result.metrics.length>0&&<div className="analysis-metrics">{result.metrics.map(metric=>{
+      const pValue=pValueMetricText(metric,t);
+      const fisher=fisherMetricText(result,metric,number,t);
+      const formatted=diagnosticMetricText(result,metric,t)??inferenceMetricText(result,metric)
+        ??bootstrapMetricText(result,metric)??welchMetricText(result,metric,t)??ksMetricText(result,metric,t)
+        ??fisher??pValue;
+      return <div key={metric.label}>
+        <span>{analysisMetricLabel(result.method,metric.label,t,tx)}</span>
+        <strong title={formatted!=null?String(metric.value??''):undefined}
+          className={formatted!=null&&(fisher==null||fisherLimitedMetric(result,metric)||pValue!=null)?'inference-metric-status':undefined}>
+          {formatted??number(metric.value)}
+        </strong>
+      </div>;
+    })}</div>}
+  </div>;
+  const actionView=qqBatch&&view==='summary'?'plot':view;
+  const analysisResults=<div className="analysis-main">
+    <section ref={resultsRef} tabIndex={-1} className="panel analysis-results">
+      <div className="section-heading">
+        <div><FlaskConical size={18} aria-hidden="true"/><h2>{t("분석 결과")}</h2>{result&&<span className="badge">{t("완료")}</span>}</div>
+        {actionResult&&runId&&<div className="analysis-result-actions">
+          <select aria-label={t("대시보드 결과 종류")} value={actionView} onChange={event=>setView(event.target.value as typeof view)}>
+            {!qqBatch&&<option value="summary">{t("지표 · 요약")}</option>}
+            {actionResult.plot&&<option value="plot">{t("결과 그림")}</option>}
+            {actionResult.tables.length>0&&<option value="table">{t("선택한 결과 테이블")}</option>}
+          </select>
+          <button type="button" className="button primary" disabled={busy||!canSave||actionView==='plot'&&!actionResult.plot}
+            onClick={()=>qqIndex===undefined?saveResult(actionView):saveColumn(qqIndex,actionView)}>
+            {t("대시보드로 보내기")}
+          </button>
+        </div>}
+        {result&&<button type="button" className="icon-button" aria-label={t('Analysis result actions')} title={t('Analysis result actions')}
+          aria-haspopup="menu" onClick={event=>contextMenu(event,[
+            {label:t("JSON 내보내기"),run:()=>downloadJSON(qqEntry?.result??qqEntry??result,`${result.method}${qqEntry?`-${qqEntry.column}`:''}-result.json`)},
+            ...(qqBatch?[{label:`${t("JSON 내보내기")} · ${t('Column comparison')}`,run:()=>downloadJSON(result,`${result.method}-result.json`)},
+              ...(canSave&&runId?[{label:`${t("대시보드로 보내기")} · ${t('Column comparison')}`,run:()=>saveResult('table')}]:[])]:[]),
+            ...(result.output_dataset_id?[{label:t("전체 행 결과를 차트로 열기"),run:()=>onOpenDataset(result.output_dataset_id!).catch(e=>setError(e.message))}]:[]),
+          ])}>
+          <MoreHorizontal size={18} aria-hidden="true"/>
+        </button>}
+      </div>
+      {!busy&&storedResult&&workflow&&<AnalysisSequenceStep sequence={workflow} config={storedResult.parameters} hasResult compact reason={followUpMethodReason} onLaunch={onAnalysisSequence}/>}
+      {!busy&&storedResult&&!workflow&&sequenceStep}
+      {guide&&storedResult&&!workflow&&!sequence&&<details className="analysis-result-workflow">
+        <summary>{t('Analysis steps')} · {t('Read and share')}</summary>
+        {workflowControl}
+      </details>}
+      {diagnosticPicker}
+      {busy?<AnalysisProgress restoring={restoring} status={activeJob?.status||null} cancelling={cancelling} error={cancelError}
+        onCancel={!restoring&&shared&&activeJob&&['queued','running'].includes(activeJob.status)?()=>void cancel():undefined}/>
+      :error||selectedDiagnostic.error?<div className="inline-error" role="alert">
+        <Info size={22} aria-hidden="true"/><h3>{t("분석 조건을 확인해 주세요")}</h3><p>{error||t(selectedDiagnostic.error||'')}</p>
+      </div>
+      :activeJob?.status==='cancelled'?<Empty title={t("분석 작업을 취소했습니다.")}>{t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}</Empty>
+      :!result?<Empty title={t("데이터에서 새로운 인사이트를 발견하세요")}>
+        {t("분석 방법과 변수를 선택하고 분석 실행을 누르세요.")}<br/>
+        <button type="button" className="button analysis-start-settings" onClick={showSettings}><Sparkles size={15}/>{t("Go to analysis settings")}</button>
+      </Empty>
+      :<>
+        <AnalysisNotes notes={result.notes} warnings/>
+        {result.plot?<div className={`analysis-output-workspace ${analysisResultTable?'has-result-table':''}`}>
+          <div className={`analysis-visual-review analysis-plot-${result.plot.kind}`}>
+            {analysisResultSummary}
+            <div className="analysis-primary-plot"><AnalysisPlot plot={result.plot} option={option} resultKey={JSON.stringify([runId,diagnosticKey])}/></div>
+          </div>
+          {analysisResultTable}
+        </div>:<>{!plottedColumnBatch&&analysisResultSummary}{analysisResultTable}</>}
+        {result.column_results&&<ColumnResults key={runId} result={result} selectedColumn={qqIndex}
+          onColumnChange={qqBatch?index=>setQQSelection({result,index}):undefined}
+          onSelect={(index,selection)=>{if(storedResult&&runId)onResult(storedResult,{job_id:runId,...(index!==null?{column_index:index}:{})},selection);}}
+          onSave={saveColumn} canSave={canSave}/>}
+        <ResultReadingGuide method={storedResult?.method||result.method}/>
+        <details className="analysis-run-details">
+          <summary>{t('Run details')}</summary>
+          {plottedColumnBatch&&<AnalysisRows result={result}/>}
+          <p className="small-note">{t("저장된 실행의 스냅샷 · 필터 변경 시 재학습하지 않음")}</p>
+          <DiagnosticReceipt result={result}/><SurvivalReceipt result={result}/><DistributionDiagnosticReceipt result={result}/>
+          <MixtureReceipt result={result}/><KsReceipt result={result}/><WelchReceipt result={result}/><DecompositionReceipt result={result}/>
+          <AgglomerativeReceipt result={result}/><DensityReceipt result={result}/>{!result.column_results&&<BootstrapReceipt result={result}/>}
+          <ResultBasisView basis={result.basis}/><AnalysisCompare key={runId} runId={runId} history={history}/>
+          <AppliedParameters value={result.applied_parameters} centering={result.ols?.interaction_centering}/>
+        </details>
+        <AnalysisNotes notes={result.notes}/>
+        {storedResult?.method==='mutual_information'&&dataset&&availableMethods.includes('regression')&&!(storedResult.basis?.filter_count)&&
+          <ScreeningHandoff key={runId} result={storedResult} dataset={dataset} limit={analysisFeatureLimit('regression',featurePolicies,dataset.columns.length)} openRegression={inputs=>onRegressionSequence('regression',inputs)}/>}
+        {storedResult&&<AnalysisFollowUps result={storedResult} dataset={dataset}
+          availableMethods={availableMethods.filter(method=>!category||category.methods.includes(method)||!!onRestored)}
+          guided={!!workflow||!!sequence} busy={busy} featureLimit={method=>analysisFeatureLimit(method,featurePolicies,dataset?.columns.length||0)}
+          onSelect={applyAnalysisFollowUp} onChooseAnother={chooseAnotherMethod} reason={followUpMethodReason}/>}
+      </>}
+    </section>
+    {result?.simulation&&runId&&<ScenarioPanel key={runId} result={result} runId={runId} onSave={onSave} canSave={canSave}/>}
+  </div>;
   return <AnalysisAvailabilityContext.Provider value={availability}><div className="analysis-workbench"><div className={`analysis-layout ${hasExecution?'has-execution':'is-configuring'}`}><section className="panel workbench-method-row">
     {category&&!hasExecution&&!restoring&&methodChoiceOpen&&<AnalysisPurposeEntry category={category} onGuide={onPurpose}
       reason={id=>methodSampleReason(id,dataset?.rows)||unavailableReason(availability?.methods[id],t)}
       onMethod={id=>{if(id!==config.method)change('method',id);setMethodChoiceOpen(false);requestAnimationFrame(showSettings);}}/>}
-    <details className="analysis-method-choice" open={methodChoiceOpen} onToggle={event=>setMethodChoiceOpen(event.currentTarget.open)}><summary><FlaskConical size={16} aria-hidden="true"/><strong>{method.label}</strong><span>{t("방법 선택")}</span></summary><MethodPicker responsivePreview key={`${mining?'mining':'statistics'}:${category?.id||'all'}`} title={category ? t(category.label) : mining ? t("마이닝 방법") : t("통계 분석 방법")} items={analysisPickerItems(mining,category?.methods,category?.label).map(item=>({...item,disabledReason:methodSampleReason(item.id,dataset?.rows)||unavailableReason(availability?.methods[item.id],t)}))} value={config.method} disabled={busy} onChange={id => change('method', id as AnalysisMethod)} /></details>{result&&<button type="button" className="button analysis-edit-settings" onClick={showSettings}><Settings2 size={15} aria-hidden="true"/>{t("분석 설정")}</button>}<ToolbarDisclosure closeOnSelect onOpenChange={open=>{if(open)setHistoryOpened(true);}} label={t("저장된 분석 실행")} icon={<History size={18}/>}><label className="field"><span>{t("저장된 분석 실행")}</span><select aria-label={t("저장된 분석 실행")} value="" disabled={busy||historyLoading} onChange={e => restore(e.target.value)}><option value="">{t("실행 결과를 선택해 복원하세요")}</option>{history.map(run => <option key={run.id} value={run.id}>{methods.find(m => m.method === run.method)?.label || run.method} · {formatDate(run.created_at)}</option>)}</select></label>{historyLoading&&<p role="status">{t("불러오는 중…")}</p>}{historyError&&<p role="alert">{historyError}<button type="button" className="text-button" onClick={()=>setHistoryVersion(value=>value+1)}>{t("다시 조회")}</button></p>}<div className="button-row"><button className="text-button" disabled={historyOffset === 0 || busy || historyLoading} onClick={() => setHistoryOffset(v => Math.max(0, v - 20))}>{t("이전")}</button><button className="text-button" disabled={history.length < 20 || busy || historyLoading} onClick={() => setHistoryOffset(v => v + 20)}>{t("다음")}</button></div></ToolbarDisclosure><details className="analysis-steps"><summary>{t('Analysis steps')}</summary><AnalysisWorkflow guide={guide} method={config.method} busy={busy} hasResult={!!result} checking={checking||validatedKey!==validationKey} valid={!!preflight?.valid} onGuide={onGuide} onExplore={onExplore} onChart={onChart} onConfigure={()=>{showSettings();}} onRead={()=>{resultsRef.current?.scrollIntoView({block:"start"});resultsRef.current?.focus({preventScroll:true});}}/></details></section>{hasExecution?<>{analysisResults}{analysisSettings}</>:analysisSettings}  </div></div></AnalysisAvailabilityContext.Provider>;
+    <details ref={methodChoiceRef} className="analysis-method-choice" open={methodChoiceOpen} onToggle={event=>setMethodChoiceOpen(event.currentTarget.open)}><summary><FlaskConical size={16} aria-hidden="true"/><strong>{method.label}</strong><span>{t("방법 선택")}</span></summary><MethodPicker responsivePreview key={`${mining?'mining':'statistics'}:${category?.id||'all'}`} title={category ? t(category.label) : mining ? t("마이닝 방법") : t("통계 분석 방법")} items={analysisPickerItems(mining,category?.methods,category?.label).map(item=>({...item,disabledReason:methodSampleReason(item.id,dataset?.rows)||unavailableReason(availability?.methods[item.id],t)}))} value={config.method} disabled={busy} onChange={id => change('method', id as AnalysisMethod)} /></details>{result&&<button type="button" className="button analysis-edit-settings" onClick={showSettings}><Settings2 size={15} aria-hidden="true"/>{t("분석 설정")}</button>}<ToolbarDisclosure closeOnSelect onOpenChange={open=>{if(open)setHistoryOpened(true);}} label={t("저장된 분석 실행")} icon={<History size={18}/>}><label className="field"><span>{t("저장된 분석 실행")}</span><select aria-label={t("저장된 분석 실행")} value="" disabled={busy||historyLoading} onChange={e => restore(e.target.value)}><option value="">{t("실행 결과를 선택해 복원하세요")}</option>{history.map(run => <option key={run.id} value={run.id}>{methods.find(m => m.method === run.method)?.label || run.method} · {formatDate(run.created_at)}</option>)}</select></label>{historyLoading&&<p role="status">{t("불러오는 중…")}</p>}{historyError&&<p role="alert">{historyError}<button type="button" className="text-button" onClick={()=>setHistoryVersion(value=>value+1)}>{t("다시 조회")}</button></p>}<div className="button-row"><button className="text-button" disabled={historyOffset === 0 || busy || historyLoading} onClick={() => setHistoryOffset(v => Math.max(0, v - 20))}>{t("이전")}</button><button className="text-button" disabled={history.length < 20 || busy || historyLoading} onClick={() => setHistoryOffset(v => v + 20)}>{t("다음")}</button></div></ToolbarDisclosure>{!(guide&&storedResult&&!workflow&&!sequence)&&<details className="analysis-steps"><summary>{t('Analysis steps')}</summary>{workflowControl}</details>}</section>{hasExecution?<>{analysisResults}{analysisSettings}</>:analysisSettings}  </div></div></AnalysisAvailabilityContext.Provider>;
 }

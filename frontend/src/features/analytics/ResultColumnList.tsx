@@ -9,6 +9,14 @@ type Props = {
   onSelect: (index: number) => void;
 };
 
+function revealOption(pane: HTMLDivElement, option: Element) {
+  const bounds = pane.getBoundingClientRect();
+  const item = option.getBoundingClientRect();
+  // Scroll only the list, keeping the plot anchored in the page.
+  if (item.top < bounds.top) pane.scrollTop += item.top - bounds.top;
+  else if (item.bottom > bounds.bottom) pane.scrollTop += item.bottom - bounds.bottom;
+}
+
 export function ResultColumnList({entries, selected, onSelect}: Props) {
   const language = useLocale();
   const heading = useId();
@@ -24,17 +32,21 @@ export function ResultColumnList({entries, selected, onSelect}: Props) {
   useEffect(() => {
     const pane = list.current;
     const active = pane?.querySelector('[aria-selected="true"]');
-    if (!pane || !active) return;
-    // Scroll only the list, keeping the plot anchored in the page.
-    const bounds = pane.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    if (item.top < bounds.top) pane.scrollTop += item.top - bounds.top;
-    else if (item.bottom > bounds.bottom) pane.scrollTop += item.bottom - bounds.bottom;
+    if (pane && active) revealOption(pane,active);
   }, [selected, indices]);
+
+  function focusOption(index:number) {
+    const pane=list.current;
+    const option=pane?.querySelector<HTMLButtonElement>(`[data-column-index="${index}"]`);
+    if(!pane||!option)return;
+    option.focus({preventScroll:true});
+    revealOption(pane,option);
+  }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLButtonElement)) return;
     const position = indices.indexOf(Number(event.target.dataset.columnIndex));
+    if (position < 0) return;
     let next: number;
     switch (event.key) {
       case 'Home': next = 0; break;
@@ -46,7 +58,7 @@ export function ResultColumnList({entries, selected, onSelect}: Props) {
     event.preventDefault();
     const index = indices[next];
     onSelect(index);
-    list.current?.querySelector<HTMLButtonElement>(`[data-column-index="${index}"]`)?.focus({preventScroll: true});
+    focusOption(index);
   }
 
   return <div className="column-result-navigation">
@@ -54,10 +66,21 @@ export function ResultColumnList({entries, selected, onSelect}: Props) {
       <strong id={heading}>{t('Result column')}</strong>
       <span className="column-result-position" role="status">{selected + 1} / {entries.length}</span>
     </div>
-    {entries.length > 8 && <label className="column-result-filter">
+    {entries.length > 1 && <label className="column-result-filter">
       <Search size={14} aria-hidden="true"/>
       <input type="search" aria-label={t('Search columns')} placeholder={t('Search columns')}
-        value={query} onChange={event => setQuery(event.target.value)}/>
+        value={query} onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && query) {
+            event.preventDefault();
+            event.stopPropagation();
+            setQuery('');
+          } else if (tabStop !== undefined && (event.key === 'ArrowDown' || event.key === 'Enter')) {
+            event.preventDefault();
+            if (event.key === 'Enter') onSelect(tabStop);
+            focusOption(tabStop);
+          }
+        }}/>
     </label>}
     <div ref={list} className="column-result-options" role="listbox" aria-labelledby={heading} onKeyDown={navigate}>
       {indices.map(index => {

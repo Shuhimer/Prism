@@ -18,13 +18,14 @@ export function BatchChartPreview({cache,dataset,version,config,showTitle=false,
  const contextMenu=useContextMenu();
  const node=useRef<HTMLElement|null>(null),chart=useRef<ChartInstance|null>(null);
  const [visible,setVisible]=useState(false),[computed,setComputed]=useState<{key:string;cache:ChartResultCache<ChartResult>;value:ChartResult}|null>(null);
- const [error,setError]=useState(''),[retry,setRetry]=useState(0),[loading,setLoading]=useState(false);
+ const [failure,setFailure]=useState<{key:string;message:string}|null>(null),[retry,setRetry]=useState(0);
  const language=useLocale();
  const key=chartResultKey(dataset.id,version,config),queryKey=chartQueryKey(config);
  const computation=useMemo(()=>chartComputation(config),[queryKey]);
  const renderKey=useMemo(()=>chartRenderKey(config),[config]);
  const issues=useMemo(()=>chartInputIssues(config,dataset),[queryKey,dataset]),issueKey=issues.join('\n');
  const result=computed?.cache===cache&&computed.key===key?computed.value:null;
+ const error=failure?.key===key?failure.message:'';
  const reusable=dataset.kind==='file'&&!config.metric&&!config.related_filters?.length;
  useEffect(()=>{
   if(typeof IntersectionObserver==='undefined'){setVisible(true);return;}
@@ -34,20 +35,19 @@ export function BatchChartPreview({cache,dataset,version,config,showTitle=false,
  },[]);
  useEffect(()=>{
   if(!visible){setComputed(null);return;}
-  if(issueKey||result)return;
+  if(issueKey||result||error)return;
   const recent=reusable?cache.get(key):undefined;
-  if(recent){setComputed({cache,key,value:recent});setLoading(false);setError('');return;}
-  const controller=new AbortController();setComputed(null);setLoading(true);setError('');
+  if(recent){setComputed({cache,key,value:recent});return;}
+  const controller=new AbortController();
   requestChartPreview(dataset,version,config,computation,controller.signal)
    .then(value=>{
      if(controller.signal.aborted)return;
      if(reusable)cache.set(key,value);
      setComputed({cache,key,value});
    })
-   .catch(reason=>{if(!controller.signal.aborted)setError(reason.message);})
-   .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+   .catch(reason=>{if(!controller.signal.aborted)setFailure({key,message:reason.message||t('Unable to load the chart.')});});
   return()=>{controller.abort();};
- },[visible,key,issueKey,retry,result,computation,cache,reusable]);
+ },[visible,key,issueKey,retry,result,computation,cache,reusable,error]);
 
  const option=useMemo(()=>visible&&result?chartOption(config,result):null,[visible,result,renderKey,language]);
  const title=(showTitle||config.auto_title)&&config.title ? config.title : `${config.x} × ${config.y}`;
@@ -56,6 +56,6 @@ export function BatchChartPreview({cache,dataset,version,config,showTitle=false,
    <button type="button" className="icon-button" aria-haspopup="menu" title={t('Export chart')} aria-label={`${t('Export chart')} · ${title}`} disabled={!result||!visible} onClick={event=>contextMenu(event,chartExportActions(chart.current,result,title))}><ArrowDownToLine size={16}/></button>
    <button type="button" className="icon-button" title={t('대시보드로 보내기')} aria-label={`${t('대시보드로 보내기')} · ${title}`} disabled={!canSave||!!issues.length} onClick={()=>onSave([config])}><Plus size={16}/></button>
   </div></div>
-  <div className="batch-chart-viewport">{issues.length?<p className="small-note" role="alert">{issues.map(t).join(' · ')}</p>:error?<div className="batch-chart-placeholder" role="alert"><p>{error}</p><button type="button" className="button" onClick={()=>{setError('');setRetry(value=>value+1);}}>{t('다시 시도')}</button></div>:option?<ChartView compact option={option} onReady={value=>{chart.current=value;}}/>:<div className="batch-chart-placeholder" role="status">{t(visible&&loading?'Loading chart…':'Charts load as you scroll.')}</div>}</div>
+  <div className="batch-chart-viewport">{issues.length?<p className="small-note" role="alert">{issues.map(t).join(' · ')}</p>:error?<div className="batch-chart-placeholder" role="alert"><p>{error}</p><button type="button" className="button" onClick={()=>{setFailure(null);setRetry(value=>value+1);}}>{t('다시 시도')}</button></div>:option?<ChartView compact option={option} onReady={value=>{chart.current=value;}}/>:<div className="batch-chart-placeholder" role="status">{t(visible?'Loading chart…':'Charts load as you scroll.')}</div>}</div>
  </article>;
 }

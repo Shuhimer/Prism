@@ -25,16 +25,16 @@ import {conditionLabel,removeSelectionCondition} from './features/dashboards/lin
 import {recordFilterChange,stepFilterHistory,type FilterHistory} from './features/dashboards/filterUndo';
 import {enabledFilterSelections,toggleFilterPause} from './features/dashboards/filterPause';
 import {validDashboardSelections,type ActiveSelection} from './features/dashboards/activeSelections';
-import { useLocale, t, tr, tx } from './i18n';
+import { useLocale, t, tr } from './i18n';
 import { formatDate } from './preferences';
 import { DatasetVersions, useDatasetVersion } from './DatasetVersions';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Redo2, Scan, Trash2, X, Pause, Play } from 'lucide-react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, FileBarChart2, Filter, Link2, MousePointer2, Pencil, RotateCcw, Redo2, Scan, Trash2, X, Pause, Play } from 'lucide-react';
 import {MarkdownView} from './components/MarkdownView';
 import './canvas.css';
 import { useDialogFocus } from './useDialogFocus';
 import { boundedRect, canvasBounds, nextPlacement, placementSize, placementUnchanged, planShelfGrid, type GridPlacement } from './canvasLayout';
-import { CanvasBoard } from './CanvasBoard';
+import { CanvasBoard, initialCanvasViewports } from './CanvasBoard';
 import { Builder } from './Builder';
 import { TableDialog, TableWidget } from './features/tables/DashboardTable';
 import { ObjectShelf } from './ObjectShelf';
@@ -178,7 +178,9 @@ function ContentDialog({ widget, save, close }: { widget: Widget; save: (content
 export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, returnLabel, exportControl, onDelete, destination, onDestinationConsumed, onSchedule, board, datasets, update, add, create, shared = false, presenting = false, onPresentingChange, onContext, onAgent, agentFilter }: {agentWidgetId?:string; onPromptEvidence?:(e:ChartPromptEvidence)=>void; onChartDisplayScope?:(scope:ChartDisplayScope|undefined)=>void; returnLabel?:string; exportControl?:ReactNode; onDelete?:()=>void; destination?:string; onDestinationConsumed?: (id: string) => void; onSchedule?:()=>void; onAgent?:(widget:Widget) => void; agentFilter?:{datasetId:string;filters:CrossFilter[];nonce:number;widgetId?:string;boardId:string}; onContext?: (filters: {datasetId:string; conditions: CrossFilter[]}[]) => void; presenting?: boolean; onPresentingChange: (value: boolean) => void; shared?: boolean; board: Board; datasets: DatasetInfo[]; update: (board: Board) => void; add: () => void; create: () => void }) {
   const language=useLocale();
   const filterSection=useRef<HTMLElement>(null);
-  const reportView=useReportView(board.id,presenting);
+  const surface=useRef<HTMLDivElement>(null);
+  const reportView=useReportView(surface,board.id,presenting);
+  const viewports=useMemo(()=>({current:initialCanvasViewports}),[board.id]);
   const [relationshipGraph,setRelationshipGraph]=useState<RelationshipGraph>({revision:0,relationships:[],positions:{}});
   const [relationshipError,setRelationshipError]=useState('');
   useEffect(()=>{
@@ -224,6 +226,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   const [addingTable, setAddingTable] = useState(false);
   const [addingAgent, setAddingAgent] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const consumeFocus=useCallback(()=>setFocusRequest(null),[]);
   useEffect(() => { setShelfOpen(board.widgets.some(widget=>widget.placed===false));setShowUnplacedRequest(0);setEditing(null); setAddingTable(false); setAddingAgent(false); }, [board.id]);
   const stagedCount=board.widgets.filter(widget=>widget.placed===false).length;
   const previousStaged=useRef(stagedCount);
@@ -333,7 +336,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
   const idleFilters = linking && !active.length && placed.length > 0 && <section className="dashboard-links dashboard-filter-hint" aria-label={t('대시보드 연동 필터')} data-export-ignore="true">
     <Link2 size={14} aria-hidden="true"/><span>{t('Interactive filters')}</span>{filterHelp}
   </section>;
-  return <>
+  return <div ref={surface} className={`dashboard-surface${presenting?' report-surface':''}`}>
     {presenting && <header className="report-heading report-command-bar" data-export-ignore="true">
       <div className="report-identity">
         <FileBarChart2 size={21} aria-hidden="true"/>
@@ -344,7 +347,7 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
         {exportControl}
       </div>}
       <button ref={returnButton} className="button report-return" onClick={() => onPresentingChange(false)}>
-        {returnLabel || tx("← {0} 돌아가기",[canEdit ? t("작성 화면으로") : t("대시보드로")])}<kbd>Esc</kbd>
+        <ArrowLeft size={14} aria-hidden="true"/>{returnLabel || (canEdit ? t('작성 화면으로') : t('대시보드로'))}<kbd>Esc</kbd>
       </button>
     </header>}
     {board.shared && <p className="source-pin-note">{t("외부 공유 화면은 SQL 원본 변경을 자동 감지하지 않습니다. 브라우저를 새로고침하면 다시 조회합니다. 저장된 분석은 고정 결과이며, 위젯별 조회 시점은 다를 수 있습니다.")}</p>}
@@ -393,13 +396,13 @@ export function Dashboard({agentWidgetId, onChartDisplayScope,onPromptEvidence, 
         })}</div>}
       </section>}
       {presenting && !placed.length ? <p className="report-no-widgets" role="status">{t('배치된 위젯이 없는 대시보드입니다.')}</p> :
-      reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard filterHint={idleFilters} widgetActions={widget=>[
+      reportView.reading?<ReportReadingView widgets={board.widgets} renderWidget={renderWidget}/>:<CanvasBoard key={board.id} savedViewports={viewports} filterHint={idleFilters} widgetActions={widget=>[
         ...(active.some(item=>item.widgetId===widget.id)?[{label:t('Clear chart selection'),run:()=>select(widget,null,false)}]:[]),
         ...(!widget.kind||widget.kind==='chart'?[{label:t('PNG 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'png')},{label:t('SVG 벡터 이미지'),disabled:!chartInstances.current.has(widget.id),run:()=>exportImage(chartInstances.current.get(widget.id)||null,widget.config.title,'svg')},...(onAgent && !widget.sharedBoardId ? [{label:t('이 차트에 질문'),run:()=>onAgent(widget)}] : [])]:[]),
-      ]} onEdit={setEditing} presenting={presenting} board={board} update={update} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} focusRequest={focusRequest} renderWidget={renderWidget} />}
+      ]} onEdit={setEditing} presenting={presenting} board={board} update={update} editable={editable} onPlace={place} onUnplace={id => changeWidget(id, item => ({ ...item, placed: false }))} focusRequest={focusRequest} onFocusConsumed={consumeFocus} renderWidget={renderWidget} />}
     </div>
     {(addingAgent || editing?.kind === 'agent') && editable && <AgentDialog datasets={datasets} widget={editing?.kind === 'agent' ? editing : undefined} close={() => {setAddingAgent(false);setEditing(null);}} save={(datasetId,title,columns,prompt) => { if(!editing&&!canAddWidget(board.widgets))return;const value = {datasetId,agentColumns:columns,agentPrompt:prompt}; if(editing) changeWidget(editing.id,w => ({...w,...value,config:{...w.config,title}})); else update({...board,widgets:[...board.widgets,{id:uuid(),kind:'agent',...value,config:{...initialChart,title},wide:false,placed:false}]});setAddingAgent(false);setEditing(null);}}/>}
     {addingTable && <TableDialog datasets={datasets} close={() => setAddingTable(false)} save={(datasetId, title, columns) => saveTable(datasetId, title, columns)} />}
     {editing && editing.kind !== 'agent' && (editing.kind==='analysis'?<AnalysisDialog key={editing.id} widget={editing} close={()=>setEditing(null)} save={value=>{changeWidget(editing.id,()=>value);setEditing(null);}}/>:editing.kind === 'table' ? <TableDialog key={editing.id} datasets={datasets} widget={editing} close={() => setEditing(null)} save={(datasetId, title, columns) => saveTable(datasetId, title, columns, editing)} /> : editing.kind === undefined || editing.kind === 'chart' ? <ChartDialog key={editing.id} widget={editing} board={board} close={() => setEditing(null)} save={config => { changeWidget(editing.id, item => ({ ...item, config })); setEditing(null); }} /> : <ContentDialog key={editing.id} widget={editing} close={() => setEditing(null)} save={content => { if (['image','background'].includes(editing.kind || '') && !/^https:\/\/[^\s]+$/.test(content) && !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(content)) return; changeWidget(editing.id, item => ({ ...item, content })); setEditing(null); }} />)}
-  </>;
+  </div>;
 }

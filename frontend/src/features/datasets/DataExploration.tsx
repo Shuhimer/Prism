@@ -36,7 +36,7 @@ export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,
   function inspectMissing(){
     setMissingDataset(dataset.id);setQuery('schema','');setTab('schema');focusTab('schema');
   }
-  return <><DatasetOverview dataset={dataset} onInspectMissing={inspectMissing}/><section className="panel data-exploration" aria-label={t('데이터 탐색')}>
+  return <>{tab!=='distribution'&&<DatasetOverview dataset={dataset} onInspectMissing={inspectMissing}/>}<section className="panel data-exploration" aria-label={t('데이터 탐색')}>
     <div className="exploration-toolbar">
       <div ref={list} className="exploration-tabs" role="tablist" aria-label={t('데이터 탐색')} onKeyDown={event=>{
         const index=tabs.findIndex(item=>item[0]===tab);
@@ -50,7 +50,7 @@ export function DataExploration({dataset,onPrepare,onFocus,onManage,onSummarize,
       </div>
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
-      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer onPrepare={onPrepare} key={dataset.id} dataset={dataset} onFocus={onFocus} onSummarize={onSummarize} onChart={onChart}/>:<>
+      {tab==='preview'?<DatasetTable key={dataset.id} dataset={dataset}/>:tab==='distribution'?<DatasetExplorer onPrepare={onPrepare} key={dataset.id} dataset={dataset} onFocus={onFocus} onSummarize={onSummarize} onChart={onChart} overview={<DatasetOverview compact dataset={dataset} onInspectMissing={inspectMissing}/>}/>:<>
         {metadataCount>0&&<div className="exploration-metadata-controls"><label className="distribution-column-search"><Search size={15} aria-hidden="true"/><input ref={searchField} type="search" aria-label={t('Search columns')} placeholder={t('Search columns')} value={query} onChange={event=>setQuery(tab,event.target.value)}/></label>{tab==='schema'&&missingOnly&&<button type="button" className="button" onClick={()=>{setMissingDataset(undefined);focusTab('schema');}} aria-label={t('Show all columns')}>{t('Columns with missing values')} <X size={13} aria-hidden="true"/></button>}<span className="small-note">{tx('{0} of {1} columns',[metadata.rows.length,metadataCount])}</span>{tab==='summary'&&<HelpTip label={t('기술 통계')}>{t('Cached statistics use valid finite numbers. Standard deviation is the sample standard deviation (ddof=1). Approximate medians are marked.')}</HelpTip>}</div>}
         {metadataCount>0&&<div hidden={!metadata.rows.length}><Table key={`${tab}-${dataset.id}`} label={t(tab==='schema'?'컬럼 정보':'기술 통계')} translateHeaders columns={metadata.columns} rows={metadata.rows.map(row=>'Column kind' in row?{...row,'Column kind':t(row['Column kind'])}:row)}/></div>}
         {!metadata.rows.length&&<div className="exploration-empty">

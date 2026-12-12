@@ -18,7 +18,7 @@ When the run finishes, the settings collapse and results can use the full width.
 
 ## Compare Q–Q plots across columns
 
-Run **Q–Q** under descriptive statistics and distributions. Prism initially shows the first valid column. On desktop, select a column on the left to update its interpretation and plot together on the right. Use the up and down arrow keys to move between columns. With nine or more columns, search by part of a name. Scrolling the list keeps the current result in place.
+Run **Q–Q** under descriptive statistics and distributions. Prism initially shows the first valid column. On desktop, select a column on the left to update its interpretation and plot together on the right. Use the up and down arrow keys or Home and End to move between columns. With two or more results, search by part of a name and press Enter to select a match. Scrolling the list keeps the current result in place. The header's JSON export and dashboard action use the selected column; the result actions menu also offers **Column comparison** actions for the full batch.
 
 Look for systematic departures from a straight line, particularly in the tails. Expand the column comparison table to check run status across columns. On narrow screens, the column list, plot, and interpretation stack vertically.
 

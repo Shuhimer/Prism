@@ -1,4 +1,5 @@
 import type {AnalysisResult} from '../../types';
+import {pValueText} from './analysisPresentation';
 export function fisherEvidence(result:AnalysisResult):Record<string,unknown>{
  return result.method==='fisher_exact'?{...result.inference,...(result.tables?.find(table=>table.title==='Metrics')?.rows?.[0]||{})}:{};
 }
@@ -20,7 +21,7 @@ export function inferenceValue(value:unknown,status:unknown,format:(value:unknow
 export function fisherMetricText(result:AnalysisResult,metric:{label:string;value:number|null},format:(value:unknown)=>string,translate:(key:string)=>string):string|null{
  if(result.method!=='fisher_exact')return null;
  const row=fisherEvidence(result),label=metric.label.toLowerCase();
- if(label.includes('p-value'))return inferenceValue(row.p_value??metric.value,row.p_status,format,translate);
+ if(label==='p-value (exact two-sided)'||label==='p-value')return inferenceValue(row.p_value??metric.value,row.p_status,value=>pValueText(value)??format(value),translate);
  if(label.includes('odds ratio'))return inferenceValue(row.conditional_odds_ratio??metric.value,row.odds_ratio_status,format,translate);
  return null;
 }

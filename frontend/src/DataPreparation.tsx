@@ -1,5 +1,5 @@
 import {PreparationByColumn} from './features/preparation/PreparationByColumn';
-import {ResultPreview,type PreviewRows} from './features/preparation/ResultPreview';
+import {PreparationImpact,ResultPreview,type PreviewRows} from './features/preparation/ResultPreview';
 import {OutlierFields,type OutlierOptions} from './features/preparation/OutlierFields';
 import {applyStepColumns,stepIssue as validationStepIssue,nodeIssue,boundedNodePosition} from './features/preparation/validation';
 import {HelpTip} from './features/inputs/HelpTip';
@@ -9,7 +9,7 @@ import { IconAction } from './features/inputs/IconAction';
 import { live, t, tr, tx } from './i18n';
 import {createPortal} from 'react-dom';
 import {PreparationChatHost} from './features/ai/preparationChatHost';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Code2, Trash2, Sparkles, Settings2, Eye, Play } from 'lucide-react';
 import { api, download, number, post, waitJob } from './api';
 import { SelectField, Table } from './components';
@@ -32,7 +32,7 @@ type Mode='gui'|'python'|'source'|'join'|'concat';
 const modeName:Record<Mode,string>={get gui(){return t("GUI 전처리");},get python(){return t("Python 전처리");},get source(){return t("데이터셋 소스");},join:'Join',concat:'Concat'};
 const graphDefaults={right_parent:'source',dataset_id:'',source_version:'',left_keys:[] as string[],right_keys:[] as string[],join_how:'left',join_validation:'m:1',concat_how:'matching'};
 type Node = { right_parent:string;dataset_id:string;source_version:string;left_keys:string[];right_keys:string[];join_how:string;join_validation:string;concat_how:string; parent:string;output_name:string;x:number;y:number; id:string; name:string; mode:Mode; steps:Step[]; code:string; timeout_seconds:number };
-type Preview = PreviewRows & { schema:{name:string;dtype:string}[]; source_version:string; input_limit:number; row_limit:number; column_limit:number };
+type Preview = PreviewRows & { source_version:string };
 const freshStep = ():Step => ({id:uuid(),kind:'calculate',column:'',output:'',expression:'',find:'',replacement:'',value:'',dtype:'string',overwrite:false});
 const literal = (value:string):unknown => { try { const parsed=JSON.parse(value); return parsed===null||['string','number','boolean'].includes(typeof parsed)?parsed:value; } catch { return value; } };
 const pythonLiteral = (value:string) => { const parsed=literal(value); return parsed===null?'None':parsed===true?'True':parsed===false?'False':JSON.stringify(parsed); };
@@ -52,6 +52,10 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
   const [graphRevision,setGraphRevision]=useState(0);
   const [active,setActive]=useState('source');
   const [editing,setEditing]=useState(false);
+  const quickPanelId=useId();
+  const quickColumn=sourceId===selectedId?initialColumn:undefined;
+  const [quickChoice,setQuickChoice]=useState<{sourceId:string;initialColumn?:string;open:boolean}>();
+  const quickOpen=quickChoice?.sourceId===sourceId&&quickChoice.initialColumn===initialColumn?quickChoice.open:!!quickColumn;
   const outputInput=useRef<HTMLInputElement>(null);
   const editBackup=useRef<{nodes:Node[];active:string;preview:Preview|null;result:Dataset|null;previewColumns:string[];error:string;status:string;identity:string}|null>(null);
   const [timeout,setTimeoutValue]=useState(60);
@@ -66,17 +70,17 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
       scrollToComparison.current=false;
     }
   },[preview,editing]);
-  const [previewColumns,setPreviewColumns]=useState<string[]>([]),[previewSchema,setPreviewSchema]=useState<string[]>([]);
+  const [previewColumns,setPreviewColumns]=useState<string[]>([]);
   const [sourceProfiles,setSourceProfiles]=useState<Record<string,Pick<Dataset,'columns'>>>({});
   const [nodeSchemas,setNodeSchemas]=useState<Record<string,string[]>>({});
   const pending=useRef<AbortController|null>(null),running=useRef(false);
-  const [metadataRetry,setMetadataRetry]=useState(0),[listRefreshFailed,setListRefreshFailed]=useState(false);
+  const [metadataRetry,setMetadataRetry]=useState(0),[sourceError,setSourceError]=useState(''),[listRefreshFailed,setListRefreshFailed]=useState(false);
   useEffect(()=>{if(selectedId&&selectedId!==sourceId){if(busy)onSource?.(sourceId);else setSourceId(selectedId);}},[selectedId]);
   useEffect(()=>{if(sourceId)onSource?.(sourceId);},[sourceId,onSource]);
   useEffect(()=>{const controller=new AbortController();api<{python:boolean}>('/preparation/capabilities',{signal:controller.signal}).then(v=>setPython(v.python)).catch(()=>{});return()=>controller.abort();},[]);
   useEffect(()=>{
-    const controller=new AbortController();pending.current?.abort();running.current=false;setBusy(false);setListRefreshFailed(false);setSource(null);setPreview(null);setResult(null);setError('');setStatus('');setPreviewColumns([]);setPreviewSchema([]);
-    if(sourceId) api<Dataset>(`/datasets/${sourceId}`,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setSource(value);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    const controller=new AbortController();pending.current?.abort();running.current=false;setBusy(false);setListRefreshFailed(false);setSource(null);setPreview(null);setResult(null);setError('');setSourceError('');setStatus('');setPreviewColumns([]);
+    if(sourceId) api<Dataset>(`/datasets/${sourceId}`,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setSource(value);}).catch(e=>{if(!controller.signal.aborted)setSourceError(e.message);});
     return()=>controller.abort();
   },[sourceId,version,metadataRetry]);
   useEffect(()=>()=>pending.current?.abort(),[]);
@@ -118,7 +122,7 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
     selectNode(node,[...compiled,node]);setPreview(null);setResult(null);setEditing(true);
   }
   function patchNode(patch:Partial<Node>){setNodes(compiled.map(n=>n.id===active?{...n,...patch}:n));setPreview(null);setResult(null);}
-  function connectNodes(parent:string,id:string,side:'left'|'right'='left'){if(!canConnect(compiled,parent,id)){setError(t("순환 연결이나 잘못된 입력은 허용하지 않습니다."));return;}setNodes(compiled.map(n=>n.id===id?{...n,[side==='right'?'right_parent':'parent']:parent}:n));setPreview(null);setError('');}
+  function connectNodes(parent:string,id:string,side:'left'|'right'='left'){if(!canConnect(compiled,parent,id)){setError(t("순환 연결이나 잘못된 입력은 허용하지 않습니다."));return;}setNodes(compiled.map(n=>n.id===id?{...n,[side==='right'?'right_parent':'parent']:parent}:n));setPreview(null);setResult(null);setError('');setStatus('');}
   function deleteNode(){
     const removed=compiled.find(n=>n.id===active);if(!removed)return;
     const fallback=removed.mode==='source'?'source':removed.parent;
@@ -211,7 +215,7 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
           if(submission.status==='rejected')throw submission.reason;
           const done=await waitJob(submission.value.job,current=>update(id,{status:current.status,jobId:current.id}),controller.signal);
           if(controller.signal.aborted)return;
-          if(isPreview){update(id,{status:'succeeded',jobId:done.id});const value=done.result?.value as Preview;setPreview(value);setPreviewSchema(value.schema.map(c=>c.name));setNodeSchemas(current=>({...current,[schemaKey(pathTo(compiled,id))]:value.schema.map(c=>c.name)}));}
+          if(isPreview){update(id,{status:'succeeded',jobId:done.id});const value=done.result?.value as Preview;setPreview(value);setNodeSchemas(current=>({...current,[schemaKey(pathTo(compiled,id))]:value.schema.map(c=>c.name)}));}
           else{const dataset=await api<Dataset>(`/datasets/${done.result?.dataset_id}`,{signal:controller.signal});created.push(dataset);update(id,{status:'succeeded',datasetId:dataset.id,jobId:done.id});}
         }catch(reason){failures++;failureMessages.push(reason instanceof Error?reason.message:t("전처리에 실패했습니다."));update(id,{status:'failed',jobId:submission.status==='fulfilled'?submission.value.job.id:undefined,error:reason instanceof Error?reason.message:t("전처리에 실패했습니다.")});}
       }));
@@ -236,15 +240,27 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
     setPreview(null);setResult(null);
   }
   return <div className="preparation" inert={editing}>
-    <div className="prepare-source"><SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/></div>
-    {source && <p className="small-note">{tx("원본 {0}행 · {1}개 컬럼 · 실행 시 선택 버전에 고정됩니다.",[number(source.rows),source.columns.length])}</p>}
-    {source&&source.id===sourceId&&<PreparationByColumn initialColumn={active==='source'&&sourceId===selectedId?initialColumn:undefined} key={JSON.stringify([sourceId,version])} source={source} columns={columnsAt(active)}
+    <div className="prepare-run-header">
+      <div className="prepare-root-source" title={source?.name}>
+        <SelectField searchable label={t("전처리 원본 데이터셋")} value={sourceId} onChange={setSourceId} options={datasets.map(d=>({value:d.id,label:tr`${d.name} · ${number(d.rows)}행`}))} disabled={busy}/>
+        {source&&<span className="prepare-source-size" title={source.name}>{tx("{0}행 · {1}개 컬럼",[number(source.rows),number(source.columns.length)])}</span>}
+      </div>
+    <div className="prepare-actions"><button className="button" disabled={busy||!source||!selected||!!selectedIssue} onClick={()=>void run(true)}><Eye size={16} aria-hidden="true"/>{t("선택 노드까지 미리보기")}</button><button className={selected?"button primary":"button"} disabled={busy||!source||!selected||!!selectedIssue} onClick={()=>{if(selected?.output_name.trim())void run(false);else{openEditor(active);requestAnimationFrame(()=>{const details=outputInput.current?.closest('details');if(details)details.open=true;outputInput.current?.focus();});}}}>{t(selected?.output_name.trim()||!selected?'선택 출력 생성':'Name this output')}</button><button className={selected?"button":"button primary"} disabled={busy||!source||!outputTargets.length||allInvalid} onClick={()=>void run(false,true)}><Play size={16} aria-hidden="true"/>{t("모든 출력 데이터셋 생성")}</button><IconAction label={t("전처리 설정 다운로드")} icon="download" disabled={busy||!source||!compiled.length} onClick={()=>download(JSON.stringify(recipe(),null,2),'preparation-graph.json')}/></div>
+    </div>
+    {sourceError&&<div className="error-banner" role="alert"><span>{sourceError}</span><button className="button" onClick={()=>setMetadataRetry(value=>value+1)}>{t("원본 정보 다시 읽기")}</button></div>}
+    <div className="dag-toolbar">
+      <div className="button-row">
+        <button className="button" disabled={busy||!source} onClick={()=>chatHost?.open()}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button>
+        <button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button>
+        <button type="button" className="button" aria-expanded={quickOpen} aria-controls={quickPanelId} disabled={!source} onClick={()=>setQuickChoice({sourceId,initialColumn,open:!quickOpen})}>{t('Plan a change from a column')}</button>
+        <HelpTip label={t("Workflow help")}>{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</HelpTip>
+      </div>
+      {compiled.some(node=>node.mode==='source')&&<p className="prepare-editor-target" title={selected?.name||source?.name}>{tx('Editing target: {0}',[selected?.name||source?.name||t('원본 데이터셋')])}</p>}
+      <IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/>
+    </div>
+    {source&&source.id===sourceId&&<PreparationByColumn id={quickPanelId} open={quickOpen} initialColumn={quickColumn} key={JSON.stringify([sourceId,version,quickColumn])} source={source} columns={quickOpen?columnsAt(active):[]}
       atSource={active==='source'} parentName={selected?.name||source.name} preview={preview} disabled={busy||compiled.length>=40}
       onAdd={(operation,column)=>addNode(operation,undefined,column)}/>}
-    <InputStatus datasetId={sourceId} version={version}/>
-    {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("Edit preprocessing workflow")}</button></div>}
-    <div className="prepare-actions"><button className="button" disabled={busy||!source||!selected||!!selectedIssue} onClick={()=>void run(true)}><Eye size={16} aria-hidden="true"/>{t("선택 노드까지 미리보기")}</button><button className={selected?"button primary":"button"} disabled={busy||!source||!selected||!!selectedIssue} onClick={()=>{if(selected?.output_name.trim())void run(false);else{openEditor(active);requestAnimationFrame(()=>{const details=outputInput.current?.closest('details');if(details)details.open=true;outputInput.current?.focus();});}}}>{t(selected?.output_name.trim()||!selected?'선택 출력 생성':'Name this output')}</button><button className={selected?"button":"button primary"} disabled={busy||!source||!outputTargets.length||allInvalid} onClick={()=>void run(false,true)}><Play size={16} aria-hidden="true"/>{t("모든 출력 데이터셋 생성")}</button><IconAction label={t("전처리 설정 다운로드")} icon="download" disabled={busy||!source||!compiled.length} onClick={()=>download(JSON.stringify(recipe(),null,2),'preparation-graph.json')}/></div>
-    <div className="dag-toolbar"><div className="button-row"><button className="button" disabled={busy||!source} onClick={()=>chatHost?.open()}><Sparkles size={16} aria-hidden="true"/>{t("AI 전처리 추천")}</button><button className="button" disabled={busy||!selected} onClick={()=>openEditor(active)}><Settings2 size={16} aria-hidden="true"/>{t('Node settings')}</button><HelpTip label={t("Workflow help")}>{t("New nodes connect after the selected node. Select an earlier node to branch, or drag a connector to change inputs. Deleting a node reconnects its children to its input.")}</HelpTip></div><IconAction label={t("선택 노드 삭제")} icon="delete" className="danger" disabled={busy||!selected} onClick={deleteNode}/></div>
     <PreparationGraph revision={graphRevision} palette={[...kinds.filter(([kind])=>!['fill_null','outliers_to_null'].includes(kind)).map(([value,label])=>({value,label})),...(['source','join','concat','python'] as Mode[]).map(value=>({value,label:modeName[value]}))]} onAdd={addNode} onEdit={openEditor} items={compiled} active={active} sourceName={source?.name||''} busy={busy} states={outputStates} onSelect={id=>{const n=compiled.find(n=>n.id===id);if(n)selectNode(n);else{setNodes(compiled);setActive('source');setPreview(null);setResult(null);setPreviewColumns([]);setError('');setStatus('');}}} onMove={(id,x,y)=>setNodes(compiled.map(n=>n.id===id?{...n,...boundedNodePosition(x,y)}:n))} onConnect={connectNodes} onLayout={positions=>setNodes(compiled.map(n=>({...n,x:positions.find(p=>p.id===n.id)?.x??n.x,y:positions.find(p=>p.id===n.id)?.y??n.y})))}/>
 
     {editing&&selected&&<PreparationNodeDialog wide={!!preview||mode==='join'||mode==='python'} busy={busy} invalid={!!nodeIssue(selected,columnsAt)} cancel={()=>closeEditor()} apply={()=>closeEditor(true)}><section className="dag-inspector" data-has-preview={!!preview} aria-label={t("선택 노드 설정")}><header className="preparation-editor-heading" tabIndex={-1}><NodeIcon kind={mode==='gui'&&steps.length===1?steps[0].kind:mode} size={22}/><div><strong>{selected.name}</strong><span>{tx("{0} 설정",[modeName[selected.mode]])}</span></div></header><div className="preparation-editor-fields">    {mode==='source'?<div className="prepare-source"><SelectField searchable label={t("추가 소스 데이터셋")} value={selected.dataset_id} disabled={busy} options={datasets.map(d=>({value:d.id,label:d.name}))} onChange={id=>void loadSource(id)}/><IconAction label={t("소스 정보 새로고침")} icon="refresh" disabled={busy||!selected.dataset_id} onClick={()=>void loadSource(selected.dataset_id)}/><p className="small-note">{t("선택한 데이터셋 버전을 실행 시 고정합니다. SQL 소스 갱신 후에는 새로고침하세요.")}</p></div>:mode==='join'||mode==='concat'?<div className="dag-merge">
@@ -268,26 +284,39 @@ export function DataPreparation({initialColumn,recipeToEdit,clearRecipeToEdit,da
       {step.kind==='unique'&&<p className="small-note">{t("선택 컬럼의 값이 같은 행 중 첫 번째 행을 남깁니다. 다른 컬럼 값이 달라도 제거될 수 있습니다.")}</p>}
       {stepIssue(step,index)&&<p className="prepare-step-hint" role="status">{stepIssue(step,index)}</p>}</StepPanel>
     </li>;})}</ol></>:
-    <div className="prepare-python"><div className="button-row"><Code2 size={18}/><strong>Python · pandas / Polars</strong><HelpTip label={t('Python execution')}>{t('df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only input file is available at /input/source.parquet. Lazy Polars operations help limit memory use on large datasets.')}</HelpTip><button className="text-button" disabled={busy} onClick={()=>example()}>{t("Polars 예제")}</button><button className="text-button" disabled={busy} onClick={()=>example(true)}>{t("pandas 예제")}</button></div>{python&&<p className="prepare-python-scope" role="note">{t('Python code runs in an isolated container. Inputs are read-only; network access and package installation are unavailable.')}</p>}<label className="field"><span>{t("전처리 Python 코드")}</span><textarea aria-label={t("전처리 Python 코드")} className="prepare-code" spellCheck={false} value={code} maxLength={32000} onChange={e=>{setCode(e.target.value);setPreview(null);setResult(null);}} disabled={busy} placeholder={'result = df.with_columns(\n    (pl.col("매출") - pl.col("비용")).alias("이익")\n)'}/></label><label className="field"><span>{t("Python 실행 제한 시간 (초)")}</span><input type="number" min={1} max={3600} value={timeout} onChange={e=>setTimeoutValue(Number(e.target.value))} disabled={busy}/></label>{!python&&<p className="prepare-warning" role="status">{t("Python은 관리자가 격리 실행 환경을 활성화한 뒤 사용할 수 있습니다. GUI 전처리는 바로 사용할 수 있습니다.")}</p>}</div>}
+    <div className="prepare-python"><div className="button-row"><Code2 size={18}/><strong>Python · pandas / Polars</strong><HelpTip label={t('Python execution')}>{t('df is the prior node result as a Polars LazyFrame. Assign the output table to result. The read-only input file is available at /input/source.parquet. Lazy Polars operations help limit memory use on large datasets.')}</HelpTip><button className="text-button" disabled={busy} onClick={()=>example()}>{t("Polars 예제")}</button><button className="text-button" disabled={busy} onClick={()=>example(true)}>{t("pandas 예제")}</button></div>{python&&<p className="prepare-python-scope" role="note">{t('Python code runs in an isolated container. Inputs are read-only; network access and package installation are unavailable.')}</p>}<label className="field"><span>{t("전처리 Python 코드")}</span><textarea aria-label={t("전처리 Python 코드")} className="prepare-code" spellCheck={false} value={code} maxLength={32000} onChange={e=>{setCode(e.target.value);setPreview(null);setResult(null);}} disabled={busy} placeholder={'result = df.with_columns(\n    (pl.col("매출") - pl.col("비용")).alias("이익")\n)'}/></label><label className="field"><span>{t("Python 실행 제한 시간 (초)")}</span><input type="number" min={1} max={3600} value={timeout} onChange={e=>{setTimeoutValue(Number(e.target.value));setPreview(null);setResult(null);}} disabled={busy}/></label>{!python&&<p className="prepare-warning" role="status">{t("Python은 관리자가 격리 실행 환경을 활성화한 뒤 사용할 수 있습니다. GUI 전처리는 바로 사용할 수 있습니다.")}</p>}</div>}
     <details className="prepare-node-metadata"><summary>{t('Node name, input and output')}</summary><div className="prepare-fields">
     <label className="field"><span>{t("선택한 노드 이름")}</span><input value={selected.name} maxLength={120} disabled={busy} onChange={e=>patchNode({name:e.target.value})}/></label>
     {mode!=='join'&&mode!=='concat'&&<SelectField searchable label={t("입력 노드")} value={selected.parent} disabled={busy} options={[{value:'source',label:t("원본 데이터셋")},...compiled.filter(n=>canConnect(compiled,n.id,active)).map(n=>({value:n.id,label:n.name}))]} onChange={parent=>connectNodes(parent,active)}/>}
     <label className="field"><span>{t("출력 데이터셋 이름 (비우면 중간 노드)")}</span><input ref={outputInput} value={selected.output_name} maxLength={120} disabled={busy} placeholder={t("예: 지역별 매출")} onChange={e=>patchNode({output_name:e.target.value})}/></label></div></details></div>
     <div className="prepare-inspect-preview" ref={comparisonRef}><button type="button" className="button" disabled={busy||!source||!!selectedIssue} onClick={()=>{scrollToComparison.current=true;void run(true);}}><Eye size={15}/>{t('Preview this change')}</button>
     {busy&&<p role="status">{status}</p>}
-    {preview&&<><ResultPreview preview={preview}/><p className="small-note">{t('Preview: first 1,000 input rows; at most 100 result rows and 50 columns.')}</p></>}
+    <PreparationImpact preview={preview} gui={mode==='gui'} hasRightInput={mode==='join'||mode==='concat'}/>
+    {preview&&<ResultPreview preview={preview}/>}
     </div>
     {(mode!=='gui'||!steps.length||!selected.name.trim())&&!!nodeIssue(selected,columnsAt)&&<p className="prepare-step-hint" role="status">{t(nodeIssue(selected,columnsAt))}</p>}{error&&<p className="error-banner" role="alert">{error}</p>}</section></PreparationNodeDialog>}
-    <details className="prepare-preview-columns"><summary>{t("미리보기 컬럼 선택 · 비우면 새 컬럼 우선 자동 선택")}</summary><FeatureSelector label={t("미리보기 컬럼")} options={selected?columnsAt(active):previewSchema} value={previewColumns} onChange={value=>{setPreviewColumns(value);setPreview(null);}} limit={50} disabled={busy}/></details>
-    {selectedIssue&&<p className="prepare-step-hint" role="status">{selectedIssue}</p>}
-    <div className="prepare-execution-help"><span className="small-note">{t('Preview: first 1,000 input rows; at most 100 result rows and 50 columns.')}</span><HelpTip label={t('Workflow execution')}>{t("출력별 독립 작업으로 실행하며 성공한 출력은 다른 경로가 실패해도 유지됩니다. 공통 상위 경로는 출력별로 다시 실행됩니다.")} {t("미리보기: 원본 앞 1,000행에서 실행 → 결과 최대 100행·50개 컬럼. 전체 데이터의 결과·오류 여부를 보장하지 않습니다. 전체 생성은 서버 작업으로 실행됩니다.")}</HelpTip></div>
+    <section className="prepare-selection" aria-label={t('Preview of selected node')}>
+      <div className="prepare-selection-heading">
+        <h3 title={selected?.name||source?.name}>{selected?.name||source?.name||t('원본 데이터셋')}</h3>
+        {selected&&<HelpTip label={t('Workflow execution')}>{t("출력별 독립 작업으로 실행하며 성공한 출력은 다른 경로가 실패해도 유지됩니다. 공통 상위 경로는 출력별로 다시 실행됩니다.")} {t("미리보기: 원본 앞 1,000행에서 실행 → 결과 최대 100행·50개 컬럼. 전체 데이터의 결과·오류 여부를 보장하지 않습니다. 전체 생성은 서버 작업으로 실행됩니다.")}</HelpTip>}
+      </div>
+      {status&&!editing&&<p role="status">{status}</p>}
+      {error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span>{listRefreshFailed
+        ? <button className="button" disabled={busy} onClick={()=>void retryDatasetList()}>{t("목록 새로고침")}</button>
+        : status===t("미리보기 실패")&&<button className="button" disabled={busy||!!selectedIssue} onClick={()=>void run(true)}>{t('Retry')}</button>}</div>}
+      {selectedIssue&&<p className="prepare-step-hint" role="status">{selectedIssue}</p>}
+      {selected&&<><PreparationImpact preview={preview} gui={mode==='gui'} hasRightInput={mode==='join'||mode==='concat'}/>
+        <details className="prepare-preview-columns"><summary>{t("미리보기 컬럼 선택 · 비우면 새 컬럼 우선 자동 선택")}</summary><FeatureSelector label={t("미리보기 컬럼")} options={columnsAt(active)} value={previewColumns} onChange={value=>{setPreviewColumns(value);setPreview(null);setStatus('');}} limit={50} disabled={busy}/></details>
+      </>}
+      {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><ResultPreview preview={preview} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
+    </section>
+    <InputStatus datasetId={sourceId} version={version}/>
+    {history&&<div className="prepare-history"><strong>{t("전처리로 생성된 데이터셋")}</strong><button className="button" disabled={busy} onClick={restore}>{t("Edit preprocessing workflow")}</button></div>}
     {Object.keys(outputStates).length>0&&<section className="dag-results"><h3>{t("경로별 실행 결과")}</h3>{Object.entries(outputStates).map(([id,state])=><div key={id} className={`dag-run ${state.status}`}><strong>{compiled.find(n=>n.id===id)?.output_name||compiled.find(n=>n.id===id)?.name}</strong><span>{({queued:t("대기"),running:t("실행 중"),succeeded:t("완료"),failed:t("실패")} as Record<string,string>)[state.status]||state.status}</span>{state.jobId&&<small>{tx("작업 {0}",[state.jobId.slice(0,8)])}</small>}{state.error&&<p role="alert">{state.error}</p>}</div>)}{Object.values(outputStates).some(s=>s.status==='failed')&&<button className="button" disabled={busy} onClick={()=>void run(false,true,true)}>{t("실패한 출력만 재시도")}</button>}</section>}
     {outputs.map(d=><div className="dag-created" key={d.id}><div><strong>{d.name}</strong><span>{tx("{0}행 · {1}개 컬럼",[number(d.rows),d.columns.length])}</span></div><button className="button" onClick={()=>setResult(d)}>{t("데이터 확인")}</button>{onAnalyze&&<button type="button" className="button" onClick={()=>onAnalyze(d)}>{t('Analyze this dataset')}</button>}<button className="button" onClick={()=>void onCreated(d)}>{t("차트 만들기")}</button></div>)}
 
     {sqlAdvice&&<section className="prepare-python"><h3>{sqlAdvice.title}</h3><p>{sqlAdvice.reason}</p><p className="small-note">{tx("{0} 원본 SQL 및 새로고침 설정은 변경하지 않습니다.",[sqlAdvice.validation])}</p><label className="field"><span>{t("SQL 튜닝 초안")}</span><textarea aria-label={t("SQL 튜닝 초안")} className="prepare-code" readOnly value={sqlAdvice.sql}/></label><button className="button" onClick={()=>download(sqlAdvice.sql||'','preparation-tuning.sql')}>{t("SQL 초안 다운로드")}</button></section>}
     {chatHost?.visible&&chatHost.shell.current&&createPortal(<PreparationAgent turns={agentTurns} setTurns={setAgentTurns} context={agentContext} close={()=>closeChat?.()} apply={applyAgent} busy={busy}/>,chatHost.shell.current)}
-    {status&&<p role="status">{status}</p>}{error&&!editing&&<div className="error-banner" role="alert"><span>{error}</span><button className="button" disabled={busy} onClick={()=>{if(listRefreshFailed)void retryDatasetList();else setMetadataRetry(v=>v+1);}}>{listRefreshFailed?t("목록 새로고침"):t("원본 정보 다시 읽기")}</button></div>}
-    {preview&&<section className="prepare-preview"><h3>{tx("변환 후 표본 · {0}개 컬럼",[preview.schema.length])}</h3><ResultPreview preview={preview} label={t("전처리 표본 미리보기")}/><details><summary>{t("변환 후 스키마")}</summary><Table columns={['name','dtype']} rows={preview.schema}/></details></section>}
     {result&&<section className="prepare-preview"><h3>{tx("{0} · {1}행",[result.name,number(result.rows)])}</h3><DatasetTable dataset={result}/><button className="button primary" onClick={()=>onCreated(result)}>{t("생성한 데이터로 차트 만들기")}</button></section>}
   </div>;
 }

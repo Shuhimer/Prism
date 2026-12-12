@@ -27,6 +27,7 @@ export function chartResultKey(datasetId:string,version:string,config:ChartConfi
 
 export const timeKinds=new Set(['pacf','acf','gantt','bump','candlestick','bullet','waterfall','line','area','bar','horizontal','stacked','scatter','bubble','grouped','percent_stacked','stacked_area','multi_line','combo','matrix_heatmap','density2d','interval','calendar','box','violin']);
 export const pointKinds=new Set(['scatter','bubble','density2d']);
+export const groupKinds=new Set(['qq','bump','mosaic','ecdf','stacked','grouped','percent_stacked','stacked_area','multi_line','scatter','bubble','matrix_heatmap','sankey','kde','line','area']);
 export const multiKinds=new Set(['line','area','grouped','percent_stacked','stacked_area','multi_line','combo']);
 export const noX=new Set(['missingness','qq','ecdf','histogram','kde','heatmap','sunburst','parallel','scatter_matrix']);
 export const noY=new Set(['missingness','network','gantt','mosaic','heatmap','parallel','scatter_matrix']);
@@ -110,8 +111,8 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  const dates=columns.filter(column=>temporal(column.dtype)).map(column=>column.name);
  const category=categories[0]||columns[0]?.name||'';
  const exists=(name:string|undefined)=>!!name&&columns.some(column=>column.name===name);
- let y=numeric.includes(config.y)?config.y:numeric[0]||'';
- if(kind==='candlestick')y=config.kind==='candlestick'&&numeric.includes(config.y)?config.y:numeric.find(name=>/open|시가/i.test(name))||y;
+ let y=numeric.includes(config.y)||pointKinds.has(kind)&&dates.includes(config.y)?config.y:numeric[0]||'';
+ if(kind==='candlestick')y=numeric.includes(config.y)?config.y:numeric.find(name=>/open|시가/i.test(name))||y;
  if(config.aggregation==='count'&&!pointKinds.has(kind)&&!distribution.has(kind)&&!['interval','bullet','geo'].includes(kind)&&exists(config.y))y=config.y;
  if(!y&&pointKinds.has(kind))y=dates.includes(config.y)?config.y:dates[0]||'';
  if(!y&&!pointKinds.has(kind)&&!distribution.has(kind))y=exists(config.y)?config.y:columns[0]?.name||'';
@@ -119,13 +120,13 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  if(pointKinds.has(kind)&&!numeric.includes(x)&&!dates.includes(x))x=numeric.find(name=>name!==y)||dates[0]||numeric[0]||'';
  if(['box','violin'].includes(kind)&&!categories.includes(x)&&!dates.includes(x))x=categories[0]||'';
  if(kind==='geo'){x=numeric.find(name=>/lon|lng/i.test(name))||numeric[0]||'';y=numeric.find(name=>/lat/i.test(name))||numeric.find(name=>name!==x)||'';}
- if(kind==='calendar')x=dates[0]||'';
+ if(kind==='calendar'&&!dates.includes(x))x=dates[0]||'';
  let xType=timeKinds.has(kind)&&x===config.x?config.x_type||'auto':'auto';
  if(pointKinds.has(kind)&&xType==='category'||xType==='time'&&!dates.includes(x)||xType==='value'&&!numeric.includes(x))xType='auto';
  const bucket=kind==='calendar'?'day':timeKinds.has(kind)&&!pointKinds.has(kind)&&dates.includes(x)&&x===config.x&&xType!=='category'?config.time_unit||'raw':'raw';
  const grouped=['stacked','grouped','percent_stacked','stacked_area','multi_line','matrix_heatmap','sankey'].includes(kind);
  const coordinateNames=columns.filter(column=>column.numeric||temporal(column.dtype)).map(column=>column.name);
- if(kind==='forest'){x=columns.some(c=>c.name===config.x&&scalarCategory(c))?config.x:columns.find(c=>!c.numeric&&scalarCategory(c))?.name||columns.find(scalarCategory)?.name||'';y=config.kind==='forest'&&numeric.includes(config.y)?config.y:numeric.find(name=>/estimate|effect|coef/i.test(name))||(numeric.includes(config.y)?config.y:numeric[0])||'';xType='auto';}
+ if(kind==='forest'){x=columns.some(c=>c.name===config.x&&scalarCategory(c))?config.x:columns.find(c=>!c.numeric&&scalarCategory(c))?.name||columns.find(scalarCategory)?.name||'';y=numeric.includes(config.y)?config.y:numeric.find(name=>/estimate|effect|coef/i.test(name))||numeric[0]||'';xType='auto';}
  if(kind==='missingness'){x='';y='';xType='auto';}
  if(kind==='qq'){x='';y=numeric.includes(config.y)?config.y:numeric[0]||'';xType='auto';}
  if(kind==='ecdf'){x='';xType='auto';}
@@ -134,19 +135,23 @@ export function chartDefaults(config:ChartConfig,kind:ChartKind,dataset:Dataset|
  if(kind==='gantt'){x=dates.includes(config.x)?config.x:dates.find(name=>/start|시작/i.test(name))||dates[0]||'';y=dates.includes(config.y)?config.y:dates.find(name=>/end|finish|종료/i.test(name))||dates.find(name=>name!==x)||x;xType='auto';}
  if(kind==='candlestick'){x=dates.includes(config.x)?config.x:dates[0]||'';xType='auto';}
  if(['pacf','acf','bump'].includes(kind)){y=numeric.includes(config.y)?config.y:numeric[0]||'';x=(dates.includes(config.x)||numeric.includes(config.x))&&(!['pacf','acf'].includes(kind)||config.x!==y)?config.x:dates[0]||numeric.find(name=>name!==y)||'';xType='auto';}
- if(kind==='network'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y=config.kind==='network'&&numeric.includes(config.y)?config.y:'';xType='auto';}
+ if(kind==='network'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y=numeric.includes(config.y)?config.y:'';xType='auto';}
  if(kind==='mosaic'){x=columns.find(column=>column.name===config.x&&scalarCategory(column))?.name||columns.find(scalarCategory)?.name||'';y='';xType='auto';}
+ if(noX.has(kind))x='';
+ if(noY.has(kind)&&!['network','gantt'].includes(kind))y='';
+ const groupEligible=groupKinds.has(kind)&&(!['qq','ecdf'].includes(kind)||kind===config.kind)&&columns.some(column=>column.name===config.group&&chartColumnAllowed({...config,kind,x},'group',column))
+  && !(kind==='sankey'&&config.group===x);
  return {...config,kind,x,y,resource:kind==='gantt'&&exists(config.resource)&&scalarCategory(columns.find(column=>column.name===config.resource)!)?config.resource:'',series_scope:['pacf','acf'].includes(kind)&&['pacf','acf'].includes(config.kind)&&['auto','full','latest'].includes(config.series_scope||'')?config.series_scope:'auto',series_window_rows:Number.isInteger(config.series_window_rows)&&config.series_window_rows!>=2&&config.series_window_rows!<=100000?config.series_window_rows:100000,series_grid:['pacf','acf'].includes(kind)&&['pacf','acf'].includes(config.kind)&&['auto','elapsed','calendar'].includes(config.series_grid||'')?config.series_grid:'auto',pacf_lags:Number.isInteger(config.pacf_lags)&&config.pacf_lags!>=1&&config.pacf_lags!<=1000?config.pacf_lags:40,acf_lags:Number.isInteger(config.acf_lags)&&config.acf_lags!>=1&&config.acf_lags!<=1000?config.acf_lags:40,rank_order:config.rank_order==='low'?'low':'high',bins:kind==='ecdf'?(config.kind==='ecdf'&&Number.isInteger(config.bins)&&config.bins>=5&&config.bins<=60?config.bins:60):config.bins,aggregation:kind==='network'?(y?'sum':'count'):kind==='mosaic'?'count':kind==='dumbbell'?'mean':!numeric.length&&!pointKinds.has(kind)&&!distribution.has(kind)?'count':config.aggregation,
   max_points:['qq','candlestick','bland_altman'].includes(kind)?(config.kind===kind&&Number.isInteger(config.max_points)&&config.max_points!>=1&&config.max_points!<=20000?config.max_points:5000):config.max_points!=null&&Number.isInteger(config.max_points)&&config.max_points>=1&&config.max_points<=1e9?config.max_points:undefined,
   bandwidth:config.bandwidth!=null&&Number.isFinite(config.bandwidth)&&config.bandwidth>=0&&config.bandwidth<=1e12?config.bandwidth:0,
   point_mode:kind==='bland_altman'?(config.kind==='bland_altman'?config.point_mode||'sample':'sample'):['scatter','bubble'].includes(kind)&&['scatter','bubble'].includes(config.kind)?config.point_mode||'sample':'sample',
-  group:kind==='qq'?(config.kind==='qq'&&columns.some(column=>column.name===config.group&&scalarCategory(column))?config.group:''):kind==='network'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||x):kind==='gantt'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>!temporal(column.dtype)&&scalarCategory(column))?.name||''):kind==='bump'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&!column.numeric&&!temporal(column.dtype))?.name||''):kind==='mosaic'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||''):grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
+  group:groupEligible?config.group:kind==='network'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||x):kind==='gantt'?(columns.find(column=>column.name===config.group&&scalarCategory(column))?.name||columns.find(column=>!temporal(column.dtype)&&scalarCategory(column))?.name||''):kind==='bump'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&!column.numeric&&!temporal(column.dtype))?.name||''):kind==='mosaic'?(columns.find(column=>column.name===config.group&&column.name!==x&&scalarCategory(column))?.name||columns.find(column=>column.name!==x&&scalarCategory(column))?.name||''):grouped?categories.find(name=>name!==x)||'':'',size:'',measures:[],
   forest_reference:kind==='forest'&&config.kind==='forest'?config.forest_reference??null:null,missingness_view:config.missingness_view==='co_missing'?'co_missing':'patterns',dimensions:kind==='missingness'?(config.kind==='missingness'?(config.dimensions||[]).filter(exists):columns.slice(0,Math.min(4,columns.length)).map(column=>column.name)):kind==='sunburst'?categories.slice(0,2):kind==='heatmap'?numeric.slice(0,20):['parallel','scatter_matrix'].includes(kind)?coordinateNames.slice(0,3):[],
   secondary_y:kind==='candlestick'?(config.kind==='candlestick'&&numeric.includes(config.secondary_y||'')?config.secondary_y:numeric.find(name=>/close|종가/i.test(name))||numeric.find(name=>name!==y)||y):kind==='dumbbell'?(numeric.includes(config.secondary_y||'')&&config.secondary_y!==y?config.secondary_y:numeric.find(name=>name!==y)||''):numeric.find(name=>name!==y)||y,
   lower:kind==='forest'&&config.kind==='forest'&&numeric.includes(config.lower||'')?config.lower:['forest','interval','candlestick'].includes(kind)?numeric.find(name=>/lower|low|하한/i.test(name))||'':'',
   upper:kind==='forest'&&config.kind==='forest'&&numeric.includes(config.upper||'')?config.upper:['forest','interval','candlestick'].includes(kind)?numeric.find(name=>/upper|high|상한/i.test(name))||'':'',
   target:kind==='bullet'?numeric.find(name=>/target|goal|목표/i.test(name))||'':'',
-  series_mode:'single',x_type:xType,time_unit:['gantt','pacf','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
+  series_mode:['line','area'].includes(kind)&&groupEligible?config.series_mode||'single':'single',x_type:xType,time_unit:['gantt','pacf','acf'].includes(kind)?'raw':kind==='bump'&&dates.includes(x)?(config.kind==='bump'?config.time_unit||'day':'day'):kind==='candlestick'?'raw':bucket,sort_by:'x',sort_desc:false};
 }
 
 // Columns are immutable API snapshots; refetching the schema supplies a new array.

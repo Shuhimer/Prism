@@ -1,9 +1,10 @@
 import type {AnalysisResult} from '../../../types';
+import {pValueText} from '../analysisPresentation';
 
 /** Locale templates used by evidence-derived statistical explanations. */
 export const statisticsInterpretationMessages: Record<string,string> = {
-  interpretationStatHolmUnknownFound: 'The data support {0} (Holm-adjusted p={1}; conventional threshold 0.05). The adjustment family size is not recorded.',
-  interpretationStatHolmUnknownNotFound: 'The data do not clearly establish {0} (Holm-adjusted p={1}; conventional threshold 0.05). The adjustment family size is not recorded.',
+  interpretationStatHolmUnknownFound: 'The data support {0} (Holm-adjusted {1}; conventional threshold 0.05). The adjustment family size is not recorded.',
+  interpretationStatHolmUnknownNotFound: 'The data do not clearly establish {0} (Holm-adjusted {1}; conventional threshold 0.05). The adjustment family size is not recorded.',
   interpretationMeanPairNamed: '{0} minus {1} mean difference',
   interpretationMeanDifference: 'mean difference',
   interpretationMeanReferenceNamed: 'a difference between the mean and reference mean {0}',
@@ -11,18 +12,18 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationCorrelationUnknown: '{0} and {1}: reported correlation {2}, based on {3} valid pairs. The correlation method is not recorded.',
   interpretationCoverage: 'Showing {0} of {1} recorded columns; see the full table for all results.',
   interpretationCoxCoverage: 'Showing {0} of {1} recorded predictors; see the full coefficient table.',
-  interpretationStatFound: 'The data support {0} (p={1}, conventional threshold 0.05).',
-  interpretationStatNotFound: 'The data do not clearly establish {0} (p={1}, conventional threshold 0.05); this does not prove no difference.',
-  interpretationStatHolmFound: 'The data support {0} (Holm-adjusted p={1} across {2} requested tests; conventional threshold 0.05).',
-  interpretationStatHolmNotFound: 'The data do not clearly establish {0} (Holm-adjusted p={1} across {2} requested tests; conventional threshold 0.05); this does not prove no difference.',
+  interpretationStatFound: 'The data support {0} ({1}, conventional threshold 0.05).',
+  interpretationStatNotFound: 'The data do not clearly establish {0} ({1}, conventional threshold 0.05); this does not prove no difference.',
+  interpretationStatHolmFound: 'The data support {0} (Holm-adjusted {1} across {2} requested tests; conventional threshold 0.05).',
+  interpretationStatHolmNotFound: 'The data do not clearly establish {0} (Holm-adjusted {1} across {2} requested tests; conventional threshold 0.05); this does not prove no difference.',
   interpretationFinding_normality: 'a departure from a normal distribution',
   interpretationFinding_dagostino_normality: 'a departure from a normal distribution',
   interpretationFinding_onesample_t: 'a difference between the mean and reference mean',
   interpretationGroupMeanDifference: "There is evidence that the mean of {0} differs across groups of {1} ({2}).",
   interpretationGroupMeanInconclusive: "There is insufficient evidence that the mean of {0} differs across groups of {1} ({2}). This does not establish that the means are equal.",
-  interpretationGroupP: "p={0}, threshold 0.05",
-  interpretationGroupHolmP: "Holm-adjusted p={0} across {1} requested tests, threshold 0.05",
-  interpretationGroupHolmPUnknown: "Holm-adjusted p={0}, threshold 0.05, family size unrecorded",
+  interpretationGroupP: "{0}, threshold 0.05",
+  interpretationGroupHolmP: "Holm-adjusted {0} across {1} requested tests, threshold 0.05",
+  interpretationGroupHolmPUnknown: "Holm-adjusted {0}, threshold 0.05, family size unrecorded",
   interpretationTwoGroup_anova: "This test directly compares the means of the two groups. It assumes independent observations, normal group errors and equal population variances.",
   interpretationTwoGroup_welch_anova: "This Welch test directly compares the means of the two groups. The observations must be independent; the group variances may differ.",
   interpretationFinding_ttest: 'a difference between group means',
@@ -242,8 +243,7 @@ export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string
   const knownFamily=finite(familySize)&&Number.isInteger(familySize)&&familySize>=1;
   const conclusion=adjustedFamily ? (knownFamily?(p<0.05?'interpretationStatHolmFound':'interpretationStatHolmNotFound'):(p<0.05?'interpretationStatHolmUnknownFound':'interpretationStatHolmUnknownNotFound')) : (p<0.05?'interpretationStatFound':'interpretationStatNotFound');
   const namedGroups=(omnibus||method==='ttest')&&typeof measure==='string'&&!!measure&&typeof group==='string'&&!!group;
-  const rounded=fmt(p);
-  const pText=p!==0.05&&Number(rounded)===0.05?String(p):rounded;
+  const pText=pValueText(p)??String(p);
   const evidence=adjustedFamily?(knownFamily?'interpretationGroupHolmP':'interpretationGroupHolmPUnknown'):'interpretationGroupP';
   const lines=[namedGroups ? tx(p<0.05?'interpretationGroupMeanDifference':'interpretationGroupMeanInconclusive',
       [measure, group, tx(evidence, [pText, knownFamily?familySize:''])])

@@ -3,13 +3,17 @@ import {useChartActivation} from './features/charts/useChartActivation';
 import {canAddWidget} from './features/dashboards/widgetPolicy';
 import {useContextMenu,type ContextAction} from './features/context-menu/ContextMenu';
 import { t } from './i18n';
-import { memo, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject, type CSSProperties } from 'react';
 import { Archive, ArrowDown, ArrowUp, Grip, Maximize, MoveHorizontal, Minus, Plus } from 'lucide-react';
 import { alignRect,boundedRect,changeLayer,canvasBounds, fitCanvas, fitCanvasViewport, snapRect, swapRectPositions, widgetRect, type CanvasAlignment } from './canvasLayout';
 import {uuid, widgetTitleVisible} from './types';
 import type { Board, CanvasRect, Widget } from './types';
 
-type Gesture = { moved:boolean;pointerId:number;fitMode:'width'|'all'|'manual'; mode: 'pan' | 'move' | 'resize'; id?: string; startX: number; startY: number; pan: { x: number; y: number }; rect?: CanvasRect };
+type CanvasViewport = {fitMode:'width'|'all'|'manual';pan:{x:number;y:number};zoom:number};
+type CanvasViewports = {editor:CanvasViewport;report:CanvasViewport};
+const initialViewport:CanvasViewport = {fitMode:'width',pan:{x:40,y:35},zoom:1};
+export const initialCanvasViewports:CanvasViewports = {editor:initialViewport,report:initialViewport};
+type Gesture = { moved:boolean;pointerId:number;viewport:CanvasViewport; mode: 'pan' | 'move' | 'resize'; id?: string; startX: number; startY: number; rect?: CanvasRect };
 
 function GeometryEditor({ value, onApply, onClose, showTitle, onTitle, receiveLinkedFilters, onReceiveLinkedFilters, references, onAlign, onSwap }: { receiveLinkedFilters?: boolean; onReceiveLinkedFilters?: (value:boolean)=>void; showTitle: boolean; onTitle: (value:boolean)=>void; value: CanvasRect; onApply: (rect: CanvasRect) => void; onClose: () => void; references:{id:string;title:string}[]; onAlign:(id:string,alignment:CanvasAlignment)=>void; onSwap:(id:string)=>void }) {
   const [fields, setFields] = useState(value);
@@ -35,14 +39,22 @@ const WidgetContent=memo(function WidgetContent({widget,renderWidget}:{widget:Wi
   return <div ref={node} className="canvas-item-content" data-chart-deferred={active?undefined:'true'} aria-busy={!active}>{widget.showTitle === true && content && <h3 className="content-widget-title">{typeof widget.config?.title === "string" ? widget.config.title : widget.kind}</h3>}{active?renderWidget(widget):<div className="loading" role="status">{t('Loading…')}</div>}</div>;
 });
 
-export function CanvasBoard({ filterHint, board, update, editable, renderWidget, onPlace, onUnplace, focusRequest, onEdit, widgetActions, presenting = false }: { filterHint?:ReactNode; widgetActions?:(widget:Widget)=>ContextAction[];onEdit?:(widget:Widget)=>void; presenting?: boolean; board: Board; update: (board: Board) => void; editable: boolean; renderWidget: (widget: Widget) => ReactNode; onPlace: (id: string, x?: number, y?: number) => void; onUnplace: (id: string) => void; focusRequest?: { id: string; nonce: number } | null }) {
+export function CanvasBoard({ filterHint, board, update, editable, renderWidget, onPlace, onUnplace, focusRequest, onFocusConsumed, onEdit, widgetActions, savedViewports, presenting = false }: { filterHint?:ReactNode; widgetActions?:(widget:Widget)=>ContextAction[];onEdit?:(widget:Widget)=>void; presenting?: boolean; board: Board; update: (board: Board) => void; editable: boolean; renderWidget: (widget: Widget) => ReactNode; onPlace: (id: string, x?: number, y?: number) => void; onUnplace: (id: string) => void; focusRequest?: { id: string; nonce: number } | null; onFocusConsumed:()=>void; savedViewports:RefObject<CanvasViewports> }) {
   const contextMenu=useContextMenu();
   const stage = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [pan, setPan] = useState({ x: 40, y: 35 });
-  const [zoom, setZoom] = useState(1);
-  const [fitMode,setFitMode]=useState<'width'|'all'|'manual'>('width');
-  useEffect(()=>{setFitMode('width');},[presenting,board.id]);
+  const [viewports,setViewports]=useState(()=>savedViewports.current);
+  const scope=presenting?'report':'editor';
+  const viewport=viewports[scope];
+  const setViewport=useCallback((apply:(current:CanvasViewport)=>CanvasViewport)=>{
+    setViewports(current=>{
+      const next=apply(current[scope]);
+      return next===current[scope] ? current : {...current,[scope]:next};
+    });
+  },[scope]);
+  useLayoutEffect(()=>{savedViewports.current=viewports;},[savedViewports,viewports]);
+  const {pan,zoom,fitMode} = viewport;
+  const setFitMode = (mode:CanvasViewport['fitMode']) => setViewport(current => current.fitMode===mode ? current : {...current,fitMode:mode});
   const latestDraft=useRef<{id:string;rect:CanvasRect}|null>(null);
   const moveCallback=useRef<(point:{clientX:number;clientY:number})=>void>(()=>{});
   const moveTask=useMemo(()=>frameTask<{clientX:number;clientY:number}>(point=>moveCallback.current(point)),[]);
@@ -50,29 +62,44 @@ export function CanvasBoard({ filterHint, board, update, editable, renderWidget,
   const [draft, setDraft] = useState<{ id: string; rect: CanvasRect } | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
   const [selected, setSelected] = useState<string | null>(null);
-  useEffect(() => {
-    if (!focusRequest) return;
+  useLayoutEffect(() => {
+    if (!focusRequest || presenting) return;
     const widget = board.widgets.find(item => item.id === focusRequest.id && item.placed !== false);
-    if (!widget || !stage.current) return;
-    const rectangle = widgetRect(widget, board.widgets.indexOf(widget));
-    setPan({ x: stage.current.clientWidth / 2 - (rectangle.x + rectangle.w / 2) * zoom, y: stage.current.clientHeight / 2 - (rectangle.y + rectangle.h / 2) * zoom });
-    setFitMode('manual');setSelected(widget.id);
-  }, [focusRequest?.nonce]);
+    const node = stage.current;
+    if (widget && node) {
+      const rectangle = widgetRect(widget, board.widgets.indexOf(widget));
+      const {clientWidth,clientHeight} = node;
+      setViewport(current => ({
+        ...current,fitMode:'manual',
+        pan:{x:clientWidth/2-(rectangle.x+rectangle.w/2)*current.zoom,y:clientHeight/2-(rectangle.y+rectangle.h/2)*current.zoom},
+      }));
+      setSelected(widget.id);
+    }
+    onFocusConsumed();
+  }, [focusRequest,presenting,setViewport,onFocusConsumed,board.widgets]);
   const bounds = useMemo(()=>canvasBounds(board.widgets),[board.widgets]);
   const widgetIndexes=useMemo(()=>new Map(board.widgets.map((widget,index)=>[widget.id,index])),[board.widgets]);
-  function fit(mode:'width'|'all'='all') {
-    if (!stage.current) return;
-    const view = fitCanvasViewport(bounds,stage.current,mode);
+  function fit(mode:'width'|'all') {
     setFitMode(mode);
-    setZoom(view.zoom); setPan(view.pan); setSelected(null);
+    setSelected(null);
   }
-  useEffect(() => {
-    if (!stage.current || fitMode==='manual') return;
-    const adjust=()=>{if(!stage.current)return;const view=fitCanvasViewport(bounds,stage.current,fitMode);setZoom(view.zoom);setPan(view.pan);};adjust();
-    const observer = new ResizeObserver(adjust);
-    observer.observe(stage.current);
-    return () => observer.disconnect();
-  }, [presenting, fitMode, board.id, bounds.x, bounds.y, bounds.w, bounds.h]);
+  useLayoutEffect(() => {
+    const node=stage.current;
+    if (!node || fitMode==='manual') return;
+    const adjust=()=>{
+      if (!node.clientWidth || !node.clientHeight || node.closest('.exporting') || window.matchMedia('print').matches) return;
+      const view=fitCanvasViewport(bounds,node,fitMode);
+      setViewport(current => {
+        if (current.fitMode!==fitMode || (current.zoom===view.zoom && current.pan.x===view.pan.x && current.pan.y===view.pan.y)) return current;
+        return {...current,...view};
+      });
+    };
+    adjust();
+    const resize=frameTask(adjust);
+    const observer=new ResizeObserver(() => resize.request());
+    observer.observe(node);
+    return () => {observer.disconnect();resize.cancel();};
+  }, [presenting,fitMode,bounds,setViewport]);
   const rect = (widget: Widget, index: number) => draft?.id === widget.id ? draft.rect : widgetRect(widget, index);
   const visible = useMemo(()=>board.widgets.filter(item => item.placed !== false),[board.widgets]);
   const ordered = useMemo(()=>visible.map(widget => ({ widget, rect: rect(widget, widgetIndexes.get(widget.id)??-1) })).sort((a,b)=>a.rect.z-b.rect.z),[visible,widgetIndexes,draft]);
@@ -84,7 +111,7 @@ export function CanvasBoard({ filterHint, board, update, editable, renderWidget,
     stage.current?.setPointerCapture(event.pointerId);
     const index = widget ? board.widgets.findIndex(item => item.id === widget.id) : -1;
     moveTask.cancel();latestDraft.current=null;
-    gesture.current = { moved:false,pointerId:event.pointerId,fitMode, mode, id: widget?.id, startX: event.clientX, startY: event.clientY, pan, rect: widget ? widgetRect(widget, index) : undefined };
+    gesture.current = { moved:false,pointerId:event.pointerId,viewport, mode, id: widget?.id, startX: event.clientX, startY: event.clientY, rect: widget ? widgetRect(widget, index) : undefined };
   }
   function move(event: PointerEvent) {
     const active=gesture.current;if(!active||event.pointerId!==active.pointerId)return;
@@ -95,7 +122,10 @@ export function CanvasBoard({ filterHint, board, update, editable, renderWidget,
   function applyMove(event:{clientX:number;clientY:number}) {
     const active=gesture.current;if(!active||!active.moved)return;
     const dx = event.clientX - active.startX, dy = event.clientY - active.startY;
-    if (active.mode === 'pan') { if(dx||dy)setFitMode('manual');setPan({ x: active.pan.x + dx, y: active.pan.y + dy }); return; }
+    if (active.mode === 'pan') {
+      setViewport(current => ({...current,fitMode:'manual',pan:{x:active.viewport.pan.x+dx,y:active.viewport.pan.y+dy}}));
+      return;
+    }
     if (!active.rect || !active.id) return;
     if(dx||dy)setFitMode('manual');
     const raw = active.mode === 'move' ? { ...active.rect, x: active.rect.x + dx / zoom, y: active.rect.y + dy / zoom } :
@@ -120,33 +150,35 @@ export function CanvasBoard({ filterHint, board, update, editable, renderWidget,
   function cancelGesture(event?:PointerEvent) {
     const active=gesture.current;if(!active||event&&event.pointerId!==active.pointerId)return;
     moveTask.cancel();gesture.current=null;latestDraft.current=null;
-    setDraft(null);setGuides({});setPan(active.pan);setFitMode(active.fitMode);
+    setDraft(null);setGuides({});setViewport(() => active.viewport);
     if(stage.current?.hasPointerCapture(active.pointerId))stage.current.releasePointerCapture(active.pointerId);
   }
   useEffect(()=>{
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&gesture.current){event.preventDefault();event.stopPropagation();cancelGesture();}};
     window.addEventListener('keydown',escape,true);
     return()=>window.removeEventListener('keydown',escape,true);
-  },[]);
-  useEffect(()=>{moveTask.cancel();latestDraft.current=null;gesture.current=null;setDraft(null);setGuides({});setSelected(null);},[board.id]);
+  },[setViewport,moveTask]);
+  useLayoutEffect(()=>{
+    moveTask.cancel();latestDraft.current=null;gesture.current=null;setDraft(null);setGuides({});
+  },[presenting,moveTask]);
   function layer(id:string,direction:number) { update({...board,widgets:changeLayer(board.widgets,id,direction)}); }
   const scale = (value: number) => {
-    setFitMode('manual');
     const minimum = stage.current ? Math.min(0.25, fitCanvas(bounds, stage.current.clientWidth, stage.current.clientHeight).zoom) : 0.25;
-    setZoom(Math.max(minimum, Math.min(2, value)));
+    setViewport(current => ({...current,fitMode:'manual',zoom:Math.max(minimum,Math.min(2,value))}));
   };
   useEffect(()=>{
     const node=stage.current;if(!node)return;
     const wheel=(event:WheelEvent)=>{
       if(!event.ctrlKey||!event.deltaY)return;
-      event.preventDefault();setFitMode('manual');
+      event.preventDefault();
       const minimum=Math.min(.25,fitCanvas(bounds,node.clientWidth,node.clientHeight).zoom);
-      setZoom(previous=>Math.max(minimum,Math.min(2,previous*(event.deltaY<0?1.1:.9))));
+      setViewport(current => ({...current,fitMode:'manual',zoom:Math.max(minimum,Math.min(2,current.zoom*(event.deltaY<0?1.1:.9)))}));
     };
     node.addEventListener('wheel',wheel,{passive:false});
     return()=>node.removeEventListener('wheel',wheel);
-  },[bounds.x,bounds.y,bounds.w,bounds.h]);
+  },[bounds,setViewport]);
   const selectedWidget = board.widgets.find(widget => widget.id === selected && widget.placed !== false);
+  const fitAllLabel = presenting ? t('Fit to one screen') : t('전체 위젯 맞춤');
   const printScale = Math.min(1, 720 / bounds.w);
   const printStyle = { '--print-height': `${bounds.h * printScale}px`, '--print-transform': `translate(${-bounds.x * printScale}px, ${-bounds.y * printScale}px) scale(${printScale})` } as CSSProperties;
   return <div className={`canvas-shell ${presenting ? 'canvas-presenting' : ''} ${presenting && fitMode==='width'?'canvas-width-fit':''}`} style={printStyle}>
@@ -156,12 +188,23 @@ export function CanvasBoard({ filterHint, board, update, editable, renderWidget,
         <button className="icon-button" onClick={() => scale(zoom / 1.2)} aria-label={t("축소")} title={t("축소")}><Minus size={15}/></button>
         <span>{Math.round(zoom * 100)}%</span>
         <button className="icon-button" onClick={() => scale(zoom * 1.2)} aria-label={t("확대")} title={t("확대")}><Plus size={15}/></button>
-        <button className="icon-button canvas-fit-width" aria-pressed={fitMode==='width'} onClick={()=>fit('width')}><MoveHorizontal size={16} aria-hidden="true"/>{t("Fit to width")}</button>
-        <button className="icon-button" onClick={()=>fit('all')} aria-pressed={fitMode==='all'} aria-label={t("전체 위젯 맞춤")} title={t("전체 위젯 맞춤")}><Maximize size={15}/></button>
+        <div className="canvas-fit-options" role="group" aria-label={t('Canvas fit')}>
+          <button className="icon-button" aria-pressed={fitMode==='width'} onClick={()=>fit('width')}><MoveHorizontal size={16} aria-hidden="true"/>{t('Fit to width')}</button>
+          <button className="icon-button" aria-pressed={fitMode==='all'} onClick={()=>fit('all')} aria-label={fitAllLabel} title={fitAllLabel}><Maximize size={15} aria-hidden="true"/>{presenting&&fitAllLabel}</button>
+        </div>
+        <select className="canvas-fit-select" aria-label={t('Canvas fit')} value={fitMode} onChange={event=>{
+          const mode=event.currentTarget.value;
+          if(mode==='width'||mode==='all')fit(mode);
+          else setFitMode('manual');
+        }}>
+          <option value="width">{t('Fit to width')}</option>
+          <option value="all">{fitAllLabel}</option>
+          <option value="manual">{t('Manual zoom')}</option>
+        </select>
       </div>
     </div>
-    {editable && selectedWidget && <GeometryEditor receiveLinkedFilters={selectedWidget.receiveLinkedFilters} onReceiveLinkedFilters={(selectedWidget.kind === undefined || selectedWidget.kind === 'chart' || selectedWidget.kind === 'table') ? receiveLinkedFilters=>update({...board,widgets:board.widgets.map(widget=>widget.id===selectedWidget.id?{...widget,receiveLinkedFilters}:widget)}) : undefined} showTitle={widgetTitleVisible(selectedWidget)} onTitle={showTitle=>update({...board,widgets:board.widgets.map(widget=>widget.id===selectedWidget.id?{...widget,showTitle}:widget)})} value={widgetRect(selectedWidget, board.widgets.indexOf(selectedWidget))} references={visible.filter(item=>item.id!==selectedWidget.id&&item.kind!=='background').map((item)=>({id:item.id,title:item.config?.title||item.kind||t('위젯')}))} onAlign={(referenceId,alignment)=>{const reference=board.widgets.find(item=>item.id===referenceId&&item.placed!==false);if(reference)commit(selectedWidget.id,alignRect(widgetRect(selectedWidget,widgetIndexes.get(selectedWidget.id)??-1),widgetRect(reference,widgetIndexes.get(reference.id)??-1),alignment));}} onSwap={referenceId=>{const reference=board.widgets.find(item=>item.id===referenceId&&item.placed!==false);if(!reference||reference.id===selectedWidget.id)return;const [selectedRect,referenceRect]=swapRectPositions(widgetRect(selectedWidget,widgetIndexes.get(selectedWidget.id)??-1),widgetRect(reference,widgetIndexes.get(reference.id)??-1));setFitMode('manual');if(stage.current)setPan({x:stage.current.clientWidth/2-(selectedRect.x+selectedRect.w/2)*zoom,y:stage.current.clientHeight/2-(selectedRect.y+selectedRect.h/2)*zoom});update({...board,widgets:board.widgets.map(item=>item.id===selectedWidget.id?{...item,placed:true,layout:selectedRect}:item.id===reference.id?{...item,placed:true,layout:referenceRect}:item)});}} onApply={value => { if ([value.x, value.y, value.w, value.h].every(Number.isFinite) && Math.abs(value.x) <= 1000000 && Math.abs(value.y) <= 1000000 && value.w >= 180 && value.w <= 20000 && value.h >= 100 && value.h <= 20000) commit(selectedWidget.id, value); }} onClose={() => setSelected(null)} />}
-    <div onContextMenu={event=>contextMenu(event,[{label:t("가로폭 맞춤"),run:()=>fit('width')},{label:t("전체 맞춤"),run:()=>fit('all')},{label:t("확대"),separator:true,run:()=>scale(zoom*1.2)},{label:t("축소"),run:()=>scale(zoom/1.2)},{label:t("Reset zoom"),run:()=>scale(1)}])} ref={stage} className="canvas-stage" aria-label={t("대시보드 캔버스 · 빈 공간 드래그로 이동")} style={{ ...(presenting&&fitMode==='width'?{height:Math.max(350,bounds.h*zoom)}:{}), backgroundSize: `${24 * zoom}px ${24 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }} onDragOver={event => { if (editable && [...event.dataTransfer.types].includes('application/x-prism-widget')) event.preventDefault(); }} onDrop={event => { const id = event.dataTransfer.getData('application/x-prism-widget'); if (!editable || !id || !board.widgets.some(item => item.id === id)) return; event.preventDefault(); const bounds = stage.current!.getBoundingClientRect(); onPlace(id, (event.clientX - bounds.left - pan.x) / zoom, (event.clientY - bounds.top - pan.y) / zoom); }} onPointerDown={event => begin(event, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} tabIndex={0} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; if(presenting&&fitMode==='width')return; if (presenting && event.target === event.currentTarget) { event.preventDefault(); setPan(previous => ({ x: previous.x + (event.key === 'ArrowRight' ? -40 : event.key === 'ArrowLeft' ? 40 : 0), y: previous.y + (event.key === 'ArrowDown' ? -40 : event.key === 'ArrowUp' ? 40 : 0) })); return; } if (!editable || !selected || event.target !== event.currentTarget) return; const item = board.widgets.find(w => w.id === selected); if (!item) return; event.preventDefault(); const current = widgetRect(item,widgetIndexes.get(item.id)??-1); commit(selected, { ...current, x: current.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: current.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) }); }}>
+    {editable && selectedWidget && <GeometryEditor receiveLinkedFilters={selectedWidget.receiveLinkedFilters} onReceiveLinkedFilters={(selectedWidget.kind === undefined || selectedWidget.kind === 'chart' || selectedWidget.kind === 'table') ? receiveLinkedFilters=>update({...board,widgets:board.widgets.map(widget=>widget.id===selectedWidget.id?{...widget,receiveLinkedFilters}:widget)}) : undefined} showTitle={widgetTitleVisible(selectedWidget)} onTitle={showTitle=>update({...board,widgets:board.widgets.map(widget=>widget.id===selectedWidget.id?{...widget,showTitle}:widget)})} value={widgetRect(selectedWidget, board.widgets.indexOf(selectedWidget))} references={visible.filter(item=>item.id!==selectedWidget.id&&item.kind!=='background').map((item)=>({id:item.id,title:item.config?.title||item.kind||t('위젯')}))} onAlign={(referenceId,alignment)=>{const reference=board.widgets.find(item=>item.id===referenceId&&item.placed!==false);if(reference)commit(selectedWidget.id,alignRect(widgetRect(selectedWidget,widgetIndexes.get(selectedWidget.id)??-1),widgetRect(reference,widgetIndexes.get(reference.id)??-1),alignment));}} onSwap={referenceId=>{const reference=board.widgets.find(item=>item.id===referenceId&&item.placed!==false);if(!reference||reference.id===selectedWidget.id)return;const [selectedRect,referenceRect]=swapRectPositions(widgetRect(selectedWidget,widgetIndexes.get(selectedWidget.id)??-1),widgetRect(reference,widgetIndexes.get(reference.id)??-1));const node=stage.current;if(node){const {clientWidth,clientHeight}=node;setViewport(current=>({...current,fitMode:'manual',pan:{x:clientWidth/2-(selectedRect.x+selectedRect.w/2)*current.zoom,y:clientHeight/2-(selectedRect.y+selectedRect.h/2)*current.zoom}}));}update({...board,widgets:board.widgets.map(item=>item.id===selectedWidget.id?{...item,placed:true,layout:selectedRect}:item.id===reference.id?{...item,placed:true,layout:referenceRect}:item)});}} onApply={value => { if ([value.x, value.y, value.w, value.h].every(Number.isFinite) && Math.abs(value.x) <= 1000000 && Math.abs(value.y) <= 1000000 && value.w >= 180 && value.w <= 20000 && value.h >= 100 && value.h <= 20000) commit(selectedWidget.id, value); }} onClose={() => setSelected(null)} />}
+    <div onContextMenu={event=>contextMenu(event,[{label:t("가로폭 맞춤"),run:()=>fit('width')},{label:fitAllLabel,run:()=>fit('all')},{label:t("확대"),separator:true,run:()=>scale(zoom*1.2)},{label:t("축소"),run:()=>scale(zoom/1.2)},{label:t("Reset zoom"),run:()=>scale(1)}])} ref={stage} className="canvas-stage" aria-label={t("대시보드 캔버스 · 빈 공간 드래그로 이동")} style={{ ...(presenting&&fitMode==='width'?{height:Math.max(350,bounds.h*zoom)}:{}), backgroundSize: `${24 * zoom}px ${24 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }} onDragOver={event => { if (editable && [...event.dataTransfer.types].includes('application/x-prism-widget')) event.preventDefault(); }} onDrop={event => { const id = event.dataTransfer.getData('application/x-prism-widget'); if (!editable || !id || !board.widgets.some(item => item.id === id)) return; event.preventDefault(); const bounds = stage.current!.getBoundingClientRect(); onPlace(id, (event.clientX - bounds.left - pan.x) / zoom, (event.clientY - bounds.top - pan.y) / zoom); }} onPointerDown={event => begin(event, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} tabIndex={0} onKeyDown={event => { if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return; if(presenting&&fitMode==='width')return; if (presenting && event.target === event.currentTarget) { event.preventDefault(); const dx=event.key==='ArrowRight'?-40:event.key==='ArrowLeft'?40:0,dy=event.key==='ArrowDown'?-40:event.key==='ArrowUp'?40:0; setViewport(current=>({...current,fitMode:'manual',pan:{x:current.pan.x+dx,y:current.pan.y+dy}})); return; } if (!editable || !selected || event.target !== event.currentTarget) return; const item = board.widgets.find(w => w.id === selected); if (!item) return; event.preventDefault(); const current = widgetRect(item,widgetIndexes.get(item.id)??-1); commit(selected, { ...current, x: current.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: current.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) }); }}>
       <div className="canvas-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
         {guides.x !== undefined && <div className="canvas-guide vertical" style={{ left: guides.x }} />}{guides.y !== undefined && <div className="canvas-guide horizontal" style={{ top: guides.y }} />}
         {/* Pointer focus must not open geometry before chart pointerup. Keyboard focus still selects the widget. */}

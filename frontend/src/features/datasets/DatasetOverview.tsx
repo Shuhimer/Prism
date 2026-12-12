@@ -7,11 +7,11 @@ import type {Dataset} from '../../types';
 import {HelpTip} from '../inputs/HelpTip';
 import {missingCellSummary} from './explorationMetadata';
 
-export function DatasetOverview({dataset, onInspectMissing}: {dataset: Dataset; onInspectMissing: () => void}) {
+export function DatasetOverview({dataset, onInspectMissing, compact=false}: {dataset: Dataset; onInspectMissing: () => void; compact?:boolean}) {
   const quality = useMemo(() => missingCellSummary(dataset), [dataset]);
   const sourceLabel = dataset.managed_source ? sourceStatus(dataset.managed_source)
     : dataset.classification === 'derived' ? t('Derived') : dataset.classification === 'source' ? t('Source') : '';
-  return <section className="overview dataset-overview" aria-label={t('선택한 데이터')}>
+  return <section className={compact?'overview dataset-overview compact':'overview dataset-overview'} aria-label={t('선택한 데이터')}>
     <div className="overview-source">
       <span className="overview-icon"><Database size={20} aria-hidden="true"/></span>
       <div><span className="tiny-label">{t('선택한 데이터')}</span><strong title={dataset.name}>{dataset.name}</strong>

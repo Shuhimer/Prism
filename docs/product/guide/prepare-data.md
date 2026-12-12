@@ -19,6 +19,8 @@ Start by deciding what the result should look like. Combining tables into one an
 4. Name the output node and review its preview. Branch the workflow and add an output node for each result you need.
 5. Build the selected output or all outputs. Once the job finishes, open Data management to verify the source and row count of each derived dataset.
 
+The source, its dimensions, and execution controls appear above the workflow. Select a node and preview it to inspect the sample input and output counts and the preview scope. Where available, the preview also shows excluded sample rows and changed cells; these sample counts are not full-dataset totals. To start from a column, open **Plan a change from a column** in the graph toolbar. From data exploration, **Prepare this column** opens that panel with the chosen column selected.
+
 ![A preparation workflow with a source, a calculated column, and a named output](../../images/en-guide/preparation.webp)
 
 For example, calculate a tax-inclusive amount and save the result as **Adjusted orders**. Branch the same calculation into a row filter and save rows over a threshold as **High-value orders**.

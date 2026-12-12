@@ -6,12 +6,11 @@ import {SelectField} from '../inputs/SelectField';
 import type {PreviewRows} from './ResultPreview';
 
 type Props={
-  source:Dataset; initialColumn?:string; atSource:boolean; parentName:string; columns:string[]; preview:PreviewRows|null;
+  id:string; open:boolean; source:Dataset; initialColumn?:string; atSource:boolean; parentName:string; columns:string[]; preview:PreviewRows|null;
   disabled:boolean; onAdd:(operation:string,column:string)=>void;
 };
 
-export function PreparationByColumn({source,initialColumn,atSource,parentName,columns,preview,disabled,onAdd}:Props){
-  const [open,setOpen]=useState(atSource);
+export function PreparationByColumn({id,open,source,initialColumn,atSource,parentName,columns,preview,disabled,onAdd}:Props){
   const [selection,setSelection]=useState(initialColumn||'');
   const column=columns.includes(selection)?selection:'';
   const profile=atSource?source.columns.find(item=>item.name===column):undefined;
@@ -32,8 +31,7 @@ export function PreparationByColumn({source,initialColumn,atSource,parentName,co
     ['fill_missing','Fill a missing value'],['drop_missing','Exclude incomplete rows'],
     ['cast','Change the column type'],['filter','Keep rows matching a condition'],['calculate','Derive a new measure'],
   ];
-  return <details className="prepare-by-column" open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
-    <summary>{t('Plan a change from a column')}</summary>
+  return <div className="prepare-by-column" id={id} hidden={!open}>
     {open&&<div className="prepare-column-plan">
       <SelectField searchable label={t('Column to inspect')} value={column} onChange={setSelection}
         disabled={disabled} options={columns.map(name=>({value:name,label:name}))}/>
@@ -47,5 +45,5 @@ export function PreparationByColumn({source,initialColumn,atSource,parentName,co
         {actions.map(([kind,label])=><button key={kind} type="button" className="button" disabled={disabled} onClick={()=>onAdd(kind,column)}>{t(label)}</button>)}
       </div>}
     </div>}
-  </details>;
+  </div>;
 }

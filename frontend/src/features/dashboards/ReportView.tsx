@@ -1,15 +1,25 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {useChartActivation} from '../charts/useChartActivation';
+import {frameTask} from '../../lib/async/frameTask';
 import {LayoutGrid,List} from 'lucide-react';
 import {readingOrder} from '../../canvasLayout';
 import {widgetTitleVisible,type Widget} from '../../types';
 import {t} from '../../i18n';
 import './reportView.css';
-export function useReportView(boardId:string,presenting:boolean){
-  const [narrow,setNarrow]=useState(()=>window.matchMedia('(max-width:700px)').matches);
+export function useReportView(surface:RefObject<HTMLDivElement|null>,boardId:string,presenting:boolean){
+  const [narrow,setNarrow]=useState(false);
   const [choice,setChoice]=useState<'auto'|'canvas'|'reading'>('auto');
-  useEffect(()=>{const media=window.matchMedia('(max-width:700px)');const update=()=>setNarrow(media.matches);media.addEventListener('change',update);update();return()=>media.removeEventListener('change',update);},[]);
-  useEffect(()=>setChoice('auto'),[boardId,presenting]);
+  useLayoutEffect(()=>{
+    const node=surface.current;
+    if(!presenting||!node)return;
+    const update=()=>setNarrow(node.clientWidth<=700);
+    update();
+    const resize=frameTask(update);
+    const observer=new ResizeObserver(()=>resize.request());
+    observer.observe(node);
+    return ()=>{observer.disconnect();resize.cancel();};
+  },[surface,presenting]);
+  useLayoutEffect(()=>setChoice('auto'),[boardId,presenting]);
   return {reading:presenting&&(choice==='reading'||choice==='auto'&&narrow),choose:(value:'canvas'|'reading')=>setChoice(value)};
 }
 export function ReportViewControls({reading, choose}: {reading: boolean; choose: (value: 'canvas'|'reading') => void}) {

@@ -62,8 +62,8 @@ def run(url,provider,out,rows):
    add('행 필터');cancel();expect(p.locator('.dag-created')).to_have_count(1);expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_be_visible()
    # Failed intermediate previews must not create a fake failed output or retry action.
    add('계산 컬럼');dialog.get_by_label('결과 컬럼 이름 ',exact=True).fill('temporary');dialog.get_by_role('textbox',name='계산 수식 · 직접 편집 가능',exact=True).fill('col("not_present")');apply()
-   p.get_by_role('button',name='선택 노드까지 미리보기',exact=True).click();expect(p.locator('.preparation>.error-banner')).to_be_visible(timeout=60000)
-   expect(p.get_by_role('button',name='실패한 출력만 재시도',exact=True)).to_have_count(0);expect(p.locator('.dag-results')).to_have_count(0);p.locator('.preparation>.error-banner').scroll_into_view_if_needed();shot('04b-preview-error.png')
+   p.get_by_role('button',name='선택 노드까지 미리보기',exact=True).click();expect(p.get_by_role('region',name=L('Preview of selected node')).get_by_role('alert')).to_be_visible(timeout=60000)
+   expect(p.get_by_role('button',name='실패한 출력만 재시도',exact=True)).to_have_count(0);expect(p.locator('.dag-results')).to_have_count(0);p.get_by_role('region',name=L('Preview of selected node')).get_by_role('alert').scroll_into_view_if_needed();shot('04b-preview-error.png')
    p.get_by_role('button',name='선택 노드 삭제',exact=True).click()
    # A different selected node never displays the previous node's preview.
    select('source');expect(p.get_by_role('grid',name='전처리 표본 미리보기',exact=True)).to_have_count(0)

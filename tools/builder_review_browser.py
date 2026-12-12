@@ -118,7 +118,7 @@ def run_browser(url,provider,output,rows):
     expect(page.locator('.batch-chart-card .chart-canvas').first).to_have_attribute('aria-label',sample_label)
     page.get_by_role('button',name=L('Single chart'),exact=True).click()
     expect(page.locator('.chart-preview .chart-canvas')).to_have_attribute('aria-label',sample_label)
-  search.fill('');before=len(requests)
+  page.locator('.chart-gallery-disclosure').click();before=len(requests)
   page.locator('.chart-gallery-grid button[aria-pressed=true]').click();page.wait_for_timeout(650)
   assert len(requests)==before,'Reselect reset mapping'
   # Validate conditional role controls and reject invalid settings before an API call.
@@ -154,7 +154,7 @@ def run_browser(url,provider,output,rows):
   page.get_by_role('button',name='차트 내보내기',exact=True).click()
   with page.expect_download() as download:page.get_by_role('menuitem',name='SVG 벡터 이미지',exact=True).click()
   assert download.value.suggested_filename.endswith('.svg')
-  search.fill('');page.evaluate('window.scrollTo(0,0)')
+  page.evaluate('window.scrollTo(0,0)')
   for theme in ['light','dark']:
    page.evaluate('(theme)=>{document.documentElement.dataset.theme=theme;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
    for width in [1600,780,390]:

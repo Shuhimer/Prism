@@ -47,7 +47,9 @@ test('main axis controls use the filtered picker options and preserve batch and 
  const source=await readFile(new URL('../../src/features/charts/ChartInputs.tsx',import.meta.url),'utf8');
  assert.match(source,/chartColumnAllowed\(config,key,c\)/);
  assert.match(source,/<SelectField searchable disabled=\{disabled\}/);
- assert.match(source,/<QuickAxis axis=\{key\} value=\{config\[key\]\|\|''\} options=\{choices\} [^\n]*onChange=\{value=>change\(key,value\)\}/);
+ assert.match(source,/<QuickAxis axis=\{key\} value=\{config\[key\]\|\|''\}\s+options=\{options\(numeric,pointKinds.has\(kind\),key\)\}[\s\S]*?onChange=\{value=>change\(key,value\)\}/);
+ assert.match(source,/!ySelection&&!config.metric&&quickAxis\('y',numericY\)/);
+ assert.ok(source.indexOf('{ySelection?<FeatureSelector')<source.indexOf("{hasQuickX&&quickAxis('x'"));
  assert.match(source,/ySelection\?<FeatureSelector[^>]+>:yInput/);
  assert.match(source,/disabled=key==='y'&&!!config\.metric/);
 });

@@ -26,12 +26,12 @@ export function AnalysisSequences({dataset,reason,onLaunch,onRegressionSequence,
  <div className="button-row"><ExplainedButton className="button primary" reason={reason(sequenceMethod(sequence))} onClick={()=>onLaunch(sequence)}>{t('Start the workflow')}</ExplainedButton>{selected==='time'&&<ExplainedButton className="button" reason={reason('autoregression')} onClick={()=>onLaunch({...sequence,step:1})}>{t('Go straight to forecasting')}</ExplainedButton>}</div>
  </section>}</div>;
 }
-export function AnalysisSequenceStep({sequence,config,hasResult,reason,onLaunch}:{sequence:AnalysisSequence;config:AnalysisConfig;hasResult:boolean;reason:Reason;onLaunch:(sequence:AnalysisSequence)=>void}){
+export function AnalysisSequenceStep({sequence,config,hasResult,reason,onLaunch,compact=false}:{sequence:AnalysisSequence;config:AnalysisConfig;hasResult:boolean;reason:Reason;onLaunch:(sequence:AnalysisSequence)=>void;compact?:boolean}){
  const next=nextSequence(sequence,config);
  return <section className="regression-sequence regression-sequence-step" aria-label={t(labels[sequence.kind])}>
  <ol className="regression-sequence-trail" aria-label={t(labels[sequence.kind])}>{steps[sequence.kind].map((label,index)=><li key={label} aria-current={index===sequence.step?'step':undefined}>{t(label)}</li>)}</ol>
- {sequence.kind==='comparison'&&<p>{t(sequence.design==='paired'?'Paired observations':sequence.design==='many_groups'?'Three or more independent groups':'Two independent groups')}</p>}
- {sequence.kind==='time'&&sequence.step===0&&<p>{t('Decomposition is optional and requires a regular series with a meaningful seasonal period. You can go directly to forecasting.')}</p>}
+ {!compact&&sequence.kind==='comparison'&&<p>{t(sequence.design==='paired'?'Paired observations':sequence.design==='many_groups'?'Three or more independent groups':'Two independent groups')}</p>}
+ {!compact&&sequence.kind==='time'&&sequence.step===0&&<p>{t('Decomposition is optional and requires a regular series with a meaningful seasonal period. You can go directly to forecasting.')}</p>}
  {hasResult&&sequence.step===0&&<div className="button-row"><ExplainedButton className="button" reason={reason(sequenceMethod(next))} onClick={()=>onLaunch(next)}>{t('Continue to the next step')}</ExplainedButton></div>}
  </section>;
 }

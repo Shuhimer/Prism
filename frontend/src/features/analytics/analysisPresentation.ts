@@ -1,4 +1,41 @@
-import type {AnalysisResult} from '../../types';
+import type {AnalysisResult,ResultMetric} from '../../types';
+
+const pValueFields = new Set([
+ 'p-value','p-value (asymptotic)','p-value (exact two-sided)','p-value (Holm)','p_value','p_value_holm',
+]);
+const pValueMethods = new Set([
+ 'anova','bartlett','binomial_test','chi_square','chi_square_gof','dagostino_normality','fisher_exact',
+ 'friedman','hotelling','kendall','kruskal','ks_2samp','levene','mannwhitney','mcnemar','mixed_effects',
+ 'normality','onesample_t','paired_t','pettitt','sign_test','ttest','welch_anova','wilcoxon',
+]);
+
+export function pValueText(value:unknown):string|undefined {
+ if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>1)return undefined;
+ if(value>0&&value<0.001)return 'p < 0.001';
+ const rounded=Number(value.toPrecision(3));
+ // Keep the displayed value on the same side of a conventional threshold.
+ const crossesThreshold=[0.001,0.01,0.05,0.1,1].some(threshold=>Math.sign(value-threshold)!==Math.sign(rounded-threshold));
+ return `p = ${crossesThreshold?value:rounded}`;
+}
+
+export function pValueMetricText(metric:ResultMetric,translate:(key:string)=>string):string|undefined {
+ if(!pValueFields.has(metric.label))return undefined;
+ const status=metric.status??metric.value_status;
+ if(status==='underflow')return translate('Below numerical precision');
+ if(status==='zero_approximation')return translate('Asymptotic approximation zero');
+ if(status?.startsWith('unavailable'))return translate('P-value unavailable');
+ return pValueText(metric.value);
+}
+
+export function pValueCellText(method:string,column:string,value:unknown,row:Record<string,unknown>,translate:(key:string)=>string):string|undefined {
+ if(!pValueMethods.has(method)||!pValueFields.has(column))return undefined;
+ const adjusted=column==='p_value_holm'||column==='p-value (Holm)';
+ const status=adjusted?row.p_value_holm_status:row.p_value_status??row.p_status;
+ if(status==='underflow')return translate('Below numerical precision');
+ if(status==='zero_approximation')return translate('Asymptotic approximation zero');
+ if(typeof status==='string'&&status.startsWith('unavailable'))return translate('P-value unavailable');
+ return pValueText(value);
+}
 /** Prioritize the estimand and interval in a compact saved summary; df/SE/t remain in its context. */
 export function widgetMetrics(result:AnalysisResult){if(!result.mean_inference)return result.metrics;const order=['Mean effect','CI lower','CI upper','p-value'];return order.flatMap(label=>result.metrics.filter(metric=>metric.label===label));}
 

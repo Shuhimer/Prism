@@ -1,6 +1,18 @@
 import type {ChartConfig,Dataset} from '../../types';
+import {chartQueryKey} from './builderContract';
 
 export const MAX_BATCH_CHARTS=100;
+export const BATCH_CHART_GAP=16;
+const AUTO_CARD_WIDTH=360;
+const MANUAL_CARD_WIDTH=220;
+
+export function batchColumnCount(width:number, chartCount:number, preference:string){
+ const automatic=preference==='auto';
+ const minimum=automatic?AUTO_CARD_WIDTH:MANUAL_CARD_WIDTH;
+ const capacity=Math.max(1,Math.floor((width+BATCH_CHART_GAP)/(minimum+BATCH_CHART_GAP)));
+ return Math.max(1,Math.min(chartCount,capacity,automatic?Infinity:Number(preference)));
+}
+
 export const batchChartKinds=new Set(['scatter','bubble','density2d','line','area','bar','horizontal','stacked','grouped','percent_stacked','stacked_area','multi_line']);
 export function batchColumns(dataset:Dataset|null,config:Pick<ChartConfig,'kind'|'aggregation'>){
  const points=['scatter','bubble','density2d'].includes(config.kind);
@@ -35,5 +47,5 @@ export function builderProposalSelection(charts:ChartConfig[],datasetId:string,s
 /** Keep cached previews alive when a multi-Y template becomes an editable collection. */
 export function batchPreviewKeys(charts:ChartConfig[]):string[]{
  const occurrences=new Map<string,number>();
- return charts.map(chart=>{const identity=JSON.stringify([chart.kind,chart.x||'',chart.y||'']);const index=occurrences.get(identity)||0;occurrences.set(identity,index+1);return JSON.stringify([identity,index]);});
+ return charts.map(chart=>{const identity=chartQueryKey(chart);const index=occurrences.get(identity)||0;occurrences.set(identity,index+1);return JSON.stringify([identity,index]);});
 }

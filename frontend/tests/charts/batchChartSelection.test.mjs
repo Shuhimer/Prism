@@ -5,7 +5,9 @@ import ts from '@typescript/typescript6';
 
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const load=async path=>import('data:text/javascript;base64,'+Buffer.from(compile(await readFile(new URL(path,import.meta.url),'utf8'))).toString('base64'));
-const batch=await load('../../src/features/charts/batchCharts.ts');
+const contractURL='data:text/javascript;base64,'+Buffer.from(compile(await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8'))).toString('base64');
+const batchSource=await readFile(new URL('../../src/features/charts/batchCharts.ts',import.meta.url),'utf8');
+const batch=await import('data:text/javascript;base64,'+Buffer.from(compile(batchSource.replace("'./builderContract'",JSON.stringify(contractURL)))).toString('base64'));
 const {recommendedSelection,validationChoices}=await load('../../src/features/analytics/recommendationSelection.ts');
 
 test('builder selection builds shared-X multi-Y templates and arbitrary chart collections, scoped to one dataset',()=>{
@@ -40,6 +42,16 @@ test('preview keys survive clones and presentation edits while disambiguating du
  assert.deepEqual(batch.batchPreviewKeys(charts.map(chart=>JSON.parse(JSON.stringify(chart)))),keys);
  assert.notEqual(keys[0],keys[1]);
  assert.notEqual(keys[0],keys[2]);
+ assert.notEqual(batch.batchPreviewKeys([{...charts[0],aggregation:'mean'}])[0],keys[0]);
+});
+
+test('comparison tracks use actual content width and preserve wider manual preferences',()=>{
+ assert.equal(batch.batchColumnCount(735,2,'auto'),1);
+ assert.equal(batch.batchColumnCount(736,2,'auto'),2);
+ assert.equal(batch.batchColumnCount(736,1,'auto'),1);
+ assert.equal(batch.batchColumnCount(390,8,'4'),1);
+ assert.equal(batch.batchColumnCount(691,8,'4'),2);
+ assert.equal(batch.batchColumnCount(928,8,'4'),4);
 });
 
 test('batch Y columns respect kind and aggregation compatibility and emitted configs preserve shared X',()=>{

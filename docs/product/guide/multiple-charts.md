@@ -11,6 +11,8 @@ Use one shared X axis and a separate chart for each Y column when measures such 
 3. Search for and select the Y columns. With the [sample sales CSV](../examples/sales-demo-en.csv), choose `Date` for X and `Sales` and `Profit` for Y. Select **Month** and **Sum** to compare the two monthly totals.
 4. Above the preview, set **Charts per row** to automatic or a number from one to four. Each widget can have its own size once it is placed on a dashboard.
 
+The chart type bar offers bar, line, and scatter shortcuts. Open **All types** or search to find other chart types; the gallery shows why a type is unavailable when its inputs are incompatible. Automatic layout displays the number of columns currently in use. Choose **Collapse settings to compare** to make more room, then **Show chart settings** to restore them. A manual column preference is retained even if the available width temporarily limits the number displayed.
+
 ![Separate sales and profit charts using one shared date axis](../../images/en-guide/multiple-charts.webp)
 
 Charts load as you approach them while scrolling. When you return to a small chart made from an uploaded file, Prism can reuse its recent result. Large charts and charts from connected data may be queried again. Up to four unfiltered sampled scatter plots with a shared numeric X axis can be requested together. Missing values and samples are handled independently for each Y column. Time axes and full-point mode use individual requests. Selecting points continues to filter other widgets after the chart is placed on a dashboard.

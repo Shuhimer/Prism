@@ -164,6 +164,19 @@ test('leaving a numeric role releases invalid values that are no longer editable
  assert.equal(next.max_points,undefined);assert.equal(next.bandwidth,0);
 });
 
+test('changing chart type retains compatible coordinates and clears inputs that have no role',()=>{
+ const temporalPoints={...config,kind:'scatter',x:'value',y:'time',group:'region'};
+ const bubble=chartDefaults(temporalPoints,'bubble',dataset);
+ assert.equal(bubble.x,'value');
+ assert.equal(bubble.y,'time');
+ assert.equal(bubble.group,'region');
+ const histogram=chartDefaults(temporalPoints,'histogram',dataset);
+ assert.equal(histogram.x,'');
+ assert.equal(histogram.y,'value');
+ assert.equal(histogram.group,'');
+ assert.deepEqual(chartInputIssues(histogram,dataset),[]);
+});
+
 test('ECDF maps numeric measure without category or aggregation requirements',()=>{
  const result=chartDefaults({...config,x:'time',x_type:'time',time_unit:'month',aggregation:'count',group:'region',bins:15},'ecdf',dataset);
  assert.equal(result.x,'');assert.equal(result.y,'value');assert.equal(result.group,'');assert.equal(result.bins,60);

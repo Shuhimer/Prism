@@ -1,3 +1,48 @@
+.dashboard-surface {
+  min-width: 0;
+  container: dashboard / inline-size;
+}
+
+/* Let the report chrome take its natural height so the stage uses the space left. */
+@media screen {
+  .report-surface { --report-page-padding: 22px; }
+  .home-report > .report-surface { --report-page-padding: 24px; }
+  @media (max-width: 700px) {
+    .report-surface { --report-page-padding: 14px; }
+    .home-report > .report-surface { --report-page-padding: 12px; }
+  }
+  @media (max-width: 1100px) {
+    .app-shell.presenting:has(> .agent-host-slot[data-mode=dock]) > .workspace-body {
+      container-type: size;
+    }
+    .app-shell.presenting:has(> .agent-host-slot[data-mode=dock]) .report-surface {
+      --report-viewport-height: 100cqh;
+    }
+  }
+  .report-surface:has(> .dashboard-export:not(.exporting) > .canvas-presenting:not(.canvas-width-fit)) {
+    display: flex;
+    flex-direction: column;
+    height: calc(var(--report-viewport-height, 100dvh) - 2 * var(--report-page-padding));
+  }
+  .report-surface > .dashboard-export:not(.exporting):has(> .canvas-presenting:not(.canvas-width-fit)),
+  .report-surface > .dashboard-export:not(.exporting) > .canvas-presenting:not(.canvas-width-fit) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .report-surface > :not(.dashboard-export),
+  .report-surface .report-context-row,
+  .report-surface .dashboard-links.filtering,
+  .report-surface .canvas-controls {
+    flex-shrink: 0;
+  }
+  .report-surface > .dashboard-export:not(.exporting) > .canvas-presenting:not(.canvas-width-fit) > .canvas-stage {
+    flex: 1 0 96px;
+    height: auto;
+    min-height: 96px;
+  }
+}
+
 /* Put the document title, layout switch and exit in a single report header. */
 .report-heading.report-command-bar {
   display: grid;
@@ -15,6 +60,8 @@
   min-width: 0;
   gap: 10px;
 }
+.report-identity > div { min-width: 0; }
+.report-command-bar .report-display-actions { flex-wrap: wrap; }
 .report-identity > svg {
   box-sizing: content-box;
   flex: none;
@@ -29,6 +76,8 @@
   line-height: 1.25;
 }
 .report-command-bar .report-return { grid-column: 3; }
+.report-return > svg { flex-shrink: 0; }
+[dir=rtl] .report-return > svg { transform: rotate(180deg); }
 .report-view-controls {
   display: inline-flex;
   align-items: stretch;
@@ -81,9 +130,9 @@
   border: 1px dashed var(--border);
   border-radius: 8px;
 }
-@media (max-width: 760px) {
+@container dashboard (max-width: 760px) {
   .report-heading.report-command-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; padding-block-end: 10px; }
-  .report-command-bar .report-return { grid-column: 2; grid-row: 1; max-width: 40vw; white-space: normal; }
+  .report-command-bar .report-return { grid-column: 2; grid-row: 1; max-width: 40cqw; white-space: normal; }
   .report-command-bar .report-display-actions { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
   .report-command-bar .report-identity { gap: 7px; }
   .report-command-bar .report-identity > svg { display: none; }
@@ -97,9 +146,10 @@
 .report-reading-item .canvas-content-widget{height:auto;overflow:visible;padding:16px}
 .report-reading-item.content{background:var(--surface);border:1px solid var(--divider);border-radius:8px;overflow-wrap:anywhere}
 .report-reading-item .canvas-content-widget img{max-width:100%;max-height:460px;object-fit:contain}
+.report-reading-item .canvas-content-widget.image img{width:auto;height:auto}
 .report-reading-item .analysis-widget-plot>.chart-canvas{min-height:300px}
 .report-reading-item .widget-tools{opacity:1;pointer-events:auto}
-@media(max-width:700px){.report-reading{gap:12px}.report-reading-item.visual{height:350px}.report-reading-item.table{height:380px}.report-reading-item .chart-canvas,.report-reading-item .chart-canvas canvas{touch-action:pan-y}}
+@container dashboard (max-width:700px){.report-reading{gap:12px}.report-reading-item.visual{height:350px}.report-reading-item.table{height:380px}.report-reading-item .chart-canvas,.report-reading-item .chart-canvas canvas{touch-action:pan-y}}
 @media print{.report-view-controls{display:none}.report-reading-item{height:400px}.report-reading-item.content,.report-reading-item.analysis,.report-reading-item.agent{height:auto}}
 
 .reading-export .dashboard-links.filtering{position:sticky;top:0;z-index:25;background:var(--surface);box-shadow:0 2px 8px var(--shadow)}

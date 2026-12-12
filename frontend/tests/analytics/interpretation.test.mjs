@@ -8,7 +8,9 @@ const root=new URL('../../src/features/analytics/interpretation/',import.meta.ur
 const read=async name=>readFile(new URL(name,root),'utf8');
 const moduleUrl=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const statsUrl=moduleUrl(compile(await read('statistics.ts')));
+const presentationUrl=moduleUrl(compile(await read('../analysisPresentation.ts')));
+const {pValueText,pValueCellText,pValueMetricText}=await import(presentationUrl);
+const statsUrl=moduleUrl(compile((await read('statistics.ts')).replace("'../analysisPresentation'",`'${presentationUrl}'`)));
 const {interpretStatistics}=await import(statsUrl);
 const modelsUrl=moduleUrl(compile(await read('models.ts')));
 let diagnostic=await readFile(new URL('../../src/features/analytics/diagnosticPresentation.ts',import.meta.url),'utf8');
@@ -98,6 +100,22 @@ test('statistical inference interprets only finite usable p-values and qualifies
  for(const value of [null,NaN,Infinity,-0.1,1.01])assert.doesNotMatch(interpretAnalysisResult(base('ttest',{metrics:[{label:'p-value',value}]})).join(' '),/interpretationStatFound/);
 });
 
+test('p-value formatting retains threshold precision and preserves the recorded numeric value and status',()=>{
+ assert.equal(pValueText(0.0009999),'p < 0.001');
+ assert.equal(pValueText(0.001),'p = 0.001');
+ assert.equal(pValueText(0.001002),'p = 0.001002');
+ assert.equal(pValueText(0.04999),'p = 0.04999');
+ assert.equal(pValueText(0.05001),'p = 0.05001');
+ assert.equal(pValueText(0),'p = 0');
+ assert.equal(pValueText(null),undefined);
+ assert.equal(pValueMetricText({label:'p-value',value:0,status:'underflow'},key=>key),'Below numerical precision');
+ const row={p_value:0,p_status:'underflow',p_value_holm:0.002};
+ assert.equal(pValueCellText('welch_anova','p_value_holm',row.p_value_holm,row,key=>key),'p = 0.002');
+ assert.equal(row.p_value_holm,0.002);
+ assert.equal(pValueCellText('correlation','p_value',0.00001,{},key=>key),undefined);
+ assert.equal(pValueMetricText({label:'Fitted CDF KS distance (no p-value)',value:0.001},key=>key),undefined);
+});
+
 test('Holm family summary, child interpretation, and failed-column status stay distinct',()=>{
  const child=base('ttest',{multiple_testing:{method:'Holm',family_size:2,available_p_values:2,status:'available'},metrics:[{label:'p-value (Holm)',value:0.02}]});
  const result=base('ttest',{multiple_testing:{method:'holm',family_size:2,available_p_values:2,status:'available'},column_results:[
@@ -142,10 +160,10 @@ test('public dashboard projection works when request parameters are omitted',()=
 test('named group comparisons give a direct answer using the recorded feature, group and family-wise p-value',()=>{
  for(const method of ['anova','welch_anova','ttest']) {
    const scoped=base(method,{parameters:{features:['sales'],group:'region'},metrics:[{label:'p-value',value:0.009}]});
-   assert.match(interpretAnalysisResult(scoped)[0],/interpretationGroupMeanDifference sales region interpretationGroupP 0\.009/);
+   assert.match(interpretAnalysisResult(scoped)[0],/interpretationGroupMeanDifference sales region interpretationGroupP p = 0\.009/);
    assert.match(interpretAnalysisResult({...scoped, metrics:[{label:'p-value',value:0.04999999}]})[0],/0\.04999999/);
    const corrected={...scoped,multiple_testing:{method:'Holm',family_size:10},metrics:[...scoped.metrics,{label:'p-value (Holm)',value:0.081}]};
-   assert.match(interpretAnalysisResult(corrected)[0],/interpretationGroupMeanInconclusive sales region interpretationGroupHolmP 0\.081 10/);
+   assert.match(interpretAnalysisResult(corrected)[0],/interpretationGroupMeanInconclusive sales region interpretationGroupHolmP p = 0\.081 10/);
    assert.doesNotMatch(interpretAnalysisResult({...corrected,metrics:scoped.metrics})[0],/interpretationGroupMeanDifference/);
  }
  const two=base('welch_anova',{welch_test:{feature:'income',group_column:'arm',p_value:0.03,test_status:'computed',group_count:2},metrics:[{label:'p-value',value:0.03}]});

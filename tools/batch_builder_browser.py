@@ -67,10 +67,48 @@ def run_browser(url, provider, output, rows):
         expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
         requests_before_batch=len(requests)
         page.get_by_role('button',name='다중 차트',exact=True).click()
-        selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True));selector.get_by_role('button',name='전체 선택',exact=True).click()
-        expect(selector.locator('.feature-toolbar')).to_contain_text('20 / 100');expect(page.locator('.batch-chart-card')).to_have_count(20)
-        per_row=page.get_by_label('행당 차트 수',exact=True);grid=page.locator('.batch-chart-grid')
+        selector=page.locator('.config-panel .feature-selector').filter(has=page.get_by_label('Y 컬럼 검색',exact=True))
+        per_row=page.get_by_label('행당 차트 수',exact=True)
         columns=lambda:int(page.evaluate("getComputedStyle(document.querySelector('.batch-chart-grid')).gridTemplateColumns.trim().split(/\\s+/).length"))
+        page.set_viewport_size({'width':1280,'height':720})
+        failed_once=False
+        chart_route=re.compile(r'/datasets/[^/]+/chart(?:\?|$)')
+        def fail_second_card(route):
+            nonlocal failed_once
+            if not failed_once and route.request.post_data_json.get('y')=='feature_02':
+                failed_once=True
+                route.fulfill(status=400,json={'detail':'Temporary preview failure'})
+            else:
+                route.continue_()
+        page.route(chart_route,fail_second_card)
+        selector.get_by_role('checkbox',name='feature_02',exact=True).check()
+        collapse=page.locator('.batch-settings-toggle')
+        collapse.click()
+        page.evaluate('window.scrollTo(0,0)')
+        expect(page.locator('.builder-layout > .config-panel')).to_be_hidden()
+        expect(per_row.locator('option:checked')).to_have_text(re.compile(r'2'))
+        expect(page.locator('.batch-chart-card')).to_have_count(2)
+        second=page.locator('.batch-chart-card').nth(1)
+        expect(second.get_by_role('alert')).to_contain_text('Temporary preview failure')
+        second.get_by_role('button',name='다시 시도',exact=True).click()
+        expect(second.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
+        expect(page.locator('.batch-chart-card').first.locator('.chart-canvas canvas').first).to_be_visible(timeout=30000)
+        assert columns()==2
+        boxes=[card.bounding_box() for card in page.locator('.batch-chart-card').all()]
+        assert all(box['y']>=0 and box['y']+box['height']<=720 for box in boxes),boxes
+        page.screenshot(path=str(output/'batch-compare-1280.png'))
+        expect(page.get_by_role('button',name='차트 2개 보내기',exact=True)).to_be_enabled()
+        layout_requests=len(requests)
+        select_value(per_row,'2')
+        page.wait_for_timeout(250)
+        assert len(requests)==layout_requests,'Changing the displayed column preference recomputed the comparison'
+        select_value(per_row,'auto')
+        collapse.click()
+        expect(selector.get_by_role('checkbox',name='feature_02',exact=True)).to_be_checked()
+        page.unroute(chart_route,fail_second_card)
+        page.set_viewport_size({'width':1600,'height':1100})
+        selector.get_by_role('button',name='전체 선택',exact=True).click()
+        expect(selector.locator('.feature-toolbar')).to_contain_text('20 / 100');expect(page.locator('.batch-chart-card')).to_have_count(20)
         page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(1200)
         batch_requests=lambda:requests[requests_before_batch:]
         initial=len({request.get('y') for request in batch_requests() if request.get('y')})
@@ -189,6 +227,10 @@ def run_browser(url, provider, output, rows):
         assert all(request.get('x')=='time' for request in scatter_requests)
         assert {request.get('y') for request in scatter_requests}=={'event_time',*(f'feature_{i:02}' for i in range(20))}
         large_card=page.locator('.batch-chart-card').filter(has=page.locator('h3',has_text='feature_19'))
+        # Screenshots of the column selector can scroll the document. Return to
+        # the top before checking that the last card is outside the lazy margin.
+        page.evaluate('window.scrollTo(0,0)')
+        page.wait_for_function("document.querySelector('.batch-chart-card:last-child').getBoundingClientRect().top > innerHeight + 120")
         expect(large_card.locator('.chart-canvas')).to_have_count(0)
         before_return=sum(request.get('y')=='feature_19' for request in requests)
         large_card.scroll_into_view_if_needed()

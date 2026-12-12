@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {api,post,number} from '../../api';
 import {HelpTip} from '../inputs/HelpTip';
 import {CategoryDistributionDialog} from '../tables/CategoryDistributionDialog';
@@ -19,7 +19,7 @@ import {useDistributions} from './useDistributions';
 import {DistributionColumnList} from './DistributionColumnList';
 import './datasetExplorer.css';
 type ColumnActions = {onPrepare?:(column:string)=>void;onSummarize:(column:string)=>void;onChart:(column:string)=>void};
-export function DatasetExplorer({dataset,onPrepare,onSummarize,onChart,onFocus}:{dataset:Dataset;onFocus?:(focus:ExplorationFocus)=>void}&ColumnActions){
+export function DatasetExplorer({dataset,onPrepare,onSummarize,onChart,onFocus,overview}:{dataset:Dataset;onFocus?:(focus:ExplorationFocus)=>void;overview:ReactNode}&ColumnActions){
   const version=useDatasetVersion(dataset.id);
   const [selection,setSelection]=useState<{datasetId:string;column:string;explicit:boolean}>({datasetId:dataset.id,column:dataset.columns[0]?.name||'',explicit:false});
   const column=selection.datasetId===dataset.id&&dataset.columns.some(item=>item.name===selection.column)?selection.column:dataset.columns[0]?.name||'';
@@ -28,7 +28,10 @@ export function DatasetExplorer({dataset,onPrepare,onSummarize,onChart,onFocus}:
   const setScope=(scope:DistributionScope)=>setScopeSelection({datasetId:dataset.id,scope});
   useEffect(()=>{onFocus?.({datasetId:dataset.id,tab:'distribution',selection:column?(selection.datasetId===dataset.id&&selection.explicit?'explicit':'default'):'none',column:column||undefined,scope});},[dataset.id,column,selection.datasetId,selection.explicit,scope.mode,scope.row_limit,onFocus]);
   const identity=JSON.stringify([selectedWorkspace(),dataset.id,version,dataset.managed_source?.current_version_id,scope]);
-  return <><DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/><DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column,explicit:true})} onPrepare={onPrepare} onSummarize={onSummarize} onChart={onChart}/></>;
+  return <div className="distribution-explorer">
+    <div className="distribution-toolbar">{overview}<DistributionScopeControls key={JSON.stringify([dataset.id,scope])} scope={scope} onApply={setScope}/></div>
+    <DistributionBrowser key={identity} scope={scope} dataset={dataset} column={column} onColumn={column=>setSelection({datasetId:dataset.id,column,explicit:true})} onPrepare={onPrepare} onSummarize={onSummarize} onChart={onChart}/>
+  </div>;
 }
 function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onApply:(scope:DistributionScope)=>void}){
   const [mode,setMode]=useState(scope.mode),[limit,setLimit]=useState(String(scope.row_limit));
@@ -44,7 +47,12 @@ function DistributionScopeControls({scope,onApply}:{scope:DistributionScope;onAp
 }
 function DistributionBrowser({dataset,column,onColumn,scope,onPrepare,onSummarize,onChart}:{dataset:Dataset;column:string;onColumn:(column:string)=>void;scope:DistributionScope}&ColumnActions){
   const root=useRef<HTMLDivElement>(null);
-  function choose(name:string,reveal=false){onColumn(name);if(reveal&&window.matchMedia('(max-width:600px)').matches)requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));}
+  function choose(name:string,reveal=false){
+    onColumn(name);
+    if(reveal&&root.current?.querySelector<HTMLElement>('.distribution-back')?.offsetWidth){
+      requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('.distribution-detail')?.scrollIntoView({block:'start'}));
+    }
+  }
   function back(){const field=root.current?.querySelector<HTMLInputElement>('input[type=search]');field?.parentElement?.scrollIntoView({block:'start'});field?.focus({preventScroll:true});}
   const [visible,setVisible]=useState<string[]>([]);
   const cache=useDistributions(dataset.id,[column,...visible].filter(Boolean),scope);

@@ -33,7 +33,28 @@ with sync_playwright() as pw:
  expect(page.get_by_role('menuitem',name='새 대시보드',exact=True)).to_be_enabled()
  page.get_by_role('menuitem',name='대시보드 삭제',exact=True).click()
  dialog=page.get_by_role('dialog',name='대시보드 삭제',exact=True);expect(dialog).to_be_visible();dialog.get_by_role('button',name='취소',exact=True).click()
- toolbar.get_by_role('button',name='보고 보기',exact=True).click();expect(toolbar).to_have_count(0);page.keyboard.press('Escape');expect(toolbar.get_by_role('button',name='보고 보기',exact=True)).to_be_focused()
+ writes=[];page.on('request',lambda request:writes.append(request.url) if request.method=='PUT' and '/api/dashboards/' in request.url else None)
+ page.set_viewport_size({'width':1280,'height':720})
+ page.get_by_role('button',name='확대',exact=True).click()
+ transform=page.locator('.canvas-world').evaluate('(node)=>node.style.transform')
+ toolbar.get_by_role('button',name='보고 보기',exact=True).click();expect(toolbar).to_have_count(0)
+ expect(page.get_by_role('button',name='가로폭 맞춤',exact=True)).to_have_attribute('aria-pressed','true')
+ page.get_by_role('button',name='한 화면 맞춤',exact=True).click()
+ assert page.locator('.canvas-stage').evaluate("""stage=>{
+  const view=stage.getBoundingClientRect();
+  return view.top>=0 && view.bottom<=innerHeight && [...stage.querySelectorAll('.canvas-item')].every(widget=>{
+   const box=widget.getBoundingClientRect();
+   return box.left>=view.left-1 && box.right<=view.right+1 && box.top>=view.top-1 && box.bottom<=view.bottom+1;
+  });
+ }""")
+ page.set_viewport_size({'width':390,'height':844})
+ expect(page.locator('.report-reading [data-reading-widget-id]')).to_have_count(9)
+ page.get_by_role('button',name='캔버스',exact=True).click()
+ expect(page.get_by_role('combobox',name='캔버스 맞춤')).to_have_value('all')
+ page.set_viewport_size({'width':1280,'height':720})
+ page.keyboard.press('Escape');expect(toolbar.get_by_role('button',name='보고 보기',exact=True)).to_be_focused()
+ assert page.locator('.canvas-world').evaluate('(node)=>node.style.transform')==transform
+ assert not writes,writes
  for width in [1600,1024,390]:
   page.set_viewport_size({'width':width,'height':1050});page.evaluate('window.scrollTo(0,0)')
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
