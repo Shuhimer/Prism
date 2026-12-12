@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';
 const source=await readFile(new URL('../../src/features/connections/incrementalForm.ts',import.meta.url),'utf8');const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;const {freshIncremental,validIncremental,incrementalConfig,simpleIncrementalSql}=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 test('new incremental registrations are bounded and require reliable cursor and period columns',()=>{
  const value={...freshIncremental(),enabled:true,key:'id',watermark:'wm',confirmed:true};

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const load=async(path,patch=s=>s)=>{const source=await readFile(new URL(path,import.meta.url),'utf8');const js=ts.transpileModule(patch(source),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));};
 globalThis.__react=undefined;
 const {pollDelay}=await load('../../src/lib/pollBackoff.ts');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 const source = await readFile(new URL('../../src/features/connections/SourceTypeIcon.tsx', import.meta.url), 'utf8');
 let js = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX}}).outputText;

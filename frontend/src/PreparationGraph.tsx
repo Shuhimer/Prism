@@ -2,7 +2,7 @@ import {nodeDescription,NodeIcon,nodeAppearance,nodeGroups,nodeGroupLabel} from 
 import { IconAction } from './features/inputs/IconAction';
 import { useLocale, t, tx } from './i18n';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, useNodeConnections, useNodesInitialized, type Node, type NodeProps, type NodeChange } from '@xyflow/react';
+import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, useNodeConnections, useNodesInitialized, type Node, type NodeProps, type NodeChangeset } from '@xyflow/react';
 import { GripVertical, LayoutGrid, Workflow } from 'lucide-react';
 import { canConnect, layoutGraph, inputs } from './preparationGraph';
 import { resizePreparationViewport, revealPreparationNode } from './preparationViewport';
@@ -60,7 +60,8 @@ function Graph({revision,items,active,sourceName,busy,states,onSelect,onMove,onC
   },[]);
   // Controlled nodes must retain measured dimensions when the recipe recreates them.
   const [measurements,setMeasurements]=useState<Record<string,{width:number;height:number}>>({});
-  function measure(changes:NodeChange<Card>[]) {
+  function measure(changeset:NodeChangeset<Card>) {
+    const changes=changeset.toArray();
     if (!busy) for (const change of changes) {
       if (change.type==='select' && change.selected) onSelect(change.id.replace(/^output:/,''));
       if (change.type==='position' && change.position && change.id!=='source' && !change.id.startsWith('output:')) onMove(change.id,change.position.x,change.position.y);

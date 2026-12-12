@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const source=await readFile(new URL('../../src/ThemeToggle.tsx',import.meta.url),'utf8');
 const ast=ts.createSourceFile('ThemeToggle.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const apply=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='applyTheme');

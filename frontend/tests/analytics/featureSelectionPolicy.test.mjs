@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from '@typescript/typescript6';import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/featureSelectionPolicy.ts',import.meta.url),'utf8');
 const injected=injectAdditionalModule(source);
 const {descriptiveInitialFeatures,analysisFeatureLimit,compatibleAnalysisFeatures,analysisRoleColumns,orderColumnCompatible,categoryColumnCompatible,numericRoleOptions,compatibleAnalysisGroup}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(injected,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));

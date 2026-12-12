@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {injectAdditionalModule,generatedAnalysisCatalog} from './catalogTestSupport.mjs';
 const source=await readFile(new URL('../../src/features/analytics/evaluation.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(injectAdditionalModule(source),{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;

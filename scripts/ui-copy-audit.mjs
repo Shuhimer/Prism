@@ -1,5 +1,5 @@
 /** Inventory every TS/TSX user-facing literal without rewriting data/API keys. */
-import ts from '../frontend/node_modules/typescript/lib/typescript.js';
+import ts from '../frontend/node_modules/@typescript/typescript6/lib/typescript.js';
 import {readdirSync,readFileSync,writeFileSync} from 'node:fs';
 const files=readdirSync('frontend/src').filter(f=>/\.tsx?$/.test(f)),items=[];
 for(const file of files){

@@ -211,7 +211,8 @@ def import_relational(spec:dict):
         with engine.connect() as conn, ExitStack() as execution_resources:
             from .features.connections.drivers import execution_deadline
             execution_deadline(conn,dialect,timeout,execution_resources)
-            cols=inspect(conn).get_columns(table_name,schema=schema_name)
+            from .features.connections.drivers import reflect_columns
+            cols=reflect_columns(conn,dialect,table_name,schema_name)
             arrow=relational_schema(cols)
             preparer=engine.dialect.identifier_preparer
             query=text('SELECT * FROM '+preparer.quote_schema(schema_name)+'.'+preparer.quote(table_name))

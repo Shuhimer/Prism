@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const compile=source=>'data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
 const contract=compile(await readFile(new URL('../../src/features/charts/builderContract.ts',import.meta.url),'utf8'));
 const source=(await readFile(new URL('../../src/features/charts/recommendationRoles.ts',import.meta.url),'utf8')).replace("'./builderContract'",JSON.stringify(contract));

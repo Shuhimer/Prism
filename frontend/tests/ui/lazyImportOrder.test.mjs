@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 async function files(folder){
  const found=[];

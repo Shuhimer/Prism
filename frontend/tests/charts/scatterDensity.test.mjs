@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 async function moduleUrl(file,imports={}) {
  let source=await readFile(new URL(`../../src/features/charts/${file}.ts`,import.meta.url),'utf8');

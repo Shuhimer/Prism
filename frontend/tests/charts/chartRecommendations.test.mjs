@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 const load=async path=>import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(await readFile(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
 const {rankChartColumns,recommendChartColumns:recommend}=await load('../../src/features/charts/chartRecommendations.ts');
 const base={kind:'bar',title:'Test',x:'',y:'',group:'',size:'',aggregation:'sum',bins:15,color:'#123456',filter_column:'',filter_op:'eq',filter_value:''};
