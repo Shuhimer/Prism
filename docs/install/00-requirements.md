@@ -72,7 +72,7 @@ See [cluster capacity](reference/cluster-capacity.md) for rolling updates, HPA/K
 
 Parquet queries use S3 **range reads**. Queries can fetch only required bytes. Upload conversion, certain connectors, exports and spill still need full-file scratch space. The range cache defaults to 64 MiB per process, separate from decoding and computation. Extra Pods increase job concurrency. Each individual job runs within one Pod.
 
-The 100-million-row test used highly compressible synthetic data with four columns. Measure your own wider workload. [Test conditions and results](https://github.com/Shuhimer/prism/blob/main/docs/validation/scale.md)
+The 100-million-row test used highly compressible synthetic data with four columns. Measure your own wider workload. [Test conditions and results](https://github.com/Shuhimer/prism/blob/master/docs/validation/scale.md)
 
 ## Network and credentials
 

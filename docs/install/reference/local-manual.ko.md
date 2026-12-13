@@ -103,4 +103,4 @@ make cluster-down
 
 먼저 소스 설치의 `make setup`을 완료해야 한다. 도구는 로컬 Docker 소켓 `/var/run/docker.sock`을 사용하며 PostgreSQL 17, RabbitMQ 4.1, SeaweedFS 3.85 이미지를 가져온다. 호스트의 15432, 15672, 15673, 19000 및 테스트 API 18080/18081 포트가 비어 있어야 한다. `make cluster-test`만으로 모든 opt-in 브라우저·백업·격리 Python 테스트가 켜지지는 않는다. 전체 CI 조건은 [개발 가이드](../../development/README.ko.md)를 따른다.
 
-시험 자격증명은 `.cluster-local/`에 생성되므로 Git에 넣지 않는다. 이 도구는 브라우저 사용자용 OIDC 환경을 자동 설치하지 않는다. 자세한 검증 조건은 [cluster 문서](../../architecture/cluster.md)를 참고한다.
+시험 자격증명은 `.cluster-local/`에 생성되므로 Git에 넣지 않는다. 이 도구는 브라우저 사용자용 OIDC 환경을 자동 설치하지 않는다. 자세한 검증 조건은 [cluster 문서](../../architecture/cluster.ko.md)를 참고한다.

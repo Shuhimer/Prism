@@ -17,9 +17,9 @@ For an internal deployment with a company identity provider or people directory,
 
 ## Using the installer
 
-Run `bash scripts/install.sh --help` for options. Choose `local` (default), `docker` or `cluster`. Use `--dry-run` to preview local actions or the rendered cluster configuration.
+Run `bash scripts/install.sh --help` for options. Choose `local` (default), `docker` or `cluster`. Use `--dry-run` to preview local actions or validate the cluster chart offline. Cluster dry-run renders the chart internally but does not print the manifests or check the cluster and runtime Secret.
 
-Precedence is **command-line options → exported environment → environment file → defaults**. Pass a file with `--env-file PATH`. Write one `KEY=VALUE` per line. Blank lines and separate `#` comment lines are ignored. Matching outer quotes are removed. Literal `$`, `#`, `=` and backslashes inside values are preserved. Keep secrets outside the repository in a file readable only by its owner. [Local example](examples/local-install.env.example) · [Cluster example](examples/cluster-install.env.example)
+Precedence is **command-line options → exported environment → environment file → defaults**. Pass a file with `--env-file PATH`. Write one `KEY=VALUE` per line. Blank lines and separate `#` comment lines are ignored. Matching outer quotes are removed. Literal `$`, `#`, `=` and backslashes inside values are preserved; values are not expanded and inline comments are part of the value. Duplicate keys are rejected. The file accepts `PRISM_*`, `DATA_VIZ_*`, `PYTHON`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`; `PRISM_ROOT` and `PRISM_ENV_FILE` are reserved. Keep secrets outside the repository in a file readable only by its owner. [Local example](examples/local-install.env.example) · [Cluster example](examples/cluster-install.env.example)
 
 On Windows, use Bash in WSL2. Scripts extracted from a ZIP also work with `bash scripts/install.sh` and `bash scripts/run-local.sh`.
 
@@ -36,18 +36,18 @@ On Windows, use Bash in WSL2. Scripts extracted from a ZIP also work with `bash 
 
 ## Get the source
 
-Choose **Code → Download ZIP** in the [Prism repository](https://github.com/Shuhimer/prism), extract it and open a terminal in the directory containing `scripts/install.sh` and `Dockerfile`. For example, for a main-branch ZIP:
+Choose **Code → Download ZIP** in the [Prism repository](https://github.com/Shuhimer/Prism), extract it and open a terminal in the directory containing `scripts/install.sh` and `Dockerfile`. For example, for a master-branch ZIP:
 
 ```bash
-unzip prism-main.zip
-cd prism-main
+unzip Prism-master.zip
+cd Prism-master
 ```
 
 Archive and directory names depend on the branch. The archive includes installation sources, locks, Dockerfiles, Helm configuration, guides and tools for operational checks, backup, recovery and Python isolation. For development tests, benchmarks, browser QA and validation records, clone the repository.
 
 ```bash
-git clone https://github.com/Shuhimer/prism.git
-cd prism
+git clone https://github.com/Shuhimer/Prism.git
+cd Prism
 ```
 
 From the repository root, follow [Local installation](01-local.md) or [Team installation](02-cluster.md). For a team deployment with AI, Python and email, follow [Full installation](08-full-service.md).

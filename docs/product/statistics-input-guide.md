@@ -2,7 +2,7 @@
 
 English · [한국어](statistics-input-guide.ko.md)
 
-[Analysis guide](analysis-guide.md) · [User guide](user-guide.md) · [Model input review](https://github.com/Shuhimer/prism/blob/main/docs/validation/analysis-model-input-result-review.md) · [Statistical screen review](https://github.com/Shuhimer/prism/blob/main/docs/validation/audit36-statistics.md)
+[Analysis guide](analysis-guide.md) · [User guide](user-guide.md) · [Model input review](https://github.com/Shuhimer/prism/blob/master/docs/validation/analysis-model-input-result-review.md) · [Statistical screen review](https://github.com/Shuhimer/prism/blob/master/docs/validation/audit36-statistics.md)
 
 Methods with similar inputs or interpretations are grouped here even if they appear in different menu areas.
 

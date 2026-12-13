@@ -24,7 +24,7 @@ local 서버가 종료되면 이미 실행 중이던 native 연산을 되살리�
 
 대화 작업의 총 모델 호출·토큰 예산은 기본적으로 제한이 없다. 관리자가 한도를 지정하면 요약 호출을 포함해 적용한다. 모델 호출 전 예상 사용량을 예약하고 공급자의 유효한 total_tokens가 있으면 보정한다. 모델별 1M 컨텍스트/80% compact와 전체 run 예산은 서로 다른 한도다. 워커는 대화와 도구 결과를 체크포인트에 저장하고 다음 단계로 넘긴다. 모델의 원본 내부 추론은 체크포인트에서 제외한다. 기본 이력 보존은 30일이고 관리자 정책에서 변경한다. 활성 실행은 삭제 대상에서 제외하며 `ready`, `waiting_user`, `paused`를 포함한 비활성 이력은 마지막 변경 이후 보존 기간이 지나면 정리된다. 이력 삭제는 별도 생성 데이터셋/대시보드의 삭제 정책을 대체하지 않는다.
 
-현재 검증 근거는 `backend/tests/ai/test_agent_runs_contract.py`, `test_questions_compaction.py`, `test_compaction_references.py`와 [실제 API 경로 계약 E2E](https://github.com/Shuhimer/prism/blob/main/docs/validation/agent-contract-e2e.md)를 함께 확인한다. 과거 테스트 개수와 이번 구현의 전체 테스트 수를 합산하지 않는다. 결정적 SSE/provider 대역은 전송·도구·저장 계약의 근거이며 운영 모델의 분석 품질 보증은 아니다.
+현재 검증 근거는 `backend/tests/ai/test_agent_runs_contract.py`, `test_questions_compaction.py`, `test_compaction_references.py`와 [실제 API 경로 계약 E2E](https://github.com/Shuhimer/Prism/blob/master/docs/validation/agent-contract-e2e.md)를 함께 확인한다. 과거 테스트 개수와 이번 구현의 전체 테스트 수를 합산하지 않는다. 결정적 SSE/provider 대역은 전송·도구·저장 계약의 근거이며 운영 모델의 분석 품질 보증은 아니다.
 
 ## 분석 완료 후 자동 이어가기
 

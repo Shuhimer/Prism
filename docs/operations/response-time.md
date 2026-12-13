@@ -80,7 +80,7 @@ Prism API는 브라우저가 gzip을 허용하면 8KiB 이상인 데이터셋 �
 - 큰 분석은 [모델별 처리 범위](../product/analysis-scope.md)를 사용합니다. 표본·최근 구간·전체 집계는 통계적 의미가 다르므로 임의로 바꾸지 않습니다.
 - 내보내기는 화면 밖 위젯까지 활성화해 준비를 기다립니다. 지연 렌더링을 활성화한 뒤 실제 이미지·예약 보고서에도 모든 객체가 포함되는지 검증합니다.
 
-[2026-11-16 점검·측정 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/latency-ux-review-20261116.md) · [운영 배포 인수](production-readiness.md)
+[2026-11-16 점검·측정 기록](https://github.com/Shuhimer/prism/blob/master/docs/validation/latency-ux-review-20261116.md) · [운영 배포 인수](production-readiness.md)
 
 ## 대용량 산점도와 밀도 집계
 

@@ -64,7 +64,7 @@ python tools/backup_restore.py validate /secure-backups/prism-20261102 \
 
 exit 0은 수행한 단계 통과, 1은 실패, 2는 필수 검증 근거 부족, 130은 사용자 중단이다. 상태 기록을 쓸 수 없는 경우에도 성공을 출력하지 않는다. restore/rehearse 실패 시 대상이 부분 복원 상태일 수 있다. `traffic_reopen_approved`는 항상 false이며 도구가 서비스 트래픽을 열지 않는다. 단계 시간은 DB dump/객체 복사/DB restore/descriptor 갱신/검증 비용을 구분한다. `snapshot_age_seconds`는 백업 기록 이후 경과 시간이고 전체 `elapsed_seconds`는 이 도구의 실행 시간이다. 서비스 중단부터 복구 완료까지의 운영 RPO/RTO를 대신하지 않는다.
 
-[격리 복원 증거](https://github.com/Shuhimer/prism/blob/main/docs/validation/recovery-rehearsal-20261106.md)는 작은 실제 PostgreSQL/S3 fixture의 결과다. 온라인 백업·WAL 보관·PITR은 이번 기능이 아니다. PostgreSQL WAL과 객체 버전/GC의 일관 복구 지점, 허용 RPO/RTO를 운영 요구로 확정한 뒤 별도 설계한다.
+[격리 복원 증거](https://github.com/Shuhimer/prism/blob/master/docs/validation/recovery-rehearsal-20261106.md)는 작은 실제 PostgreSQL/S3 fixture의 결과다. 온라인 백업·WAL 보관·PITR은 이번 기능이 아니다. PostgreSQL WAL과 객체 버전/GC의 일관 복구 지점, 허용 RPO/RTO를 운영 요구로 확정한 뒤 별도 설계한다.
 
 ## 저장소 검증 기록
 

@@ -54,7 +54,7 @@ cluster의 `GET /api/operations`와 운영자 metrics CLI에 영속 AI 작업의
 - `agent_max_phase`: 보관된 작업의 최대 진행 단계.
 - `agent_oldest_active_update_seconds`: queued/submitting/running/waiting_jobs 작업의 가장 오래된 갱신 경과 시간. 사용자 답변 대기·검토 대기·paused는 실행 정체로 계산하지 않는다.
 
-이 집계는 상태 관측의 기본값이다. run/job 연결과 기존 worker queue/execute 측정치를 함께 봐야 원인을 구분할 수 있으며, 하나의 경과 시간만으로 작업을 실패 처리하지 않는다. Prometheus exporter 추가 설치 없이 기존 textfile CLI를 재사용한다. [넓은 데이터 HTTP 기준선](https://github.com/Shuhimer/prism/blob/main/docs/validation/http-wide-baseline.md)은 실제 요청·worker 대기·연산·응답 바이트와 메모리 측정의 재현 방법을 제공한다.
+이 집계는 상태 관측의 기본값이다. run/job 연결과 기존 worker queue/execute 측정치를 함께 봐야 원인을 구분할 수 있으며, 하나의 경과 시간만으로 작업을 실패 처리하지 않는다. Prometheus exporter 추가 설치 없이 기존 textfile CLI를 재사용한다. [넓은 데이터 HTTP 기준선](https://github.com/Shuhimer/prism/blob/master/docs/validation/http-wide-baseline.md)은 실제 요청·worker 대기·연산·응답 바이트와 메모리 측정의 재현 방법을 제공한다.
 
 ### 작업 종류별 접수 예산과 사용자 한도
 

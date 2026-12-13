@@ -6,7 +6,7 @@
 
 ## 1. 서버 중심 데이터 처리와 실행 분리
 
-Parquet와 Polars lazy/streaming 처리를 기본으로 하고, spill이 필요한 경로는 DuckDB를 보조로 사용합니다. 브라우저에는 제한된 조회·집계·표본을 전달합니다. API·Celery worker·dispatcher를 분리하고 PostgreSQL 작업 상태, lease/fencing, S3 immutable 파일로 재시도와 다중 API를 지원합니다. Pod 확장은 작업 동시성을 늘리며 단일 쿼리 분산 처리가 아닙니다. [클러스터 구조](../cluster.md)
+Parquet와 Polars lazy/streaming 처리를 기본으로 하고, spill이 필요한 경로는 DuckDB를 보조로 사용합니다. 브라우저에는 제한된 조회·집계·표본을 전달합니다. API·Celery worker·dispatcher를 분리하고 PostgreSQL 작업 상태, lease/fencing, S3 immutable 파일로 재시도와 다중 API를 지원합니다. Pod 확장은 작업 동시성을 늘리며 단일 쿼리 분산 처리가 아닙니다. [클러스터 구조](../cluster.ko.md)
 
 ## 2. 데이터 기준과 명시적 재실행
 
@@ -26,7 +26,7 @@ SQL 온라인 데이터는 같은 ID의 전체 스냅샷 갱신을 사용하고 
 
 ## 6. 기능 계약에 포함하는 검증
 
-의존성 잠금·신규 설치, 두 엔진, 다중 API·worker, 권한·보존, 브라우저, 이미지·Helm 검사를 유지합니다. 작업 입력·결과로 복귀할 수 있는 경로와 단계별 성능 진단을 제공합니다. 일반적인 1억 행 SLA나 외부 공급자 전체의 실계정 검증을 선언하지 않습니다. [검증 범위](https://github.com/Shuhimer/prism/blob/main/docs/validation/README.ko.md)
+의존성 잠금·신규 설치, 두 엔진, 다중 API·worker, 권한·보존, 브라우저, 이미지·Helm 검사를 유지합니다. 작업 입력·결과로 복귀할 수 있는 경로와 단계별 성능 진단을 제공합니다. 일반적인 1억 행 SLA나 외부 공급자 전체의 실계정 검증을 선언하지 않습니다. [검증 범위](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.ko.md)
 
 ## 후속 검토 범위
 

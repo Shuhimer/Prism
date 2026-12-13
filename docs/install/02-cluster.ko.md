@@ -49,7 +49,7 @@ Secret의 공급 방법을 정한다.
 
 **4. 설정 확인과 배포**
 
-먼저 설정을 렌더링해 확인한다. 이 단계는 Helm과 Python 3로 차트를 오프라인 검사한다. 두 번째 명령은 선택한 Kubernetes context에 실제로 설치·업그레이드한다.
+먼저 Helm과 Python 3로 차트를 오프라인 검사한다. dry-run은 렌더링된 매니페스트를 출력하거나 클러스터 접근과 런타임 Secret을 확인하지 않는다. 매니페스트를 살펴보려면 [수동 Helm 절차](reference/helm-manual.ko.md)를 이용한다. 두 번째 명령은 선택한 Kubernetes context에 실제로 설치·업그레이드한다.
 
 ```bash
 bash scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run

@@ -21,11 +21,22 @@
 
 AI 모델을 연결하면 에이전트가 사용자의 권한 안에서 데이터셋 메타데이터를 살펴보고, 필요한 내용을 되묻고, 분석을 실행해 대시보드를 만들 수 있습니다. [에이전트 사용법](docs/product/agent-app-control.ko.md)
 
+## 로컬에서 시작하기
+
+단일 사용자 환경에는 Bash, GNU Make, Python 3.12, Node.js 22 이상과 npm이 필요합니다. 저장소 루트에서 실행하세요.
+
+```bash
+bash scripts/install.sh --mode local
+bash scripts/run-local.sh
+```
+
+http://127.0.0.1:8000을 열고 [첫 대시보드 만들기](docs/product/guide/first-dashboard.ko.md)를 따라 하세요. 로컬 데이터의 기본 위치는 `backend/.local/`입니다. Docker와 데이터 저장 위치는 [로컬 설치](docs/install/01-local.ko.md)에서 확인할 수 있습니다.
+
 ## 서비스 아키텍처
 
 React·TypeScript 클라이언트는 차트 렌더링, 표 탐색, 대시보드 조작을 담당합니다. FastAPI는 접근 권한을 확인하고 서버에서 데이터를 조회합니다. 컬럼 연산에는 Parquet와 Polars를 사용하며, 중간 결과를 디스크에 기록해야 하는 일부 조회에는 DuckDB를 사용합니다.
 
-다음은 팀 배포에서 백그라운드 작업이 실행되는 경로입니다. 대화형 조회는 API가 직접 처리할 수도 있습니다.
+다음은 팀 배포에서 백그라운드 작업이 실행되는 경로입니다. 대화형 조회는 API가 직접 처리할 수도 있습니다. [아키텍처 상세](docs/architecture/service.ko.md)
 
 ```mermaid
 flowchart TD
@@ -54,6 +65,6 @@ flowchart TD
 | 팀원이 각자 로그인하는 서비스 설치하기 | [설치 요구사항](docs/install/00-requirements.ko.md) · [Kubernetes 설치](docs/install/02-cluster.ko.md) |
 | 데이터를 올려 첫 대시보드 만들기 | [화면으로 따라 하는 사용자 가이드](docs/product/user-guide.ko.md) |
 | 계정·권한·보고서·백업 관리하기 | [계정과 역할](docs/product/accounts.ko.md) · [운영 가이드](docs/operations/README.ko.md) |
-| 서비스 구조와 개발·검증 절차 확인하기 | [서비스 아키텍처](docs/architecture/service.md) · [개발 가이드](docs/development/README.ko.md) |
+| 서비스 구조와 개발·검증 절차 확인하기 | [서비스 아키텍처](docs/architecture/service.ko.md) · [개발 가이드](docs/development/README.ko.md) |
 
 외부 배포·재사용 조건은 저장소 소유자에게 문의하세요. [변경 내역](CHANGELOG.md) · [보안 정책](SECURITY.ko.md)

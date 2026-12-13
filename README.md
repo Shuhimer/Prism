@@ -21,11 +21,22 @@ English · [한국어](README.ko.md)
 
 An optional AI agent can inspect workspace metadata, ask follow-up questions, run analyses and create dashboards using the caller’s permissions. [Working with the agent](docs/product/agent-app-control.md)
 
+## Start locally
+
+For a single-user workspace, install Bash, GNU Make, Python 3.12, Node.js 22 or later and npm. From the repository root run:
+
+```bash
+bash scripts/install.sh --mode local
+bash scripts/run-local.sh
+```
+
+Open http://127.0.0.1:8000 and follow the [first dashboard tutorial](docs/product/guide/first-dashboard.md). Your local data defaults to `backend/.local/`. For Docker and persistent storage options, follow the [local installation guide](docs/install/01-local.md).
+
 ## Architecture
 
 The React and TypeScript client handles chart rendering, table navigation and dashboard interactions. FastAPI checks access and runs queries on the server. Prism uses Parquet and Polars for columnar processing and DuckDB for selected queries, including operations that can spill to disk.
 
-The diagram follows a background job in a team deployment. Interactive queries can also be served directly by the API.
+The diagram follows a background job in a team deployment. Interactive queries can also be served directly by the API. [Service architecture](docs/architecture/service.md)
 
 ```mermaid
 flowchart TD

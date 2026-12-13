@@ -25,8 +25,10 @@ Find the region with the highest sales, then click that region to see its monthl
 
 1. In Chart builder, create a **line chart** from the same dataset. Choose `Date` for X, **Month** as the time unit, `Sales` for Y, and **Sum**. If the time unit option is missing, check the type of `Date` in Data exploration.
 2. Send the chart to the same dashboard and open it for placement. In the unplaced list, choose the action to place both widgets automatically. Drag or resize either chart.
-3. Enable widget interactions and click a region’s bar. The active filters should show that region, and the line should show only its sales. Clear the filter to see all regions again.
+3. Turn on **Widget linking** with the chain icon in the dashboard toolbar, then click a region’s bar. The applied filters should show that region, and the line should show only its sales. Click the bar again or choose **Reset all** to see all regions again.
 4. Open report view to hide the editing tools. To extend this report, add total sales, total profit, transaction count, a sales-by-channel chart, or a table of individual transactions.
+
+If the line does not change, check that both charts use the same dataset and that the line widget has **Receive dashboard filters** enabled in its selected-widget settings.
 
 ![An English sales report with region, monthly trend, channel, and profit charts](../../images/en-guide/dashboard-report.webp)
 

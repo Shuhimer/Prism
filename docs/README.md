@@ -10,7 +10,7 @@ New to Prism? Start with the [user guide](product/user-guide.md). If you are ins
 | Build your first dashboard | [Hands-on tutorial](product/guide/first-dashboard.md) | [Explore data](product/data-exploration.md), [chart builder](product/charts.md), [dashboards](product/dashboards.md) |
 | Choose a test or model | [Analysis guide](product/analysis-guide.md) | [Select inputs](product/statistics-input-guide.md), [interpret results and simulate](product/analytics.md) |
 | Operate the service | [Operations guide](operations/README.md) | [Accounts and permissions](product/accounts.md), [deployment checks](install/06-operations.md) |
-| Change and test code | [Developer guide](development/README.md) | [Architecture decisions](architecture/decisions/README.md) |
+| Change and test code | [Developer guide](development/README.md) | [Service architecture](architecture/service.md), [architecture decisions](architecture/decisions/README.md) |
 
 ## Find a feature
 
@@ -20,4 +20,4 @@ New to Prism? Start with the [user guide](product/user-guide.md). If you are ins
 - **Sharing and automation.** [Scheduled reports](product/report-schedules.md), [AI agent controls](product/agent-app-control.md).
 - **Your workspace.** [Home and workspaces](product/workspaces.md), [language and time zone](product/localization.md).
 
-[Feature reference](product/reference/README.md) · [Historical validation records](https://github.com/Shuhimer/Prism/blob/main/docs/validation/README.md)
+[Feature reference](product/reference/README.md) · [Historical validation records](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.md)

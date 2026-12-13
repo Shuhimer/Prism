@@ -43,7 +43,7 @@ make check
 
 `backend/tests/local_services`는 실제 DB, HTTPS/REST, SSH/SFTP, STARTTLS SMTP, OIDC 제공자와 스토리지 에뮬레이터를 실행하는 선택 검사입니다. `PRISM_RUN_LOCAL_SERVICES=1`로 켜며 기본 단위 테스트 실행에서는 외부 컨테이너를 만들지 않습니다. Docker는 로컬 소켓만 사용하고 테스트마다 임의 이름·임시 암호·루프백 포트를 사용합니다. 메일 검사는 실제 5분 예약 경과를 기다립니다.
 
-실행 명령, 의존성, 서비스별 성공 범위와 디스크·이미지 접근·Kubernetes 제약은 [로컬 서비스 통합 검증](https://github.com/Shuhimer/prism/blob/main/docs/validation/local-integrations.md)에 기록합니다. 공용 PostgreSQL schema fixture는 `tests/support/cluster_database.py`, 프로토콜 서버는 `tests/support/local_protocols.py`에서 공유합니다.
+실행 명령, 의존성, 서비스별 성공 범위와 디스크·이미지 접근·Kubernetes 제약은 [로컬 서비스 통합 검증](https://github.com/Shuhimer/prism/blob/master/docs/validation/local-integrations.md)에 기록합니다. 공용 PostgreSQL schema fixture는 `tests/support/cluster_database.py`, 프로토콜 서버는 `tests/support/local_protocols.py`에서 공유합니다.
 
 ## 전체 회귀와 실제 인프라 검사
 

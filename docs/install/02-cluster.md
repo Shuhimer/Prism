@@ -49,7 +49,7 @@ Choose how to provide the Secret.
 
 **4. Check and deploy**
 
-Render and inspect the configuration offline using Helm and Python 3. The second command installs or upgrades the release in the selected context.
+Validate the chart offline using Helm and Python 3. The dry run does not print the rendered manifests or verify cluster access or the runtime Secret. To inspect manifests, use the [manual Helm procedure](reference/helm-manual.md). The second command installs or upgrades the release in the selected context.
 
 ```bash
 bash scripts/install.sh --mode cluster --env-file /secure/prism/cluster.env --dry-run

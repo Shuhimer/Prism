@@ -92,7 +92,7 @@ DATA_VIZ_EXECUTION_ENGINE=duckdb .venv/bin/python -m pytest backend/tests -q
 .venv/bin/python backend/benchmarks/large_scale.py --engine duckdb --rows 100000001 --report /tmp/prism-duckdb.json
 ```
 
-기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/scale.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. 원격 CI는 `.github/workflows/ci.yml`에서 두 엔진·프런트엔드·실제 cluster 경로를 검사합니다. 최신 실행 결과는 GitHub Actions에서 해당 커밋 기준으로 확인하세요.
+기본적으로 생성한 대용량 테스트 파일을 삭제하며 JSON 보고서는 남깁니다. `--keep-data`와 `--directory`로 보관할 수 있습니다. 실측과 측정 범위는 [대용량 검증 기록](https://github.com/Shuhimer/prism/blob/master/docs/validation/scale.md)을 참고하세요. CI는 두 엔진으로 기능 테스트를 수행하며, `Parquet scale benchmark` workflow는 필요할 때 수동 실행합니다. 원격 CI는 `.github/workflows/ci.yml`에서 두 엔진·프런트엔드·실제 cluster 경로를 검사합니다. 최신 실행 결과는 GitHub Actions에서 해당 커밋 기준으로 확인하세요.
 
 ## 넓은 표와 화면 영역 조회
 

@@ -12,7 +12,7 @@
 | 파일로 첫 분석과 대시보드 만들기 | [사용자 가이드](product/user-guide.ko.md) | [데이터 탐색](product/data-exploration.ko.md) · [차트 빌더](product/charts.ko.md) · [대시보드](product/dashboards.ko.md) |
 | 통계 검정이나 분석 모델 선택하기 | [질문에서 분석 찾기](product/analysis-guide.ko.md) | [분석 입력](product/statistics-input-guide.ko.md) · [결과와 시뮬레이션](product/analytics.ko.md) |
 | 서비스를 운영하고 복원하기 | [운영 가이드](operations/README.ko.md) | [계정과 권한](product/accounts.ko.md) · [운영 인수](operations/production-readiness.md) |
-| 코드를 변경하고 테스트하기 | [개발 가이드](development/README.ko.md) | [서비스 구조](architecture/service.md) · [아키텍처 결정 기록](architecture/decisions/README.ko.md) |
+| 코드를 변경하고 테스트하기 | [개발 가이드](development/README.ko.md) | [서비스 구조](architecture/service.ko.md) · [아키텍처 결정 기록](architecture/decisions/README.ko.md) |
 
 ## 기능별로 찾기
 
@@ -26,4 +26,4 @@
 | 공유와 자동화 | [보고서 예약](product/report-schedules.ko.md) · [AI 에이전트](product/agent-app-control.ko.md) |
 | 사용자 환경 | [홈과 워크스페이스](product/workspaces.ko.md) · [언어와 시간대](product/localization.ko.md) |
 
-재현 명령과 과거 버전의 측정값은 개발용 검증 기록에서 확인할 수 있습니다. [검증 기록](https://github.com/Shuhimer/prism/blob/main/docs/validation/README.md)
+재현 명령과 과거 버전의 측정값은 개발용 검증 기록에서 확인할 수 있습니다. [검증 기록](https://github.com/Shuhimer/prism/blob/master/docs/validation/README.md)
