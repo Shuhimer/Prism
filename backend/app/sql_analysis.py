@@ -164,7 +164,7 @@ def _descriptive(source, profile, columns, request, filters):
 
 def _profile(identifier, request):
     if request.method == 'descriptive':
-        return storage.numeric_profile(storage.get(identifier, dimensions_only=True))
+        return storage.numeric_profile(storage.dimensions_profile(identifier))
     return storage.metadata_profile(identifier)
 
 

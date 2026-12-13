@@ -109,6 +109,15 @@ def _cluster_chart_profile(identifier):
     return get(identifier, _chart_only=True)
 
 
+def dimensions_profile(identifier):
+    """Reuse the authorized schema and row count within the current operation."""
+    return _profile_snapshot(identifier, _dataset_dimensions)
+
+
+def _dataset_dimensions(identifier):
+    return get(identifier, dimensions_only=True)
+
+
 def _profile_snapshot(identifier, load):
     from threading import get_ident
     import pickle
@@ -245,10 +254,6 @@ def _profile_batches(connection, sql, columns, approximate, reader):
     arrow_schema=reader.schema_arrow if reader is not None else None
     if arrow_schema is not None and (len(arrow_schema)!=len(columns) or set(arrow_schema.names)!=set(columns)):
         reader=None
-    if reader is not None:
-        # These projections contain few rows. Independent DuckDB threads can
-        # allocate duplicate distinct states without improving scan throughput.
-        connection.execute('SET threads=1')
     # Wide schemas remain valid without building an unbounded SQL expression
     # or aggregate state. Large and variable-width projections stay in SQL.
     for start in range(0,len(items),engine.PROFILE_BATCH_COLUMNS):
@@ -308,9 +313,14 @@ def profile_source(sql, *, definition=None):
             raise HTTPException(422, '중첩된 데이터 열은 지원하지 않습니다.')
         row_count = int(connection.execute(f'SELECT count(*) FROM ({sql})').fetchone()[0])
         approximate = row_count > 100_000
-        bounded_numeric_batches=(definition is not None and definition['kind']=='file' and len(columns)>=engine.WIDE_PROFILE_COLUMNS
-                                 and row_count*engine.PROFILE_BATCH_COLUMNS<=engine.FIXED_PROFILE_BATCH_CELLS)
-        with (_profile_parquet(definition) if bounded_numeric_batches else nullcontext()) as reader:
+        bounded_batches = row_count * engine.PROFILE_BATCH_COLUMNS <= engine.FIXED_PROFILE_BATCH_CELLS
+        if bounded_batches and len(columns) >= engine.PROFILE_BATCH_COLUMNS:
+            # Parallel scans can allocate duplicate distinct states for each
+            # column even when each batch contains few rows.
+            connection.execute('SET threads=1')
+        project_parquet = (bounded_batches and definition is not None and definition['kind'] == 'file'
+                           and len(columns) >= engine.WIDE_PROFILE_COLUMNS)
+        with (_profile_parquet(definition) if project_parquet else nullcontext()) as reader:
             result_columns,summary=_profile_batches(connection,sql,columns,approximate,reader)
         selected,limit,preview_meta=engine.preview_window(columns)
         connection.execute('SET threads=1');connection.execute('SET preserve_insertion_order=true')

@@ -29,9 +29,9 @@ def measured_call(monkeypatch, call):
     original_get = storage.get
     original_connect = sqlite.sqlite3.connect
 
-    def counted_get(identifier):
+    def counted_get(identifier, **options):
         gets.append(identifier)
-        return original_get(identifier)
+        return original_get(identifier, **options)
 
     def counted_connect(*args, **kwargs):
         connects.append(args[0] if args else kwargs.get('database'))

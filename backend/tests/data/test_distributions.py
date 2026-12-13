@@ -230,35 +230,31 @@ def test_local_virtual_admission_uses_job_and_records_dataset_reference(monkeypa
     }
 
 
-def test_worker_projects_arbitrary_virtual_column(monkeypatch):
-    import polars as pl
-    from app import polars_engine
-    from app.cluster import repository
+def test_worker_projects_arbitrary_virtual_column(local, monkeypatch):
+    from app import relational
+    from app.query_models import JoinKey, JoinSpec
 
-    monkeypatch.setattr(polars_engine,"unsafe_reason",lambda *_:None)
-    monkeypatch.setattr(d.assets, "visible", lambda *_: None)
-    monkeypatch.setattr(storage, "resolve_identifier", lambda identifier: identifier)
-    monkeypatch.setattr(storage, "definition", lambda _: {"kind": "join"})
+    left = storage.save("left", pd.DataFrame({"key": range(2000)}))
+    right = storage.save("right", pd.DataFrame({"key": range(2000), "later_column": range(2000)}))
+    joined = relational.create_join(JoinSpec(
+        left_id=left["id"], right_id=right["id"], keys=[JoinKey(left="key", right="key")]
+    ))
     authorized = []
-    monkeypatch.setattr(
-        storage, "authorize_payload", lambda payload: authorized.append(payload)
-    )
-    monkeypatch.setattr(
-        repository, "dataset_row", lambda _: {"profile": {"rows": 2000}}
-    )
-    monkeypatch.setattr(
-        polars_engine,
-        "source",
-        lambda *args, **kwargs: pl.DataFrame({"later_column": range(2000)}).lazy(),
-    )
+    authorize_payload = storage.authorize_payload
+
+    def authorize(payload):
+        authorized.append(payload)
+        return authorize_payload(payload)
+
+    monkeypatch.setattr(storage, "authorize_payload", authorize)
     result = d.distribution(
-        "virtual",
+        joined["id"],
         d.DistributionRequest(column="later_column", mode="first", row_limit=1000),
         worker=True,
     )
     assert result["analyzed_rows"] == 1000 and result["coverage"] == "partial"
     assert result["status"] == "ready" and result["valid_count"] == 1000
-    assert authorized == [{"identifier": "virtual"}]
+    assert {"identifier": joined["id"]} in authorized
 
 
 def test_http_distribution_shape_and_validation(local):
@@ -291,20 +287,10 @@ def test_http_distribution_shape_and_validation(local):
     "rows,expected_mode,expected_count",
     [(0, "all", 0), (100000, "all", 100000), (100001, "random", 10000)],
 )
-def test_automatic_threshold(local, monkeypatch, rows, expected_mode, expected_count):
-    import polars as pl
-
-    dataset = storage.save(
-        "threshold", pl.DataFrame({"x": range(max(1, rows))}).to_pandas()
-    )
-    if rows == 0:
-        from app import polars_engine
-
-        monkeypatch.setattr(
-            polars_engine,
-            "source",
-            lambda *a, **kw: pl.DataFrame({"x": pl.Series([], dtype=pl.Int64)}).lazy(),
-        )
+def test_automatic_threshold(local, rows, expected_mode, expected_count):
+    path = storage.catalog_path().parent / "threshold.parquet"
+    pd.DataFrame({"x": pd.Series(range(rows), dtype="int64")}).to_parquet(path, index=False)
+    dataset = storage.register("threshold", {"kind": "file", "path": path.name}, allow_empty=True)
     result = d.distribution(dataset["id"], d.DistributionRequest(column="x"))
     assert result["observation_basis"] == expected_mode
     assert result["analyzed_rows"] == expected_count

@@ -102,7 +102,9 @@ with sync_playwright() as pw:
  page.wait_for_timeout(300)
  dimensions=width_filled();assert dimensions['span']>dimensions['width']*.94,dimensions
  assert dimensions['height']>dimensions['screen'] and not dimensions['overflow'],dimensions
- page.get_by_role('button',name=L('전체 위젯 맞춤'),exact=True).click()
+ fit_one_screen=page.get_by_role('button',name=L('Fit to one screen'),exact=True)
+ fit_one_screen.click()
+ expect(fit_one_screen).to_have_attribute('aria-pressed','true')
  expect(page.get_by_role('button',name='Fit to width',exact=True)).to_have_attribute('aria-pressed','false')
  page.get_by_role('button',name='Fit to width',exact=True).click()
  page.set_viewport_size({'width':780,'height':1000});page.wait_for_timeout(300)

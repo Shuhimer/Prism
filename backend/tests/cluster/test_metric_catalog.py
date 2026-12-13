@@ -33,7 +33,7 @@ def metric_database(monkeypatch,cluster):
     # Source numerical execution is covered by Polars/DuckDB/managed-source
     # integration tests. Here isolate metadata persistence from object storage.
     profile={'rows':2,'columns':[{'name':'id','dtype':'BIGINT'},{'name':'revenue','dtype':'DOUBLE'},{'name':'region','dtype':'VARCHAR'}]}
-    monkeypatch.setattr(storage,'get',lambda identifier:profile)
+    monkeypatch.setattr(storage,'get',lambda identifier, **options:profile)
     monkeypatch.setattr(storage,'definition',lambda identifier:{'kind':'file'})
     monkeypatch.setattr(storage,'resolve_identifier',lambda identifier:identifier)
     monkeypatch.setattr(engine,'source',lambda identifier:"SELECT 1 AS id,10.0 AS revenue,'East' AS region UNION ALL SELECT 2,20.0,'West'")

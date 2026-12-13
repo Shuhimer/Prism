@@ -19,7 +19,7 @@ def test_descriptive_all_numeric_columns_without_truncation(monkeypatch):
     request=AnalysisConfig(method='descriptive',features=names)
     assert len(run(frame,request)['tables'][0]['rows'])==1005
     profile={'rows':5,'columns':[{'name':name,'numeric':True,'dtype':'BIGINT'} for name in names]}
-    monkeypatch.setattr(storage,'get',lambda _:profile)
+    monkeypatch.setattr(storage,'get',lambda _, **options:profile)
     source='SELECT '+','.join(f'i+{index} AS "{name}"' for index,name in enumerate(names))+' FROM range(5) AS t(i)'
     result=sql_analysis._run('wide',request,source_override=source)
     assert [row['column'] for row in result['tables'][0]['rows']]==names
