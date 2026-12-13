@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from app import relational, sql_analysis, storage
 from app.analysis import AnalysisConfig, run as run_frame
 from app.query_models import CrossFilter, JoinSpec, PivotSpec
+from app.result_basis import digest
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +53,17 @@ def test_descriptive_large_distinct_estimates_are_bounded_by_valid_count():
 def test_descriptive_scope_missing_values_and_provenance(monkeypatch):
     source = storage.save('scope', pd.DataFrame({'x': [1., 3., None, 100.], 'group': ['A', 'A', 'A', 'B']}))
     monkeypatch.setattr(storage, 'load', lambda *_: pytest.fail('No full dataframe load'))
+    monkeypatch.setattr(storage, 'metadata_profile', lambda *_: pytest.fail('Descriptive analysis needs only dataset dimensions'))
+    read_definition = storage.definition
+    definition_reads = []
+
+    def count_definition(identifier):
+        definition_reads.append(identifier)
+        return read_definition(identifier)
+
+    monkeypatch.setattr(storage, 'definition', count_definition)
     full = describe(source['id'])
+    assert len(definition_reads) <= 2  # One for the source and one shared by both receipts.
     value = describe(source['id'], [selection()])
     row = value['tables'][0]['rows'][0]
     assert (row['count'], row['mean'], row['50%'], row['missing']) == (2, 2, 2, 1)
@@ -65,6 +76,8 @@ def test_descriptive_scope_missing_values_and_provenance(monkeypatch):
     assert full['tables'][0]['rows'][0]['mean'] == pytest.approx(104 / 3)
     definition = storage.definition(source['id'])
     assert value['provenance']['definition_sha256'] == hashlib.sha256(json.dumps(definition, sort_keys=True, default=str).encode()).hexdigest()
+    assert value['provenance']['physical_version_id'] == source['id']
+    assert value['basis']['input_token'] == full['basis']['input_token'] == digest({'version': source['id'], 'definition': definition})
     assert value['provenance']['scope'] == {'filters': [selection().model_dump()], 'dataset_rows': 4, 'population_rows': 3}
 
 

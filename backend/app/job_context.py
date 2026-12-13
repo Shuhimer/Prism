@@ -1,17 +1,20 @@
 """Authorized durable-job navigation, without returning worker payloads or secrets."""
 import json
+from typing import Any
 from fastapi import APIRouter, HTTPException
 from . import jobs,storage
 from .cluster.context import enabled
 router=APIRouter(prefix='/api/jobs')
 
 @router.get('/{identifier}/context')
-def get_context(identifier:str):
-    job=jobs.get(identifier)
+def get_context(identifier: str) -> dict[str, Any]:
     if enabled():
-        from .cluster.repository import get
-        payload=get(identifier,raw=True)['payload']
+        from .cluster import repository
+        row=repository.get(identifier,raw=True)
+        job=repository.public(row)
+        payload=row['payload']
     else:
+        job=jobs.get(identifier)
         with storage.connect() as conn: row=conn.execute('SELECT pins FROM job_dataset_pins WHERE job_id=?',(identifier,)).fetchone()
         payload=json.loads(row[0]) if row else {}
     ids=set()

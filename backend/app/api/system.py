@@ -1,4 +1,5 @@
 """Health, session, job transport and legacy bounded analysis endpoints."""
+from typing import Any
 from fastapi import APIRouter, HTTPException, UploadFile
 from .. import accounts, jobs
 from ..ingestion import profile, read_upload
@@ -26,7 +27,7 @@ async def analyze(file: UploadFile):
 
 
 @router.get('/api/jobs/{identifier}')
-def get_job(identifier: str):
+def get_job(identifier: str) -> dict[str, Any]:
     job=jobs.get(identifier)
     if job['kind']=='agent_chat':
         value=(job['result'] or {}).get('value') or {}

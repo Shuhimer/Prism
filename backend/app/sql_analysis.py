@@ -74,7 +74,9 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         from .features.analytics.adaptive import Selection
         result['automatic_selection']=Selection('full',result['source_rows'],result['source_rows'],result['source_rows'],None).receipt()
     result['parameters']['execution_mode']=request.execution_mode
+    from .result_basis import capture, input_snapshot
     definition = storage.definition(identifier)
+    snapshot = input_snapshot(identifier, definition=definition)
     result['dataset_id'] = identifier
     from .features.analytics.scope import policy
     scope_request=request.model_copy(update={'features':result['parameters'].get('features',request.features)}) if request.method=='gaussian_mixture' else request
@@ -85,7 +87,7 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         'seed': request.hyperparameters.seed,
         'versions': {name: importlib.metadata.version(name) for name in ('duckdb', 'numpy', 'scikit-learn')},
         'snapshot': True,
-        'physical_version_id': storage.resolve_identifier(identifier),
+        'physical_version_id': snapshot[0],
         'dataset_pins': dict(storage._pins.get() or {}),
     }
     from .features.analytics.additional.catalog import get_spec
@@ -104,12 +106,11 @@ def run(identifier, request: AnalysisConfig, filters: list[CrossFilter] | None =
         result['population_rows'] = result['source_rows']
         result['provenance']['scope'] = {
             'filters': result['filters'],
-            'dataset_rows': storage.metadata_profile(identifier)['rows'],
+            'dataset_rows': _profile(identifier, request)['rows'],
             'population_rows': result['source_rows'],
         }
         result['notes'].insert(0, f'활성 필터 범위 {result["source_rows"]:,}행에 대한 분석입니다.')
-    from .result_basis import capture
-    result['basis'] = capture(identifier, 'fixed_analysis', {**request.model_dump(), 'filters': [f.model_dump() for f in filters]}, result)
+    result['basis'] = capture(identifier, 'fixed_analysis', {**request.model_dump(), 'filters': [f.model_dump() for f in filters]}, result, snapshot=snapshot)
     if request.persist_model:
         from . import models
         training=request.model_copy(update={
@@ -161,10 +162,16 @@ def _descriptive(source, profile, columns, request, filters):
     return clean(annotate(result, selection, request) if selection else result)
 
 
+def _profile(identifier, request):
+    if request.method == 'descriptive':
+        return storage.numeric_profile(storage.get(identifier, dimensions_only=True))
+    return storage.metadata_profile(identifier)
+
+
 def _execute(identifier, request: AnalysisConfig, filters=None, source_override=None, profile_override=None):
     if request.tuning.enabled and request.method not in {'logistic_classification','random_forest_classification','gradient_boosting_classification','autoregression','ridge','lasso','elasticnet','huber','quantile_regression','random_forest_regression','gradient_boosting_regression','svr','pls_regression'}:
         raise HTTPException(422, 'This method does not support automatic parameter search.')
-    profile=profile_override or storage.metadata_profile(identifier)
+    profile=profile_override or _profile(identifier, request)
     columns={column['name']:column for column in profile['columns']}
     numeric=[name for name,column in columns.items() if column['numeric']]
     from .features.analytics.aggregate_handlers import get_handler

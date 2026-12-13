@@ -6,6 +6,7 @@ Expensive charts stay on workers; scoped polling rechecks revocation/revision.
 """
 import copy
 import hashlib
+from typing import Any
 from ..features.dashboards.chart_scope import combined_chart_filters
 from ..query_models import TableOrdering, table_sorts
 from fastapi import APIRouter, HTTPException
@@ -171,18 +172,22 @@ def scoped_job(job, grant_id):
     # Result backend metadata/payload is never returned. Jobs may be coalesced but
     # each recipient reaches them only through this grant and persisted widget.
     allowed = {k: job[k] for k in ('id', 'kind', 'status', 'created_at', 'updated_at', 'error')}
-    allowed['result'] = {'value': job['result']['value']} if job.get('result') and 'value' in job['result'] else None
-    if allowed['result']:
-        allowed['result'] = copy.deepcopy(allowed['result'])
+    allowed['result'] = None
+    if job.get('result') and 'value' in job['result']:
+        value = job['result']['value']
         if job.get('kind') == 'agent_insight':
-            allowed['result']['value'] = public_insight(allowed['result']['value'])
+            value = public_insight(value)
         else:
-            allowed['result']['value'].pop('provenance', None)
+            # Redaction only changes top-level fields. Reuse the result's large
+            # point and row arrays while building the response.
+            value = value.copy()
+            value.pop('provenance', None)
             if job.get('kind')=='distribution':
-                for key in ['dataset_id','version_id']:allowed['result']['value'].pop(key,None)
+                for key in ['dataset_id','version_id']:value.pop(key,None)
             from ..result_basis import public
-            if 'basis' in allowed['result']['value']:
-                allowed['result']['value']['basis'] = public(allowed['result']['value']['basis'])
+            if 'basis' in value:
+                value['basis'] = public(value['basis'])
+        allowed['result'] = {'value': value}
     allowed['poll_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}'
     allowed['cancel_url'] = f'/shared-dashboards/{grant_id}/jobs/{job["id"]}/cancel'
     return allowed
@@ -311,7 +316,7 @@ def authorized_job(conn, grant_id, job_id):
 
 
 @router.get('/{grant_id}/jobs/{job_id}')
-def get_job(grant_id: str, job_id: str):
+def get_job(grant_id: str, job_id: str) -> dict[str, Any]:
     cluster_only()
     with db.connection() as conn:
         board = authorized_job(conn, grant_id, job_id)

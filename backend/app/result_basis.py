@@ -9,9 +9,11 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
-def input_snapshot(identifier):
+def input_snapshot(identifier, *, definition=None):
     version = storage.resolve_identifier(identifier)
-    return version, digest({'version': version, 'definition': storage.definition(identifier)})
+    if definition is None:
+        definition = storage.definition(identifier)
+    return version, digest({'version': version, 'definition': definition})
 
 
 def capture(identifier, mode, settings, result, *, snapshot=None):
