@@ -20,4 +20,4 @@ New to Prism? Start with the [user guide](product/user-guide.md). If you are ins
 - **Sharing and automation.** [Scheduled reports](product/report-schedules.md), [AI agent controls](product/agent-app-control.md).
 - **Your workspace.** [Home and workspaces](product/workspaces.md), [language and time zone](product/localization.md).
 
-[Feature reference](product/reference/README.md) · [Historical validation records](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.md)
+[Feature reference](product/reference/README.md) · [Historical validation records](https://github.com/Shuhimer/Prism/blob/HEAD/docs/validation/README.md)

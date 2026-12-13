@@ -34,8 +34,8 @@
 
 ## 검증
 
-아키텍처 테스트는 실행 모듈과 워커의 테스트 모듈 및 HTTP 진입점 의존 여부와 시각화 코드의 의존 경계를 검사한다. 별도로 활성화하는 클러스터 테스트에서는 PostgreSQL, RabbitMQ, S3를 독립 프로세스와 연결한다. 대상 환경의 인증 제공자, 네트워크, Kubernetes 배치, 장애 조치, 부하는 운영 인수에서 확인한다. [아키텍처 테스트](https://github.com/Shuhimer/Prism/blob/master/backend/tests/contracts/test_architecture.py) · [개발 테스트](../development/testing.md) · [운영 인수](../install/06-operations.ko.md)
+아키텍처 테스트는 실행 모듈과 워커의 테스트 모듈 및 HTTP 진입점 의존 여부와 시각화 코드의 의존 경계를 검사한다. 별도로 활성화하는 클러스터 테스트에서는 PostgreSQL, RabbitMQ, S3를 독립 프로세스와 연결한다. 대상 환경의 인증 제공자, 네트워크, Kubernetes 배치, 장애 조치, 부하는 운영 인수에서 확인한다. [아키텍처 테스트](https://github.com/Shuhimer/Prism/blob/HEAD/backend/tests/contracts/test_architecture.py) · [개발 테스트](../development/testing.md) · [운영 인수](../install/06-operations.ko.md)
 
 <a id="이번-점검의-실행-검증"></a>
 
-이전 검토에서 사용한 실행 환경과 테스트 수치는 당시 기록에 있다. [Git 이력의 서비스 검토](https://github.com/Shuhimer/Prism/blob/168065440f25eb8834d6b195424d143385e658b7/docs/architecture/service.md) · [검증 기록](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.ko.md) · [아키텍처 결정](decisions/README.ko.md)
+이전 검토에서 사용한 실행 환경과 테스트 수치는 당시 기록에 있다. [Git 이력의 서비스 검토](https://github.com/Shuhimer/Prism/blob/168065440f25eb8834d6b195424d143385e658b7/docs/architecture/service.md) · [검증 기록](https://github.com/Shuhimer/Prism/blob/HEAD/docs/validation/README.ko.md) · [아키텍처 결정](decisions/README.ko.md)

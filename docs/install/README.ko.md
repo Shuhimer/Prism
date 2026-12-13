@@ -34,11 +34,11 @@ Windows에서는 WSL2의 Bash를 사용하세요. ZIP에서 푼 스크립트도 
 
 ## 소스 받기
 
-[Prism 저장소](https://github.com/Shuhimer/Prism)에서 **Code → Download ZIP**을 선택하고 압축을 풉니다. 터미널에서 압축을 푼 디렉터리 중 `scripts/install.sh`와 `Dockerfile`이 있는 최상위 디렉터리로 이동하세요. 예를 들어 `master` 브랜치 ZIP을 현재 디렉터리에 풀었다면 다음과 같습니다.
+[Prism 저장소](https://github.com/Shuhimer/Prism)에서 **Code → Download ZIP**을 선택하고 압축을 풉니다. 터미널에서 압축을 푼 디렉터리 중 `scripts/install.sh`와 `Dockerfile`이 있는 최상위 디렉터리로 이동하세요. 예를 들어 `main` 브랜치 ZIP을 현재 디렉터리에 풀었다면 다음과 같습니다.
 
 ```bash
-unzip Prism-master.zip
-cd Prism-master
+unzip Prism-main.zip
+cd Prism-main
 ```
 
 ZIP 파일과 디렉터리 이름은 브랜치에 따라 달라집니다. 설치 소스, 잠금 파일, Dockerfile, Helm 구성과 가이드가 포함됩니다. 운영 점검·백업 복구·Python 격리 확인 도구도 들어 있습니다. 개발 테스트·벤치마크·브라우저 QA 도구와 검증 기록은 제외됩니다. 이를 포함한 개발용 checkout은 다음과 같이 받습니다.

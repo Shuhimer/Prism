@@ -26,7 +26,7 @@ Internal operations use text models and structured tools. Image attachments requ
 
 ## 6. Verification built into the feature contract
 
-Checks cover dependency locks, clean installs, both engines, multiple API and worker instances, permissions, retention, browsers, container images, and Helm. Users can revisit job inputs and results and inspect performance by stage. These checks establish neither a universal 100-million-row SLA nor live account coverage for every external provider. [Validation scope](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.md)
+Checks cover dependency locks, clean installs, both engines, multiple API and worker instances, permissions, retention, browsers, container images, and Helm. Users can revisit job inputs and results and inspect performance by stage. These checks establish neither a universal 100-million-row SLA nor live account coverage for every external provider. [Validation scope](https://github.com/Shuhimer/Prism/blob/HEAD/docs/validation/README.md)
 
 ## Candidates for further review
 

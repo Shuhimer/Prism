@@ -2,7 +2,7 @@
 
 [English](statistics-input-guide.md) · 한국어
 
-[목적별 분석 가이드](analysis-guide.ko.md) · [사용자 가이드](user-guide.ko.md) · [이전 분석 방법 입력·결과 검토 기록](https://github.com/Shuhimer/prism/blob/master/docs/validation/analysis-model-input-result-review.md) · [기존 화면 검토](https://github.com/Shuhimer/prism/blob/master/docs/validation/audit36-statistics.md)
+[목적별 분석 가이드](analysis-guide.ko.md) · [사용자 가이드](user-guide.ko.md) · [이전 분석 방법 입력·결과 검토 기록](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/analysis-model-input-result-review.md) · [기존 화면 검토](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/audit36-statistics.md)
 
 이 문서는 입력 조건과 결과 해석이 가까운 방법을 함께 설명하므로, 아래 절 제목은 분석 메뉴의 주분류와 일대일 대응하지 않을 수 있습니다.
 

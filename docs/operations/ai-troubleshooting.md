@@ -51,4 +51,4 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests/ai/test_stream_idle.py backend
 .venv/bin/python tools/improvement_acceptance.py --agent-only
 ```
 
-개별 브라우저 흐름을 재현할 때는 `tools/agent_actions_browser.py --url`에 시험용 앱 주소를 전달합니다. [자동화 검증 범위](https://github.com/Shuhimer/prism/blob/master/docs/validation/agent-contract-e2e.md)
+개별 브라우저 흐름을 재현할 때는 `tools/agent_actions_browser.py --url`에 시험용 앱 주소를 전달합니다. [자동화 검증 범위](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/agent-contract-e2e.md)

@@ -34,8 +34,8 @@ A bounded response can require a full filtered scan, grouping or sort. Chart and
 
 ## Verification
 
-The architecture tests check that runtime modules and workers keep their dependencies out of tests and the HTTP entry point. They also check the visualization module's dependency boundary. The opt-in cluster suite exercises PostgreSQL, RabbitMQ and S3 with separate processes. Use operational acceptance for the target identity provider, network, Kubernetes placement, failover and workload. [Architecture tests](https://github.com/Shuhimer/Prism/blob/master/backend/tests/contracts/test_architecture.py) · [Development tests](../development/testing.md) · [Operational acceptance](../install/06-operations.md)
+The architecture tests check that runtime modules and workers keep their dependencies out of tests and the HTTP entry point. They also check the visualization module's dependency boundary. The opt-in cluster suite exercises PostgreSQL, RabbitMQ and S3 with separate processes. Use operational acceptance for the target identity provider, network, Kubernetes placement, failover and workload. [Architecture tests](https://github.com/Shuhimer/Prism/blob/HEAD/backend/tests/contracts/test_architecture.py) · [Development tests](../development/testing.md) · [Operational acceptance](../install/06-operations.md)
 
 <a id="이번-점검의-실행-검증"></a>
 
-Historical review results are available with their original environments and test counts. [Service review in Git history](https://github.com/Shuhimer/Prism/blob/168065440f25eb8834d6b195424d143385e658b7/docs/architecture/service.md) · [Validation records](https://github.com/Shuhimer/Prism/blob/master/docs/validation/README.md) · [Architecture decisions](decisions/README.md)
+Historical review results are available with their original environments and test counts. [Service review in Git history](https://github.com/Shuhimer/Prism/blob/168065440f25eb8834d6b195424d143385e658b7/docs/architecture/service.md) · [Validation records](https://github.com/Shuhimer/Prism/blob/HEAD/docs/validation/README.md) · [Architecture decisions](decisions/README.md)

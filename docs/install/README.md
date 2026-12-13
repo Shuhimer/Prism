@@ -36,11 +36,11 @@ On Windows, use Bash in WSL2. Scripts extracted from a ZIP also work with `bash 
 
 ## Get the source
 
-Choose **Code → Download ZIP** in the [Prism repository](https://github.com/Shuhimer/Prism), extract it and open a terminal in the directory containing `scripts/install.sh` and `Dockerfile`. For example, for a master-branch ZIP:
+Choose **Code → Download ZIP** in the [Prism repository](https://github.com/Shuhimer/Prism), extract it and open a terminal in the directory containing `scripts/install.sh` and `Dockerfile`. For example, for a main-branch ZIP:
 
 ```bash
-unzip Prism-master.zip
-cd Prism-master
+unzip Prism-main.zip
+cd Prism-main
 ```
 
 Archive and directory names depend on the branch. The archive includes installation sources, locks, Dockerfiles, Helm configuration, guides and tools for operational checks, backup, recovery and Python isolation. For development tests, benchmarks, browser QA and validation records, clone the repository.

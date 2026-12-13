@@ -24,17 +24,17 @@
 
 ## ruptures 분석 모듈
 
-`features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](https://github.com/Shuhimer/prism/blob/master/docs/validation/change-points.md)를 참고하세요.
+`features/analytics/change_points.py`는 `ChangePointSettings`, 사전 검증·행 한도와 실제 구간 분할을 담당합니다. `AnalysisConfig.change_points`가 API·Agent 도구 스키마의 단일 원본이며, `catalog`, `scope`, `feature_policy`, `feature_candidates`와 연결됩니다. 프런트엔드 `ChangePointOptions`는 알고리즘에 맞는 설정을 표시하고 공통 순서 편집기·결과·대시보드 위젯을 재사용합니다. 경계 표와 구간 요약은 역할을 구분하며 Agent에는 구간 집계만 전달합니다. [사용·처리 한도](../product/change-points.md), [모듈·브라우저 재현 검사](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/change-points.md)를 참고하세요.
 
 추가 진단은 기존 `result.plot`을 기본값으로 유지하고 `result.diagnostics`의 고정 키로 보관한다. 대시보드는 `diagnosticKey`, Python 도구는 `diagnostic_key`로 선택하며 승인된 완료 실행·실제 자식·방법·진단 상태·선택 표를 검증한다. UI 선택은 재적합하지 않고 공유 응답은 선택한 결과와 최소 근거만 반환한다. 진단 보기만을 위한 중복 알고리즘 ID를 만들지 않는다.
 
 `features/analytics`의 mean_inference·hotelling·partial_autocorrelation·classifier_diagnostics·residual_diagnostics는 과학 커널이고, sql_mean_summary·streamed_residual_diagnostics는 원천 행을 수집하지 않는 SQL 어댑터다. `features/datasets/profile_numeric.py`는 예외적인 숫자 통계의 안정적 복구를 공통화하며 정상 프로파일의 기존 경로는 유지한다. 원인 없는 옛 통계 NULL은 `statistics.ensure`에서 한 번 보강하고, 명시된 overflow/underflow는 재시도하지 않는다. PostgreSQL 연결은 같은 실행 소유자의 중첩 범위에서 savepoint를 사용하고 다른 스레드·자식 task·만료 lease는 공유하지 않는다.
 
-사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](https://github.com/Shuhimer/prism/blob/master/docs/validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.
+사용법·실제 입력·범위는 [진단 가이드](../product/diagnostics.md), 토론·역할·시험은 [추가5라운드](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/chart-analysis-followup.md)를 참고한다. 신규 런타임 패키지나 서비스·DB 스키마 마이그레이션은 추가하지 않았다.
 
 ## 차트·분석의 수치·저장 계약
 
-현재 [재검토 가이드](../product/chart-analysis-reassessment.md)와 [라운드별 증거](https://github.com/Shuhimer/prism/blob/master/docs/validation/chart-analysis-reassessment.md)는 차트 선택, 실행, Agent, 저장·공유를 함께 검증한다. 기능 수를 늘리기 위해 진단을 별도 분석 ID로 만들지 않는다.
+현재 [재검토 가이드](../product/chart-analysis-reassessment.md)와 [라운드별 증거](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/chart-analysis-reassessment.md)는 차트 선택, 실행, Agent, 저장·공유를 함께 검증한다. 기능 수를 늘리기 위해 진단을 별도 분석 ID로 만들지 않는다.
 
 - `visualization/forest.py`, `distributions.py`, `numeric_aggregates.py`: 원본 행별 입력 구간, 단위·집단을 유지하는 분포, 정확한 집계·생략·수치 상태. 실제 원본 필터와 표시 좌표를 분리한다.
 - `analytics/stable_coordinates.py`, `sql_preprocessing.py`: 큰 원점·작은 단위를 먼저 정규화한 뒤 평균·분산을 계산한다. 학습·CV 내부에서만 적합하고 저장 상태로 같은 변환을 적용한다. K-means 사전 검증도 처리 좌표의 고유 벡터 수를 확인한다.

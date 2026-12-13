@@ -26,4 +26,4 @@
 | 공유와 자동화 | [보고서 예약](product/report-schedules.ko.md) · [AI 에이전트](product/agent-app-control.ko.md) |
 | 사용자 환경 | [홈과 워크스페이스](product/workspaces.ko.md) · [언어와 시간대](product/localization.ko.md) |
 
-재현 명령과 과거 버전의 측정값은 개발용 검증 기록에서 확인할 수 있습니다. [검증 기록](https://github.com/Shuhimer/prism/blob/master/docs/validation/README.md)
+재현 명령과 과거 버전의 측정값은 개발용 검증 기록에서 확인할 수 있습니다. [검증 기록](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/README.md)

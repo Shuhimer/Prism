@@ -302,7 +302,7 @@ export function Home() {
           </div>
         )}
         <footer className="home-resources">
-          <a href={`https://github.com/Shuhimer/Prism/blob/master/docs/product/${language === 'ko' ? 'user-guide.ko.md' : 'user-guide.md'}`} hrefLang={language === 'ko' ? 'ko' : 'en'}>{t('User guide')}</a>
+          <a href={`https://github.com/Shuhimer/Prism/blob/HEAD/docs/product/${language === 'ko' ? 'user-guide.ko.md' : 'user-guide.md'}`} hrefLang={language === 'ko' ? 'ko' : 'en'}>{t('User guide')}</a>
         </footer>
       </main>
     </div>

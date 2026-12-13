@@ -55,7 +55,7 @@ frontend/src/
 - 프런트엔드 `CommonModelOptions`와 `NumericParameter`: 모델별 조건부 컨트롤과 숫자 편집. 미완성 숫자는 `numericValidity`에서 차단하여 JSON null과 혼동하지 않습니다.
 - 결과의 `automatic_selection`과 `applied_parameters`는 Agent·대시보드에서도 사용합니다. 공유 응답은 표시용 스칼라만 전달하며 모델 상태를 노출하지 않습니다.
 
-관련 테스트: `backend/tests/analytics/test_adaptive_scope.py`, `test_parameter_controls.py`, `test_models.py`, `frontend/tests/ui/numericValidity.test.mjs`. 실제 화면 재현은 [분석 입력·모델 설정 검증](https://github.com/Shuhimer/prism/blob/master/docs/validation/analysis-controls.md)을 참고하세요.
+관련 테스트: `backend/tests/analytics/test_adaptive_scope.py`, `test_parameter_controls.py`, `test_models.py`, `frontend/tests/ui/numericValidity.test.mjs`. 실제 화면 재현은 [분석 입력·모델 설정 검증](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/analysis-controls.md)을 참고하세요.
 
 ## 연결과 스키마 수명
 
@@ -67,13 +67,13 @@ frontend/src/
 
 `features/datasets/distributionPool.ts`는 UI 범위의 요청 동시성·LRU·취소를, `useDistributions`는 실제 API와 React 생명주기를, `DistributionColumnList`는 가상 목록과 미니 분포를 담당합니다. 캐시는 워크스페이스·데이터 버전·조회 방식·N별로 분리합니다. `distribution.ts`의 기본 조회 정책은 10만 행 이하 전체, 초과 시 무작위 10,000행입니다. 백엔드 `features/datasets/distributions.py`는 API 기본 `auto`도 실제 행 수로 판정하고 Polars 집계·중복 없는 표본·처음/마지막 N행을 실행합니다. 전체 행을 Python/브라우저로 수집하지 않고 구간/범주 집계 결과만 반환합니다. 전체 범주 집계의 자원은 고유값 수에 따라 증가합니다. 로컬의 전체/무작위/마지막·가상 데이터 조회와 클러스터 조회는 기존 distribution 작업 큐를 사용합니다.
 
-`features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](https://github.com/Shuhimer/prism/blob/master/docs/validation/exploration-reporting.md)을 참고하세요.
+`features/dashboards/ReportView.tsx`는 보고 시 보기 선택과 읽기 렌더링을 담당합니다. `canvasLayout.readingOrder`는 저장 객체를 수정하지 않는 조회 투영이며 실제 위젯·필터·권한 렌더러는 `Dashboard`에서 공유합니다. `Builder.actionsTarget`은 편집창 하단으로 저장 컨트롤을 이동하되 같은 계산 상태를 사용합니다. [검증·재현](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/exploration-reporting.md)을 참고하세요.
 
 ### 탐색·설정 후속 UX
 
 `features/datasets/distribution.ts`는 자료형 분류·검색·원래 순번 보존과 조회 분모 기반 결측률을 계산합니다. 기존 가상 범위·요청 풀을 재사용하고, 필터 변경으로 선택 컬럼을 바꾸지 않습니다. 명시적 선택 이동은 필터를 초기화하고 해당 카드에 스크롤·포커스를 복원합니다.
 
-`features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](https://github.com/Shuhimer/prism/blob/master/docs/validation/ux-remaining-candidates.md)를 참고하세요.
+`features/charts/BuilderSectionNavigation.tsx`는 950px 이하 차트 빌더의 본문 두 영역 이동을 맡습니다. DOM을 숨기거나 차트를 재생성하지 않으며, 고유 영역 ID와 포커스를 함께 이동합니다. 팝업 편집에서는 노출하지 않습니다. `features/analytics/MethodGuidance.tsx`는 서버 feature policy의 짧은 요약과 기존 도움말을 묶습니다. 분석 API와 Agent의 입력 정책·식별자·실행 전 검증은 유지합니다. [화면과 실행 증거](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/ux-remaining-candidates.md)를 참고하세요.
 
 ## 모듈·컴포넌트 재사용
 
@@ -83,4 +83,4 @@ frontend/src/
 
 ## 작업 공간 진입점
 
-React named import를 사용하는 모듈은 모든 import 뒤에서 최상위 `lazy()` 화면을 선언합니다. Vite 개발 서버의 CommonJS interop은 named binding을 import 위치에서 초기화하므로 일반 ESM import hoisting에 의존하면 안 됩니다. [실제 개발 서버 진입 회귀](https://github.com/Shuhimer/prism/blob/master/docs/validation/home-workspace-dev-fix.md)를 함께 검증합니다.
+React named import를 사용하는 모듈은 모든 import 뒤에서 최상위 `lazy()` 화면을 선언합니다. Vite 개발 서버의 CommonJS interop은 named binding을 import 위치에서 초기화하므로 일반 ESM import hoisting에 의존하면 안 됩니다. [실제 개발 서버 진입 회귀](https://github.com/Shuhimer/prism/blob/HEAD/docs/validation/home-workspace-dev-fix.md)를 함께 검증합니다.
