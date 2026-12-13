@@ -14,7 +14,10 @@ def open_scatter(page,name):
     """Select a library dataset, open the chart builder (the workspace lands on data management) and pick scatter."""
     page.locator('.dataset-item').filter(has_text=name).click()
     navigation_item(page,'차트 빌더').click()
-    page.locator('.chart-gallery-grid [data-chart-kind="scatter"]').click()
+    gallery = page.locator('.chart-gallery-grid')
+    if not gallery.is_visible():
+        page.get_by_role('button', name='모든 유형', exact=True).click()
+    gallery.locator('[data-chart-kind="scatter"]').click()
 
 
 with sync_playwright() as p:
