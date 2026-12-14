@@ -84,19 +84,26 @@ export type GridPlacement = {id: string; before?: CanvasRect; after: CanvasRect}
 export function planShelfGrid(widgets: Widget[], ids: ReadonlySet<string>): GridPlacement[] {
   const drafts = widgets.filter(widget => widget.placed === false && widget.kind !== 'background' && ids.has(widget.id));
   if (drafts.length < 2) return [];
+  return planWidgetGrid(widgets, drafts);
+}
+
+/** Place a group of new widgets in a free band, preserving existing canvas objects. */
+export function planWidgetGrid(widgets: Widget[], drafts: Widget[],
+  size = (widget:Widget) => ({...placementSize(widget), ...(widget.kind === 'table' && !widget.layout ? {w:1296} : {})}),
+): GridPlacement[] {
+  if (!drafts.length) return [];
   const gap = 16, reportWidth = 1296;
   const existing = widgets.flatMap((widget, i) => widget.placed !== false && widget.kind !== 'background' ? [widgetRect(widget, i)] : []);
   let x = 0, y = 0, rowHeight = 0, columns = 0;
   let z = Math.max(0, ...existing.map(rect => rect.z));
   const plan = drafts.map(widget => {
-    const size = placementSize(widget);
-    const w = widget.kind === 'table' && !widget.layout ? reportWidth : size.w;
+    const {w, h} = size(widget);
     if (columns === 2 || (columns && x + w > reportWidth)) {
       x = 0; y += rowHeight + gap; rowHeight = 0; columns = 0;
     }
-    const after = {x, y, w, h: size.h, z: Math.min(++z, 10000)};
+    const after = {x, y, w, h, z: Math.min(++z, 10000)};
     x += w + gap;
-    rowHeight = Math.max(rowHeight, size.h);
+    rowHeight = Math.max(rowHeight, h);
     columns++;
     return {id: widget.id, before: widget.layout, after};
   });

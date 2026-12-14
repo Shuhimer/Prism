@@ -295,6 +295,9 @@ def begin_app_operation():
     with connection(write=True) as conn:
         row=current_checkpoint(conn,identifier)
         if row['request'].get('_operation_pending'):raise HTTPException(409,IN_DOUBT)
+        checkpoint = row['request'].get('_continuation_checkpoint') or {}
+        if (checkpoint.get('handoff') or {}).get('service_changes'):
+            raise HTTPException(409, 'Operation already completed.')
         request={**row['request'],'_operation_pending':True}
         accounts.execute(conn,'UPDATE prism_agent_runs SET request=?,revision=revision+1,updated_at=? WHERE id=?',
                          (dump(request),now(),identifier))
@@ -545,6 +548,11 @@ def answer(identifier:str,body:Answer):
         require_browser_live(row)
         answers=[*previous,{'question_id':body.question_id,'question':question['question'],'answer':body.answer}]
         request={**row['request'],'user_answers':answers[-20:],'_answer_hashes':{**hashes,body.question_id:digest}}
+        if question['id'].startswith('approval-'):
+            if body.answer not in ('Approve', 'Reject'):
+                raise HTTPException(422, 'Select Approve or Reject for this operation.')
+            # Only the server's recorded proposal can become an executable decision.
+            request['_operation_decision'] = {**question, 'answered': body.answer}
         reply={**row['reply'],'question':{**question,'answered':body.answer}}
         accounts.execute(conn,"UPDATE prism_agent_runs SET request=?,reply=?,state='queued',phase=phase+1,active_job=NULL,revision=revision+1,updated_at=? WHERE id=?",(dump(request),dump(reply),now(),identifier))
     advance(identifier)

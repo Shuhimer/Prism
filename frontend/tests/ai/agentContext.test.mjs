@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from '@typescript/typescript6';
 const source = await readFile(new URL('../../src/features/ai/agentContext.ts',import.meta.url),'utf8');
-const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const canvasSource = await readFile(new URL('../../src/canvasLayout.ts',import.meta.url),'utf8');
+const compilerOptions={module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022};
+const canvasURL=`data:text/javascript;base64,${Buffer.from(ts.transpileModule(canvasSource,{compilerOptions}).outputText).toString('base64')}`;
+const js=ts.transpileModule(source,{compilerOptions}).outputText.replace("from '../../canvasLayout'",`from '${canvasURL}'`);
 const {agentScopeSummary,agentTaskMemory,mergeAgentProgress,sameActionContext,screenContext,proposalWidgets,boardFingerprint,boardSnapshot,assertProposalCurrent,patchBoardWidgets}=await import(`data:text/javascript;base64,${Buffer.from(resolveI18n(js)).toString('base64')}`);
 const config={kind:'bar',title:'Revenue',x:'region',y:'revenue'};
 const board={id:'board',name:'Report',revision:3,widgets:[{id:'chart',datasetId:'other',config,layout:{x:0,y:0,w:640,h:410,z:1}},{id:'secret-note',kind:'text',content:'secret document',config:{title:'Note'},datasetId:''}]};
@@ -60,6 +63,41 @@ test('oversized duplicated descriptions point to complete structured chart and f
 });
 test('new dashboard proposal gives independent IDs and separated rows',()=>{let n=0;const result=proposalWidgets({dataset_id:'data',charts:[config,config,config]},()=>String(++n),true);assert.deepEqual(result.map(w=>w.id),['1','2','3']);assert.ok(result[1].layout.x>=result[0].layout.x+result[0].layout.w);assert.ok(result[2].layout.y>=result[0].layout.y+result[0].layout.h);assert.notEqual(result[0].config,config);});
 test('staged charts do not alter existing layout and board fingerprint detects edits',()=>{const staged=proposalWidgets({dataset_id:'data',charts:[config]},()=> 'new',false);assert.equal(staged[0].placed,false);assert.equal(staged[0].layout,undefined);assert.notEqual(boardFingerprint(board),boardFingerprint({...board,name:'Changed'}));});
+
+test('agent additions account for legacy placements and give notes and tables their own rows',()=>{
+ const report={dataset_id:'data',title:'Weekly report',charts:[config,config],analysis_widgets:[{job_id:'summary',config,view:'table'}],report_notes:['Read with the weekly totals.'],widget_layouts:[{h:520},null,null,null]};
+ let index=0;
+ const [first,second,table,note]=proposalWidgets(report,()=>String(++index),true,board.widgets);
+ assert.ok(note.layout.y>=24+430+410);
+ assert.ok(first.layout.y>=note.layout.y+note.layout.h);
+ assert.equal(first.layout.h,520);
+ assert.equal(second.layout.y,first.layout.y);
+ assert.ok(second.layout.x>=first.layout.x+first.layout.w);
+ assert.ok(table.layout.y>=first.layout.y+first.layout.h);
+ assert.ok(table.layout.w>first.layout.w);
+});
+
+test('partial geometry preserves effective canvas bounds and auto-places fresh shelf widgets',()=>{
+ const draft={...board.widgets[0],id:'draft',layout:undefined,placed:false};
+ const widgets=patchBoardWidgets({...board,widgets:[...board.widgets,draft]},[
+   {widget_id:'chart',layout:{x:75}},
+   {widget_id:'secret-note',layout:{w:900}},
+   {widget_id:'draft',placed:true,layout:{h:260}},
+ ]);
+ assert.deepEqual(widgets[0].layout,{x:75,y:0,w:640,h:410,z:1});
+ assert.deepEqual(widgets[1].layout,{x:24,y:454,w:900,h:410,z:2});
+ assert.equal(widgets[2].placed,true);
+ assert.equal(widgets[2].layout.h,260);
+ assert.ok(widgets[2].layout.y>=864);
+});
+
+test('explicit new positions are preserved when automatic widgets would overlap them',()=>{
+ let index=0;
+ const [first,second]=proposalWidgets({dataset_id:'data',charts:[config,config],widget_layouts:[{x:700,y:24},null]},()=>String(++index),true);
+ assert.equal(first.layout.x,700);
+ assert.equal(first.layout.y,24);
+ assert.ok(second.layout.y>=first.layout.y+first.layout.h);
+});
 
 test('update guard rejects stale layout without a server revision change, wrong boards, and viewers',()=>{const current={board,page:'dashboard',datasetId:'data',config};const proposal={type:'update_dashboard',board_id:board.id,revision:board.revision,baseline:boardFingerprint(boardSnapshot(board))};assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...board,widgets:board.widgets.map((w,i)=>i? w:{...w,layout:{...w.layout,w:800}})}}));assert.throws(()=>assertProposalCurrent({...proposal,board_id:'wrong'},current));assert.throws(()=>assertProposalCurrent(proposal,{...current,board:{...board,role:'viewer'}}));});
 test('builder update guard checks the captured chart and selected dataset',()=>{const proposal={type:'update_chart',dataset_id:'data',chartBaseline:JSON.stringify(config)};const current={board,page:'builder',datasetId:'data',config};assert.doesNotThrow(()=>assertProposalCurrent(proposal,current));assert.throws(()=>assertProposalCurrent(proposal,{...current,config:{...config,title:'edit while waiting'}}));assert.throws(()=>assertProposalCurrent(proposal,{...current,datasetId:'other'}));});

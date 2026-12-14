@@ -28,7 +28,12 @@ def _submit(args, deadline):
 
 def _result(args, deadline):
     from ... import agent
-    return agent.analysis_result(args)
+    from .result_review import review
+    result = agent.analysis_result(args)
+    quality = review(result)
+    if quality:
+        result = {**result, 'quality_review': quality}
+    return result
 
 
 # Argument models and descriptions come from agent.TOOLS for both transports.

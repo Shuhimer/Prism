@@ -2,6 +2,8 @@
 
 English · [한국어](README.ko.md)
 
+[Evaluate agent quality offline or with a live model](agent-quality.md)
+
 This directory contains dated development reviews and reproduction procedures. Each report's counts, measurements, and screenshots apply to its own commit and environment. Historical reports retain their original language. For current instructions, see the [user guide](../product/user-guide.md) or [installation guide](../install/README.md).
 
 - 2026-11-17: The [introductory statistics review](statistics-guidance-review-20261117.md) used the actual interface and statistical references to introduce a question- and design-driven path before the expert catalog.

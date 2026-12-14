@@ -24,6 +24,8 @@ The analysis guide is available to the agent. Ask “Help me choose how to compa
 2. Ask whether average transaction value differs across regions. If needed, clarify the unit of observation. The agent can run a test and attach its saved result together with a chart. Total sales and mean per transaction measure different things.
 3. Open the dashboard and ask to rename the current chart and revise its Markdown summary. A title change preserves the existing axes, filters and aggregation.
 
+The agent arranges new dashboard widgets in rows and gives report notes and analysis tables full-width space by default. On an existing dashboard, new widgets go below placed content when space allows. For a targeted change, ask “Set the Regional Sales chart to 800 pixels wide” or “Move the summary to the unplaced widgets.” Specify the widget and the geometry or placement you want to change.
+
 Widget-specific chat uses saved filters plus selections propagated from other widgets and related datasets. If a requested statistical run cannot represent a chart or relationship filter exactly, prepare the correctly filtered dataset first. For a result already open, the agent can refer to the saved run, selected result column or diagnostic without rerunning it. For regression comparison, it can inspect shared holdout RMSE, MAE, R² and training-mean baseline with train/evaluation counts.
 
 <a id="다중-차트와-대시보드-연결"></a>
@@ -43,3 +45,11 @@ Suggested next prompts use model and screen context. Examples include missingnes
 At an estimated 80% of the model's configured maximum context window, or if conversation transmission reaches its limit earlier, the agent compacts context into a summary of the goal, explicit answers and references to completed steps. Tool details can be loaded when needed. If the screen and mandatory instructions alone cannot fit, narrow the task or use a larger window. A follow-up with changed dataset, version, filters or model settings needs fresh supporting evidence. For asynchronous work distinguish “submitted” and its job ID from a completed result. Use the task history to inspect tool actions and confirmed changes.
 
 Relationship tools can inspect saved mappings, propose candidates, check keys and prepare an analysis dataset along eligible paths. Review new business mappings before saving. [Account roles](accounts.md) · [Running analyses](analytics.md) · [Connected analysis](connected-analysis.md)
+
+## Review changes and evidence
+
+For sensitive changes such as updating an account, restoring an asset, changing retention or saving a delivery schedule, review the proposed operation and its arguments. Check the target, recipients, times and revision when applicable. Choose **Approve** to execute those exact arguments once or **Reject** to leave them unchanged. To change a value, reject the request and describe the replacement. A reply such as “yes” in a previous message cannot authorize the operation. The server rechecks permissions and revisions. If the underlying settings changed, reread them and request the change again. Personal preferences, analysis jobs and routine imports do not have this extra confirmation.
+
+Ask “Which observations were excluded and how should I interpret this result?” The agent receives a review of the recorded cohort, available uncertainty and diagnostics. A sample, a recent window and rows excluded as invalid have different meanings. The review flags potential issues for investigation. A gap of at least 10 percentage points between accuracy and balanced accuracy, or a clustering noise fraction of at least 50%, is a review cue, not an automatic rejection.
+
+If an administrator has [configured an external MCP server](../operations/external-mcp.md), explicitly name the source and task, for example “List the datasets on reports.” Only approved read-only tools are available. External servers receive tool arguments and their results can be sent to your AI provider. Keep credentials and sensitive records out of the prompt.

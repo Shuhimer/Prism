@@ -402,6 +402,25 @@ def test_dashboard_widget_updates_validate_existing_dataset_layout(dataset):
     with pytest.raises(ValidationError): agent.validate_proposal(proposal, context)
 
 
+def test_dashboard_validates_partial_widget_layouts_in_proposal_order(dataset):
+    from pydantic import ValidationError
+    context = agent.ScreenContext(page='dashboard', dataset_id=dataset, board_id='board', board={
+        'id': 'board', 'name': 'Board', 'revision': 2, 'widgets': [{'id': 'first', 'datasetId': dataset}]})
+    proposal = {'type': 'update_dashboard', 'title': 'Board', 'reason': '', 'dataset_id': dataset,
+                'board_id': 'board', 'revision': 2, 'charts': [{'x': 'group', 'y': 'x'}],
+                'report_notes': ['A note'], 'widget_layouts': [{'w': 800}, None],
+                'widget_updates': [{'widget_id': 'first', 'layout': {'x': 0, 'h': 500}}]}
+    output = agent.validate_proposal(proposal, context)
+    assert output['widget_updates'][0]['layout'] == {'x': 0, 'h': 500}
+    assert output['widget_layouts'] == [{'w': 800}, None]
+    with pytest.raises(ValueError, match='match the new dashboard widgets'):
+        agent.validate_proposal({**proposal, 'widget_layouts': [{'w': 800}]}, context)
+    with pytest.raises(ValidationError, match='at least one layout field'):
+        agent.validate_proposal({**proposal, 'widget_layouts': [{'w': None}, None]}, context)
+    with pytest.raises(ValidationError):
+        agent.validate_proposal({**proposal, 'widget_layouts': [{'x': float('inf')}, None]}, context)
+
+
 def test_analysis_result_only_returns_aggregates_and_authorizes(dataset, monkeypatch):
     base = {'id': 'analysis', 'kind': 'analysis', 'status': 'succeeded', 'error': None, 'result': {'analysis': {'method': 'regression', 'dataset_id': dataset, 'metrics': [{'label': 'R2', 'value': .8}], 'notes': ['Aggregate result'], 'plot': {'data': [{'raw': 'secret-individual'}]}, 'tables': [{'title': 'Coefficients', 'columns': ['feature', 'coefficient'], 'rows': [{'feature': 'x', 'coefficient': 2}]}]}}}
     monkeypatch.setattr(agent.jobs, 'get', lambda identifier: base)

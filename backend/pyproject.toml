@@ -45,6 +45,7 @@ dependencies = [
   "azure-storage-blob>=12.23,<13",
   "paramiko>=3.5,<5",
   "requests>=2.32,<3",
+  "httpx>=0.28,<1",
   "JPype1>=1.5,<2",
   "pyiceberg[pyarrow,sql-sqlite]>=0.10,<1",
   "deltalake>=1.7.0,<2",
@@ -53,7 +54,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "httpx>=0.28,<1", "pillow>=11,<13"]
+dev = ["pytest>=8,<10", "pillow>=11,<13"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

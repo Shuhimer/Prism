@@ -10,7 +10,7 @@
 | 대기 중인 작업, 오류율, 남은 저장 공간 확인 | [운영 지표와 저장소 정리](monitoring-gc.md) |
 | 이용 이력·휴지통 보존 기간과 메일 보고서 관리 | [보존 정책과 예약 보고서](retention-reporting.md) |
 | AI 제공자 및 작업 운영 | [AI 에이전트 운영](ai-agent.md) |
-| 외부 AI 도구에서 Prism 연결 | [MCP 설정](mcp.ko.md) |
+| 외부 AI 도구에서 Prism 연결 | [MCP 설정](mcp.ko.md) · [외부 MCP 서버 연결](external-mcp.ko.md) |
 | PostgreSQL·객체 저장소 백업 및 복원 | [백업과 격리 복원](backup-restore.md) |
 
 ## 복원 리허설·검증 기록

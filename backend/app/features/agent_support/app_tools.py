@@ -232,6 +232,14 @@ def registry():
 
 ADMIN_SETTINGS={'connections','builds','environment','accounts','language','smtp','activity','audit','assets','retention'}
 
+def needs_approval(name, operation):
+    """New mutations require confirmation unless deliberately classified as routine."""
+    routine = {'profile.update', 'models.predict', 'sql.test', 'sql.import',
+               'connections.import_table', 'connections.import_object',
+               'sources.create_from_preparation', 'ai.models.probe'}
+    return operation.requires_apply or (operation.write and (operation.admin or name not in routine))
+
+
 def capabilities(args):
     from ... import accounts
     from ...cluster.context import enabled
@@ -244,6 +252,7 @@ def capabilities(args):
         if operation.admin and not admin:raise HTTPException(403,'Administrator permission required.')
         return {'operation':args.operation,'writes':operation.write,'administrator':operation.admin,
                 'requires_explicit_request':operation.write or operation.requires_apply,
+                'requires_approval':needs_approval(args.operation, operation),
                 'available_in_current_mode':cluster or not operation.cluster_only,'input_schema':operation.model.model_json_schema()}
     page_schema = OpenApp.model_json_schema()
     settings=page_schema['properties']['settings']['enum']
@@ -261,8 +270,8 @@ def _secrets(value):
                    or (key.lower()=='secrets' and item not in (None,{})) or _secrets(item) for key,item in value.items())
     return isinstance(value,list) and any(_secrets(item) for item in value)
 
-def execute(args, *, apply_changes):
-    from ... import accounts, agent_runs
+def validated_operation(args, *, apply_changes):
+    from ... import accounts
     accounts.ensure_member()
     operation=registry().get(args.operation)
     if operation is None:raise ValueError('Unknown app operation')
@@ -273,7 +282,12 @@ def execute(args, *, apply_changes):
             raise HTTPException(409, 'This operation requires cluster mode.')
     if (operation.write or operation.requires_apply) and not apply_changes:raise HTTPException(403,'Requested app changes are disabled.')
     if _secrets(args.arguments):raise ValueError('Enter credentials in the settings UI, never through agent tools.')
-    value=operation.model.model_validate(args.arguments)
+    return operation, operation.model.model_validate(args.arguments)
+
+
+def execute(args, *, apply_changes):
+    from ... import agent_runs
+    operation, value = validated_operation(args, apply_changes=apply_changes)
     # Service endpoints return public settings/asset metadata; never serialize responses/credentials.
     from starlette.responses import Response
     durable_write=operation.write and agent_runs.ACTIVE.get() is not None
