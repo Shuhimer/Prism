@@ -64,7 +64,7 @@ flowchart TD
 | 내 PC에서 처음 실행하기 | [로컬 설치와 실행](docs/install/01-local.ko.md) |
 | 팀원이 각자 로그인하는 서비스 설치하기 | [설치 요구사항](docs/install/00-requirements.ko.md) · [Kubernetes 설치](docs/install/02-cluster.ko.md) |
 | 데이터를 올려 첫 대시보드 만들기 | [화면으로 따라 하는 사용자 가이드](docs/product/user-guide.ko.md) |
-| 계정·권한·보고서·백업 관리하기 | [계정과 역할](docs/product/accounts.ko.md) · [운영 가이드](docs/operations/README.ko.md) |
+| 계정·권한·보고서·백업 관리하기 | [계정과 역할](docs/product/accounts.ko.md) · [운영 가이드](docs/operations/README.ko.md) · [MCP](docs/operations/mcp.ko.md) |
 | 서비스 구조와 개발·검증 절차 확인하기 | [서비스 아키텍처](docs/architecture/service.ko.md) · [개발 가이드](docs/development/README.ko.md) |
 
 외부 배포·재사용 조건은 저장소 소유자에게 문의하세요. [변경 내역](CHANGELOG.md) · [보안 정책](SECURITY.ko.md)

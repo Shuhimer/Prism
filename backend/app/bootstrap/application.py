@@ -17,6 +17,7 @@ from ..features.agent_support import prompt_rollout
 from ..features.relationships import api as relationships
 from ..features.metrics import api as business_metrics
 from ..features.connections import api as connections
+from ..features.mcp import transport as mcp
 from .lifecycle import lifespan
 
 
@@ -28,7 +29,7 @@ def create_app():
         dataset_context, job_context, accounts, activity, assets, report_delivery, workspaces,
         localization, agent, prompt_rollout, agent_runs, ai_models, analysis_runs, sharing, control,
         shared_boards, uploads, metrics, models, connectors, managed_sources,
-        preparation, datasets, dashboards, relationships, business_metrics, connections, directory, system,
+        preparation, datasets, dashboards, relationships, business_metrics, connections, directory, system, mcp,
     ):
         app.include_router(module.router)
     if os.environ.get('PRISM_STATIC_DIR'):

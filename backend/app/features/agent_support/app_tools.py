@@ -267,6 +267,10 @@ def execute(args, *, apply_changes):
     operation=registry().get(args.operation)
     if operation is None:raise ValueError('Unknown app operation')
     if operation.admin:accounts.require_admin()
+    if operation.cluster_only:
+        from ...cluster.context import enabled
+        if not enabled():
+            raise HTTPException(409, 'This operation requires cluster mode.')
     if (operation.write or operation.requires_apply) and not apply_changes:raise HTTPException(403,'Requested app changes are disabled.')
     if _secrets(args.arguments):raise ValueError('Enter credentials in the settings UI, never through agent tools.')
     value=operation.model.model_validate(args.arguments)

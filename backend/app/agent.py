@@ -993,6 +993,7 @@ def assistant_message(response, tool_calls=None):
 
 def _chat(request, config, *, durable=False, checkpoint=None):
     from . import agent_runs
+    from .features.agent_support import shared_tools
     from .features.agent_support.context import overview
     from .features.agent_support.continuation import checkpoint_messages, restore_messages
     from .features.agent_support.recovery import recovery
@@ -1241,9 +1242,13 @@ def _chat(request, config, *, durable=False, checkpoint=None):
                 elif name == 'app_capabilities':
                     from .features.agent_support.app_tools import capabilities
                     result=capabilities(args)
-                elif name == 'workspace_metadata':
-                    from .features.agent_support.app_tools import workspace_metadata
-                    result=workspace_metadata(args)
+                elif shared_tools.handles(name):
+                    if name == 'run_analysis' and not durable and len(analysis_jobs) >= 3:
+                        raise ValueError('Analysis limit')
+                    result = shared_tools.execute(name, args, deadline=deadline, screen=request.context,
+                                                  filters=effective_filters)
+                    if name == 'run_analysis':
+                        analysis_jobs.append(result)
                 elif name == 'app_operation':
                     from .features.agent_support.app_tools import execute,registry
                     operation=registry().get(args.operation)
@@ -1283,42 +1288,13 @@ def _chat(request, config, *, durable=False, checkpoint=None):
                     else:
                         from .features.agent_support.preparation import result as preparation_result
                         result=preparation_result(args.job_id)
-                elif name == 'get_analysis_result':
-                    result = analysis_result(args)
-                elif name == 'read_chart_aggregates':
-                    from .features.agent_support.chart_evidence import read
-                    result = read(args, request.context)
                 elif name == 'category_counts':
                     result = category_counts(args, deadline=deadline)
-                elif name == 'run_analysis':
-                    from .features.agent_support.analysis_validation import require_screen_analysis_scope
-                    require_screen_analysis_scope(request.context,args,effective_filters)
-                    if not durable and len(analysis_jobs) >= 3: raise ValueError('Analysis limit')
-                    result = submit_analysis(args)
-                    analysis_jobs.append(result)
                 elif name in {'list_metrics','get_metric','use_metric'}:
                     from .features.metrics import service as metric_service, agent_tools as metric_tools
                     if name=='list_metrics':result=metric_service.catalog(args.dataset_id,args.limit,args.offset)
                     elif name=='get_metric':result=metric_service.get(args.metric_id,args.version)
                     else:result=metric_tools.use(args)
-                elif name == 'dataset_overview':
-                    result = overview(args.dataset_id)
-                elif name == 'recommend_analysis_features':
-                    from .features.agent_support.analysis_selection import recommendations
-                    result = recommendations(args)
-                elif name == 'validate_analysis':
-                    from .features.agent_support.analysis_validation import require_screen_analysis_scope
-                    require_screen_analysis_scope(request.context,args,effective_filters)
-                    from .features.agent_support.analysis_validation import assess
-                    result = assess(args)
-                elif name == 'dataset_metadata':
-                    result = metadata(args.dataset_id, args.model_dump(exclude={'dataset_id'}), deadline=deadline)
-                elif name == 'list_datasets':
-                    datasets = storage.list_datasets()
-                    result = {'datasets': [{k: d[k] for k in ('id', 'name', 'rows', 'column_count') if k in d} for d in datasets[args.offset:args.offset + args.limit]], 'total': len(datasets), 'offset':args.offset, 'next_offset':args.offset+args.limit if args.offset+args.limit<len(datasets) else None}
-                elif name == 'chart_catalog':
-                    from .features.visualization.contracts import catalog
-                    result = catalog()
                 elif name == 'dataset_relationships':
                     from .features.relationships import service as relations
                     result = relations.read().model_dump()
@@ -1334,12 +1310,6 @@ def _chat(request, config, *, durable=False, checkpoint=None):
                 elif name == 'plan_connected_analysis':
                     from .features.relationships.planning import agent_plan
                     result = agent_plan(args)
-                elif name == 'analysis_catalog':
-                    from .features.analytics.agent_catalog import discover
-                    result = discover(args.methods)
-                elif name == 'analysis_guidance':
-                    from .features.agent_support.analysis_guidance import guidance
-                    result = guidance(args)
                 elif name == 'describe_screen': result = request.context.model_dump()
                 elif name in {'propose_visualization', 'set_filters', 'apply_visualization'}:
                     if name == 'set_filters' and args.type != 'set_filters': raise ValueError('Filter proposal required')

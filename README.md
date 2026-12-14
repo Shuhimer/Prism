@@ -62,7 +62,7 @@ flowchart TD
 | Run on your computer | [Requirements](docs/install/00-requirements.md) · [Local installation](docs/install/01-local.md) |
 | Set up a team service | [Kubernetes](docs/install/02-cluster.md) · [Images, deployment and optional integrations](docs/install/08-full-service.md) |
 | Learn the product | [User guide](docs/product/user-guide.md) · [Chart and analysis reference](docs/product/reference/README.md) |
-| Manage access, reports and backups | [Accounts and roles](docs/product/accounts.md) · [Operations](docs/operations/README.md) |
+| Manage access, reports and backups | [Accounts and roles](docs/product/accounts.md) · [Operations](docs/operations/README.md) · [MCP](docs/operations/mcp.md) |
 | Work on Prism | [Developer guide](docs/development/README.md) · [Architecture decisions](docs/architecture/decisions/README.md) |
 
 [Documentation index](docs/README.md) · [Change history (Korean)](CHANGELOG.md) · [Security policy](SECURITY.md)

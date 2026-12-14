@@ -1,6 +1,7 @@
 """Use cached schema statistics to orient the agent without loading source rows."""
 from ... import storage, engine
 from collections import deque
+from heapq import nlargest
 import math
 
 
@@ -15,7 +16,7 @@ def overview(identifier, limit=32):
         unique=column.get('unique');missing=column.get('missing')
         return (isinstance(unique,(int,float)) and math.isfinite(unique) and unique>1,
                 -missing if isinstance(missing,(int,float)) and math.isfinite(missing) else float('-inf'))
-    queues = [deque(sorted(group, key=quality, reverse=True)) for group in groups.values()]
+    queues = [deque(nlargest(limit, group, key=quality)) for group in groups.values()]
     chosen = []
     while any(queues) and len(chosen) < limit:
         for queue in queues:

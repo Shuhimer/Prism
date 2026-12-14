@@ -363,3 +363,12 @@ def test_source_asset_does_not_become_a_fake_job_receipt(dataset,configured,monk
     assert result['service_changes']==[operation]
     assert 'service_jobs' not in result
     assert all(ref['kind']!='job' for ref in result['task_references']['references'])
+
+
+def test_cluster_operations_enforced_at_dispatch(dataset, monkeypatch):
+    monkeypatch.setenv('DATA_VIZ_MODE', 'local')
+    for name, operation in registry().items():
+        if operation.cluster_only:
+            with pytest.raises(HTTPException) as error:
+                execute(OperationRequest(operation=name), apply_changes=True)
+            assert error.value.status_code == 409

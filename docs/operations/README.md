@@ -10,6 +10,7 @@ Management commands use the PostgreSQL and object storage configured for the tar
 | Inspect queued jobs, error rates and free storage | [Monitoring and storage cleanup](monitoring-gc.md) |
 | Manage audit history, trash retention and report delivery | [Retention and scheduled reports](retention-reporting.md) |
 | Operate AI providers and jobs | [AI operations](ai-agent.md) |
+| Connect an external AI client | [MCP setup](mcp.md) |
 | Back up PostgreSQL and object storage and rehearse recovery | [Backup and isolated restore](backup-restore.md) |
 
 <a id="복원-리허설검증-기록"></a>
