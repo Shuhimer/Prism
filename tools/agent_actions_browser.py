@@ -41,7 +41,14 @@ with sync_playwright() as pw:
     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Agent requested chart')
     expect(agent.get_by_text('화면에는 적용되었지만 작업 이력을 기록하지 못했습니다.',exact=False)).to_be_visible()
     expect(agent.locator('.agent-turn-error')).to_have_count(0)
+    def allow_replacement():
+        dialog = page.locator('.chart-draft-dialog')
+        expect(dialog).to_be_visible(timeout=20000)
+        dialog.get_by_role('button', name='변경사항 버리기', exact=True).click()
+        expect(dialog).to_have_count(0)
+
     send('차트 제목을 변경해줘')
+    allow_replacement()
     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Agent edited chart',timeout=20000)
     expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=20000)
     expect(agent.locator('.agent-prompts')).to_have_count(0)
@@ -54,6 +61,7 @@ with sync_playwright() as pw:
     expect(agent.get_by_role('button',name='Model suggestion for builder',exact=True)).to_be_visible()
     page.screenshot(path='/tmp/agent-composer.png')
     send('qa:new dashboard')
+    allow_replacement()
     expect(page.get_by_role('textbox',name='대시보드 이름',exact=True)).to_have_value('Agent requested dashboard',timeout=20000)
     expect(page.locator('.canvas-item')).to_have_count(2)
     widget=page.locator('.canvas-item').first

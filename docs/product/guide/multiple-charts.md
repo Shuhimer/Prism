@@ -29,6 +29,6 @@ Consider two scatter plots from the same 240-row dataset. With a sample limit of
 - Choose a destination dashboard that you can edit. Use **+** on an individual card or send the whole collection. The destination can contain up to 100 widgets, including existing ones.
 - Follow the placement action to the dashboard and place the highlighted unplaced widgets. You can adjust each widget’s position, size, and filters on the canvas.
 
-If you switch datasets, leave the builder, or apply an AI replacement with unsent changes, Prism asks whether to keep editing, discard the changes, or send the current charts to the selected dashboard. Sending from this prompt continues only after the save succeeds. Reloading or closing the tab uses the browser’s leave-page prompt.
+You can switch between the builder and analysis on the same dataset without losing a draft. If you switch datasets, leave these screens, or apply an AI replacement with unsent changes, Prism asks whether to keep editing, discard the changes, or send the current charts to the selected dashboard. Sending from this prompt continues only after the save succeeds. Reloading or closing the tab uses the browser’s leave-page prompt.
 
 [Chart inputs and display limits](../charts.md) · [Dashboard layout](../dashboards.md) · [User guide](../user-guide.md)

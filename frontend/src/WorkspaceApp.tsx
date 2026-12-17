@@ -218,7 +218,8 @@ export function WorkspaceApp() {
       : !config.metric&&batchChartKinds.has(config.kind)&&builderSelection.scope===`${selectedId}:${config.kind}`);
   const draft=useMemo<ChartDraft>(()=>({datasetId:selectedId,config,selection:builderSelection,editing}),[selectedId,config,builderSelection,editing]);
   const draftKey=useMemo(()=>chartDraftKey(draft,builderBatch?builderCharts:null),[draft,builderBatch,builderCharts]);
-  const chartDirty=page==='builder'&&savedChart?.draft.datasetId===selectedId&&draftKey!==savedChart.key;
+  const analysisPage=page==='statistics'||page==='mining';
+  const chartDirty=(page==='builder'||analysisPage)&&savedChart?.draft.datasetId===selectedId&&draftKey!==savedChart.key;
   useBeforeUnloadGuard(chartDirty);
 
   function clearChartLeave(){
@@ -271,7 +272,6 @@ export function WorkspaceApp() {
   }, [boardId, board.shared, page, mode]);
   useEffect(() => {setAgentWidgetId(undefined);},[board.id,page]);
   useEffect(()=>{if(page==='mining')setAnalysisCategory('clustering');},[page]);
-  const analysisPage=page==='statistics'||page==='mining';
   const pilotEnabled=profile?.prompt_metrics_enabled&&!board.shared&&!!selectedId;
   const uploaded=uploadFocus?.page===page&&uploadFocus.datasetId===selectedId&&uploadFocus.workspace===profile?.workspace;
   const pilotStage=!pilotEnabled?undefined:
@@ -289,7 +289,8 @@ export function WorkspaceApp() {
   const savedChartEvidence = useMemo(() => agentOpen && page === 'dashboard' && chartPromptEvidence &&
     isBoardSaved(board) ? chartPromptEvidence : undefined, [agentOpen, page, chartPromptEvidence, board, isBoardSaved]);
   const agentSessionKey = conversationKey(profile?.workspace,profile?.subject,board.id,agentWidgetId);
-  const goAnalysis=(id:string)=>confirmChartLeave(()=>showAnalysis(id));
+  // The builder and analysis screens share a retained dataset and chart draft.
+  const goAnalysis=showAnalysis;
   function showAnalysis(id:string){setGuideSetup(undefined);setRequestedRun(undefined);setAnalysisCategory(id);navigate('statistics');}
   function openGuideFromData(){
     const column=page==='data'?exploredGuideColumn(dataset,explorationFocus):undefined;
@@ -346,20 +347,28 @@ export function WorkspaceApp() {
     if(!prepared)throw new Error(t('Could not open the prepared dataset.'));
     const active=activeAnalysis.current;
     if(active.selectedId!==origin.selectedId||active.page!==origin.page||active.analysisCategory!==origin.analysisCategory)return;
-    setRequestedRun(undefined);
-    setGuideSetup(undefined);
-    setResult(null);
-    setAnalysisLaunch({datasetId:id,method:preparedConfig.method,nonce:uuid(),preparedConfig,
-      ...(active.analysisLaunch?.method===preparedConfig.method?{workflow:active.analysisLaunch.workflow,sequence:active.analysisLaunch.sequence}:{})});
-    setSelectedId(id);
-    const rowsKnown=typeof source?.rows==='number'&&Number.isFinite(source.rows)&&typeof prepared.rows==='number'&&Number.isFinite(prepared.rows);
-    setNotice(rowsKnown
-      ?tr`Prepared dataset “${prepared.name}”: ${number(source!.rows)} rows before, ${number(prepared.rows)} rows after. Review the inputs before running the analysis.`
-      :tr`Prepared dataset “${prepared.name}” is ready. Review the inputs before running the analysis.`);
+    await new Promise<void>((resolve,reject)=>{
+      latestChart.current.confirmChartLeave(()=>{
+        setRequestedRun(undefined);
+        setGuideSetup(undefined);
+        setResult(null);
+        setAnalysisLaunch({datasetId:id,method:preparedConfig.method,nonce:uuid(),preparedConfig,
+          ...(active.analysisLaunch?.method===preparedConfig.method?{workflow:active.analysisLaunch.workflow,sequence:active.analysisLaunch.sequence}:{})});
+        setSelectedId(id);
+        const rowsKnown=typeof source?.rows==='number'&&Number.isFinite(source.rows)&&typeof prepared.rows==='number'&&Number.isFinite(prepared.rows);
+        setNotice(rowsKnown
+          ?tr`Prepared dataset “${prepared.name}”: ${number(source!.rows)} rows before, ${number(prepared.rows)} rows after. Review the inputs before running the analysis.`
+          :tr`Prepared dataset “${prepared.name}” is ready. Review the inputs before running the analysis.`);
+        resolve();
+      },()=>reject(new Error(t('Application cancelled.'))));
+    });
   }
   const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>confirmChartLeave(()=>{setGuideSetup(undefined);setAgentOpen(false);changeDataset(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});navigate('statistics');});
   const resetWorkspaceScroll=useWorkspaceScrollReset();
-  const go = (next: Page) => next===page ? navigate(next) : confirmChartLeave(()=>navigate(next));
+  function go(next:Page){
+    if(next===page || next==='builder' || next==='statistics' || next==='mining')navigate(next);
+    else confirmChartLeave(()=>navigate(next));
+  }
   function navigate(next:Page){
     if (page === 'dashboard' && next !== 'dashboard') {
       const url = new URL(window.location.href);
