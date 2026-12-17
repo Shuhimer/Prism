@@ -12,6 +12,7 @@ Use a Git checkout for development. It includes tests, browser QA tools and hist
 | Extend models, charts or agent tools | [Analysis contracts](analysis-contracts.md) |
 | Verify a change | [Module and integration tests](testing.md) · [Browser testing](browser-testing.md) |
 | Check a method or connector against its sources | [Technical references](references/README.md) |
+| Plan upcoming improvements | [Improvement roadmap](roadmap.md) |
 
 ## Documenting a user workflow
 

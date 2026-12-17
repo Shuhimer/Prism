@@ -12,6 +12,7 @@
 | 모델·차트·AI 도구 확장하기 | [분석과 에이전트의 구현 계약](analysis-contracts.md) |
 | 변경 사항 검증하기 | [모듈 테스트와 통합 검사](testing.md) · [브라우저 검사](browser-testing.md) |
 | 분석 방법과 연결 기술의 근거 찾기 | [기술 자료](references/README.ko.md) |
+| 다음 개선 계획 보기 | [개선 로드맵](roadmap.ko.md) |
 
 ## 검증 산출물과 가이드 이미지
 
