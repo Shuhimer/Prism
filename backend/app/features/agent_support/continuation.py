@@ -46,3 +46,22 @@ def checkpoint_messages(messages, *, screen, goal, workspace_index):
 def restore_messages(transcript, *, system, screen, goal, workspace_index):
     fixed = {'system': system, 'screen': screen, 'goal': goal, 'workspace_index': workspace_index}
     return [fixed[message] if isinstance(message, str) else message for message in transcript]
+
+
+def build_checkpoint(*, phase, handoff, messages, current_screen, current_goal,
+                     workspace_index, window_tools, action_retry, output_retries,
+                     tool_rejected, last_safe_reply, prompt_receipts):
+    """Keep terminal handoffs compact and resumable turns wire-compatible."""
+    from .tool_window import SELECT
+
+    value = {'phase': phase, 'handoff': handoff}
+    if not handoff or handoff.get('continuation'):
+        value.update(
+            messages=checkpoint_messages(messages, screen=current_screen, goal=current_goal, workspace_index=workspace_index),
+            selected_tools=[schema['function']['name'] for schema in window_tools.schemas
+                            if schema['function']['name'] != SELECT] if window_tools.on_demand else [],
+            action_retry=action_retry, output_retries=output_retries, tool_rejected=tool_rejected,
+            **{key: last_safe_reply[key] for key in ('proposals', 'analysis_jobs', 'provider_model', 'progress')},
+            trace=last_safe_reply['tools'], prompt_receipts=prompt_receipts,
+        )
+    return value
