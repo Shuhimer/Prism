@@ -10,9 +10,14 @@ from browser_support import navigation_item
 expect.set_options(timeout=45000)
 BASE='http://127.0.0.1:18080'
 ARTIFACTS=Path(os.environ['PRISM_TEST_ARTIFACTS'])
-def open_scatter(page,name):
+def open_scatter(page, name, *, discard_draft=False):
     """Select a library dataset, open the chart builder (the workspace lands on data management) and pick scatter."""
     page.locator('.dataset-item').filter(has_text=name).click()
+    if discard_draft:
+        dialog = page.locator('.chart-draft-dialog')
+        expect(dialog).to_be_visible()
+        dialog.get_by_role('button', name='변경사항 버리기', exact=True).click()
+        expect(dialog).to_have_count(0)
     navigation_item(page,'차트 빌더').click()
     gallery = page.locator('.chart-gallery-grid')
     if not gallery.is_visible():
@@ -34,7 +39,7 @@ with sync_playwright() as p:
     expect(chart).to_have_attribute('data-gpu-implementation','software')
     page.get_by_role('combobox',name='차트 렌더러',exact=True).select_option('webgl')
     expect(chart).to_have_attribute('data-renderer','webgl')
-    page.wait_for_timeout(300)
+    expect(chart).to_have_attribute('data-chart-ready', 'true')
     timings={'large5000_webgl_ms':float(chart.get_attribute('data-render-ms'))}
     def rerender():
         # ChartView skips unchanged themes, so flip the document theme to force a real reapplication.
@@ -51,7 +56,7 @@ with sync_playwright() as p:
     assert pixels['nonzero']>1000,(pixels,chart.evaluate('(e)=>({...e.dataset})'),errors)
     for theme in ['dark','light']:
         page.evaluate("theme=>{document.documentElement.dataset.theme=theme;window.dispatchEvent(new Event('prism-theme-change'));}",theme)
-        page.wait_for_timeout(100)
+        expect(chart).to_have_attribute('data-chart-ready', 'true')
         expect(chart).to_have_attribute('data-renderer','webgl')
     page.screenshot(path=str(ARTIFACTS/'prism-webgl-scatter.png'),full_page=True)
     for label,suffix in [('PNG 이미지','png'),('SVG 벡터 이미지','svg')]:
@@ -64,14 +69,14 @@ with sync_playwright() as p:
             image=Image.open(destination).convert('RGB');assert sum(count for count,(r,g,b) in image.getcolors(image.width*image.height) if b>r+20 and b>g+20)>100
     chart.locator('canvas[aria-hidden=true]').evaluate("canvas=>canvas.getContext('webgl').getExtension('WEBGL_lose_context').loseContext()")
     expect(chart).to_have_attribute('data-renderer','canvas')
-    page.wait_for_timeout(100)
+    expect(chart).to_have_attribute('data-chart-ready', 'true')
     timings['large5000_canvas_ms']=float(chart.get_attribute('data-render-ms'))
     timings['large5000_canvas_warm_ms']=warm_samples()
     page.screenshot(path=str(ARTIFACTS/'prism-webgl-fallback.png'),full_page=True)
-    open_scatter(page,'small.csv')
+    open_scatter(page, 'small.csv', discard_draft=True)
     page.get_by_role('combobox',name='차트 렌더러',exact=True).select_option('canvas')
     expect(chart).to_have_attribute('data-renderer','canvas')
-    page.wait_for_timeout(300)
+    expect(chart).to_have_attribute('data-chart-ready', 'true')
     timings['small100_canvas_ms']=float(chart.get_attribute('data-render-ms'))
     # Explicit browser without a WebGL context must still render large scatter.
     page.add_init_script("const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:original.call(this,type,...args);};")
