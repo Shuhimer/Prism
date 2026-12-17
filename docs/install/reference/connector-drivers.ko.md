@@ -73,4 +73,8 @@ endpoint도 유지됩니다. HTTPS 파일과 REST JSON은 HTTPS만 지원합니�
 아닙니다. 이 정책도 명시적 자격증명을 쓰는 연결의 네트워크 목적지를 제한하는
 기능은 아닙니다.
 
+## 네트워크 대상 정책
+
 HTTPS 파일, REST JSON, S3 `endpoint_url` 목적지는 API와 워커가 이름을 확인하며, loopback, link-local(169.254.169.254 포함), 사설, 예약, multicast, 미지정 주소로 확인되는 호스트는 거부하고 검증된 주소로 연결을 고정합니다. 사내망 배포에서는 API와 워커에 `PRISM_CONNECTOR_ALLOWED_HOSTS`를 정확한 호스트명, IP, CIDR의 쉼표 목록으로 설정하세요. 예: `PRISM_CONNECTOR_ALLOWED_HOSTS=minio.internal.example.com,10.20.0.0/16`. SFTP와 SQL/JDBC 호스트에는 적용되지 않습니다.
+
+S3는 연결을 시도할 때마다 실제 요청 주소를 검증합니다. SDK에서 선택한 가상 호스트의 버킷 이름과 리전 엔드포인트도 포함합니다. [사내 송신 프록시 설정](../04-connectors.ko.md#사내-송신-프록시)을 참조하세요.

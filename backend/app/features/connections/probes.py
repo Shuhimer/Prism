@@ -57,11 +57,8 @@ def probe(entry,timeout):
             finally:engine.dispose()
         return 'database login + SELECT 1'
     if kind=='s3':
-        import boto3
-        from botocore.config import Config
-        from ...net_safety import check_s3_endpoint
-        check_s3_endpoint(entry)
-        with boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,**registry.aws_credentials(entry),config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':0})) as client:
+        from ...s3_connector import s3_client
+        with s3_client(entry, timeout, max_attempts=0) as client:
             client.list_objects_v2(Bucket=entry['bucket'],Prefix=entry.get('prefix',''),MaxKeys=1)
         return 'bucket / prefix listing'
     if kind=='gcs':

@@ -122,3 +122,45 @@ def test_get_failure_releases_reservation(transfers, monkeypatch):
     with pytest.raises(OSError): read(item('other'))
     assert not list((root/'cache').glob('*.reserve'))
     assert not list((root/'cache').glob('*.partial'))
+
+
+def test_process_lock_timeout_and_recovery_after_termination(transfers, monkeypatch):
+    import multiprocessing
+
+    item, read, _, _, _, root = transfers
+    monkeypatch.setenv('PRISM_CACHE_BYTES', '10')
+    ctx = multiprocessing.get_context('fork')
+    started, release = ctx.Event(), ctx.Event()
+
+    class Body:
+        def iter_chunks(self, _):
+            started.set()
+            release.wait(30)
+            yield b'1234567890'
+        def close(self): pass
+
+    class Client:
+        def get_object(self, **kwargs): return {'Body': Body()}
+
+    monkeypatch.setattr(blobs, 'client', lambda: Client())
+    worker = ctx.Process(target=read, args=(item('slow'),))
+    worker.start()
+    try:
+        assert started.wait(5)
+        with pytest.raises(HTTPException) as error:
+            read(item('other'))
+        assert error.value.status_code == 507
+        assert list((root/'cache').glob('*.reserve'))
+    finally:
+        worker.terminate()
+        worker.join(5)
+        assert not worker.is_alive()
+    class FastBody:
+        def iter_chunks(self, _): yield b'1234567890'
+        def close(self): pass
+    class FastClient:
+        def get_object(self, **kwargs): return {'Body': FastBody()}
+    monkeypatch.setattr(blobs, 'client', lambda: FastClient())
+    assert read(item('other')) == b'1234567890'
+    assert not list((root/'cache').glob('*.reserve'))
+    assert not list((root/'cache').glob('*.partial'))

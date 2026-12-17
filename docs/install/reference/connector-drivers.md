@@ -45,4 +45,8 @@ A missing or invalid policy, mismatched workspace or alias, or settings drift ca
 
 S3 connections with explicit credentials can use internal HTTP S3/MinIO without this identity policy. HTTPS files and REST JSON require HTTPS. Enforce network reachability with DNS, firewall and egress controls. `PRISM_AI_ALLOWED_HOSTS` applies to AI providers only. The identity policy does not restrict arbitrary network destinations for connections with explicit credentials.
 
+## Network destination policy
+
 HTTPS files, REST JSON and S3 `endpoint_url` destinations are resolved by the API and workers. Hosts resolving to loopback, link-local (including 169.254.169.254), private, reserved, multicast or unspecified addresses are rejected, and the connection is pinned to the validated address. For private-network deployments, set `PRISM_CONNECTOR_ALLOWED_HOSTS` on API and worker services to a comma-separated list of exact hostnames, IPs and CIDR ranges, for example `PRISM_CONNECTOR_ALLOWED_HOSTS=minio.internal.example.com,10.20.0.0/16`. SFTP and SQL/JDBC hosts are not restricted by this setting.
+
+S3 validates the actual request authority on each connection attempt, including any virtual-host bucket name or regional endpoint selected by the SDK. See the [corporate egress proxy settings](../04-connectors.md#corporate-egress-proxy).

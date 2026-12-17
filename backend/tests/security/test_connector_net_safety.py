@@ -13,7 +13,8 @@ def fake_dns(monkeypatch, mapping):
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    monkeypatch.delenv('PRISM_CONNECTOR_ALLOWED_HOSTS', raising=False)
+    for key in ('ALLOWED_HOSTS', 'PROXY_URL', 'PROXY_SECRET_ENV', 'PROXY_BYPASS'):
+        monkeypatch.delenv(f'PRISM_CONNECTOR_{key}', raising=False)
 
 
 @pytest.mark.parametrize('ip', ['127.0.0.1', '::1', '10.1.2.3', '192.168.0.5', '169.254.169.254', '::ffff:127.0.0.1', '0.0.0.0', '224.0.0.1', 'fe80::1'])
@@ -93,10 +94,3 @@ def test_probe_and_fetch_use_safe_helper(monkeypatch):
     fake_dns(monkeypatch, {'int.example': '10.0.0.1'})
     with pytest.raises(HTTPException):
         net_safety.safe_request('HEAD', 'https://int.example/')
-
-
-def test_s3_endpoint_use_time(monkeypatch):
-    fake_dns(monkeypatch, {'minio.example': '10.0.0.8'})
-    with pytest.raises(HTTPException):
-        net_safety.check_s3_endpoint({'endpoint_url': 'http://minio.example:9000'})
-    net_safety.check_s3_endpoint({})

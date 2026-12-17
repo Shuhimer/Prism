@@ -5,7 +5,6 @@ from datetime import timezone
 from contextlib import ExitStack
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
-import boto3
 import pyarrow as pa
 import pyarrow.parquet as pq
 import psycopg
@@ -16,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Header
 from fastapi.responses import JSONResponse
 from . import imports, jobs, storage
 from .cluster.context import enabled
-from .features.connections.repository import credential, aws_credentials
+from .features.connections.repository import credential
 
 router=APIRouter(prefix='/api/connectors',tags=['connectors'])
 FORMATS={'.csv','.json','.jsonl','.ndjson','.parquet','.xlsx','.xls'}
@@ -256,27 +255,25 @@ def import_s3(spec:dict):
     bucket=entry.get('bucket')
     if not isinstance(bucket,str) or not bucket: raise HTTPException(503,'S3 연결 버킷을 확인해 주세요.')
     full_key=prefix.rstrip('/')+'/'+str(key) if prefix else str(key)
-    from botocore.config import Config
+    from .s3_connector import s3_client
     timeout=int(spec.get('timeout_seconds',60))
-    from .net_safety import check_s3_endpoint
-    check_s3_endpoint(entry)
-    client=boto3.client('s3',endpoint_url=entry.get('endpoint_url') or None,region_name=entry.get('region') or None,**aws_credentials(entry),config=Config(connect_timeout=timeout,read_timeout=timeout,retries={'max_attempts':3}))
     path=temporary(key.suffix.lower())
     try:
-        head=client.head_object(Bucket=bucket,Key=full_key)
-        size=head['ContentLength'];limit=int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES',str(5*1024**3)))
-        if size>limit: raise HTTPException(413,'S3 객체 크기 한도를 초과했습니다.')
-        args={'Bucket':bucket,'Key':full_key,'IfMatch':head['ETag']}
-        if head.get('VersionId'): args['VersionId']=head['VersionId']
-        body=client.get_object(**args)['Body'];copied=0
-        try:
-            with path.open('wb') as out:
-                while chunk:=body.read(1024*1024):
-                    copied+=len(chunk)
-                    if copied>size or copied>limit: raise HTTPException(409,'S3 객체가 읽는 동안 변경되었습니다.')
-                    out.write(chunk)
-        finally: body.close()
-        if copied!=size: raise HTTPException(409,'S3 객체가 읽는 동안 변경되었습니다.')
+        with s3_client(entry, timeout, max_attempts=3) as client:
+            head=client.head_object(Bucket=bucket,Key=full_key)
+            size=head['ContentLength'];limit=int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES',str(5*1024**3)))
+            if size>limit: raise HTTPException(413,'S3 객체 크기 한도를 초과했습니다.')
+            args={'Bucket':bucket,'Key':full_key,'IfMatch':head['ETag']}
+            if head.get('VersionId'): args['VersionId']=head['VersionId']
+            body=client.get_object(**args)['Body'];copied=0
+            try:
+                with path.open('wb') as out:
+                    while chunk:=body.read(1024*1024):
+                        copied+=len(chunk)
+                        if copied>size or copied>limit: raise HTTPException(409,'S3 객체가 읽는 동안 변경되었습니다.')
+                        out.write(chunk)
+            finally: body.close()
+            if copied!=size: raise HTTPException(409,'S3 객체가 읽는 동안 변경되었습니다.')
         return imports.ingest(spec['name'],path,True)
     except HTTPException: raise
     except Exception as exc: raise HTTPException(422,'S3 객체를 가져오지 못했습니다. 객체 키와 읽기 권한을 확인해 주세요.') from exc
