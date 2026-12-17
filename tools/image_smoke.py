@@ -15,7 +15,16 @@ def main(image):
     docker_root=Path(info['DockerRootDir'])
     # vfs duplicates image contents; overlay/snapshot drivers share immutable layers.
     required_gib=8 if driver=='vfs' else 2
-    free=shutil.disk_usage(docker_root if docker_root.exists() else ROOT).free
+    try:
+        free=shutil.disk_usage(docker_root).free
+    except FileNotFoundError:
+        free=shutil.disk_usage(ROOT).free
+    except PermissionError:
+        raise RuntimeError(
+            f'Cannot verify Docker storage at {docker_root}. '
+            f'Check access and allow at least {required_gib} GiB free for Docker {driver}. '
+            f'Workspace free space is {shutil.disk_usage(ROOT).free/1024**3:.1f} GiB.'
+        ) from None
     if free<required_gib*1024**3:
         raise RuntimeError(f'Image smoke requires {required_gib} GiB free disk for Docker {driver}; {free/1024**3:.1f} GiB available. Remove unused build cache first.')
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
