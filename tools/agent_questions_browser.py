@@ -240,6 +240,21 @@ def run_browser(url, provider, output, rows):
             expect(dashboard_name.or_(panel.get_by_role('alert')).first).to_be_visible(timeout=120000)
             assert not panel.get_by_role('alert').count(), panel.get_by_role('alert').all_inner_texts()
             expect(dashboard_name).to_have_value(TITLE)
+            # Measure the real application notice before verifying the report and
+            # requesting another model response, which may outlast the toast.
+            notice = page.locator('.toast')
+            expect(notice).to_be_visible()
+            toast_checks = 0
+            for width in (780, 390):
+                page.set_viewport_size({'width': width, 'height': 900})
+                expect(composer).to_be_in_viewport()
+                notice_box = notice.bounding_box()
+                composer_box = composer.bounding_box()
+                assert notice_box and composer_box
+                assert (notice_box['y'] + notice_box['height'] <= composer_box['y']
+                        or notice_box['y'] >= composer_box['y'] + composer_box['height']), (notice_box, composer_box)
+                toast_checks += 1
+            page.set_viewport_size({'width': 1600, 'height': 1100})
             expect(page.locator('.canvas-item')).to_have_count(widget_count)
             expect(panel.locator('.agent-thinking')).not_to_be_visible(timeout=30000)
             saved = None
@@ -322,18 +337,11 @@ def run_browser(url, provider, output, rows):
             for theme in ['dark', 'light']:
                 page.evaluate('(theme)=>document.documentElement.dataset.theme=theme', theme)
                 page.screenshot(path=str(output / f'05-chat-{theme}.png'))
-            toast_checks = 0
             for width in [780, 390]:
                 page.set_viewport_size({'width': width, 'height': 900})
                 expect(panel.get_by_role('button', name='에이전트 닫기', exact=True)).to_be_in_viewport()
                 expect(composer).to_be_in_viewport()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                if page.locator('.toast').count():
-                    notice_box = page.locator('.toast').bounding_box()
-                    composer_box = composer.bounding_box()
-                    assert notice_box and composer_box
-                    assert notice_box['y'] + notice_box['height'] <= composer_box['y'] or notice_box['y'] >= composer_box['y'] + composer_box['height'], (notice_box, composer_box)
-                    toast_checks += 1
                 page.screenshot(path=str(output / f'06-chat-{width}.png'))
                 if width == 390:
                     markdown_turn = assert_markdown_turn()
@@ -342,7 +350,6 @@ def run_browser(url, provider, output, rows):
                     assert markdown_box
                     page.screenshot(path=str(output / '08-agent-markdown-current-390.png'))
                     markdown_turn.locator('.markdown-view').screenshot(path=str(output / '08-agent-markdown-current-content.png'))
-            assert toast_checks >= 1, 'Toast must be present while checking composer overlap'
             page.set_viewport_size({'width': 1600, 'height': 1100})
             panel.get_by_role('button', name='에이전트 닫기', exact=True).click()
             expect(panel).to_have_count(0)
