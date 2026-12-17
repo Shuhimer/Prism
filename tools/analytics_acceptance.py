@@ -1,7 +1,8 @@
 from browser_navigation import navigation_item
 from browser_inputs import select_value
+from browser_runtime import local_api
 """Disposable real API/browser checks for classification, tuning, scenarios and boards."""
-import argparse,csv,io,json,os,shutil,subprocess,sys,tempfile,time
+import argparse,csv,io,json,os,shutil,tempfile
 from pathlib import Path
 import httpx
 from playwright.sync_api import sync_playwright,expect
@@ -13,22 +14,14 @@ parser.add_argument('--surface',action='store_true')
 parser.add_argument('--navigation',action='store_true')
 args=parser.parse_args()
 OUT=args.output
-URL='http://127.0.0.1:18090'
 OUT.mkdir(parents=True,exist_ok=True)
 SURFACE=args.surface
 NAVIGATION=args.navigation
 with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:
-        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18090'],env=env,stdout=log,stderr=log)
-        try:
+        with local_api(env, log) as URL:
             with httpx.Client(base_url=URL,trust_env=False) as client:
-                for _ in range(150):
-                    try:
-                        if client.get('/api/ready').is_success:break
-                    except httpx.HTTPError:pass
-                    time.sleep(.1)
-                else:raise RuntimeError('API readiness failed')
                 profile=client.get('/api/me').json();profile['preferences'].update(language='ko',theme='light',auto_recommend=False,navigation_position='left')
                 client.patch('/api/me',json={k:profile[k] for k in ['display_name','preferences','revision']}).raise_for_status()
                 buffer=io.StringIO();writer=csv.writer(buffer,lineterminator='\n');writer.writerow(['usage','visits','renewal'])
@@ -85,8 +78,7 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                     page.screenshot(path=str(OUT/'navigation-analysis.png'))
                     page.get_by_role('button',name=L('다크 테마'),exact=True).click()
                     expect(page.locator('html')).to_have_attribute('data-theme','dark')
-                    page.wait_for_timeout(300) # allow theme transitions to settle
-                    page.screenshot(path=str(OUT/'navigation-dark.png'))
+                    page.screenshot(path=str(OUT/'navigation-dark.png'),animations='disabled')
                     page.get_by_role('button',name=L('라이트'),exact=True).click()
                     page.set_viewport_size({'width':390,'height':844})
                     page.get_by_role('button',name=L('메뉴 열기'),exact=True).click()
@@ -142,13 +134,10 @@ with tempfile.TemporaryDirectory(prefix='prism-analytics-') as directory:
                 page.get_by_role('button',name=L('보고 보기'),exact=True).click()
                 expect(page.locator('.chart-canvas:visible')).to_have_count(3)
                 expect(page.get_by_text(L('데이터를 준비하고 있습니다…'),exact=True)).to_have_count(0)
-                for chart in page.locator('.chart-canvas:visible').all():expect(chart.locator('canvas').first).to_be_visible()
-                page.wait_for_timeout(700) # finish chart entrance animation before documentation capture
-                page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')),full_page=True)
+                for chart in page.locator('.chart-canvas:visible').all():
+                    expect(chart.locator('canvas').first).to_be_visible()
+                    expect(chart).to_have_attribute('data-chart-ready','true')
+                page.screenshot(path=str(OUT/('surface-dashboard.png' if SURFACE else 'scenario-dashboard.png')),full_page=True,animations='disabled')
                 assert not errors,errors
                 print('PASS: real classification/tuning; probability sensitivity; save scenario; place and reload board; zero browser errors')
                 browser.close()
-        finally:
-            process.terminate()
-            try:process.wait(timeout=10)
-            except subprocess.TimeoutExpired:process.kill();process.wait()

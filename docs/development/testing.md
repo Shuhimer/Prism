@@ -72,6 +72,6 @@ make cluster-down
 - `backend/tests/data/test_preparation.py`: `PRISM_RUN_PYTHON_CONTAINER_TESTS=1`로 실행 이미지 기반 실제 Docker 검증(실행 변수는 해당 fixture 참조).
 - `backend/tests/dashboard/test_point_sample_cache.py`: 필터·버전 격리, 권한 재검증, 프로세스 간 표본 재사용, 디스크 예산.
 - `backend/tests/cluster/test_cache_scheduling.py`: 실제 PostgreSQL에서 캐시 접수 독립성·miss 잠금 해제·전체 할당량.
-- `tools/charts_acceptance.py --port 18117 --output /tmp/prism-chart-review`: 기존 기본34종을 대상으로 다른 개발 서버와 충돌하지 않는 포트로 차트와 시간축·필터 연동을 검증한다. 기본 포트는 18091이다.
+- `tools/charts_acceptance.py --port 18117 --output /tmp/prism-chart-review`: 기존 기본34종을 대상으로 다른 개발 서버와 충돌하지 않는 포트로 차트와 시간축·필터 연동을 검증한다. 포트를 생략하면 사용 가능한 임시 포트를 할당한다.
 
 Docker `vfs`는 이미지 레이어를 컨테이너마다 복사합니다. 캐시된 앱 이미지를 사용하는 `local_services/test_runtime.py`는 로컬 이미지와 여유 8GiB(vfs), 2GiB(그 외)를 먼저 검사합니다. 이미지가 없으면 `prism:local`을 빌드하거나 `PRISM_QA_RUNTIME_IMAGE`로 **이미 존재하는** 앱 이미지를 지정합니다. 조건 부족으로 제외된 테스트를 런타임 합격으로 기록하지 마세요. 이 검사는 현재 소스를 읽기 전용으로 마운트하므로 새 이미지 빌드 검증과도 다릅니다. 공급자 DB 전체를 한꺼번에 pull하지 말고 검증할 종류를 `-k`로 한정하고 디스크를 확인하세요.

@@ -6,13 +6,10 @@ application, receipts, history restoration, table requests and clipboard are rea
 import argparse
 import os
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
-import time
-import httpx
 from playwright.sync_api import sync_playwright,expect
 from browser_navigation import navigation_item
+from browser_runtime import local_api
 ROOT=Path(__file__).resolve().parents[1]
 
 
@@ -30,18 +27,10 @@ def main():
         proposals=[{'type':'chart','title':f'Proposal {i}','reason':'Synthetic acceptance','dataset_id':dataset['id'],'application_id':f'{row["id"]}-{i}','charts':[{'kind':'bar','x':'identity','y':'amount','aggregation':'sum','title':f'Applied chart {i}'}]} for i in [1,2]]
         runs.update(row['id'],row['revision'],state='ready',reply={'message':'Choose either proposal','proposals':proposals,'tools':[],'model':'test-model'})
         with (args.output/'api.log').open('w') as log:
-            process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--port','18151'],env=os.environ,stdout=log,stderr=log)
-            try:
-                with httpx.Client(trust_env=False) as client:
-                    for _ in range(120):
-                        try:
-                            if client.get('http://127.0.0.1:18151/api/me').is_success:break
-                        except httpx.HTTPError:pass
-                        time.sleep(.25)
-                    else:raise RuntimeError('API startup failed')
+            with local_api(os.environ, log, readiness='/api/me') as base:
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or pw.chromium.executable_path,args=['--no-sandbox'])
-                    context=browser.new_context(viewport={'width':1600,'height':1050},permissions=['clipboard-read','clipboard-write']);page=context.new_page();base='http://127.0.0.1:18151'
+                    context=browser.new_context(viewport={'width':1600,'height':1050},permissions=['clipboard-read','clipboard-write']);page=context.new_page()
                     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                     profile=page.request.get(base+'/api/me').json();profile['preferences'].update(language='ko',auto_recommend=False,theme='light',navigation_position='top')
                     assert page.request.patch(base+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
@@ -63,16 +52,15 @@ def main():
                     page.get_by_role('button',name='AI 에이전트',exact=True).click()
                     expect(buttons).to_have_count(1)
                     saved=page.request.get(base+'/api/agent/runs/'+row['id']).json();assert saved['state']=='ready' and saved['reply']['proposals'][0]['applied'] and not saved['reply']['proposals'][1].get('applied')
-                    panel.locator('.agent-task-history>summary').click();history.get_by_role('button',name='작업 열기',exact=True).click();expect(buttons).to_have_count(1);buttons.click();expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Applied chart 2')
+                    panel.locator('.agent-task-history>summary').click();history.get_by_role('button',name='작업 열기',exact=True).click();expect(buttons).to_have_count(1);buttons.click()
+                    draft = page.get_by_role('alertdialog', name='저장되지 않은 차트 변경', exact=True)
+                    draft.get_by_role('button', name='변경사항 버리기', exact=True).click()
+                    expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Applied chart 2')
                     page.get_by_role('button',name='AI 에이전트',exact=True).click();expect(buttons).to_have_count(0);assert page.request.get(base+'/api/agent/runs/'+row['id']).json()['state']=='completed'
                     expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
                     page.screenshot(path=str(args.output/'proposal-acknowledgments.png'));assert not errors,errors
                     context.close();browser.close()
                 print('PASS: actual clipboard and exact filter; actual AgentPanel partial apply, reopen, second apply and durable completion.')
-            finally:
-                process.terminate()
-                try:process.wait(timeout=10)
-                except subprocess.TimeoutExpired:process.kill();process.wait()
 
 
 if __name__=='__main__':main()

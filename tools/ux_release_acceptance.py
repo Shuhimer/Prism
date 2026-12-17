@@ -4,8 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import time
-import httpx
+from browser_runtime import local_api
 ROOT=Path(__file__).resolve().parents[1]
 
 
@@ -15,22 +14,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='prism-ux-release-') as directory:
         env['DATA_VIZ_DATA_DIR']=directory
         with (output/'api.log').open('w') as log:
-            process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port','18140'],env=env,stdout=log,stderr=log)
-            try:
-                with httpx.Client(trust_env=False) as client:
-                    for _ in range(120):
-                        try:
-                            if client.get('http://127.0.0.1:18140/api/me').is_success:break
-                        except httpx.HTTPError:pass
-                        if process.poll() is not None:raise RuntimeError('Disposable API exited')
-                        time.sleep(.25)
-                    else:raise RuntimeError('Disposable API did not start')
+            with local_api(env, log, readiness='/api/me') as url:
                 for script in ['distribution_scope_browser','ux_candidates_browser','ux_remaining_candidates_browser','service_ux_acceptance','loaded_ux_acceptance','table_interactions_acceptance','header_brush_acceptance','designer_layout_acceptance']:
-                    subprocess.run([sys.executable,str(ROOT/f'tools/{script}.py'),'--url','http://127.0.0.1:18140','--output',str(output/script)],env=env,check=True)
-            finally:
-                process.terminate()
-                try:process.wait(timeout=10)
-                except subprocess.TimeoutExpired:process.kill();process.wait()
+                    subprocess.run([sys.executable,str(ROOT/f'tools/{script}.py'),'--url',url,'--output',str(output/script)],env=env,check=True)
 
 
 if __name__=='__main__':main()

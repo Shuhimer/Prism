@@ -92,9 +92,8 @@ def main():
 
         def shot(file):
             page.locator(".distribution-scope-controls").scroll_into_view_if_needed()
-            page.wait_for_timeout(200)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-            page.screenshot(path=str(args.output / file))
+            page.screenshot(path=str(args.output / file), animations="disabled")
             shots.append({"file": file, **page.viewport_size})
 
         for i, (name, identifier) in enumerate(fixtures):

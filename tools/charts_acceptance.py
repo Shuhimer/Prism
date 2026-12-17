@@ -1,6 +1,8 @@
 """Real API + Chromium acceptance for every current chart kind and guide screenshots."""
 from browser_inputs import select_value
-import argparse,io,json,os,shutil,subprocess,sys,tempfile,time
+from browser_dashboard import wait_for_report_charts
+from browser_runtime import local_api
+import argparse,io,json,os,shutil,sys,tempfile
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import httpx
@@ -13,22 +15,14 @@ from app.charts import ChartKind
 from typing import get_args
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output',type=Path,default=ROOT/'.tools/acceptance/charts')
-parser.add_argument('--port',type=int,default=18091)
+parser.add_argument('--port',type=int,default=0,help='Loopback port (default: allocated by the OS)')
 args=parser.parse_args()
 OUT=args.output;OUT.mkdir(parents=True,exist_ok=True)
-URL=f'http://127.0.0.1:{args.port}'
 with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
     env={**os.environ,'DATA_VIZ_MODE':'local','DATA_VIZ_DATA_DIR':directory,'PRISM_STATIC_DIR':str(ROOT/'frontend/dist'),'POLARS_MAX_THREADS':'2','OPENBLAS_NUM_THREADS':'1'}
     with open(Path(directory)/'api.log','w') as log:
-        process=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--app-dir',str(ROOT/'backend'),'--host','127.0.0.1','--port',str(args.port)],env=env,stdout=log,stderr=log)
-        try:
+        with local_api(env, log, port=args.port) as URL:
             with httpx.Client(base_url=URL,trust_env=False,timeout=60) as client:
-                for _ in range(150):
-                    try:
-                        if client.get('/api/ready').is_success:break
-                    except httpx.HTTPError:pass
-                    time.sleep(.1)
-                else:raise RuntimeError('API did not start')
                 profile=client.get('/api/me').json();profile['preferences'].update(language='ko',theme='light',auto_recommend=False)
                 client.patch('/api/me',json={k:profile[k] for k in ['display_name','preferences','revision']}).raise_for_status()
                 start=datetime(2025,1,1,tzinfo=timezone.utc);n=1440
@@ -99,9 +93,12 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 # Address the chart by kind so catalog ordering cannot change the interaction target.
                 expect(dialog.get_by_label('시간 집계',exact=True)).to_have_value('day')
                 select_value(dialog.get_by_label('시간 집계',exact=True),'week')
-                dialog.get_by_label('시간대 (IANA)',exact=True).fill('America/New_York')
-                page.wait_for_timeout(1000)
-                expect(dialog.locator('.chart-canvas')).to_have_count(1)
+                with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.method=='POST'
+                                          and r.request.post_data_json.get('time_unit')=='week'
+                                          and r.request.post_data_json.get('time_zone')=='America/New_York') as edited:
+                    dialog.get_by_label('시간대 (IANA)',exact=True).fill('America/New_York')
+                assert edited.value.ok, edited.value.text()
+                expect(dialog.locator('.chart-canvas[data-chart-ready="true"]')).to_have_count(1)
                 assert dialog.locator('.inline-error').count()==0
                 page.screenshot(path=str(OUT/'time-editor.png'))
                 dialog.get_by_role('button',name='저장',exact=True).click()
@@ -128,20 +125,19 @@ with tempfile.TemporaryDirectory(prefix='prism-charts-') as directory:
                 page.get_by_role('button',name='다크 테마',exact=True).click()
                 expect(page.locator('html')).to_have_attribute('data-theme','dark')
                 page.get_by_role('button',name='보고 보기',exact=True).click()
-                page.wait_for_timeout(700)
-                page.screenshot(path=str(OUT/'gallery-dark.png'))
+                wait_for_report_charts(page, len(board_kinds[temporal_board]))
+                page.screenshot(path=str(OUT/'gallery-dark.png'),animations='disabled')
                 page.goto(URL+'/?board=charts-0')
                 page.locator('[data-widget-id=chart-scatter]').get_by_role('button',name='차트 편집',exact=True).click()
                 full_dialog=page.get_by_role('dialog')
-                select_value(full_dialog.get_by_label('점 표시 범위',exact=True),'full')
-                expect(full_dialog.locator('.chart-canvas canvas').first).to_be_visible()
-                page.wait_for_timeout(400)
+                with page.expect_response(lambda r:r.url.endswith('/chart') and r.request.method=='POST'
+                                          and r.request.post_data_json.get('kind')=='scatter'
+                                          and r.request.post_data_json.get('point_mode')=='full') as full:
+                    select_value(full_dialog.get_by_label('점 표시 범위',exact=True),'full')
+                assert full.value.ok, full.value.text()
+                expect(full_dialog.locator('.chart-canvas[data-chart-ready="true"]')).to_be_visible()
                 page.screenshot(path=str(OUT/'scatter-full-editor.png'))
                 page.keyboard.press('Escape')
                 assert not errors,errors
                 browser.close()
             print(f'PASS: {len(all_kinds)} chart API/Chromium render cases across {len(boards)} galleries, time parameter popup editing, linked filtering, board persistence, full-point editing, light/dark screenshots, no browser errors.')
-        finally:
-            process.terminate()
-            try:process.wait(timeout=10)
-            except subprocess.TimeoutExpired:process.kill();process.wait()
