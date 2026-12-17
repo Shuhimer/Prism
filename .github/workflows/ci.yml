@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      full: ${{ steps.filter.outputs.full }}
     steps:
       - uses: actions/checkout@v7
       - name: Detect code changes
@@ -28,17 +31,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Anything other than a pull request (push, manual run) always runs the full suite.
+          set -eo pipefail
           if [ "$EVENT" != "pull_request" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            printf 'code=true\nfull=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git diff --name-only "$BASE_SHA" HEAD | tee /tmp/changed.txt
-          if grep -qE '^(backend/|frontend/|deploy/|tools/|scripts/|\.github/|Dockerfile$|\.dockerignore$)' /tmp/changed.txt; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          fi
+          git diff --no-renames --name-only -z "$BASE_SHA" HEAD | python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
 
   checks:
     # Cheap, always-on gate: lock integrity, documentation links and the agent API contract.
@@ -117,7 +116,7 @@ jobs:
 
   cluster:
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
+    if: needs.changes.outputs.full == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -196,8 +195,12 @@ jobs:
         run: .venv/bin/python tools/cluster_infra.py down
 
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [workspace, reports]
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
+    if: needs.changes.outputs.full == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -227,27 +230,54 @@ jobs:
           npm ci --prefix frontend
           npm run build --prefix frontend
       - name: Current service browser contracts
+        if: matrix.suite == 'workspace'
         run: |
           python tools/improvement_acceptance.py
           python tools/charts_acceptance.py
           python tools/analytics_acceptance.py --surface --navigation
       - name: Current distribution and responsive UX gates
+        if: matrix.suite == 'workspace'
         run: python tools/ux_release_acceptance.py
       - name: Exact IDs and durable proposal acknowledgments
+        if: matrix.suite == 'reports'
         run: python tools/review_application_browser.py --output .tools/acceptance/review-application
       - name: Real SSE agent question-to-report workflow
+        if: matrix.suite == 'reports'
         run: python tools/agent_questions_browser.py
       - name: Real multilingual report capture
+        if: matrix.suite == 'reports'
         run: |
           export PRISM_CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
           PRISM_RUN_BROWSER_TESTS=1 python -m pytest backend/tests/dashboard/test_report_delivery.py -q
-      - name: Keep acceptance artifacts
-        if: always()
+      - name: Keep synthetic screenshots on failure
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-acceptance
-          path: .tools/acceptance/
-          include-hidden-files: true
+          name: browser-acceptance-${{ matrix.suite }}
+          path: |
+            .tools/acceptance/**/*.png
+            .tools/acceptance/**/*.webp
           retention-days: 7
       - name: Acceptance must not modify shipped documentation
         run: git diff --exit-code -- docs
+
+
+  required:
+    name: Prism merge gate
+    if: always()
+    needs: [changes, checks, backend, frontend, cluster, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify all expected jobs
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          FULL: ${{ needs.changes.outputs.full }}
+          BACKEND: ${{ needs.backend.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          CLUSTER: ${{ needs.cluster.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: bash tools/ci_gate.sh
