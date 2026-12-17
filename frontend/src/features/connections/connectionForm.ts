@@ -1,5 +1,5 @@
 export type ConnectionField = { key: string; label: string; type: 'text' | 'secret' | 'number' | 'lines' | 'json' | 'file'; required: boolean; placeholder: string; default_value?: number | string };
-export type ConnectionType = { kind: string; label: string; group: string; fields: ConnectionField[]; authentication: string };
+export type ConnectionType = { driver_available?: boolean; kind: string; label: string; group: string; fields: ConnectionField[]; authentication: string };
 export type Connection = { alias: string; kind: string; settings: Record<string, unknown>; credential_fields: string[]; enabled: boolean; timeout_seconds: number; revision: number; origin: 'managed' };
 export const DEFAULT_CONNECTION_TIMEOUT = 60;
 export function connectionTimeout(value: string): number {

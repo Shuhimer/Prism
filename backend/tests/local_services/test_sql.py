@@ -70,6 +70,8 @@ def database(kind,root):
 
 @pytest.mark.parametrize('kind',['mysql','mariadb','sqlserver','oracle','clickhouse','trino'])
 def test_sql_database_roundtrip(client,tmp_path,kind):
+    if kind == 'trino':
+        pytest.importorskip('trino', reason='Install requirements-trino.lock for this optional service')
     with database(kind,tmp_path) as (engine,uri,table,float_type,time_type,bool_type):
         integer='NUMBER(19)' if kind=='oracle' else 'BIGINT'
         varchar='VARCHAR2(80)' if kind=='oracle' else 'VARCHAR(80)'

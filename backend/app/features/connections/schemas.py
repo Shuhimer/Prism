@@ -47,7 +47,8 @@ FIELDS.update({
 })
 # JDBC credentials and drivers are separate; drivers remain deployment-controlled.
 def catalog():
-    return [{'kind':k,'label':NAMES[k],'group':'Database' if k in SQL or k=='jdbc' else 'Storage' if k in {'s3','gcs','azure','https','sftp'} else 'Lakehouse / API','fields':v,'authentication':'Deployment identity' if k in {'gcs','bigquery','athena','delta'} else 'Connection credentials'} for k,v in FIELDS.items()]
+    from .drivers import driver_available
+    return [{'kind':k,'driver_available':driver_available(k),'label':NAMES[k],'group':'Database' if k in SQL or k=='jdbc' else 'Storage' if k in {'s3','gcs','azure','https','sftp'} else 'Lakehouse / API','fields':v,'authentication':'Deployment identity' if k in {'gcs','bigquery','athena','delta'} else 'Connection credentials'} for k,v in FIELDS.items()]
 class ConnectionSpec(BaseModel):
     model_config=ConfigDict(extra='forbid')
     alias:str=Field(min_length=1,max_length=64,pattern=r'^[A-Za-z][A-Za-z0-9_-]{0,63}$')

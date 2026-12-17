@@ -38,13 +38,15 @@ def test_s3_path_scope_and_immutable_download(client,monkeypatch):
     payload=b'key,value\na,1\nb,2\n'
     class Body(io.BytesIO):pass
     class S3:
+        def close(self): pass
         def head_object(self,**kw):
             assert kw=={'Bucket':'safe-data','Key':'team-a/facts.csv'}
             return {'ContentLength':len(payload),'ETag':'"abc"'}
         def get_object(self,**kw):
             assert kw=={'Bucket':'safe-data','Key':'team-a/facts.csv','IfMatch':'"abc"'}
             return {'Body':Body(payload)}
-    monkeypatch.setattr(connectors.boto3,'client',lambda *args,**kwargs:S3())
+    from app import s3_connector
+    monkeypatch.setattr(s3_connector.boto3,'client',lambda *args,**kwargs:S3())
     result=connectors.import_s3({'connection':'lake','key':'facts.csv','name':'External facts'})
     assert result['rows']==2
     assert client.get(f'/api/datasets/{result["id"]}').json()['rows']==2
@@ -106,6 +108,14 @@ def test_sql_connector_streams_bounded_batches_into_dataset(client,monkeypatch):
 def test_dialect_driver_initializes_without_connecting(kind,url):
     from sqlalchemy import create_engine
     assert url.startswith(connectors.DIALECTS[kind]+'://')
+    from app.features.connections.drivers import driver_available
+    if not driver_available(kind):
+        assert kind == 'trino'
+        from app.features.connections.drivers import connection_args
+        with pytest.raises(HTTPException) as exc:
+            connection_args(kind, 60)
+        assert exc.value.status_code == 503
+        return
     engine=create_engine(url)
     engine.dispose()
 
@@ -194,3 +204,16 @@ def test_jdbc_driver_startup_checks_content_hash(tmp_path,monkeypatch):
     assert (tmp_path/'test.jar').read_bytes()==payload
     monkeypatch.setenv('PRISM_JDBC_DRIVER_OBJECTS',json.dumps([{'key':'approved/test.jar','sha256':'0'*64}]))
     with pytest.raises(RuntimeError):jdbc_drivers.prepare()
+
+
+def test_optional_trino_driver_status_is_visible_before_execution(monkeypatch):
+    import importlib.util
+    from app.features.connections.drivers import connection_args
+    from app.features.connections.schemas import catalog
+
+    monkeypatch.setattr(importlib.util, 'find_spec', lambda name: None)
+    available = {row['kind']: row['driver_available'] for row in catalog()}
+    assert available['postgres'] and not available['trino']
+    with pytest.raises(HTTPException, match='Trino') as error:
+        connection_args('trino', 60)
+    assert error.value.status_code == 503

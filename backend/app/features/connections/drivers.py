@@ -1,6 +1,14 @@
 """Shared driver-specific connection options for probes and extraction."""
 
+def driver_available(kind):
+    from importlib.util import find_spec
+    return kind != "trino" or all(find_spec(package) is not None for package in ("trino", "orjson"))
+
+
 def connection_args(kind,timeout):
+    if not driver_available(kind):
+        from fastapi import HTTPException
+        raise HTTPException(503, "Install the optional Trino driver on the API and workers.")
     return {'mysql':{'connect_timeout':timeout,'read_timeout':timeout,'write_timeout':timeout},'mariadb':{'connect_timeout':timeout,'read_timeout':timeout,'write_timeout':timeout},'oracle':{'tcp_connect_timeout':timeout},'sqlserver':{'timeout':timeout},'trino':{'request_timeout':timeout},'snowflake':{'login_timeout':timeout,'network_timeout':timeout},'duckdb':{'read_only':True,'config':{'enable_external_access':'false','autoinstall_known_extensions':'false','autoload_known_extensions':'false'}},'sqlite':{'timeout':timeout}}.get(kind,{})
 
 

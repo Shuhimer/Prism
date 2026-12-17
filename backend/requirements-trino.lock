@@ -1,0 +1,4 @@
+# Optional connector. Review outstanding advisories before enabling.
+-r requirements-runtime.lock
+orjson==3.13.0
+trino==0.340.0

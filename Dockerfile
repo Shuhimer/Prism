@@ -14,7 +14,8 @@ RUN mkdir -p /bundle/frontend && cp -a /build/dist /bundle/frontend/dist && chmo
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app
-COPY backend/requirements-runtime.lock /app/requirements-runtime.lock
+ARG PRISM_WITH_TRINO=false
+COPY backend/requirements-runtime.lock backend/requirements-trino.lock /app/
 # Keep installation and non-root setup in one layer. This also bounds vfs CI disk copies.
 RUN --mount=type=secret,id=build_ca,required=false \
     set -eu; \
@@ -22,7 +23,9 @@ RUN --mount=type=secret,id=build_ca,required=false \
     apt-get install -y --no-install-recommends libgomp1 tdsodbc unixodbc default-jre-headless tzdata chromium fonts-noto-core fonts-noto-cjk; \
     rm -rf /var/lib/apt/lists/*; \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
-    pip install --no-cache-dir -r requirements-runtime.lock; \
+    case "$PRISM_WITH_TRINO" in true) lock=requirements-trino.lock ;; false) lock=requirements-runtime.lock ;; *) exit 2 ;; esac; \
+    pip install --no-cache-dir -r "$lock"; \
+    pip check; \
     groupadd --gid 10001 prism; \
     useradd --uid 10001 --gid 10001 --home-dir /scratch --shell /usr/sbin/nologin prism; \
     mkdir -p /scratch/tmp; chown -R 10001:10001 /scratch

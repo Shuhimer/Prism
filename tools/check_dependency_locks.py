@@ -23,7 +23,8 @@ def check():
     project = tomllib.loads((ROOT/'backend/pyproject.toml').read_text())['project']
     runtime = pins(ROOT/'backend/requirements-runtime.lock')
     dev = pins(ROOT/'backend/requirements-dev.lock')
-    for requirements, lock in [(project['dependencies'], runtime), (project['dependencies'] + project['optional-dependencies']['dev'], dev)]:
+    trino = pins(ROOT/"backend/requirements-trino.lock")
+    for requirements, lock in [(project["optional-dependencies"]["trino"], trino), (project['dependencies'], runtime), (project['dependencies'] + project['optional-dependencies']['dev'], dev)]:
         for value in requirements:
             req = Requirement(value); version = lock.get(canonicalize_name(req.name))
             if not version or version not in req.specifier:

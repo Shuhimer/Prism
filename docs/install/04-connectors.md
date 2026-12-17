@@ -23,6 +23,16 @@ Connections belong to the workspace. Passwords, DSNs and tokens are encrypted an
 
 Provision cloud workload identity/ADC/IAM, drivers, JDBC JARs, SFTP known_hosts and networking in the deployment environment. Certain SDK metadata operations (e.g. Delta) follow SDK-specific timeouts. The configured duration is not a strict deadline for the entire job.
 
+## Corporate egress proxy
+
+Registered HTTPS files, REST JSON and S3 connections use direct connections by default. Set `PRISM_CONNECTOR_PROXY_URL=https://proxy.example.com:8443` on the API and every worker to route these connections through a TLS-protected HTTP CONNECT proxy. The proxy must allow CONNECT to numeric IPv4 or bracketed IPv6 authorities on the destination port. Prism resolves and validates every origin address locally, then tunnels to an approved IP while using the original hostname for TLS and the original authority for the HTTP Host header and S3 signing. Install your proxy CA in the API and worker system trust stores when it uses a private CA.
+
+For Basic proxy authentication, set `PRISM_CONNECTOR_PROXY_SECRET_ENV=PRISM_CONNECTOR_PROXY_AUTH` and inject `PRISM_CONNECTOR_PROXY_AUTH` from the deployment secret store as JSON with string fields `username` and `password`. For Helm deployments, add these settings and the secret value to the existing runtime Secret. Keep credentials out of the proxy URL.
+
+Set `PRISM_CONNECTOR_PROXY_BYPASS` to a comma-separated list of exact hostnames, leading-dot domain suffixes, IPs or CIDRs. IP/CIDR bypass requires every resolved address to match the same entry. Bypass connections still follow the [destination allowlist](reference/connector-drivers.md#network-destination-policy). A proxy error fails the connection. Remove the proxy URL, bypass and secret reference settings to restore direct connections.
+
+Plain HTTP origins require an explicit bypass when the corporate proxy is enabled. Plain HTTP proxies, SOCKS, forwarding proxies, non-Basic proxy authentication and proxying SQL/JDBC, SFTP or other SDK connectors are unsupported. Operator-managed blob storage, signed upload URLs and JDBC bootstrap use their own deployment network settings.
+
 ## Enter source URIs
 
 The URI placeholder changes by database type. Use Oracle service_name, SQL Server ODBC driver or Snowflake warehouse/role as applicable. For SQLite and DuckDB, upload a file. Saving populates the list of regular tables. Placeholders show examples only. Percent-encode reserved characters in passwords.
@@ -53,3 +63,9 @@ Values use database parameter binding. Identifier substitution is unsupported. P
 SQL results are written to temporary Parquet files in bounded batches, then schemas are unified for final output. A first batch containing only NULLs preserves types discovered later. Allow roughly twice the maximum result size on worker scratch disk, plus collection and registration headroom. Very large individual values, rows or server-side aggregations may still need substantial memory.
 
 Replacement files are revision-checked and must contain every currently allowed table. New tables require explicit authorization. Local old files have a 24-hour grace period and are collected on a subsequent upload. Old cluster objects follow retention/collection policy. Update workers and dispatchers with the API for scheduled refresh.
+
+### Upgrade check for Trino
+
+Check active Trino schedules before replacing an image. The default runtime now excludes the Trino driver because its CPython dependency orjson 3.13.0 has unresolved advisories. Existing installations retain their installed packages and saved connections. A fresh default image can still read imported snapshots, but cannot refresh Trino sources. Settings → Data connections reports the missing driver.
+
+Audit `backend/requirements-trino.lock` separately before enabling this connector. Until a fix is available, keep the connector disabled or require a documented risk decision with an owner and expiry. For an approved deployment, use `docker build --build-arg PRISM_WITH_TRINO=true -t prism:trino .` or install `python -m pip install -r backend/requirements-trino.lock` in the application environment. Apply the same profile to the API, dispatcher and workers. Test a saved connection and a refresh before resuming schedules. Roll back with the previous image and keep the saved configuration.

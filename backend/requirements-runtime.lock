@@ -63,11 +63,10 @@ numpy==2.3.5
 openpyxl==3.1.5
 opentelemetry-api==1.45.2
 oracledb==3.4.2
-orjson==3.13.0
 packaging==26.3
 pandas==2.3.3
 paramiko==5.1.0
-pillow==12.3.0
+pillow==13.0.0
 platformdirs==4.14.3
 polars==1.44.2
 polars-runtime-32==1.44.2
@@ -112,7 +111,6 @@ strictyaml==1.7.3
 tenacity==9.2.1
 threadpoolctl==3.7.0
 tomlkit==0.15.2
-trino==0.340.0
 typing-extensions==4.16.0
 typing-inspection==0.4.4
 tzdata==2026.6
