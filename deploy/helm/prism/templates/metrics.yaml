@@ -1,0 +1,151 @@
+{{- if .Values.metrics.enabled }}
+{{- $metrics := .Values.metrics }}
+{{- $name := printf "%s-metrics" (include "prism.name" .) }}
+{{- $cluster := printf "%s/%s" .Release.Namespace .Release.Name }}
+{{- $selector := dict "app.kubernetes.io/instance" .Release.Name "app.kubernetes.io/component" "metrics" }}
+{{- $token := required "metrics.tokenSecret is required" $metrics.tokenSecret }}
+{{- $tls := required "metrics.tlsSecret is required" $metrics.tlsSecret }}
+{{- if and $metrics.serviceMonitor.enabled (not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor")) }}
+{{- fail "Install the ServiceMonitor CRD before enabling metrics.serviceMonitor, or disable it to use an external scraper" }}
+{{- end }}
+{{- if and $metrics.rules.enabled (not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule")) }}
+{{- fail "Install the PrometheusRule CRD before enabling metrics.rules" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{ toYaml $selector | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ toYaml $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ toYaml $selector | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: {{ toYaml .Values.imagePullSecrets | nindent 8 }}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: metrics
+          image: {{ include "prism.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [python, -m, app.cluster.metrics, --listen]
+          ports: [{name: metrics, containerPort: 9464}]
+          env:
+            - name: PRISM_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ required "metrics.databaseSecret is required" $metrics.databaseSecret }}, key: PRISM_DATABASE_URL}
+            - name: PRISM_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ $token }}, key: token}
+          readinessProbe:
+            tcpSocket: {port: metrics}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tls, mountPath: /metrics-tls, readOnly: true}]
+      volumes:
+        - name: tls
+          secret: {secretName: {{ $tls }}, defaultMode: 0440}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{ toYaml $selector | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{ toYaml $selector | nindent 4 }}
+  ports: [{name: metrics, port: 9464, targetPort: metrics}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $selector | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ required "metrics.prometheusNamespace is required" $metrics.prometheusNamespace }}}
+          podSelector:
+            matchLabels: {{ toYaml (required "metrics.prometheusPodLabels is required" $metrics.prometheusPodLabels) | nindent 14 }}
+      ports: [{port: 9464, protocol: TCP}]
+{{- if $metrics.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  {{- with $metrics.serviceMonitor.labels }}
+  labels: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  selector:
+    matchLabels: {{ toYaml $selector | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      path: /metrics
+      scheme: https
+      authorization:
+        type: Bearer
+        credentials: {name: {{ $token }}, key: token}
+      tlsConfig:
+        serverName: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+        ca:
+          secret: {name: {{ required "metrics.serviceMonitor.caSecret is required" $metrics.serviceMonitor.caSecret }}, key: ca.crt}
+      relabelings:
+        - targetLabel: prism_cluster
+          replacement: {{ $cluster | quote }}
+{{- end }}
+{{- if $metrics.rules.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  {{- with $metrics.rules.labels }}
+  labels: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  groups:
+    - name: {{ $name }}
+      rules:
+        - alert: PrismMetricsScrapeStale
+          expr: 'absent((up{prism_cluster="{{ $cluster }}"} == 1) and (time() - timestamp(up{prism_cluster="{{ $cluster }}"}) < 90))'
+          for: 2m
+          labels: {severity: warning, prism_cluster: {{ $cluster | quote }}}
+          annotations: {summary: "Prism metrics have no fresh successful scrape"}
+        {{- range $rule := list
+          (dict "name" "PrismQueueBacklog" "metric" "oldest_queued_seconds" "threshold" $metrics.rules.queueSeconds "summary" "Prism jobs have exceeded the queue age threshold")
+          (dict "name" "PrismOutboxBacklog" "metric" "oldest_outbox_seconds" "threshold" $metrics.rules.outboxSeconds "summary" "Prism outbox deliveries have exceeded the age threshold")
+          (dict "name" "PrismExpiredLeases" "metric" "expired_leases" "threshold" $metrics.rules.expiredLeases "summary" "Prism has expired job leases")
+          (dict "name" "PrismJobFailures" "metric" "failed_last_hour" "threshold" $metrics.rules.failedLastHour "summary" "Prism has exceeded the failed jobs threshold")
+          (dict "name" "PrismSourceSchedulerStale" "metric" "source_scheduler_stale" "threshold" 1 "summary" "Prism source scheduler has no recent success") }}
+        - alert: {{ $rule.name }}
+          expr: 'max by (prism_cluster) (prism_{{ $rule.metric }}{prism_cluster="{{ $cluster }}"}) >= {{ $rule.threshold }}'
+          for: 2m
+          labels: {severity: warning}
+          annotations: {summary: {{ $rule.summary | quote }}}
+        {{- end }}
+{{- end }}
+{{- if $metrics.dashboard.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboard
+  labels: {{ toYaml $metrics.dashboard.labels | nindent 4 }}
+data:
+  {{ $name }}-queue.json: |
+    {{- .Files.Get "dashboards/queue.json" | replace "__PRISM_CLUSTER__" $cluster | nindent 4 }}
+{{- end }}
+{{- end }}

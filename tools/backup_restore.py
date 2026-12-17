@@ -104,7 +104,7 @@ def inventory(conn,descriptor_check=None):
 
 
 def assert_isolated(manifest):
-    if database_identity()==manifest['source_database']: raise ValueError('Refusing to restore into the source database')
+    if unquote(database_identity())==unquote(manifest['source_database']): raise ValueError('Refusing to restore into the source database')
     if blobs.bucket()==manifest['source_bucket'] and os.environ.get('PRISM_S3_ENDPOINT','')==manifest['source_endpoint']:
         raise ValueError('Refusing to restore into the source bucket')
 
@@ -159,6 +159,10 @@ def backup(directory, *, quiesced=False, container=None):
               'source_database':database_identity(),'source_bucket':blobs.bucket(),
               'source_endpoint':os.environ.get('PRISM_S3_ENDPOINT',''),'objects':[]}
     with psycopg.connect(os.environ['PRISM_DATABASE_URL'],row_factory=psycopg.rows.dict_row) as conn:
+        # Match the GC lock order. Keep both locks through the object copy.
+        conn.execute("SET LOCAL lock_timeout='5s'")
+        conn.execute('SELECT pg_advisory_xact_lock(74213179)')
+        conn.execute('SELECT pg_advisory_xact_lock(74213177)')
         names=database_tables(conn)
         for name in names: conn.execute(sql.SQL('LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE').format(sql.Identifier(name)))
         active=conn.execute("SELECT count(*) AS n FROM prism_jobs WHERE status IN ('queued','running')").fetchone()['n']
@@ -311,6 +315,16 @@ def asset_reference_checks(conn,names):
     return {'check':'asset_references','status':'failed' if missing else 'passed','checked_dataset_references':checked,'missing':missing}
 
 
+def access_grant_check(current, baseline):
+    grant_tables = {'prism_board_access', 'prism_board_members', 'prism_board_guests',
+                    'prism_shared_jobs', 'prism_user_access'}
+    names = grant_tables & (set(current) | set(baseline or {}))
+    changed = sum(current.get(name) != (baseline or {}).get(name) for name in names)
+    return {'check': 'access_grants',
+            'status': 'blocked' if baseline is None else 'failed' if changed else 'passed',
+            'tables': len(names), 'mismatched_tables': changed if baseline is not None else 0}
+
+
 def validate_restored(directory):
     """Read-only verification in isolated targets; no model inference or outbound calls."""
     manifest=verify(directory)
@@ -353,6 +367,7 @@ def validate_restored(directory):
             mismatches=sum(current.get(name)!=value for name,value in (baseline or {}).items())+len(set(current)-set(baseline or {}))
             checks.append({'check':'database_inventory','status':'blocked' if baseline is None else 'failed' if mismatches else 'passed',
                            'tables':len(current),'mismatched_tables':mismatches if baseline is not None else 0})
+            checks.append(access_grant_check(current, baseline))
             missing=references-set(copied)
             checks.append({'check':'database_object_references','status':'failed' if missing else 'passed',
                            'references':len(references),'missing':len(missing)})

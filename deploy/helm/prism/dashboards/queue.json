@@ -1,0 +1,139 @@
+{
+  "title": "Prism queue · __PRISM_CLUSTER__",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Jobs by state",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (prism_cluster,status) (prism_jobs{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Oldest queued job / outbox entry",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (prism_cluster) (prism_oldest_queued_seconds{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "Queue"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (prism_cluster) (prism_oldest_outbox_seconds{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "Outbox"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pending outbox / expired leases",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (prism_cluster) (prism_pending_outbox{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "Pending outbox"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (prism_cluster) (prism_expired_leases{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "Expired leases"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Jobs failed in the last hour",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (prism_cluster) (prism_failed_last_hour{prism_cluster=\"__PRISM_CLUSTER__\"})",
+          "legendFormat": "Failed jobs"
+        }
+      ]
+    }
+  ]
+}

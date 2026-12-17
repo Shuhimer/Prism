@@ -1,0 +1,10 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+!backend/requirements-runtime.lock
+!tools/
+!tools/backup_restore.py
+!tools/scheduled_recovery.py
+**/__pycache__/
+**/.env*

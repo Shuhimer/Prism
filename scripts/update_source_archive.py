@@ -43,6 +43,7 @@ def content(paths):
 /.github export-ignore
 /tools/** export-ignore
 /tools/backup_restore.py -export-ignore
+/tools/scheduled_recovery.py -export-ignore
 /tools/production_preflight.py -export-ignore
 /tools/python_isolation_smoke.py -export-ignore
 /scripts/*-qa.py export-ignore

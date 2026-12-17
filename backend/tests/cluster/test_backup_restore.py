@@ -76,6 +76,7 @@ def test_backup_restore_roundtrip_to_empty_isolated_targets(backup_infra,tmp_pat
             conn.execute("INSERT INTO prism_models(workspace,id,name,artifact,digest,signature,origin_job,fence) VALUES ('backup-workspace','model','model',%s,%s,%s,'backup-job',1)",(Jsonb(artifact),hashlib.sha256(canonical(artifact)).hexdigest(),signature))
             conn.execute("INSERT INTO prism_ai_models VALUES ('ai','backup-workspace','operator','personal','{}',%s,'created','updated')",(credential,))
             conn.execute("INSERT INTO prism_connections VALUES ('backup-workspace','connection','sqlite',%s,%s,1,60,1,'updated')",(json.dumps({'_database_file':descriptor}),credential))
+            conn.execute("INSERT INTO prism_board_members VALUES ('backup-workspace','board','viewer','viewer')")
         directory=tmp_path/'snapshot'
         record=tool.run_operation('backup',directory,quiesced=True,container=container)
         assert record['status']=='passed' and record['result']['objects']==1
@@ -87,12 +88,14 @@ def test_backup_restore_roundtrip_to_empty_isolated_targets(backup_infra,tmp_pat
         assert not rehearsal['traffic_reopen_approved']
         checks={item['check']:item for item in rehearsal['result']['checks']}
         assert checks['database_inventory']['status']==checks['migration_readiness']['status']=='passed'
+        assert checks['access_grants']['status']=='passed'
         assert checks['asset_references']['checked_dataset_references']==3
         assert checks['model_signatures']['checked']==1
         assert checks['prism_ai_models_key']['checked']==checks['prism_connections_key']['checked']==1
         assert 'DISPOSABLE_TOKEN_NEVER_REPORT' not in json.dumps(rehearsal)
         with psycopg.connect(urls[1]) as conn:
             assert conn.execute("SELECT name FROM prism_dashboards WHERE id='board'").fetchone()[0]=='Restored board'
+            assert conn.execute("SELECT role FROM prism_board_members WHERE subject='viewer'").fetchone()[0]=='viewer'
             restored=conn.execute("SELECT result FROM prism_jobs WHERE id='backup-job'").fetchone()[0]['export']['object']
         assert restored['etag']==client.head_object(Bucket=buckets[1],Key=key)['ETag']
         with psycopg.connect(urls[1]) as conn:

@@ -1,0 +1,104 @@
+{{- if .Values.backup.enabled }}
+{{- $backup := .Values.backup }}
+{{- $name := printf "%s-backup" (include "prism.name" .) }}
+{{- $jobs := list (dict "suffix" "backup" "action" "backup" "schedule" $backup.schedule "suspend" $backup.suspend "credentials" (required "backup.sourceSecret is required" $backup.sourceSecret) "permit" (required "backup.authorizationSecret is required" $backup.authorizationSecret)) }}
+{{- if eq $backup.sourceSecret .Values.runtime.existingSecret }}
+{{- fail "backup.sourceSecret must be dedicated to backups" }}
+{{- end }}
+{{- if $backup.rehearsal.enabled }}
+{{- $restore := required "backup.rehearsal.restoreSecret is required" $backup.rehearsal.restoreSecret }}
+{{- if or (eq $restore $backup.sourceSecret) (eq $restore .Values.runtime.existingSecret) }}
+{{- fail "backup.rehearsal.restoreSecret must differ from source and runtime Secrets" }}
+{{- end }}
+{{- $permit := required "backup.rehearsal.authorizationSecret is required" $backup.rehearsal.authorizationSecret }}
+{{- if eq $permit $backup.authorizationSecret }}
+{{- fail "backup and rehearsal require distinct authorization Secrets" }}
+{{- end }}
+{{- $jobs = append $jobs (dict "suffix" "rehearsal" "action" "rehearse" "schedule" $backup.rehearsal.schedule "suspend" $backup.rehearsal.suspend "credentials" $restore "permit" $permit) }}
+{{- end }}
+{{- $names := list }}
+{{- range $job := $jobs }}
+{{- $jobName := printf "%s-%s" (include "prism.name" $) $job.suffix }}
+{{- if gt (len $jobName) 52 }}
+{{- fail "Release name is too long for the recovery CronJob (52 characters including chart suffix)" }}
+{{- end }}
+{{- $names = append $names $jobName }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+rules:
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    resourceNames: {{ toJson $names }}
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+{{- range $job := $jobs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "prism.name" $ }}-{{ $job.suffix }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  timeZone: Etc/UTC
+  suspend: {{ $job.suspend }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $backup.activeDeadlineSeconds }}
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ $name }}
+          automountServiceAccountToken: true
+          imagePullSecrets: {{ toYaml $.Values.imagePullSecrets | nindent 12 }}
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+          containers:
+            - name: recovery
+              image: {{ required "backup.image is required" $backup.image }}
+              command: [python, -m, tools.scheduled_recovery, {{ $job.action }}]
+              envFrom:
+                - secretRef: {name: {{ $job.credentials }}}
+              env:
+                - name: PRISM_RECOVERY_CRONJOBS
+                  value: {{ join "," $names | quote }}
+              securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+              resources:
+                requests: {cpu: 200m, memory: 256Mi}
+                limits: {cpu: '2', memory: 2Gi}
+              volumeMounts:
+                - {name: archive, mountPath: /backups}
+                - {name: authorization, mountPath: /maintenance, readOnly: true}
+                - {name: scratch, mountPath: /tmp}
+          volumes:
+            - name: archive
+              persistentVolumeClaim: {claimName: {{ required "backup.existingEncryptedClaim is required" $backup.existingEncryptedClaim }}}
+            - name: authorization
+              secret: {secretName: {{ $job.permit }}, optional: true, defaultMode: 0440}
+            - name: scratch
+              emptyDir: {sizeLimit: 1Gi}
+{{- end }}
+{{- end }}

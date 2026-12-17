@@ -137,3 +137,39 @@ maintenance:
   objectGraceHours: 24
   batchLimit: 100
   outboxDays: 7
+metrics:
+  enabled: false
+  databaseSecret: '' # PRISM_DATABASE_URL with SELECT-only access to the metrics tables.
+  tokenSecret: '' # Secret with a token key, at least 32 non-whitespace ASCII characters.
+  tlsSecret: '' # TLS Secret with tls.crt and tls.key for the metrics Service DNS name.
+  prometheusNamespace: monitoring
+  prometheusPodLabels: {app.kubernetes.io/name: prometheus}
+  serviceMonitor:
+    enabled: false
+    caSecret: '' # Scraper CA certificate only (ca.crt).
+    labels: {}
+  rules:
+    enabled: false
+    labels: {}
+    queueSeconds: 300
+    outboxSeconds: 60
+    expiredLeases: 1
+    failedLastHour: 5
+  dashboard:
+    enabled: false
+    labels: {grafana_dashboard: '1'}
+backup:
+  enabled: false
+  suspend: true
+  schedule: '0 3 * * 0'
+  image: '' # Build deploy/backup/Dockerfile and pin an immutable image.
+  existingEncryptedClaim: '' # Pre-provision an encrypted-at-rest PVC with shared filesystem locks, owned by uid/gid 10001.
+  sourceSecret: '' # Dedicated source PostgreSQL and read-only S3 credentials/configuration.
+  authorizationSecret: '' # Optional window.json, created by the operator after quiescing.
+  activeDeadlineSeconds: 7200
+  rehearsal:
+    enabled: false
+    suspend: true
+    schedule: '0 5 1 * *'
+    restoreSecret: '' # Dedicated credentials for a fresh isolated DB/bucket plus recovered signing/encryption keys.
+    authorizationSecret: '' # Optional window.json, created after verifying target isolation.

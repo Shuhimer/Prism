@@ -61,7 +61,7 @@ def test_installation_archive_keeps_runtime_and_guide_assets():
         'tools/production_preflight.py', 'tools/python_isolation_smoke.py',
     } <= files
     assert {path for path in files if path.startswith('tools/')} == {
-        'tools/backup_restore.py', 'tools/production_preflight.py', 'tools/python_isolation_smoke.py',
+        'tools/backup_restore.py', 'tools/production_preflight.py', 'tools/python_isolation_smoke.py', 'tools/scheduled_recovery.py',
     }
     assert not any(path.endswith('-qa.py') for path in files)
     assert not any(path.startswith(('.github/','backend/tests/','frontend/tests/','backend/benchmarks/','docs/research/')) for path in files)

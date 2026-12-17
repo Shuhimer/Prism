@@ -1,16 +1,18 @@
-"""Workspace-safe operational status and operator-only global metrics CLI."""
+"""Workspace status and global metrics for the operator listener and CLI."""
 import argparse
+import asyncio
+import hmac
 import json
 import os
 import shutil
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Response
 from . import db
 from .context import enabled, identity
 
 router = APIRouter(prefix='/api/operations', tags=['operations'])
 
 
-def snapshot(workspace=None):
+def snapshot(workspace=None, *, include_disk=True):
     with db.connection() as conn:
         from .component_progress import snapshot as scheduler_progress
         progress=scheduler_progress(conn) if workspace is None else {}
@@ -34,7 +36,7 @@ def snapshot(workspace=None):
         threshold=float(os.environ.get(setting,str(default)))
         if values[name] >= threshold:
             alerts.append({'metric':name,'value':values[name],'threshold':threshold,'severity':'warning'})
-    if workspace is None:
+    if workspace is None and include_disk:
         root=os.environ.get('DATA_VIZ_DATA_DIR','/tmp')
         os.makedirs(root,exist_ok=True)
         disk=shutil.disk_usage(root)
@@ -56,7 +58,10 @@ def workspace_status():
 
 def prometheus(value):
     lines=['# HELP prism_jobs Number of persisted jobs by state', '# TYPE prism_jobs gauge']
-    for state, count in sorted(value['jobs'].items()):
+    job_states = {'queued', 'running', 'succeeded', 'failed', 'cancelled'}
+    job_counts = {state: value['jobs'].get(state, 0) for state in job_states}
+    job_counts['other'] = sum(count for state, count in value['jobs'].items() if state not in job_states)
+    for state, count in sorted(job_counts.items()):
         lines.append(f'prism_jobs{{status="{state}"}} {count}')
     lines += ['# HELP prism_agent_runs Retained agent runs by bounded state', '# TYPE prism_agent_runs gauge']
     # No owner, workspace, model, run IDs or transcript data become metric labels.
@@ -74,10 +79,42 @@ def prometheus(value):
     return '\n'.join(lines)+'\n'
 
 
+def listener(token):
+    from fastapi import FastAPI
+
+    if len(token) < 32 or not token.isascii() or any(char.isspace() for char in token):
+        raise ValueError('The metrics bearer token must be at least 32 non-whitespace ASCII characters')
+    authorization = ('Bearer ' + token).encode('ascii')
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.get('/metrics')
+    async def scrape(request: Request):
+        headers = request.headers.getlist('authorization')
+        if len(headers) != 1 or not hmac.compare_digest(headers[0].encode('latin-1'), authorization):
+            return Response(status_code=401, headers={'WWW-Authenticate': 'Bearer'})
+        try:
+            body = prometheus(await asyncio.to_thread(snapshot, include_disk=False))
+        except Exception:
+            return Response(status_code=503)
+        return Response(body, media_type='text/plain; version=0.0.4', headers={'Cache-Control': 'no-store'})
+
+    return app
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--prometheus',action='store_true')
-    args=parser.parse_args();value=snapshot()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--prometheus',action='store_true')
+    mode.add_argument('--listen',action='store_true')
+    args=parser.parse_args()
+    if args.listen:
+        import uvicorn
+
+        uvicorn.run(listener(os.environ['PRISM_METRICS_TOKEN']), host='0.0.0.0', port=9464,
+                    ssl_certfile='/metrics-tls/tls.crt', ssl_keyfile='/metrics-tls/tls.key',
+                    access_log=False, limit_concurrency=8)
+        return
+    value=snapshot()
     print(prometheus(value) if args.prometheus else json.dumps(value),end='\n')
 
 

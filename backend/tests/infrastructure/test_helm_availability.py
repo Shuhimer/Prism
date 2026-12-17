@@ -1,22 +1,5 @@
 """Opt-in chart render contracts. Set PRISM_HELM_BIN when Helm is not on PATH."""
-import os
-from pathlib import Path
-import shutil
-import subprocess
-import pytest
-
-
-ROOT = Path(__file__).resolve().parents[3]
-
-
-def render(*args):
-    helm = os.environ.get('PRISM_HELM_BIN') or shutil.which('helm')
-    if not helm:
-        pytest.skip('Helm is required for chart render acceptance')
-    yaml = pytest.importorskip('yaml')
-    output = subprocess.check_output([helm, 'template', 'availability-test',
-                                      str(ROOT / 'deploy/helm/prism'), *args], text=True)
-    return [item for item in yaml.safe_load_all(output) if item]
+from tests.support.helm import ROOT, render
 
 
 def deployments(documents):
