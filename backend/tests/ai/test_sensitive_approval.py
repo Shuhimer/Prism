@@ -5,8 +5,7 @@ from fastapi import HTTPException
 from app import agent, agent_runs as runs, localization
 from app.features.agent_support import app_tools
 from app.features.mcp import client
-from ..support.agent import configured, dataset, request, tool
-from ..support.agent import wait_for_run
+from ..support.agent import configured, dataset, request, tool, wait_for_run
 
 
 @pytest.mark.parametrize('choice', ['Approve', 'Reject'])
