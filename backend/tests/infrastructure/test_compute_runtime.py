@@ -43,3 +43,17 @@ def test_container_limits_override_host_size(monkeypatch, limits):
     monkeypatch.setenv('PRISM_CPU_MILLIS', '500')
     monkeypatch.setenv('PRISM_MEMORY_MIB', '1024')
     assert runtime.available_resources() == (1, 1024)
+
+
+def test_recycling_keeps_a_memory_guard_and_allows_rollback(monkeypatch):
+    from app.cluster.queue import recycling_limits
+
+    monkeypatch.delenv('PRISM_WORKER_MAX_TASKS_PER_CHILD', raising=False)
+    monkeypatch.setenv('PRISM_WORKER_PROCESS_MEMORY_MIB', '1024')
+    assert recycling_limits() == {'worker_max_tasks_per_child': 100, 'worker_max_memory_per_child': 1048576}
+    monkeypatch.setenv('PRISM_WORKER_MAX_TASKS_PER_CHILD', '20')
+    assert recycling_limits()['worker_max_tasks_per_child'] == 20
+    for value in ('0', '-1', '10001', 'bad'):
+        monkeypatch.setenv('PRISM_WORKER_MAX_TASKS_PER_CHILD', value)
+        with pytest.raises(ValueError):
+            recycling_limits()

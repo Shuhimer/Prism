@@ -109,6 +109,7 @@ spec:
             - name: PRISM_MEMORY_MIB
               valueFrom: {resourceFieldRef: {resource: limits.memory, divisor: 1Mi}}
             - {name: PRISM_WORKER_MAX_PROCESSES, value: {{ $settings.maxProcesses | quote }}}
+            - {name: PRISM_WORKER_MAX_TASKS_PER_CHILD, value: {{ $settings.maxTasksPerChild | quote }}}
             - {name: PRISM_WORKER_PROCESS_MEMORY_MIB, value: {{ $settings.processMemoryMiB | quote }}}
             {{- else }}
             - {name: POLARS_MAX_THREADS, value: '2'}

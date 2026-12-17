@@ -6,6 +6,16 @@ from ..infrastructure.tracing import RequestTrace, event, trace_scope
 
 if os.environ.get('DATA_VIZ_MODE')=='cluster' and not os.environ.get('PRISM_BROKER_URL'): raise RuntimeError('PRISM_BROKER_URL is required in cluster mode')
 
+def recycling_limits():
+    # Restarting both lanes every 20 jobs caused a cold import stall in bursts.
+    # The launcher supplies a cgroup-aware RSS cap. Keep one for direct Celery too.
+    count = int(os.getenv('PRISM_WORKER_MAX_TASKS_PER_CHILD', '100'))
+    memory = int(os.getenv('PRISM_WORKER_PROCESS_MEMORY_MIB', '3072'))
+    if not 1 <= count <= 10000 or memory < 1:
+        raise ValueError('Invalid worker recycling limits')
+    return {'worker_max_tasks_per_child': count, 'worker_max_memory_per_child': memory * 1024}
+
+
 app=Celery('prism',broker=os.environ.get('PRISM_BROKER_URL','amqp://guest:guest@localhost:5672//'))
 app.conf.update(task_serializer='json',accept_content=['json'],result_serializer='json',task_ignore_result=True,
     task_acks_late=True,task_reject_on_worker_lost=True,worker_prefetch_multiplier=1,
@@ -14,7 +24,7 @@ app.conf.update(task_serializer='json',accept_content=['json'],result_serializer
     task_queues=tuple(Queue(name,exchange=Exchange(name,type='direct',durable=True),routing_key=name,durable=True,queue_arguments={'x-queue-type':'quorum'}) for name in ('prism.interactive','prism.batch')),
     task_default_queue='prism.batch',worker_detect_quorum_queues=True,
     # Per-task limits prevent Billiard's pool default from overriding AI's disabled limit.
-    task_time_limit=None,worker_max_tasks_per_child=20)
+    task_time_limit=None, **recycling_limits())
 
 
 @app.task(name='prism.execute',acks_late=True,reject_on_worker_lost=True,time_limit=int(os.environ.get('PRISM_TASK_TIME_LIMIT','3600')))

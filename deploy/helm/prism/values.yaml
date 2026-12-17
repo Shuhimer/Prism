@@ -87,6 +87,7 @@ workers:
     terminationGracePeriodSeconds: null # Default: runtime.taskTimeLimit + 60; Celery warm shutdown.
     podDisruptionBudget: {enabled: false, maxUnavailable: 1}
     maxProcesses: 4
+    maxTasksPerChild: 100
     processMemoryMiB: 3072 # Capacity estimate per concurrent task, not an RSS limit.
     queue: prism.interactive
     resources:
@@ -100,6 +101,7 @@ workers:
     terminationGracePeriodSeconds: null
     podDisruptionBudget: {enabled: false, maxUnavailable: 1}
     maxProcesses: 4
+    maxTasksPerChild: 100
     processMemoryMiB: 3072 # Capacity estimate per concurrent task, not an RSS limit.
     queue: prism.batch
     resources:
