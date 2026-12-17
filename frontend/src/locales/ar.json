@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "ثبّت برنامج تشغيل Trino الاختياري على خادم واجهة API والعُقد العاملة.",
+  "Application cancelled.": "أُلغي تطبيق الاقتراح.",
+  "Unsaved chart changes": "تغييرات المخطط غير المحفوظة",
+  "Send the current chart or collection to the selected dashboard before continuing?": "هل تريد إرسال المخطط الحالي أو مجموعة المخططات إلى لوحة المعلومات المحددة قبل المتابعة؟",
+  "Finish setting up the chart before sending it.": "أكمل إعداد المخطط قبل إرساله.",
+  "Send to dashboard": "إرسالها إلى dashboard",
+  "Destination dashboard": "إرسال لوحة المفاتيح",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "Installez le pilote Trino facultatif sur le serveur d’API et les processus de traitement.",
+  "Application cancelled.": "Application de la proposition annulée.",
+  "Unsaved chart changes": "Modifications du graphique non enregistrées",
+  "Send the current chart or collection to the selected dashboard before continuing?": "Envoyer le graphique ou la collection en cours au tableau de bord sélectionné avant de continuer ?",
+  "Finish setting up the chart before sending it.": "Terminez la configuration du graphique avant de l’envoyer.",
+  "Send to dashboard": "Envoyez sur le dashboard.",
+  "Destination dashboard": "Envoyez le dashboard.",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

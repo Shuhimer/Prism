@@ -1,4 +1,11 @@
 {
+  "Application cancelled.": "Application cancelled.",
+  "Send to dashboard": "Send to dashboard",
+  "Destination dashboard": "Destination dashboard",
+  "Install the optional Trino driver on the API and workers.": "Install the optional Trino driver on the API and workers.",
+  "Unsaved chart changes": "Unsaved chart changes",
+  "Send the current chart or collection to the selected dashboard before continuing?": "Send the current chart or collection to the selected dashboard before continuing?",
+  "Finish setting up the chart before sending it.": "Finish setting up the chart before sending it.",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

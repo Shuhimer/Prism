@@ -1,0 +1,10 @@
+.chart-draft-dialog {
+  padding: 0;
+  color: var(--text);
+  max-width: calc(100% - 32px);
+}
+.chart-draft-dialog::backdrop { background: var(--overlay); }
+.chart-draft-dialog section { padding: 24px; }
+.chart-draft-dialog h2 { margin: 0 0 12px; }
+.chart-draft-dialog .button-row { flex-wrap: wrap; margin-top: 20px; }
+.chart-draft-dialog [role="alert"] { margin-top: 12px; color: var(--danger); }

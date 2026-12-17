@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "请在 API 服务器和工作节点上安装可选的 Trino 驱动程序。",
+  "Application cancelled.": "已取消应用提议。",
+  "Unsaved chart changes": "图表有未保存的更改",
+  "Send the current chart or collection to the selected dashboard before continuing?": "继续之前，要将当前图表或图表集合发送到所选仪表板吗？",
+  "Finish setting up the chart before sending it.": "请先完成图表设置，再发送。",
+  "Send to dashboard": "发送到Dashboard。",
+  "Destination dashboard": "发送Dashboard。",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

@@ -52,3 +52,14 @@ test('Korean catalog supports translated English navigation keys',async()=>{
  assert.equal(i.t('Regression & classification'),'회귀·분류');
  assert.match(i.translateMessage('The candidate OLS training design is rank deficient (2 of 3 predictor terms). Coefficients for dependent terms may not be uniquely identifiable.'),/항 3개 중 선형 독립인 항은 2개/);
 });
+
+test('chart send controls accept canonical keys and fall back to older locale keys',async()=>{
+ const oldKorean={'대시보드로 보내기':'대시보드로 보내기','보낼 대시보드':'보낼 대시보드'};
+ assert.equal(i.translateLabel('Send to dashboard','ko',oldKorean),'대시보드로 보내기');
+ assert.equal(i.translateLabel('Destination dashboard','ko',oldKorean),'보낼 대시보드');
+ assert.equal(i.translateLabel('Send to dashboard','ja',{'대시보드로 보내기':'ダッシュボードに送信'}),'ダッシュボードに送信');
+ assert.equal(i.translateLabel('Send to dashboard','ja',oldKorean),'Send to dashboard');
+ await i.configureLanguage('ko',{language:'system',revision:4});
+ assert.equal(i.t('Send to dashboard'),i.t('대시보드로 보내기'));
+ assert.equal(i.t('Destination dashboard'),i.t('보낼 대시보드'));
+});

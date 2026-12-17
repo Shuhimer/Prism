@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "API और वर्कर पर वैकल्पिक Trino ड्राइवर इंस्टॉल करें।",
+  "Application cancelled.": "प्रस्ताव लागू करना रद्द किया गया।",
+  "Unsaved chart changes": "चार्ट में सहेजे नहीं गए बदलाव",
+  "Send the current chart or collection to the selected dashboard before continuing?": "जारी रखने से पहले मौजूदा चार्ट या चार्ट संग्रह को चुने गए डैशबोर्ड पर भेजें?",
+  "Finish setting up the chart before sending it.": "चार्ट भेजने से पहले उसका सेटअप पूरा करें।",
+  "Send to dashboard": "डैशबोर्ड पर भेजें।",
+  "Destination dashboard": "डैशबोर्ड भेजें।",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

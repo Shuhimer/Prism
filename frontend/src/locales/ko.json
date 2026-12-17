@@ -1,4 +1,11 @@
 {
+  "Send to dashboard": "대시보드로 보내기",
+  "Destination dashboard": "보낼 대시보드",
+  "Install the optional Trino driver on the API and workers.": "API와 워커에 Trino 선택 드라이버를 설치하세요.",
+  "Application cancelled.": "적용을 취소했습니다.",
+  "Unsaved chart changes": "저장되지 않은 차트 변경",
+  "Send the current chart or collection to the selected dashboard before continuing?": "계속하기 전에 현재 차트나 차트 모음을 선택한 대시보드로 보낼까요?",
+  "Finish setting up the chart before sending it.": "차트 설정을 마친 뒤 보내세요.",
   "Fit to one screen": "한 화면 맞춤",
   "Canvas fit": "캔버스 맞춤",
   "Manual zoom": "수동 확대",

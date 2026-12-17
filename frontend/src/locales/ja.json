@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "API サーバーとワーカーにオプションの Trino ドライバーをインストールしてください。",
+  "Application cancelled.": "適用をキャンセルしました。",
+  "Unsaved chart changes": "チャートに未保存の変更があります",
+  "Send the current chart or collection to the selected dashboard before continuing?": "続行する前に、現在のチャートまたはチャートのコレクションを選択したダッシュボードに送信しますか？",
+  "Finish setting up the chart before sending it.": "送信する前にチャートの設定を完了してください。",
+  "Send to dashboard": "ダッシュボードに送る。",
+  "Destination dashboard": "ダッシュボードを送る。",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

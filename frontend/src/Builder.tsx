@@ -48,7 +48,7 @@ import { chartOption } from './features/charts/localizedChartOptions';
 import { Empty, Loading, SelectField } from './components';
 import type { Board, ChartConfig, ChartKind, ChartResult, ChartSelection, Dataset } from './types';
 
-export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, selection, onSelectionChange, onSave, onSaveBatch, boards, boardId, setBoardId, editing, onChart, actionsTarget }: { actionsTarget?:HTMLElement|null; selection?:BuilderSelection|null; onSelectionChange?:(value:BuilderSelection|null)=>void; dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: () => void; onSaveBatch?:(configs:ChartConfig[])=>void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
+export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, selection, onSelectionChange, onSave, onSaveBatch, saving=false, boards, boardId, setBoardId, editing, onChart, actionsTarget }: { actionsTarget?:HTMLElement|null; selection?:BuilderSelection|null; onSelectionChange?:(value:BuilderSelection|null)=>void; dataset: Dataset | null; config: ChartConfig; setConfig: (config: ChartConfig) => void; onSave: (config?:ChartConfig) => void; saving?:boolean; onSaveBatch?:(configs:ChartConfig[])=>void; boards: Board[]; boardId: string; setBoardId: (id: string) => void; editing: boolean; onChart: (chart: ChartInstance | null) => void }) {
   const contextMenu=useContextMenu();
   const sections=useBuilderSections();
   const dataVersion = useDatasetVersion(dataset?.id || '');
@@ -64,7 +64,9 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const batchKeys=useMemo(()=>batchPreviewKeys(batch),[batch]);
   const customBatch=!!batchSelection?.charts&&batchSelection.scope===dataset?.id&&!editing;
   const activeIndex=customBatch?Math.min(batchSelection?.active_index||0,Math.max(0,batch.length-1)):0;
-  const config=customBatch?batch[activeIndex]||baseConfig:baseConfig;
+  const [pointPreview,setPointPreview]=useState<{datasetId:string;base:ChartConfig;config:ChartConfig}>();
+  const preview=pointPreview&&pointPreview.datasetId===dataset?.id&&pointPreview.base===baseConfig?pointPreview.config:undefined;
+  const config=customBatch?batch[activeIndex]||baseConfig:preview??baseConfig;
   const [pointViews,setPointViews]=useState<{
     datasetId:string;
     origin?:Pick<ChartConfig,'point_mode'|'max_points'>;
@@ -75,6 +77,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const staleDrill=!!drill&&drill.version!==dataVersion;
   const setConfig=(input:ChartConfig)=>{
     setTypeNotice(null);
+    setPointPreview(undefined);
     if(drill&&!keepsDensityCell(config,input)){
       input=withoutDensityCell(input,drill.selection.conditions,drill.previous.cross_filters);
       setPointViews(null);
@@ -137,12 +140,12 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
   const issueKey=inputIssues.join('\n');
   const result=computed?.key===requestKey&&!inputIssues.length?computed.value:null;
   const targetBoard=boards.find(board=>board.id===boardId);
-  const canSave=!!dataset&&!!result&&!loading&&!error&&!!targetBoard&&targetBoard.role!=='viewer'&&(editing||canAddWidget(targetBoard.widgets));
-  const save=()=>{if(canSave)onSave();};
+  const canSave=!saving&&!!dataset&&!!result&&!loading&&!error&&!!targetBoard&&targetBoard.role!=='viewer'&&(editing||canAddWidget(targetBoard.widgets));
+  const save=()=>{if(canSave)onSave(config);};
   useEffect(() => {
     if (staleDrill&&drill&&pointView) {
       setPointViews({...pointView,drill:undefined});
-      onConfigChange(refreshAutomaticTitle(densityOverviewConfig(config,drill.selection,drill.previous)));
+      switchPointView(densityOverviewConfig(config,drill.selection,drill.previous));
       return;
     }
     if (!dataset||batchMode) {setLoading(false);return;}
@@ -176,7 +179,7 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     });
   },[config,result,language]);
   const switchPointView=(next:ChartConfig)=>{
-    onConfigChange(refreshAutomaticTitle(next));
+    if(dataset)setPointPreview({datasetId:dataset.id,base:baseConfig,config:refreshAutomaticTitle(next)});
     sections.preview.current?.focus({preventScroll:true});
   };
   const drillDensityCell=densityCells.length&&dataset?(selection:ChartSelection)=>{
@@ -187,9 +190,9 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
     switchPointView(next);
   }:undefined;
   const choices = (numeric = false, allowTime = false) => (mappingDataset?.columns || []).filter(col => !numeric || col.numeric || (allowTime && temporal(col.dtype))).map(col => ({ value: col.name, label: `${col.numeric ? '# ' : temporal(col.dtype) ? t("시간 ") : 'Aa '}${col.name}` }));
-  const batchRoom=!!targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length<=MAX_BOARD_WIDGETS;
-  const saveBatch=(items:ChartConfig[])=>{if(onSaveBatch&&targetBoard?.role!=='viewer'&&targetBoard&&items.length&&targetBoard.widgets.length+items.length<=MAX_BOARD_WIDGETS)onSaveBatch(items);};
-  const saveActions=<div className="save-chart">{!editing&&targetBoard?.role!=='viewer'&&targetBoard&&targetBoard.widgets.length+(batchMode?batch.length:1)>MAX_BOARD_WIDGETS&&<p role="status" className="small-note">{t("A dashboard supports up to 100 widgets.")}</p>}{!editing&&<SelectField label={t("보낼 대시보드")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<div className="context-action">{batchMode?<button type="button" className="button primary full" disabled={!onSaveBatch||!batchRoom||!batch.length||!!batchIssues.length} onClick={()=>saveBatch(batch)}><Plus size={16}/>{tx('Send {0} charts',[batch.length])}</button>:<button className="button primary full" onClick={save} disabled={!canSave}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("대시보드로 보내기")}</button>}{!editing&&<HelpTip label={t('Dashboard placement')}>{t('보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.')}</HelpTip>}</div></div>;
+  const batchRoom=!saving&&!!targetBoard&&targetBoard.role!=='viewer'&&targetBoard.widgets.length+batch.length<=MAX_BOARD_WIDGETS;
+  const saveBatch=(items:ChartConfig[])=>{if(!saving&&onSaveBatch&&targetBoard?.role!=='viewer'&&targetBoard&&items.length&&targetBoard.widgets.length+items.length<=MAX_BOARD_WIDGETS)onSaveBatch(items);};
+  const saveActions=<div className="save-chart">{!editing&&targetBoard?.role!=='viewer'&&targetBoard&&targetBoard.widgets.length+(batchMode?batch.length:1)>MAX_BOARD_WIDGETS&&<p role="status" className="small-note">{t("A dashboard supports up to 100 widgets.")}</p>}{!editing&&<SelectField label={t("Destination dashboard")} value={boardId} onChange={setBoardId} options={boards.filter(b => b.role !== 'viewer').map(board => ({ value: board.id, label: board.name }))} />}<div className="context-action">{batchMode?<button type="button" className="button primary full" disabled={!onSaveBatch||!batchRoom||!batch.length||!!batchIssues.length} onClick={()=>saveBatch(batch)}><Plus size={16}/>{tx('Send {0} charts',[batch.length])}</button>:<button className="button primary full" onClick={save} disabled={!canSave}>{editing ? <Check size={16} /> : <Plus size={16} />}{editing ? t("저장") : t("Send to dashboard")}</button>}{!editing&&<HelpTip label={t('Dashboard placement')}>{t('보낸 차트는 대시보드의 미배치 위젯에서 위치와 크기를 정하세요.')}</HelpTip>}</div></div>;
   const changeKind=(id:string)=>{
     const kind=id as ChartKind;
     if(kind===config.kind)return;
@@ -243,9 +246,9 @@ export function Builder({ dataset, config:baseConfig, setConfig:onConfigChange, 
         {!batch.length?<Empty title={t('Select Y columns')}/>:<div className="batch-chart-grid" style={{gridTemplateColumns:`repeat(${visibleColumns},minmax(0,1fr))`}}>
           {batch.map((item,index)=><BatchChartPreview cache={batchCache} key={`${dataset.id}:${batchKeys[index]}`} dataset={dataset} version={sourceVersion} config={item} showTitle={customBatch} onSave={saveBatch}
             onEdit={()=>{setBatchSelection({scope:dataset.id,names:[],charts:batch,active_index:index});revealSettings();}}
-            canSave={!!targetBoard&&targetBoard.role!=='viewer'&&canAddWidget(targetBoard.widgets)&&!!onSaveBatch}/>)}
+            canSave={!saving&&!!targetBoard&&targetBoard.role!=='viewer'&&canAddWidget(targetBoard.widgets)&&!!onSaveBatch}/>)}
         </div>}
-      </section>:<section ref={sections.preview} id={sections.previewId} tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("대시보드로 보내기"),disabled:!canSave,run:save},...chartExportActions(result&&!loading?chart:null,loading?null:result,config.title)])} className="panel chart-preview"><div className="preview-heading"><div className="chart-preview-title"><h2>{config.title || t("제목 없는 차트")}</h2><HelpTip label={t('How to read this chart')}>{t(chartGuidance[config.kind].read)}</HelpTip></div><div className="preview-actions"><button className="icon-button" aria-label={t("Export chart")} title={t("Export chart")} aria-haspopup="menu" onClick={event=>contextMenu(event,chartExportActions(chart,result,config.title))} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
+      </section>:<section ref={sections.preview} id={sections.previewId} tabIndex={0} onContextMenu={event=>contextMenu(event,[{label:t("Send to dashboard"),disabled:!canSave,run:save},...chartExportActions(result&&!loading?chart:null,loading?null:result,config.title)])} className="panel chart-preview"><div className="preview-heading"><div className="chart-preview-title"><h2>{config.title || t("제목 없는 차트")}</h2><HelpTip label={t('How to read this chart')}>{t(chartGuidance[config.kind].read)}</HelpTip></div><div className="preview-actions"><button className="icon-button" aria-label={t("Export chart")} title={t("Export chart")} aria-haspopup="menu" onClick={event=>contextMenu(event,chartExportActions(chart,result,config.title))} disabled={!result||loading}><ArrowDownToLine size={17}/></button></div></div>
         {categoryBarShortcuts(config,mappingDataset)&&<div className="chart-bar-actions" role="group" aria-label={t('Bar chart actions')}><button type="button" className="button" onClick={()=>setConfig(rankCategoryBars(config))}>{t(config.sort_by==='value'&&config.sort_desc?'Sort by value ascending':'Sort by value descending')}</button><button type="button" className="button" onClick={()=>setConfig(rotateCategoryBars(config))}>{t(config.kind==='bar'?'Switch to horizontal bars':'Switch to vertical bars')}</button></div>}
         {(densityConfig||drill||config.kind==='density2d'&&(pointView?.origin||drillDensityCell))&&<div className="scatter-density-controls">
           {densityConfig&&dataset&&<button type="button" className="button" onClick={()=>{

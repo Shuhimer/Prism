@@ -113,8 +113,8 @@ export function useBoards() {
   }
 
 
-  /** Agent application waits for durable acknowledgement before reporting success. */
-  async function persistAgentBoard(next:Board,signal?:AbortSignal,isNew=false){
+  /** Explicit sends wait for durable acknowledgement before reporting success. */
+  async function persistBoard(next:Board,signal?:AbortSignal,isNew=false){
     if(saving.current||loading.current||paused.current||mode==='loading')throw new Error(t('저장 또는 불러오기가 끝난 뒤 다시 시도해 주세요.'));
     const original=latest.current.find(board=>board.id===next.id);
     const originalContent=original?content(original):undefined;
@@ -187,5 +187,5 @@ export function useBoards() {
     }, delay);
     return () => clearTimeout(timer);
   }, [boards, mode, retryVersion]);
-  return { boards, setBoards, isBoardSaved, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard };
+  return { boards, setBoards, isBoardSaved, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistBoard };
 }

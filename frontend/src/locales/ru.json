@@ -1,4 +1,11 @@
 {
+  "Install the optional Trino driver on the API and workers.": "Установите дополнительный драйвер Trino на сервер API и рабочие узлы.",
+  "Application cancelled.": "Применение предложения отменено.",
+  "Unsaved chart changes": "Несохранённые изменения диаграммы",
+  "Send the current chart or collection to the selected dashboard before continuing?": "Отправить текущую диаграмму или коллекцию на выбранную панель перед продолжением?",
+  "Finish setting up the chart before sending it.": "Завершите настройку диаграммы перед отправкой.",
+  "Send to dashboard": "Отправлять на dashboard.",
+  "Destination dashboard": "Отправьте на dashboard.",
   "Fit to one screen": "Fit to one screen",
   "Canvas fit": "Canvas fit",
   "Manual zoom": "Manual zoom",

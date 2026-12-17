@@ -1,6 +1,10 @@
+import {chartDraftKey,chartSettingsKey,type ChartDraft} from './features/charts/chartDraft';
+import {ChartDraftDialog} from './features/charts/ChartDraftDialog';
+import {chartInputIssues} from './features/charts/builderContract';
+import {useBeforeUnloadGuard} from './lib/useBeforeUnloadGuard';
 import {HelpTip} from './features/inputs/HelpTip';
 import {sequenceMethod,type AnalysisSequence} from './features/analytics/guidance/analysisSequencesState';
-import {builderSelectionCharts,builderProposalSelection,type BuilderSelection} from './features/charts/batchCharts';
+import {batchChartKinds,builderSelectionCharts,builderProposalSelection,type BuilderSelection} from './features/charts/batchCharts';
 import {DeferredView} from './features/workbench/DeferredView';
 import {retainSnapshot} from './lib/async/retainSnapshot';
 import {RetainedPanel} from './features/workbench/RetainedPanel';
@@ -172,10 +176,17 @@ export function WorkspaceApp() {
   const recordGuideContext=useCallback((context:GuideContext)=>setGuideContext(previous=>previous?.datasetId===selectedId&&previous.node_id===context.node_id&&JSON.stringify(previous.answers)===JSON.stringify(context.answers)?previous:{...context,datasetId:selectedId}),[selectedId]);
   const [builderSelection,setBuilderSelection]=useState<BuilderSelection|null>(null);
   const [config, setConfig] = useState<ChartConfig>(initialChart);
-  const { boards, setBoards, isBoardSaved, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistAgentBoard } = useBoards();
+  const { boards, setBoards, isBoardSaved, mode, syncError, syncState, retrySync, reloadBoards, deleteBoard, persistBoard } = useBoards();
   const [deleteBoardTarget,setDeleteBoardTarget]=useState<Board|null>(null);
   const [boardId, setBoardId] = useState(() => new URLSearchParams(window.location.search).get('shared') || new URLSearchParams(window.location.search).get('board') || boards[0].id);
   const [editing, setEditing] = useState<string | null>(null);
+  const [savedChart,setSavedChart]=useState<{draft:ChartDraft;key:string}>();
+  const [chartSaving,setChartSaving]=useState(false);
+  const chartSaveLock=useRef(false);
+  const [chartLeave,setChartLeave]=useState<{continue:(restored?:ChartDraft)=>void;cancel?:()=>void}>();
+  const [chartLeaveError,setChartLeaveError]=useState('');
+  const pendingChartLeave=useRef<typeof chartLeave>(undefined);
+
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice,setNoticeValue]=useState('');
@@ -201,6 +212,55 @@ export function WorkspaceApp() {
   const selectedVersion = datasetVersionKey(selectedInfo);
   const versions = useMemo(()=>Object.fromEntries(datasets.map(item => [item.id, datasetVersionKey(item)])),[datasets]);
   const board = boards.find(item => item.id === boardId) || boards[0];
+  const builderCharts=useMemo(()=>builderSelectionCharts(builderSelection,dataset,config,refreshAutomaticTitle),[builderSelection,dataset,config]);
+  const builderBatch=!editing&&dataset?.id===selectedId&&builderSelection&&(
+    builderSelection.charts ? builderSelection.scope===selectedId
+      : !config.metric&&batchChartKinds.has(config.kind)&&builderSelection.scope===`${selectedId}:${config.kind}`);
+  const draft=useMemo<ChartDraft>(()=>({datasetId:selectedId,config,selection:builderSelection,editing}),[selectedId,config,builderSelection,editing]);
+  const draftKey=useMemo(()=>chartDraftKey(draft,builderBatch?builderCharts:null),[draft,builderBatch,builderCharts]);
+  const chartDirty=page==='builder'&&savedChart?.draft.datasetId===selectedId&&draftKey!==savedChart.key;
+  useBeforeUnloadGuard(chartDirty);
+
+  function clearChartLeave(){
+    pendingChartLeave.current=undefined;
+    setChartLeave(undefined);
+    setChartLeaveError('');
+  }
+  function keepEditing(){
+    pendingChartLeave.current?.cancel?.();
+    clearChartLeave();
+  }
+  function confirmChartLeave(action:(restored?:ChartDraft)=>void,cancel?:()=>void){
+    if(!chartDirty){action();return;}
+    if(pendingChartLeave.current){cancel?.();return;}
+    const next={continue:action,cancel};
+    pendingChartLeave.current=next;
+    setChartLeave(next);
+  }
+  const latestChart=useRef({draft,key:draftKey,confirmChartLeave,selectedId});
+  latestChart.current={draft,key:draftKey,confirmChartLeave,selectedId};
+
+  function discardChart(){
+    const next=pendingChartLeave.current;
+    if(!next||chartSaveLock.current)return;
+    if(savedChart){
+      setConfig(savedChart.draft.config);
+      setBuilderSelection(savedChart.draft.selection);
+      setEditing(savedChart.draft.editing);
+    }
+    clearChartLeave();
+    next.continue(savedChart?.draft);
+  }
+  function selectDataset(id:string){
+    if(id===selectedId)return;
+    confirmChartLeave(()=>changeDataset(id));
+  }
+  function changeDataset(id:string){
+    setEditing(null);
+    setBuilderSelection(null);
+    setSelectedId(id);
+  }
+
   useEffect(() => {
     if (mode === 'loading') return;
     if (!boards.some(item => item.id === boardId)) { if ((new URLSearchParams(window.location.search).get('shared') || new URLSearchParams(window.location.search).get('board')) === boardId) setError(t("이 대시보드에 접근할 수 없거나 삭제되었습니다.")); setBoardId(boards[0].id); }
@@ -229,7 +289,8 @@ export function WorkspaceApp() {
   const savedChartEvidence = useMemo(() => agentOpen && page === 'dashboard' && chartPromptEvidence &&
     isBoardSaved(board) ? chartPromptEvidence : undefined, [agentOpen, page, chartPromptEvidence, board, isBoardSaved]);
   const agentSessionKey = conversationKey(profile?.workspace,profile?.subject,board.id,agentWidgetId);
-  const goAnalysis=(id:string)=>{setGuideSetup(undefined);setRequestedRun(undefined);setAnalysisCategory(id);go('statistics');};
+  const goAnalysis=(id:string)=>confirmChartLeave(()=>showAnalysis(id));
+  function showAnalysis(id:string){setGuideSetup(undefined);setRequestedRun(undefined);setAnalysisCategory(id);navigate('statistics');}
   function openGuideFromData(){
     const column=page==='data'?exploredGuideColumn(dataset,explorationFocus):undefined;
     setGuideSession({datasetId:selectedId,answers:column?{}:guideAnswers,column});
@@ -250,10 +311,10 @@ export function WorkspaceApp() {
     if(column)setGuideSession(session=>session.datasetId===datasetId?{...session,column:undefined}:session);
     setGuideSetup({datasetId,method,id:uuid(),confirmRoles:reuse&&grouped});
     if(reuse){
-      setRequestedRun(undefined);setAnalysisCategory(target.id);go('statistics');return;}
+      setRequestedRun(undefined);setAnalysisCategory(target.id);navigate('statistics');return;}
     if(analysisConfig&&analysisConfig.method!==method)setNotice(t('Starting a different method resets its settings. Completed runs remain in analysis history.'));
     setRequestedRun(undefined);setResult(null);setAnalysisConfig(undefined);
-    setAnalysisLaunch({datasetId,method,nonce:uuid(),guidedComparison:grouped,column});setAnalysisCategory(target.id);go('statistics');
+    setAnalysisLaunch({datasetId,method,nonce:uuid(),guidedComparison:grouped,column});setAnalysisCategory(target.id);navigate('statistics');
   };
   const launchRegressionSequence=(method:RegressionSequenceMethod,inputs:RegressionSequenceInputs)=>{
     if(!dataset||dataset.id!==selectedId)return;
@@ -296,9 +357,10 @@ export function WorkspaceApp() {
       ?tr`Prepared dataset “${prepared.name}”: ${number(source!.rows)} rows before, ${number(prepared.rows)} rows after. Review the inputs before running the analysis.`
       :tr`Prepared dataset “${prepared.name}” is ready. Review the inputs before running the analysis.`);
   }
-  const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>{setGuideSetup(undefined);setAgentOpen(false);setSelectedId(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});go('statistics');};
+  const openAnalysis=(run:{id:string;dataset_id:string;method:string})=>confirmChartLeave(()=>{setGuideSetup(undefined);setAgentOpen(false);changeDataset(run.dataset_id);setAnalysisCategory(categories.find(c=>c.methods.includes(run.method as never))?.id||'descriptive');setRequestedRun({id:run.id,datasetId:run.dataset_id});navigate('statistics');});
   const resetWorkspaceScroll=useWorkspaceScrollReset();
-  const go = (next: Page) => {
+  const go = (next: Page) => next===page ? navigate(next) : confirmChartLeave(()=>navigate(next));
+  function navigate(next:Page){
     if (page === 'dashboard' && next !== 'dashboard') {
       const url = new URL(window.location.href);
       url.searchParams.delete('board');
@@ -313,7 +375,7 @@ export function WorkspaceApp() {
     setPresenting(false);
     setMobileMenu(false);
     setShowExport(false);
-  };
+  }
   function inspectFromAnalysis() {
     if (!selectedId || (page !== 'statistics' && page !== 'mining')) return;
     go('data');
@@ -365,18 +427,31 @@ export function WorkspaceApp() {
     api<DatasetInfo[]>('/datasets').then(items => { setDatasets(items); if (items[0]) setSelectedId(items[0].id); }).catch(error => setError(error.message)).finally(() => setBusy(false));
   }, []);
   useEffect(() => {
-    if (!selectedId) {setDataset(null);setResult(null);setAnalysisConfig(undefined);loadedId.current='';return;}
+    if (!selectedId) {setDataset(null);setSavedChart(undefined);setResult(null);setAnalysisConfig(undefined);loadedId.current='';return;}
     const controller = new AbortController();
     const changedDataset = loadedId.current !== selectedId;
     if (changedDataset) { setDataset(null); setResult(null); setAnalysisConfig(undefined); }
     setError('');
-    api<Dataset>(`/datasets/${selectedId}`, { signal: controller.signal }).then(value => { if (controller.signal.aborted) return; setDataset(value); if (changedDataset) { setConfig(proposedConfig.current?.datasetId === value.id ? proposedConfig.current.config : defaults(value)); proposedConfig.current = null; } loadedId.current = selectedId; }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    api<Dataset>(`/datasets/${selectedId}`, { signal: controller.signal }).then(value => { if (controller.signal.aborted) return; setDataset(value);
+      if (changedDataset) {
+        const baseline={datasetId:value.id,config:defaults(value),selection:null,editing:null};
+        setSavedChart({draft:baseline,key:chartDraftKey(baseline,null)});
+        setConfig(proposedConfig.current?.datasetId === value.id ? proposedConfig.current.config : baseline.config);
+        proposedConfig.current = null;
+      }
+      loadedId.current = selectedId; }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [selectedId, selectedVersion]);
 
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') { setShowExport(false); setShowHelp(false); setMobileMenu(false); } }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, []);
-  const refreshList = useCallback(async () => { const items=await api<DatasetInfo[]>('/datasets');setDatasets(items);setSelectedId(current=>items.some(item=>item.id===current)?current:items[0]?.id||''); }, []);
+  const refreshList = useCallback(async () => {
+    const items=await api<DatasetInfo[]>('/datasets');
+    setDatasets(items);
+    const current=latestChart.current;
+    const id=items[0]?.id||'';
+    if(current.selectedId!==id&&!items.some(item=>item.id===current.selectedId))current.confirmChartLeave(()=>changeDataset(id));
+  }, []);
   const hasManagedSources = datasets.some(item => item.managed_source);
   useEffect(() => {
     if (!hasManagedSources) return;
@@ -420,34 +495,95 @@ export function WorkspaceApp() {
       const value = items.find(item=>item.id===job.result?.dataset_id);
       if (!value) throw new Error(t('Dataset unavailable'));
       setDatasets(items);
-      setUploadFocus(page==='management'||page==='builder'?{workspace:uploadWorkspace,datasetId:value.id,version:value.managed_source?.current_version_id||value.id,page}:undefined); setRecommendation({id:value.id,name:value.name,nonce:Date.now()}); setEditing(null); setSelectedId(value.id); setImportedDatasetId(value.id); setNotice(tr`${value.name} · ${value.rows.toLocaleString(locale())}행을 불러왔습니다.`);
+      latestChart.current.confirmChartLeave(()=>{
+        setUploadFocus(page==='management'||page==='builder'?{workspace:uploadWorkspace,datasetId:value.id,version:value.managed_source?.current_version_id||value.id,page}:undefined);
+        setRecommendation({id:value.id,name:value.name,nonce:Date.now()});
+        changeDataset(value.id);
+        setImportedDatasetId(value.id);
+      });
+      setNotice(tr`${value.name} · ${value.rows.toLocaleString(locale())}행을 불러왔습니다.`);
       return true;
     } catch (error) { const message = error instanceof Error ? error.message : t("파일 업로드 실패"); setError(message); return message; }
     finally { uploadInFlight.current = false; if (version === requestVersion.current) setBusy(false); }
   }
   const updateBoard = (value: Board) => {if(value.widgets.length>MAX_BOARD_WIDGETS){setError(t('A dashboard supports up to 100 widgets.'));return false;}setBoards(previous => previous.map(item => item.id === value.id && item.role !== 'viewer' ? value : item));return true;};
-  function createBoard() { const value = { id: uuid(), name: tr`새 대시보드 ${boards.length + 1}`, widgets: [] }; setBoards([...boards, value]); setBoardId(value.id); go('dashboard'); }
-  function saveChart() {
-    if (!dataset || board.role === 'viewer') return;
-    if(!editing&&!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}
-    const value: Widget = { id: editing || uuid(), datasetId: dataset.id, config: { ...config }, wide: false };
-    const exists = board.widgets.find(widget => widget.id === editing);
-    updateBoard({ ...board, widgets: exists ? board.widgets.map(widget => widget.id === editing ? { ...value, wide: widget.wide, layout: widget.layout, placed: widget.placed } : widget) : [...board.widgets, { ...value, placed: false }] });
-    setDestination({boardId:board.id,widgetId:value.id}); setEditing(null); setNotice(tr`“${config.title}” 차트를 ${board.name}의 미배치 위젯에 보냈습니다.`);
+  function createBoard() {
+    confirmChartLeave(()=>{
+      const value = {id:uuid(),name:tr`새 대시보드 ${boards.length + 1}`,widgets:[]};
+      setBoards(previous=>[...previous,value]);
+      setBoardId(value.id);
+      navigate('dashboard');
+    });
   }
-  function saveChartBatch(configs: ChartConfig[]) {
-    if(!dataset||board.role==='viewer'||!configs.length)return;
-    if(board.widgets.length+configs.length>MAX_BOARD_WIDGETS){setError(t('A dashboard supports up to 100 widgets.'));return;}
-    const widgets:Widget[]=configs.map(config=>({id:uuid(),datasetId:dataset.id,config:{...config},wide:false,placed:false}));
-    if(!updateBoard({...board,widgets:[...board.widgets,...widgets]}))return;
-    setDestination({boardId:board.id,widgetId:widgets[0].id});
-    setNotice(tr`Sent ${widgets.length} charts to the dashboard.`);
+  const canSendChart=!!dataset&&dataset.id===selectedId&&mode!=='loading'&&board.role!=='viewer';
+  async function sendCharts(configs:ChartConfig[]) {
+    if (!canSendChart||!dataset||chartSaveLock.current) return false;
+    if (!configs.length) throw new Error(t('Finish setting up the chart before sending it.'));
+    const existing=editing?board.widgets.find(widget=>widget.id===editing):undefined;
+    if(board.widgets.length+configs.length-Number(!!existing)>MAX_BOARD_WIDGETS)
+      throw new Error(t('A dashboard supports up to 100 widgets.'));
+    const widgets:Widget[]=configs.map(config=>({id:uuid(),datasetId:dataset.id,config,wide:false,placed:false}));
+    const nextWidgets=existing
+      ? board.widgets.map(widget=>widget.id===existing.id?{...widget,config:configs[0]}:widget)
+      : [...board.widgets,...widgets];
+    const fullDraft=!builderBatch||chartSettingsKey(builderCharts)===chartSettingsKey(configs);
+    const sent=builderBatch?draft:{...draft,config:configs[0]};
+    chartSaveLock.current=true;
+    setChartSaving(true);
+    try {
+      await persistBoard({...board,widgets:nextWidgets});
+      if(fullDraft){
+        setSavedChart(current=>current?.draft.datasetId===sent.datasetId
+          ? {draft:sent,key:chartDraftKey(sent,builderBatch?configs:null)} : current);
+        if(!builderBatch&&latestChart.current.draft===draft&&sent.config!==config)setConfig(sent.config);
+      }
+      setDestination({boardId:board.id,widgetId:existing?.id??widgets[0].id});
+      setNotice(configs.length===1?tr`“${configs[0].title}” 차트를 ${board.name}의 미배치 위젯에 보냈습니다.`:tr`Sent ${widgets.length} charts to the dashboard.`);
+      return true;
+    } finally {
+      chartSaveLock.current=false;
+      setChartSaving(false);
+    }
   }
-  const builderCharts=useMemo(()=>builderSelectionCharts(builderSelection,dataset,config,refreshAutomaticTitle),[builderSelection,dataset,config]);
+  function saveCharts(configs:ChartConfig[]){
+    void sendCharts(configs).catch(error=>setError(error.message));
+  }
+  async function sendChartAndContinue(){
+    const next=pendingChartLeave.current;
+    if(!next)return;
+    const configs=builderBatch?builderCharts:[config];
+    setChartLeaveError('');
+    try {
+      if(configs.some(item=>!item.metric&&chartInputIssues(item,dataset).length))
+        throw new Error(t('Finish setting up the chart before sending it.'));
+      if(await sendCharts(configs)&&pendingChartLeave.current===next&&latestChart.current.key===draftKey){
+        clearChartLeave();
+        next.continue();
+      }
+    } catch(error) {
+      if(pendingChartLeave.current===next)setChartLeaveError(error instanceof Error?error.message:String(error));
+    }
+  }
   const activeBuilderConfig=builderSelection?.charts?builderCharts[builderSelection.active_index||0]||config:config;
   const latestAgentWorkspace=useRef({page,board,selectedId,config,mode,builderSelection});
   latestAgentWorkspace.current={page,board,selectedId,config,mode,builderSelection};
   async function applyProposal(proposal: AgentProposal, target: 'builder' | 'board' | 'current', signal?:AbortSignal) {
+    signal?.throwIfAborted();
+    const shouldConfirm=proposal.type==='dashboard'||proposal.type==='set_filters'
+      ||proposal.type==='update_chart'&&!proposal.board_id
+      ||proposal.type==='app_action'&&!!proposal.app_action&&(
+        !!proposal.app_action.dataset_id&&proposal.app_action.dataset_id!==selectedId
+        ||proposal.app_action.dialog==='delete_dataset'&&proposal.app_action.dataset_id===selectedId
+        ||!proposal.app_action.settings&&!proposal.app_action.dialog&&proposal.app_action.page!==page);
+    if(shouldConfirm){
+      return new Promise<void>((resolve,reject)=>{
+        confirmChartLeave(restored=>void applyConfirmedProposal(proposal,target,signal,restored).then(resolve,reject),
+          ()=>reject(new Error(t('Application cancelled.'))));
+      });
+    }
+    return applyConfirmedProposal(proposal,target,signal);
+  }
+  async function applyConfirmedProposal(proposal: AgentProposal, target: 'builder' | 'board' | 'current', signal?:AbortSignal, restored?:ChartDraft) {
     signal?.throwIfAborted();
     if(proposal.type==='app_action'&&proposal.app_action){
       const action=proposal.app_action;
@@ -459,21 +595,21 @@ export function WorkspaceApp() {
         const datasetId=action.dataset_id??selectedId;
         if(method&&(!action.dataset_id||path.node.kind!=='result'||!path.node.recommendations.some(item=>item.method===method)||
           !availableAnalysisMethods.some(id=>id===method)))throw new Error(t('This method is not available on the connected server.'));
-        if(action.dataset_id)setSelectedId(action.dataset_id);
+        if(action.dataset_id&&action.dataset_id!==selectedId)changeDataset(action.dataset_id);
         setGuideSession({datasetId,answers:path.answers});
         setGuideContext({datasetId,node_id:path.node_id,answers:path.answers});
         if(method)chooseGuidedAnalysis(method as AnalysisMethod,datasetId);
-        else goAnalysis('guide');
+        else showAnalysis('guide');
         return;
       }
-      if(action.dataset_id)setSelectedId(action.dataset_id);
+      if(action.dataset_id&&action.dataset_id!==selectedId)changeDataset(action.dataset_id);
       if(action.board_id){await reloadBoards();setBoardId(action.board_id);}
       if(action.dialog==='delete_dataset'&&action.dataset_id){setDeleteTarget(await api<DatasetInfo>(`/datasets/${action.dataset_id}`));}
       else if(action.dialog==='delete_dashboard'&&action.board_id){const found=(await api<Board[]>('/dashboards')).find(item=>item.id===action.board_id);if(!found)throw new Error(t('Dashboard unavailable.'));setDeleteBoardTarget(found);}
       else if(action.settings){openSettings(action.settings);}
-      else if(action.page==='home')window.location.assign(homeHref(profile?.workspace));
-      else if(action.analysis_category)goAnalysis(action.analysis_category);
-      else go(action.page as Page);
+      else if(action.page==='home')leaveWorkspace();
+      else if(action.analysis_category)showAnalysis(action.analysis_category);
+      else navigate(action.page as Page);
       return;
     }
     if ((page==='dashboard' && board.role === 'viewer') || mode === 'loading') throw new Error(t("조회 권한에서는 제안을 적용할 수 없습니다."));
@@ -483,22 +619,32 @@ export function WorkspaceApp() {
     assertProposalCurrent(proposal,{board,page,datasetId:selectedId,config:activeBuilderConfig,builderBatch:builderCharts.length?{charts:builderCharts,active_index:builderSelection?.active_index||0,mode:builderSelection?.charts?'collection':'template'}:undefined});
     let widgetIndex=0;const newWidgetId=()=>proposal.application_id?`agent-${proposal.application_id}-${widgetIndex++}`:uuid();
     if (proposal.type === 'update_chart' && !proposal.board_id) {
-      if((builderCharts.length>1||builderSelection?.charts)&&proposal.charts[0].metric)throw new Error(t('Open mixed-dataset or metric collections in a dashboard.'));
-      if(builderSelection?.charts&&builderCharts.length){const charts=builderCharts.map((chart,index)=>index===(builderSelection.active_index||0)?{...proposal.charts[0]}:chart);setBuilderSelection({...builderSelection,charts});setConfig(charts[0]);}
-      else {
-        if(builderSelection&&builderCharts.length&&proposal.charts[0].y!==config.y){
-          if(builderCharts.slice(1).some(chart=>chart.y===proposal.charts[0].y))throw new Error(t('This Y column is already selected. Edit its chart instead.'));
-          setBuilderSelection({...builderSelection,names:builderCharts.map((chart,index)=>index===0?proposal.charts[0].y:chart.y)});
+      const selection=restored?restored.selection:builderSelection;
+      const baseConfig=restored?.config??config;
+      const currentCharts=restored?builderSelectionCharts(selection,dataset,baseConfig,refreshAutomaticTitle):builderCharts;
+      const replacement={...proposal.charts[0]};
+      if((currentCharts.length>1||selection?.charts)&&replacement.metric)throw new Error(t('Open mixed-dataset or metric collections in a dashboard.'));
+      if(selection?.charts&&currentCharts.length){
+        const index=builderSelection?.active_index??selection.active_index??0;
+        const charts=currentCharts.map((chart,position)=>position===Math.min(index,currentCharts.length-1)?replacement:chart);
+        setBuilderSelection({...selection,charts});
+        setConfig(charts[0]);
+      }else{
+        if(selection&&currentCharts.length&&replacement.y!==baseConfig.y){
+          if(currentCharts.slice(1).some(chart=>chart.y===replacement.y))throw new Error(t('This Y column is already selected. Edit its chart instead.'));
+          setBuilderSelection({...selection,names:currentCharts.map((chart,index)=>index===0?replacement.y:chart.y)});
         }
-        setConfig({...proposal.charts[0]});
-      }setNotice(t("빌더 차트를 수정했습니다."));return;
+        setConfig(replacement);
+      }
+      setNotice(t("빌더 차트를 수정했습니다."));
+      return;
     }
     if (proposal.type.startsWith('update_') || proposal.type === 'set_filters') {
-      if(proposal.type === 'set_filters') {setAgentFilter({datasetId:proposal.dataset_id,filters:proposal.filters || [],nonce:Date.now(),widgetId:proposal.widget_id,boardId:board.id});go('dashboard');setNotice(t("연동 필터를 적용했습니다."));return;}
-      if(proposal.type === 'update_chart') {const current = board.widgets.find(w => w.id === proposal.widget_id);if(!current || current.datasetId !== proposal.dataset_id) throw new Error(t("수정할 차트를 찾을 수 없습니다.")); await persistAgentBoard({...board,widgets:board.widgets.map(w => w.id === current.id ? {...w,config:{...proposal.charts[0]}} : w)},signal);setNotice(t("차트 설정을 수정했습니다."));return;}
+      if(proposal.type === 'set_filters') {setAgentFilter({datasetId:proposal.dataset_id,filters:proposal.filters || [],nonce:Date.now(),widgetId:proposal.widget_id,boardId:board.id});navigate('dashboard');setNotice(t("연동 필터를 적용했습니다."));return;}
+      if(proposal.type === 'update_chart') {const current = board.widgets.find(w => w.id === proposal.widget_id);if(!current || current.datasetId !== proposal.dataset_id) throw new Error(t("수정할 차트를 찾을 수 없습니다.")); await persistBoard({...board,widgets:board.widgets.map(w => w.id === current.id ? {...w,config:{...proposal.charts[0]}} : w)},signal);setNotice(t("차트 설정을 수정했습니다."));return;}
       const updated=patchBoardWidgets(board,proposal.widget_updates || []);
       const additions=proposalWidgets(proposal,newWidgetId,true,updated);
-      await persistAgentBoard({...board,name:proposal.title,widgets:[...updated,...additions]},signal);
+      await persistBoard({...board,name:proposal.title,widgets:[...updated,...additions]},signal);
       setNotice(t('AI 제안을 적용했습니다.'));return;
     }
     if (target === 'builder' || (target==='current' && proposal.type==='chart' && page!=='dashboard')) { const value = await api<Dataset>(`/datasets/${proposal.dataset_id}`,{signal}); signal?.throwIfAborted(); const latest=latestAgentWorkspace.current;
@@ -506,9 +652,23 @@ export function WorkspaceApp() {
       if(proposal.analysis_widgets?.length||proposal.report_notes?.length)throw new Error(t('Open reports with analysis or text widgets in a dashboard.'));
       let nextSelection:BuilderSelection|null;
       try{nextSelection=builderProposalSelection(proposal.charts,value.id,proposal.chart_dataset_ids);}catch(error){throw new Error(t(error instanceof Error?error.message:'Application failed.'));}
-      setBuilderSelection(nextSelection);proposedConfig.current = {datasetId:value.id,config:proposal.charts[0]}; setSelectedId(value.id); setDataset(value); setEditing(null); go('builder'); setConfig(proposal.charts[0]); if(target!=='current')setAgentOpen(false); return; }
-    if (proposal.type === 'dashboard') { const next: Board = {id:proposal.application_id?`agent-${proposal.application_id}`:uuid(),name:proposal.title,widgets:proposalWidgets(proposal,newWidgetId,true)}; const saved=await persistAgentBoard(next,signal,true);setBoardId(saved.id);go('dashboard'); }
-    else {const additions=proposalWidgets(proposal,newWidgetId,target==='current',board.widgets);await persistAgentBoard({...board,widgets:[...board.widgets,...additions]},signal);if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
+      return new Promise<void>((resolve,reject)=>{
+        latestChart.current.confirmChartLeave(()=>{
+          if(signal?.aborted){reject(signal.reason);return;}
+          setBuilderSelection(nextSelection);
+          proposedConfig.current=loadedId.current===value.id?null:{datasetId:value.id,config:proposal.charts[0]};
+          setSelectedId(value.id);
+          setDataset(value);
+          setEditing(null);
+          navigate('builder');
+          setConfig(proposal.charts[0]);
+          if(target!=='current')setAgentOpen(false);
+          resolve();
+        },()=>reject(new Error(t('Application cancelled.'))));
+      });
+    }
+    if (proposal.type === 'dashboard') { const next: Board = {id:proposal.application_id?`agent-${proposal.application_id}`:uuid(),name:proposal.title,widgets:proposalWidgets(proposal,newWidgetId,true)}; const saved=await persistBoard(next,signal,true);setBoardId(saved.id);navigate('dashboard'); }
+    else {const additions=proposalWidgets(proposal,newWidgetId,target==='current',board.widgets);await persistBoard({...board,widgets:[...board.widgets,...additions]},signal);if(target==='current'&&additions[0])setDestination({boardId:board.id,widgetId:additions[0].id});}
     setNotice(t("AI 제안을 적용했습니다."));
   }
   const [exportPending,setExportPending]=useState(false);
@@ -589,6 +749,23 @@ export function WorkspaceApp() {
         {page === 'dashboard' && <><span className="menu-label">{t("현재 대시보드")}</span><button aria-busy={exportPending} disabled={exportPending||!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPNG}>{t("대시보드 PNG")}</button><button onClick={() => { downloadJSON({ version: 1, ...board }, `${board.name}.json`); setShowExport(false); }}>{t("대시보드 설정 JSON")}</button><button aria-busy={exportPending} disabled={exportPending||!board.widgets.some(item => item.placed !== false)} onClick={exportBoardPDF}>{t("인쇄 / PDF 저장")}</button></>}
         {['statistics', 'mining'].includes(page) && <><span className="menu-label">{t("분석 결과")}</span><button disabled={!result} onClick={() => { downloadJSON(result, 'analysis-result.json'); setShowExport(false); }}>{t("전체 결과 JSON")}</button></>}
       </div></>}</div>;
+  function leaveWorkspace(){
+    requestAnimationFrame(()=>window.location.assign(homeHref(profile?.workspace)));
+  }
+  function openDatasetPage(id:string,next:Page){
+    if(id===selectedId&&next===page)return;
+    confirmChartLeave(()=>{
+      if(id!==selectedId)changeDataset(id);
+      navigate(next);
+    });
+  }
+  function openBoard(id:string){
+    confirmChartLeave(()=>{setBoardId(id);navigate('dashboard');});
+  }
+  function requestDatasetDelete(target:DatasetInfo){
+    if(target.id===selectedId)confirmChartLeave(()=>setDeleteTarget(target));
+    else setDeleteTarget(target);
+  }
   const navigationPosition=profile?.preferences.navigation_position||'top';
   const showLibrary=profile?.preferences.show_library!==false;
   const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
@@ -628,7 +805,7 @@ export function WorkspaceApp() {
       }
     }}>
       {navigationPosition==='left'&&functionMenu}
-      {showLibrary&&<SidebarLibrary onHide={()=>changeLibraryVisibility(false)} onOpenDataset={(id,next)=>{setEditing(null);setSelectedId(id);go(next);}} onDeleteBoard={id=>{const target=boards.find(b=>b.id===id);if(target)setDeleteBoardTarget(target);}} datasets={datasets} boards={boards} page={page} selectedId={selectedId} boardId={boardId} disabled={busy||mode==='loading'} onDataset={id=>{setEditing(null);setSelectedId(id);}} onBoard={id=>{setBoardId(id);go('dashboard');}} onCreate={createBoard} onDelete={id=>{const target=datasets.find(item=>item.id===(id||selectedId));if(target)setDeleteTarget(target);}} canDelete={!!profile?.can_manage_accounts}/>}
+      {showLibrary&&<SidebarLibrary onHide={()=>changeLibraryVisibility(false)} onOpenDataset={openDatasetPage} onDeleteBoard={id=>{const target=boards.find(b=>b.id===id);if(target)setDeleteBoardTarget(target);}} datasets={datasets} boards={boards} page={page} selectedId={selectedId} boardId={boardId} disabled={busy||mode==='loading'} onDataset={selectDataset} onBoard={openBoard} onCreate={createBoard} onDelete={id=>{const target=datasets.find(item=>item.id===(id||selectedId));if(target)requestDatasetDelete(target);}} canDelete={!!profile?.can_manage_accounts}/>}
       {navigationPosition==='left'&&<div className="sidebar-bottom"><div className="local-info"><span className="status-dot" /><span>{mode === 'cluster' ? t("서버에 저장되는 워크스페이스") : t("로컬 서버에 저장되는 워크스페이스")}</span></div><button onClick={() => setShowHelp(true)}><CircleHelp size={17} />{t("시작 가이드")}<ArrowRight size={14} /></button><button className="profile profile-button" aria-label={t("프로필 및 설정")} onClick={()=>openSettings('profile')}><span className="avatar">{(profile?.display_name||t("나")).slice(0,2)}</span><div><strong>{profile?.display_name||t("내 프로필")}</strong><small>{profile?.role==='admin'?t("관리자 · 설정"):t("개인 설정")}</small></div><Settings2 size={16}/></button></div>}
     </aside>}
     <div className="workspace-body">
@@ -639,7 +816,11 @@ export function WorkspaceApp() {
         }}>
           {mobileMenu?<X size={18}/>:<Menu size={18}/>}
         </button>}
-        <a className="workspace-home" href={homeHref(profile?.workspace)} aria-label={t('Home · switch workspace')} aria-describedby="workspace-current-name">
+        <a className="workspace-home" href={homeHref(profile?.workspace)} onClick={event=>{
+          if(!chartDirty||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+          event.preventDefault();
+          confirmChartLeave(leaveWorkspace);
+        }} aria-label={t('Home · switch workspace')} aria-describedby="workspace-current-name">
           <PrismBrand/>
           <span className="workspace-home-text">
             <strong id="workspace-current-name" title={workspaceName} dir="auto">{workspaceName}</strong>
@@ -690,7 +871,7 @@ export function WorkspaceApp() {
         {!presenting && (!showLibrary || navigationPosition === 'top') && <div className="workspace-resource-picker">
           {page === 'dashboard'
             ? <SelectField searchable label={t('대시보드')} value={boardId} options={boards.map(item=>({value:item.id,label:item.name}))} onChange={setBoardId}/>
-            : <SelectField searchable label={t('데이터셋')} value={selectedId} options={datasets.map(item=>({value:item.id,label:item.name}))} onChange={id=>{setEditing(null);setSelectedId(id);}}/>}
+            : <SelectField searchable label={t('데이터셋')} value={selectedId} options={datasets.map(item=>({value:item.id,label:item.name}))} onChange={selectDataset}/>}
         </div>}
       {readyRecommendation && !agentOpen && ['builder','data','management'].includes(page) && <div className="agent-recommendation"><Sparkles size={17}/><span>{tx("{0} 업로드 완료 · AI로 차트와 주요 컬럼을 찾아보세요.",[readyRecommendation.name])}</span><button className="button" onClick={() => setAgentOpen(true)}>{t("추천 받기")}</button><button className="icon-button" aria-label={t("추천 알림 닫기")} onClick={() => setRecommendation(undefined)}><X size={14}/></button></div>}
       {syncError && <div className="error-banner" role="alert"><span>{syncError}</span><button className="button" onClick={retrySync}>{t("저장 재시도")}</button><button className="button" onClick={reloadBoards}>{t("초안 보존 후 서버본 불러오기")}</button></div>}
@@ -707,9 +888,9 @@ export function WorkspaceApp() {
       {page === 'dashboard' && !board.shared && datasets.some(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)) && <details className="board-source-status"><summary>{tx("이 대시보드의 SQL 데이터 반영 상태 · 위젯별 조회 시점이 다를 수 있습니다{0}",[datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <span key={item.id} className={`badge ${item.managed_source?.status === 'failed' ? 'warning' : 'neutral'}`}>{item.name} · {sourceStatus(item.managed_source!)}</span>)])}</summary>{datasets.filter(item => item.managed_source && board.widgets.some(widget => widget.datasetId === item.id)).map(item => <ManagedSourcePanel key={item.id} source={item.managed_source!} onUpdated={refreshList} />)}</details>}
       {analysisPage&&analysisCategory==='guide'&&<DeferredView><AnalysisGuide dataset={dataset?.id===selectedId?dataset:null} answers={guideAnswers} descriptiveColumn={guideColumn} onChange={answers=>setGuideSession({datasetId:selectedId,answers,column:guideColumn})} onContext={recordGuideContext} onChoose={method=>chooseGuidedAnalysis(method,selectedId,guideColumn)} onExplore={inspectFromAnalysis} onManage={()=>go('management')} onRegressionSequence={launchRegressionSequence} onAnalysisSequence={launchAnalysisSequence} catalogReady={categories.length>0} availableMethods={availableAnalysisMethods} /></DeferredView>}
       {dataset&&analysisPage&&analysisCategory==='history'&&<AnalysisHistory datasetId={dataset.id} onOpen={openAnalysis}/>}
-      {dataset&&<RetainedPanel key={`analysis:${dataset.id}`} active={analysisPage&&analysisCategory!=='history'&&analysisCategory!=='guide'}><DeferredView><Analysis initialPreparedConfig={currentAnalysisLaunch?.preparedConfig} onAnalyzePreparedDataset={analyzePreparedDataset} initialDescriptiveColumn={currentAnalysisLaunch?.column} initialGuidedComparison={currentAnalysisLaunch?.guidedComparison} initialRegressionSequence={currentAnalysisLaunch?.sequence} initialAnalysisSequence={currentAnalysisLaunch?.workflow} onAnalysisSequence={launchAnalysisSequence} availableMethods={availableAnalysisMethods} onRegressionSequence={launchRegressionSequence} guideSetup={guideSetup?.datasetId===dataset.id?guideSetup:undefined} guide={walkGuide(analysisCatalog.guidance as GuideSpec,guideAnswers)} onGuide={()=>goAnalysis('guide')} onPurpose={startPurpose} onExplore={inspectFromAnalysis} onChart={()=>{setEditing(null);go('builder');}} onConfig={setAnalysisConfig} key={`${dataset.id}:${currentAnalysisLaunch?.nonce??'default'}`} initialMethod={currentAnalysisLaunch?.method} category={category} requestedRun={requestedRun?.datasetId===dataset?.id?requestedRun.id:undefined} onRestored={method=>setAnalysisCategory(categories.find(c=>c.methods.includes(method))?.id||analysisCategory)} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); setEditing(null); setSelectedId(id); go('builder'); }} onSave={widget => { if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setDestination({boardId:board.id,widgetId:widget.id}); setNotice(tr`${widget.config.title} 결과를 ${board.name}의 미배치 위젯에 보냈습니다.`); }} /></DeferredView></RetainedPanel>}
-      {relationshipsOpened&&profile&&<div hidden={page!=='relationships'}><DeferredView><RelationshipModel key={JSON.stringify([profile?.workspace,profile?.subject])} datasets={datasets} active={page==='relationships'} onManage={()=>go('management')} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);go('builder');setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`);}}/></DeferredView></div>}
-      {page === 'management' ? <DataManagement importedDatasetId={importedDatasetId} onImportRevealed={()=>setImportedDatasetId(undefined)} onSummarize={summarizeDataset} onConnections={profile?.can_manage_accounts?()=>{openSettings('connections');}:undefined} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={id=>{setEditing(null);setSelectedId(id);}} onUpload={()=>fileInput.current?.click()} onFile={uploadDatasetFile} onDelete={setDeleteTarget} onCreated={async value=>{await refreshList();setEditing(null);setSelectedId(value.id);setImportedDatasetId(value.id);setNotice(tr`${value.name} 데이터셋이 준비되었습니다.`);}} onExplore={id=>{setSelectedId(id);go('data');}} onPrepare={(id,edit)=>{setRecipeToEdit(edit?id:undefined);setSelectedId(id);go('modeler');}} shared={mode==='cluster'} refreshDatasets={refreshList} canDelete={!!profile?.can_manage_accounts} busy={busy||mode==='loading'}/> : page === 'relationships' ? null : page === 'modeler' ? <DeferredView><Modeler initialColumn={prepColumn?.datasetId===selectedId?prepColumn.name:undefined} onAnalyze={value=>{setSelectedId(value.id);setGuideSession({datasetId:value.id,answers:{}});goAnalysis('guide');}} recipeToEdit={recipeToEdit} clearRecipeToEdit={()=>setRecipeToEdit(undefined)} onSource={setSelectedId} shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); setEditing(null); setSelectedId(value.id); go('builder'); setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`); }} /></DeferredView> : page === 'dashboard' ? <DeferredView><Dashboard onDestinationConsumed={id=>setDestination(current=>current?.boardId===board.id && current.widgetId===id ? null : current)} key={JSON.stringify([profile?.workspace,profile?.subject])} exportControl={exportControl} onDelete={()=>setDeleteBoardTarget(board)} destination={destination?.boardId===board.id?destination.widgetId:undefined} onSchedule={()=>{openSettings('reports');}} agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} agentWidgetId={agentWidgetId} onChartDisplayScope={setChartDisplayScope} onPromptEvidence={setChartPromptEvidence} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /></DeferredView> : analysisPage&&analysisCategory==='guide' ? null : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">{t("데이터로 시작하기")}</span><h2>{t("첫 번째 데이터를 불러오세요")}</h2><p>{t("파일을 올리고, 시각화하고, 분석하세요.")}<br />{t("CSV · JSON · Parquet · Excel을 지원합니다.")}</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />{t("데이터 업로드")}</button><button className="button" onClick={()=>go('management')}>{t('Paste data or choose a connection')}</button></div><small>{t("파일 업로드 최대 5 GiB · 대용량은 서버 파일 가져오기 권장")}</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <DeferredView><Builder dataset={dataset} config={config} setConfig={setConfig} selection={builderSelection} onSelectionChange={setBuilderSelection} onSave={saveChart} onSaveBatch={saveChartBatch} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /></DeferredView> : analysisPage ? null : dataset && <DataExploration onPrepare={name=>{setPrepColumn({datasetId:dataset.id,name});setRecipeToEdit(undefined);go('modeler');}} key={`explore:${dataset.id}`} dataset={dataset} onFocus={setExplorationFocus} onManage={()=>go('management')} onSummarize={column=>summarizeDataset(dataset.id,column)} onChart={openExplorationChart} onReturnToAnalysis={analysisOrigin?.datasetId===dataset.id ? resumeAnalysis : undefined}/>}
+      {dataset&&<RetainedPanel key={`analysis:${dataset.id}`} active={analysisPage&&analysisCategory!=='history'&&analysisCategory!=='guide'}><DeferredView><Analysis initialPreparedConfig={currentAnalysisLaunch?.preparedConfig} onAnalyzePreparedDataset={analyzePreparedDataset} initialDescriptiveColumn={currentAnalysisLaunch?.column} initialGuidedComparison={currentAnalysisLaunch?.guidedComparison} initialRegressionSequence={currentAnalysisLaunch?.sequence} initialAnalysisSequence={currentAnalysisLaunch?.workflow} onAnalysisSequence={launchAnalysisSequence} availableMethods={availableAnalysisMethods} onRegressionSequence={launchRegressionSequence} guideSetup={guideSetup?.datasetId===dataset.id?guideSetup:undefined} guide={walkGuide(analysisCatalog.guidance as GuideSpec,guideAnswers)} onGuide={()=>goAnalysis('guide')} onPurpose={startPurpose} onExplore={inspectFromAnalysis} onChart={()=>{setEditing(null);go('builder');}} onConfig={setAnalysisConfig} key={`${dataset.id}:${currentAnalysisLaunch?.nonce??'default'}`} initialMethod={currentAnalysisLaunch?.method} category={category} requestedRun={requestedRun?.datasetId===dataset?.id?requestedRun.id:undefined} onRestored={method=>setAnalysisCategory(categories.find(c=>c.methods.includes(method))?.id||analysisCategory)} dataset={dataset} mining={page === 'mining'} onResult={setResult} shared={mode === 'cluster'} canSave={board.role !== 'viewer'} onOpenDataset={async id => { await refreshList(); latestChart.current.confirmChartLeave(()=>{changeDataset(id);navigate('builder');}); }} onSave={widget => { if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({ ...board, widgets: [...board.widgets, { ...widget, placed: false }] }); setDestination({boardId:board.id,widgetId:widget.id}); setNotice(tr`${widget.config.title} 결과를 ${board.name}의 미배치 위젯에 보냈습니다.`); }} /></DeferredView></RetainedPanel>}
+      {relationshipsOpened&&profile&&<div hidden={page!=='relationships'}><DeferredView><RelationshipModel key={JSON.stringify([profile?.workspace,profile?.subject])} datasets={datasets} active={page==='relationships'} onManage={()=>go('management')} onCreated={async value=>{await refreshList();latestChart.current.confirmChartLeave(()=>{changeDataset(value.id);navigate('builder');setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`);});}}/></DeferredView></div>}
+      {page === 'management' ? <DataManagement importedDatasetId={importedDatasetId} onImportRevealed={()=>setImportedDatasetId(undefined)} onSummarize={summarizeDataset} onConnections={profile?.can_manage_accounts?()=>{openSettings('connections');}:undefined} datasets={datasets} dataset={dataset} selectedId={selectedId} onSelect={id=>{setEditing(null);setSelectedId(id);}} onUpload={()=>fileInput.current?.click()} onFile={uploadDatasetFile} onDelete={setDeleteTarget} onCreated={async value=>{await refreshList();latestChart.current.confirmChartLeave(()=>{changeDataset(value.id);setImportedDatasetId(value.id);setNotice(tr`${value.name} 데이터셋이 준비되었습니다.`);});}} onExplore={id=>{setSelectedId(id);go('data');}} onPrepare={(id,edit)=>{setRecipeToEdit(edit?id:undefined);setSelectedId(id);go('modeler');}} shared={mode==='cluster'} refreshDatasets={refreshList} canDelete={!!profile?.can_manage_accounts} busy={busy||mode==='loading'}/> : page === 'relationships' ? null : page === 'modeler' ? <DeferredView><Modeler initialColumn={prepColumn?.datasetId===selectedId?prepColumn.name:undefined} onAnalyze={value=>{setSelectedId(value.id);setGuideSession({datasetId:value.id,answers:{}});goAnalysis('guide');}} recipeToEdit={recipeToEdit} clearRecipeToEdit={()=>setRecipeToEdit(undefined)} onSource={setSelectedId} shared={mode === 'cluster'} datasets={datasets} selectedId={selectedId} refreshDatasets={refreshList} onCreated={async value => { await refreshList(); latestChart.current.confirmChartLeave(()=>{changeDataset(value.id);navigate('builder');setNotice(tr`${value.name}을 차트 빌더에서 열었습니다.`);}); }} /></DeferredView> : page === 'dashboard' ? <DeferredView><Dashboard onDestinationConsumed={id=>setDestination(current=>current?.boardId===board.id && current.widgetId===id ? null : current)} key={JSON.stringify([profile?.workspace,profile?.subject])} exportControl={exportControl} onDelete={()=>setDeleteBoardTarget(board)} destination={destination?.boardId===board.id?destination.widgetId:undefined} onSchedule={()=>{openSettings('reports');}} agentFilter={agentFilter} onAgent={widget => {if(board.shared)return;setAgentWidgetId(widget.id);setSelectedId(widget.datasetId);setAgentOpen(true);}} onContext={setActiveFilters} agentWidgetId={agentWidgetId} onChartDisplayScope={setChartDisplayScope} onPromptEvidence={setChartPromptEvidence} presenting={presenting} onPresentingChange={setPresenting} shared={mode === 'cluster'} board={board} datasets={datasets} update={updateBoard} add={() => { setEditing(null); go('builder'); }} create={createBoard} /></DeferredView> : analysisPage&&analysisCategory==='guide' ? null : !dataset && !selectedId ? <section className="panel onboarding"><div className="onboarding-art"><Database size={40} strokeWidth={1.2} /><span>+</span><BarChart3 size={40} strokeWidth={1.2} /></div><span className="eyebrow">{t("데이터로 시작하기")}</span><h2>{t("첫 번째 데이터를 불러오세요")}</h2><p>{t("파일을 올리고, 시각화하고, 분석하세요.")}<br />{t("CSV · JSON · Parquet · Excel을 지원합니다.")}</p><div className="button-row"><button className="button primary" disabled={busy || mode === 'loading'} onClick={() => fileInput.current?.click()}><Upload size={16} />{t("데이터 업로드")}</button><button className="button" onClick={()=>go('management')}>{t('Paste data or choose a connection')}</button></div><small>{t("파일 업로드 최대 5 GiB · 대용량은 서버 파일 가져오기 권장")}</small></section> : !dataset && selectedId ? <section className="panel"><Loading /></section> : page === 'builder' ? <DeferredView><Builder dataset={dataset} config={config} setConfig={setConfig} selection={builderSelection} onSelectionChange={setBuilderSelection} onSave={item=>saveCharts([item??config])} onSaveBatch={saveCharts} saving={chartSaving} boards={boards} boardId={boardId} setBoardId={setBoardId} editing={!!editing} onChart={value => { chart.current = value; }} /></DeferredView> : analysisPage ? null : dataset && <DataExploration onPrepare={name=>{setPrepColumn({datasetId:dataset.id,name});setRecipeToEdit(undefined);go('modeler');}} key={`explore:${dataset.id}`} dataset={dataset} onFocus={setExplorationFocus} onManage={()=>go('management')} onSummarize={column=>summarizeDataset(dataset.id,column)} onChart={openExplorationChart} onReturnToAnalysis={analysisOrigin?.datasetId===dataset.id ? resumeAnalysis : undefined}/>}
       </main>
     </div>
     {settingsOpen&&profile&&<DeferredView fallback={<SettingsLoading error="" retry={()=>{}} close={closeSettings}/>}><Settings initial={settingsInitial} onTabChange={onSettingsTabChange} canLeaveRef={canLeaveRef} reportBoardId={settingsInitial==='reports'?board.id:undefined} profile={profile} close={closeSettings} onSaved={saveProfile} onOpenJobs={()=>{closeSettings();go('modeler');}} onModelsChanged={()=>setModelsVersion(n=>n+1)}/></DeferredView>}
@@ -717,22 +898,23 @@ export function WorkspaceApp() {
     {deleteBoardTarget&&<DeleteBoardDialog board={deleteBoardTarget} remove={deleteBoard} close={()=>setDeleteBoardTarget(null)} onDeleted={()=>{if(boardId===deleteBoardTarget.id)setBoardId(boards.find(b=>b.id!==deleteBoardTarget.id)?.id||'');setDeleteBoardTarget(null);setEditing(null);setNotice(t('휴지통으로 이동했습니다.'));}}/>}
     {deleteTarget&&<DeleteDatasetDialog dataset={deleteTarget} close={()=>setDeleteTarget(null)} onDeleted={ids=>{const remaining=datasets.filter(item=>!ids.includes(item.id));setDatasets(remaining);if(ids.includes(selectedId)){setSelectedId(remaining[0]?.id||'');setDataset(null);loadedId.current='';setResult(null);setEditing(null);}setDeleteTarget(null);setNotice(t('휴지통으로 이동했습니다.'));void reloadBoards();void refreshList().catch(error=>setError(error.message));}}/>}
     {agentOpen && !board.shared && <AgentHost onClose={()=>setAgentOpen(false)}>{(displayControls,headerControls)=><DeferredView><AgentPanel headerControls={headerControls} onServiceChange={refreshAppServices} displayControls={displayControls} consumeRecommendation={() => setRecommendation(undefined)} openModels={() => {openSettings('models');}} modelsVersion={modelsVersion} key={agentSessionKey} turns={agentSessions[agentSessionKey] || []} setTurns={action => setAgentSessions(previous => ({...previous,[agentSessionKey]: typeof action === 'function' ? action(previous[agentSessionKey] || []) : action}))} openAnalysis={openAnalysis} context={screenContext({uploadFocus,workspace:selectedWorkspace(),chartPromptEvidence:savedChartEvidence,explorationFocus,selectedDatasetId:selectedId,analysisSelection,chartDisplayScope,page,dataset:dataset?.id===selectedId?dataset:null,config:page==='builder'?activeBuilderConfig:config,builderCharts:page==='builder'?builderCharts:undefined,builderActiveIndex:builderSelection?.active_index,builderCollection:!!builderSelection?.charts,board,filters:activeFilters,currentResult:analysisView??undefined,analysis:analysisPage&&analysisCategory==='guide'?null:result,analysisConfig:analysisPage&&analysisCategory==='guide'?undefined:analysisConfig,analysisGuidance:analysisPage?(guideContext?.datasetId===selectedId?{node_id:guideContext.node_id,answers:guideContext.answers}:{node_id:'goal',answers:{}}):undefined,widgetId:page==='dashboard'&&board.widgets.some(widget=>widget.id===agentWidgetId)?agentWidgetId:undefined,analysisCategory:analysisPage?analysisCategory:undefined,navigationPath:[sectionLabel,currentLabel||page]})} saveAnalysis={widget => {if(board.role !== 'viewer'){if(!canAddWidget(board.widgets)){setError(t('A dashboard supports up to 100 widgets.'));return;}updateBoard({...board,widgets:[...board.widgets,widget]});setDestination({boardId:board.id,widgetId:widget.id});setNotice(t("분석 결과를 미배치 위젯에 추가했습니다."));}}} close={() => setAgentOpen(false)} apply={applyProposal} readonly={(page==='dashboard'&&board.role === 'viewer') || mode === 'loading'} recommendation={readyRecommendation} auto={autoAgent}/></DeferredView>}</AgentHost>}
-    {destination && page!=='dashboard' && <div className="journey-action" role="status"><button className="button primary" onClick={()=>{setBoardId(destination.boardId);go('dashboard');}}>{t("Place in dashboard")}</button><button className="icon-button" aria-label={t("닫기")} onClick={()=>setDestination(null)}><X size={14}/></button></div>}
+    {destination && page!=='dashboard' && <div className="journey-action" role="status"><button className="button primary" onClick={()=>openBoard(destination.boardId)}>{t("Place in dashboard")}</button><button className="icon-button" aria-label={t("닫기")} onClick={()=>setDestination(null)}><X size={14}/></button></div>}
     {notice && <div className="toast" data-tone={noticeTone} role="status">{noticeTone==='warning'?<TriangleAlert size={18}/>:noticeTone==='info'?<Info size={18}/>:<CheckCircle2 size={18}/>}<span>{notice}</span><button className="icon-button" aria-label={t("알림 닫기")} onClick={() => setNotice('')}><X size={14} /></button></div>}
     {searchOpen && <WorkspaceSearch categories={categories} datasets={datasets} boards={mode === 'loading' ? [] : boards}
       onClose={() => setSearchOpen(false)} onOpen={destination => {
         setSearchOpen(false);
-        if (destination.kind === 'dataset') { setEditing(null); setSelectedId(destination.id); go('data'); }
-        else if (destination.kind === 'board') { setBoardId(destination.id); go('dashboard'); }
+        if (destination.kind === 'dataset') openDatasetPage(destination.id,'data');
+        else if (destination.kind === 'board') openBoard(destination.id);
         else if (destination.kind === 'analysis') goAnalysis(destination.id);
         else if (destination.kind === 'page') go(destination.id);
-        requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
+        if(!pendingChartLeave.current)requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
       }}/>}
     {showHelp && <WorkspaceGuide hasDataset={!!dataset && dataset.id === selectedId} sharedWorkspace={mode === 'cluster'} close={() => setShowHelp(false)} navigate={next => {
       setShowHelp(false);
       if (next === 'guide') goAnalysis('guide');
-      else { if (next === 'builder') setEditing(null); go(next); }
-      requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
+      else go(next);
+      if(!pendingChartLeave.current)requestAnimationFrame(() => document.getElementById('main-content')?.focus({preventScroll: true}));
     }}/>}
+    {chartLeave&&<ChartDraftDialog close={keepEditing} discard={discardChart} send={()=>void sendChartAndContinue()} saving={chartSaving} canSend={canSendChart} error={chartLeaveError}/>}
   </div></PreparationChatHost.Provider></DatasetVersions.Provider>;
 }
