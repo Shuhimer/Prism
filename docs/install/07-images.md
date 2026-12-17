@@ -100,3 +100,5 @@ Validate external integrations and concurrent user loads separately from image b
 ## Build runs out of disk
 
 Check the driver with `docker info --format '{{.Driver}}'`. The `vfs` driver copies full layers per container and can require considerably more space than the image. Free Docker data-directory space and retry. [Capacity planning](reference/cluster-capacity.md#capacity-planning)
+
+The app builds the UI and removes node_modules in the same layer. Both the app and scheduled recovery images copy sources before installing the runtime to limit full-layer copies on vfs. A source change can rerun dependency installation. Keep BuildKit caches private to trusted builds. Confirm free disk again before starting multiple containers.

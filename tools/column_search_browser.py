@@ -32,6 +32,7 @@ with sync_playwright() as pw:
         option.click();expect(control).to_have_attribute('data-value','column_349')
     page.set_viewport_size({'width':1440,'height':1050})
     navigation_item(page,'데이터 탐색').click()
+    page.locator('.chart-draft-dialog').get_by_role('button',name='변경사항 버리기',exact=True).click()
     page.get_by_role('button',name='필터 및 정렬',exact=True).click()
     dialog=page.get_by_role('dialog')
     dialog.get_by_role('combobox',name='필터 컬럼',exact=True).click()
