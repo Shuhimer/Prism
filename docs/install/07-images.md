@@ -11,14 +11,18 @@ Run commands at repository root. Use Docker Engine, BuildKit/buildx and registry
 | Image | Dockerfile and build context | Used for |
 | --- | --- | --- |
 | Prism app | Root `Dockerfile`, context `.` | Web, API, interactive/batch workers, dispatcher, migrations and maintenance |
+| Scheduled backup and rehearsal | `deploy/backup/Dockerfile`, context `.` | PostgreSQL 17 clients and the [recovery procedure](../operations/backup-restore.md) |
 | Python executor | `deploy/python-preparation/Dockerfile`, context its directory | User pandas/Polars code and result export |
 
 The app image includes Chromium, Noto fonts, Java, unixODBC/FreeTDS and locked Python dependencies. Supply vendor JDBC JARs, Oracle thick-client libraries and external DB/AI/SMTP services separately. The executor includes pinned pandas, Polars, PyArrow and the runner. Extend and test that image for additional packages.
+
+Before replacing a Trino deployment, review the [optional driver and its audit](04-connectors.md). Build and publish the backup image only for scheduled recovery.
 
 ## Local builds
 
 ```bash
 docker build -t prism:local .
+docker build -f deploy/backup/Dockerfile -t prism-backup:local .
 docker build -t prism-python-preparation:local deploy/python-preparation
 ```
 

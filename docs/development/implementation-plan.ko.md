@@ -2,7 +2,9 @@
 
 [English](implementation-plan.md) · 한국어 · [로드맵](roadmap.ko.md) · [인수 시험](acceptance-plan.ko.md)
 
-**기준 커밋은 `338e10b`이며 아래 항목은 모두 착수 전입니다.** 먼저 CI-1을 진행합니다. [해당 커밋의 CI](https://github.com/Shuhimer/Prism/actions/runs/49951866417)에서 두 엔진이 동일한 아키텍처 규칙을 위반했습니다. [보안 감사](https://github.com/Shuhimer/Prism/actions/runs/49370036027)는 `32a86c5`에서 실행됐고 현재 런타임 잠금 파일도 동일합니다. 로드맵은 최초 검토 기록으로 유지하고 실행 순서는 이 계획을 따릅니다.
+**계획 수립 기준은 `338e10b`입니다.** 먼저 CI-1을 진행합니다. [해당 커밋의 CI](https://github.com/Shuhimer/Prism/actions/runs/49951866417)에서 두 엔진이 동일한 아키텍처 규칙을 위반했습니다. [보안 감사](https://github.com/Shuhimer/Prism/actions/runs/49370036027)는 `32a86c5`에서 실행됐고 계획 당시 두 커밋의 런타임 잠금 파일은 동일했습니다. 로드맵은 최초 검토 기록으로 유지하고 실행 순서는 이 계획을 따릅니다.
+
+[구현 현황과 배포 조건](release-readiness.ko.md)
 
 ## 실행 순서
 

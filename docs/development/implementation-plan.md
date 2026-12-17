@@ -2,7 +2,9 @@
 
 English · [한국어](implementation-plan.ko.md) · [Roadmap](roadmap.md) · [Acceptance tests](acceptance-plan.md)
 
-**Proposed work at `338e10b`.** Start with CI-1. The [latest run at this revision](https://github.com/Shuhimer/Prism/actions/runs/49951866417) failed the same architecture contract on both engines. The [security audit](https://github.com/Shuhimer/Prism/actions/runs/49370036027) ran on `32a86c5`, whose runtime lock is unchanged here. All items below are open. The roadmap records the original review. Use this plan to sequence implementation.
+**Proposed work at `338e10b`.** Start with CI-1. The [latest run at this revision](https://github.com/Shuhimer/Prism/actions/runs/49951866417) failed the same architecture contract on both engines. The [security audit](https://github.com/Shuhimer/Prism/actions/runs/49370036027) ran on `32a86c5`, whose runtime lock is unchanged here. The roadmap records the original review. Use this plan to sequence implementation.
+
+[Implementation status and release conditions](release-readiness.md)
 
 ## Delivery order
 

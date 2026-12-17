@@ -11,14 +11,18 @@
 | 이미지 | Dockerfile/컨텍스트 | 사용처 |
 | --- | --- | --- |
 | Prism 앱 | 루트 `Dockerfile`, 컨텍스트 `.` | 웹·API·interactive/batch worker·dispatcher·마이그레이션·유지보수 |
+| 예약 백업·복원 연습 | `deploy/backup/Dockerfile`, 컨텍스트 `.` | PostgreSQL 17 클라이언트와 [복구 절차](../operations/backup-restore.ko.md) |
 | Python executor | `deploy/python-preparation/Dockerfile`, 컨텍스트 해당 디렉터리 | 자유 pandas/Polars 코드 실행과 결과 exporter |
 
 앱 이미지에는 Chromium, Noto 글꼴, Java, unixODBC/FreeTDS와 잠긴 Python 런타임 의존성이 포함된다. 공급자별 JDBC JAR, Oracle thick-client 라이브러리, 외부 DB·AI·SMTP 서버까지 포함하는 것은 아니다. executor에는 별도로 고정한 pandas/Polars/PyArrow와 runner가 들어간다. 추가 Python 패키지는 executor 이미지를 확장해 설치하고 검증한다.
+
+Trino 사용 환경은 이미지 교체 전에 [선택 드라이버 설치 및 감사](04-connectors.ko.md)를 확인합니다. 예약 백업 이미지는 복구 기능을 사용할 때만 빌드하고 게시합니다.
 
 ## 로컬 빌드
 
 ```bash
 docker build -t prism:local .
+docker build -f deploy/backup/Dockerfile -t prism-backup:local .
 docker build -t prism-python-preparation:local deploy/python-preparation
 ```
 
