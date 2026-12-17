@@ -117,18 +117,16 @@ def _float_membership(frame, column, values):
 
 
 def apply_filters(frame,conditions,columns):
-    for condition in conditions:
-        if condition.column not in columns: raise HTTPException(422,f'필터 열이 없습니다: {condition.column}')
-        if condition.operator=='in':
-            values=[v for v in condition.values if v is not None]
-            dtype=columns[condition.column]
+    for condition, dtype, membership in sql.cross_filter_operands(
+        conditions, columns, invalid_range='수치형 또는 날짜·시간 열의 범위가 필요합니다.',
+    ):
+        if membership is not None:
+            values, match_null = membership
             predicate=(_temporal_membership(frame,condition.column,values) if sql.temporal(dtype)
                        else _float_membership(frame,condition.column,values) if sql.numeric(dtype)
                        else category(condition.column).is_in(values))
-            if None in condition.values: predicate=predicate.fill_null(False) | pl.col(condition.column).is_null()
+            if match_null: predicate=predicate.fill_null(False) | pl.col(condition.column).is_null()
         else:
-            dtype=columns[condition.column]
-            if not (sql.numeric(dtype) or sql.temporal(dtype)): raise HTTPException(422,'수치형 또는 날짜·시간 열의 범위가 필요합니다.')
             value=coordinate(condition.column,dtype);predicate=value.is_not_null()
             if condition.lower is not None: predicate=predicate & (value>=condition.lower)
             if condition.upper is not None: predicate=predicate & (value<=condition.upper if condition.upper_inclusive else value<condition.upper)

@@ -96,21 +96,36 @@ def category(column: str) -> str:
     return f"CAST({ident(column)} AS VARCHAR)"
 
 
-def where(filters, columns) -> str:
-    names = set(columns)
-    clauses = []
+def cross_filter_operands(filters, columns, *, invalid_range):
+    """Validate each column and separate null membership from literal labels."""
     for condition in filters:
-        if condition.column not in names:
-            raise HTTPException(422, f'필터 열이 없습니다: {condition.column}')
+        column = condition.column
+        if column not in columns:
+            raise HTTPException(422, f'필터 열이 없습니다: {column}')
+        dtype = columns[column]
         if condition.operator == 'in':
+            values = [value for value in condition.values if value is not None]
+            yield condition, dtype, (values, None in condition.values)
+        else:
+            if not (numeric(dtype) or temporal(dtype)):
+                raise HTTPException(422, invalid_range)
+            yield condition, dtype, None
+
+
+def where(filters, columns) -> str:
+    if not isinstance(columns, dict):
+        columns = dict.fromkeys(columns, 'DOUBLE')
+    clauses = []
+    for condition, dtype, membership in cross_filter_operands(
+        filters, columns, invalid_range='범위 필터는 수치형 또는 날짜·시간 열에 적용할 수 있습니다.',
+    ):
+        if membership is not None:
+            values, match_null = membership
             label = category(condition.column)
-            values = [v for v in condition.values if v is not None]
             terms = [f'{label} IN ({",".join(literal(v) for v in values)})'] if values else []
-            if None in condition.values: terms.append(f'{ident(condition.column)} IS NULL')
+            if match_null: terms.append(f'{ident(condition.column)} IS NULL')
             clauses.append('(' + ' OR '.join(terms) + ')')
         else:
-            dtype = columns[condition.column] if isinstance(columns, dict) else 'DOUBLE'
-            if not (numeric(dtype) or temporal(dtype)): raise HTTPException(422, '범위 필터는 수치형 또는 날짜·시간 열에 적용할 수 있습니다.')
             col = coordinate(condition.column, dtype)
             clauses.append(f'isfinite(TRY_CAST({col} AS DOUBLE))')
             if condition.lower is not None: clauses.append(f'{col} >= {literal(condition.lower)}')
