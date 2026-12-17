@@ -18,6 +18,10 @@ def test_v1_upgrade_is_repeatable_and_preserves_boards(cluster, monkeypatch):
     try:
         with psycopg.connect(target) as conn:
             conn.execute(db.SCHEMA)
+            # Recreate the pre-tracing table. A fresh schema alone masks missing ALTERs.
+            conn.execute("ALTER TABLE prism_jobs DROP COLUMN request_id, DROP COLUMN request_route")
+            conn.execute("""INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash,status)
+                            VALUES ('prior','legacy','owner','demo','{}','prior-hash','succeeded')""")
             conn.execute("INSERT INTO prism_dashboards(workspace,id,name,widgets,actor) VALUES ('legacy','board','Keep me','[]','owner')")
         @contextmanager
         def connection():
@@ -39,6 +43,10 @@ def test_v1_upgrade_is_repeatable_and_preserves_boards(cluster, monkeypatch):
         db.migrate()
         assert db.ready()
         with connection() as conn:
+            prior = conn.execute("SELECT * FROM prism_jobs WHERE id='prior'").fetchone()
+            assert prior['request_id'] is None and prior['request_route'] is None
+            assert prior['request_hash'] == 'prior-hash' and prior['status'] == 'succeeded'
+            assert conn.execute("SELECT COUNT(*) AS n FROM prism_mcp_quota").fetchone()['n'] == 0
             assert conn.execute("SELECT name FROM prism_dashboards WHERE id='board'").fetchone()['name'] == 'Keep me'
             assert conn.execute("SELECT owner_subject,visibility FROM prism_board_access WHERE board_id='board'").fetchone() == {'owner_subject':'owner','visibility':'workspace'}
             assert {row['name'] for row in conn.execute('SELECT name FROM prism_migrations')} == {name for name, _ in db.migration_registry()}

@@ -235,3 +235,18 @@ def test_sqlite_mcp_quota_is_atomic_across_connections(client, monkeypatch):
     assert results.count(None) == 4
     assert results[:4].count(None) <= 2
     assert results.count(59) == 4
+
+
+def test_quota_upgrade_keeps_existing_local_dataset_and_reservations(client, monkeypatch):
+    monkeypatch.setattr(quota, '_now', lambda *_: 121)
+    monkeypatch.setenv('PRISM_MCP_REQUESTS_PER_MINUTE', '2')
+    monkeypatch.setenv('PRISM_MCP_SUBMISSIONS_PER_MINUTE', '1')
+    dataset = storage.save('Before quota', pd.DataFrame({'value': [1, 2]}))
+    with storage.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='prism_mcp_quota'").fetchone()
+    assert quota.reserve(submission=True) is None
+    # Reopen the catalog after the first request. Initialization must not reset usage.
+    with storage.connect() as conn:
+        assert conn.execute('SELECT submissions FROM prism_mcp_quota').fetchone()[0] == 1
+    assert quota.reserve(submission=True) == 59
+    assert storage.get(dataset['id'])['name'] == 'Before quota'
