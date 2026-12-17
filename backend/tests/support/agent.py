@@ -1,7 +1,8 @@
 import json
+import time
 import pandas as pd
 import pytest
-from app import storage
+from app import agent_runs, storage
 
 
 @pytest.fixture
@@ -25,3 +26,14 @@ def tool(name, arguments, identifier=None):
     from uuid import uuid4
     identifier=uuid4().hex if identifier is None else identifier
     return {'id': identifier, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(arguments)}}
+
+
+def wait_for_run(identifier, states):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        agent_runs.advance(identifier)
+        row = agent_runs.get(identifier)
+        if row['state'] in {*states, 'paused'}:
+            return row
+        time.sleep(.01)
+    raise AssertionError(f'Did not reach {states}: {row["state"]}')

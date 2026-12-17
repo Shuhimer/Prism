@@ -1,21 +1,9 @@
 import json
-import time
 
 from fastapi import HTTPException
 
 from app import agent, agent_runs, ai_usage, jobs
-from ..support.agent import configured, dataset, request, tool
-
-
-def wait_for_run(identifier, states):
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        agent_runs.advance(identifier)
-        row = agent_runs.get(identifier)
-        if row['state'] in {*states, 'paused'}:
-            return row
-        time.sleep(.01)
-    raise AssertionError(f'Did not reach {states}: {row["state"]}')
+from ..support.agent import configured, dataset, request, tool, wait_for_run
 
 
 def test_durable_chat_exceeds_legacy_limits_and_resumes_verified_results(dataset, configured, monkeypatch):
