@@ -13,6 +13,12 @@ Management commands use the PostgreSQL and object storage configured for the tar
 | Connect an external AI client | [MCP setup](mcp.md) · [External servers](external-mcp.md) |
 | Back up PostgreSQL and object storage and rehearse recovery | [Backup and isolated restore](backup-restore.md) |
 
+## Trace an API request
+
+Use the response's `X-Request-ID` to find the `http.request` event in the API logs. For queued work, find the `job.submit` event and follow its `job_id` in the dispatcher and worker logs. Retries increment `attempt` and retain the original request ID. When a request reuses a job, the `job.submit` event links the new request to the existing job ID.
+
+These events are JSON lines and include the route template, duration in milliseconds and outcome. Set `PRISM_LOG_FORMAT=legacy` on the API, dispatcher and workers to use the previous log format alongside the request ID response header. The local managed-source scheduler warns separately about workspace directory and individual workspace failures, with at most one warning per minute for each.
+
 <a id="복원-리허설검증-기록"></a>
 
 ## Recovery rehearsal

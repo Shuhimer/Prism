@@ -79,8 +79,15 @@ def cluster(tmp_path_factory):
         provider_fixture={'PRISM_AI_ALLOWED_HOSTS':'127.0.0.1','PRISM_AI_ENCRYPTION_KEY':Fernet.generate_key().decode('ascii')}
         def worker(name,delay='0',queues='prism.interactive,prism.batch'):
             return spawn(name,[str(ROOT/'backend/tests/cluster/worker.py'),name],{**provider_fixture,'PRISM_TEST_DELAY':delay,'PRISM_TEST_QUEUES':queues})
-        api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'],provider_fixture)
-        api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'],provider_fixture)
+        api_env = {
+            **provider_fixture,
+            'PRISM_MCP_ENABLED': '1',
+            'PRISM_MCP_ALLOW_ANALYSIS': '1',
+            'PRISM_MCP_REQUESTS_PER_MINUTE': '4',
+            'PRISM_MCP_SUBMISSIONS_PER_MINUTE': '1',
+        }
+        api1=spawn('api1',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18080'],api_env)
+        api2=spawn('api2',['-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18081'],api_env)
         workers=[worker('worker1',queues='prism.interactive'),worker('worker2',queues='prism.batch')]
         dispatcher=spawn('dispatcher',['-m','app.cluster.dispatcher'],provider_fixture)
         dispatcher2=spawn('dispatcher2',['-m','app.cluster.dispatcher'],provider_fixture)

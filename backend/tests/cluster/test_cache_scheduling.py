@@ -82,6 +82,66 @@ def test_cache_scopes_normalization_and_result_bound(database,monkeypatch):
         assert cache.fingerprint(conn,'query',one)!=changed
 
 
+def test_request_trace_survives_dispatch_and_worker_retry(database, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    from app.bootstrap.application import create_app
+    from app.cluster import auth, dispatcher, operations
+    from app.infrastructure import tracing
+
+    events = []
+    delivered = []
+    calls = []
+
+    def run(kind, payload):
+        calls.append(tracing.current_trace())
+        if len(calls) == 1:
+            raise RuntimeError('retry a transient failure')
+        return {'value': 'done'}
+
+    monkeypatch.delenv('PRISM_LOG_FORMAT', raising=False)
+    monkeypatch.setenv('DATA_VIZ_DATA_DIR', str(tmp_path))
+    monkeypatch.setenv('PRISM_MAX_ATTEMPTS', '3')
+    monkeypatch.setattr(tracing._log, 'info', lambda _, line: events.append(json.loads(line)))
+    monkeypatch.setattr(auth, 'verify_memberships', lambda _: ('alice', 'team', ['team']))
+    monkeypatch.setattr(operations, 'execute', run)
+    monkeypatch.setattr(dispatcher.app, 'send_task', lambda name, *, args, **_: delivered.append((name, args)))
+
+    app = create_app()
+    client = TestClient(app)
+    response = client.post('/api/demo', headers={'Idempotency-Key': 'trace-retry'})
+    assert response.status_code == 202
+    job_id = response.json()['id']
+    request_id = response.headers['X-Request-ID']
+    duplicate = client.post('/api/demo', headers={'Idempotency-Key': 'trace-retry'})
+    assert duplicate.json()['id'] == job_id
+    assert duplicate.headers['X-Request-ID'] != request_id
+
+    for attempt in (1, 2):
+        assert dispatcher.dispatch_once() == 1
+        task, args = delivered.pop()
+        dispatcher.app.tasks[task](*args)
+        assert tracing.current_trace() == tracing.RequestTrace()
+        with db.connection() as conn:
+            row = conn.execute('SELECT * FROM prism_jobs WHERE id=%s', (job_id,)).fetchone()
+            assert (row['attempt'], row['status']) == (attempt, 'queued' if attempt == 1 else 'succeeded')
+            assert row['request_id'] == request_id
+            assert row['payload'] == {}
+            conn.execute('UPDATE prism_jobs SET available_at=now() WHERE id=%s', (job_id,))
+            conn.execute('UPDATE prism_outbox SET available_at=now() WHERE job_id=%s', (job_id,))
+
+    trace = tracing.RequestTrace(request_id, '/api/demo')
+    assert calls == [trace, trace]
+    traced = [event for event in events if event['request_id'] == request_id and event['job_id'] == job_id]
+    assert all(event['route'] == trace.route and event['duration_ms'] >= 0 for event in traced)
+    assert [(event['event'], event['attempt'], event['outcome']) for event in traced] == [
+        ('job.submit', 0, 'queued'),
+        ('job.dispatch', 1, 'published'),
+        ('job.attempt', 1, 'retrying'),
+        ('job.dispatch', 2, 'published'),
+        ('job.attempt', 2, 'succeeded'),
+    ]
+
+
 def seed_job(conn,workspace,kind='demo'):
     identifier=uuid4().hex
     conn.execute("INSERT INTO prism_jobs(id,workspace,actor,kind,payload,request_hash) VALUES (%s,%s,'alice',%s,'{}','test')",(identifier,workspace,kind))

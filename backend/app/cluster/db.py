@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS prism_jobs (
  request_hash TEXT NOT NULL,idempotency_key TEXT,status TEXT NOT NULL DEFAULT 'queued',attempt INTEGER NOT NULL DEFAULT 0,
  max_attempts INTEGER NOT NULL DEFAULT 3,lease_until TIMESTAMPTZ,available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),result JSONB,error TEXT,
+ request_id TEXT,request_route TEXT,
  UNIQUE(workspace,idempotency_key),CHECK(status IN ('queued','running','succeeded','failed')));
 CREATE INDEX IF NOT EXISTS prism_jobs_workspace ON prism_jobs(workspace,created_at DESC);
 CREATE INDEX IF NOT EXISTS prism_jobs_leases ON prism_jobs(status,lease_until);
@@ -95,6 +96,10 @@ INSERT INTO prism_schema VALUES (1) ON CONFLICT DO NOTHING;
 '''
 
 
+def migrate_job_trace(conn):
+    conn.execute('ALTER TABLE prism_jobs ADD COLUMN IF NOT EXISTS request_id TEXT, ADD COLUMN IF NOT EXISTS request_route TEXT')
+
+
 def migration_registry():
     """Ordered additive migrations; registration also makes readiness require them."""
     from . import sharing, cache, scheduling, uploads, component_progress
@@ -105,10 +110,12 @@ def migration_registry():
     from ..features.relationships import service as relationships
     from ..features.metrics import service as business_metrics
     from ..features.connections import repository as connections
+    from ..features.mcp import quota as mcp_quota
     return (('data-connections-v1', connections.migrate), ('sharing-v2', sharing.migrate), ('query-cache-v1', cache.migrate),
               ('scheduling-v1', scheduling.migrate), ('uploads-v1', uploads.migrate),
               ('managed-sources-v1', managed_sources.migrate), ('models-v1', models.migrate), ('ai-models-v1', ai_models.migrate), ('accounts-v1', accounts.migrate), ('activity-v1', activity.migrate), ('retention-cursors-v1', activity.migrate_retention_cursors), ('assets-v1', assets.migrate), ('report-delivery-v1', report_delivery.migrate), ('localization-v1', localization.migrate), ('dataset-semantics-v1', dataset_context.migrate), ('ai-call-budget-v1', ai_usage.migrate), ('dataset-relationships-v1', relationships.migrate), ('ai-egress-policy-v1', ai_policy.migrate), ('agent-runs-v1', agent_runs.migrate), ('agent-run-counters-v1', agent_runs.migrate_counters), ('agent-browser-leases-v1', agent_runs.migrate_browser_leases), ('workspace-metrics-v1', business_metrics.migrate), ('component-progress-v1', component_progress.migrate),
-              ('dispatch-wakeup-v1', scheduling.migrate_dispatch_wakeup))
+              ('dispatch-wakeup-v1', scheduling.migrate_dispatch_wakeup), ('mcp-quota-v1', mcp_quota.migrate),
+              ('job-trace-v1', migrate_job_trace))
 
 
 def migrate():

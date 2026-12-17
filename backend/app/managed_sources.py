@@ -10,6 +10,7 @@ import logging
 import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from time import monotonic
 from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
@@ -600,23 +601,35 @@ def recover_local():
 
 
 def local_scheduler(stop, path):
-    import time
     from . import workspaces
+    log = logging.getLogger(__name__)
     next_retention=0.0
+    next_enumeration_warning=0.0
+    workspace_warnings={}
     while not stop.wait(1):
-        due=time.monotonic()>=next_retention
+        current=monotonic()
+        workspace_warnings={workspace: deadline for workspace, deadline in workspace_warnings.items() if deadline>current}
+        due=current>=next_retention
         try: entries=workspaces.local_entries(path.parent)
-        except Exception: continue
+        except Exception as exc:
+            if current>=next_enumeration_warning:
+                log.warning('Local managed source scheduler could not enumerate workspaces (%s)',type(exc).__name__)
+                next_enumeration_warning=current+60
+            continue
         for entry in entries:
             if stop.is_set(): break
+            workspace=entry['id']
             try:
-                with scope('local',entry['id']),storage.use_catalog(workspaces.local_catalog(entry['id'],path.parent)):
+                with scope('local',workspace),storage.use_catalog(workspaces.local_catalog(workspace,path.parent)):
                     tick()
                     if due:
                         from . import activity,report_delivery
                         activity.tick();report_delivery.tick()
-            except Exception: pass  # An unavailable workspace must not stop others.
-        if due: next_retention=time.monotonic()+60
+            except Exception as exc:
+                if workspace not in workspace_warnings:
+                    log.warning('Local managed source scheduler failed for workspace %s (%s)',workspace,type(exc).__name__)
+                    workspace_warnings[workspace]=monotonic()+60
+        if due: next_retention=monotonic()+60
 
 
 def expire(conn,payload,job_id):

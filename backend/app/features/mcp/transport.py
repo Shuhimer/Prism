@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import logging
 import os
 import time
 
@@ -13,10 +14,12 @@ from starlette.responses import Response
 from ... import activity
 from ..agent_support.recovery import HINTS
 from ...cluster.context import enabled as cluster_enabled
-from .registry import allowed_names, call_tool, list_tools
+from . import quota
+from .registry import ANALYSIS_TOOL, allowed_names, call_tool, list_tools
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 LATEST_VERSION = "2025-11-25"
 DEFAULT_VERSION = "2025-03-26"
 SUPPORTED_VERSIONS = {DEFAULT_VERSION, "2025-06-18", LATEST_VERSION}
@@ -35,9 +38,9 @@ def _reply(request_id, result):
     return Response(body, media_type="application/json")
 
 
-def _error(request_id, code, message, *, status=200):
+def _error(request_id, code, message, *, status=200, headers=None):
     body = _json({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
-    return Response(body, status_code=status, media_type="application/json")
+    return Response(body, status_code=status, media_type="application/json", headers=headers)
 
 
 def _require_access(request):
@@ -111,6 +114,20 @@ def _tool_result(name, arguments, allow_analysis, version):
     return tool_result
 
 
+def _check_quota(request_id, operation):
+    started = time.monotonic()
+    try:
+        retry_after = quota.reserve(submission=operation == ANALYSIS_TOOL)
+    except Exception as exc:
+        logger.error("MCP quota unavailable (%s)", type(exc).__name__)
+        activity.safe_record("mcp", operation, "unavailable", int((time.monotonic() - started) * 1000))
+        return _error(request_id, -32603, "MCP quota unavailable", status=503)
+    if retry_after is not None:
+        activity.safe_record("mcp", operation, "throttled", int((time.monotonic() - started) * 1000))
+        return _error(request_id, -32000, "MCP quota exceeded", status=429, headers={"Retry-After": str(retry_after)})
+    return None
+
+
 @router.post("/api/mcp", include_in_schema=False)
 async def mcp(request: Request):
     _require_access(request)
@@ -157,6 +174,14 @@ async def mcp(request: Request):
         return _error(request_id, -32601, "Method not found")
 
     allow_analysis = os.environ.get("PRISM_MCP_ALLOW_ANALYSIS") == "1"
+    operation = "tools/list"
+    if method == "tools/call":
+        name = params.get("name")
+        operation = name if isinstance(name, str) and name in allowed_names(allow_analysis) else "unknown_tool"
+    denied = await run_in_threadpool(_check_quota, request_id, operation)
+    if denied is not None:
+        return denied
+
     if method == "tools/list":
         try:
             tools = await run_in_threadpool(list_tools, allow_analysis=allow_analysis)
@@ -164,11 +189,10 @@ async def mcp(request: Request):
         except Exception:
             return _error(request_id, -32603, "Internal error")
 
-    name = params.get("name")
     arguments = params.get("arguments", {})
     if not isinstance(name, str) or not isinstance(arguments, dict):
         return _error(request_id, -32602, "Invalid tool params")
-    if name not in allowed_names(allow_analysis):
+    if operation == "unknown_tool":
         return _error(request_id, -32602, "Unknown tool")
     return await run_in_threadpool(_dispatch, request_id, name, arguments, allow_analysis, version)
 

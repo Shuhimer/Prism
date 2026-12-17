@@ -93,6 +93,7 @@ def dispatch_rows(conn,limit=20):
     candidate_sql='''
       WITH pending AS (
         SELECT o.id AS outbox_id,j.workspace,j.actor,j.kind,j.id AS job_id,o.queue,j.created_at,
+          j.request_id,j.request_route,j.attempt,
           CASE WHEN j.kind IN ('chart','chart_previews','query') THEN 'interactive' ELSE 'batch' END AS lane,
           row_number() OVER (PARTITION BY j.workspace,o.queue,j.actor,j.kind ORDER BY o.id) AS rank
         FROM prism_outbox o JOIN prism_jobs j ON j.id=o.job_id

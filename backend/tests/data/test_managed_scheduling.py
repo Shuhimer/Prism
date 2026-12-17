@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -54,3 +55,40 @@ def test_one_source_error_does_not_abort_other_candidates(monkeypatch):
     monkeypatch.setattr(sources,'schedule_candidate',schedule)
     sources.tick()
     assert seen==['bad','good']
+
+
+def test_local_scheduler_limits_warnings_and_continues_refreshing(tmp_path, monkeypatch, caplog):
+    from app import activity, report_delivery, workspaces
+    from app.cluster.context import identity
+
+    times = iter([1, 2, 3, 4, 5, 66, 67])
+    current = 0
+    refreshed = []
+
+    def wait(_):
+        nonlocal current
+        current = next(times, None)
+        return current is None
+
+    def entries(_):
+        if current in {1, 2, 66}:
+            raise OSError('private connection string')
+        return [{'id': 'unavailable'}, {'id': 'healthy'}]
+
+    def tick():
+        if identity().workspace == 'unavailable':
+            raise RuntimeError('private source error')
+        refreshed.append(identity().workspace)
+
+    monkeypatch.setattr(sources, 'monotonic', lambda: current)
+    monkeypatch.setattr(workspaces, 'local_entries', entries)
+    monkeypatch.setattr(workspaces, 'local_catalog', lambda workspace, root: root / workspace)
+    monkeypatch.setattr(sources, 'tick', tick)
+    monkeypatch.setattr(activity, 'tick', lambda: None)
+    monkeypatch.setattr(report_delivery, 'tick', lambda: None)
+    sources.local_scheduler(SimpleNamespace(wait=wait, is_set=lambda: False), tmp_path / 'workspace.sqlite3')
+
+    assert refreshed == ['healthy'] * 4
+    assert caplog.text.count('could not enumerate workspaces (OSError)') == 2
+    assert caplog.text.count('failed for workspace unavailable (RuntimeError)') == 2
+    assert 'private' not in caplog.text

@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from . import storage
 from .features.jobs.resources import LIGHT, admission
+from .infrastructure.tracing import current_trace, event, trace_scope
 
 logger=logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ def _dispatch(identifier,kind,function,args,pins,admission_release=None):
         raise
 
 def _dispatch_reserved(identifier,kind,function,args,pins,release):
+    trace = current_trace()
     path=storage.catalog_path()
     # Persist scope for post-completion reads, not only the worker context.
     refs={**dataset_references(kind,args),'_dataset_pins':pins or {}}
@@ -128,7 +130,9 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
         with _LOCAL_WORK_LOCK:_LOCAL_WORK.pop(key,None)
         release();pending(kind).release()
     def work():
-        with storage.use_catalog(path),scope(who.subject,who.workspace),storage.pin_scope(pins):
+        started=time.monotonic()
+        outcome='error'
+        with trace_scope(trace),storage.use_catalog(path),scope(who.subject,who.workspace),storage.pin_scope(pins):
             try:
                 with storage.connect() as conn:
                     changed = conn.execute("UPDATE jobs SET status=?,updated_at=? WHERE id=? AND status='queued'",('running',now(),identifier)).rowcount
@@ -159,9 +163,14 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
                     with storage.connect() as conn: conn.execute("UPDATE jobs SET status=?,updated_at=?,error=? WHERE id=? AND status='running'",('failed',now(),message,identifier))
             finally:
                 from . import activity
-                try:activity.safe_record('job',kind,get(identifier)['status'])
+                try:
+                    outcome=get(identifier)['status']
+                    activity.safe_record('job',kind,outcome)
                 finally:
-                    cleanup()
+                    try:
+                        event('job.attempt',started,outcome,job_id=identifier,attempt=1,kind=kind)
+                    finally:
+                        cleanup()
     with _LOCAL_WORK_LOCK:_LOCAL_WORK[key]={'cleanup':cleanup,'future':None}
     try:
         future=(PREVIEW_EXECUTOR if kind in LIGHT else EXECUTOR).submit(work)
@@ -170,6 +179,7 @@ def _dispatch_reserved(identifier,kind,function,args,pins,release):
     except BaseException:
         with _LOCAL_WORK_LOCK:_LOCAL_WORK.pop(key,None)
         raise
+    event('job.submit',admitted_at,'queued',job_id=identifier,attempt=0,kind=kind)
 
 
 def get(identifier):

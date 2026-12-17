@@ -2,6 +2,7 @@
 import os
 from celery import Celery
 from kombu import Queue,Exchange
+from ..infrastructure.tracing import RequestTrace, event, trace_scope
 
 if os.environ.get('DATA_VIZ_MODE')=='cluster' and not os.environ.get('PRISM_BROKER_URL'): raise RuntimeError('PRISM_BROKER_URL is required in cluster mode')
 
@@ -39,6 +40,9 @@ def _execute(identifier, request):
     from .context import scope,Attempt
     row=repository.claim(identifier)
     if not row: return
+    trace=RequestTrace(row.get('request_id'),row.get('request_route'))
+    started=time.monotonic()
+    outcome='error'
     stop=threading.Event()
     managed_child=not request.called_directly and not request.is_eager
     def renew():
@@ -60,10 +64,11 @@ def _execute(identifier, request):
                 # A redelivered message cannot claim a cancelled job; fencing
                 # prevents a stale attempt from publishing anything meanwhile.
                 if managed_child:
+                    event('job.attempt',started,'lease_lost',job_id=identifier,attempt=row['attempt'],kind=row['kind'],trace=trace)
                     os._exit(0)
                 return
     thread=threading.Thread(target=renew,daemon=True);thread.start()
-    with scope(row['actor'],row['workspace'],Attempt(identifier,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+identifier).hex)):
+    with trace_scope(trace),scope(row['actor'],row['workspace'],Attempt(identifier,row['attempt'],uuid5(NAMESPACE_URL,'prism-result:'+identifier).hex)):
         working=Path(os.environ['DATA_VIZ_DATA_DIR'])/'work'/identifier/str(row['attempt'])
         try:
             started=time.monotonic()
@@ -71,16 +76,21 @@ def _execute(identifier, request):
             elapsed_since_submission=max(0,(datetime.now(timezone.utc)-row['created_at']).total_seconds()*1000) if row.get('created_at') else None
             with storage.use_catalog(working/'workspace.sqlite3'),blobs.cache_scope(): result=operations.execute(row['kind'],row['payload'])
             result['measurements']={'submission_to_attempt_ms':round(elapsed_since_submission,3) if elapsed_since_submission is not None else None,'worker_execute_ms':round((time.monotonic()-started)*1000,3),'attempt':row['attempt']}
-            repository.finish(identifier,row['attempt'],result=result)
-        except repository.LostLease: logging.getLogger(__name__).warning('Discarded stale job attempt')
+            outcome=repository.finish(identifier,row['attempt'],result=result)
+        except repository.LostLease:
+            outcome='lease_lost'
+            logging.getLogger(__name__).warning('Discarded stale job attempt')
         except Exception as exc:
             try:
                 message=str(exc.detail) if isinstance(exc,HTTPException) else '작업을 완료하지 못했습니다. 서버 로그와 자원을 확인해 주세요.'
-                repository.finish(identifier,row['attempt'],error=message,retry=not isinstance(exc,HTTPException) or exc.status_code>=500)
-            except repository.LostLease: logging.getLogger(__name__).debug('Lease lost before recording job failure: %s',identifier)
+                outcome=repository.finish(identifier,row['attempt'],error=message,retry=not isinstance(exc,HTTPException) or exc.status_code>=500)
+            except repository.LostLease:
+                outcome='lease_lost'
+                logging.getLogger(__name__).debug('Lease lost before recording job failure: %s',identifier)
             logging.getLogger(__name__).exception('Job attempt failed')
         finally:
             stop.set();thread.join(timeout=5)
+            event('job.attempt',started,outcome,job_id=identifier,attempt=row['attempt'],kind=row['kind'])
             shutil.rmtree(working,onexc=lambda function,path,exc:logging.getLogger(__name__).warning('Could not remove job working directory entry %s: %s',path,exc))
 
 

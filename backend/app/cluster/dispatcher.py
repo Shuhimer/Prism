@@ -7,6 +7,7 @@ import time
 import psycopg
 from . import db,repository,scheduling,dispatcher_health,component_progress
 from .queue import app
+from ..infrastructure.tracing import RequestTrace, event
 
 
 def dispatch_once():
@@ -18,6 +19,8 @@ def dispatch_once():
             rows=scheduling.dispatch_rows(conn,limit=1)
         if not rows: break
         row=rows[0]
+        started=time.monotonic()
+        outcome='error'
         try:
             limit=int(os.environ.get('PRISM_INTERACTIVE_TIME_LIMIT','120') if row['lane']=='interactive' else os.environ.get('PRISM_TASK_TIME_LIMIT','3600'))
             streaming_ai=row['kind'] in {'agent_chat','agent_insight','agent_prompts'}
@@ -32,6 +35,10 @@ def dispatch_once():
             # claim fence makes redelivery safe after the reservation expires.
             with db.connection() as conn:
                 conn.execute('UPDATE prism_outbox SET delivered_at=now() WHERE id=%s AND delivered_at IS NULL',(row['outbox_id'],))
+            outcome='published'
+        finally:
+            event('job.dispatch',started,outcome,job_id=row['job_id'],kind=row['kind'],
+                  attempt=row.get('attempt',0)+1,trace=RequestTrace(row.get('request_id'),row.get('request_route')))
         published+=1
     return published
 

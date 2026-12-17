@@ -1,12 +1,16 @@
 """MCP is an opt-in, authenticated JSON-RPC surface of the real application."""
 import json
+import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app import storage
+from app import activity, storage
+from app.features.mcp import quota, transport
 from app.main import app
 
 TOKEN = 'test-token-' + 'x' * 32
@@ -112,7 +116,9 @@ def test_disabled_and_invalid_requests(client, monkeypatch):
     assert client.post('/api/mcp', headers={**HEADERS, 'Content-Type': 'application/json'},
                        content=b'x' * (1024 * 1024 + 1)).status_code == 413
     monkeypatch.delenv('PRISM_MCP_ENABLED')
+    monkeypatch.setattr(quota, 'reserve', lambda **_: pytest.fail('Disabled MCP accessed quota storage'))
     assert post(client, 'initialize').status_code == 404
+    assert post(client, 'tools/list').status_code == 404
 
 
 def test_external_tool_boundaries(client, monkeypatch):
@@ -152,3 +158,80 @@ def test_workspace_selection_does_not_reuse_another_catalog(client):
     })
     assert rpc(response)['result']['isError']
     assert 'private-dataset-name' not in response.text
+
+
+def test_mcp_quotas_apply_before_dispatch_and_reset(client, monkeypatch):
+    monkeypatch.setenv('PRISM_MCP_ALLOW_ANALYSIS', '1')
+    monkeypatch.setenv('PRISM_MCP_REQUESTS_PER_MINUTE', '3')
+    monkeypatch.setenv('PRISM_MCP_SUBMISSIONS_PER_MINUTE', '1')
+    now = 121
+    monkeypatch.setattr(quota, '_now', lambda *_: now)
+    events = []
+    dispatched = []
+    monkeypatch.setattr(activity, 'safe_record', lambda *args: events.append(args))
+    monkeypatch.setattr(transport, 'call_tool', lambda name, *args, **kwargs: dispatched.append(name) or {})
+
+    analysis = {'name': 'run_analysis', 'arguments': {'sensitive': 'private argument'}}
+    assert post(client, 'tools/call', analysis).status_code == 200
+    denied = post(client, 'tools/call', analysis)
+    assert denied.status_code == 429 and denied.headers['Retry-After'] == '59'
+    assert denied.json()['id'] == 1
+    assert post(client, 'tools/list').status_code == 200
+    unknown = {'name': 'private tool name', 'arguments': {'sensitive': 'private argument'}}
+    assert rpc(post(client, 'tools/call', unknown))['error']['code'] == -32602
+    denied = post(client, 'tools/call', unknown)
+    assert denied.status_code == 429
+    assert post(client, 'ping').status_code == 200
+    assert [(name, outcome) for kind, name, outcome, _ in events if kind == 'mcp'] == [
+        ('run_analysis', 'success'), ('run_analysis', 'throttled'), ('unknown_tool', 'throttled'),
+    ]
+    for sensitive in ('private argument', 'private tool name', TOKEN):
+        assert sensitive not in str(events) and sensitive not in denied.text
+    assert dispatched == ['run_analysis']
+
+    other = client.post('/api/workspaces', json={'name': 'Other quota workspace'}).json()['id']
+    assert client.post('/api/mcp', params={'__workspace': other}, headers=HEADERS, json={
+        'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': analysis,
+    }).status_code == 200
+    assert post(client, 'tools/list').status_code == 429
+    now = 180
+    assert post(client, 'tools/call', analysis).status_code == 200
+    assert post(client, 'tools/list').status_code == 200
+
+
+def test_mcp_quota_store_failure_blocks_dispatch(client, monkeypatch, caplog):
+    monkeypatch.setenv('PRISM_MCP_ALLOW_ANALYSIS', '1')
+    monkeypatch.setattr(transport, 'call_tool', lambda *args, **kwargs: pytest.fail('Dispatched without quota'))
+    monkeypatch.setattr(transport, 'list_tools', lambda **_: pytest.fail('Listed tools without quota'))
+    original_clock = quota._now
+
+    def unavailable(*_):
+        raise sqlite3.OperationalError('private storage diagnostic')
+
+    monkeypatch.setattr(quota, '_now', unavailable)
+    denied = post(client, 'tools/call', {'name': 'run_analysis'})
+    assert denied.status_code == 503
+    assert post(client, 'tools/list').status_code == 503
+    assert 'private storage diagnostic' not in denied.text + caplog.text
+    assert post(client, 'ping').status_code == 200
+
+    monkeypatch.setattr(quota, '_now', original_clock)
+    monkeypatch.setenv('PRISM_MCP_REQUESTS_PER_MINUTE', '0')
+    assert post(client, 'tools/call', {'name': 'run_analysis'}).status_code == 503
+
+
+def test_sqlite_mcp_quota_is_atomic_across_connections(client, monkeypatch):
+    monkeypatch.setenv('PRISM_MCP_REQUESTS_PER_MINUTE', '4')
+    monkeypatch.setenv('PRISM_MCP_SUBMISSIONS_PER_MINUTE', '2')
+    monkeypatch.setattr(quota, '_now', lambda *_: 121)
+    simultaneous = Barrier(8)
+
+    def reserve(index):
+        simultaneous.wait(timeout=5)
+        return quota.reserve(submission=index < 4)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(reserve, range(8)))
+    assert results.count(None) == 4
+    assert results[:4].count(None) <= 2
+    assert results.count(59) == 4

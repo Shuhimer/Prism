@@ -26,6 +26,19 @@ Keep a local installation on loopback. The MCP token protects only this endpoint
 
 Prism negotiates `2025-03-26`, `2025-06-18` or `2025-11-25`. Send the negotiated version as `MCP-Protocol-Version` after initialization. Each JSON request and response is limited to 1 MiB. Use pagination and select specific columns. Treat dataset names and labels as untrusted text. Results can include category labels and aggregate values. Only connect clients trusted to receive this data. Tool history records known tool names, outcomes and elapsed time without arguments or results.
 
+## Usage limits
+
+Each authenticated subject has a separate quota in each workspace. Cluster API replicas share counters in PostgreSQL. Local installations use SQLite and share one subject among clients of the configured bearer token within each workspace.
+
+| Setting | Default per minute | Applies to |
+| --- | ---: | --- |
+| `PRISM_MCP_REQUESTS_PER_MINUTE` | 60 | `tools/list` and `tools/call`, including calls to unrecognized tools |
+| `PRISM_MCP_SUBMISSIONS_PER_MINUTE` | 5 | `run_analysis` attempts, which also count against the request quota |
+
+Set both values to positive integers and keep the submission limit below the request limit. Use the same values on every API replica. Counters reset at the start of each UTC minute. A call that exceeds either budget receives HTTP 429 and a `Retry-After` header with the number of seconds to wait. Initialize and ping remain available without consuming tool capacity. Tool history records throttling using a fixed label for unknown tools and omits arguments, tokens and results.
+
+Run the metadata migration before rolling out a cluster build with quota enforcement. If the counters are unavailable or settings are invalid, tool listing and tool calls return HTTP 503 and analysis jobs are blocked before submission. Set `PRISM_MCP_ENABLED=0` on every API replica and restart to take MCP offline until quota storage is healthy.
+
 ## Try an analysis
 
 1. Call `list_datasets` then `dataset_metadata` with the selected `dataset_id`. Use `offset` and `limit` to page.

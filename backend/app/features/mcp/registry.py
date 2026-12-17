@@ -12,6 +12,7 @@ READ_TOOLS = (
     'chart_catalog', 'read_chart_aggregates', 'analysis_catalog', 'analysis_guidance',
     'recommend_analysis_features', 'validate_analysis', 'get_analysis_result',
 )
+ANALYSIS_TOOL = 'run_analysis'
 
 
 class DraftEvidence(EvidenceRequest):
@@ -26,7 +27,7 @@ def _contract(name):
 
 
 def allowed_names(allow_analysis):
-    return READ_TOOLS + (('run_analysis',) if allow_analysis else ())
+    return READ_TOOLS + ((ANALYSIS_TOOL,) if allow_analysis else ())
 
 
 @lru_cache(maxsize=2)
@@ -37,7 +38,7 @@ def list_tools(*, allow_analysis):
         if name == 'analysis_guidance':
             description = ('Choose a method by study design. Start with answers:{} and ask the user '
                            'about missing design choices. Use analysis_catalog for candidate methods.')
-        elif name == 'run_analysis':
+        elif name == ANALYSIS_TOOL:
             description += ' Poll get_analysis_result with the returned id as job_id.'
         tools.append({
             'name': name, 'description': description, 'inputSchema': model.model_json_schema(),
