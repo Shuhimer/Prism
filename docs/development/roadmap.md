@@ -2,6 +2,8 @@
 
 English · [한국어](roadmap.ko.md)
 
+The [implementation plan](implementation-plan.md) updates sequencing and identifies parallel work. See [acceptance tests](acceptance-plan.md) for release criteria.
+
 This roadmap is based on a review of `main` at commit `32a86c5` on 2026-12-17. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
 ## Current state
