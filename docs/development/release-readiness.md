@@ -37,3 +37,9 @@ The synthetic mixed workload used three workspaces, 120 rows per dataset, two AP
 One wave per setting is a functional sample. Both workers previously restarted during the burst. The new threshold postpones cold imports and keeps the memory-based recycle policy. Cold starts can recur. Restore `PRISM_WORKER_MAX_TASKS_PER_CHILD=20` or set `workers.interactive.maxTasksPerChild` and `workers.batch.maxTasksPerChild` to 20 in Helm. RSS recycling happens after each task and cannot stop an individual query exceeding its memory limit.
 
 In 30 cold browser entries the upload control was ready at p95 in 1.03 s. A separate 128-row, 10,000-column browser test verified late-column chart totals and export. Both engines passed the 100,000,001-row, four-column correctness benchmark. One isolated Polars filtered join scan took 2.82 s. Repeat on deployment hardware with production-shaped data and enough samples before setting an SLA.
+
+### Integration run on the roadmap branch
+
+All 125 cluster tests passed with local PostgreSQL, RabbitMQ and S3-compatible storage. In a separate repeat of the 16-user wave above, all 16 flows completed with p95 of 2.39 s. The API, dispatcher and workers ran as host processes. DuckDB recorded 5,597 passes and 136 skips. The first Polars run encountered disk exhaustion. The targeted rerun covering affected files recorded 311 passes and 7 skips. A clean full Polars run remains a release check.
+
+Both container images built. The backup image passed its CLI checks. The three-container application check stopped before startup because Docker storage statistics were inaccessible and only 2.9 GiB remained in the workspace. Repeat the [image checks](../install/07-images.md) on a host where the Docker filesystem can be measured. Allow at least 8 GiB free for vfs and budget for copies of the actual image per container.
