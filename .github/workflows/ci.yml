@@ -56,6 +56,19 @@ jobs:
           python -m pip install --no-deps -e ./backend
           python -m pip check
           python tools/check_dependency_locks.py
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: '22'
+      - name: Check changed sources
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python -m pip install ruff==0.13.2
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/style" prettier@3.6.2 @biomejs/biome@2.2.4
+          PATH="$RUNNER_TEMP/style/node_modules/.bin:$PATH" python tools/check_changed_sources.py "$BASE_SHA"
       - name: Architecture boundaries
         run: python -m pytest -q backend/tests/contracts/test_architecture.py
       - name: Documentation links
