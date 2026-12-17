@@ -71,6 +71,8 @@ jobs:
           PATH="$RUNNER_TEMP/style/node_modules/.bin:$PATH" python tools/check_changed_sources.py "$BASE_SHA"
       - name: Architecture boundaries
         run: python -m pytest -q backend/tests/contracts/test_architecture.py
+      - name: Merge policy contracts
+        run: python -m pytest -q backend/tests/contracts/test_ci_scope.py
       - name: Documentation links
         run: python tools/check_docs.py
       - name: Agent API contract
@@ -167,7 +169,7 @@ jobs:
       - name: Required PostgreSQL metric contracts
         run: PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python tools/required_pg_metrics.py
       - name: Test two APIs, two workers and dispatcher failover
-        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
+        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_RUN_MIXED_LOAD_TESTS=1 PRISM_BROWSER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
       - uses: docker/setup-buildx-action@v4
       - name: Build runtime image
         uses: docker/build-push-action@v6
@@ -247,6 +249,7 @@ jobs:
         run: |
           python tools/improvement_acceptance.py
           python tools/charts_acceptance.py
+          python tools/chart_draft_browser.py --output .tools/acceptance/chart-drafts
           python tools/analytics_acceptance.py --surface --navigation
       - name: Current distribution and responsive UX gates
         if: matrix.suite == 'workspace'
@@ -256,7 +259,9 @@ jobs:
         run: python tools/review_application_browser.py --output .tools/acceptance/review-application
       - name: Real SSE agent question-to-report workflow
         if: matrix.suite == 'reports'
-        run: python tools/agent_questions_browser.py
+        run: |
+          python tools/agent_quality.py --self-test --repeat 2
+          python tools/agent_questions_browser.py --all-analysis-columns --report-charts 6
       - name: Real multilingual report capture
         if: matrix.suite == 'reports'
         run: |
@@ -267,6 +272,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: browser-acceptance-${{ matrix.suite }}
+          include-hidden-files: true
           path: |
             .tools/acceptance/**/*.png
             .tools/acceptance/**/*.webp

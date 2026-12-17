@@ -25,6 +25,7 @@ npm --prefix frontend audit --omit=dev --audit-level=high
 
 ```bash
 npm --prefix frontend run build
+.venv/bin/python tools/chart_draft_browser.py
 .venv/bin/python tools/workspace_load_browser.py frontend/dist --samples 30 --verify
 .venv/bin/python tools/performance_review_browser.py --dist frontend/dist --output /tmp/prism-performance-ui --optimized
 ```
@@ -52,7 +53,7 @@ PYTHONPATH=backend POLARS_MAX_THREADS=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python 
 
 ```bash
 make cluster-up
-PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_BROWSER_TESTS=1 PRISM_LOAD_REPORT=/tmp/prism-cluster-load.json .venv/bin/python -m pytest -q backend/tests/cluster
+PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_RUN_MIXED_LOAD_TESTS=1 PRISM_MIXED_LOAD_REPORT=/tmp/prism-mixed.json PRISM_BROWSER_TESTS=1 PRISM_LOAD_REPORT=/tmp/prism-cluster-load.json .venv/bin/python -m pytest -q backend/tests/cluster
 ```
 
 ### 5. 에이전트 동작
