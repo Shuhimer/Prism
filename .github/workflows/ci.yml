@@ -158,7 +158,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build UI for browser acceptance
         run: npm ci --prefix frontend && npm run build --prefix frontend
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-1.62.0
@@ -233,7 +233,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-1.62.0
