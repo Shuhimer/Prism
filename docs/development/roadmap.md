@@ -2,66 +2,69 @@
 
 English · [한국어](roadmap.ko.md)
 
-The [implementation plan](implementation-plan.md) updates sequencing and identifies parallel work. See [acceptance tests](acceptance-plan.md) for release criteria.
+The [implementation plan](implementation-plan.md) updates sequencing and identifies parallel work. See [acceptance tests](acceptance-plan.md) for release criteria and [release readiness](release-readiness.md) for recorded evidence.
 
-This roadmap is based on a review of `main` at commit `32a86c5` on 2026-12-17. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
+This roadmap is based on a review of `main` at commit `7bc8c9d` on 2026-12-19. It replaces the review of `32a86c5` from 2026-12-17. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
 ## Current state
 
-- CI runs again. The first successful `Validate Prism` run was on `482bd69`, and one run takes about 15 minutes.
-- `main` is failing. On `32a86c5`, the polars and duckdb backend jobs fail, and the weekly `Security audit` reports vulnerable runtime dependencies.
-- `main` has no branch protection. Of the 25 most recent `Validate Prism` runs on `main`, one succeeded. Many failures date from the period when the Actions budget blocked every job, but the current failure came from a commit pushed without passing CI.
+- `main` is green. `Validate Prism` passed on `7bc8c9d` for the push and for the nightly schedule, including both backend engines, frontend, cluster, both browser shards and the `Prism merge gate` job.
+- Most items from the previous review are implemented. The table below lists them.
+- `main` still has no branch protection, and merged branches are not deleted automatically. The workflow provides the gate, but a repository administrator must require it.
+- The `Security audit` workflow has not run since the dependency upgrade. Its last result, on `32a86c5`, predates the fixed locks.
 
-## Phase 0: Restore a green `main` (days)
+## Progress since the previous review
 
-Exit criterion: `Validate Prism` and `Security audit` pass on `main`.
-
-| Item | Evidence | Action |
+| Item | Status | Evidence |
 | --- | --- | --- |
-| Test helper imported across test modules | `backend/tests/ai/test_sensitive_approval.py` imports `wait_for_run` from `test_durable_agent_slices`. `backend/tests/contracts/test_architecture.py::test_reusable_test_helpers_live_outside_executable_test_modules` rejects this. | Move `wait_for_run` to `backend/tests/support/` and import it from both modules. |
-| Vulnerable `filelock` | `filelock==3.32.7`: 38 advisories, fixed in 4.2.1 to 4.3.0. `pyproject.toml` caps it at `<4`. | Raise the cap and the lock to the fixed 4.x release. Run the full backend suite. |
-| Vulnerable `paramiko` | `paramiko==4.0.0`: one advisory, fixed in 5.0.0. `pyproject.toml` caps it at `<5`. | Upgrade to 5.x and test the SFTP connector paths. |
-| Vulnerable `orjson` | `orjson==3.13.0`: four advisories. | Upgrade to the first fixed release. |
+| Shared test helper | Done | `d716a5e` moved the agent polling helper to `backend/tests/support/`. |
+| FileLock, Paramiko, Pillow | Done | The runtime lock has `filelock==4.6.1`, `paramiko==5.1.0` and `pillow==13.0.0` (`6643179`). |
+| orjson | Isolated | Trino is an opt-in package and image profile (`b28f3e8`). Its lock still has `orjson==3.13.0` with four advisories. |
+| Merge gate and CI cost | Workflow done | `461792e` added `Prism merge gate`, nightly runs and sharded browser jobs. Protection is not enabled. |
+| Request IDs and JSON logs | Done | `X-Request-ID` propagates to jobs. `PRISM_LOG_FORMAT=legacy` restores the old format. |
+| Metrics | Done | Protected scrape listener in `backend/app/cluster/metrics.py` with opt-in Helm monitoring (`8802a0f`). |
+| Scheduler warnings | Done | `managed_sources.py` logs enumeration and per-workspace failures with rate limiting. |
+| Scheduled backup | Done | Opt-in `backup.yaml` CronJob with time-limited maintenance windows and `tools/scheduled_recovery.py`. |
+| MCP quotas | Done | Shared quotas return 429 or fail closed with 503 (`e2610bd`). |
+| Chart drafts and favicon | Done | `49a4d1d` and `41f7557` guard drafts across navigation and AI edits. `index.html` links `/prism.svg`. |
+| S3 rebinding and proxy | Done | `569a29a` pins S3 addresses and adds an explicit HTTPS proxy policy. |
+| Lint and format | Done for changed files | `32a1007` runs pinned Ruff, Biome and Prettier on changed sources. |
+| `agent.py` split | Partial | `69d2e07` extracted transport, attempt accounting and checkpoint encoding. The module still has 1,548 lines. |
+| Engine duplication | Partial | `0bfc059` shares cross-filter validation. Other engine and connector HTTP paths remain separate. |
+| Fixed waits | Partial | Browser scripts use ephemeral listeners (`7ddc2a2`). About 450 `time.sleep` and `wait_for_timeout` calls remain. |
+| Duplicate locale keys | Started | `scripts/inventory-locale-duplicates.mjs` reports 108 English groups. One control group has migrated. |
 
-## Phase 1: Keep `main` green (one to two weeks)
+## Phase 1: Apply repository controls (days)
 
-Exit criterion: no commit reaches `main` without the required checks passing.
+Exit criterion: no commit reaches `main` without `Prism merge gate` passing, and `Security audit` passes on `main`.
 
-- Protect `main`: require pull requests and the `checks`, `backend` and `frontend` status checks. A repository administrator sets this in the repository settings.
-- Delete head branches automatically after merge.
-- Control CI cost: run the `cluster` and `browser` jobs on pushes to `main` and on a nightly schedule. Keep the cheap `changes` and `checks` jobs on every pull request.
-- Add a nightly job that runs the browser checks in `tools/` that CI does not run today. About 100 scripts exist and CI runs 7.
+- Run `Security audit` manually on `main` to confirm the new runtime lock. Audit the Trino profile separately.
+- Check the gate with a documentation-only PR, a passing code PR and a deliberately failing branch, as described in [release readiness](release-readiness.md#repository-controls).
+- A repository administrator exports the current rules, requires pull requests and `Prism merge gate` on `main`, restricts bypass and enables automatic branch deletion.
+- Delete stale remote branches, including `ccr-c844a402-j3hxal`.
 
-## Phase 2: Observability and data safety (two to four weeks)
+## Phase 2: Release acceptance (one to two weeks)
 
-Exit criterion: an operator can trace a failed request through the logs and see job and queue health on a dashboard.
+Exit criterion: one candidate image passes the [acceptance matrix](acceptance-plan.md), and the release record lists owners, skipped checks and measured recovery time.
 
 | Item | Current state | Action |
 | --- | --- | --- |
-| Structured logs | No JSON logging and no request ID middleware. | Add JSON logging with a request ID that propagates to jobs. |
-| Metrics | Prometheus support is a CLI textfile exporter. | Add a scrape endpoint for an internal network and ship a ServiceMonitor and alert rules based on the thresholds in `docs/operations`. |
-| Silent scheduler errors | `backend/app/managed_sources.py:618` swallows exceptions without a log entry. | Log at warning level and include the workspace. |
-| Backups | Backup and restore are documented but not scheduled. | Add an optional backup CronJob and a periodic restore check. |
-| MCP endpoint | The endpoint is opt-in, requires a bearer token of at least 32 bytes and rejects browser origins. Cluster requests pass through the shared authentication middleware. | Add rate limits and an audit log for MCP tool calls. |
+| Container checks | The three-container check stopped on low Docker storage. | Repeat the [image checks](../install/07-images.md) on a host with at least 8 GiB free. |
+| Recovery | The CronJob ships disabled. | Rehearse a restore on isolated infrastructure before enabling schedules. Record recovery point and elapsed time. |
+| Trino profile | Four orjson advisories without a fixed release. | Keep the profile out of releases, or record an exception with owner, controls and expiry. Track a fixed orjson or Trino release. |
+| Rollout | API, workers and dispatcher must change together. | Apply migrations first, then confirm one request ID spans HTTP, dispatch and retries across replicas. |
+| Performance | Local samples only. One wave per setting. | Repeat the 16-user workload on deployment hardware with production-shaped data before setting an SLA. |
+| Model provider | Tested with a scripted SSE provider. | Test the configured provider with approved synthetic inputs. |
 
-## Phase 3: User-facing reliability (four to six weeks)
+## Phase 3: Maintainability (ongoing)
 
-Exit criterion: users do not lose edits, and connectors work behind a corporate proxy.
+Exit criterion: lint and format checks cover the whole repository, and timing-sensitive tests use condition-based waits.
 
-- **Chart builder unsaved edits:** the builder has no saved baseline, so the shared `useBeforeUnloadGuard` hook is not wired to it. Track the last sent configuration, then guard both page unload and in-app navigation.
-- **Connector proxy support:** connector HTTP ignores `HTTP(S)_PROXY` (`backend/app/net_safety.py:131`) so that the connection stays pinned to the validated IP. Add an explicit proxy setting for deployments that need one, and keep IP validation on the proxy path.
-- **S3 endpoint rebinding:** the endpoint is validated by DNS before the boto3 call, and boto3 resolves it again. Pin the resolved address or route S3 through the safe session.
-- **Favicon:** the built UI has no icon link, so browsers request `/favicon.ico` and get a 404.
-
-## Phase 4: Maintainability (ongoing)
-
-Exit criterion: new and changed code is formatted and linted in CI.
-
-- Add ruff for the backend and Prettier for the frontend. Apply them to changed files first so the history stays readable.
-- Split `backend/app/agent.py` (1,627 lines) into transport, budget and checkpoint modules.
-- Merge the 77 messages that exist under both a Korean and an English source key, and move new strings to one key language.
-- Replace fixed waits in tests (`time.sleep` and `wait_for_timeout`, about 440 calls) with condition-based waits, and use ephemeral ports in browser scripts.
-- Remove duplicated logic between the DuckDB and Polars engines and among the connector HTTP paths, so a security fix is made once.
+- Extend Ruff, Biome and Prettier from changed files to whole directories, one directory per PR, separate from behavior changes.
+- Continue splitting `backend/app/agent.py`: extract budget handling and run orchestration behind the existing public imports.
+- Replace the remaining fixed waits with bounded state checks. Start with tests that failed intermittently in CI.
+- Migrate duplicate locale groups one screen at a time, starting with the 30 groups that match in all 12 locales. Remove legacy aliases after their callers migrate.
+- Consolidate DuckDB and Polars logic and the connector HTTP paths after parity tests cover nulls, time zones, decimal precision, cancellation and destination validation.
 
 ## Deferred
 
