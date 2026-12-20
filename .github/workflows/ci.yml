@@ -206,6 +206,7 @@ jobs:
           version: v3.17.3
       - name: Validate deployment chart
         run: |
+          .venv/bin/python -m pytest -q backend/tests/contracts/test_release_policy.py
           helm lint deploy/helm/prism
           helm lint deploy/helm/prism -f deploy/helm/prism/values-production.example.yaml
           helm template production deploy/helm/prism -f deploy/helm/prism/values-production.example.yaml > /tmp/prism-production.yaml
