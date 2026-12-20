@@ -217,3 +217,45 @@ def test_optional_trino_driver_status_is_visible_before_execution(monkeypatch):
     with pytest.raises(HTTPException, match='Trino') as error:
         connection_args('trino', 60)
     assert error.value.status_code == 503
+
+
+def test_optional_trino_driver_does_not_require_orjson(monkeypatch):
+    import importlib.util
+    from app.features.connections.drivers import connection_args
+
+    monkeypatch.setattr(importlib.util, 'find_spec', lambda name: object() if name == 'trino' else None)
+    assert connection_args('trino', 73) == {'request_timeout': 73}
+
+
+def test_optional_trino_sqlalchemy_decodes_result_without_external_server(monkeypatch):
+    pytest.importorskip('trino')
+    from requests import Response, Session
+    from sqlalchemy import create_engine
+    from app.features.connections.drivers import connection_args
+
+    queries = []
+
+    def send(session, request, **kwargs):
+        assert request.url == 'http://localhost:8080/v1/statement'
+        queries.append(request.body.decode())
+        response = Response()
+        response.status_code = 200
+        response.headers['Content-Type'] = 'application/json'
+        response._content = json.dumps({
+            'id': 'test-query', 'infoUri': 'http://localhost:8080/query/test-query',
+            'stats': {'state': 'FINISHED'}, 'warnings': [],
+            'columns': [{'name': 'n', 'type': 'bigint',
+                         'typeSignature': {'rawType': 'bigint', 'arguments': []}}],
+            'data': [[42]],
+        }).encode()
+        return response
+
+    monkeypatch.setattr(Session, 'send', send)
+    engine = create_engine('trino://qa@localhost:8080/memory/qa',
+                           connect_args=connection_args('trino', 60))
+    try:
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql('SELECT 42 AS n').scalar_one() == 42
+        assert queries == ['SELECT 42 AS n']
+    finally:
+        engine.dispose()

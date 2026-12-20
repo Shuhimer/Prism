@@ -2,7 +2,7 @@
 
 def driver_available(kind):
     from importlib.util import find_spec
-    return kind != "trino" or all(find_spec(package) is not None for package in ("trino", "orjson"))
+    return kind != "trino" or find_spec("trino") is not None
 
 
 def connection_args(kind,timeout):

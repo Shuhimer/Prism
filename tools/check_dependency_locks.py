@@ -31,6 +31,8 @@ def check():
                 raise ValueError(f'Missing or incompatible locked dependency: {req.name}')
     if any(dev.get(name) != version for name, version in runtime.items()):
         raise ValueError('Development and runtime pins diverge')
+    if any(trino.get(name) != version for name, version in runtime.items()):
+        raise ValueError('Trino and runtime pins diverge')
     print('Declared dependencies and shared lock pins agree')
 
 if __name__ == '__main__': check()

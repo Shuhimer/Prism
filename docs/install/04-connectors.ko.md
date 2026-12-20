@@ -66,6 +66,6 @@ SQL 전체 결과는 bounded batch로 임시 Parquet을 만들고 스키마를 �
 
 ### Trino 업그레이드 전 확인
 
-이미지 교체 전 Trino 갱신 일정을 확인합니다. CPython용 의존성 orjson 3.13.0의 미해결 취약점 때문에 기본 설치에서 Trino 드라이버를 분리했습니다. 기존 설치 패키지와 저장된 연결은 유지됩니다. 새 기본 이미지에서는 기존 스냅샷 조회가 가능하지만 Trino 갱신은 불가능합니다. 설정 → 데이터 연결에서 드라이버 누락을 확인할 수 있습니다.
+이미지 교체 전 Trino 갱신 일정을 확인합니다. 선택 설치하는 Trino 0.341.0은 orjson을 요구하지 않습니다. 기존 패키지가 남지 않도록 새 환경에 설치합니다. 기존 설치 패키지와 저장된 연결은 유지됩니다. 새 기본 이미지에서는 기존 스냅샷 조회가 가능하지만 Trino 갱신은 불가능합니다. 설정 → 데이터 연결에서 드라이버 누락을 확인할 수 있습니다.
 
-활성화 전 `backend/requirements-trino.lock`을 별도 감사합니다. 수정판이 나오기 전까지 비활성화하거나 담당자와 만료일을 명시해 위험을 검토하고 승인합니다. 승인된 환경은 `docker build --build-arg PRISM_WITH_TRINO=true -t prism:trino .`로 빌드하거나 앱 환경에 `python -m pip install -r backend/requirements-trino.lock`을 설치합니다. API·디스패처·워커에 동일하게 적용하고 저장된 연결과 갱신을 시험한 뒤 일정을 재개합니다. 복귀 시 설정을 유지하고 이전 이미지를 사용합니다.
+활성화 전 `backend/requirements-trino.lock`을 별도 감사합니다. 갱신 예약 전 Trino 프로필 감사 워크플로를 수동 실행해 임시 Trino 서버 연동도 확인합니다. 승인된 환경은 `docker build --build-arg PRISM_WITH_TRINO=true -t prism:trino .`로 빌드하거나 앱 환경에 `python -m pip install -r backend/requirements-trino.lock`을 설치합니다. API·디스패처·워커에 동일하게 적용하고 저장된 연결과 갱신을 시험한 뒤 일정을 재개합니다. 복귀 시 설정을 유지하고 이전 이미지를 사용합니다.

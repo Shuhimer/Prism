@@ -1,4 +1,3 @@
-# Optional connector. Review outstanding advisories before enabling.
+# Optional SQLAlchemy connector, audited separately from the default image.
 -r requirements-runtime.lock
-orjson==3.13.0
-trino==0.340.0
+trino==0.341.0

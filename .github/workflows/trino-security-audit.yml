@@ -33,3 +33,25 @@ jobs:
         run: |
           python -m pip install pip-audit==2.9.0
           pip-audit --strict --no-deps --disable-pip -r backend/requirements-trino.lock
+      - name: Verify optional SQLAlchemy dialect with the complete profile
+        run: |
+          python -m venv .trino
+          .trino/bin/python -m pip install -r backend/requirements-trino.lock
+          .trino/bin/python -m pip check
+          PYTHONPATH=backend .trino/bin/python - <<'PY'
+          from sqlalchemy import create_engine
+          from app.features.connections.drivers import connection_args
+          engine = create_engine("trino://qa@localhost:8080/memory/qa", connect_args=connection_args("trino", 60))
+          assert engine.dialect.name == "trino"
+          engine.dispose()
+          PY
+      - name: Verify query decoding and missing driver behavior
+        run: |
+          .trino/bin/python -m pip install -r backend/requirements-dev.lock
+          PYTHONPATH=backend .trino/bin/python -m pytest -q backend/tests/data/test_connectors.py -k optional_trino
+      - name: Exercise a disposable Trino server on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PRISM_RUN_LOCAL_SERVICES: '1'
+          PYTHONPATH: backend
+        run: .trino/bin/python -m pytest -q backend/tests/local_services/test_sql.py -k trino

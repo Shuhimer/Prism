@@ -53,7 +53,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-trino = ["trino[sqlalchemy]>=0.330,<1"]
+trino = ["trino[sqlalchemy]>=0.341.0,<1"]
 dev = ["pytest>=8,<10", "pillow>=13,<14"]
 
 [tool.setuptools.packages.find]
