@@ -1,14 +1,20 @@
-"""Bounded functional concurrency sample, not a production SLA benchmark."""
+"""Bounded functional concurrency samples for release acceptance."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
 from pathlib import Path
 import statistics
+from threading import Barrier
 import time
 from uuid import uuid4
 
 import pytest
+
+
+MIXED_LOAD_USERS = (1, 4, 16)
+MIXED_LOAD_WORKSPACES = 3
+MIXED_LOAD_ROWS = 120
 
 
 def await_job(client,response,timeout=45):
@@ -23,12 +29,16 @@ def await_job(client,response,timeout=45):
     return job
 
 
+def p95(ordered):
+    return ordered[math.ceil(len(ordered) * 0.95) - 1]
+
+
 def summary(samples):
     ordered=sorted(item['seconds'] for item in samples)
     return {'requests':len(samples),'successes':sum(item['success'] for item in samples),
             'success_rate':sum(item['success'] for item in samples)/len(samples),
             'p50_seconds':statistics.median(ordered),
-            'p95_seconds':ordered[max(0,math.ceil(len(ordered)*.95)-1)],
+            'p95_seconds':p95(ordered),
             'max_seconds':max(ordered),
             'unique_jobs':len({item['job_id'] for item in samples if item['job_id']}),
             'errors':[item['error'] for item in samples if not item['success']]}
@@ -72,17 +82,70 @@ def test_release_concurrency_sample(cluster):
 @pytest.mark.skipif(os.environ.get('PRISM_RUN_MIXED_LOAD_TESTS') != '1',
                     reason='Set PRISM_RUN_MIXED_LOAD_TESTS=1 for the mixed release sample')
 def test_release_mixed_user_concurrency(cluster):
-    from threading import Barrier
+    try:
+        rounds = int(os.environ.get('PRISM_MIXED_LOAD_ROUNDS', '3'))
+    except ValueError:
+        pytest.fail('PRISM_MIXED_LOAD_ROUNDS must be a positive integer')
+    if rounds < 1:
+        pytest.fail('PRISM_MIXED_LOAD_ROUNDS must be a positive integer')
 
+    completed = []
+    try:
+        for _ in range(rounds):
+            completed.append(run_mixed_load_round(cluster))
+    finally:
+        report = summarize_mixed_load(completed, rounds)
+        if destination := os.environ.get('PRISM_MIXED_LOAD_REPORT'):
+            path = Path(destination)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps(report))
+
+
+def summarize_mixed_load(completed, rounds):
+    waves = []
+    for users in MIXED_LOAD_USERS:
+        samples = [sample for batch in completed for sample in batch[users]]
+        if not samples:
+            continue
+        durations = {
+            name: [sample['durations'][name] for sample in samples]
+            for name in samples[0]['durations']
+        }
+        user_flows = summary(samples)
+        del user_flows['errors']
+        waves.append({
+            'concurrent_users': users,
+            'user_flows': user_flows,
+            'operation_sample_counts': {name: len(values) for name, values in durations.items()},
+            'operation_p95_seconds': {name: p95(sorted(values)) for name, values in durations.items()},
+        })
+
+    verified = True if len(completed) == rounds else None
+    return {
+        'schema_version': 1,
+        'scope': 'authenticated functional load sample',
+        'workspaces': MIXED_LOAD_WORKSPACES,
+        'rows_per_dataset': MIXED_LOAD_ROWS,
+        'rounds': rounds,
+        'rounds_completed': len(completed),
+        'waves': waves,
+        'queue_drained': verified,
+        'cancelled_lease_released': verified,
+        'worker_supervisors_running': verified,
+    }
+
+
+def run_mixed_load_round(cluster):
     from app.cluster import db, repository
 
-    row_count = 120
-    subjects = [f'load-user-{index}' for index in range(16)]
+    row_count = MIXED_LOAD_ROWS
+    subjects = [f'load-user-{index}' for index in range(max(MIXED_LOAD_USERS))]
     fields = ('reading', 'reference')
     preview = {'charts': [{'kind': 'scatter', 'x': 'row_id', 'y': field} for field in fields]}
     analysis = {'method': 'descriptive', 'features': list(fields)}
     sources = []
-    assigned = [index % 3 for index in range(len(subjects))]
+    assigned = [index % MIXED_LOAD_WORKSPACES for index in range(len(subjects))]
 
     def checked(response, status=200):
         assert response.status_code == status, response.text
@@ -93,7 +156,7 @@ def test_release_mixed_user_concurrency(cluster):
         assert job['attempt'] == 1, (route, job['attempt'])
         return job
 
-    for index in range(3):
+    for index in range(MIXED_LOAD_WORKSPACES):
         workspace = 'mixed-load-' + uuid4().hex
         rows = [
             {'row_id': number, 'region': 'east' if number % 2 else 'west',
@@ -182,8 +245,8 @@ def test_release_mixed_user_concurrency(cluster):
         with cluster['client'](source['workspace']) as owner:
             baseline.append(flow(owner, source, 0))
 
-    waves = []
-    for users in (1, 4, 16):
+    waves = {}
+    for users in MIXED_LOAD_USERS:
         barrier = Barrier(users)
 
         def request(index):
@@ -208,13 +271,7 @@ def test_release_mixed_user_concurrency(cluster):
                     'durations': durations}
 
         with ThreadPoolExecutor(max_workers=users) as pool:
-            samples = list(pool.map(request, range(users)))
-        by_operation = {
-            name: summary([dict(item, seconds=item['durations'][name]) for item in samples])['p95_seconds']
-            for name in samples[0]['durations']
-        }
-        waves.append({'concurrent_users': users, 'user_flows': summary(samples),
-                      'operation_p95_seconds': by_operation})
+            waves[users] = list(pool.map(request, range(users)))
 
     source = sources[0]
     with cluster['client'](source['workspace']) as owner, cluster['client'](source['workspace'], 18081) as member:
@@ -248,11 +305,4 @@ def test_release_mixed_user_concurrency(cluster):
             checked(owner.get('/api/ready'))
     assert all(process.poll() is None for process in cluster['workers'])
 
-    report = {'scope': 'authenticated functional load sample', 'workspaces': len(sources),
-              'rows_per_dataset': row_count, 'waves': waves, 'queue_drained': True,
-              'cancelled_lease_released': True, 'worker_supervisors_running': True}
-    if destination := os.environ.get('PRISM_MIXED_LOAD_REPORT'):
-        path = Path(destination)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps(report))
+    return waves
