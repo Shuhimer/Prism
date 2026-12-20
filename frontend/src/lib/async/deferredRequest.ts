@@ -2,7 +2,11 @@
  * ignores AbortSignal. The caller owns UI state and request authorization. */
 export function deferredRequest<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  callbacks: { success: (value: T) => void; failure: (reason: unknown) => void; settled: () => void },
+  callbacks: {
+    success: (value: T) => void;
+    failure: (reason: unknown) => void;
+    settled: () => void;
+  },
   delay: number,
 ): () => void {
   const controller = new AbortController();
@@ -16,5 +20,8 @@ export function deferredRequest<T>(
       if (!controller.signal.aborted) callbacks.settled();
     }
   }, delay);
-  return () => { clearTimeout(timer); controller.abort(); };
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
 }

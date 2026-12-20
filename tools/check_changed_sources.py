@@ -40,6 +40,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("base")
     base = parser.parse_args().base
+    # Extend the baseline one reviewed directory at a time.
+    backend = "backend/app/features/jobs"
+    frontend = "frontend/src/lib/async"
+    check(["ruff", "format", "--check"], [backend])
+    check(["ruff", "check", "--select", "F,E9"], [backend])
+    check(["prettier", "--check"], [frontend])
+    check(["biome", "lint", "--only=correctness", "--only=suspicious"], [frontend])
     added = paths(base, "A")
     changed = paths(base, "M")
     ui = (".ts", ".tsx", ".mjs", ".jsx", ".js")
