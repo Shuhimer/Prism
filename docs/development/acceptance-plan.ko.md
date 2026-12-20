@@ -76,3 +76,29 @@ PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_RUN_MIXED_LOAD_TESTS=1 
 ## 출시 판단
 
 릴리스 기록에 커밋, 이미지 다이제스트, 환경, 민감 정보를 제거한 보고서, 생략한 시험과 롤백 담당자를 남깁니다. 필수 증빙 누락, 감사 실패, 데이터 손실, 무단 접근 또는 목표 초과 시 출시를 보류합니다. 수정 후 새 후보에서 영향받는 시험을 반복합니다. 이전 이미지 복귀 전 스키마 호환성을 확인하고 데이터 복원은 별도 연습합니다.
+
+## 후보 증빙 검사
+
+Git으로 받은 소스에서 후보별 새 비공개 디렉터리를 만듭니다. 위 명령을 후보 환경에서 실행하고 아래 파일을 저장합니다. 원본 증빙은 공개 산출물에 올리지 않습니다.
+
+| 파일 | 수집 방법 |
+| --- | --- |
+| `image-smoke.json` | CI 클러스터 진단 또는 `.cluster-local`의 검사 결과입니다. [이미지 가이드](../install/07-images.ko.md)의 OCI 리비전 라벨을 사용합니다. |
+| `mixed-load.json` | `PRISM_MIXED_LOAD_REPORT`로 경로를 지정합니다. `PRISM_MIXED_LOAD_ROUNDS` 기본값은 3입니다. |
+| `recovery.json` | 빈 격리 대상으로 `backup_restore.py rehearse`를 수행한 단일 JSON 기록 |
+| `workspace.json` | `workspace_load_browser.py frontend/dist --samples 30 --verify` 표준 출력 |
+| `agent.json` | `agent_quality.py --self-test --repeat 2` 표준 출력 |
+| `provider.json` | 승인된 합성 입력으로 `agent_quality.py --live`를 실행한 결과입니다. 필수 검증이면 `--require-live`를 지정합니다. |
+| `benchmark-polars.json`, `benchmark-duckdb.json` | 엔진별 1억 1행 이상 `large_scale.py --report` 결과 |
+
+`EVIDENCE`, `BASELINE`과 두 시간 한도를 지정합니다. 같은 장비와 부하로 비교합니다. 아래 20% 상대 기준과 작업별 3초 절대 기준은 예시입니다. 두 명령을 모두 실행합니다. 증빙 도구는 이미지 ID와 커밋을 컨테이너 시험 기록과 대조합니다. 다른 파일이 같은 후보의 결과인지는 담당자가 확인합니다. 스냅샷 나이와 복원 연습 시간은 서비스 전체 RPO·RTO와 구분합니다.
+
+```bash
+python tools/load_regression.py "$BASELINE/mixed-load.json" "$EVIDENCE/mixed-load.json" \
+  --max-regression-percent 20 --max-operation-p95-seconds 3
+python tools/release_evidence.py "$EVIDENCE" --commit "$(git rev-parse HEAD)" \
+  --image-id "$(docker image inspect --format '{{.Id}}' "$CANDIDATE")" \
+  --max-rehearsal-seconds "$RESTORE_LIMIT" --max-snapshot-age-seconds "$AGE_LIMIT"
+```
+
+`CANDIDATE`는 시험한 로컬 Docker 이미지입니다. 배포에는 레지스트리 매니페스트 다이제스트를 씁니다. 담당자, 별도 수동 검사, 생략 항목, 롤백과 승인을 기록하고 한 명령이라도 실패하면 출시를 보류합니다.

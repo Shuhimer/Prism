@@ -6,7 +6,7 @@ These are implementation notes and local measurements against the `338e10b` base
 
 ## Upgrade order
 
-1. **Check connector inventory.** The default lock upgrades FileLock, Paramiko and Pillow. [Trino](../install/04-connectors.md) is an opt-in package and image profile. Its separate audit still reports four unresolved orjson advisories. Keep that profile out of releases until reviewed. Test SFTP pinned keys, custom S3 endpoints and any [explicit proxy](../install/reference/connector-drivers.md) on the target network.
+1. **Check connector inventory.** The default lock upgrades FileLock, Paramiko and Pillow. [Trino](../install/04-connectors.md) is an opt-in package and image profile. The 0.341.0 profile removes the former orjson dependency. Audit it separately and verify scheduled refresh. Test SFTP pinned keys, custom S3 endpoints and any [explicit proxy](../install/reference/connector-drivers.md) on the target network.
 2. **Back up and migrate.** Use the [recovery runbook](../operations/backup-restore.md). Apply PostgreSQL migrations before starting new replicas. Check `mcp-quota-v1` and `job-trace-v1` in the migration registry. Existing jobs can have null trace fields. SQLite initializes its quota table on first use.
 3. **Roll out API, workers and dispatcher together.** Confirm one request ID spans HTTP, job submission, dispatch and retries. Verify [MCP limits](../operations/mcp.md) across replicas. The [metrics listener](../operations/monitoring-gc.md) and scheduled recovery require separate opt-in configuration. Keep recovery schedules suspended until a restore rehearsal passes.
 4. **Check authoring and automation.** Exercise chart drafts across navigation, failed saves, concurrent edits and AI replacements. Test the model provider with approved synthetic inputs. The scripted SSE provider verifies tool execution and persistence without testing an external model.
@@ -18,11 +18,11 @@ The stable GitHub check is `Prism merge gate`. Check documentation-only, passing
 
 The workspace browser job covers improvement, chart, analytics and UX scripts. The reports job covers proposal acknowledgments, agent questions and multilingual delivery. Upload only synthetic screenshot failures. Dependency changes also trigger separate security audits. Check the optional profile result independently.
 
-Repository administrators should export the current rules, require PR review and the stable check, restrict bypass, then enable automatic deletion of merged branches. Verify using a disposable branch. Installing the workflow alone does not apply these settings.
+Repository administrators should export the current rules, require a PR and the stable check, restrict bypass, then enable automatic deletion of merged branches. Verify using a disposable branch. Installing the workflow alone does not apply these settings.
 
 Changed Python sources use Ruff diagnostics. UI changes use Biome checks and Prettier syntax preservation. New UI source files must also match Prettier formatting. See the [localization inventory](localization-inventory.md) before migrating another label group.
 
-## Local evidence and limits
+## Prior local evidence and limits at 7bc8c9d
 
 The synthetic mixed workload used three workspaces, 120 rows per dataset, two APIs and one prefork child per queue. Each user read two grid pages, previewed two Y series, filtered a dashboard and ran descriptive statistics. The test also checked viewer permissions, workspace isolation, cancellation and queue drain.
 
@@ -43,3 +43,10 @@ In 30 cold browser entries the upload control was ready at p95 in 1.03 s. A sepa
 All 125 cluster tests passed with local PostgreSQL, RabbitMQ and S3-compatible storage. In a separate repeat of the 16-user wave above, all 16 flows completed with p95 of 2.39 s. The API, dispatcher and workers ran as host processes. DuckDB recorded 5,597 passes and 136 skips. After the first run exhausted disk space, the full Polars suite ran in three disjoint groups across 368 files with 5,610 passes and 125 skips.
 
 Both container images built. The backup image passed its CLI checks. The three-container application check stopped before startup because Docker storage statistics were inaccessible and only 2.9 GiB remained in the workspace. Repeat the [image checks](../install/07-images.md) on a host where the Docker filesystem can be measured. Allow at least 8 GiB free for vfs and budget for copies of the actual image per container.
+
+## Checks after 33f7a86
+
+The [baseline CI run](https://github.com/Shuhimer/Prism/actions/runs/50554746529) passed non-root three-container startup and Helm validation. The new workflow still needs hosted verification.
+
+- Default and optional Trino 0.341.0 lock audits reported no known vulnerabilities. A fresh optional environment passed compatibility checks for 154 packages. The SQLAlchemy query test uses a simulated HTTP response. Use manual Trino dispatch for a real server.
+- Two three-round synthetic runs completed all 48 flows each at 16 users. Full-flow p95 was 4.50 and 4.20 seconds. Chart p95 was 2.70 and 1.82 seconds. The comparison failed the 20% relative threshold on several one- and four-user metrics. Both runs shared the worktree and resources with other tests. Repeat against a separate baseline and candidate on dedicated hardware.

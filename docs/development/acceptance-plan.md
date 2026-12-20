@@ -76,3 +76,29 @@ Capture English and Korean desktop views in light and dark at 100%, 80% and 67%.
 ## Release decision
 
 Attach the commit, image digests, environment, sanitized reports, skipped checks and rollback owner to the release record. Hold release for missing required evidence, failed audits, data loss, unauthorized access or unmet budgets. After a fix rerun affected checks on the new candidate. For rollback verify schema compatibility before restoring prior images. Rehearse data recovery separately.
+
+## Candidate evidence check
+
+Use a Git checkout and a new private directory per candidate. Run the existing commands above against the candidate. Save the following files there. Keep raw evidence away from publicly downloadable artifacts.
+
+| File | Source |
+| --- | --- |
+| `image-smoke.json` | CI cluster diagnostics or the smoke receipt in `.cluster-local`. Build with the OCI revision label in the [image guide](../install/07-images.md). |
+| `mixed-load.json` | Set `PRISM_MIXED_LOAD_REPORT` to this path. `PRISM_MIXED_LOAD_ROUNDS` defaults to 3. |
+| `recovery.json` | Single JSON record from `backup_restore.py rehearse` against a verified empty recovery destination |
+| `workspace.json` | Standard output of `workspace_load_browser.py frontend/dist --samples 30 --verify` |
+| `agent.json` | Standard output of `agent_quality.py --self-test --repeat 2` |
+| `provider.json` | Optional output of `agent_quality.py --live` with approved synthetic inputs. Add `--require-live` to require it. |
+| `benchmark-polars.json`, `benchmark-duckdb.json` | `large_scale.py --report` outputs from both engines at 100,000,001 rows or more |
+
+Set `EVIDENCE`, `BASELINE` and the two time limits first. Use identical hardware and workloads. The 20% relative and three-second absolute limits below are example review thresholds. Run both checks. The evidence command validates the image ID and revision against the receipt. Other files must be collected from that same run by the operator. Snapshot age and rehearsal duration do not measure service-level RPO or RTO.
+
+```bash
+python tools/load_regression.py "$BASELINE/mixed-load.json" "$EVIDENCE/mixed-load.json" \
+  --max-regression-percent 20 --max-operation-p95-seconds 3
+python tools/release_evidence.py "$EVIDENCE" --commit "$(git rev-parse HEAD)" \
+  --image-id "$(docker image inspect --format '{{.Id}}' "$CANDIDATE")" \
+  --max-rehearsal-seconds "$RESTORE_LIMIT" --max-snapshot-age-seconds "$AGE_LIMIT"
+```
+
+Use the local Docker image ID for the smoke receipt and registry manifest digest for deployment. Record the owner, independent checks, skips, rollback and approval separately. Hold release if either command fails.
