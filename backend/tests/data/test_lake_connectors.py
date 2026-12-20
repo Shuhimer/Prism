@@ -157,3 +157,13 @@ def test_new_endpoint_allowlist_and_timeout(client, monkeypatch, kind):
     _configure(monkeypatch,'new',{'kind':kind,'tables':['allowed']})
     assert client.post('/api/connectors/table',json={'connection':'new','table':'denied','name':'x'}).status_code==403
     assert client.post('/api/connectors/table',json={'connection':'new','table':'allowed','name':'x','timeout_seconds':0}).status_code==422
+
+
+@pytest.mark.parametrize('path', ['//host/orders', '/%2e%2e/orders', '/orders?token=x', '/orders#ignored', '/a\\b'])
+def test_invalid_rest_resource_is_rejected_before_requests(path):
+    from app.features.connections.http_target import rest_request
+
+    with pytest.raises(HTTPException) as error:
+        rest_request({'base_url': 'https://example.org', 'resources': {'orders': path}}, 'orders', 'sensitive')
+    assert error.value.status_code == 503
+    assert 'sensitive' not in str(error.value)

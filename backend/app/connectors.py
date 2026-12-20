@@ -318,12 +318,9 @@ def import_object(spec:dict):
                         output.write(chunk)
                         if output.tell()>limit: raise HTTPException(413,'객체 크기 한도를 초과했습니다.')
         elif kind=='https':
-            import requests
-            from urllib.parse import urlsplit,quote
-            base=entry.get('base_url','')
-            parts=urlsplit(base)
-            if parts.scheme!='https' or not parts.hostname or parts.query or parts.fragment or parts.username or parts.password: raise HTTPException(503,'HTTPS 연결 설정을 확인해 주세요.')
-            url=base.rstrip('/')+'/'+quote(full_key,safe='/')
+            from urllib.parse import quote
+            from .features.connections.http_target import https_base
+            url=https_base(entry)+'/'+quote(full_key,safe='/')
             from .net_safety import safe_request
             with safe_request('GET',url,stream=True,timeout=timeout) as response:
                 if response.status_code!=200: raise HTTPException(422,'HTTPS 객체를 읽을 수 없습니다.')

@@ -93,7 +93,8 @@ def validate(spec, secrets):
     if spec.kind in {'delta','rest'}:
         mapping=spec.settings['tables_map' if spec.kind=='delta' else 'resources']
         if any(not isinstance(mapping.get(table),str) or not mapping[table] for table in spec.settings['tables']):raise HTTPException(422,'Provide a location for every allowed resource.')
-        if spec.kind=='rest' and any(not isinstance(v,str) or not v.startswith('/') or v.startswith('//') or '://' in v or '..' in v.split('/') or '?' in v or '#' in v for v in mapping.values()):raise HTTPException(422,'Use relative resource paths without query strings or parent traversal.')
+        from .http_target import valid_resource
+        if spec.kind=='rest' and not all(map(valid_resource, mapping.values())):raise HTTPException(422,'Use relative resource paths without query strings or parent traversal.')
     if spec.kind=='iceberg' and any(not isinstance(v,str) for v in spec.settings['catalog_properties'].values()):raise HTTPException(422,'Catalog properties must have string values.')
     if spec.kind=='bigquery' and any(len(t.split('.'))!=3 for t in spec.settings['tables']):raise HTTPException(422,'Use project.dataset.table for BigQuery.')
     # Avoid credentials leaking through public JSON fields; identity secrets have dedicated inputs.

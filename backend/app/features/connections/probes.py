@@ -81,13 +81,11 @@ def probe(entry,timeout):
                 sftp.stat(entry.get('root') or SFTP_ROOT)
         return 'SFTP login / root metadata'
     if kind in {'https','rest'}:
-        import requests
-        headers={};url=entry['base_url'].rstrip('/')
+        from .http_target import https_base, rest_request
         if kind=='rest':
-            resource=entry['resources'][entry['tables'][0]]
-            url+='/'+resource.lstrip('/')
-            token=get('token',False)
-            if token:headers['Authorization']='Bearer '+token
+            url,headers=rest_request(entry,entry['tables'][0],get('token',False))
+        else:
+            url,headers=https_base(entry),{}
         from ...net_safety import safe_request
         with safe_request('HEAD' if kind=='https' else 'GET',url,headers=headers,timeout=timeout,stream=True) as response:
             if not 200<=response.status_code<300:raise ValueError('Endpoint did not accept probe')

@@ -3,7 +3,6 @@ import json
 import os
 import time
 from datetime import datetime, timezone
-from urllib.parse import urlparse
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -141,25 +140,17 @@ def _batches(spec, entry, deadline):
             if time.monotonic() > deadline:
                 client.stop_query_execution(QueryExecutionId=query_id)
     else:
-        import requests
-        base = entry.get('base_url')
-        if not isinstance(base, str) or urlparse(base).scheme != 'https' or not urlparse(base).netloc or urlparse(base).username or urlparse(base).password:
-            raise HTTPException(503, 'HTTPS REST 기준 URL을 설정해 주세요.')
-        path = entry.get('resources', {}).get(table)
-        if not isinstance(path, str) or not path.startswith('/') or path.startswith('//') or '#' in path or '..' in path.split('/'):
-            raise HTTPException(503, 'REST 리소스 경로를 확인해 주세요.')
-        headers = {'Accept': 'application/json'}
-        token=credential(entry,'token',False)
-        if token: headers['Authorization'] = 'Bearer ' + token
+        from .features.connections.http_target import rest_request
+        url, headers = rest_request(entry, table, credential(entry,'token',False))
         cursor = None
         seen = set()
         from .net_safety import safe_session, validate_endpoint
-        validate_endpoint(base)
+        validate_endpoint(url)
         with safe_session() as session:
             for _ in range(int(entry.get('max_pages', REST_MAX_PAGES))):
                 if time.monotonic() > deadline: raise HTTPException(504, 'REST 조회 시간이 초과되었습니다.')
                 params = {'cursor':cursor} if cursor else None
-                with session.get(base.rstrip('/') + path, params=params, headers=headers, timeout=min(timeout, max(1, deadline-time.monotonic())), allow_redirects=False, stream=True) as response:
+                with session.get(url, params=params, headers=headers, timeout=min(timeout, max(1, deadline-time.monotonic())), allow_redirects=False, stream=True) as response:
                     response.raise_for_status()
                     if response.is_redirect: raise HTTPException(422, 'REST 리다이렉트는 허용되지 않습니다.')
                     if int(response.headers.get('Content-Length', '0')) > int(os.environ.get('PRISM_CONNECTOR_MAX_BYTES', str(5*1024**3))): raise HTTPException(413, 'REST 응답이 너무 큽니다.')
