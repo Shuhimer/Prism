@@ -13,6 +13,17 @@ from urllib3.exceptions import (
 from .provider_budget import reserve_attempt
 
 
+def assistant_message(response, tool_calls=None):
+    # Some reasoning-compatible endpoints require their own reasoning field back
+    # on subsequent tool rounds. Keep it transient; never expose it in AgentReply.
+    value = {"role": "assistant", "content": response.get("content")}
+    if tool_calls is not None:
+        value["tool_calls"] = tool_calls
+    if isinstance(response.get("reasoning_content"), str):
+        value["reasoning_content"] = response["reasoning_content"]
+    return value
+
+
 def complete(messages, tools, deadline, *, config, safe_text, max_response):
     from ..agent_progress import check_cancelled
 
