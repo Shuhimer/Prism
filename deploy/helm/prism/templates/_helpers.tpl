@@ -2,7 +2,7 @@
 {{- define "prism.sa" -}}{{ default (include "prism.name" .) .Values.serviceAccount.name }}{{- end -}}
 {{- define "prism.image" -}}
 {{- $repository := required "image.repository is required" .Values.image.repository -}}
-{{- if ne .Values.image.digest "" -}}
+{{- if and (hasKey .Values.image "digest") (ne .Values.image.digest "") -}}
 {{- if not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .Values.image.digest)) -}}
 {{- fail "image.digest must be sha256 followed by a colon and 64 lowercase hexadecimal digits" -}}
 {{- end -}}

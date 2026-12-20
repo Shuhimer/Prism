@@ -36,3 +36,13 @@ def test_release_uses_one_app_digest():
     assert set(images) == {"image: registry.invalid/team/prism@" + digest}
     bad = subprocess.run([*cmd, "image.digest=invalid"], cwd=ROOT, capture_output=True, text=True)
     assert bad.returncode != 0 and "image.digest" in bad.stderr
+
+
+@pytest.mark.skipif(not shutil.which("helm"), reason="Helm is installed in the cluster job")
+def test_existing_tag_only_helm_values():
+    result = subprocess.check_output(
+        ["helm", "template", "check", "deploy/helm/prism", "--set", "image.digest=null",
+         "--set-string", "image.tag=existing-release"],
+        cwd=ROOT, text=True,
+    )
+    assert "image: ghcr.io/shuhimer/data-viz-service:existing-release" in result
