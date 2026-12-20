@@ -99,7 +99,7 @@ with sync_playwright() as pw:
  expect(page.get_by_role('button',name='Fit to width',exact=True)).to_have_attribute('aria-pressed','true')
  def width_filled():
   return page.evaluate('''()=>{const stage=document.querySelector('.canvas-stage').getBoundingClientRect();const boxes=[...document.querySelectorAll('.canvas-item')].map(e=>e.getBoundingClientRect());return {width:stage.width,span:Math.max(...boxes.map(b=>b.right))-Math.min(...boxes.map(b=>b.left)),height:stage.height,screen:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth+1};}''')
- page.wait_for_timeout(300)
+ page.wait_for_function('''()=>{const stage=document.querySelector('.canvas-stage');const boxes=[...document.querySelectorAll('.canvas-item')].map(e=>e.getBoundingClientRect());return stage && boxes.length && Math.max(...boxes.map(b=>b.right))-Math.min(...boxes.map(b=>b.left))>stage.getBoundingClientRect().width*.94}''')
  dimensions=width_filled();assert dimensions['span']>dimensions['width']*.94,dimensions
  assert dimensions['height']>dimensions['screen'] and not dimensions['overflow'],dimensions
  fit_one_screen=page.get_by_role('button',name=L('Fit to one screen'),exact=True)
@@ -107,16 +107,17 @@ with sync_playwright() as pw:
  expect(fit_one_screen).to_have_attribute('aria-pressed','true')
  expect(page.get_by_role('button',name='Fit to width',exact=True)).to_have_attribute('aria-pressed','false')
  page.get_by_role('button',name='Fit to width',exact=True).click()
- page.set_viewport_size({'width':780,'height':1000});page.wait_for_timeout(300)
+ page.set_viewport_size({'width':780,'height':1000})
+ page.wait_for_function('''()=>{const stage=document.querySelector('.canvas-stage');const boxes=[...document.querySelectorAll('.canvas-item')].map(e=>e.getBoundingClientRect());return stage && boxes.length && Math.max(...boxes.map(b=>b.right))-Math.min(...boxes.map(b=>b.left))>stage.getBoundingClientRect().width*.94 && document.documentElement.scrollWidth<=innerWidth+1}''')
  dimensions=width_filled();assert dimensions['span']>dimensions['width']*.94 and not dimensions['overflow'],dimensions
- page.set_viewport_size({'width':1600,'height':1100});page.wait_for_timeout(700)
+ page.set_viewport_size({'width':1600,'height':1100})
  expect(page.locator('.dashboard-table-widget [role=grid]')).to_have_attribute('aria-busy','false',timeout=15000)
  toast=page.locator('.toast button');
  if toast.count():toast.click()
  for theme in ['light','dark']:
   page.evaluate('(theme)=>{document.documentElement.dataset.theme=theme;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
-  page.wait_for_timeout(500)
-  page.screenshot(path=f'/tmp/prism-improvements-{theme}.png',full_page=True)
+  expect(page.locator('html')).to_have_attribute('data-theme',theme)
+  page.screenshot(path=f'/tmp/prism-improvements-{theme}.png',full_page=True,animations='disabled')
  assert not errors,errors
  browser.close()
  print('PASS: saved AI no-call reopen, current-board scheduling, keyboard destination focus, placement, width-fit responsive reports, populated light/dark reports, whole-dataset table filtering/sorting')

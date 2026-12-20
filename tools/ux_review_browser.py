@@ -10,10 +10,11 @@ L=lambda key:labels.get(key,key)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(ignore_default_args=['--hide-scrollbars'],executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1440,'height':1050},locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(args.url.rstrip('/')+'/?view=work');page.wait_for_timeout(1200)
+    page.goto(args.url.rstrip('/')+'/?view=work')
+    expect(page.locator('#main-content')).to_be_visible(timeout=15000)
     def go(key):
         nav=navigation_item(page,L(key))
-        nav.click();page.wait_for_timeout(450)
+        nav.click();expect(page.locator('#workspace-navigation-popup')).to_have_count(0)
     def check_icons():
         for button in page.locator('.action-icon:visible').all():
             name=button.get_attribute('aria-label')
@@ -34,7 +35,10 @@ with sync_playwright() as pw:
                 page.locator('.data-preview').get_by_role('button',name=L('접기'),exact=False).click()
                 if width==1440:
                     page.evaluate('window.scrollTo(0,0)')
-                    assert page.locator('.chart-preview').bounding_box()['y']<500
+                    # The initial dataset may open either a single preview or the batch preview.
+                    preview=page.locator('.builder-main > .chart-preview, .builder-main > .batch-chart-section')
+                    expect(preview).to_be_visible()
+                    assert preview.bounding_box()['y']<500
             if name=='dashboard':
                 menu=page.get_by_role('button',name=L('Add dashboard object'),exact=True);expect(menu).to_be_visible()
                 menu.click();expect(page.get_by_role('menuitem',name=L('텍스트'),exact=True)).to_be_visible();page.keyboard.press('Escape')
@@ -62,7 +66,7 @@ with sync_playwright() as pw:
             if width==1440 and name in ['builder','statistics','mining']:
                 panel=page.locator('.config-panel:visible')
                 before=page.locator('.sidebar').bounding_box()
-                page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');page.wait_for_timeout(100)
+                page.evaluate("window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'})")
                 after=page.locator('.sidebar').bounding_box()
                 assert abs(before['y']-after['y'])<1 and after['height']<=1051
                 # Settings follow the single page scroll (context.css); the panel is not a nested scroller.
@@ -74,7 +78,8 @@ with sync_playwright() as pw:
             if width==1440:
                 for theme in ['light','dark']:
                     page.evaluate('(v)=>{document.documentElement.dataset.theme=v;window.dispatchEvent(new Event("prism-theme-change"));}',theme)
-                    page.wait_for_timeout(100);page.screenshot(path=f'/tmp/prism-ux-{name}-{theme}.png',full_page=False)
+                    expect(page.locator('html')).to_have_attribute('data-theme',theme)
+                    page.screenshot(path=f'/tmp/prism-ux-{name}-{theme}.png',full_page=False,animations='disabled')
     # Every analysis family and every data-preparation mode, including narrow layouts.
     for width in [1440,780,390]:
         page.set_viewport_size({'width':width,'height':800})
@@ -93,7 +98,6 @@ with sync_playwright() as pw:
         page.locator('.hierarchical-navigation > button').nth(2).click()
         names=page.locator('#workspace-navigation-popup button').evaluate_all('(nodes)=>nodes.map(n=>n.querySelector("span")?.textContent||n.textContent)')
         for name in names:
-            page.wait_for_timeout(120)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,name)
     page.set_viewport_size({'width':1440,'height':1050})
     page.get_by_role('button',name=L('AI 에이전트'),exact=True).click()
@@ -103,7 +107,7 @@ with sync_playwright() as pw:
     if context.count():context.click()
     for width in [1440,390]:
         page.set_viewport_size({'width':width,'height':700})
-        agent.evaluate('(n)=>n.scrollTop=n.scrollHeight');page.wait_for_timeout(100)
+        agent.evaluate('(n)=>n.scrollTop=n.scrollHeight')
         box=agent.bounding_box();assert box['y']>=0 and box['y']+box['height']<=701 and box['x']>=0,(width,box)
         expect(agent.get_by_role('button',name=L('에이전트 닫기'),exact=True)).to_be_in_viewport()
         if agent.locator('form').count():expect(agent.locator('form button.primary')).to_be_in_viewport()
@@ -122,11 +126,11 @@ with sync_playwright() as pw:
             button=page.locator('.settings-dialog nav').get_by_role('button',name=name,exact=True)
             menu=page.locator('.settings-dialog nav').get_by_role('combobox',name=L('설정 메뉴'),exact=True)
             if button.is_visible():
-                button.click();page.wait_for_timeout(250)
+                button.click()
                 expect(button).to_have_attribute('aria-current','page')
             else:
                 # Narrow layouts replace the tab list with a searchable menu.
-                menu.click();page.get_by_role('option',name=name,exact=True).click();page.wait_for_timeout(250)
+                menu.click();page.get_by_role('option',name=name,exact=True).click()
                 expect(menu).to_have_value(name)
             expect(page.locator('.settings-dialog')).to_be_visible()
             expect(page.get_by_role('dialog')).to_have_count(1)

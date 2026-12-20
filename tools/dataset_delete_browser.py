@@ -124,7 +124,7 @@ with sync_playwright() as pw:
     board_dialog.get_by_role('button',name='휴지통으로 이동',exact=True).click()
     expect(board_dialog).not_to_be_visible(timeout=15000)
     expect(item).to_have_count(0)
-    page.reload();page.wait_for_timeout(1000)
+    page.reload();expect(page.locator('#library-boards-tab')).to_be_visible(timeout=15000)
     assert not any(b['id']=='delete-board-qa' for b in page.request.get(args.url+'/api/dashboards').json())
     assert page.request.get(args.url+f'/api/datasets/{identifier}').ok
     assert page.request.post(args.url+'/api/assets/dashboard/delete-board-qa/restore').ok
