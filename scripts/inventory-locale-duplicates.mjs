@@ -36,6 +36,12 @@ const byLocale = Object.fromEntries(
 );
 const englishCandidates = byLocale.en.map((group) => ({
   ...group,
+  exactMatchingLocales: Object.keys(catalogs).filter((language) =>
+    group.keys.every(
+      (key) => Object.hasOwn(catalogs[language], key) &&
+        catalogs[language][key] === catalogs[language][group.keys[0]],
+    ),
+  ),
   matchingLocales: Object.keys(catalogs).filter((language) =>
     byLocale[language].some((entry) =>
       group.keys.every((key) => entry.keys.includes(key)),
@@ -47,6 +53,9 @@ if (process.argv.includes("--summary")) {
     console.log(`${language} ${groups.length}`);
   console.log(
     `English groups with matching labels in every locale ${englishCandidates.filter((group) => group.matchingLocales.length === Object.keys(catalogs).length).length}`,
+  );
+  console.log(
+    `English groups with exact labels in every locale ${englishCandidates.filter((group) => group.exactMatchingLocales.length === Object.keys(catalogs).length).length}`,
   );
 } else {
   console.log(JSON.stringify({ englishCandidates, byLocale }, null, 2));

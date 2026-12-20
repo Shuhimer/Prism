@@ -63,3 +63,13 @@ test('chart send controls accept canonical keys and fall back to older locale ke
  assert.equal(i.t('Send to dashboard'),i.t('대시보드로 보내기'));
  assert.equal(i.t('Destination dashboard'),i.t('보낼 대시보드'));
 });
+
+
+test('column search supports older catalogs and canonical translations', async()=>{
+ assert.equal(i.translateLabel('Search columns','ko',{'컬럼 검색':'컬럼 검색'}),'컬럼 검색');
+ assert.equal(i.translateLabel('Search columns','ja',{'컬럼 검색':'列を検索'}),'列を検索');
+ assert.equal(i.translateLabel('Search columns','ja',{'Search columns':'列検索','컬럼 검색':'列を検索'}),'列検索');
+ assert.equal(i.translateLabel('Search columns','ja',{'컬럼 검색':'컬럼 검색'}),'Search columns');
+ await i.configureLanguage('ko',{language:'system',revision:5});
+ assert.equal(i.t('Search columns'),i.t('컬럼 검색'));
+});
