@@ -23,6 +23,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       full: ${{ steps.filter.outputs.full }}
+      audit: ${{ steps.filter.outputs.audit }}
     steps:
       - uses: actions/checkout@v7
       - name: Detect code changes
@@ -33,7 +34,7 @@ jobs:
         run: |
           set -eo pipefail
           if [ "$EVENT" != "pull_request" ]; then
-            printf 'code=true\nfull=true\n' >> "$GITHUB_OUTPUT"
+            printf 'code=true\nfull=true\naudit=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -77,6 +78,11 @@ jobs:
         run: python tools/check_docs.py
       - name: Agent API contract
         run: python tools/generate_agent_contract.py --check
+
+  security-audit:
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
+    uses: ./.github/workflows/security-audit.yml
 
   backend:
     needs: changes
@@ -169,7 +175,15 @@ jobs:
       - name: Required PostgreSQL metric contracts
         run: PRISM_RUN_CLUSTER_TESTS=1 .venv/bin/python tools/required_pg_metrics.py
       - name: Test two APIs, two workers and dispatcher failover
-        run: PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_RUN_MIXED_LOAD_TESTS=1 PRISM_BROWSER_TESTS=1 .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
+        env:
+          PRISM_RUN_CLUSTER_TESTS: '1'
+          PRISM_RUN_BACKUP_TESTS: '1'
+          PRISM_RUN_MIXED_LOAD_TESTS: '1'
+          PRISM_BROWSER_TESTS: '1'
+          PRISM_MIXED_LOAD_REPORT: .tools/acceptance/cluster/mixed-load.json
+        run: |
+          mkdir -p .tools/acceptance/cluster
+          .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
       - uses: docker/setup-buildx-action@v4
       - name: Build runtime image
         uses: docker/build-push-action@v6
@@ -177,6 +191,7 @@ jobs:
           context: .
           load: true
           tags: prism:ci
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Release build caches before container smoke
@@ -284,7 +299,7 @@ jobs:
   required:
     name: Prism merge gate
     if: always()
-    needs: [changes, checks, backend, frontend, cluster, browser]
+    needs: [changes, checks, security-audit, backend, frontend, cluster, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -295,6 +310,8 @@ jobs:
           CHECKS: ${{ needs.checks.result }}
           CODE: ${{ needs.changes.outputs.code }}
           FULL: ${{ needs.changes.outputs.full }}
+          AUDIT: ${{ needs.changes.outputs.audit }}
+          SECURITY_AUDIT: ${{ needs.security-audit.result }}
           BACKEND: ${{ needs.backend.result }}
           FRONTEND: ${{ needs.frontend.result }}
           CLUSTER: ${{ needs.cluster.result }}
