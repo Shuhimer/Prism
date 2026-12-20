@@ -203,12 +203,27 @@ def source(identifier,seen=None,*,as_relation=False):
     return value if scoped==statement else f'({scoped})'
 
 
+def source_ancestors(identifier, seen, message):
+    """Never mutate a sibling join's ancestry when traversing a dataset DAG."""
+    if seen is None:
+        seen = set()
+    if identifier in seen or len(seen) >= 12:
+        raise HTTPException(422, message)
+    return set(seen) | {identifier}
+
+
+def local_parquet_path(definition, missing):
+    from . import storage
+    root = storage.catalog_path().parent.resolve()
+    path = (root / definition["path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(404, missing)
+    return path
+
+
 def _source(identifier: str, seen=None, *, as_relation=False) -> str:
     from . import storage
-    seen = set() if seen is None else set(seen)
-    if identifier in seen or len(seen) >= 12:
-        raise HTTPException(422, '순환 참조 또는 너무 깊은 데이터 연결입니다.')
-    seen.add(identifier)
+    seen = source_ancestors(identifier, seen, '순환 참조 또는 너무 깊은 데이터 연결입니다.')
     definition = storage.definition(identifier)
     kind = definition['kind']
     if kind == 'file':
@@ -220,9 +235,7 @@ def _source(identifier: str, seen=None, *, as_relation=False) -> str:
             files=checked_paths(definition)
             relation = f'read_parquet([{",".join(literal(path) for path in files)}],hive_partitioning={str(definition.get("hive_partitioning",False)).lower()},union_by_name=true)'
         else:
-            path = (storage.catalog_path().parent / definition['path']).resolve()
-            if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file():
-                raise HTTPException(404, '데이터 파일이 없습니다.')
+            path = local_parquet_path(definition, '데이터 파일이 없습니다.')
             relation = f'read_parquet({literal(path)})'
         return relation if as_relation else f'SELECT * FROM {relation}'
     if kind == 'join':

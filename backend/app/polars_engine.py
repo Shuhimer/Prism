@@ -141,10 +141,10 @@ def source(identifier,seen=None):
     return polars(identifier,value)
 
 
-def _source(identifier,seen=None):
-    seen=set() if seen is None else set(seen)
-    if identifier in seen or len(seen)>=12: raise HTTPException(422,'순환 또는 과도하게 깊은 데이터 정의입니다.')
-    seen.add(identifier);definition=storage.definition(identifier)
+def _source(identifier,seen=None,*,definition=None):
+    seen=sql.source_ancestors(identifier,seen,'순환 또는 과도하게 깊은 데이터 정의입니다.')
+    if definition is None:
+        definition=storage.definition(identifier)
     if definition['kind']=='file':
         if 'object' in definition:
             from .cluster.ranged import parquet
@@ -152,8 +152,7 @@ def _source(identifier,seen=None):
         if 'external_files' in definition:
             from .imports import checked_paths
             return pl.scan_parquet(checked_paths(definition),hive_partitioning=definition.get('hive_partitioning',False))
-        path=(storage.catalog_path().parent/definition['path']).resolve()
-        if not path.is_relative_to(storage.catalog_path().parent.resolve()) or not path.is_file(): raise HTTPException(404,'Parquet 파일이 없습니다.')
+        path=sql.local_parquet_path(definition,'Parquet 파일이 없습니다.')
         return pl.scan_parquet(path)
     if definition['kind']=='join':
         left,right=source(definition['left_id'],seen),source(definition['right_id'],seen)
@@ -191,9 +190,9 @@ def _source(identifier,seen=None):
 
 def profile(identifier):
     from .features.datasets.profile_numeric import needs_recovery, recover_chunk, summary_column
-    frame=source(identifier,seen=set());schema=frame.collect_schema()
-    if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
     definition=storage.definition(identifier)
+    frame=_source(identifier,definition=definition);schema=frame.collect_schema()
+    if not schema or any(dtype.is_nested() for dtype in schema.values()): raise HTTPException(422,'중첩 없는 표를 준비해 주세요.')
     if definition['kind']=='file' and 'object' in definition:
         from .cluster.ranged import row_count
         count=row_count(definition['object'])
