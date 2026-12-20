@@ -39,6 +39,7 @@ export PRISM_RELEASE_TAG=REPLACE_WITH_RELEASE_TAG
 docker login registry.example.com
 
 docker buildx build --platform linux/amd64 \
+  --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
   -t "$PRISM_REGISTRY/prism:$PRISM_RELEASE_TAG" --push .
 docker buildx build --platform linux/amd64 \
   -t "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG" --push deploy/python-preparation
@@ -47,7 +48,7 @@ docker buildx imagetools inspect "$PRISM_REGISTRY/prism:$PRISM_RELEASE_TAG"
 docker buildx imagetools inspect "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG"
 ```
 
-The example builds `linux/amd64`. For ARM64 or mixed nodes, validate DB drivers, Python wheels, Chromium and JDBC native dependencies on each architecture and publish a multi-architecture image. Record tag and digest and enable registry tag immutability. The app chart takes `repository:tag` with no `image.digest` value. The Python `image` accepts a full reference, including a digest.
+The example builds `linux/amd64`. For ARM64 or mixed nodes, validate DB drivers, Python wheels, Chromium and JDBC native dependencies on each architecture and publish a multi-architecture image. Record tag and digest and enable registry tag immutability. Set `image.digest` to the registry manifest digest (`sha256:` plus 64 lowercase hex digits) to pin the app, migration and workers. It overrides `image.tag`. Leave it empty for tag-based installs. The local Docker image ID is a different identifier. The Python `image` accepts a full reference, including a digest.
 
 ## Internal CAs, proxies and offline builds
 

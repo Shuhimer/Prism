@@ -10,6 +10,8 @@ from cluster_infra import docker,ROOT,STATE
 
 def main(image):
     import shutil
+    receipt=STATE/'image-smoke.json'
+    receipt.unlink(missing_ok=True)
     info=json.loads(docker('info','--format','{{json .}}'))
     driver=info['Driver']
     docker_root=Path(info['DockerRootDir'])
@@ -27,6 +29,8 @@ def main(image):
         ) from None
     if free<required_gib*1024**3:
         raise RuntimeError(f'Image smoke requires {required_gib} GiB free disk for Docker {driver}; {free/1024**3:.1f} GiB available. Remove unused build cache first.')
+    # Resolve once so a retag cannot switch images between the migration and workers.
+    identifier=docker('image','inspect','--format','{{.Id}}',image)
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
     public=STATE/'image-public.pem';public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo));public.chmod(0o644)
     config=json.loads((STATE/'env.json').read_text())
@@ -37,10 +41,10 @@ def main(image):
     common=['--network=host','--read-only','--tmpfs','/scratch:rw,size=1073741824,uid=10001,gid=10001','--tmpfs','/tmp:rw,size=67108864,uid=10001,gid=10001','--env-file',str(envfile),'--mount','type=bind,src='+str(public)+',dst=/run/prism-public.pem,readonly']
     token=jwt.encode({'sub':'image-user','workspace':'image-'+uuid4().hex,'iss':config['PRISM_JWT_ISSUER'],'aud':config['PRISM_JWT_AUDIENCE'],'exp':int(time.time())+300},key,algorithm='RS256')
     try:
-        docker('run','--rm',*common,image,'python','-m','app.cluster.db')
+        docker('run','--rm',*common,identifier,'python','-m','app.cluster.db')
         for role,command in [('api',['python','-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18082']),('worker',['celery','-A','app.cluster.queue:app','worker','--concurrency=1','--queues=prism.interactive,prism.batch','--loglevel=WARNING','--without-gossip','--without-mingle']),('dispatcher',['python','-m','app.cluster.dispatcher'])]:
             name='prism-image-'+role;names.append(name)
-            docker('run','-d','--name',name,*common,image,*command)
+            docker('run','-d','--name',name,*common,identifier,*command)
         with httpx.Client(base_url='http://127.0.0.1:18082',headers={'Authorization':'Bearer '+token},trust_env=False,timeout=10) as client:
             for _ in range(120):
                 try:
@@ -74,9 +78,12 @@ def main(image):
             assert client.get('/').status_code==200
         docker('exec','prism-image-worker','python','-c',"from app.cluster.queue import marker; assert marker().exists()")
         docker('exec','prism-image-api','python','-m','pip','check')
-        identifier=docker('image','inspect','--format','{{.Id}}',image)
-        result={'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240,'signed_model_and_inference_rows':240,'wide_ingest_columns':1001}
-        (STATE/'image-smoke.json').write_text(json.dumps(result,indent=2)+'\n')
+        labels=json.loads(docker('image','inspect','--format','{{json .Config.Labels}}',identifier)) or {}
+        revision=labels.get('org.opencontainers.image.revision')
+        if os.environ.get('GITHUB_SHA') and revision!=os.environ['GITHUB_SHA']:
+            raise RuntimeError('Runtime image revision does not match this workflow commit')
+        result={'commit':revision,'image':image,'image_id':identifier,'nonroot_readonly_api_worker_dispatcher':'passed','demo_rows':240,'chart_source_rows':240,'signed_model_and_inference_rows':240,'wide_ingest_columns':1001}
+        receipt.write_text(json.dumps(result,indent=2)+'\n')
         print('Image smoke passed: non-root read-only API / worker / dispatcher, PostgreSQL, RabbitMQ, S3, async chart, signed model, inference and 1001-column ingest.')
     finally:
         for name in names:

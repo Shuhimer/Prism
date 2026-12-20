@@ -39,6 +39,7 @@ export PRISM_RELEASE_TAG=REPLACE_WITH_RELEASE_TAG
 docker login registry.example.com
 
 docker buildx build --platform linux/amd64 \
+  --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
   -t "$PRISM_REGISTRY/prism:$PRISM_RELEASE_TAG" --push .
 docker buildx build --platform linux/amd64 \
   -t "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG" --push deploy/python-preparation
@@ -47,7 +48,7 @@ docker buildx imagetools inspect "$PRISM_REGISTRY/prism:$PRISM_RELEASE_TAG"
 docker buildx imagetools inspect "$PRISM_REGISTRY/prism-python:$PRISM_RELEASE_TAG"
 ```
 
-`linux/amd64` 기준이다. ARM64/혼합 노드는 DB 드라이버·Python wheel·Chromium·JDBC 네이티브 의존성을 해당 아키텍처에서 검증하고 멀티아키텍처 이미지를 배포한다. 태그와 digest를 릴리스 기록에 남기고 레지스트리의 태그 덮어쓰기 방지를 사용한다. 현재 앱 chart는 `repository:tag` 형식이며 `image.digest` 값은 없다. Python의 `image`는 전체 참조 문자열이어서 digest 참조도 가능하다.
+`linux/amd64` 기준이다. ARM64/혼합 노드는 DB 드라이버·Python wheel·Chromium·JDBC 네이티브 의존성을 해당 아키텍처에서 검증하고 멀티아키텍처 이미지를 배포한다. 태그와 digest를 릴리스 기록에 남기고 레지스트리의 태그 덮어쓰기 방지를 사용한다. 앱·마이그레이션·워커를 고정하려면 `image.digest`에 레지스트리 매니페스트 다이제스트(`sha256:` 뒤에 소문자 16진수 64자리)를 지정한다. 비워 두면 `image.tag`를 사용한다. 로컬 Docker 이미지 ID와 구분한다. Python의 `image`는 전체 참조 문자열이어서 digest 참조도 가능하다.
 
 ## 사내 CA·프록시·오프라인 빌드
 

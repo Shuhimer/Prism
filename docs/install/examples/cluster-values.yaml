@@ -2,10 +2,10 @@
 # App only: PostgreSQL, RabbitMQ, S3, OIDC proxy, TLS and controllers are external.
 # Replace registry/tag, domain, issuer, administrator subjects and S3 settings.
 # Build/push instructions: ../07-images.md. Use a tested immutable image tag.
-# Current chart constructs repository:tag; there is no image.digest value.
 image:
   repository: registry.example.com/analytics/prism
   tag: REPLACE_WITH_COMMIT_SHA
+  digest: '' # Optional registry sha256 digest takes precedence over tag.
   pullPolicy: IfNotPresent
 imagePullSecrets: [] # Private registry: [{name: registry-pull}], created beforehand.
 runtime:

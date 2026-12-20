@@ -1,6 +1,7 @@
 image:
   repository: ghcr.io/shuhimer/data-viz-service
   tag: '0.4.0'
+  digest: '' # Optional registry sha256 digest takes precedence over tag.
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 pythonPreparation:

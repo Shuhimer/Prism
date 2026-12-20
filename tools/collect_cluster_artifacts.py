@@ -1,5 +1,8 @@
 """Allowlisted CI diagnostics only; never archive runtime configuration or keys."""
 import argparse
+import json
+import os
+from release_evidence import smoke_record
 from pathlib import Path
 import re
 import shutil
@@ -21,6 +24,11 @@ def main():
     parser.add_argument('--output',type=Path,default=Path('.tools/acceptance/cluster'))
     parser.add_argument('--junit',type=Path,default=Path('.tools/cluster-junit.xml'))
     args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    smoke = Path('.cluster-local/image-smoke.json')
+    if smoke.is_file() and not smoke.is_symlink() and os.environ.get('GITHUB_SHA'):
+        raw = json.loads(smoke.read_text())
+        record = smoke_record(raw, os.environ['GITHUB_SHA'], raw['image_id'])
+        (args.output / 'image-smoke.json').write_text(json.dumps(record, indent=2) + '\n')
     for p in sorted(args.source.rglob('*')):
         if p.is_symlink() or not p.is_file() or p.stat().st_size>5*1024*1024:continue
         if p.suffix not in {'.log','.png'}:continue
