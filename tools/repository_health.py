@@ -53,6 +53,13 @@ def evaluate(runs, sha):
         if not run["passed"]:
             break
         day = run["created_at"][:10]
+        if (
+            seen
+            and day not in seen
+            and (datetime.fromisoformat(min(seen)) - datetime.fromisoformat(day)).days
+            != 1
+        ):
+            break
         if day not in seen:
             streak += 1
             seen.add(day)

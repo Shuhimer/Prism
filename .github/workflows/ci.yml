@@ -195,6 +195,20 @@ jobs:
         run: |
           mkdir -p .tools/acceptance/cluster
           .venv/bin/python -m pytest backend/tests/cluster -v --basetemp .tools/cluster-raw --junitxml .tools/cluster-junit.xml
+      - name: Compare against the approved mixed-load baseline
+        env:
+          BASELINE: ${{ vars.PRISM_LOAD_BASELINE_JSON }}
+          REGRESSION: ${{ vars.PRISM_LOAD_REGRESSION_PERCENT || '20' }}
+          OPERATION_LIMIT: ${{ vars.PRISM_LOAD_OPERATION_P95_SECONDS || '3' }}
+        run: |
+          if [ -z "$BASELINE" ]; then
+            echo "No approved load baseline set. Collected timings only." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '%s' "$BASELINE" > "$RUNNER_TEMP/baseline.json"
+          .venv/bin/python tools/load_regression.py "$RUNNER_TEMP/baseline.json" \
+            .tools/acceptance/cluster/mixed-load.json --max-regression-percent "$REGRESSION" \
+            --max-operation-p95-seconds "$OPERATION_LIMIT" > .tools/acceptance/cluster/comparison.json
       - uses: docker/setup-buildx-action@v4
       - name: Build runtime image
         uses: docker/build-push-action@v6
@@ -287,13 +301,35 @@ jobs:
       - name: Real SSE agent question-to-report workflow
         if: matrix.suite == 'reports'
         run: |
-          python tools/agent_quality.py --self-test --repeat 2
+          mkdir -p .tools/metrics
+          python tools/agent_quality.py --self-test --repeat 2 > .tools/metrics/agent.json
           python tools/agent_questions_browser.py --all-analysis-columns --report-charts 6
       - name: Real multilingual report capture
         if: matrix.suite == 'reports'
         run: |
           export PRISM_CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
           PRISM_RUN_BROWSER_TESTS=1 python -m pytest backend/tests/dashboard/test_report_delivery.py -q
+      - name: Measure dashboard render and cold workspace entry
+        if: matrix.suite == 'workspace' && (github.event_name != 'pull_request' || vars.PRISM_RENDER_P95_MS != '')
+        env:
+          DASHBOARD_LIMIT: ${{ vars.PRISM_RENDER_P95_MS }}
+        run: |
+          mkdir -p .tools/metrics
+          samples=5
+          if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then samples=30; fi
+          limits=()
+          if [ -n "$DASHBOARD_LIMIT" ]; then limits=(--max-p95-ms "$DASHBOARD_LIMIT"); fi
+          python tools/render_latency.py frontend/dist --samples "$samples" "${limits[@]}" > .tools/metrics/render.json
+          python tools/workspace_load_browser.py frontend/dist --samples "$samples" --verify > .tools/metrics/workspace.json
+      - name: Retain synthetic timing and agent evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-metrics-${{ matrix.suite }}
+          path: .tools/metrics/*.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
       - name: Keep synthetic screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v7

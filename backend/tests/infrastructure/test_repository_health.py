@@ -26,6 +26,7 @@ def test_phase_zero_needs_two_distinct_passing_nights_after_push():
     push = run(1, "push")
     good = [run(3), run(2), push]
     assert health.evaluate(good, "candidate")["phase_zero_passed"]
+    assert not health.evaluate([run(5), run(2), push], "candidate")["phase_zero_passed"]
     for invalid in (
         [run(3), run(3), push],
         [run(3), run(2, sha="old"), push],

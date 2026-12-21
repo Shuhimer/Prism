@@ -1,5 +1,7 @@
 name: Parquet scale benchmark
 on:
+  schedule:
+    - cron: '43 4 * * 6'
   workflow_dispatch:
     inputs:
       rows:
@@ -28,7 +30,7 @@ jobs:
           python -m pip install --no-deps -e ./backend
       - name: Run correctness and process-memory assertions
         env:
-          BENCHMARK_ROWS: ${{ inputs.rows }}
+          BENCHMARK_ROWS: ${{ inputs.rows || '100000001' }}
           BENCHMARK_ENGINE: ${{ matrix.engine }}
           POLARS_MAX_THREADS: '2'
           DATA_VIZ_QUERY_THREADS: '2'

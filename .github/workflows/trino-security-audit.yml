@@ -54,4 +54,11 @@ jobs:
         env:
           PRISM_RUN_LOCAL_SERVICES: '1'
           PYTHONPATH: backend
-        run: .trino/bin/python -m pytest -q backend/tests/local_services/test_sql.py -k trino
+        run: .trino/bin/python -m pytest -q backend/tests/local_services/test_sql.py -k trino --junitxml=trino.xml
+      - name: Retain successful disposable-server evidence
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: trino-roundtrip
+          path: trino.xml
+          retention-days: 14

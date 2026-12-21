@@ -6,6 +6,8 @@ from pathlib import PurePosixPath
 AUDIT_PATHS = {
     ".github/workflows/ci.yml",
     ".github/main-ruleset.json",
+    ".github/workflows/health.yml",
+    ".github/workflows/scale.yml",
     ".github/workflows/security-audit.yml",
     "Dockerfile",
     "backend/pyproject.toml",
