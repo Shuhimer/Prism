@@ -84,16 +84,19 @@ def table_query(identifier, spec: TableQuery, *, profile=None, definition=None):
         definition=storage.definition(identifier)
     filtered=bool(spec.filters or spec.related_filters or spec.table_filters)
     row_order='user_sorted' if spec.sort else 'snapshot' if definition['kind']=='file' else 'lexicographic_all_columns'
-    if not selected:
-        return {'columns':[],'rows':[],'returned_rows':0,'has_more':False,'limit':limit,'offset':spec.offset,**window,'row_order':row_order,'total_rows':None if filtered else profile['rows']}
+    if not selected and not filtered:
+        return paging.page_result(
+            spec, columns, selected, limit=limit, window=window, row_order=row_order,
+            rows=[], total_rows=profile['rows'],
+        )
     key=paging.count_key(identifier,spec,definition,'duckdb') if filtered else None
     with engine.session() as connection:
         names,descending,ordinal=(),(),None
-        if row_order!='snapshot':
+        if selected and row_order!='snapshot':
             names,descending,ordinal=table_operations.ordering(spec,columns,physical_profile=profile if definition['kind']=='file' else None)
         # A snapshot scan or ordinal needs a single ordered reader. Other
         # explicit ordering plans can use the configured parallel spill.
-        if row_order=='snapshot' or ordinal is not None:
+        if selected and (row_order=='snapshot' or ordinal is not None):
             connection.execute('SET threads=1')
             connection.execute('SET preserve_insertion_order=true')
         if ordinal is None:
@@ -109,12 +112,15 @@ def table_query(identifier, spec: TableQuery, *, profile=None, definition=None):
                 projection=','.join(engine.ident(name) for name in required)
             indexed=f'SELECT {projection},row_number() OVER () AS {engine.ident(ordinal)} FROM {scan}'
             source=f'({apply_relationships(identifier,indexed)})'
-        ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
-        data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM {source} WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}',exact_decimals=True)
-        total_rows=profile['rows']
-        if filtered:
-            total_rows = paging.filtered_total(
-                key, offset=spec.offset, limit=limit, page_size=len(data),
-                count=lambda: int(connection.execute(f'SELECT count(*) FROM {source} WHERE {clause}').fetchone()[0]),
-            )
-    return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order}
+        data = []
+        if selected:
+            ordering='' if row_order=='snapshot' else ' ORDER BY '+','.join(f'{engine.ident(c)} {"DESC" if desc else "ASC"} NULLS LAST' for c,desc in zip(names,descending))
+            data=engine.rows(connection,f'SELECT {",".join(engine.ident(c) for c in selected)} FROM {source} WHERE {clause}{ordering} LIMIT {limit+1} OFFSET {spec.offset}',exact_decimals=True)
+
+        def count():
+            return connection.execute(f'SELECT count(*) FROM {source} WHERE {clause}').fetchone()[0]
+
+        return paging.page_result(
+            spec, columns, selected, limit=limit, window=window, row_order=row_order,
+            rows=data, total_rows=profile['rows'], cache_key=key, count=count if filtered else None,
+        )

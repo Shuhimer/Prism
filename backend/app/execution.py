@@ -58,12 +58,12 @@ def _query(identifier,spec):
             selected,limit,window=engine.query_window(columns,spec)
             kind=definition['kind']
             sort_names,descending,ordinal=(),(),None
-            if spec.sort or kind!='file':
+            if selected and (spec.sort or kind!='file'):
                 sort_names,descending,ordinal=table_operations.ordering(spec,columns,physical_profile=profile if kind=='file' else None)
-                if selected and table_operations.sorted_page_requires_spill(profile['rows'],len(set(sort_names).union(selected))):
+                if table_operations.sorted_page_requires_spill(profile['rows'],len(set(sort_names).union(selected))):
                     from .relational import table_query
                     return {**table_query(identifier,spec,profile=profile,definition=definition),'engine':'duckdb'}
-            row_order='snapshot' if kind=='file' else 'lexicographic_all_columns'
+            row_order='user_sorted' if spec.sort else 'snapshot' if kind=='file' else 'lexicographic_all_columns'
             if ordinal is None:
                 source=p.source(identifier)
             else:
@@ -73,17 +73,18 @@ def _query(identifier,spec):
             ordered=frame
             if sort_names:
                 ordered=frame.sort(sort_names,descending=descending,nulls_last=True,maintain_order=True)
-                if spec.sort: row_order='user_sorted'
             filtered=bool(spec.filters or spec.related_filters or spec.table_filters)
             key=paging.count_key(identifier,spec,definition,'polars') if filtered else None
             data=p.rows(ordered.select(selected).slice(spec.offset,limit+1),exact_decimals=True) if selected else []
-            total_rows=profile['rows']
-            if filtered:
-                total_rows = paging.filtered_total(
-                    key, offset=spec.offset, limit=limit, page_size=len(data) if selected else None,
-                    count=lambda: int(p.collect(frame.select(p.pl.len())).item()),
-                )
-            return {'columns':selected,'column_types':{c:columns[c] for c in selected},'rows':data[:limit],'returned_rows':min(len(data),limit),'has_more':len(data)>limit,'limit':limit,'offset':spec.offset,**window,'total_rows':total_rows,'row_order':row_order,'engine':'polars'}
+
+            def count():
+                return int(p.collect(frame.select(p.pl.len())).item())
+
+            page = paging.page_result(
+                spec, columns, selected, limit=limit, window=window, row_order=row_order,
+                rows=data, total_rows=profile['rows'], cache_key=key, count=count if filtered else None,
+            )
+            return {**page, 'engine': 'polars'}
     from .relational import table_query
     return {**table_query(identifier,spec,definition=definition),'engine':'duckdb'}
 

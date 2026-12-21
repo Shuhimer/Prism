@@ -8,8 +8,8 @@ import polars as pl
 import pytest
 from fastapi import HTTPException
 
-from app import engine, polars_engine, storage
-from app.query_models import CrossFilter
+from app import engine, execution, polars_engine, storage
+from app.query_models import CrossFilter, TableQuery
 
 
 @pytest.fixture
@@ -98,3 +98,40 @@ def test_duckdb_range_accepts_a_legacy_iterable_of_names():
     filters = [CrossFilter(column='score', operator='range', lower=1)]
     names = iter(['score'])
     assert engine.where(filters, names) == engine.where(filters, {'score': 'DOUBLE'})
+
+
+@pytest.mark.usefixtures('source')
+@pytest.mark.parametrize('column_offset, offset, filtered, expected_total, expected_rows, has_more', [
+    (0, 0, True, 2, [{'id': 2, 'amount': '0.10000000000000000002',
+                       'observed_at': '2025-06-01T14:00:00+00:00'}], True),
+    (0, 1, True, 2, [{'id': 3, 'amount': None, 'observed_at': None}], False),
+    (5, 100, True, 2, [], False),
+    (5, 100, False, 5, [], False),
+])
+def test_table_page_results_match(monkeypatch, column_offset, offset, filtered,
+                                 expected_total, expected_rows, has_more):
+    dataset = storage.register('observations', {'kind': 'file', 'path': 'observations.parquet'})
+    spec = TableQuery(
+        columns=[] if column_offset else ['id', 'amount', 'observed_at'],
+        column_offset=column_offset, offset=offset, limit=1,
+        sort={'column': 'id', 'direction': 'asc'} if column_offset else None,
+        filters=[CrossFilter(column='label', operator='in', values=['B', None])] if filtered else [],
+    )
+    pages = []
+    for backend in ('duckdb', 'polars'):
+        monkeypatch.setenv('DATA_VIZ_EXECUTION_ENGINE', backend)
+        page = execution.query(dataset['id'], spec)
+        assert page.pop('engine') == backend
+        assert page.pop('basis')['source_rows'] == expected_total
+        page.pop('measurements', None)
+        pages.append(page)
+
+    duckdb_page, polars_page = pages
+    assert duckdb_page == polars_page
+    assert duckdb_page['rows'] == expected_rows
+    assert duckdb_page['total_rows'] == expected_total
+    assert duckdb_page['returned_rows'] == len(expected_rows)
+    assert duckdb_page['has_more'] == has_more
+    if column_offset:
+        assert duckdb_page['column_types'] == {}
+        assert duckdb_page['row_order'] == 'user_sorted'

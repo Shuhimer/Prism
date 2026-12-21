@@ -12,6 +12,29 @@ _lock = Lock()
 _MAX_TOTALS = 256
 
 
+def page_result(spec, columns, selected, *, limit, window, row_order, rows, total_rows,
+                cache_key=None, count=None):
+    if count is not None:
+        # An empty projection provides no rows from which to infer a filtered total.
+        total_rows = filtered_total(
+            cache_key, offset=spec.offset, limit=limit,
+            page_size=len(rows) if selected else None, count=count,
+        )
+    page = rows[:limit]
+    return {
+        'columns': selected,
+        'column_types': {column: columns[column] for column in selected},
+        'rows': page,
+        'returned_rows': len(page),
+        'has_more': len(rows) > limit,
+        'limit': limit,
+        'offset': spec.offset,
+        **window,
+        'row_order': row_order,
+        'total_rows': total_rows,
+    }
+
+
 def count_key(identifier, spec, definition, backend):
     # Join, pivot, external-file and relationship queries can depend on other
     # versions or files. Those totals stay tied to the current execution.

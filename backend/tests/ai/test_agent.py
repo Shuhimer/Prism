@@ -25,6 +25,29 @@ def test_metadata_exact_filtered_and_no_rows(dataset):
     assert empty['rows'] == 0 and empty['columns'][0]['median'] is None
 
 
+def test_metadata_resolves_public_validation_and_timeout_hooks(dataset, monkeypatch):
+    calls = []
+    validate = agent.validate_columns
+    session = agent.engine.session
+
+    def checked(identifier, columns):
+        calls.append((identifier, columns))
+        return validate(identifier, columns)
+
+    def timed_session(*args, **kwargs):
+        assert kwargs['timeout_seconds'] == 7
+        return session(*args, **kwargs)
+
+    monkeypatch.setattr(agent, 'validate_columns', checked)
+    monkeypatch.setattr(agent, 'settings', lambda: {'timeout_seconds': 7})
+    monkeypatch.setattr(agent.engine, 'session', timed_session)
+    result = agent.metadata(dataset, {'columns': ['x'], 'filters': [
+        {'column': 'group', 'operator': 'in', 'values': ['a']}
+    ]})
+    assert result['rows'] == 2
+    assert calls == [(dataset, ['x'])]
+
+
 def test_metadata_uses_dashboard_relationship_filters_and_revision(dataset):
     from app.features.relationships import service
     from app.features.relationships.schemas import Graph
