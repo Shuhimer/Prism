@@ -4,51 +4,53 @@ English · [한국어](roadmap.ko.md)
 
 The [implementation plan](implementation-plan.md) updates sequencing and identifies parallel work. See [acceptance tests](acceptance-plan.md) for release criteria and [release readiness](release-readiness.md) for recorded evidence.
 
-This roadmap is based on a review of `main` at commit `6a8e696` on 2026-12-21. It replaces the review of `7bc8c9d` from 2026-12-19. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
+This roadmap is based on a review of `main` at commit `4d16b4b` on 2026-12-21. It replaces the review of `6a8e696` from the same day. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
-## Verification after implementation
+## Current state
 
-The push at `51b671c` passed. Subsequent changes automate settings readiness checks, backend stall diagnostics, candidate evidence checks, performance measurements and repository monitoring. Follow the [implementation plan](implementation-plan.md) to verify scheduled runs on the latest commit and PR behavior before enabling protection. The tables below record the original review.
-
-## State at 6a8e696
-
-- `main` is failing again. `Validate Prism` failed on `6a8e696` for both the push and the nightly run, and `Prism merge gate` reported the failure. The last green revision is `33f7a86`.
-- The default Python and npm audits now run inside `Validate Prism` and passed. The separate Trino profile audit passed with Trino 0.341.0, which no longer needs orjson.
-- `main` still has no branch protection and no ruleset, and merged branches are not deleted automatically. `.github/main-ruleset.json` is ready to import.
-- Eleven Dependabot pull requests are open (#20 to #30), including major upgrades that this roadmap defers.
+- `main` is green on push. `Validate Prism` passed on `51b671c` and on `4d16b4b`, including both backend engines, both browser shards, cluster, the Python and npm audits and `Prism merge gate`. The Trino profile audit also passed.
+- No scheduled run has covered the fixes yet. The last nightly run, on `6a8e696`, failed. The first daily `Repository health` run is scheduled after this review.
+- `main` still has no branch protection and no ruleset, and merged branches are not deleted automatically.
+- Eleven Dependabot pull requests (#20 to #30) are open. Ten were opened against `7bc8c9d` and do not include the current checks.
 
 ## Progress since the previous review
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Security audits in the merge gate | Done | `ad61980` runs default audits as part of `Validate Prism` and isolates optional Trino findings. |
-| orjson | Removed | `823705d` moved the optional profile to Trino 0.341.0 and checks lock parity. |
-| Main branch controls | Prepared | `6824a57` added an importable ruleset in `.github/main-ruleset.json`. It is not applied. |
-| Image digests and candidate evidence | Done | `2a612e9` pins deployment images by digest and checks evidence against measured thresholds. `6a8e696` keeps tag-only upgrades working with older Helm values. |
-| Mixed workload checks | Done | `39601e1` repeats authenticated workloads and rejects incomplete or slower samples. |
-| Connector HTTP paths | Done | `44bc8ec` shares validated HTTPS targets across probes, REST pages and imports. |
-| Engine duplication | Partial | `f2a7415` shares Parquet path and graph boundaries and reuses Polars profile definitions. |
-| `agent.py` split | Partial | `4f777f8` moved orchestration and budgets to `agent_support/run.py`. `agent.py` has 1,160 lines, down from 1,548. |
-| Lint and format | Partial | `5c09477` enforces whole-directory checks for job admission and UI schedulers. Other directories check changed files only. |
-| Duplicate locale keys | Partial | `ff57ae9` separates exact translations and migrated relationship search labels. The inventory still reports 108 English groups, 20 of them exact in all 12 locales. |
-| Fixed waits | Partial | `a51601f` replaced several browser waits with state checks. About 440 `time.sleep` and `wait_for_timeout` calls remain. |
+| Browser workspace failure | Fixed on push | `7917825` waits for the active analysis and preparation disclosures before measuring their controls. |
+| DuckDB stall diagnostics | Done | `dfd2e31` records the active test, a watchdog stack and durations. `9a208b2` hardens watchdog reporting. `4870b29` closes DuckDB safely after interrupts. |
+| Stability monitoring | Added | `4fc0622` adds `tools/repository_health.py` and the daily `health.yml` workflow, which check consecutive hosted runs and dependency PR status. |
+| Performance budgets | Added | `15e96d7` collects hosted health, UI latency, memory and Trino evidence and enforces configured budgets. |
+| Release decisions | Added | `36a092e` binds release decisions to candidate evidence, baseline, operators and rollout checks. |
+| Duplicate locale keys | Exact groups done | `8bc0a53` merged all 20 exact groups. The inventory reports 10 groups that match after normalization and none that are exact. |
+| `agent.py` split | Partial | `e453c1f` extracted authorized result projection. `agent.py` has 942 lines, down from 1,160. |
+| Engine duplication | Partial | `4870b29` shares query admission and scalar conversion. |
+| Lint and format | Partial | `235dfa6` adds `backend/app/bootstrap` and `frontend/src/lib`. Three directories are covered in full. |
+| Fixed waits | Partial | About 440 `time.sleep` and `wait_for_timeout` calls remain. |
 
-## Phase 0: Restore a green `main` (days)
+## Phase 0: Confirm a stable `main` (days)
 
-Exit criterion: `Validate Prism` passes on `main` for a push and for two consecutive nightly runs.
+Exit criterion: one push and two consecutive scheduled runs of `Validate Prism` pass on the same `main` commit, and `Repository health` reports stable.
 
-| Item | Evidence | Action |
-| --- | --- | --- |
-| Browser workspace job fails | Both runs on `6a8e696` time out in `tools/ux_review_browser.py` at the mining page: `Locator.bounding_box` cannot find the model persistence checkbox. `a51601f` removed the fixed wait after navigation, so `closed.count()` can run before the collapsed settings render and skip opening them. | Wait for the `details` element that contains `.analysis-persist-option`, open it if closed, then measure the checkbox. Run the workspace browser job twice. |
-| DuckDB backend job hangs | The nightly DuckDB job ran into the 30-minute limit and was cancelled. The push run finished in 15 minutes, and Polars finished in 13. No log was kept for the cancelled job. | Add a per-test timeout with a stack dump (for example `pytest-timeout` or `faulthandler_timeout`) so a hang names the test. Fix the test once it is identified. |
+- Watch the next two nightly runs. A pushed commit restarts the count, so group documentation and maintenance commits.
+- If the DuckDB job stalls again, read the test name and stack from the Actions summary and fix that test before other work.
+- `tools/repository_health.py` lists pull requests through GitHub GraphQL, so it fails where only the REST API is available, such as some automation sessions. Add a REST fallback, or document that it needs an unrestricted GitHub CLI.
 
 ## Phase 1: Apply repository controls (days)
 
 Exit criterion: no commit reaches `main` without `Prism merge gate` passing.
 
-- Check the gate with a documentation-only PR, a passing code PR and a deliberately failing branch, as described in [release readiness](release-readiness.md#repository-controls). Phase 0 shows that direct pushes currently reach `main` without the gate.
-- A repository administrator imports `.github/main-ruleset.json`, confirms that it requires `Prism merge gate` and restricts bypass, and enables automatic branch deletion.
-- Triage the open Dependabot PRs. Merge the minor updates after the gate passes. Close or hold #20 (Python 3.15 base image) and #25 (`lucide-react` 1.x), which this roadmap defers. #26 only raises the FileLock floor to the version already locked.
+- Check the gate with a documentation-only PR, a dependency PR and a deliberately failing test PR, as the [implementation plan](implementation-plan.md) describes.
+- A repository administrator exports the current rules, imports `.github/main-ruleset.json`, confirms that it requires `Prism merge gate` and restricts bypass, and enables automatic branch deletion. After that, changes reach `main` only through pull requests, including documentation like this roadmap.
+- Triage the Dependabot PRs after asking Dependabot to rebase them on the current `main`:
+
+| PR | Gate on its base | Proposal |
+| --- | --- | --- |
+| #21 `setup-node` 7, #22 `setup-helm` 5, #23 `cache` 6 | Passed | Merge one at a time as separate Actions changes. |
+| #24 npm minor and patch group, #26 FileLock floor, #28 Azure Storage Blob | Passed | Rebase, then merge. #26 only raises the floor to the locked version. |
+| #27 FastAPI, #29 BigQuery Storage, #30 PyMySQL | Failed | Rebase. If the gate still fails, update the runtime lock with the new minimum and run the connector tests. |
+| #20 Python 3.15 base image | Failed | Close. Deferred below. |
+| #25 `lucide-react` 1.x | Passed | Hold for a UI review. Deferred below. |
 
 ## Phase 2: Release acceptance (one to two weeks)
 
@@ -56,21 +58,20 @@ Exit criterion: one candidate image passes the [acceptance matrix](acceptance-pl
 
 | Item | Current state | Action |
 | --- | --- | --- |
-| Container smoke | Baseline CI passed. Images can be pinned by digest. | Repeat with the release digest and record it in the candidate evidence. |
-| Recovery | The CronJob ships disabled. | Rehearse a restore on isolated infrastructure before enabling schedules. Record recovery point and elapsed time. |
-| Trino profile | The 0.341.0 lock audit passed. | Run the manual profile workflow against a temporary Trino server. |
-| Rollout | API, workers and dispatcher must change together. | Apply migrations first, then confirm one request ID spans HTTP, dispatch and retries across replicas. |
-| Performance | Repeated runs reject slow samples, but low-concurrency results vary. | Repeat on dedicated hardware before setting an SLA. |
-| Model provider and databases | Tested with a scripted SSE provider and local services. | Test the configured provider with approved synthetic inputs and each production database driver. |
+| Candidate evidence | Decisions are bound to candidate evidence and baseline. | Pin one candidate by commit and registry digest, and collect evidence in a fresh directory. |
+| Performance budgets | Checks exist, but `PRISM_RENDER_P95_MS` and `PRISM_LOAD_BASELINE_JSON` are not set, so PRs are not compared with a baseline. | Measure on dedicated hardware, approve the limits, and set both repository variables. |
+| Recovery | The CronJob ships disabled. | Rehearse a restore into an empty isolated target. Record recovery point and elapsed time before enabling schedules. |
+| Rollout | API, workers and dispatcher must change together. | Apply migrations first, check request tracing and user isolation on both replicas, and test a rollback against the upgraded schema. |
+| Model provider and databases | Tested with a scripted provider and local services. | Test the configured provider with approved synthetic inputs and each production database driver. |
 
 ## Phase 3: Maintainability (ongoing)
 
 Exit criterion: lint and format checks cover the whole repository, and timing-sensitive tests use condition-based waits.
 
 - Extend whole-directory Ruff, Biome and Prettier checks one directory per PR, separate from behavior changes.
-- Continue splitting `backend/app/agent.py`. Keep testing public imports and worker resume behavior.
-- Replace the remaining fixed waits with bounded state checks. When removing a wait, wait for the element the next step uses, not only for navigation to finish. The Phase 0 failure came from this gap.
-- Completed migration of 20 exact duplicate groups. Check new matches for field IDs and context.
+- Continue splitting `backend/app/agent.py`. Keep public imports, checkpoint behavior and resumption covered.
+- Replace the remaining fixed waits with bounded state checks. Wait for the element the next step uses, not only for navigation to finish. Preserve tests that measure elapsed time on purpose.
+- Review the 10 normalized duplicate locale groups by context. Preserve field and tool identifiers.
 - Continue consolidating DuckDB and Polars logic behind parity tests for nulls, time zones, decimal precision and cancellation.
 
 ## Deferred
