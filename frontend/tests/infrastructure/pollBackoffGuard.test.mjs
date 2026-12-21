@@ -13,7 +13,7 @@ test('beforeunload guard registers only while dirty',async()=>{
  let cleanup,deps;
  const react={useEffect:(fn,d)=>{deps=d;cleanup=fn();}};
  globalThis.__react=react;
- const mod=await load('../../src/lib/useBeforeUnloadGuard.ts',s=>s.replace("import {useEffect} from 'react';","const {useEffect}=globalThis.__react;"));
+ const mod=await load('../../src/lib/useBeforeUnloadGuard.ts',s=>s.replace(/import\s*\{\s*useEffect\s*\}\s*from\s*['"]react['"];?/,"const {useEffect}=globalThis.__react;"));
  const fire=()=>{const e=new Event('beforeunload',{cancelable:true});win.dispatchEvent(e);return e.defaultPrevented;};
  mod.useBeforeUnloadGuard(false);assert.equal(fire(),false);
  mod.useBeforeUnloadGuard(true);assert.equal(fire(),true);assert.deepEqual(deps,[true]);
