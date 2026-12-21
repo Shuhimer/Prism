@@ -6,7 +6,14 @@ The [implementation plan](implementation-plan.md) updates sequencing and identif
 
 This roadmap is based on a review of `main` at commit `4d16b4b` on 2026-12-21. It replaces the review of `6a8e696` from the same day. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
-## Current state
+## Implementation since 7b3c2d7
+
+- The REST health report checks scheduled evidence separately from its display window. The [implementation plan](implementation-plan.md) includes read-only PR, policy and restoration checks and optional enforcement of both performance settings.
+- The release decision checks an independently approved baseline and requires the migration and rollback records to identify the same previous release.
+- Agent metadata collection and table page construction now have dedicated modules. Both engines agree on filtered totals beyond the last column. The Q-Q browser test waits for the drawn surface and transitions. Formatting now covers the modeling directory. The [locale review](localization-inventory.md) retains the ten normalized groups for context.
+- Hosted nightlies, administrator activation, dependency merges and deployment rehearsals remain separate milestones.
+
+## State at the 4d16b4b review
 
 - `main` is green on push. `Validate Prism` passed on `51b671c` and on `4d16b4b`, including both backend engines, both browser shards, cluster, the Python and npm audits and `Prism merge gate`. The Trino profile audit also passed.
 - No scheduled run has covered the fixes yet. The last nightly run, on `6a8e696`, failed. The first daily `Repository health` run is scheduled after this review.
@@ -34,7 +41,7 @@ Exit criterion: one push and two consecutive scheduled runs of `Validate Prism` 
 
 - Watch the next two nightly runs. A pushed commit restarts the count, so group documentation and maintenance commits.
 - If the DuckDB job stalls again, read the test name and stack from the Actions summary and fix that test before other work.
-- `tools/repository_health.py` lists pull requests through GitHub GraphQL, so it fails where only the REST API is available, such as some automation sessions. Add a REST fallback, or document that it needs an unrestricted GitHub CLI.
+- REST migration complete. Check the phase status and run IDs in the Actions summary.
 
 ## Phase 1: Apply repository controls (days)
 

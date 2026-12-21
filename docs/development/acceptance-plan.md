@@ -81,7 +81,7 @@ Attach the commit, image digests, environment, sanitized reports, skipped checks
 
 Use clean checkouts of the baseline and candidate, a fresh private directory per revision, and identical dedicated hardware, runtime limits, browser, seed and workload settings. Agree on the recovery and load limits and connector scope before testing. Pull the candidate by its registry manifest digest and use that same immutable reference for the image smoke and isolated rollout. The fixture-based cluster suite starts processes from the checkout. Follow it with the rollout checks against the pinned image on the target platform.
 
-Set absolute paths for `EVIDENCE` and `BASELINE`. Set `CANDIDATE` to the pulled `repository@sha256:…` reference, `IMAGE_DIGEST` to its manifest digest, `PREVIOUS_DIGEST` to the approved rollback image manifest digest, and `BASE_COMMIT` and `BASE_IMAGE_ID` to the baseline commit and local Docker image ID. Set `TEST_ENVIRONMENT` to an opaque identifier for the common load environment and keep its configuration with the private run record. Set `RESTORE_LIMIT` and `AGE_LIMIT` in seconds, and `REGRESSION_LIMIT`, `FLOW_LIMIT`, and `OPERATION_LIMIT` to the approved percentage and absolute budgets. Keep raw reports and evidence references private.
+Independently select and record the approved baseline commit and image ID and the previous release digest before collecting evidence. The baseline may be a different release from the rollback target. Verify the previous-release snapshots and rollback image correspond to that approved digest. Set absolute paths for `EVIDENCE` and `BASELINE`. Set `CANDIDATE` to the pulled `repository@sha256:…` reference, `PREVIOUS_DIGEST` to the approved rollback image manifest digest, and `BASE_COMMIT` and `BASE_IMAGE_ID` to the baseline commit and local Docker image ID. Set `TEST_ENVIRONMENT` to an opaque identifier for the common load environment and keep its configuration with the private run record. Set `RESTORE_LIMIT` and `AGE_LIMIT` in seconds, and `REGRESSION_LIMIT`, `FLOW_LIMIT`, and `OPERATION_LIMIT` to the approved percentage and absolute budgets. Keep raw reports and evidence references private.
 
 ### Capture the reports
 
@@ -134,7 +134,7 @@ Save `operations.json` with an `owners` object keyed by `release`, `qa`, `operat
 | Check | Evidence for a pass |
 | --- | --- |
 | `dependency-audits` | Candidate Python and npm audit outcomes from the required release checks. |
-| `previous-release-migration` | Upgrade representative SQLite and PostgreSQL + S3 snapshots. Verify repeatability, ownership, schedules, links, signed models and data after restart. |
+| `previous-release-migration` | Upgrade representative SQLite and PostgreSQL + S3 snapshots from the approved previous release. Add its `previous_image_digest`. Verify repeatability, ownership, schedules, links, signed models and data after restart. |
 | `cross-replica-tracing` | Apply migrations before starting the pinned API, workers and dispatcher. Follow one request ID through submission, dispatch and a real retry across replicas. Verify only one result was published and inspect sanitized logs. |
 | `restored-application` | On the verified isolated restore, check representative data reads, export, signed-model inference and allowed and denied board access. Keep traffic closed during rehearsal. |
 | `rollback` | Rehearse the approved prior image against the upgraded schema, or restore a compatible recovery point and then rehearse it. Add `previous_image_digest` and `method` with `image-rollback` or `restore-and-rollback`. |
@@ -149,10 +149,11 @@ For a provider or Trino outside the approved scope, use `"status":"skipped"` and
 
 ### Bind and decide
 
-Create each manifest after collecting reports from its checkout and environment. The candidate manifest binds the commit, local image ID and registry manifest digest to the SHA-256 of each report. The baseline manifest binds the mixed-load report to its independently identified baseline. The manifest records operator provenance and lets the checker detect replaced report bytes. Keep the manifests with the original reports.
+Create each manifest after collecting reports from its checkout and environment. The candidate manifest binds the commit, local image ID and registry manifest digest to the SHA-256 of each report. The baseline manifest binds the mixed-load report to its independently identified baseline. The manifest records operator provenance and lets the checker detect replaced report bytes. It does not prove that a report was produced by the named image or that the local image ID corresponds to the registry digest. Verify those associations from the pull and deployment records independently. Keep the manifests with the original reports.
 
 ```bash
 COMMIT="$(git rev-parse HEAD)"
+IMAGE_DIGEST="${CANDIDATE##*@}"
 IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$CANDIDATE")"
 python tools/release_evidence.py manifest "$BASELINE" --baseline --commit "$BASE_COMMIT" \
   --image-id "$BASE_IMAGE_ID" --environment "$TEST_ENVIRONMENT" > "$BASELINE/manifest.json"
@@ -160,6 +161,7 @@ python tools/release_evidence.py manifest "$EVIDENCE" --commit "$COMMIT" --image
   --image-digest "$IMAGE_DIGEST" --environment "$TEST_ENVIRONMENT" > "$EVIDENCE/manifest.json"
 
 python tools/release_evidence.py "$EVIDENCE" --baseline "$BASELINE" \
+  --baseline-commit "$BASE_COMMIT" --baseline-image-id "$BASE_IMAGE_ID" \
   --commit "$COMMIT" --image-id "$IMAGE_ID" --image-digest "$IMAGE_DIGEST" \
   --previous-image-digest "$PREVIOUS_DIGEST" --max-rehearsal-seconds "$RESTORE_LIMIT" \
   --max-snapshot-age-seconds "$AGE_LIMIT" --max-regression-percent "$REGRESSION_LIMIT" \

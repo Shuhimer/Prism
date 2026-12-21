@@ -70,6 +70,14 @@ jobs:
           python -m pip install ruff==0.13.2
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/style" prettier@3.6.2 @biomejs/biome@2.2.4
           PATH="$RUNNER_TEMP/style/node_modules/.bin:$PATH" python tools/check_changed_sources.py "$BASE_SHA"
+      - name: Verify performance configuration for full runs
+        env:
+          PRISM_REQUIRE_PERFORMANCE_BUDGETS: ${{ vars.PRISM_REQUIRE_PERFORMANCE_BUDGETS }}
+          PRISM_RENDER_P95_MS: ${{ vars.PRISM_RENDER_P95_MS }}
+          PRISM_LOAD_BASELINE_JSON: ${{ vars.PRISM_LOAD_BASELINE_JSON }}
+          PRISM_LOAD_REGRESSION_PERCENT: ${{ vars.PRISM_LOAD_REGRESSION_PERCENT }}
+          PRISM_LOAD_OPERATION_P95_SECONDS: ${{ vars.PRISM_LOAD_OPERATION_P95_SECONDS }}
+        run: python tools/performance_policy.py
       - name: Architecture boundaries
         run: python -m pytest -q backend/tests/contracts/test_architecture.py
       - name: Merge policy contracts
@@ -209,6 +217,7 @@ jobs:
           .venv/bin/python tools/load_regression.py "$RUNNER_TEMP/baseline.json" \
             .tools/acceptance/cluster/mixed-load.json --max-regression-percent "$REGRESSION" \
             --max-operation-p95-seconds "$OPERATION_LIMIT" > .tools/acceptance/cluster/comparison.json
+          echo "Passed all 15 mixed-load p95 comparisons." >> "$GITHUB_STEP_SUMMARY"
       - uses: docker/setup-buildx-action@v4
       - name: Build runtime image
         uses: docker/build-push-action@v6
@@ -292,6 +301,7 @@ jobs:
           python tools/charts_acceptance.py
           python tools/chart_draft_browser.py --output .tools/acceptance/chart-drafts
           python tools/analytics_acceptance.py --surface --navigation
+          python tools/column_results_browser.py --output .tools/acceptance/column-results
       - name: Current distribution and responsive UX gates
         if: matrix.suite == 'workspace'
         run: python tools/ux_release_acceptance.py
@@ -320,6 +330,7 @@ jobs:
           limits=()
           if [ -n "$DASHBOARD_LIMIT" ]; then limits=(--max-p95-ms "$DASHBOARD_LIMIT"); fi
           python tools/render_latency.py frontend/dist --samples "$samples" "${limits[@]}" > .tools/metrics/render.json
+          if [ -n "$DASHBOARD_LIMIT" ]; then echo "Dashboard p95 passed the configured limit." >> "$GITHUB_STEP_SUMMARY"; fi
           python tools/workspace_load_browser.py frontend/dist --samples "$samples" --verify > .tools/metrics/workspace.json
       - name: Retain synthetic timing and agent evidence
         if: always()

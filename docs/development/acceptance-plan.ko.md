@@ -81,7 +81,7 @@ PRISM_RUN_CLUSTER_TESTS=1 PRISM_RUN_BACKUP_TESTS=1 PRISM_RUN_MIXED_LOAD_TESTS=1 
 
 기준 버전과 후보 버전의 깨끗한 체크아웃을 준비합니다. 리비전마다 새 비공개 디렉터리를 만들고 같은 전용 장비, 자원 제한, 브라우저, 난수 시드와 부하 설정을 사용합니다. 시험 전에 복구 및 부하 한도와 연결자 범위를 정합니다. 레지스트리 매니페스트 다이제스트로 후보를 받은 뒤 이미지 검사와 격리된 배포에 같은 불변 참조를 사용합니다. 클러스터 픽스처 시험은 체크아웃에서 프로세스를 실행합니다. 이어서 대상 플랫폼에서 고정한 이미지로 배포 검사를 수행합니다.
 
-`EVIDENCE`와 `BASELINE`을 절대 경로로 지정합니다. `CANDIDATE`에는 받은 `repository@sha256:…` 참조를, `IMAGE_DIGEST`에는 후보 매니페스트 다이제스트를, `PREVIOUS_DIGEST`에는 승인된 롤백 이미지 매니페스트 다이제스트를 지정합니다. `BASE_COMMIT`과 `BASE_IMAGE_ID`에는 기준 커밋과 로컬 Docker 이미지 ID를 지정합니다. 동일 부하 환경을 식별하는 `TEST_ENVIRONMENT`를 정하고 환경 설정은 비공개 실행 기록에 남깁니다. `RESTORE_LIMIT`과 `AGE_LIMIT`는 초 단위로 지정하고 `REGRESSION_LIMIT`, `FLOW_LIMIT`, `OPERATION_LIMIT`에는 승인된 백분율과 절대 한도를 지정합니다. 원본 보고서와 증빙 참조는 비공개로 보관합니다.
+증빙 수집 전에 승인된 기준 커밋과 이미지 ID, 이전 릴리스 다이제스트를 독립적으로 선정해 기록합니다. 기준 버전은 롤백 대상과 다를 수 있습니다. 이전 릴리스 스냅샷과 롤백 이미지가 승인된 다이제스트에 해당하는지 확인합니다. `EVIDENCE`와 `BASELINE`을 절대 경로로 지정합니다. `CANDIDATE`에는 받은 `repository@sha256:…` 참조를, `PREVIOUS_DIGEST`에는 승인된 롤백 이미지 매니페스트 다이제스트를 지정합니다. `BASE_COMMIT`과 `BASE_IMAGE_ID`에는 기준 커밋과 로컬 Docker 이미지 ID를 지정합니다. 동일 부하 환경을 식별하는 `TEST_ENVIRONMENT`를 정하고 환경 설정은 비공개 실행 기록에 남깁니다. `RESTORE_LIMIT`과 `AGE_LIMIT`는 초 단위로 지정하고 `REGRESSION_LIMIT`, `FLOW_LIMIT`, `OPERATION_LIMIT`에는 승인된 백분율과 절대 한도를 지정합니다. 원본 보고서와 증빙 참조는 비공개로 보관합니다.
 
 ### 보고서 수집
 
@@ -134,7 +134,7 @@ PRISM_RUN_LOCAL_SERVICES=1 PYTHONPATH=backend .trino/bin/python -m pytest -q \
 | 검증 항목 | 통과 증빙 |
 | --- | --- |
 | `dependency-audits` | 출시 후보의 필수 Python 및 npm 감사 결과 |
-| `previous-release-migration` | 대표 SQLite 및 PostgreSQL + S3 스냅샷 업그레이드. 반복 실행 후 재시작하여 소유권, 일정, 링크, 모델 서명과 데이터를 검증합니다. |
+| `previous-release-migration` | 승인된 이전 릴리스의 대표 SQLite 및 PostgreSQL + S3 스냅샷을 업그레이드하고 해당 `previous_image_digest`를 추가합니다. 반복 실행 후 재시작하여 소유권, 일정, 링크, 모델 서명과 데이터를 검증합니다. |
 | `cross-replica-tracing` | 고정한 API·워커·디스패처를 시작하기 전에 마이그레이션합니다. 복제본을 오가는 제출, 전달과 실제 재시도에서 한 요청 ID를 추적합니다. 결과가 한 번만 게시되고 로그에 민감 정보가 없는지 검증합니다. |
 | `restored-application` | 검증한 격리 복원 대상에서 대표 데이터 조회와 내보내기, 서명 모델 추론, 보드 접근 허용 및 거부를 확인합니다. 모의 복구 중에는 트래픽을 차단합니다. |
 | `rollback` | 업그레이드한 스키마에서 승인된 이전 이미지로 복귀하거나 호환되는 복구 지점을 복원한 뒤 복귀합니다. `previous_image_digest`와 `method`를 추가하고 `method`는 `image-rollback` 또는 `restore-and-rollback`으로 지정합니다. |
@@ -149,10 +149,11 @@ PRISM_RUN_LOCAL_SERVICES=1 PYTHONPATH=backend .trino/bin/python -m pytest -q \
 
 ### 증빙 연결과 출시 판단
 
-각 체크아웃과 환경에서 보고서를 수집한 뒤 매니페스트를 생성합니다. 후보 매니페스트는 커밋, 로컬 이미지 ID, 레지스트리 매니페스트 다이제스트와 각 보고서의 SHA-256을 연결합니다. 기준 매니페스트는 독립적으로 확인한 기준 버전과 혼합 부하 보고서를 연결합니다. 검사 도구는 운영자가 기록한 출처를 사용해 보고서 바이트가 교체됐는지 확인합니다. 매니페스트는 원본 보고서와 같이 보관합니다.
+각 체크아웃과 환경에서 보고서를 수집한 뒤 매니페스트를 생성합니다. 후보 매니페스트는 커밋, 로컬 이미지 ID, 레지스트리 매니페스트 다이제스트와 각 보고서의 SHA-256을 연결합니다. 기준 매니페스트는 독립적으로 확인한 기준 버전과 혼합 부하 보고서를 연결합니다. 검사 도구는 운영자가 기록한 출처를 사용해 보고서 바이트가 교체됐는지 확인합니다. 매니페스트만으로 보고서가 지정된 이미지에서 생성됐는지 또는 로컬 이미지 ID가 레지스트리 다이제스트와 일치하는지 증명할 수 없으므로 이미지 다운로드 및 배포 기록에서 별도로 확인합니다. 매니페스트는 원본 보고서와 같이 보관합니다.
 
 ```bash
 COMMIT="$(git rev-parse HEAD)"
+IMAGE_DIGEST="${CANDIDATE##*@}"
 IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$CANDIDATE")"
 python tools/release_evidence.py manifest "$BASELINE" --baseline --commit "$BASE_COMMIT" \
   --image-id "$BASE_IMAGE_ID" --environment "$TEST_ENVIRONMENT" > "$BASELINE/manifest.json"
@@ -160,6 +161,7 @@ python tools/release_evidence.py manifest "$EVIDENCE" --commit "$COMMIT" --image
   --image-digest "$IMAGE_DIGEST" --environment "$TEST_ENVIRONMENT" > "$EVIDENCE/manifest.json"
 
 python tools/release_evidence.py "$EVIDENCE" --baseline "$BASELINE" \
+  --baseline-commit "$BASE_COMMIT" --baseline-image-id "$BASE_IMAGE_ID" \
   --commit "$COMMIT" --image-id "$IMAGE_ID" --image-digest "$IMAGE_DIGEST" \
   --previous-image-digest "$PREVIOUS_DIGEST" --max-rehearsal-seconds "$RESTORE_LIMIT" \
   --max-snapshot-age-seconds "$AGE_LIMIT" --max-regression-percent "$REGRESSION_LIMIT" \

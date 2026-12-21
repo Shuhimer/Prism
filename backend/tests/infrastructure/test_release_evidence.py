@@ -124,6 +124,7 @@ def bundle(tmp_path):
         name: dict(status="passed", owner="owner", evidence_ref="private-check-reference")
         for name in (*OPERATIONS_CHECKS, "trino", "provider")
     }
+    checks["previous-release-migration"].update(previous_image_digest=PREVIOUS)
     checks["rollback"].update(method="image-rollback", previous_image_digest=PREVIOUS)
     for name in ("trino", "provider"):
         checks[name].update(status="skipped", reason="outside-release-scope")
@@ -145,6 +146,7 @@ def run(bundle, *options):
     proc = subprocess.run(
         [
             sys.executable, str(TOOL), str(folder), "--baseline", str(baseline),
+            "--baseline-commit", BASE_REVISION, "--baseline-image-id", BASE_IMAGE,
             "--commit", REVISION, "--image-id", IMAGE, "--image-digest", DIGEST,
             "--previous-image-digest", PREVIOUS,
             "--max-rehearsal-seconds", "30", "--max-snapshot-age-seconds", "180",
@@ -285,3 +287,26 @@ def test_smoke_artifact_allowlist(bundle, tmp_path, monkeypatch):
     )
     record = json.loads((tmp_path / "out/image-smoke.json").read_text())
     assert record["image_id"] == IMAGE and "image" not in record
+
+
+def test_baseline_identity_must_match_independent_selection(bundle):
+    _, baseline = bundle
+    data = json.loads((baseline / "manifest.json").read_text())
+    data["commit"] = "1" * 40
+    (baseline / "manifest.json").write_text(json.dumps(data))
+    assert "baseline" in run(bundle)[1]["failed_or_missing"]
+    data["commit"] = BASE_REVISION
+    data["image_id"] = "sha256:" + "2" * 64
+    (baseline / "manifest.json").write_text(json.dumps(data))
+    assert "baseline" in run(bundle)[1]["failed_or_missing"]
+
+
+@pytest.mark.parametrize("check_name", ["previous-release-migration", "rollback"])
+def test_previous_release_checks_must_match_approved_digest(bundle, check_name):
+    folder, _ = bundle
+    path = folder / "operations.json"
+    data = json.loads(path.read_text())
+    data["checks"][check_name]["previous_image_digest"] = DIGEST
+    path.write_text(json.dumps(data))
+    manifest(folder)
+    assert "operations" in run(bundle)[1]["failed_or_missing"]

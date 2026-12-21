@@ -1,3 +1,4 @@
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -164,3 +165,33 @@ def test_rejects_incomplete_or_incomparable_reports(reports, capsys, fault):
 
     assert exc.value.code == 2
     assert 'error:' in capsys.readouterr().err
+
+
+def test_budget_configuration(monkeypatch, capsys, tmp_path):
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    policy = load_module("performance_policy", ROOT / "tools/performance_policy.py")
+    for key in list(os.environ):
+        if key.startswith("PRISM_"):
+            monkeypatch.delenv(key)
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert policy.main() == 0
+    assert "::warning::" in capsys.readouterr().out
+    monkeypatch.setenv("PRISM_REQUIRE_PERFORMANCE_BUDGETS", "true")
+    assert policy.main() == 1
+    report = release_load.summarize_mixed_load([round_samples(1)], 1)
+    report["private"] = "hidden detail"
+    monkeypatch.setenv("PRISM_LOAD_BASELINE_JSON", json.dumps(report))
+    assert policy.main() == 1
+    monkeypatch.setenv("PRISM_RENDER_P95_MS", "3200")
+    assert policy.main() == 0
+    assert "hidden detail" not in capsys.readouterr().out + summary.read_text()
+    for key, value in [
+        ("PRISM_RENDER_P95_MS", "0"),
+        ("PRISM_LOAD_REGRESSION_PERCENT", "nan"),
+        ("PRISM_LOAD_OPERATION_P95_SECONDS", "-3"),
+        ("PRISM_REQUIRE_PERFORMANCE_BUDGETS", "typo"),
+        ("PRISM_LOAD_BASELINE_JSON", "{}"),
+    ]:
+        with pytest.raises(ValueError, match=key):
+            policy.inspect({key: value})

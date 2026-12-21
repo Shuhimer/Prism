@@ -255,6 +255,8 @@ def operations_record(report, previous_digest, required, optional):
         or checks.keys() != required | optional
     ):
         raise ValueError("Incomplete ownership or check inventory")
+    if checks["previous-release-migration"].get("previous_image_digest") != previous_digest:
+        raise ValueError("Migration did not use the approved previous release")
     rollback = checks["rollback"]
     if (
         rollback.get("previous_image_digest") != previous_digest
@@ -274,7 +276,7 @@ def operations_record(report, previous_digest, required, optional):
     return owners, skipped, failures
 
 
-def check(folder, baseline, candidate, image_digest, previous_digest, recovery_limit, age_limit,
+def check(folder, baseline, baseline_expected, candidate, image_digest, previous_digest, recovery_limit, age_limit,
           load_limits, live, trino, database_drivers):
     failures = []
     measurements = {}
@@ -291,7 +293,7 @@ def check(folder, baseline, candidate, image_digest, previous_digest, recovery_l
         manifest = None
         failures.append("candidate-manifest")
     try:
-        base_manifest = read_manifest(baseline, "baseline")
+        base_manifest = read_manifest(baseline, "baseline", baseline_expected)
         baseline_identity = identity(base_manifest["commit"], base_manifest["image_id"])
         if baseline_identity["image_id"] == candidate["image_id"]:
             raise ValueError("Baseline and candidate must use different images")
@@ -434,6 +436,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--baseline-commit", required=True, help="Independently identified baseline commit")
+    parser.add_argument("--baseline-image-id", required=True, help="Independently identified baseline local image ID")
     parser.add_argument("--commit", required=True)
     parser.add_argument("--image-id", required=True, help="Local Docker image ID")
     parser.add_argument("--image-digest", required=True, help="Candidate registry manifest digest")
@@ -450,6 +454,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         candidate = identity(args.commit, args.image_id)
+        baseline_expected = identity(args.baseline_commit, args.baseline_image_id)
     except ValueError as exc:
         parser.error(str(exc))
     if any(not IMAGE.fullmatch(value) for value in (args.image_digest, args.previous_image_digest)):
@@ -466,7 +471,7 @@ def main(argv=None):
         "max_operation_p95_seconds": args.max_operation_p95_seconds,
     }
     report = check(
-        args.folder, args.baseline, candidate, args.image_digest, args.previous_image_digest,
+        args.folder, args.baseline, baseline_expected, candidate, args.image_digest, args.previous_image_digest,
         args.max_rehearsal_seconds, args.max_snapshot_age_seconds, load_limits, args.require_live,
         args.require_trino, args.database_driver,
     )

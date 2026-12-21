@@ -8,7 +8,6 @@ permissions:
   actions: read
   pull-requests: read
   checks: read
-  statuses: read
 jobs:
   inspect:
     runs-on: ubuntu-latest
@@ -24,6 +23,8 @@ jobs:
           python3 tools/repository_health.py --repo "$GITHUB_REPOSITORY" > health.json
           {
             echo '### Repository health'
+            jq -r '"**Phase 0** \(.phase_zero_status) on `\(.revision)` (push passed: \(.push_passed), consecutive green nights: \(.green_nights))."' health.json
+            echo
             echo '~~~json'
             cat health.json
             echo '~~~'

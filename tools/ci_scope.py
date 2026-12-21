@@ -16,6 +16,9 @@ AUDIT_PATHS = {
     "frontend/package-lock.json",
     "frontend/package.json",
     "tools/ci_gate.sh",
+    "tools/performance_policy.py",
+    "tools/load_regression.py",
+    "tools/render_latency.py",
     "tools/ci_scope.py",
 }
 

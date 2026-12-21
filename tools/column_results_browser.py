@@ -45,7 +45,7 @@ def main():
                         assert [r['status'] for r in job['result']['analysis']['column_results']]==(['succeeded']*24 if method=='qq_wide' else ['succeeded']*3+['failed' if method=='normality' else 'succeeded'])
                         jobs[method]=job
                 with sync_playwright() as pw:
-                    browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+                    browser=pw.chromium.launch(executable_path=os.environ.get('PRISM_CHROMIUM_PATH') or shutil.which('chromium'),args=['--no-sandbox'])
                     page=browser.new_page(viewport={'width':1440,'height':900},locale='ko-KR');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                     try:
                         page.goto(url+'/?view=work');page.locator('#library-data-tab').click();page.locator('.dataset-list button').filter(has_text='Column comparison fixture').click()
@@ -102,11 +102,12 @@ def main():
                         page.locator('.analysis-result-actions select').select_option('table')
                         page.locator('.analysis-result-actions').get_by_role('button',name=L('Send to dashboard'),exact=True).click()
                         def saved_widgets(expected):
-                            for _ in range(100):
+                            deadline=time.monotonic()+10
+                            while time.monotonic()<deadline:
                                 boards=page.request.get(url+'/api/dashboards').json()
                                 found=next((b for b in boards if len([w for w in b['widgets'] if w.get('runId') in [j['id'] for j in jobs.values()]])>=expected),None)
                                 if found:return found
-                                page.wait_for_timeout(100)
+                                time.sleep(.1)  # Poll the persisted API state until the deadline.
                             raise AssertionError('Saved widgets were not persisted')
                         board=saved_widgets(1)
                         widget=next(w for w in board['widgets'] if w.get('runId')==jobs['normality']['id'])
@@ -116,8 +117,8 @@ def main():
                         restore('qq')
                         expect(area.locator('.chart-canvas')).to_have_count(1)
                         expect(area.get_by_role('listbox',name=L('Result column'),exact=True)).to_be_visible()
-                        page.evaluate('window.scrollTo(0,0)')
-                        page.wait_for_timeout(150)
+                        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+                        page.wait_for_function('window.scrollY === 0')
                         page_scroll=page.evaluate('scrollY')
                         area.locator('[role=option][data-column-index="1"]').click()
                         expect(area.locator('[role=option][data-column-index="1"]')).to_have_attribute('aria-selected','true')
@@ -127,9 +128,19 @@ def main():
                         expect(chart).to_be_visible()
                         assert area.locator('.column-result-reading .result-interpretation').count()==1
                         desktop_layouts={}
-                        def desktop_layout(width,height):
+                        def resize_and_wait(width,height):
                             page.set_viewport_size({'width':width,'height':height})
-                            page.wait_for_timeout(150)
+                            # ResizeObserver updates ECharts on a later frame. Wait for the
+                            # rendered surface to match its container before measuring it.
+                            page.wait_for_function('''() => {
+                                const node=document.querySelector('.column-result-plot .chart-canvas');
+                                const surface=node?.firstElementChild;
+                                if (!node || !surface || node.dataset.chartReady !== 'true') return false;
+                                const a=node.getBoundingClientRect(), b=surface.getBoundingClientRect();
+                                return a.width>0 && a.height>0 && Math.abs(a.width-b.width)<1 && Math.abs(a.height-b.height)<1;
+                            }''', timeout=15000)
+                        def desktop_layout(width,height):
+                            resize_and_wait(width,height)
                             nav=area.locator('.column-result-toolbar')
                             reading=area.locator('.column-result-reading')
                             plot=area.locator('.column-result-plot')
@@ -148,8 +159,7 @@ def main():
                             desktop_layout(width,height)
                             page.screenshot(path=str(args.output/name))
                         bounds=desktop_layouts['1440']['chart']
-                        page.set_viewport_size({'width':780,'height':900})
-                        page.wait_for_timeout(150)
+                        resize_and_wait(780,900)
                         selector=area.locator('.column-result-toolbar').bounding_box()
                         reading=area.locator('.column-result-reading .result-interpretation').bounding_box()
                         narrow_chart=chart.bounding_box()
@@ -157,8 +167,7 @@ def main():
                         assert reading['y']>=narrow_chart['y']+narrow_chart['height']-1, 'Show the plot before the longer reading on narrow screens'
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Column result caused horizontal overflow'
                         page.screenshot(path=str(args.output/'02b-selected-qq-narrow.png'))
-                        page.set_viewport_size({'width':390,'height':844})
-                        page.wait_for_timeout(150)
+                        resize_and_wait(390,844)
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Mobile list caused horizontal overflow'
                         expect(area.get_by_role('listbox',name=L('Result column'),exact=True)).to_be_visible()
                         page.screenshot(path=str(args.output/'02c-selected-qq-mobile.png'))
@@ -206,8 +215,7 @@ def main():
                             assert_anchors(before,'Clearing column search')
                             assert page.evaluate('scrollY')==position, 'Filtering or selecting moved the desktop page'
                             wide_anchor_checks.append(width)
-                        page.set_viewport_size({'width':1440,'height':900})
-                        page.wait_for_timeout(150)
+                        resize_and_wait(1440,900)
                         assert wide_list.evaluate('(node)=>node.scrollHeight>node.clientHeight'), 'Wide list must scroll within its own pane'
                         page_scroll=page.evaluate('scrollY')
                         wide_list.get_by_role('option',selected=True).focus()
@@ -231,7 +239,13 @@ def main():
                         page.screenshot(path=str(args.output/'04-wide-column-list.png'))
                         page.get_by_role('button',name=L('다크 테마'),exact=True).click()
                         expect(page.locator('html')).to_have_attribute('data-theme','dark')
-                        page.wait_for_timeout(200)  # Measure after the button background transition settles.
+                        # Measure the final CSS color after the selected option's transition.
+                        page.wait_for_function('''() => {
+                            const selected=document.querySelector('.column-result-toolbar [role=option][aria-selected=true]');
+                            if (!selected) return false;
+                            getComputedStyle(selected).backgroundColor;
+                            return selected.getAnimations().every(animation => animation.playState !== 'running' && animation.playState !== 'pending');
+                        }''', timeout=5000)
                         selected_contrast=wide_list.get_by_role('option',selected=True).evaluate(r'''node=>{
                           const style=getComputedStyle(node),rgb=value=>value.match(/[\d.]+/g).slice(0,3).map(Number),lum=value=>rgb(value).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
                           const a=lum(style.color),b=lum(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
