@@ -19,12 +19,25 @@ with sync_playwright() as p:
         # The workspace opens on data management; charts start in the chart builder.
         navigation_item(page,'차트 빌더').click()
         page.locator('.chart-preview canvas').first.wait_for()
-        for column in ('revenue','cost'):
+        send = page.get_by_role('button', name='대시보드로 보내기', exact=True)
+        for count, column in enumerate(('revenue', 'cost'), start=1):
             select_value(page.get_by_label('측정값',exact=True),column)
-            page.get_by_role('button',name='대시보드로 보내기',exact=True).click()
+            # The send operation persists asynchronously. Await both the server
+            # receipt and the end of the UI save before switching screens.
+            with page.expect_response(lambda r: '/api/dashboards/' in r.url
+                                      and r.request.method == 'PUT'
+                                      and len(r.request.post_data_json.get('widgets', [])) == count) as saved:
+                send.click()
+            assert saved.value.ok, saved.value.status
+            assert len(saved.value.json()['widgets']) == count
+            expect(send).to_be_enabled()
         navigation_item(page,'대시보드 빌더').click()
-        shelf=page.get_by_role('button',name='위젯 목록 펼치기 · 미배치 2개',exact=True)
-        if shelf.count():shelf.click()
+        shelf = page.locator('button[aria-controls="dashboard-object-shelf"]')
+        expect(shelf).to_be_visible()
+        expect(shelf.locator('.dashboard-toolbar-count')).to_have_text('2')
+        if shelf.get_attribute('aria-expanded') == 'false':
+            shelf.click()
+        expect(page.locator('#dashboard-object-shelf')).to_be_visible()
         # Wait for both sent widgets; each placement removes one place action.
         place=page.locator('.shelf-card').get_by_role('button',name='배치',exact=True)
         for remaining in (2,1):
