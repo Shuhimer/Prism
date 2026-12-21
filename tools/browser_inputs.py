@@ -29,9 +29,10 @@ def select_value(control,value):
         raise
 
 def open_node_properties(scope):
-    closed=scope.locator('.prepare-node-metadata:not([open]) > summary')
-    if closed.count():
-        closed.click()
+    properties=scope.locator('.prepare-node-metadata')
+    expect(properties).to_be_visible(timeout=15000)
+    if properties.get_attribute('open') is None:
+        properties.locator(':scope > summary').click()
 
 
 def select_diagnostic(control, value):

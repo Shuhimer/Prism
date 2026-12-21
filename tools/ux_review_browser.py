@@ -58,9 +58,11 @@ with sync_playwright() as pw:
             check_icons()
             if name=='mining':
                 # Model persistence lives in the collapsed optional model settings.
-                closed=page.locator('details:has(.analysis-persist-option):not([open]) > summary')
-                if closed.count():closed.first.click()
+                settings=page.locator('details.analysis-optional-settings:has(.analysis-persist-option)')
+                expect(settings).to_be_visible(timeout=15000)
+                if settings.get_attribute('open') is None:settings.locator('> summary').click()
                 checkbox=page.get_by_role('checkbox',name=L('모델 보관 · 전체 행 결과 데이터셋 만들기'),exact=True)
+                expect(checkbox).to_be_visible()
                 box=checkbox.bounding_box();assert 16<=box['width']<=20 and 16<=box['height']<=20,(width,box)
                 assert checkbox.locator('xpath=..').evaluate('(n)=>parseFloat(getComputedStyle(n).fontSize)>=12')
             if width==1440 and name in ['builder','statistics','mining']:
@@ -170,7 +172,7 @@ with sync_playwright() as pw:
     # Search/filter a column outside the current window; the backend must use all rows.
     name='UX-wide-'+str(time.time_ns())+'.csv'
     csv=','.join(f'c{i}' for i in range(325))+'\n'+''.join(','.join([str(i)]*325)+'\n' for i in range(80))
-    response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':name,'mimeType':'text/csv','buffer':csv.encode()}});assert response.ok,response.text()
+    response=page.request.post(args.url+'/api/datasets',multipart={'file':{'name':name,'mimeType':'text/csv','buffer':csv.encode()}},timeout=120000);assert response.ok,response.text()
     page.reload();go('데이터 탐색');page.locator('.dataset-list').get_by_role('button').filter(has_text=name).click()
     viewport=page.locator('.dataset-viewport');expect(viewport.get_by_role('grid')).to_have_attribute('aria-colcount','326',timeout=15000)
     # Both axes must reach the actual final cell without rendering the full dataset.
