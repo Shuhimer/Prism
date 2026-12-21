@@ -48,15 +48,34 @@ def main():
                     navigation_item(page,'차트 빌더').click();page.get_by_role('button',name='AI 에이전트',exact=True).click();panel=page.locator('.agent-panel')
                     panel.locator('.agent-task-history>summary').click();history=panel.locator(f'[data-run-id="{row["id"]}"]');history.get_by_role('button',name='작업 열기',exact=True).click()
                     buttons=panel.get_by_role('button',name='차트 빌더에서 열기',exact=True);expect(buttons).to_have_count(2)
-                    buttons.nth(0).click();expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Applied chart 1')
+                    run_url = base + '/api/agent/runs/' + row['id']
+
+                    def apply_and_verify(button, index, expected_state):
+                        # Local chart state can change while its receipt is still in flight.
+                        with page.expect_response(
+                            lambda response: response.url == run_url + '/complete'
+                            and response.request.method == 'POST', timeout=20000
+                        ) as receipt:
+                            button.click()
+                        response = receipt.value
+                        assert response.ok, response.status
+                        assert response.request.post_data_json['application_ids'] == [proposals[index]['application_id']]
+                        assert response.json()['state'] == expected_state
+                        persisted = page.request.get(run_url)
+                        assert persisted.ok, persisted.status
+                        saved = persisted.json()
+                        assert saved['state'] == expected_state, saved['state']
+                        assert [bool(item.get('applied')) for item in saved['reply']['proposals']] == [True, index == 1]
+
+                    apply_and_verify(buttons.nth(0), 0, 'ready')
+                    expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Applied chart 1')
                     page.get_by_role('button',name='AI 에이전트',exact=True).click()
                     expect(buttons).to_have_count(1)
-                    saved=page.request.get(base+'/api/agent/runs/'+row['id']).json();assert saved['state']=='ready' and saved['reply']['proposals'][0]['applied'] and not saved['reply']['proposals'][1].get('applied')
                     panel.locator('.agent-task-history>summary').click();history.get_by_role('button',name='작업 열기',exact=True).click();expect(buttons).to_have_count(1);buttons.click()
                     draft = page.get_by_role('alertdialog', name='저장되지 않은 차트 변경', exact=True)
-                    draft.get_by_role('button', name='변경사항 버리기', exact=True).click()
+                    apply_and_verify(draft.get_by_role('button', name='변경사항 버리기', exact=True), 1, 'completed')
                     expect(page.get_by_label('차트 제목',exact=True)).to_have_value('Applied chart 2')
-                    page.get_by_role('button',name='AI 에이전트',exact=True).click();expect(buttons).to_have_count(0);assert page.request.get(base+'/api/agent/runs/'+row['id']).json()['state']=='completed'
+                    page.get_by_role('button',name='AI 에이전트',exact=True).click();expect(buttons).to_have_count(0)
                     expect(page.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
                     page.screenshot(path=str(args.output/'proposal-acknowledgments.png'));assert not errors,errors
                     context.close();browser.close()
