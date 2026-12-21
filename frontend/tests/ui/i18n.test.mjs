@@ -53,23 +53,10 @@ test('Korean catalog supports translated English navigation keys',async()=>{
  assert.match(i.translateMessage('The candidate OLS training design is rank deficient (2 of 3 predictor terms). Coefficients for dependent terms may not be uniquely identifiable.'),/항 3개 중 선형 독립인 항은 2개/);
 });
 
-test('chart send controls accept canonical keys and fall back to older locale keys',async()=>{
- const oldKorean={'대시보드로 보내기':'대시보드로 보내기','보낼 대시보드':'보낼 대시보드'};
- assert.equal(i.translateLabel('Send to dashboard','ko',oldKorean),'대시보드로 보내기');
- assert.equal(i.translateLabel('Destination dashboard','ko',oldKorean),'보낼 대시보드');
- assert.equal(i.translateLabel('Send to dashboard','ja',{'대시보드로 보내기':'ダッシュボードに送信'}),'ダッシュボードに送信');
- assert.equal(i.translateLabel('Send to dashboard','ja',oldKorean),'Send to dashboard');
+test('shared action, search and loading messages use the canonical translations',async()=>{
  await i.configureLanguage('ko',{language:'system',revision:4});
- assert.equal(i.t('Send to dashboard'),i.t('대시보드로 보내기'));
- assert.equal(i.t('Destination dashboard'),i.t('보낼 대시보드'));
-});
-
-
-test('column search supports older catalogs and canonical translations', async()=>{
- assert.equal(i.translateLabel('Search columns','ko',{'컬럼 검색':'컬럼 검색'}),'컬럼 검색');
- assert.equal(i.translateLabel('Search columns','ja',{'컬럼 검색':'列を検索'}),'列を検索');
- assert.equal(i.translateLabel('Search columns','ja',{'Search columns':'列検索','컬럼 검색':'列を検索'}),'列検索');
- assert.equal(i.translateLabel('Search columns','ja',{'컬럼 검색':'컬럼 검색'}),'Search columns');
- await i.configureLanguage('ko',{language:'system',revision:5});
- assert.equal(i.t('Search columns'),i.t('컬럼 검색'));
+ assert.equal(i.t('Send to dashboard'),'대시보드로 보내기');
+ assert.equal(i.t('Destination dashboard'),'보낼 대시보드');
+ assert.equal(i.t('Search columns'),'컬럼 검색');
+ assert.equal(i.t('Loading…'),'불러오는 중…');
 });

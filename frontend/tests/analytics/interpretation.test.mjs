@@ -9,7 +9,7 @@ const read=async name=>readFile(new URL(name,root),'utf8');
 const moduleUrl=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const presentationUrl=moduleUrl(compile(await read('../analysisPresentation.ts')));
-const {pValueText,pValueCellText,pValueMetricText}=await import(presentationUrl);
+const {analysisColumnMessage,pValueText,pValueCellText,pValueMetricText}=await import(presentationUrl);
 const statsUrl=moduleUrl(compile((await read('statistics.ts')).replace("'../analysisPresentation'",`'${presentationUrl}'`)));
 const {interpretStatistics}=await import(statsUrl);
 const modelsUrl=moduleUrl(compile(await read('models.ts')));
@@ -21,6 +21,29 @@ let source=await read('index.ts');
 source=source.replace("'../../../i18n'",`'${i18nUrl}'`).replace("'../diagnosticPresentation'",`'${diagnosticUrl}'`).replace("'./models'",`'${modelsUrl}'`).replace("'./statistics'",`'${statsUrl}'`);
 const {interpretAnalysisResult}=await import(moduleUrl(compile(source)));
 const base=(method,patch={})=>({method,parameters:{},source_rows:30,used_rows:30,dropped_rows:0,tables:[],metrics:[],plot:null,notes:[],...patch});
+
+test('both sets of interval fields resolve to the shared bound labels',()=>{
+ assert.deepEqual(['ci_low','ci_lower','ci_high','ci_upper'].map(analysisColumnMessage),[
+  'Confidence interval lower bound','Confidence interval lower bound',
+  'Confidence interval upper bound','Confidence interval upper bound',
+ ]);
+ assert.equal(analysisColumnMessage('user column'),'user column');
+});
+
+test('tests with a shared finding retain method-specific caveats',()=>{
+ const cases=[
+  [['normality','dagostino_normality'],'interpretationFindingNonNormalDistribution'],
+  [['ttest','anova','welch_anova'],'interpretationFindingGroupMeanDifference'],
+  [['chi_square','fisher_exact'],'interpretationFindingCategoricalAssociation'],
+  [['levene','bartlett'],'interpretationFindingGroupVarianceDifference'],
+  [['mannwhitney','kruskal'],'interpretationFindingGroupRankOrDistributionDifference'],
+ ];
+ for(const [methods,finding] of cases)for(const method of methods){
+  const lines=interpretAnalysisResult(base(method,{metrics:[{label:'p-value',value:.01}]}));
+  assert.ok(lines[0].includes(finding),method);
+  assert.equal(lines.at(-1),'interpretationNull_'+method);
+ }
+});
 
 test('descriptive summary skips empty or malformed leading columns and stops once both highest-priority measurements are known',()=>{
  const recorded=[

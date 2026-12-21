@@ -26,7 +26,7 @@ export type TableProps = {
   view?: TableView;
   onViewChange?: (view: TableView) => void;
   columns: string[];
-  translateHeaders?: boolean;
+  translateHeaders?: boolean | ((column: string) => string);
   rows: Record<string, Cell>[];
   /** Counts exclude the row-number column and header row. */
   totalRows?: number;
@@ -47,6 +47,10 @@ const ROW = 32, COLUMN = 160, INDEX = 48, HEIGHT = 340;
 /** A two-axis virtual grid. Existing Table rows/columns callers need no changes. */
 const emptyColumnTypes:Record<string,string>={};
 export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeaderSummary, summaryRevision='', columnTypes=emptyColumnTypes, errorMessage, columns, rows: suppliedRows, view: controlledView, onViewChange, translateHeaders=false, totalRows: suppliedTotal = suppliedRows.length, totalColumns = columns.length, rowOffset = 0, columnOffset = 0, onViewportChange, label = t("데이터 표"), loading = false, onCellClick, onRowActivate, selectedCells }: TableProps) {
+  const columnLabel = (column: string) => {
+    if (!translateHeaders) return column;
+    return t(typeof translateHeaders === 'function' ? translateHeaders(column) : column);
+  };
   const contextMenu=useContextMenu();
   const [showSummary,setShowSummary]=useState(false);
   const HEADER=32+(showSummary?88:0);
@@ -152,7 +156,7 @@ export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeade
   const summaries=useHeaderSummary(showSummary&&remote,summaryColumns,view,loadHeaderSummary,summaryRevision);
   const localSummaries=useMemo(()=>showSummary&&!remote?Object.fromEntries(summaryColumns.map(column=>[column,{value:summarizeHeader(rows.map(row=>row[column]),kinds[column])}])):{},[showSummary,remote,rows,JSON.stringify(summaryColumns),kinds]);
   return <div className="virtual-table-container">
-    <TableControls compact={compact} summaryEnabled={showSummary} onSummaryChange={setShowSummary} summaryAvailable={!remote||!!loadHeaderSummary} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} translateHeaders={translateHeaders} remote={remote}/>
+    <TableControls compact={compact} summaryEnabled={showSummary} onSummaryChange={setShowSummary} summaryAvailable={!remote||!!loadHeaderSummary} filterRequest={filterRequest} errorMessage={errorMessage} columns={columns} kinds={kinds} value={view} onChange={changeView} columnLabel={columnLabel} remote={remote}/>
     {totalRows > 0 && !compact && <form className="virtual-table-navigation" onSubmit={event => { event.preventDefault(); jumpLogical((Number(jumpText) - 1) * ROW); }}>
       <label><span>{t("행 이동")}</span><input aria-label={tr`${label} 이동할 행 번호`} type="number" min={1} max={totalRows} step={1} required value={jumpText} onChange={event => setJumpText(event.target.value)} /></label>
       <button type="submit" className="text-button">{t("행으로 이동")}</button><span className="small-note">{tx("총 {0}행 · 방향키 / Page Up·Down",[number(totalRows)])}</span>
@@ -163,7 +167,7 @@ export function VirtualTable({ cellHighlight, cellText, compact=false, loadHeade
         <th role="columnheader" aria-colindex={1} className="virtual-index" style={{ width: INDEX }}>#</th>
         {visibleColumns.map(index => {
           const column = columns[index - columnOffset];
-          const name = (translateHeaders ? t(column) : column) || tr`열 ${index + 1}`;
+          const name = columnLabel(column) || tr`열 ${index + 1}`;
           const priority = sorts.findIndex(item => item.column === column);
           const sorted = priority >= 0 ? sorts[priority].direction : null;
           return <th onContextMenu={event=>column&&contextMenu(event,headerActions(column,event.currentTarget.ownerDocument))} key={index} role="columnheader" aria-colindex={index + 2} aria-sort={priority === 0 ? sorted === 'asc' ? 'ascending' : 'descending' : priority > 0 ? 'other' : 'none'} title={name} style={{ left: itemPosition(index, COLUMN, INDEX, horizontal), width: COLUMN }}>

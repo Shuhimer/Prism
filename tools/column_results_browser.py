@@ -100,7 +100,7 @@ def main():
                         expect(area.locator('.column-analysis-selected p[role=status]')).to_be_visible()
                         area.locator('[data-column-view-button=comparison]').click()
                         page.locator('.analysis-result-actions select').select_option('table')
-                        page.locator('.analysis-result-actions').get_by_role('button',name=L('대시보드로 보내기'),exact=True).click()
+                        page.locator('.analysis-result-actions').get_by_role('button',name=L('Send to dashboard'),exact=True).click()
                         def saved_widgets(expected):
                             for _ in range(100):
                                 boards=page.request.get(url+'/api/dashboards').json()

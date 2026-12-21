@@ -42,19 +42,10 @@ export async function initializeLanguage(){
  await configureLanguage(choice,policy);
  window.addEventListener('languagechange',()=>{void configureLanguage(choice,policy);});
 }
-// Keep legacy catalog keys available while UI labels migrate.
-const legacyLabels = new Map([
- ['Send to dashboard','대시보드로 보내기'],
- ['Destination dashboard','보낼 대시보드'],
- ['Search columns','컬럼 검색'],
-]);
 export function translateLabel(key:string,language:Language,messages:Record<string,string>):string {
- const localized=(candidate:string)=>{
-  const value=Object.hasOwn(messages,candidate)?messages[candidate]:undefined;
-  return value&&(language==='ko'||!/[가-힣]/.test(value))?value:undefined;
- };
- const alias=legacyLabels.get(key);
- return localized(key)??(alias?localized(alias):undefined)??(language==='ko'?alias??key:Object.hasOwn(fallback,key)?fallback[key]:key);
+ const value=Object.hasOwn(messages,key)?messages[key]:undefined;
+ if(value&&(language==='ko'||!/[가-힣]/.test(value)))return value;
+ return language==='ko'||!Object.hasOwn(fallback,key)?key:fallback[key];
 }
 export function t(key:string):string{return translateLabel(key,current,dictionary);}
 

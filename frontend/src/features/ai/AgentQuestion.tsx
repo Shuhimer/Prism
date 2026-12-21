@@ -7,7 +7,7 @@ export function AgentQuestion({question,busy,onAnswer,onWrite,onDismiss}:{questi
  try { details=JSON.stringify(JSON.parse(details),null,2); } catch { /* Preserve the original text for older receipts. */ }
  return <section data-question-id={question.id} className="agent-question" aria-label={t('Approval required')}>
   <div className="agent-question-title" id={`agent-question-${question.id}`}>{t('Approval required')}</div>
-  <strong>{t(question.question)}</strong>
+  <strong>{t(question.question==='connections.test'?'Test connection':question.question)}</strong>
   {question.reason&&<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'35vh',overflow:'auto',unicodeBidi:'plaintext'}}>{details}</pre>}
   {question.answered?<p>{t('Your answer')}: {t(question.answered)}</p>:question.dismissed?<p className="small-note">{t('Question cancelled')}</p>:<div className="agent-question-options">
    <button type="button" className="button primary" disabled={busy} onClick={()=>onAnswer('Approve')}>{t('Approve')}</button>

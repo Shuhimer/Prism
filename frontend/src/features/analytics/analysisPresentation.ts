@@ -1,5 +1,25 @@
 import type {AnalysisResult,ResultMetric} from '../../types';
 
+const analysisColumnMessages = new Map([
+ ['seed','Random seed'],
+ ['confidence_level','Confidence level'],
+ ['p_status','P-value status'],
+ ['alternative','Alternative hypothesis'],
+ ['resamples','Monte Carlo resamples'],
+ ['null_median','Null median'],
+ ['null_proportion','Null success probability'],
+ ['cohens_w','Cohen’s w'],
+ ['ci_low','Confidence interval lower bound'],
+ ['ci_lower','Confidence interval lower bound'],
+ ['ci_high','Confidence interval upper bound'],
+ ['ci_upper','Confidence interval upper bound'],
+]);
+
+/** Resolve a display message while preserving the stored column ID for the table. */
+export function analysisColumnMessage(column:string):string {
+ return analysisColumnMessages.get(column) ?? column;
+}
+
 const pValueFields = new Set([
  'p-value','p-value (asymptotic)','p-value (exact two-sided)','p-value (Holm)','p_value','p_value_holm',
 ]);

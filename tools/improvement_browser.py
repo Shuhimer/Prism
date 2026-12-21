@@ -82,7 +82,7 @@ with sync_playwright() as pw:
  # Build -> shelf -> placement keeps the destination board and focuses the object.
  navigation_item(page,L('차트 빌더')).click()
  page.get_by_label(L('차트 제목'),exact=True).fill('Journey destination')
- page.get_by_role('button',name=L('대시보드로 보내기'),exact=True).click()
+ page.get_by_role('button',name=L('Send to dashboard'),exact=True).click()
  page.get_by_role('button',name='Place in dashboard',exact=True).click()
  card=page.locator('.shelf-card').filter(has_text='Journey destination')
  place=card.get_by_role('button',name=L('배치'),exact=True)

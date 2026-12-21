@@ -16,8 +16,7 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationStatNotFound: 'The data do not clearly establish {0} ({1}, conventional threshold 0.05); this does not prove no difference.',
   interpretationStatHolmFound: 'The data support {0} (Holm-adjusted {1} across {2} requested tests; conventional threshold 0.05).',
   interpretationStatHolmNotFound: 'The data do not clearly establish {0} (Holm-adjusted {1} across {2} requested tests; conventional threshold 0.05); this does not prove no difference.',
-  interpretationFinding_normality: 'a departure from a normal distribution',
-  interpretationFinding_dagostino_normality: 'a departure from a normal distribution',
+  interpretationFindingNonNormalDistribution: 'a departure from a normal distribution',
   interpretationFinding_onesample_t: 'a difference between the mean and reference mean',
   interpretationGroupMeanDifference: "There is evidence that the mean of {0} differs across groups of {1} ({2}).",
   interpretationGroupMeanInconclusive: "There is insufficient evidence that the mean of {0} differs across groups of {1} ({2}). This does not establish that the means are equal.",
@@ -26,20 +25,15 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationGroupHolmPUnknown: "Holm-adjusted {0}, threshold 0.05, family size unrecorded",
   interpretationTwoGroup_anova: "This test directly compares the means of the two groups. It assumes independent observations, normal group errors and equal population variances.",
   interpretationTwoGroup_welch_anova: "This Welch test directly compares the means of the two groups. The observations must be independent; the group variances may differ.",
-  interpretationFinding_ttest: 'a difference between group means',
+  interpretationFindingGroupMeanDifference: 'a difference between group means',
   interpretationFinding_paired_t: 'a nonzero average paired difference',
-  interpretationFinding_anova: 'a difference between group means',
-  interpretationFinding_welch_anova: 'a difference between group means',
   interpretationFinding_binomial_test: 'a departure from the specified success probability',
-  interpretationFinding_chi_square: 'an association between the categorical variables',
+  interpretationFindingCategoricalAssociation: 'an association between the categorical variables',
   interpretationFinding_chi_square_gof: 'a departure from the specified category probabilities',
-  interpretationFinding_fisher_exact: 'an association between the categorical variables',
-  interpretationFinding_levene: 'a difference between group variances',
-  interpretationFinding_bartlett: 'a difference between group variances',
+  interpretationFindingGroupVarianceDifference: 'a difference between group variances',
   interpretationFinding_sign_test: 'an imbalance above versus below the reference median',
-  interpretationFinding_mannwhitney: 'a difference in the groups’ distributions or ranks',
+  interpretationFindingGroupRankOrDistributionDifference: 'a difference in the groups’ distributions or ranks',
   interpretationFinding_wilcoxon: 'a shift in the paired differences from zero',
-  interpretationFinding_kruskal: 'a difference in the groups’ distributions or ranks',
   interpretationFinding_mcnemar: 'a change in the positive-state proportion between matched observations',
   interpretationFinding_friedman: 'a difference in ranks across repeated conditions',
   interpretationFinding_ks_2samp: 'a difference between the distributions',
@@ -104,6 +98,20 @@ export const statisticsInterpretationMessages: Record<string,string> = {
   interpretationKMAssumptions: 'The curve estimates remaining event-free under independent censoring. No confidence band or extrapolation beyond observed follow-up is supplied; thinned displays can omit intermediate jumps.',
   interpretationCox: '{0}: fitted hazard ratio {1} per standardized unit, holding other predictors fixed. Above 1 means a higher fitted event rate; below 1 means lower. This is not a probability ratio or causal effect.',
   interpretationCoxLimits: 'Cox assumes proportional hazards and non-informative censoring. No coefficient confidence intervals, assumption tests, or out-of-sample survival check are computed.',
+};
+
+const sharedFindingMessages: Partial<Record<AnalysisResult['method'],string>> = {
+  normality: 'interpretationFindingNonNormalDistribution',
+  dagostino_normality: 'interpretationFindingNonNormalDistribution',
+  ttest: 'interpretationFindingGroupMeanDifference',
+  anova: 'interpretationFindingGroupMeanDifference',
+  welch_anova: 'interpretationFindingGroupMeanDifference',
+  chi_square: 'interpretationFindingCategoricalAssociation',
+  fisher_exact: 'interpretationFindingCategoricalAssociation',
+  levene: 'interpretationFindingGroupVarianceDifference',
+  bartlett: 'interpretationFindingGroupVarianceDifference',
+  mannwhitney: 'interpretationFindingGroupRankOrDistributionDifference',
+  kruskal: 'interpretationFindingGroupRankOrDistributionDifference',
 };
 
 type RecordValue = Record<string,unknown>;
@@ -238,7 +246,7 @@ export function interpretStatistics(result:AnalysisResult,t:(key:string)=>string
   const omnibus = method==='welch_anova' || method==='anova';
   const measure = receipt.feature ?? (Array.isArray(params.features) ? params.features[0] : null);
   const group = receipt.group_column ?? params.group;
-  const finding=method==='onesample_t'&&finite(reference)?tx('interpretationMeanReferenceNamed',[fmt(reference)]):t('interpretationFinding_'+method);
+  const finding=method==='onesample_t'&&finite(reference)?tx('interpretationMeanReferenceNamed',[fmt(reference)]):t(sharedFindingMessages[result.method] ?? 'interpretationFinding_'+method);
   const familySize=result.multiple_testing?.family_size;
   const knownFamily=finite(familySize)&&Number.isInteger(familySize)&&familySize>=1;
   const conclusion=adjustedFamily ? (knownFamily?(p<0.05?'interpretationStatHolmFound':'interpretationStatHolmNotFound'):(p<0.05?'interpretationStatHolmUnknownFound':'interpretationStatHolmUnknownNotFound')) : (p<0.05?'interpretationStatFound':'interpretationStatNotFound');
