@@ -13,7 +13,8 @@ from pathlib import Path
 import duckdb
 from fastapi import HTTPException
 
-SLOTS = threading.BoundedSemaphore(2)
+from .query_runtime import SLOTS as SLOTS
+from .query_runtime import clean, query_slot
 
 
 # A viewport budget bounds responses, not the width of accepted source tables.
@@ -136,13 +137,18 @@ def where(filters, columns) -> str:
 @contextmanager
 def session(timeout_seconds=None):
     deadline = time.monotonic() + timeout_seconds if timeout_seconds is not None else None
+    with query_slot('쿼리 실행 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.', timeout_seconds=timeout_seconds):
+        with _duckdb_session(deadline) as connection:
+            yield connection
+
+
+@contextmanager
+def _duckdb_session(deadline):
     from . import storage
-    if not SLOTS.acquire(timeout=min(120, timeout_seconds) if timeout_seconds is not None else 120):
-        raise HTTPException(503, '쿼리 실행 대기열이 가득 찼습니다. 잠시 후 다시 시도해 주세요.')
     connection = None
-    timeout = threading.Event()
     timer = None
     folder = None
+    timeout_detail = '쿼리 제한 시간을 초과했습니다. 필터 또는 집계 범위를 줄여 주세요.'
     try:
         root = storage.catalog_path().parent / 'query-tmp'
         root.mkdir(parents=True, exist_ok=True)
@@ -155,37 +161,41 @@ def session(timeout_seconds=None):
         if remote is not None:connection.register_filesystem(remote)
         connection.execute("SET max_temp_directory_size='8GiB'")
         connection.execute('SET enable_progress_bar=false')
-        def interrupt():
-            timeout.set()
-            connection.interrupt()
-        timer = threading.Timer(min(float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), max(.001, deadline-time.monotonic())) if deadline is not None else float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT','120')), interrupt)
+
+        started = time.monotonic()
+        query_deadline = started + float(os.environ.get('DATA_VIZ_QUERY_TIMEOUT', '120'))
+        if deadline is not None:
+            query_deadline = min(query_deadline, deadline)
+        duration = query_deadline - started
+        if duration <= 0:
+            raise HTTPException(408, timeout_detail)
+        timer = threading.Timer(duration, connection.interrupt)
         timer.daemon = True
         timer.start()
         yield connection
     except duckdb.InterruptException as exc:
-        raise HTTPException(408, '쿼리 제한 시간을 초과했습니다. 필터 또는 집계 범위를 줄여 주세요.') from exc
+        raise HTTPException(408, timeout_detail) from exc
     except duckdb.OutOfMemoryException as exc:
         raise HTTPException(507, '설정한 쿼리 메모리·임시 디스크 한도를 초과했습니다.') from exc
     except duckdb.Error as exc:
         raise HTTPException(422, '데이터 쿼리를 실행할 수 없습니다. 열의 자료형과 입력 형식을 확인해 주세요.') from exc
     finally:
-        if timer: timer.cancel()
-        if connection: connection.close()
-        if folder: shutil.rmtree(folder, onexc=lambda function, path, exc: logging.getLogger(__name__).warning('Could not remove query temp entry %s: %s', path, exc))
-        SLOTS.release()
+        if timer is not None and timer.ident is not None:
+            # Let an interrupt already in progress finish before closing the connection.
+            timer.cancel()
+            timer.join()
+        try:
+            if connection is not None:
+                connection.close()
+        finally:
+            if folder is not None:
+                shutil.rmtree(folder, onexc=lambda function, path, exc: logging.getLogger(__name__).warning('Could not remove query temp entry %s: %s', path, exc))
 
 
 def rows(connection, sql: str, *, exact_decimals=False):
     cursor = connection.execute(sql)
     columns = [item[0] for item in cursor.description]
-    def clean(value):
-        if isinstance(value,(bytes,bytearray,memoryview)): return bytes(value).hex()
-        if isinstance(value, float) and not math.isfinite(value): return None
-        if hasattr(value, 'isoformat'): return value.isoformat()
-        if isinstance(value, (list, tuple)): return [clean(item) for item in value]
-        if type(value).__name__ == 'Decimal': return str(value) if exact_decimals else float(value)
-        return value
-    return [dict(zip(columns, map(clean, record))) for record in cursor.fetchall()]
+    return [clean(dict(zip(columns, record)), exact_decimals=exact_decimals) for record in cursor.fetchall()]
 
 
 def schema(connection, source: str):

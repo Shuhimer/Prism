@@ -282,16 +282,47 @@ def test_incremental_results_preserve_feature_names_that_match_output_fields():
 
 
 def test_duckdb_timeout_releases_query_slot_and_temporary_files(catalog,monkeypatch):
+    import duckdb
+    import polars as pl
     from fastapi import HTTPException
-    from app import engine
-    monkeypatch.setenv('DATA_VIZ_QUERY_TIMEOUT','0.005')
+
+    from app import engine, polars_engine, query_runtime
+
+    assert engine.SLOTS is polars_engine.SLOTS is query_runtime.SLOTS
+    monkeypatch.setattr(query_runtime, 'QUEUE_WAIT_SECONDS', 0)
+    monkeypatch.setenv('DATA_VIZ_QUERY_TIMEOUT','0.2')
     with pytest.raises(HTTPException) as error:
         with engine.session() as connection:
             connection.execute('SELECT sum(cos(i)) FROM range(1000000000) t(i)').fetchone()
     assert error.value.status_code==408
+    assert isinstance(error.value.__cause__, duckdb.InterruptException)
     assert not list((catalog/'query-tmp').iterdir())
     monkeypatch.setenv('DATA_VIZ_QUERY_TIMEOUT','2')
-    with engine.session() as connection: assert connection.execute('SELECT 1').fetchone()[0]==1
+    with engine.session() as connection:
+        assert connection.execute('SELECT 1').fetchone()[0]==1
+        assert polars_engine.collect(pl.LazyFrame({'value': [1]})).item() == 1
+
+
+def test_query_admission_timeout_is_shared_and_leaves_both_slots_available(monkeypatch):
+    import polars as pl
+    from fastapi import HTTPException
+
+    from app import engine, polars_engine, query_runtime
+
+    monkeypatch.setattr(query_runtime, 'QUEUE_WAIT_SECONDS', 0)
+    frame = pl.LazyFrame({'value': [1]})
+    with engine.session() as left, engine.session():
+        with pytest.raises(HTTPException) as sql_error:
+            with engine.session():
+                pytest.fail('DuckDB acquired a third query slot')
+        with pytest.raises(HTTPException) as polars_error:
+            polars_engine.collect(frame)
+        assert sql_error.value.status_code == polars_error.value.status_code == 503
+        assert left.execute('SELECT 1').fetchone() == (1,)
+
+    with engine.session() as connection:
+        assert connection.execute('SELECT 1').fetchone() == (1,)
+        assert polars_engine.collect(frame).item() == 1
 
 
 def test_join_rejects_repeated_key_roles_before_execution():

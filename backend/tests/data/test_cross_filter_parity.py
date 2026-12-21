@@ -1,4 +1,4 @@
-"""Cross-filter operands have the same meaning in both execution engines."""
+"""Cross-filters and returned values have the same meaning in both engines."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -56,6 +56,26 @@ def test_cross_filter_results_match(source, conditions, expected):
         ).fetchall()
     polars_rows = polars_engine.rows(polars_engine.apply_filters(frame, filters, columns).select('id').sort('id'))
     assert [row[0] for row in duckdb_rows] == [row['id'] for row in polars_rows] == expected
+
+
+@pytest.mark.parametrize('exact_decimals', [True, False])
+def test_row_output_matches_for_nulls_zoned_timestamps_and_decimals(source, exact_decimals):
+    statement, frame, _ = source
+    with engine.session() as connection:
+        connection.execute("SET TimeZone='America/Los_Angeles'")
+        duckdb_rows = engine.rows(connection, f'{statement} ORDER BY id', exact_decimals=exact_decimals)
+    polars_rows = polars_engine.rows(frame.sort('id'), exact_decimals=exact_decimals)
+
+    assert duckdb_rows == polars_rows
+    assert [row['amount'] for row in polars_rows] == (
+        ['0.10000000000000000001', '0.10000000000000000002', None, None, None]
+        if exact_decimals else [0.1, 0.1, None, None, None]
+    )
+    assert [row['observed_at'] for row in polars_rows] == [
+        '2025-06-01T13:00:00+00:00', '2025-06-01T14:00:00+00:00',
+        None, '2025-06-01T15:00:00+00:00', None,
+    ]
+    assert [row['score'] for row in polars_rows] == [0.5, 1.0, None, None, None]
 
 
 @pytest.mark.parametrize('column, duckdb_detail, polars_detail', [

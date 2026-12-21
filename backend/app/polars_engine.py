@@ -1,35 +1,23 @@
 """Parquet-native lazy plans. Materialize bounded results, never source tables."""
-import math
 import os
 os.environ.setdefault('POLARS_MAX_THREADS',os.environ.get('DATA_VIZ_QUERY_THREADS','2'))
 import polars as pl
 from fastapi import HTTPException
 from . import engine as sql, storage
 from .query_models import CrossFilter
-
-SLOTS=sql.SLOTS
+from .query_runtime import SLOTS as SLOTS
+from .query_runtime import clean, query_slot
 
 
 def collect(frame, *, engine='streaming'):
-    if not SLOTS.acquire(timeout=120): raise HTTPException(503,'Polars 쿼리 대기열이 가득 찼습니다.')
-    try:
-        # Polars background=True calls collect_concurrently and bypasses its
-        # streaming engine. Keep native streaming synchronous inside the backend
-        # worker/thread, and use the persistent job API for asynchronous work.
-        return frame.collect(engine=engine)
-    except pl.exceptions.PolarsError as exc:
-        raise HTTPException(422,'Polars 처리에 실패했습니다. 키 자료형·스키마와 서버 자원을 확인해 주세요.') from exc
-    finally: SLOTS.release()
-
-
-def clean(value, *, exact_decimals=False):
-    if isinstance(value,float): return value if math.isfinite(value) else None
-    if isinstance(value,dict): return {key:clean(item,exact_decimals=exact_decimals) for key,item in value.items()}
-    if isinstance(value,(list,tuple)): return [clean(item,exact_decimals=exact_decimals) for item in value]
-    if isinstance(value,bytes): return value.hex()
-    if hasattr(value,'isoformat'): return value.isoformat()
-    if type(value).__name__=='Decimal': return str(value) if exact_decimals else float(value)
-    return value
+    with query_slot('Polars 쿼리 대기열이 가득 찼습니다.'):
+        try:
+            # Polars background=True calls collect_concurrently and bypasses its
+            # streaming engine. Keep native streaming synchronous inside the backend
+            # worker/thread, and use the persistent job API for asynchronous work.
+            return frame.collect(engine=engine)
+        except pl.exceptions.PolarsError as exc:
+            raise HTTPException(422,'Polars 처리에 실패했습니다. 키 자료형·스키마와 서버 자원을 확인해 주세요.') from exc
 
 
 def rows(frame, *, exact_decimals=False): return clean(collect(frame).to_dicts(),exact_decimals=exact_decimals)
