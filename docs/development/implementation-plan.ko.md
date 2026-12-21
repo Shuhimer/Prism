@@ -12,7 +12,7 @@
 - 대시보드 렌더링과 작업공간 로딩을 푸시에서 5회, 예약·수동 실행에서 30회 측정합니다. 저장소 변수 `PRISM_RENDER_P95_MS`에 승인된 한도를 설정하면 PR에서도 검사합니다.
 - 같은 장비에서 승인한 mixed-load.json을 `PRISM_LOAD_BASELINE_JSON`에 설정하면 비교 검사를 켭니다. 기본 허용 증가율은 20%(`PRISM_LOAD_REGRESSION_PERCENT`), 작업별 p95 한도는 3초(`PRISM_LOAD_OPERATION_P95_SECONDS`)입니다.
 
-상태 검사는 인증된 `gh`로 GitHub REST API를 사용합니다. 현재 커밋의 증빙은 표시 건수와 별도로 조회합니다. 보고서 생성에 성공해도 `collecting`일 수 있으므로 `phase_zero_passed`와 실행 ID를 확인합니다.
+상태 검사는 인증된 `gh`로 GitHub REST API를 사용합니다. 현재 커밋의 증빙은 표시 건수와 별도로 조회합니다. 보고서 생성에 성공해도 `collecting`일 수 있으므로 `phase_zero_passed`와 실행 ID를 확인합니다. `delete_on_merge`가 null이면 토큰으로 해당 설정을 조회할 수 없습니다. 관리자 권한으로 확인합니다.
 
 CI는 성능 설정이 없으면 요약에 경고하고 잘못된 값은 거부합니다. 두 기준을 승인한 뒤 `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true`로 설정하면 누락도 거부합니다. 환경변수는 로컬에서 `python tools/performance_policy.py`로 검증합니다. 전체 검사를 실행하는 PR에서 클러스터 p95 15개 비교와 작업공간의 렌더링 한도 검사가 실제로 통과했는지 확인합니다. 문서 PR의 설정 검사만으로 성능은 확인할 수 없습니다.
 

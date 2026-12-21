@@ -277,7 +277,8 @@ def inspect(repo, limit):
     result = {
         "revision": sha,
         "protected": branch["protected"],
-        "delete_on_merge": api("")["delete_branch_on_merge"],
+        # The read-only Actions token can omit administrator-only metadata.
+        "delete_on_merge": api("").get("delete_branch_on_merge"),
         "rulesets": sum(len(page) for page in pages(api, "/rulesets")),
         **phase_zero,
         **rollup(runs),

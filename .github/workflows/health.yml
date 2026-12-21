@@ -24,6 +24,7 @@ jobs:
           {
             echo '### Repository health'
             jq -r '"**Phase 0** \(.phase_zero_status) on `\(.revision)` (push passed: \(.push_passed), consecutive green nights: \(.green_nights))."' health.json
+            jq -r 'if .delete_on_merge == null then "Automatic branch deletion is unknown with this token." else "Automatic branch deletion is set to \(.delete_on_merge)." end' health.json
             echo
             echo '~~~json'
             cat health.json

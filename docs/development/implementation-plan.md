@@ -12,7 +12,7 @@ The daily Repository health workflow records job durations, failures and depende
 - Dashboard render and workspace load checks take five samples on push and 30 on scheduled and manual runs. Set the repository variable `PRISM_RENDER_P95_MS` to an approved limit to check PRs as well.
 - Set `PRISM_LOAD_BASELINE_JSON` to an approved mixed-load.json from comparable hardware to enable comparisons. Defaults allow a 20% increase (`PRISM_LOAD_REGRESSION_PERCENT`) and a three-second per-operation p95 (`PRISM_LOAD_OPERATION_P95_SECONDS`).
 
-The health report uses the GitHub REST API through an authenticated `gh`. Its display limit no longer truncates evidence for the current revision. Check `phase_zero_passed` and the run IDs. A successful report can still say `collecting`.
+The health report uses the GitHub REST API through an authenticated `gh`. Its display limit no longer truncates evidence for the current revision. Check `phase_zero_passed` and the run IDs. A successful report can still say `collecting`. A null `delete_on_merge` means that the token cannot see this setting. Verify it with administrator access.
 
 CI warns about missing budgets in the summary and rejects malformed values. After approving both limits, set `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true` to reject missing settings as well. Validate the environment locally with `python tools/performance_policy.py`. On a full PR, verify both the cluster comparison of 15 p95 values and the workspace render check actually passed. A configuration check on a documentation PR does not measure performance.
 

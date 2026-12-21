@@ -137,6 +137,7 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
     stale_push = dict(run(13, "push", sha="old"), id=202)
     recent = [dispatch, wrong_branch, stale_push, nightly[1], nightly[0], *nightly[2:]]
     detail_paths = []
+    settings = {"delete_branch_on_merge": False}
 
     def fake_gh(method, endpoint):
         assert method == "api"
@@ -146,7 +147,7 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
         if path == "/branches/main":
             return {"commit": {"sha": "candidate"}, "protected": False}
         if path == "":
-            return {"delete_branch_on_merge": False}
+            return settings
         if path == "/compare/candidate...dependabot-head":
             assert query == {"per_page": "1"}
             return {"merge_base_commit": {"sha": "candidate"}}
@@ -201,3 +202,9 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
     assert result["dependabot"] == [
         {"number": 25, "gate_passed": True, "action": "verify-runtime-lock"}
     ]
+
+    assert result["delete_on_merge"] is False
+    settings.clear()
+    restricted = health.inspect("owner/project", 10)
+    assert restricted["delete_on_merge"] is None
+    assert restricted["phase_zero_evidence"] == evidence
