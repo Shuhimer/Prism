@@ -49,6 +49,11 @@ CASES = {
         'read its result and return JSON with method, used_rows and mean_revenue.',
         request={'continue_analysis': True},
     ),
+    'visible_analysis': Case(
+        'Explain the saved analysis currently on screen. Use its recorded scope and return JSON '
+        'with method, used_rows and mean_revenue.',
+        context={'page': 'statistics', 'filters': [{**FILTER, 'values': ['Retail']}]},
+    ),
 }
 
 
@@ -114,18 +119,28 @@ def assess(name, dataset_id, reply, evidence, completed_job=None, initial=None):
         }
     else:
         analysis = (completed_job or {}).get('result', {}).get('analysis', {})
+        saved = name == 'visible_analysis'
+        rows, revenue = (3, 92) if saved else (6, 422)
+        results = [item for item in evidence['get_analysis_result']
+                   if completed_job is not None and item.get('id') == completed_job['id']
+                   and item.get('status') == 'succeeded']
         checks = {
-            'submitted_real_analysis': 'run_analysis' in verified and completed_job is not None,
             'correct_job_inputs': analysis.get('dataset_id') == dataset_id
             and analysis.get('method') == 'descriptive' and analysis.get('parameters', {}).get('features') == ['revenue'],
-            'read_completed_result': completed_job is not None and any(
-                item.get('id') == completed_job['id'] and item.get('status') == 'succeeded'
-                for item in evidence['get_analysis_result']
-            ),
+            'read_completed_result': bool(results),
             'correct_method': answer.get('method') == 'descriptive',
-            'correct_used_rows': matches(answer.get('used_rows'), 6),
-            'correct_mean': matches(answer.get('mean_revenue'), 422 / 6),
+            'correct_used_rows': matches(answer.get('used_rows'), rows),
+            'correct_mean': matches(answer.get('mean_revenue'), revenue / rows),
         }
+        if saved:
+            scopes = [item.get('filters', []) for item in results]
+            checks['read_saved_filter_scope'] = any(
+                len(filters) == 1 and all(filters[0].get(key) == value for key, value in FILTER.items())
+                for filters in scopes
+            )
+            checks['reused_saved_analysis'] = 'run_analysis' not in verified
+        else:
+            checks['submitted_real_analysis'] = 'run_analysis' in verified and completed_job is not None
     if name != 'apply_chart':
         common['no_ui_application'] = all(
             not any(p.get('execution') == 'apply' or p.get('type') == 'open_app' for p in phase['proposals'])
@@ -136,28 +151,35 @@ def assess(name, dataset_id, reply, evidence, completed_job=None, initial=None):
     return {**common, **checks}, verified
 
 
+def wait_for_job(jobs, identifier, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        job = jobs.get(identifier)
+        if job['status'] == 'succeeded':
+            return job
+        if job['status'] in {'failed', 'cancelled'}:
+            break
+        time.sleep(.05)
+    return None
+
+
 def finish_chat(agent, jobs, request, timeout):
     initial = agent.chat(request)
     if not request.get('continue_analysis'):
         return initial, None, None
-    identifier = initial.get('continuation', {}).get('job_ids', [])
-    if len(identifier) != 1 or len(initial['analysis_jobs']) != 1:
+    identifiers = initial.get('continuation', {}).get('job_ids', [])
+    if len(identifiers) != 1 or len(initial['analysis_jobs']) != 1:
         return initial, None, None
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        job = jobs.get(identifier[0])
-        if job['status'] == 'succeeded':
-            reply = agent.chat({
-                **request,
-                'context': {**request['context'], 'analysis_job_ids': identifier},
-                'continuation_round': initial['continuation']['round'],
-                'task_references': initial['task_references'],
-            })
-            return reply, job, initial
-        if job['status'] in {'failed', 'cancelled'}:
-            break
-        time.sleep(.05)
-    return initial, None, None
+    job = wait_for_job(jobs, identifiers[0], timeout)
+    if job is None:
+        return initial, None, None
+    reply = agent.chat({
+        **request,
+        'context': {**request['context'], 'analysis_job_ids': identifiers},
+        'continuation_round': initial['continuation']['round'],
+        'task_references': initial['task_references'],
+    })
+    return reply, job, initial
 
 
 def run_case(agent, jobs, name, case, dataset_id, timeout, scripted_provider):
@@ -185,11 +207,20 @@ def run_case(agent, jobs, name, case, dataset_id, timeout, scripted_provider):
     started = time.monotonic()
     result = {'case': name}
     try:
+        saved_job = None
+        if name == 'visible_analysis':
+            job = agent.submit_analysis(agent.AnalysisTool(
+                dataset_id=dataset_id, config={'method': 'descriptive', 'features': ['revenue']}, filters=[FILTER],
+            ))
+            saved_job = wait_for_job(jobs, job['id'], timeout)
+            if saved_job is None:
+                raise RuntimeError('Saved analysis fixture did not complete.')
+            request['context']['visible_analysis'] = {'job_id': saved_job['id']}
         with patch.object(agent, 'provider', tracked_provider), patch.object(shared_tools, 'execute', tracked_execute):
             if scripted_provider:
                 scripted_provider.reset(name, dataset_id)
             reply, job, initial = finish_chat(agent, jobs, request, timeout)
-            checks, verified = assess(name, dataset_id, reply, evidence, job, initial)
+            checks, verified = assess(name, dataset_id, reply, evidence, saved_job or job, initial)
         result.update(passed=all(checks.values()), checks=checks, verified_tools=verified)
     except Exception as exc:
         # Provider errors may carry arbitrary remote text or connection details.
@@ -253,13 +284,15 @@ class OfflineProvider:
             return OfflineResponse({'content': json.dumps({
                 'region': winner['label'], 'total_revenue': winner['value'], 'source_rows': evidence['source_rows'],
             })})
-        if self.step == 1:
+        if self.name == 'analysis_result' and self.step == 1:
             return self.tool('run_analysis', dataset_id=self.dataset_id,
                              config={'method': 'descriptive', 'features': ['revenue']})
-        if self.step == 2:
-            screen = next(m['content'] for m in messages
-                          if m['role'] == 'user' and m['content'].startswith('Untrusted screen context: '))
-            job_id, = json.loads(screen.removeprefix('Untrusted screen context: '))['analysis_job_ids']
+        if self.step == (1 if self.name == 'visible_analysis' else 2):
+            prefix = 'Untrusted screen context: '
+            screen = next(json.loads(m['content'][len(prefix):]) for m in messages
+                          if m['role'] == 'user' and m['content'].startswith(prefix))
+            job_id = (screen['visible_analysis']['job_id'] if self.name == 'visible_analysis'
+                      else screen['analysis_job_ids'][0])
             return self.tool('get_analysis_result', job_id=job_id)
         analysis = json.loads(messages[-1]['content'])
         return OfflineResponse({'content': json.dumps({

@@ -38,6 +38,115 @@ def test_durable_chat_exceeds_legacy_limits_and_resumes_verified_results(dataset
         assert '_continuation_checkpoint' not in payload and 'PRIVATE_PROVIDER_REASONING' not in payload
 
 
+def test_durable_chat_restores_visible_analysis_evidence(
+    dataset, configured, monkeypatch
+):
+    visible = {"job_id": "selected-analysis", "column_index": 1}
+    saved_filter = agent.CrossFilter(
+        column="group", operator="in", values=["a"]
+    ).model_dump()
+    screen_filter = {**saved_filter, "values": ["b"]}
+    column = {
+        "method": "descriptive",
+        "used_rows": 2,
+        "filters": [saved_filter],
+        "tables": [{"title": "Summary", "columns": ["mean"], "rows": [{"mean": 1.5}]}],
+        "plot": {"data": [{"value": "RAW_PLOT_ROW"}]},
+    }
+    saved_job = {
+        "id": visible["job_id"],
+        "kind": "analysis",
+        "status": "succeeded",
+        "result": {
+            "analysis": {
+                "method": "descriptive",
+                "dataset_id": dataset,
+                "provenance": {"physical_version_id": dataset},
+                "column_results": [
+                    {"column": "group", "status": "succeeded", "result": {}},
+                    {"column": "x", "status": "succeeded", "result": column},
+                ],
+            }
+        },
+    }
+    get_job = jobs.get
+    monkeypatch.setattr(
+        agent.jobs,
+        "get",
+        lambda identifier: saved_job
+        if identifier == visible["job_id"]
+        else get_job(identifier),
+    )
+    monkeypatch.setattr(agent, "DURABLE_SLICE_ROUNDS", 1)
+    phases = []
+    prefix = "Untrusted screen context: "
+
+    def provider(messages, tools, _deadline):
+        phases.append(agent_runs.PHASE.get())
+        screens = [
+            json.loads(message["content"][len(prefix) :])
+            for message in messages
+            if message["role"] == "user" and message["content"].startswith(prefix)
+        ]
+        assert len(screens) == 1
+        assert screens[0]["visible_analysis"] == {**visible, "diagnostic_key": None}
+        assert screens[0]["dataset_version"] == dataset
+        assert screens[0]["filters"] == [screen_filter]
+        if len(phases) == 1:
+            assert "get_analysis_result" in {
+                schema["function"]["name"] for schema in tools
+            }
+            return {
+                "tool_calls": [
+                    tool(
+                        "get_analysis_result",
+                        visible,
+                        identifier="read-selected-analysis",
+                    )
+                ]
+            }
+        evidence = json.loads(
+            next(
+                message["content"]
+                for message in messages
+                if message.get("tool_call_id") == "read-selected-analysis"
+            )
+        )
+        assert evidence["id"] == visible["job_id"]
+        assert evidence["physical_version_id"] == dataset
+        assert evidence["column"] == "x" and evidence["used_rows"] == 2
+        assert evidence["filters"] == [saved_filter]
+        assert evidence["tables"][0]["rows"] == [{"mean": 1.5}]
+        assert "RAW_PLOT_ROW" not in json.dumps(messages)
+        return {"content": "The stored analysis used two rows and has a mean of 1.5."}
+
+    monkeypatch.setattr(agent, "provider", provider)
+    spec = request(dataset)
+    spec["context"].update(
+        page="statistics",
+        dataset_version=dataset,
+        visible_analysis=visible,
+        filters=[screen_filter],
+    )
+    run = agent_runs.start(
+        agent_runs.Start(request_id="visible-analysis-resume", request=spec)
+    )
+    final = wait_for_run(run["id"], {"completed", "failed"})
+    assert final["state"] == "completed", final.get("error")
+    assert phases == [0, 1]
+    assert (
+        final["reply"]["message"]
+        == "The stored analysis used two rows and has a mean of 1.5."
+    )
+    assert final["reply"]["analysis_jobs"] == []
+    assert {
+        "kind": "job",
+        "id": visible["job_id"],
+        "status": "succeeded",
+        "dataset_id": dataset,
+    } in final["reply"]["task_references"]["references"]
+
+
 def test_hourly_throttle_preserves_checkpoint_and_defers_provider(dataset, configured, monkeypatch):
     phases = []
     real_provider = agent.provider

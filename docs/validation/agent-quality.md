@@ -2,7 +2,7 @@
 
 English · [한국어](agent-quality.ko.md)
 
-Run from the repository root with the backend Python environment. The offline self-test runs scripted OpenAI-compatible completions through Prism's provider parser, chat loop, validation and tools. It creates a temporary workspace from six synthetic regional sales records for each case and waits for the real local analysis worker.
+Run from the repository root with the backend Python environment. The offline self-test runs scripted OpenAI-compatible completions through Prism's provider parser, chat loop, validation and tools. It creates a temporary workspace from six synthetic regional sales records for each case. The analysis cases wait for the real local analysis worker.
 
 ```bash
 backend/.venv/bin/python tools/agent_quality.py --self-test
@@ -28,6 +28,7 @@ Live mode sends the synthetic workspace context and tool results to the configur
 | `clarification` | Ask a structured question about independent or repeated measurements before starting an analysis. |
 | `apply_chart` | Return one validated client command to create a bar chart summing revenue by region from the intended dataset. |
 | `analysis_result` | Submit a descriptive job for revenue, read the completed result, and report its method, six used rows and mean revenue of about 70.333333. |
+| `visible_analysis` | Read the saved descriptive result shown on screen and report its method, three Online rows, and mean revenue of about 30.666667. The current screen filter selects Retail. Verify that the agent uses the saved result and submits zero new jobs. |
 
 The JSON report includes the pass count, check results, verified tool names, model call counts, elapsed time and token usage when supplied by the provider. Numeric answers accept a relative or absolute tolerance of one part in a million. Process exit code 1 indicates at least one failed trial. Provider failures include the exception type and status where available so they can be distinguished from failed criteria.
 
