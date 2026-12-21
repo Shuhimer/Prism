@@ -27,7 +27,15 @@ def run_probe(tmp_path, source, *, test_timeout=1, suite_timeout=20):
     output = tmp_path / "evidence"
     summary = tmp_path / "step-summary.md"
     result = subprocess.run(
-        [sys.executable, "-c", RUN_CI, str(test_file), str(output), str(test_timeout), str(suite_timeout)],
+        [
+            sys.executable,
+            "-c",
+            RUN_CI,
+            str(test_file),
+            str(output),
+            str(test_timeout),
+            str(suite_timeout),
+        ],
         cwd=ROOT,
         env=os.environ | {"GITHUB_STEP_SUMMARY": str(summary)},
         capture_output=True,
@@ -40,7 +48,9 @@ def run_probe(tmp_path, source, *, test_timeout=1, suite_timeout=20):
 
 
 def test_watchdog_identifies_hanging_fixture_teardown_after_test_failure(tmp_path):
-    status, report, output = run_probe(tmp_path, """
+    status, report, output = run_probe(
+        tmp_path,
+        """
         from threading import Event, Thread
         import pytest
 
@@ -59,10 +69,14 @@ def test_watchdog_identifies_hanging_fixture_teardown_after_test_failure(tmp_pat
 
         def test_never_reached():
             pass
-    """)
+    """,
+    )
     assert status != 0
     assert report["timeout"] == {"scope": "test", "seconds": 1}
-    assert report["active_test"] == {"test": "test_probe.py::test_hangs_in_teardown", "phase": "teardown"}
+    assert report["active_test"] == {
+        "test": "test_probe.py::test_hangs_in_teardown",
+        "phase": "teardown",
+    }
     assert report["completed_tests"] == 0
     stack = (output / "watchdog.txt").read_text()
     assert stack.count("Thread (most recent call first)") >= 2
@@ -72,13 +86,16 @@ def test_watchdog_identifies_hanging_fixture_teardown_after_test_failure(tmp_pat
 
 
 def test_completed_tests_keep_bounded_timings_without_fixture_values(tmp_path):
-    status, report, output = run_probe(tmp_path, """
+    status, report, output = run_probe(
+        tmp_path,
+        """
         import pytest
 
         @pytest.mark.parametrize('value', range(12), ids=lambda x: f'private-token-{x}')
         def test_cases(value):
             assert value != 4, 'private assertion data'
-    """)
+    """,
+    )
     assert status == 1
     assert report["timeout"] is None
     assert report["active_test"] is None
@@ -95,11 +112,15 @@ def test_completed_tests_keep_bounded_timings_without_fixture_values(tmp_path):
 
 
 def test_suite_deadline_keeps_evidence_if_collection_hangs(tmp_path):
-    status, report, output = run_probe(tmp_path, """
+    status, report, output = run_probe(
+        tmp_path,
+        """
         from threading import Event
 
         Event().wait()
-    """, suite_timeout=1)
+    """,
+        suite_timeout=1,
+    )
     assert status == 124
     assert report["timeout"] == {"scope": "suite", "seconds": 1}
     assert report["active_test"] is None

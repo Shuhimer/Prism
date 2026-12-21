@@ -41,7 +41,9 @@ def main():
         if args.ci_evidence_dir:
             from backend_ci import run_backend_ci
 
-            return run_backend_ci(command, extra, args.ci_evidence_dir, args.test_timeout or 120, args.suite_timeout or 1500)
+            return run_backend_ci(
+                command, extra, args.ci_evidence_dir, args.test_timeout or 120, args.suite_timeout or 1500
+            )
         command.extend(extra)
     else:
         targets = modules.values() if args.module == 'all' else [modules[args.module]]

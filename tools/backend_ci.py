@@ -21,7 +21,11 @@ SOURCE_PATH = re.compile(r"[\w./-]+\.py")
 
 
 def test_label(item):
-    path = item.path.relative_to(ROOT).as_posix() if item.path.is_relative_to(ROOT) else item.path.name
+    path = (
+        item.path.relative_to(ROOT).as_posix()
+        if item.path.is_relative_to(ROOT)
+        else item.path.name
+    )
     path = path if SOURCE_PATH.fullmatch(path) else "[test file]"
     # Parameter IDs can contain values from fixtures. Preserve their indices instead.
     names = item.nodeid.partition("[")[0].split("::")[1:]
@@ -42,7 +46,9 @@ class BackendWatchdog:
 
     def record(self, **fields):
         if self.test is not None:
-            print(json.dumps({"test": self.test, **fields}), file=self.journal, flush=True)
+            print(
+                json.dumps({"test": self.test, **fields}), file=self.journal, flush=True
+            )
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_protocol(self, item):
@@ -56,7 +62,10 @@ class BackendWatchdog:
             return (yield)
         finally:
             faulthandler.cancel_dump_traceback_later()
-            self.record(seconds=round(time.monotonic() - started, 3), failed_phases=self.failed_phases)
+            self.record(
+                seconds=round(time.monotonic() - started, 3),
+                failed_phases=self.failed_phases,
+            )
             self.test = None
 
     @pytest.hookimpl(tryfirst=True)
@@ -91,7 +100,9 @@ def pytest_configure(config):
 
 def stack_source(filename):
     path = Path(filename)
-    if path.is_relative_to(ROOT / "backend" / "app") or path.is_relative_to(ROOT / "backend" / "tests"):
+    if path.is_relative_to(ROOT / "backend" / "app") or path.is_relative_to(
+        ROOT / "backend" / "tests"
+    ):
         source = path.relative_to(ROOT).as_posix()
     elif "site-packages" in path.parts:
         source = Path(*path.parts[path.parts.index("site-packages") :]).as_posix()
@@ -158,12 +169,20 @@ def collect_report(directory, exit_code, test_timeout, suite_timeout, suite_expi
 
 
 def render_summary(report):
-    lines = ["### Backend test diagnostics", "", f"Pytest exit code: {report['exit_code']}."]
+    lines = [
+        "### Backend test diagnostics",
+        "",
+        f"Pytest exited with code {report['exit_code']}.",
+    ]
     if timeout := report["timeout"]:
-        lines.append(f"The {timeout['scope']} exceeded its {timeout['seconds']}-second limit.")
+        lines.append(
+            f"The {timeout['scope']} exceeded its {timeout['seconds']}-second limit."
+        )
     if active := report["active_test"]:
-        lines.append(f"Interrupted test: `{active['test']}` ({active['phase']}).")
-    lines.append(f"Completed tests: {report['completed_tests']}. Failed tests: {report['failed_tests']}.")
+        lines.append(f"Interrupted during {active['phase']} of `{active['test']}`.")
+    lines.append(
+        f"{report['completed_tests']} tests completed and {report['failed_tests']} failed."
+    )
     if report["failures"]:
         lines += ["", f"Failed tests (up to {DETAIL_LIMIT})", ""]
         for test in report["failures"]:
@@ -183,18 +202,34 @@ def run_backend_ci(command, pytest_args, output, test_timeout, suite_timeout):
         directory = Path(temp)
         # Pytest's built-in exception hook cancels the timer before fixture teardown.
         watchdog = [
-            "-p", "no:faulthandler", "-p", "tools.backend_ci",
-            "--prism-ci-raw-dir", temp, "--prism-test-timeout", str(test_timeout),
+            "-p",
+            "no:faulthandler",
+            "-p",
+            "tools.backend_ci",
+            "--prism-ci-raw-dir",
+            temp,
+            "--prism-test-timeout",
+            str(test_timeout),
         ]
         expired = False
         try:
-            process = subprocess.run([*command, *watchdog, *pytest_args], cwd=ROOT, timeout=suite_timeout)
-            exit_code = process.returncode if process.returncode >= 0 else 128 - process.returncode
+            process = subprocess.run(
+                [*command, *watchdog, *pytest_args], cwd=ROOT, timeout=suite_timeout
+            )
+            exit_code = (
+                process.returncode
+                if process.returncode >= 0
+                else 128 - process.returncode
+            )
         except subprocess.TimeoutExpired:
             expired = True
             exit_code = 124
-        report, stack = collect_report(directory, exit_code, test_timeout, suite_timeout, expired)
-    (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        report, stack = collect_report(
+            directory, exit_code, test_timeout, suite_timeout, expired
+        )
+    (output / "report.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     summary = render_summary(report)
     (output / "summary.md").write_text(summary, encoding="utf-8")
     if stack:
