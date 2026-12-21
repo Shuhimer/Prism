@@ -42,11 +42,11 @@ def main():
     base = parser.parse_args().base
     # Extend the baseline one reviewed directory at a time.
     backend = ["backend/app/features/jobs", "backend/app/bootstrap"]
-    frontend = "frontend/src/lib"
+    frontend = ["frontend/src/lib", "frontend/src/features/modeling"]
     check(["ruff", "format", "--check"], backend)
     check(["ruff", "check", "--select", "F,E9"], backend)
-    check(["prettier", "--check"], [frontend])
-    check(["biome", "lint", "--only=correctness", "--only=suspicious"], [frontend])
+    check(["prettier", "--check"], frontend)
+    check(["biome", "lint", "--only=correctness", "--only=suspicious"], frontend)
     added = paths(base, "A")
     changed = paths(base, "M")
     ui = (".ts", ".tsx", ".mjs", ".jsx", ".js")
