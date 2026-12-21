@@ -22,7 +22,10 @@ def nonnegative_number(value):
 
 
 def read_report(path):
-    report = json.loads(path.read_text(encoding='utf-8'))
+    return parse_report(json.loads(path.read_text(encoding='utf-8')))
+
+
+def parse_report(report):
     version = report.get('schema_version') if isinstance(report, dict) else None
     if not positive_int(version) or version != 1:
         raise ValueError('expected a version 1 mixed load report')
@@ -82,6 +85,52 @@ def threshold(value):
     return value
 
 
+def compare_reports(baseline_report, candidate_report, *, max_regression_percent,
+                    max_flow_p95_seconds, max_operation_p95_seconds):
+    (baseline_workload, baseline), (candidate_workload, candidate) = baseline_report, candidate_report
+    if baseline_workload != candidate_workload:
+        raise ValueError('baseline and candidate must use the same number of rounds, workspaces and rows')
+
+    limits = {
+        'max_regression_percent': max_regression_percent,
+        'max_flow_p95_seconds': max_flow_p95_seconds,
+        'max_operation_p95_seconds': max_operation_p95_seconds,
+    }
+    if not nonnegative_number(max_regression_percent) or any(
+        limit is not None and not nonnegative_number(limit) for limit in limits.values()
+    ):
+        raise ValueError('invalid regression thresholds')
+
+    measurements = []
+    relative_factor = 1 + max_regression_percent / 100
+    for users in USERS:
+        for name in ('user_flow', *OPERATIONS):
+            before = baseline[users][name]
+            after = candidate[users][name]
+            limit_name = 'max_flow_p95_seconds' if name == 'user_flow' else 'max_operation_p95_seconds'
+            absolute_limit = limits[limit_name]
+            exceeded = []
+            if after > before * relative_factor:
+                exceeded.append('max_regression_percent')
+            if absolute_limit is not None and after > absolute_limit:
+                exceeded.append(limit_name)
+            measurements.append({
+                'concurrent_users': users,
+                'metric': name,
+                'samples_per_report': users * baseline_workload['rounds'],
+                'baseline_p95_seconds': before,
+                'candidate_p95_seconds': after,
+                'exceeded_thresholds': exceeded,
+            })
+
+    return {
+        'passed': all(not item['exceeded_thresholds'] for item in measurements),
+        'workload': baseline_workload,
+        'thresholds': limits,
+        'measurements': measurements,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', type=Path)
@@ -98,46 +147,19 @@ def main(argv=None):
     for role, path in (('baseline', args.baseline), ('candidate', args.candidate)):
         try:
             reports.append(read_report(path))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             parser.error(f'{role} report: {exc}')
-    (baseline_workload, baseline), (candidate_workload, candidate) = reports
-    if baseline_workload != candidate_workload:
-        parser.error('baseline and candidate must use the same number of rounds, workspaces and rows')
-
-    measurements = []
-    relative_factor = 1 + args.max_regression_percent / 100
-    for users in USERS:
-        for name in ('user_flow', *OPERATIONS):
-            before = baseline[users][name]
-            after = candidate[users][name]
-            limit_name = 'max_flow_p95_seconds' if name == 'user_flow' else 'max_operation_p95_seconds'
-            absolute_limit = getattr(args, limit_name)
-            exceeded = []
-            if after > before * relative_factor:
-                exceeded.append('max_regression_percent')
-            if absolute_limit is not None and after > absolute_limit:
-                exceeded.append(limit_name)
-            measurements.append({
-                'concurrent_users': users,
-                'metric': name,
-                'samples_per_report': users * baseline_workload['rounds'],
-                'baseline_p95_seconds': before,
-                'candidate_p95_seconds': after,
-                'exceeded_thresholds': exceeded,
-            })
-
-    passed = all(not item['exceeded_thresholds'] for item in measurements)
-    print(json.dumps({
-        'passed': passed,
-        'workload': baseline_workload,
-        'thresholds': {
-            'max_regression_percent': args.max_regression_percent,
-            'max_flow_p95_seconds': args.max_flow_p95_seconds,
-            'max_operation_p95_seconds': args.max_operation_p95_seconds,
-        },
-        'measurements': measurements,
-    }, indent=2))
-    return 0 if passed else 1
+    try:
+        decision = compare_reports(
+            *reports,
+            max_regression_percent=args.max_regression_percent,
+            max_flow_p95_seconds=args.max_flow_p95_seconds,
+            max_operation_p95_seconds=args.max_operation_p95_seconds,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps(decision, indent=2, allow_nan=False))
+    return int(not decision['passed'])
 
 
 if __name__ == '__main__':
