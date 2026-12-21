@@ -34,8 +34,17 @@ def main():
    shots.append({'file':name+'.png','width':p.viewport_size['width'],'theme':p.evaluate('document.documentElement.dataset.theme')})
   go('차트 빌더');expect(p.locator('.chart-preview canvas').first).to_be_visible(timeout=30000)
   p.get_by_label('차트 제목',exact=True).fill('사용자 차트 초안')
-  p.evaluate('scrollTo(0,document.documentElement.scrollHeight)');assert p.evaluate('scrollY')>0
-  go('Descriptive statistics & distributions');expect(p.locator('.page-heading')).to_be_in_viewport();expect(p.locator('#main-content')).to_be_focused();assert p.evaluate('scrollY')==0
+  # A tall desktop can fit the entire builder. Establish real overflow before testing navigation.
+  desktop = p.viewport_size
+  p.set_viewport_size({**desktop, 'height': 720})
+  p.wait_for_function('document.documentElement.scrollHeight > innerHeight', timeout=10000)
+  p.evaluate("window.scrollTo({top:document.documentElement.scrollHeight, behavior:'instant'})")
+  p.wait_for_function('window.scrollY > 0', timeout=5000)
+  go('Descriptive statistics & distributions')
+  expect(p.locator('.page-heading')).to_be_in_viewport()
+  expect(p.locator('#main-content')).to_be_focused()
+  p.wait_for_function('window.scrollY === 0', timeout=5000)
+  p.set_viewport_size(desktop)
   shot('00-navigation-restored')
   # Before a result, analysis settings are already open in the page flow (no jump control).
   expect(p.locator('.analysis-layout .config-panel').first).to_be_visible();shot('01-analysis-settings')
