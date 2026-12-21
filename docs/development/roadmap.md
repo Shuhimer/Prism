@@ -6,7 +6,11 @@ The [implementation plan](implementation-plan.md) updates sequencing and identif
 
 This roadmap is based on a review of `main` at commit `6a8e696` on 2026-12-21. It replaces the review of `7bc8c9d` from 2026-12-19. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
-## Current state
+## Verification after implementation
+
+The push at `51b671c` passed. Subsequent changes automate settings readiness checks, backend stall diagnostics, candidate evidence checks, performance measurements and repository monitoring. Follow the [implementation plan](implementation-plan.md) to verify scheduled runs on the latest commit and PR behavior before enabling protection. The tables below record the original review.
+
+## State at 6a8e696
 
 - `main` is failing again. `Validate Prism` failed on `6a8e696` for both the push and the nightly run, and `Prism merge gate` reported the failure. The last green revision is `33f7a86`.
 - The default Python and npm audits now run inside `Validate Prism` and passed. The separate Trino profile audit passed with Trino 0.341.0, which no longer needs orjson.
@@ -24,7 +28,7 @@ This roadmap is based on a review of `main` at commit `6a8e696` on 2026-12-21. I
 | Mixed workload checks | Done | `39601e1` repeats authenticated workloads and rejects incomplete or slower samples. |
 | Connector HTTP paths | Done | `44bc8ec` shares validated HTTPS targets across probes, REST pages and imports. |
 | Engine duplication | Partial | `f2a7415` shares Parquet path and graph boundaries and reuses Polars profile definitions. |
-| `agent.py` split | Partial | `4f777f8` moved orchestration and budgets to `agent_runs.py`. `agent.py` has 1,160 lines, down from 1,548. |
+| `agent.py` split | Partial | `4f777f8` moved orchestration and budgets to `agent_support/run.py`. `agent.py` has 1,160 lines, down from 1,548. |
 | Lint and format | Partial | `5c09477` enforces whole-directory checks for job admission and UI schedulers. Other directories check changed files only. |
 | Duplicate locale keys | Partial | `ff57ae9` separates exact translations and migrated relationship search labels. The inventory still reports 108 English groups, 20 of them exact in all 12 locales. |
 | Fixed waits | Partial | `a51601f` replaced several browser waits with state checks. About 440 `time.sleep` and `wait_for_timeout` calls remain. |
@@ -66,7 +70,7 @@ Exit criterion: lint and format checks cover the whole repository, and timing-se
 - Extend whole-directory Ruff, Biome and Prettier checks one directory per PR, separate from behavior changes.
 - Continue splitting `backend/app/agent.py`. Keep testing public imports and worker resume behavior.
 - Replace the remaining fixed waits with bounded state checks. When removing a wait, wait for the element the next step uses, not only for navigation to finish. The Phase 0 failure came from this gap.
-- Migrate the 20 exact duplicate locale groups one screen at a time. Remove legacy aliases after their callers migrate.
+- Completed migration of 20 exact duplicate groups. Check new matches for field IDs and context.
 - Continue consolidating DuckDB and Polars logic behind parity tests for nulls, time zones, decimal precision and cancellation.
 
 ## Deferred

@@ -2,6 +2,14 @@
 
 English · [한국어](release-readiness.ko.md) · [Plan](implementation-plan.md) · [Acceptance protocol](acceptance-plan.md)
 
+## Local checks after 51b671c
+
+Five Chromium runs with 10,000 synthetic rows and four charts measured p95 of 1,850 ms for the first chart and 1,862 ms for all four. With five samples both values are the observed maxima. A scripted SSE test saved and reopened a six-chart dashboard with 30,000 rows and 300 columns. Repeat on dedicated hardware with the approved provider for the final candidate.
+
+Agent result projection now lives in `agent_support/analysis_results.py`. Both engines share query admission and scalar conversion. DuckDB can interrupt active execution. Polars guarantees cancellation only while queued.
+
+## Earlier evidence
+
 These are implementation notes and local measurements against the `338e10b` baseline. They do not certify a production deployment. Use the exact release commit and image digests for final evidence.
 
 ## Upgrade order

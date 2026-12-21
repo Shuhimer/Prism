@@ -2,7 +2,15 @@
 
 [English](implementation-plan.md) · 한국어 · [로드맵](roadmap.ko.md) · [인수 시험](acceptance-plan.ko.md) · [검증 현황](release-readiness.ko.md)
 
-기준 커밋은 `33f7a86`입니다. 최초 CI 장애와 이전 작업은 [이전 계획](https://github.com/Shuhimer/Prism/blob/33f7a86/docs/development/implementation-plan.ko.md)에서 확인합니다.
+기준 커밋은 `51b671c`입니다. 최초 CI 장애와 이전 작업은 [이전 계획](https://github.com/Shuhimer/Prism/blob/33f7a86/docs/development/implementation-plan.ko.md)에서 확인합니다.
+
+## 0. main 안정성 확인
+
+매일 실행되는 Repository health는 작업별 소요 시간과 실패, 의존성 PR 상태를 기록합니다. GitHub CLI 인증 후 저장소 루트에서 `python tools/repository_health.py --repo Shuhimer/Prism --require-stable`을 실행합니다. 같은 main 커밋에서 푸시 검사와 연속 이틀의 예약 검사가 통과해야 다음 단계로 넘어갑니다. 수동 실행은 야간 기록에서 제외합니다.
+
+- 브라우저는 마이닝과 전처리 설정이 나타나면 필요한 경우 펼친 뒤 컨트롤을 측정합니다. 백엔드 작업이 멈추면 Actions 요약과 실패 증빙에서 시험 이름, 단계와 스택을 확인합니다.
+- 대시보드 렌더링과 작업공간 로딩을 푸시에서 5회, 예약·수동 실행에서 30회 측정합니다. 저장소 변수 `PRISM_RENDER_P95_MS`에 승인된 한도를 설정하면 PR에서도 검사합니다.
+- 같은 장비에서 승인한 mixed-load.json을 `PRISM_LOAD_BASELINE_JSON`에 설정하면 비교 검사를 켭니다. 기본 허용 증가율은 20%(`PRISM_LOAD_REGRESSION_PERCENT`), 작업별 p95 한도는 3초(`PRISM_LOAD_OPERATION_P95_SECONDS`)입니다.
 
 ## 1. 저장소 관리
 
@@ -19,7 +27,7 @@ QA는 후보별로 새 증빙 폴더를 만들고 [인수 시험](acceptance-pla
 
 ## 3. 병행 유지보수
 
-- `backend/app/features/jobs`와 `frontend/src/lib/async` 디렉터리 전체의 서식과 린트를 검사합니다. 디렉터리별로 확대하며 기계적인 서식 변경과 동작 변경을 분리합니다.
+- `backend/app/features/jobs`, `backend/app/bootstrap`와 `frontend/src/lib` 디렉터리 전체의 서식과 린트를 검사합니다. 디렉터리별로 확대하며 기계적인 서식 변경과 동작 변경을 분리합니다.
 - 채팅 실행 루프와 실행 예산은 `agent_support/run.py`, `run_budget.py`에서 관리합니다. 공개 함수와 체크포인트 호환성을 검증합니다. 경과 시간 자체를 검증하는 시험은 유지합니다.
 - 데이터셋 순환 검사, Parquet 파일 경계, HTTPS 주소 구성을 공유합니다. 엔진별 SQL·스트리밍·결측 처리와 인증은 각 구현에 유지하고 동작 동등성 시험 후 추가 통합합니다.
-- [번역 현황](localization-inventory.ko.md)에서 모든 번역이 정확히 일치하는 항목부터 화면별로 이전합니다. 지원 중인 클라이언트가 모두 이전할 때까지 별칭을 유지합니다.
+- [번역 현황](localization-inventory.ko.md)의 완전 일치 20개 그룹은 통합했습니다. 새 중복을 검토할 때 결과 필드와 도구 ID를 유지합니다.

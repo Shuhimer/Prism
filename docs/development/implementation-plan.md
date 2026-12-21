@@ -2,7 +2,15 @@
 
 English · [한국어](implementation-plan.ko.md) · [Roadmap](roadmap.md) · [Acceptance tests](acceptance-plan.md) · [Evidence](release-readiness.md)
 
-The baseline is `33f7a86`. The [earlier plan](https://github.com/Shuhimer/Prism/blob/33f7a86/docs/development/implementation-plan.md) describes the original CI failure and prior deliveries.
+The baseline is `51b671c`. The [earlier plan](https://github.com/Shuhimer/Prism/blob/33f7a86/docs/development/implementation-plan.md) describes the original CI failure and prior deliveries.
+
+## 0. Verify main stability
+
+The daily Repository health workflow records job durations, failures and dependency PR status. With GitHub CLI authenticated, run `python tools/repository_health.py --repo Shuhimer/Prism --require-stable` from the repository root. Proceed after a successful push and two consecutive scheduled nights on the same main commit. Manual runs do not count as nights.
+
+- The browser waits for mining and preparation settings and opens them as needed before measuring controls. For backend stalls, inspect the Actions summary and failure artifacts for the test, phase and stack.
+- Dashboard render and workspace load checks take five samples on push and 30 on scheduled and manual runs. Set the repository variable `PRISM_RENDER_P95_MS` to an approved limit to check PRs as well.
+- Set `PRISM_LOAD_BASELINE_JSON` to an approved mixed-load.json from comparable hardware to enable comparisons. Defaults allow a 20% increase (`PRISM_LOAD_REGRESSION_PERCENT`) and a three-second per-operation p95 (`PRISM_LOAD_OPERATION_P95_SECONDS`).
 
 ## 1. Repository controls
 
@@ -19,7 +27,7 @@ QA runs the [acceptance matrix](acceptance-plan.md) with a fresh evidence direct
 
 ## 3. Independent maintenance
 
-- Formatting and lint now include entire `backend/app/features/jobs` and `frontend/src/lib/async` directories. Expand one directory at a time. Separate mechanical edits from runtime changes.
+- Formatting and lint now include entire `backend/app/features/jobs`, `backend/app/bootstrap` and `frontend/src/lib` directories. Expand one directory at a time. Separate mechanical edits from runtime changes.
 - The chat loop and execution budget live in `agent_support/run.py` and `run_budget.py`. Keep public imports and checkpoint behavior covered. Preserve time-based tests that intentionally measure elapsed time.
 - Share source ancestry, Parquet boundaries and HTTPS targets. Keep engine-specific SQL, streaming, null handling and credentials behind their adapters. Test parity before extracting more code.
-- Migrate exact translation matches screen by screen using the [inventory](localization-inventory.md). Keep old aliases until all supported clients have moved.
+- All 20 exact groups in the [inventory](localization-inventory.md) were consolidated. Preserve field and tool IDs when reviewing new duplicates.
