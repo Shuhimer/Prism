@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[3]
         (["backend/requirements-dev.lock"], True, True, True),
         (["backend/requirements-trino.lock"], True, True, False),
         (["backend/pyproject.toml"], True, True, True),
+        (["backend/security-exceptions.toml"], True, True, True),
+        (["tools/audit_dependencies.py"], True, True, True),
         (["frontend/package-lock.json"], True, True, True),
         (["frontend/package.json"], True, True, True),
         (["tools/performance_policy.py"], True, True, True),

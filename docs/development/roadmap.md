@@ -38,10 +38,11 @@ Exit criterion: two consecutive nightly runs pass on the same `main` commit, and
 | `pillow` GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) | A crafted image can crash a process that runs `ImageMath` integer division or modulo. Prism does not call `ImageMath`. | Accept temporarily. Upgrade when a fixed release appears. |
 | `lightgbm` GHSA-fhjh-xqqj-cjf5 (CVE-2026-92786) | A crafted text model file can write out of bounds during SHAP prediction. Prism trains models in process, exports trees with `dump_model()` and does not load LightGBM model files or compute SHAP contributions. | Accept temporarily. Keep imported model files out of scope until a fixed release appears. |
 
-- Add a reviewed exception file with the advisory ID, package, version, reason, owner and expiry. Pass only those IDs to `pip-audit --ignore-vuln`. Fail the audit when an entry expires, when the package version changes or when the advisory no longer applies.
-- Add tests that fail if application code starts to use `ImageMath` or to load LightGBM model files, so the stated reasons stay true.
+- Done: `backend/security-exceptions.toml` accepts both advisories until 2027-01-29. `tools/audit_dependencies.py` rejects expired, outdated and unused entries. Contract tests fail if application code starts to use the affected functions.
+- Done: the Trino profile audit now checks all 154 pins. Previously `pip-audit` ignored the nested runtime lock and checked only `trino`, so its earlier passing results did not cover the shared packages.
+- Done: `Repository health` reports `failing` and fails after two failed nights.
+- Remaining: confirm two consecutive nightly runs. Review both advisories by 2027-01-22, when the audit starts to warn.
 - Do not downgrade Pillow. Version 12.3.0 has dozens of advisories that 13.0.0 fixes.
-- Report failures. `Repository health` finished successfully on each failing night because it reports `collecting` for both a new commit and a broken one. Add a `failing` status, and fail the workflow or open an issue after two failed nights.
 
 ## Phase 1: Apply repository controls (days)
 

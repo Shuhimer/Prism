@@ -6,6 +6,9 @@ on:
       - 'backend/requirements-runtime.lock'
       - 'backend/requirements-trino.lock'
       - 'backend/pyproject.toml'
+      - 'backend/security-exceptions.toml'
+      - 'tools/audit_dependencies.py'
+      - 'tools/check_dependency_locks.py'
       - 'Dockerfile'
       - '.github/workflows/trino-security-audit.yml'
   push:
@@ -32,7 +35,7 @@ jobs:
       - name: Audit the locked Trino profile
         run: |
           python -m pip install pip-audit==2.9.0
-          pip-audit --strict --no-deps --disable-pip -r backend/requirements-trino.lock
+          python tools/audit_dependencies.py backend/requirements-trino.lock
       - name: Verify optional SQLAlchemy dialect with the complete profile
         run: |
           python -m venv .trino

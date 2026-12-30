@@ -1,0 +1,22 @@
+# Temporary acceptance of Python advisories that have no fixed release.
+# tools/audit_dependencies.py rejects entries that expire, stop matching the
+# locked version, gain a fixed release or last more than 30 days.
+# Renew only after reviewing the advisory and the application code again.
+
+[[exception]]
+id = "GHSA-rr9w-vmjp-9cg9"
+package = "pillow"
+version = "13.0.0"
+owner = "Shuhimer"
+accepted = 2026-12-30
+expires = 2027-01-29
+reason = "ImageMath integer division can crash the process. Prism does not call ImageMath; test_security_exceptions.py enforces this."
+
+[[exception]]
+id = "GHSA-fhjh-xqqj-cjf5"
+package = "lightgbm"
+version = "4.7.0"
+owner = "Shuhimer"
+accepted = 2026-12-30
+expires = 2027-01-29
+reason = "A crafted model file can corrupt memory during SHAP prediction. Prism never loads LightGBM model files or computes SHAP contributions; test_security_exceptions.py enforces this."

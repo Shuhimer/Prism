@@ -21,7 +21,7 @@ jobs:
       - name: Audit the locked Python runtime
         run: |
           python -m pip install pip-audit==2.9.0
-          pip-audit --strict --no-deps --disable-pip -r backend/requirements-runtime.lock
+          python tools/audit_dependencies.py backend/requirements-runtime.lock
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 10
