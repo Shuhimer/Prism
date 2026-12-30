@@ -96,4 +96,3 @@ Exit criterion: lint and format checks cover the whole repository, and timing-se
 ## Deferred
 
 - Python 3.13 or later base images: `clickhouse-connect==0.15.1` does not support Python 3.15. Check 3.13 and 3.14 against the full lock before choosing a target.
-- `lucide-react` 1.x: a major upgrade with icon renames. Schedule it with a UI review.

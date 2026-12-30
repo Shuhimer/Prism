@@ -216,3 +216,30 @@ def test_oracle_driver_metadata_for_null_first_batches():
                      'code': pa.decimal128(12, 0)}
     assert array([None], types['amount']).type == pa.float64()
     assert array([1], types['code']).to_pylist() == [1]
+
+
+def test_oracle_text_and_zoned_columns_keep_types_when_every_value_is_null(tmp_path):
+    from datetime import datetime
+    from types import SimpleNamespace
+    import oracledb
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from app.features.connections.query.execution import write_parquet
+    from app.features.connections.query.schema import result_types
+
+    text = ['NVARCHAR', 'NCHAR', 'CLOB', 'NCLOB', 'LONG', 'LONG_NVARCHAR']
+    names = [*text, 'TIMESTAMP_TZ', 'TIMESTAMP_LTZ']
+    description = [(name, getattr(oracledb, 'DB_TYPE_' + name), None, None, None, None, True)
+                   for name in names]
+    declared = result_types(None, SimpleNamespace(
+        keys=lambda: names, cursor=SimpleNamespace(description=description)), 'oracle', None)
+    # The driver discards zone information, so the column must not claim UTC.
+    expected = [pa.string()] * len(text) + [pa.timestamp('us')] * 2
+    filled = ('가',) * len(text) + (datetime(2026, 1, 2, 12, 30),) * 2
+    for label, row in [('null', (None,) * len(names)), ('filled', filled)]:
+        batches = iter([[row]])
+        path = tmp_path / f'{label}.parquet'
+        assert write_parquet(names, lambda n: next(batches, None), declared, path) == 1
+        table = pq.read_table(path)
+        assert table.schema.types == expected
+        assert tuple(table.to_pylist()[0].values()) == row

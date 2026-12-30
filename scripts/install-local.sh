@@ -19,7 +19,7 @@ case "${1:-}" in
     "$local_python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' ||
       prism_die 'The locked source install requires Python 3.12. Set PYTHON to its executable.'
     node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' ||
-      prism_die 'Node.js 22 or later is required to build the web application.'
+      prism_die 'Node.js 22 or later is required to build the web application. Node.js 26 LTS is recommended.'
     if [[ -x .venv/bin/python ]]; then
       .venv/bin/python -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' ||
         prism_die 'The existing .venv uses another Python version. Move it aside before installing.'

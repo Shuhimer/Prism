@@ -11,6 +11,15 @@ import pyarrow as pa
 from sqlglot import exp
 
 
+# The driver returns naive datetimes for zoned timestamps and SQLAlchemy reads
+# character LOBs as text, so these declarations match the fetched values.
+ORACLE_TYPES = {
+    **dict.fromkeys(['DB_TYPE_NVARCHAR', 'DB_TYPE_NCHAR', 'DB_TYPE_CLOB', 'DB_TYPE_NCLOB',
+                     'DB_TYPE_LONG', 'DB_TYPE_LONG_NVARCHAR'], pa.string()),
+    **dict.fromkeys(['DB_TYPE_TIMESTAMP_TZ', 'DB_TYPE_TIMESTAMP_LTZ'], pa.timestamp('us')),
+}
+
+
 def named_type(value, precision=None, scale=None):
     name=str(value).upper().strip()
     decimal=re.match(r'(?:DECIMAL|NUMERIC|NUMBER)\s*\((\d+)\s*,\s*(\d+)\)',name)
@@ -67,7 +76,8 @@ def result_types(conn,result,kind,tree):
         code=col[1];precision=col[4];scale=col[5]
         if kind == 'oracle':
             # python-oracledb exposes DbType objects whose repr wraps the type name.
-            typ = named_type(getattr(code, 'name', code), precision, scale)
+            type_name = getattr(code, 'name', code)
+            typ = ORACLE_TYPES.get(type_name) or named_type(type_name, precision, scale)
         elif kind=='postgres': typ=named_type('NUMERIC',precision,scale) if code==1700 else pg.get(code)
         elif kind in {'mysql','mariadb'}:
             typ=named_type('DECIMAL',precision,scale) if code in {0,246} else {4:pa.float32(),5:pa.float64(),10:pa.date32(),7:pa.timestamp('us'),12:pa.timestamp('us'),15:pa.string(),253:pa.string(),254:pa.string()}.get(code)
