@@ -2,62 +2,70 @@
 
 English · [한국어](roadmap.ko.md)
 
-The [implementation plan](implementation-plan.md) updates sequencing and identifies parallel work. See [acceptance tests](acceptance-plan.md) for release criteria and [release readiness](release-readiness.md) for recorded evidence.
+The [implementation plan](implementation-plan.md) describes how to run each step. See [acceptance tests](acceptance-plan.md) for release criteria and [release readiness](release-readiness.md) for recorded evidence.
 
-This roadmap is based on a review of `main` at commit `4d16b4b` on 2026-12-21. It replaces the review of `6a8e696` from the same day. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
+This roadmap is based on a review of `main` at commit `7cc2c05` on 2026-12-30. It replaces the review of `4d16b4b` from 2026-12-21. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
-## Implementation since 7b3c2d7
+## Current state
 
-- The REST health report checks scheduled evidence separately from its display window. The [implementation plan](implementation-plan.md) includes read-only PR, policy and restoration checks and optional enforcement of both performance settings.
-- The release decision checks an independently approved baseline and requires the migration and rollback records to identify the same previous release.
-- Agent metadata collection and table page construction now have dedicated modules. Both engines agree on filtered totals beyond the last column. The Q-Q browser test waits for the drawn surface and transitions. Formatting now covers the modeling directory. The [locale review](localization-inventory.md) retains the ten normalized groups for context.
-- Hosted nightlies, administrator activation, dependency merges and deployment rehearsals remain separate milestones.
-
-## State at the 4d16b4b review
-
-- `main` is green on push. `Validate Prism` passed on `51b671c` and on `4d16b4b`, including both backend engines, both browser shards, cluster, the Python and npm audits and `Prism merge gate`. The Trino profile audit also passed.
-- No scheduled run has covered the fixes yet. The last nightly run, on `6a8e696`, failed. The first daily `Repository health` run is scheduled after this review.
+- `Validate Prism` has failed on eight consecutive nights, from 2026-12-22 to 2026-12-29. The push and the first nightly run on the same commit passed on 2026-12-21.
+- The product tests are stable. In all nine nightly runs on `7cc2c05`, both backend engines, frontend, cluster and both browser jobs passed. DuckDB took 10 to 15 minutes and did not stall.
+- The only failing check is the Python security audit. New advisories cover `pillow==13.0.0` and `lightgbm==4.7.0`. Both are the latest releases, and neither advisory lists a fixed version.
+- The audit blocks every pull request, including changes that do not touch Python. All twelve open Dependabot PRs (#32 to #43) fail `Prism merge gate`.
 - `main` still has no branch protection and no ruleset, and merged branches are not deleted automatically.
-- Eleven Dependabot pull requests (#20 to #30) are open. Ten were opened against `7bc8c9d` and do not include the current checks.
 
 ## Progress since the previous review
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Browser workspace failure | Fixed on push | `7917825` waits for the active analysis and preparation disclosures before measuring their controls. |
-| DuckDB stall diagnostics | Done | `dfd2e31` records the active test, a watchdog stack and durations. `9a208b2` hardens watchdog reporting. `4870b29` closes DuckDB safely after interrupts. |
-| Stability monitoring | Added | `4fc0622` adds `tools/repository_health.py` and the daily `health.yml` workflow, which check consecutive hosted runs and dependency PR status. |
-| Performance budgets | Added | `15e96d7` collects hosted health, UI latency, memory and Trino evidence and enforces configured budgets. |
-| Release decisions | Added | `36a092e` binds release decisions to candidate evidence, baseline, operators and rollout checks. |
-| Duplicate locale keys | Exact groups done | `8bc0a53` merged all 20 exact groups. The inventory reports 10 groups that match after normalization and none that are exact. |
-| `agent.py` split | Partial | `e453c1f` extracted authorized result projection. `agent.py` has 942 lines, down from 1,160. |
-| Engine duplication | Partial | `4870b29` shares query admission and scalar conversion. |
-| Lint and format | Partial | `235dfa6` adds `backend/app/bootstrap` and `frontend/src/lib`. Three directories are covered in full. |
-| Fixed waits | Partial | About 440 `time.sleep` and `wait_for_timeout` calls remain. |
+| Nightly stability | Product jobs stable | Nine nights without a backend, cluster or browser failure. The audit prevents the phase from closing. |
+| REST health report | Done | `ab0784b` moved `tools/repository_health.py` to the REST API and separates evidence from the display limit. |
+| Repository control checks | Added | `tools/main_controls.py` verifies PR runs, snapshots, active rules and restoration. The rules are not applied. |
+| Performance policy | Added | `tools/performance_policy.py` warns about missing budgets and can require them. Both limits are still unset. |
+| Dependabot #20 to #30 | Done | #31 merged nine updates with matching runtime pins. #20 and #25 were closed. |
+| `agent.py` split | Partial | `4fc649e` extracted metadata collection. `agent.py` has 865 lines, down from 942. |
+| Engine duplication | Partial | `4fc649e` shares table paging, and both engines agree on filtered totals. |
+| Lint and format | Partial | `f8c8e6e` adds `frontend/src/features/modeling`. Four directories are covered in full. |
+| Duplicate locale keys | Done | The [locale review](localization-inventory.md) keeps the remaining ten groups for context. |
+| Fixed waits | Partial | About 430 `time.sleep` and `wait_for_timeout` calls remain. |
 
-## Phase 0: Confirm a stable `main` (days)
+## Phase 0: Unblock the security gate (days)
 
-Exit criterion: one push and two consecutive scheduled runs of `Validate Prism` pass on the same `main` commit, and `Repository health` reports stable.
+Exit criterion: two consecutive nightly runs pass on the same `main` commit, and every accepted advisory has a recorded reason and expiry date.
 
-- Watch the next two nightly runs. A pushed commit restarts the count, so group documentation and maintenance commits.
-- If the DuckDB job stalls again, read the test name and stack from the Actions summary and fix that test before other work.
-- REST migration complete. Check the phase status and run IDs in the Actions summary.
+| Advisory | Exposure in Prism | Action |
+| --- | --- | --- |
+| `pillow` GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) | A crafted image can crash a process that runs `ImageMath` integer division or modulo. Prism does not call `ImageMath`. | Accept temporarily. Upgrade when a fixed release appears. |
+| `lightgbm` GHSA-fhjh-xqqj-cjf5 (CVE-2026-92786) | A crafted text model file can write out of bounds during SHAP prediction. Prism trains models in process, exports trees with `dump_model()` and does not load LightGBM model files or compute SHAP contributions. | Accept temporarily. Keep imported model files out of scope until a fixed release appears. |
+
+- Add a reviewed exception file with the advisory ID, package, version, reason, owner and expiry. Pass only those IDs to `pip-audit --ignore-vuln`. Fail the audit when an entry expires, when the package version changes or when the advisory no longer applies.
+- Add tests that fail if application code starts to use `ImageMath` or to load LightGBM model files, so the stated reasons stay true.
+- Do not downgrade Pillow. Version 12.3.0 has dozens of advisories that 13.0.0 fixes.
+- Report failures. `Repository health` finished successfully on each failing night because it reports `collecting` for both a new commit and a broken one. Add a `failing` status, and fail the workflow or open an issue after two failed nights.
 
 ## Phase 1: Apply repository controls (days)
 
 Exit criterion: no commit reaches `main` without `Prism merge gate` passing.
 
-- Check the gate with a documentation-only PR, a dependency PR and a deliberately failing test PR, as the [implementation plan](implementation-plan.md) describes.
-- A repository administrator exports the current rules, imports `.github/main-ruleset.json`, confirms that it requires `Prism merge gate` and restricts bypass, and enables automatic branch deletion. After that, changes reach `main` only through pull requests, including documentation like this roadmap.
-- Triage the Dependabot PRs after asking Dependabot to rebase them on the current `main`:
+- Finish Phase 0 first. Requiring the gate while the audit fails would block every merge, including the fix.
+- Verify a documentation PR, a dependency PR and a deliberately failing PR with `tools/main_controls.py`, as the [implementation plan](implementation-plan.md) describes.
+- A repository administrator captures the current settings, imports `.github/main-ruleset.json`, enables automatic branch deletion and runs `--verify-active`. After that, changes reach `main` only through pull requests, including this roadmap.
 
-| PR | Gate on its base | Proposal |
+### Dependency updates
+
+Rebase these PRs after Phase 0. The five Python PRs change `backend/pyproject.toml` but not the runtime lock, so the `checks` job rejects them. The same mismatch affected the previous batch. Add a script or workflow that regenerates the lock for Dependabot branches.
+
+| PR | Failures besides the audit | Proposal |
 | --- | --- | --- |
-| #21 `setup-node` 7, #22 `setup-helm` 5, #23 `cache` 6 | Passed | Merge one at a time as separate Actions changes. |
-| #24 npm minor and patch group, #26 FileLock floor, #28 Azure Storage Blob | Passed | Rebase, then merge. #26 only raises the floor to the locked version. |
-| #27 FastAPI, #29 BigQuery Storage, #30 PyMySQL | Failed | Rebase. If the gate still fails, update the runtime lock with the new minimum and run the connector tests. |
-| #20 Python 3.15 base image | Failed | Close. Deferred below. |
-| #25 `lucide-react` 1.x | Passed | Hold for a UI review. Deferred below. |
+| #34 `build-push-action` 7, #35 `setup-python` 7 | None | Merge separately. #35 also removes the Node.js 20 deprecation warning. |
+| #36 npm minor and patch group | None | Merge. |
+| #33 Node 26 build image | None | Node 26 is now LTS. Update the image and the Node version in CI together. |
+| #43 BigQuery, #42 XGBoost | Lock mismatch | Update the lock. Run connector tests for #43 and model parity tests for #42. |
+| #39 statsmodels 0.15 | Lock mismatch | Update the lock and compare numeric results for forecasts and mixed models. |
+| #41 oracledb 26, #40 pandas 3 | Lock mismatch | Handle each major upgrade in its own PR. Check null, string and datetime behavior for pandas. |
+| #37 `html-to-image` 2 | None | Compare exported chart images before merging. |
+| #38 `lucide-react` 1.x | None | Hold for a UI review. |
+| #32 Python 3.15 image | Image build | Close. `clickhouse-connect==0.15.1` has no compatible release. |
 
 ## Phase 2: Release acceptance (one to two weeks)
 
@@ -65,10 +73,10 @@ Exit criterion: one candidate image passes the [acceptance matrix](acceptance-pl
 
 | Item | Current state | Action |
 | --- | --- | --- |
-| Candidate evidence | Decisions are bound to candidate evidence and baseline. | Pin one candidate by commit and registry digest, and collect evidence in a fresh directory. |
-| Performance budgets | Checks exist, but `PRISM_RENDER_P95_MS` and `PRISM_LOAD_BASELINE_JSON` are not set, so PRs are not compared with a baseline. | Measure on dedicated hardware, approve the limits, and set both repository variables. |
+| Performance budgets | `PRISM_RENDER_P95_MS` and `PRISM_LOAD_BASELINE_JSON` are unset. Nightly runs collect timings without enforcing a limit. | Independent. Use the nine nightly samples to propose hosted limits, approve them, then set `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true`. Measure on dedicated hardware before setting an SLA. |
+| Candidate evidence | Decisions check an independently approved baseline. | Pin one candidate by commit and registry digest, and collect evidence in a fresh directory. |
 | Recovery | The CronJob ships disabled. | Rehearse a restore into an empty isolated target. Record recovery point and elapsed time before enabling schedules. |
-| Rollout | API, workers and dispatcher must change together. | Apply migrations first, check request tracing and user isolation on both replicas, and test a rollback against the upgraded schema. |
+| Rollout | Migration and rollback records must name the same previous release. | Apply migrations first, check request tracing and user isolation on both replicas, and test a rollback against the upgraded schema. |
 | Model provider and databases | Tested with a scripted provider and local services. | Test the configured provider with approved synthetic inputs and each production database driver. |
 
 ## Phase 3: Maintainability (ongoing)
@@ -77,11 +85,10 @@ Exit criterion: lint and format checks cover the whole repository, and timing-se
 
 - Extend whole-directory Ruff, Biome and Prettier checks one directory per PR, separate from behavior changes.
 - Continue splitting `backend/app/agent.py`. Keep public imports, checkpoint behavior and resumption covered.
-- Replace the remaining fixed waits with bounded state checks. Wait for the element the next step uses, not only for navigation to finish. Preserve tests that measure elapsed time on purpose.
-- Review the 10 normalized duplicate locale groups by context. Preserve field and tool identifiers.
+- Replace the remaining fixed waits with bounded state checks. Preserve tests that measure elapsed time on purpose.
 - Continue consolidating DuckDB and Polars logic behind parity tests for nulls, time zones, decimal precision and cancellation.
 
 ## Deferred
 
-- Node 25 and Python 3.13 or later base images: Node 25 is not an LTS release, and newer Python releases need a dependency compatibility check. Revisit when Node 26 LTS is available.
+- Python 3.13 or later base images: `clickhouse-connect==0.15.1` does not support Python 3.15. Check 3.13 and 3.14 against the full lock before choosing a target.
 - `lucide-react` 1.x: a major upgrade with icon renames. Schedule it with a UI review.
