@@ -727,7 +727,19 @@ export function WorkspaceApp() {
         if (stage && world) { stage.style.width = `${width}px`; stage.style.height = `${height}px`; stage.style.overflow = 'visible'; world.style.transform = `translate(${-minX}px, ${-minY}px) scale(1)`; }
         try{await waitForDashboardReady(node,assertCurrent);}catch(error){throw new Error(t(error instanceof Error?error.message:'Widgets are still loading. Try exporting again when they are ready.'));}
         if(node.scrollHeight>8192)throw new Error(t("캔버스가 이미지 최대 범위를 초과했습니다. 배치를 나누어 내보내 주세요."));
-        uri = await toPng(node, { pixelRatio: Math.max(width, height) > 4096 ? 1 : 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || getComputedStyle(document.body).backgroundColor, skipFonts: true, filter: item => !(item instanceof HTMLElement && item.dataset.exportIgnore === 'true') });
+        uri = await toPng(node, {
+          pixelRatio: Math.max(width, height) > 4096 ? 1 : 2,
+          backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || getComputedStyle(document.body).backgroundColor,
+          skipFonts: true,
+          filter: item => !(item instanceof HTMLElement && item.dataset.exportIgnore === 'true'),
+          onCloneNode: (source, clone) => {
+            // Preserve the font sizing previously applied by html-to-image 1.x.
+            const fontSize = getComputedStyle(source).fontSize;
+            if (fontSize.endsWith('px')) {
+              clone.style.fontSize = `${Math.floor(Number.parseFloat(fontSize)) - 0.1}px`;
+            }
+          },
+        });
       } finally {
         node.classList.remove('exporting');delete node.dataset.pngExport;
         for(const key of ['--png-export-transform','--png-export-width','--png-export-height'])node.style.removeProperty(key);

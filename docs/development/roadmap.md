@@ -62,15 +62,15 @@ After #44, the full CI suite and Trino audit passed on `4ca7aa2`. Align Python m
 | #34, #35 GitHub Actions | Integrated | Use `build-push-action` 7 and `setup-python` 7 in every Python setup step. |
 | #36 Frontend | Integrated | Tests and build passed with TypeScript 7.1.2 and Vite 8.4.5. |
 | #43 BigQuery | Integrated | Both the minimum version and runtime pin are 3.47.2. |
-| #41 oracledb 26.2.0 | Hold in #45 | Oracle Free connected, but the [parameterized preview](https://github.com/Shuhimer/Prism/actions/runs/52667341818/job/162989998960) failed with ORA-01466. Check DDL timing under read-only transactions, then verify conversions and rejected writes on a live server. |
-| #37 html-to-image 2.2.1 | Hold | The 1600×1352 PNGs match on chart and background. Korean heading glyphs differ outside the variable timestamp. |
-| #38 lucide-react 1.x | Hold | Review the UI before deciding. |
-| #39 statsmodels 0.15 | Hold | A [likelihood change](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141) shifted multiplicative ETS forecasts by up to 0.591447. Include `formulaic==1.2.2` and `interface_meta==2.0.1` when reevaluating. |
-| #42 XGBoost CPU 3.5 | Hold | A [multiclass Hessian change](https://github.com/dmlc/xgboost/blob/v3.5.0/src/objective/multiclass_obj.cc#L57-L68) changed 6 of 54 and 1 of 54 predicted labels in the two holdouts. |
+| #41 oracledb 26.2.0 | Verified in #45 | The [Oracle Free round trip](https://github.com/Shuhimer/Prism/actions/runs/52674351517/job/163012939484) passed after checking read-only fixture readiness following DDL. Production queries are not retried. |
+| #37 html-to-image 2.2.1 | Integrated | Restore 1.x font sizing in export clones only. With identical icons, fonts and timestamps, the Korean 1600×1352 PNG, dashboard screenshot and chart canvas matched pixel for pixel. |
+| #38 lucide-react 1.x | Integrated | All 168 imported icons resolved. The updated SVGs changed four pixels in the sample PNG independently of #37. The chart canvas was unchanged. |
+| #39 statsmodels 0.15 | Closed without upgrade | A [likelihood change](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141) shifted multiplicative ETS forecasts by up to 0.591447. Include `formulaic==1.2.2` and `interface_meta==2.0.1` when reevaluating. |
+| #42 XGBoost CPU 3.5 | Closed without upgrade | A [multiclass Hessian change](https://github.com/dmlc/xgboost/blob/v3.5.0/src/objective/multiclass_obj.cc#L57-L68) changed 6 of 54 and 1 of 54 predicted labels in the two holdouts. |
 | #40 pandas 3 | Closed | Prophet 1.2.2 requires pandas below 3. Upgrade pandas 3 with Prophet 1.6.0, which removes this cap. Compare nulls, strings, datetimes and forecasts. |
 | #32 Python 3.15 | Closed | `clickhouse-connect==0.15.1` requires Python below 3.15. Retest the image with a compatible driver. |
 
-Numerical comparisons used two seeded 216-row fixtures. ARIMA, SARIMA, Holt–Winters, additive ETS, mixed effects, XGBoost regression and binary classification matched. Keep the existing tolerances and review the impact on retrained multiplicative ETS and multiclass models.
+Numerical comparisons used two seeded 216-row fixtures. ARIMA, SARIMA, Holt–Winters, additive ETS, mixed effects, XGBoost regression and binary classification matched. Keep the current pins. For the next candidate, use seeds 714 and 2026, the same input order, split and parameters, and a fixed thread count. Compare the 12-step forecasts, holdout errors, class probabilities and predicted labels. Keep existing numerical tolerances and require identical labels. If an intentional upstream change breaks parity, document the affected models and obtain approval for retraining and a new baseline before upgrading.
 
 ## Phase 2: Release acceptance (one to two weeks)
 

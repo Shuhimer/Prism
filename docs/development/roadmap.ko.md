@@ -62,15 +62,15 @@
 | #34, #35 GitHub Actions | 통합 | `build-push-action` 7과 모든 Python 설정 단계에 `setup-python` 7을 적용했습니다. |
 | #36 프런트엔드 | 통합 | TypeScript 7.1.2와 Vite 8.4.5로 테스트와 빌드를 통과했습니다. |
 | #43 BigQuery | 통합 | 최소 버전과 런타임 잠금을 3.47.2로 맞췄습니다. |
-| #41 oracledb 26.2.0 | 별도 PR #45 보류 | Oracle Free 연결 후 [매개변수 미리보기](https://github.com/Shuhimer/Prism/actions/runs/52667341818/job/162989998960)에서 ORA-01466이 발생했습니다. 테이블 생성과 읽기 전용 트랜잭션의 시점 차이를 점검하고 실서버에서 형 변환과 쓰기 거부를 검증합니다. |
-| #37 html-to-image 2.2.1 | 보류 | 1600×1352 PNG의 배경과 차트는 일치했지만 등록 시각 외에 한글 제목 글자도 달라졌습니다. |
-| #38 lucide-react 1.x | 보류 | UI 검토 후 결정합니다. |
-| #39 statsmodels 0.15 | 보류 | [우도 계산 변경](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141)으로 곱셈형 ETS 예측값이 최대 0.591447 달라졌습니다. 재평가 시 `formulaic==1.2.2`와 `interface_meta==2.0.1`을 포함합니다. |
-| #42 XGBoost CPU 3.5 | 보류 | [다중분류 헤시안 변경](https://github.com/dmlc/xgboost/blob/v3.5.0/src/objective/multiclass_obj.cc#L57-L68)으로 두 검증 집합에서 각각 54개 중 6개와 1개의 예측 클래스가 바뀌었습니다. |
+| #41 oracledb 26.2.0 | 별도 PR #45 검증 통과 | 테이블 생성 후 읽기 전용 조회가 가능한지 시험 환경에서 확인한 뒤 [Oracle Free 실서버 시험](https://github.com/Shuhimer/Prism/actions/runs/52674351517/job/163012939484)을 통과했습니다. 운영 쿼리에는 재시도를 추가하지 않았습니다. |
+| #37 html-to-image 2.2.1 | 반영 | 내보내기용 복제본에만 1.x 글자 크기 계산을 적용했습니다. 아이콘·글꼴·시각을 고정했을 때 한글 1600×1352 PNG, 대시보드 화면과 차트 캔버스의 픽셀이 모두 일치했습니다. |
+| #38 lucide-react 1.x | 반영 | 사용 중인 아이콘 168개를 모두 확인했습니다. 아이콘 변경만으로 예시 PNG의 4픽셀이 달라졌고 차트 캔버스는 동일했습니다. |
+| #39 statsmodels 0.15 | 미병합 종료 | [우도 계산 변경](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141)으로 곱셈형 ETS 예측값이 최대 0.591447 달라졌습니다. 재평가 시 `formulaic==1.2.2`와 `interface_meta==2.0.1`을 포함합니다. |
+| #42 XGBoost CPU 3.5 | 미병합 종료 | [다중분류 헤시안 변경](https://github.com/dmlc/xgboost/blob/v3.5.0/src/objective/multiclass_obj.cc#L57-L68)으로 두 검증 집합에서 각각 54개 중 6개와 1개의 예측 클래스가 바뀌었습니다. |
 | #40 pandas 3 | 닫음 | Prophet 1.2.2는 pandas 3 미만을 요구합니다. 이 제한이 없는 Prophet 1.6.0과 pandas 3을 함께 올리고 결측·문자열·날짜·예측 결과를 비교합니다. |
 | #32 Python 3.15 | 닫음 | `clickhouse-connect==0.15.1`이 Python 3.15 미만을 요구합니다. 호환 드라이버로 이미지 빌드를 다시 검증합니다. |
 
-수치 비교는 216행 합성 데이터 두 세트로 수행했습니다. ARIMA, SARIMA, Holt–Winters, 덧셈형 ETS, 혼합효과 모형, XGBoost 회귀와 이진분류 수치는 일치했습니다. 허용 오차는 유지하고 곱셈형 ETS와 다중분류는 기존 모델의 재학습 영향을 검토합니다.
+수치 비교는 216행 합성 데이터 두 세트로 수행했습니다. ARIMA, SARIMA, Holt–Winters, 덧셈형 ETS, 혼합효과 모형, XGBoost 회귀와 이진분류 수치는 일치했습니다. 기존 버전을 유지합니다. 다음 후보는 시드 714와 2026, 입력 순서, 데이터 분할, 매개변수와 스레드 수를 고정해 비교합니다. 12시점 예측값, 검증 오차, 클래스 확률은 기존 허용 오차를 지키고 예측 클래스는 모두 일치해야 합니다. 상위 라이브러리의 의도된 변경으로 결과가 달라지면 영향받는 모델을 기록하고 재학습과 새 기준값에 대한 승인을 받은 뒤 업그레이드합니다.
 
 ## 2단계: 출시 인수 (1~2주)
 
