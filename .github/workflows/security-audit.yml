@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Audit locked production npm dependencies
         working-directory: frontend
         run: npm audit --package-lock-only --omit=dev --audit-level=high

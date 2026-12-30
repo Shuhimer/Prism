@@ -33,7 +33,7 @@ filelock==4.6.1
 fsspec==2026.9.0
 google-api-core==2.43.2
 google-auth==2.62.0
-google-cloud-bigquery==3.47.0
+google-cloud-bigquery==3.47.2
 google-cloud-bigquery-storage==2.44.0
 google-cloud-core==2.8.0
 google-cloud-storage==3.17.1
