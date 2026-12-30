@@ -5,6 +5,8 @@ import signal
 import sys
 
 CONDITIONAL_SUPPORT_LIMIT = 4001
+# Importing SciPy can take seconds on a busy host, so startup has its own deadline.
+WORKER_STARTUP_TIMEOUT_SECONDS = 30
 WORKER_TIMEOUT_SECONDS = 5
 
 
@@ -18,10 +20,11 @@ def _support_width(matrix):
 def _worker_main():
     """Static lightweight CLI: only four counts and confidence enter the child."""
     # Linux workers remain bounded even if cancellation terminates the parent.
-    # Arm before importing SciPy, so library startup is part of this deadline.
-    if sys.platform.startswith("linux") and hasattr(signal, "setitimer"):
+    # Arm before importing SciPy, then restart the clock for the calculation.
+    self_alarm = sys.platform.startswith("linux") and hasattr(signal, "setitimer")
+    if self_alarm:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
-        signal.setitimer(signal.ITIMER_REAL, WORKER_TIMEOUT_SECONDS)
+        signal.setitimer(signal.ITIMER_REAL, WORKER_STARTUP_TIMEOUT_SECONDS)
     try:
         import resource
     except ImportError:  # Non-POSIX: the parent deadline still applies.
@@ -33,6 +36,9 @@ def _worker_main():
     def emit(value):
         print(json.dumps(value, allow_nan=False), flush=True)
 
+    if self_alarm:
+        signal.setitimer(signal.ITIMER_REAL, WORKER_TIMEOUT_SECONDS)
+    emit({"stage": "ready"})
     started = time.perf_counter()
     try:
         request = json.loads(sys.stdin.read())
@@ -92,6 +98,7 @@ from bisect import bisect_right
 from pathlib import Path
 import random
 import subprocess
+import threading
 
 import numpy as np
 from fastapi import HTTPException
@@ -145,6 +152,45 @@ def _empty_effect(status):
             "ci_upper": None, "ci_upper_status": status, "effect_status": status}
 
 
+def _communicate(process, payload):
+    """Return worker output and whether its startup or calculation deadline passed."""
+    timed_out = threading.Event()
+
+    def expire():
+        timed_out.set()
+        process.kill()
+
+    def deadline(seconds):
+        timer = threading.Timer(seconds, expire)
+        timer.daemon = True
+        timer.start()
+        return timer
+
+    lines = []
+    timer = deadline(WORKER_STARTUP_TIMEOUT_SECONDS)
+    try:
+        try:
+            # The payload is four counts and a level, so it always fits the pipe.
+            process.stdin.write(payload)
+            process.stdin.close()
+        except OSError:  # The worker exited early; its output still decides the result.
+            pass
+        for line in process.stdout:
+            lines.append(line)
+            if line.strip() == '{"stage": "ready"}':
+                timer.cancel()
+                timer = deadline(WORKER_TIMEOUT_SECONDS)
+        process.wait()
+    except BaseException:
+        process.kill()
+        process.wait()
+        raise
+    finally:
+        timer.cancel()
+        process.stdout.close()
+    return "".join(lines), timed_out.is_set()
+
+
 def _solve(matrix, confidence_level):
     """Kill and reap one static worker; retain a validated p flushed before timeout."""
     budget = _support_width(matrix) > CONDITIONAL_SUPPORT_LIMIT
@@ -154,21 +200,11 @@ def _solve(matrix, confidence_level):
                           "confidence_level": confidence_level}, allow_nan=False)
     try:
         process = subprocess.Popen(_worker_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, text=True, shell=False,
+                                   stderr=subprocess.DEVNULL, text=True, shell=False,
                                    cwd=Path(__file__).resolve().parents[3])
     except OSError:
         return result
-    timed_out = False
-    try:
-        output, _ = process.communicate(payload, timeout=WORKER_TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        process.kill()
-        output, _ = process.communicate()
-    except BaseException:
-        process.kill()
-        process.communicate()
-        raise
+    output, timed_out = _communicate(process, payload)
     if process.returncode == -getattr(signal, "SIGALRM", 14):
         timed_out = True
     p_received, effects_received = False, False

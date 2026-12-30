@@ -11,7 +11,7 @@ English · [한국어](00-requirements.ko.md)
 | Installer host | Bash, GNU Make, Python, Node.js and npm as below | Bash, Docker CLI and running engine | Bash, Python 3, Helm 3, kubectl and cluster access |
 | Operating system | Linux recommended or WSL2 on Windows | Docker with Linux containers | Linux nodes matching image architecture |
 | Python | Installer requires Python 3.12 | Included in image | Included in image |
-| Node.js / npm | Node.js 26, `npm ci` | Included in build stage | No runtime requirement |
+| Node.js / npm | Node.js 26 LTS recommended (tested in CI), installer accepts 22 or later, `npm ci` | Included in build stage | No runtime requirement |
 | Source or image | Git clone or extracted GitHub ZIP | Source or ZIP containing Dockerfile | Images from build machine or deployment registry |
 | Docker / BuildKit | Required for arbitrary Python execution | Required with Dockerfile frontend 1.7 secret mounts | Build host/CI needs it. Nodes may use containerd or another compatible runtime. |
 | Kubernetes / kubectl / Helm | None | None | Supported Kubernetes release, compatible kubectl and Helm 3. CI uses Helm 3.17.3. |

@@ -50,10 +50,10 @@ def test_saved_public_fisher_preserves_status_and_confidence(fisher_client, monk
     }))['id']
     config = {'method': 'fisher_exact', 'features': ['row', 'column'], 'confidence_level': .9}
     if expected == 'unavailable_timeout':
-        # Exercise the actual static worker under an accelerated parent deadline;
+        # Exercise the actual static worker under an accelerated startup deadline;
         # startup cannot emit p before this timeout. No solver result is mocked.
         from app.features.analytics import fisher
-        monkeypatch.setattr(fisher, 'WORKER_TIMEOUT_SECONDS', .001)
+        monkeypatch.setattr(fisher, 'WORKER_STARTUP_TIMEOUT_SECONDS', .001)
     if expected == 'unavailable_selected_levels':
         config.update(execution_mode='sample', sample_size=5)
     job = finish(client, client.post(f'/api/datasets/{dataset}/analysis?background=true', json=config))

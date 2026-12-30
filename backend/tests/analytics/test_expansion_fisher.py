@@ -121,6 +121,7 @@ def test_worker_timeout_retains_flushed_p_kills_and_reaps_child(monkeypatch, tmp
     pid_path = tmp_path / "child.pid"
     script = ("import os,time,json;from pathlib import Path;"
               f"Path({str(pid_path)!r}).write_text(str(os.getpid()));"
+              "print(json.dumps({'stage':'ready'}),flush=True);"
               "print(json.dumps({'stage':'p','value':.25,'status':'finite'}),flush=True);time.sleep(30)")
     monkeypatch.setattr(fisher, "_worker_command", lambda: [sys.executable, "-c", script])
     monkeypatch.setattr(fisher, "WORKER_TIMEOUT_SECONDS", .2)
@@ -134,6 +135,25 @@ def test_worker_timeout_retains_flushed_p_kills_and_reaps_child(monkeypatch, tmp
         os.kill(pid, 0)
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
+
+
+def test_slow_worker_startup_does_not_consume_the_calculation_deadline(monkeypatch):
+    script = ("import json,time;time.sleep(.6);print(json.dumps({'stage':'ready'}),flush=True);"
+              "print(json.dumps({'stage':'p','value':.25,'status':'finite'}),flush=True)")
+    monkeypatch.setattr(fisher, "_worker_command", lambda: [sys.executable, "-c", script])
+    monkeypatch.setattr(fisher, "WORKER_TIMEOUT_SECONDS", .5)
+    result = fisher._solve(np.array([[2, 1], [1, 2]]), .95)
+    assert result["p_value"] == .25 and result["p_status"] == "finite"
+
+
+def test_worker_that_never_starts_is_killed_at_the_startup_deadline(monkeypatch):
+    monkeypatch.setattr(fisher, "_worker_command", lambda: [sys.executable, "-c", "import time;time.sleep(30)"])
+    monkeypatch.setattr(fisher, "WORKER_STARTUP_TIMEOUT_SECONDS", .2)
+    started = time.monotonic()
+    result = fisher._solve(np.array([[2, 1], [1, 2]]), .95)
+    assert time.monotonic() - started < 3
+    assert result["p_value"] is None and result["p_status"] == "unavailable_timeout"
+    assert result["effect_status"] == "unavailable_timeout"
 
 
 def test_worker_malformed_output_is_not_a_statistical_value(monkeypatch):
