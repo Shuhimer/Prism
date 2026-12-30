@@ -68,6 +68,25 @@ def database(kind,root):
             engine.dispose()
     else:raise ValueError(kind)
 
+def wait_for_oracle_snapshot(engine):
+    import time
+    from sqlalchemy.exc import DatabaseError
+
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            with engine.connect() as conn:
+                conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+                count = conn.exec_driver_sql("SELECT COUNT(*) FROM QA_READER.ORDERS").scalar_one()
+                assert count == 200
+                return
+        except DatabaseError as exc:
+            error = exc.orig.args[0] if exc.orig.args else None
+            if getattr(error, "code", None) != 1466 or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+
+
 @pytest.mark.parametrize('kind',['mysql','mariadb','sqlserver','oracle','clickhouse','trino'])
 def test_sql_database_roundtrip(client,tmp_path,kind,monkeypatch):
     if kind == 'oracle':
@@ -116,6 +135,10 @@ def test_sql_database_roundtrip(client,tmp_path,kind,monkeypatch):
                         rows.append(f"({row['id']}, '{row['group_name']}', {row['amount']}, DATE '{row['event_date']}', TIMESTAMP '{row['event_at']}', {'true' if row['active'] else 'false'}, {note}, {number})")
                     connection.execute(text(f'INSERT INTO {table} VALUES '+','.join(rows)))
                 else:connection.execute(text(f'INSERT INTO {table} VALUES (:id,:group_name,:amount,:event_date,:event_at,:active,:note,:optional_number)'),values)
+        if kind == 'oracle':
+            # A read-only snapshot immediately after DDL can return ORA-01466.
+            # Establish fixture readiness separately, without retrying the API call.
+            wait_for_oracle_snapshot(engine)
         spec={'alias':'qa_'+kind,'kind':kind,'settings':{'tables':[table]},'secrets':{'dsn':uri}}
         registered=client.post('/api/admin/connections',json=spec)
         assert registered.status_code==200,registered.text
