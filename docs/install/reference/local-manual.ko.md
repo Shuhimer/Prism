@@ -12,10 +12,10 @@
 
 | 실행 방법 | 호스트 준비물 | 별도 준비가 필요한 기능 |
 | --- | --- | --- |
-| 소스 개발 | Git, GNU Make, Python **3.12**와 venv/pip, Node.js **22**, npm, Bash | Chromium/글꼴, 사용할 외부 DB의 네이티브 드라이버·Java |
+| 소스 개발 | Git, GNU Make, Python **3.12**와 venv/pip, Node.js **26**, npm, Bash | Chromium/글꼴, 사용할 외부 DB의 네이티브 드라이버·Java |
 | 앱 Docker 이미지 | Git, Linux 컨테이너를 실행하는 Docker Engine/CLI 또는 Docker Desktop, BuildKit | 자유 Python용 별도 executor; 외부 연결·AI·SMTP 설정 |
 
-Python lock은 Python 3.12 Linux 기준이며 Node는 저장소 `.nvmrc`와 같은 22를 사용한다. 최신 Python/Node로 임의 변경하지 않는다. Windows에서는 WSL2 Linux 환경을 권장한다. 저장소가 private이면 GitHub 읽기 권한이 필요하다. 다운로드를 위해 Git 저장소·PyPI·npm registry에 접근할 수 있어야 한다.
+Python lock은 Python 3.12 Linux 기준이며 Node는 저장소 `.nvmrc`와 같은 26을 사용한다. 최신 Python/Node로 임의 변경하지 않는다. Windows에서는 WSL2 Linux 환경을 권장한다. 저장소가 private이면 GitHub 읽기 권한이 필요하다. 다운로드를 위해 Git 저장소·PyPI·npm registry에 접근할 수 있어야 한다.
 
 ```bash
 git clone https://github.com/Shuhimer/prism.git
@@ -56,7 +56,7 @@ export PRISM_STATIC_DIR="$PWD/frontend/dist"
 
 ## 하나의 Docker 컨테이너로 실행
 
-Docker Engine/CLI 또는 Docker Desktop을 설치하고 저장소 루트에서 실행한다. 이 경로에는 Python·Node의 호스트 설치가 필요 없다. 최초 이미지 빌드에는 Docker Hub, Debian 저장소, PyPI, npm registry 접근과 이미지/빌드 캐시를 위한 여유 디스크가 필요하다. Dockerfile의 Node 22 단계에서 웹을 빌드하고 Python 3.12 단계에서 runtime lock을 설치한다. 런타임에는 Chromium·Noto 글꼴·JRE·unixODBC·FreeTDS가 포함되지만 모든 공급자 JDBC JAR/ODBC 드라이버가 포함되는 것은 아니다. CPU/RAM/디스크의 시작 예산과 대용량 제한은 [용량 계획](cluster-capacity.ko.md#용량-계획)을 확인한다.
+Docker Engine/CLI 또는 Docker Desktop을 설치하고 저장소 루트에서 실행한다. 이 경로에는 Python·Node의 호스트 설치가 필요 없다. 최초 이미지 빌드에는 Docker Hub, Debian 저장소, PyPI, npm registry 접근과 이미지/빌드 캐시를 위한 여유 디스크가 필요하다. Dockerfile의 Node 26 단계에서 웹을 빌드하고 Python 3.12 단계에서 runtime lock을 설치한다. 런타임에는 Chromium·Noto 글꼴·JRE·unixODBC·FreeTDS가 포함되지만 모든 공급자 JDBC JAR/ODBC 드라이버가 포함되는 것은 아니다. CPU/RAM/디스크의 시작 예산과 대용량 제한은 [용량 계획](cluster-capacity.ko.md#용량-계획)을 확인한다.
 
 사내 CA/프록시, CPU 아키텍처, 레지스트리 push와 이미지 업데이트 절차는 [7. 이미지 빌드·배포](../07-images.ko.md)를 따른다. 아래는 기본 로컬 이미지의 최소 실행 명령이다.
 

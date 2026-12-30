@@ -11,7 +11,7 @@
 | 설치 스크립트 실행 호스트 | Bash, GNU Make, 아래 Python·Node·npm | Bash, Docker CLI와 실행 중인 Docker 엔진 | Bash, Python 3, Helm 3, kubectl, 대상 클러스터 접속 권한 |
 | 운영체제 | Linux 권장, Windows는 WSL2 | Linux 컨테이너 실행 가능한 Docker | Linux 노드, 대상 아키텍처와 이미지 일치 |
 | Python | 설치 스크립트는 정확히 3.12 필요 | 호스트에 불필요 | 노드에 불필요, 이미지에 포함 |
-| Node.js / npm | Node.js 22 기준, `npm ci` | 빌드 단계에 포함 | 런타임에 불필요 |
+| Node.js / npm | Node.js 26 기준, `npm ci` | 빌드 단계에 포함 | 런타임에 불필요 |
 | 소스 또는 이미지 | 저장소를 clone하거나 GitHub ZIP 압축 해제 | Dockerfile이 있는 소스 또는 ZIP | 빌드 머신에서 이미지를 준비하거나 배포 레지스트리 사용 |
 | Docker / BuildKit | 자유 Python 코드 실행 시 필요 | 필수, Dockerfile frontend 1.7의 secret mount 지원 | CI/빌드 머신에 필요; 노드 런타임은 containerd 등 가능 |
 | Kubernetes / kubectl / Helm | 불필요 | 불필요 | 지원 중인 Kubernetes, 서버와 호환되는 kubectl, Helm 3; CI는 Helm 3.17.3 사용 |

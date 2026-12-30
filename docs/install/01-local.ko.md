@@ -8,7 +8,7 @@
 
 ## 소스로 실행
 
-Bash, GNU Make, Python 3.12, Node.js 22 이상과 npm을 준비합니다. [ZIP을 풀거나 저장소를 clone](README.ko.md#소스-받기)한 다음 저장소 최상위 디렉터리에서 다음 두 명령을 차례로 실행하세요.
+Bash, GNU Make, Python 3.12, Node.js 26 LTS와 npm을 준비합니다. [ZIP을 풀거나 저장소를 clone](README.ko.md#소스-받기)한 다음 저장소 최상위 디렉터리에서 다음 두 명령을 차례로 실행하세요.
 
 ```bash
 bash scripts/install.sh --mode local
