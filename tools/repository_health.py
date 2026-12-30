@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 GATE = "Prism merge gate"
 MAIN = "main"
 PAGE_SIZE = 100
+FAILING_NIGHTS = 2
 DEPENDABOT = {"app/dependabot", "dependabot[bot]"}
 EXPECTED = {
     GATE,
@@ -78,6 +79,20 @@ def evaluate(runs, sha, passed=lambda run: run["passed"]):
             "green_nights": [run_reference(run) for run in green],
         },
     }
+
+
+def failed_nights(runs):
+    """Count failed scheduled dates since main last passed, across commits."""
+    days = set()
+    for run in newest_first(runs):
+        if run["status"] != "completed":
+            continue
+        if run["passed"]:
+            break
+        if run["event"] == "schedule":
+            created_at = datetime.fromisoformat(run["created_at"])
+            days.add(created_at.astimezone(UTC).date())
+    return len(days)
 
 
 def run_reference(run):
@@ -247,6 +262,10 @@ def inspect(repo, limit):
     )
     runs = [run_details(evidence.get(item["id"], item)) for item in history]
 
+    failures = failed_nights(runs)
+    if failures >= FAILING_NIGHTS:
+        phase_zero["phase_zero_status"] = "failing"
+
     pull_numbers = {
         pr["number"]
         for page in pages(api, "/pulls", state="open", base=MAIN)
@@ -281,6 +300,7 @@ def inspect(repo, limit):
         "delete_on_merge": api("").get("delete_branch_on_merge"),
         "rulesets": sum(len(page) for page in pages(api, "/rulesets")),
         **phase_zero,
+        "failed_nights": failures,
         **rollup(runs),
         "runs": [{k: v for k, v in r.items() if k != "jobs"} for r in runs],
         "dependabot": dependabot,

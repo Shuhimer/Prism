@@ -28,5 +28,8 @@
 - 풀 리퀘스트에 새 커밋이 올라오면 이전 실행은 취소됩니다. `main` 실행은 취소되지 않습니다.
 - `checks` 작업(의존성 잠금, 문서 링크, 에이전트 API 계약)은 항상 실행됩니다. 문서(`docs/**`, `*.md`)만 바꾼 풀 리퀘스트는 백엔드, 프런트엔드, 클러스터, 브라우저 작업을 건너뛰며, `main` 푸시와 수동 실행에서는 항상 실행됩니다.
 - 모든 작업에 제한 시간이 있고 pip와 Playwright 브라우저를 캐시하며 이미지 빌드는 GitHub Actions 레이어 캐시를 사용합니다.
-- `security-audit.yml`이 매주(수동 실행 가능) `pip-audit`와 `npm audit`를 실행하고, Dependabot이 주간 묶음 업데이트 PR을 엽니다.
+- `security-audit.yml`은 푸시, 야간 실행, 의존성 풀 리퀘스트에서 `Validate Prism`과 함께 실행되며 수동으로도 실행할 수 있습니다. `tools/audit_dependencies.py`로 모든 Python 고정 버전을, `npm audit`로 npm 패키지를 확인합니다.
+- `backend/security-exceptions.toml`에는 수정 릴리스가 없어 임시로 수용한 Python 권고를 적습니다. 항목마다 담당자와 사유가 필요하고 최대 30일간 유효합니다. 마지막 7일 동안 감사가 경고합니다. 항목이 만료되거나, 잠긴 버전과 다르거나, 더는 해당하지 않거나, 수정 릴리스가 나오면 감사가 실패합니다. 연장하기 전에 권고를 다시 검토하고 두 날짜를 모두 갱신하세요.
+- `main`이 한 번도 통과하지 못한 채 `Validate Prism` 야간 실행이 두 번 실패하면 `health.yml`이 실패합니다.
+- Dependabot이 주간 묶음 업데이트 PR을 엽니다.
 - 런타임 이미지는 API 역할 기준으로 8000번 포트의 `/api/health`를 확인하는 `HEALTHCHECK`를 포함합니다.

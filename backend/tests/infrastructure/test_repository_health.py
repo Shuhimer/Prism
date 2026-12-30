@@ -57,6 +57,17 @@ def test_phase_zero_needs_two_distinct_passing_nights_after_push():
         assert result["phase_zero_status"] == "collecting"
 
 
+def test_repeated_failed_nights_are_reported_until_main_passes():
+    bad = [run(day, passed=False, sha=f"commit-{day}") for day in (2, 3)]
+    assert health.failed_nights([run(1), *bad]) == 2
+    assert health.failed_nights([*bad, run(3, passed=False)]) == 2
+    assert health.failed_nights([*bad, run(4, "push")]) == 0
+    assert health.failed_nights([*bad, run(4)]) == 0
+    assert health.failed_nights([*bad, run(4, "push", passed=False)]) == 2
+    running = run(4, passed=False) | {"status": "in_progress"}
+    assert health.failed_nights([*bad, running]) == 2
+
+
 def test_distinguish_mixed_outcomes_from_regression_across_commits():
     assert health.rollup([run(2), run(1, passed=False)])[
         "mixed_results_same_commit"
@@ -193,6 +204,7 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
     result = health.inspect("owner/project", 10)
 
     assert result["phase_zero_status"] == "stable"
+    assert result["failed_nights"] == 0
     evidence = result["phase_zero_evidence"]
     assert evidence["push"]["id"] == 100
     assert [night["id"] for night in evidence["green_nights"]] == list(range(12, 0, -1))

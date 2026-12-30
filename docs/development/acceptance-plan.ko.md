@@ -13,7 +13,7 @@
 DATA_VIZ_EXECUTION_ENGINE=polars POLARS_MAX_THREADS=2 make check
 DATA_VIZ_EXECUTION_ENGINE=duckdb POLARS_MAX_THREADS=2 make test-backend
 .venv/bin/python -m pip check
-pip-audit -r backend/requirements-runtime.lock
+python tools/audit_dependencies.py backend/requirements-runtime.lock
 npm --prefix frontend audit --omit=dev --audit-level=high
 ```
 

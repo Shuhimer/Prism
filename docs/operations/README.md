@@ -30,5 +30,8 @@ For a recovery rehearsal, start with an empty restore environment. Follow the ba
 - Pull request runs are cancelled when a newer commit is pushed; runs on `main` are never cancelled.
 - The `checks` job (dependency locks, documentation links, agent API contract) always runs. Backend, frontend, cluster and browser jobs are skipped for pull requests that change only documentation (`docs/**`, `*.md`); they always run on pushes to `main` and manual runs.
 - Every job has a timeout, pip and Playwright browsers are cached, and the runtime image build uses the GitHub Actions layer cache.
-- `security-audit.yml` runs weekly (and on demand) with `pip-audit` and `npm audit`. Dependabot opens grouped weekly update pull requests.
+- `security-audit.yml` runs with `Validate Prism` on pushes, nightly runs and dependency pull requests, and on demand. It checks every Python pin with `tools/audit_dependencies.py` and npm packages with `npm audit`.
+- `backend/security-exceptions.toml` lists Python advisories accepted while no fixed release exists. Each entry needs an owner and a reason and lasts at most 30 days. The audit warns during the last seven days. It fails when an entry expires, no longer matches the locked version, no longer applies or has a fixed release. Before renewing, review the advisory and update both dates.
+- `health.yml` fails after `Validate Prism` fails on two nights without a passing run on `main` in between.
+- Dependabot opens grouped weekly update pull requests.
 - The runtime image defines a `HEALTHCHECK` against `/api/health` on port 8000 (API role).

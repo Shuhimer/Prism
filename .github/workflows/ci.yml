@@ -81,7 +81,7 @@ jobs:
       - name: Architecture boundaries
         run: python -m pytest -q backend/tests/contracts/test_architecture.py
       - name: Merge policy contracts
-        run: python -m pytest -q backend/tests/contracts/test_ci_scope.py
+        run: python -m pytest -q backend/tests/contracts/test_ci_scope.py backend/tests/contracts/test_security_exceptions.py
       - name: Documentation links
         run: python tools/check_docs.py
       - name: Agent API contract
