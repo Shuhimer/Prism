@@ -6,7 +6,7 @@ Choose your environment. Run the commands from the root of the downloaded reposi
 
 | Environment | Prerequisites | Start here |
 | --- | --- | --- |
-| Personal computer, from source | Bash, Python 3.12, Node.js 22, npm and GNU Make | [Local installation](01-local.md) |
+| Personal computer, from source | Bash, Python 3.12, Node.js 26, npm and GNU Make | [Local installation](01-local.md) |
 | Personal computer, one Docker container | Bash, Docker and a persistent volume | [Run with Docker](01-local.md#run-with-docker) |
 | Team with individual sign-in | Kubernetes, PostgreSQL, RabbitMQ, S3-compatible storage and organizational authentication | [Team installation](02-cluster.md) |
 | Team with AI, Python and email | Team installation and the relevant external integrations | [Full installation](08-full-service.md) |

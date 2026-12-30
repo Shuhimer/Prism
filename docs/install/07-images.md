@@ -4,7 +4,7 @@ English · [한국어](07-images.ko.md)
 
 [Installation guide](README.md) · [Requirements](00-requirements.md)
 
-Run commands at repository root. Use Docker Engine, BuildKit/buildx and registry push access. The multi-stage app builds the web client with Node.js 22 and combines it with Python 3.12. The build host needs neither runtime installed locally.
+Run commands at repository root. Use Docker Engine, BuildKit/buildx and registry push access. The multi-stage app builds the web client with Node.js 26 and combines it with Python 3.12. The build host needs neither runtime installed locally.
 
 ## Images
 

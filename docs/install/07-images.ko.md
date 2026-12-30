@@ -4,7 +4,7 @@
 
 [설치 목차](README.ko.md) · [요구사항](00-requirements.ko.md)
 
-명령은 저장소 루트에서 실행한다. Docker Engine과 BuildKit/buildx, 레지스트리 push 권한이 필요하다. 앱은 Node.js 22로 웹을 빌드하고 Python 3.12 런타임에 합친다. 호스트에서 Node/Python을 따로 설치하지 않아도 이미지 빌드는 가능하다.
+명령은 저장소 루트에서 실행한다. Docker Engine과 BuildKit/buildx, 레지스트리 push 권한이 필요하다. 앱은 Node.js 26로 웹을 빌드하고 Python 3.12 런타임에 합친다. 호스트에서 Node/Python을 따로 설치하지 않아도 이미지 빌드는 가능하다.
 
 ## 빌드할 이미지
 

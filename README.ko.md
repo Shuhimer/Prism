@@ -23,7 +23,7 @@ AI 모델을 연결하면 에이전트가 사용자의 권한 안에서 데이�
 
 ## 로컬에서 시작하기
 
-단일 사용자 환경에는 Bash, GNU Make, Python 3.12, Node.js 22 이상과 npm이 필요합니다. 저장소 루트에서 실행하세요.
+단일 사용자 환경에는 Bash, GNU Make, Python 3.12, Node.js 26 LTS와 npm이 필요합니다. 저장소 루트에서 실행하세요.
 
 ```bash
 bash scripts/install.sh --mode local

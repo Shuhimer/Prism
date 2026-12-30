@@ -12,10 +12,10 @@ The minimal install runs in unauthenticated single-user local mode using SQLite 
 
 | Method | Host prerequisites | Additional features to provision |
 | --- | --- | --- |
-| Source development | Git, GNU Make, Python **3.12** with venv/pip, Node.js **22**, npm and Bash | Chromium/fonts, native drivers for selected databases and Java |
+| Source development | Git, GNU Make, Python **3.12** with venv/pip, Node.js **26**, npm and Bash | Chromium/fonts, native drivers for selected databases and Java |
 | Docker image | Git, Docker Engine/CLI or Docker Desktop for Linux containers, BuildKit | Separate executor for arbitrary Python, external connections, AI and SMTP settings |
 
-The Python lock targets Python 3.12 on Linux. Match Node.js 22 in `.nvmrc`. Use WSL2 on Windows. Obtain read access for a restricted Git clone. Downloads require access to Git, PyPI and npm registries.
+The Python lock targets Python 3.12 on Linux. Match Node.js 26 in `.nvmrc`. Use WSL2 on Windows. Obtain read access for a restricted Git clone. Downloads require access to Git, PyPI and npm registries.
 
 ```bash
 git clone https://github.com/Shuhimer/prism.git
@@ -56,7 +56,7 @@ Source-mode report capture needs the built frontend, Chromium and Noto fonts. De
 
 ## Run one Docker container
 
-Install Docker Engine/CLI or Docker Desktop and run from repository root. Docker builds the Node 22 web stage and Python 3.12 locked runtime without local Node/Python installations. The first build needs access to Docker Hub, Debian repositories, PyPI and npm, and room for images and cache. The runtime includes Chromium, Noto fonts, JRE, unixODBC and FreeTDS. Supply other vendor JDBC/ODBC drivers separately. [Capacity planning](cluster-capacity.md#capacity-planning)
+Install Docker Engine/CLI or Docker Desktop and run from repository root. Docker builds the Node 26 web stage and Python 3.12 locked runtime without local Node/Python installations. The first build needs access to Docker Hub, Debian repositories, PyPI and npm, and room for images and cache. The runtime includes Chromium, Noto fonts, JRE, unixODBC and FreeTDS. Supply other vendor JDBC/ODBC drivers separately. [Capacity planning](cluster-capacity.md#capacity-planning)
 
 For CAs, proxies, architectures, publishing and updates, see [Build and publish images](../07-images.md). Start the local image with these commands:
 

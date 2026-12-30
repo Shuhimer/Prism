@@ -8,7 +8,7 @@ Choose source or Docker for a single user without sign-in.
 
 ## Run from source
 
-Install Bash, GNU Make, Python 3.12, Node.js 22 or later and npm. [Download or clone the repository](README.md#get-the-source) and run these two commands from its root:
+Install Bash, GNU Make, Python 3.12, Node.js 26 LTS and npm. [Download or clone the repository](README.md#get-the-source) and run these two commands from its root:
 
 ```bash
 bash scripts/install.sh --mode local
