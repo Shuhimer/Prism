@@ -68,8 +68,48 @@ def database(kind,root):
             engine.dispose()
     else:raise ValueError(kind)
 
+def wait_for_oracle_snapshot(engine):
+    import time
+    from sqlalchemy.exc import DatabaseError
+
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            with engine.connect() as conn:
+                conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+                count = conn.exec_driver_sql("SELECT COUNT(*) FROM QA_READER.ORDERS").scalar_one()
+                assert count == 200
+                return
+        except DatabaseError as exc:
+            error = exc.orig.args[0] if exc.orig.args else None
+            if getattr(error, "code", None) != 1466 or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+
+
 @pytest.mark.parametrize('kind',['mysql','mariadb','sqlserver','oracle','clickhouse','trino'])
-def test_sql_database_roundtrip(client,tmp_path,kind):
+def test_sql_database_roundtrip(client,tmp_path,kind,monkeypatch):
+    if kind == 'oracle':
+        # The public job deliberately redacts SQL errors. Record only diagnostic
+        # codes and frame names for this disposable test, never SQL or credentials.
+        from app.features.connections.query import execution
+        from fastapi import HTTPException
+        from traceback import extract_tb
+        run_query = execution.run
+
+        def diagnosed_query(*args, **kwargs):
+            try:
+                return run_query(*args, **kwargs)
+            except HTTPException as exc:
+                cause = exc.__cause__
+                if cause is not None:
+                    driver = getattr(cause, 'orig', cause)
+                    code = getattr(driver.args[0], 'full_code', None) if driver.args else None
+                    frames = [(f.name, f.lineno) for f in extract_tb(cause.__traceback__)]
+                    print('Oracle query failure', type(cause).__name__, code, frames)
+                raise
+
+        monkeypatch.setattr(execution, 'run', diagnosed_query)
     if kind == 'trino':
         pytest.importorskip('trino', reason='Install requirements-trino.lock for this optional service')
     with database(kind,tmp_path) as (engine,uri,table,float_type,time_type,bool_type):
@@ -95,6 +135,10 @@ def test_sql_database_roundtrip(client,tmp_path,kind):
                         rows.append(f"({row['id']}, '{row['group_name']}', {row['amount']}, DATE '{row['event_date']}', TIMESTAMP '{row['event_at']}', {'true' if row['active'] else 'false'}, {note}, {number})")
                     connection.execute(text(f'INSERT INTO {table} VALUES '+','.join(rows)))
                 else:connection.execute(text(f'INSERT INTO {table} VALUES (:id,:group_name,:amount,:event_date,:event_at,:active,:note,:optional_number)'),values)
+        if kind == 'oracle':
+            # A read-only snapshot immediately after DDL can return ORA-01466.
+            # Establish fixture readiness separately, without retrying the API call.
+            wait_for_oracle_snapshot(engine)
         spec={'alias':'qa_'+kind,'kind':kind,'settings':{'tables':[table]},'secrets':{'dsn':uri}}
         registered=client.post('/api/admin/connections',json=spec)
         assert registered.status_code==200,registered.text
@@ -103,6 +147,14 @@ def test_sql_database_roundtrip(client,tmp_path,kind):
         query={'connection':spec['alias'],'name':kind+' real query','sql':f'SELECT * FROM {table} WHERE id >= :minimum ORDER BY id','parameters':{'minimum':{'type':'integer','value':'1'}},'timeout_seconds':20}
         preview=job(client,client.post('/api/connectors/query/test',json=query))
         assert len(preview['rows'])==100 and preview['truncated']
+        if kind == 'oracle':
+            first = {name.lower(): value for name, value in preview['rows'][0].items()}
+            assert float(first['amount']) == 1.25
+            assert first['optional_number'] is None
+            assert str(first['event_date']).startswith('2026-01-02')
+            assert '12:30' in str(first['event_at'])
+            assert first['note'] == 'value 1'
+            assert next(value for name, value in preview['rows'][6].items() if name.lower() == 'note') is None
         imported=job(client,client.post('/api/connectors/query',json=query))
         assert imported['rows']==200
         columns={column['name'].lower():column['dtype'].upper() for column in imported['columns']}

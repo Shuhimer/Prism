@@ -1,0 +1,40 @@
+name: Oracle driver compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/requirements-runtime.lock'
+      - 'backend/tests/local_services/test_sql.py'
+      - '.github/workflows/oracle-roundtrip.yml'
+permissions:
+  contents: read
+jobs:
+  oracle:
+    name: Oracle Free database round trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-runtime.lock
+      - name: Check the pinned driver against a disposable Oracle server
+        env:
+          PRISM_RUN_LOCAL_SERVICES: '1'
+          PYTHONPATH: backend
+          OPENBLAS_NUM_THREADS: '1'
+          POLARS_MAX_THREADS: '2'
+        run: |
+          python -m pip install -r backend/requirements-dev.lock
+          python -m pip check
+          python -m pytest -q 'backend/tests/local_services/test_sql.py::test_sql_database_roundtrip[oracle]' --junitxml=oracle.xml
+          python - <<'PY'
+          from xml.etree import ElementTree
+          cases = ElementTree.parse("oracle.xml").findall(".//testcase")
+          if len(cases) != 1 or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit("Expected one executed Oracle round trip")
+          PY
