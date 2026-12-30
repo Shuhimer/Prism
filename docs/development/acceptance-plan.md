@@ -2,7 +2,7 @@
 
 English · [한국어](acceptance-plan.ko.md) · [Implementation plan](implementation-plan.md) · [Testing](testing.md)
 
-Use these release checks with synthetic inputs and disposable infrastructure. Some scenarios require representative fixtures and operator review. From a Git checkout run `make setup PYTHON=python3.12` with Node 22 and follow the [browser setup](browser-testing.md).
+Use these release checks with synthetic inputs and disposable infrastructure. Some scenarios require representative fixtures and operator review. From a Git checkout run `make setup PYTHON=python3.12` with Node 26 and follow the [browser setup](browser-testing.md).
 
 ## Pull requests
 

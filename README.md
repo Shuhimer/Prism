@@ -23,7 +23,7 @@ An optional AI agent can inspect workspace metadata, ask follow-up questions, ru
 
 ## Start locally
 
-For a single-user workspace, install Bash, GNU Make, Python 3.12, Node.js 22 or later and npm. From the repository root run:
+For a single-user workspace, install Bash, GNU Make, Python 3.12, Node.js 26 LTS and npm. From the repository root run:
 
 ```bash
 bash scripts/install.sh --mode local

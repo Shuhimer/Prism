@@ -6,7 +6,7 @@ The [implementation plan](implementation-plan.md) describes how to run each step
 
 This roadmap is based on a review of `main` at commit `7cc2c05` on 2026-12-30. It replaces the review of `4d16b4b` from 2026-12-21. Each phase has an exit criterion. Start a phase when the previous one has met its criterion, unless an item is marked independent. [Developer guide](README.md)
 
-## Current state
+## State before #44
 
 - `Validate Prism` has failed on eight consecutive nights, from 2026-12-22 to 2026-12-29. The push and the first nightly run on the same commit passed on 2026-12-21.
 - The product tests are stable. In all nine nightly runs on `7cc2c05`, both backend engines, frontend, cluster and both browser jobs passed. DuckDB took 10 to 15 minutes and did not stall.
@@ -54,19 +54,23 @@ Exit criterion: no commit reaches `main` without `Prism merge gate` passing.
 
 ### Dependency updates
 
-Rebase these PRs after Phase 0. The five Python PRs change `backend/pyproject.toml` but not the runtime lock, so the `checks` job rejects them. The same mismatch affected the previous batch. Add a script or workflow that regenerates the lock for Dependabot branches.
+After #44, the full CI suite and Trino audit passed on `4ca7aa2`. Align Python minimum versions and shared runtime pins in the same PR. Confirm two new nightly passes on the resulting main revision.
 
-| PR | Failures besides the audit | Proposal |
+| PR | Decision | Evidence and follow-up |
 | --- | --- | --- |
-| #34 `build-push-action` 7, #35 `setup-python` 7 | None | Merge separately. #35 also removes the Node.js 20 deprecation warning. |
-| #36 npm minor and patch group | None | Merge. |
-| #33 Node 26 build image | None | Node 26 is now LTS. Update the image and the Node version in CI together. |
-| #43 BigQuery, #42 XGBoost | Lock mismatch | Update the lock. Run connector tests for #43 and model parity tests for #42. |
-| #39 statsmodels 0.15 | Lock mismatch | Update the lock and compare numeric results for forecasts and mixed models. |
-| #41 oracledb 26, #40 pandas 3 | Lock mismatch | Handle each major upgrade in its own PR. Check null, string and datetime behavior for pandas. |
-| #37 `html-to-image` 2 | None | Compare exported chart images before merging. |
-| #38 `lucide-react` 1.x | None | Hold for a UI review. |
-| #32 Python 3.15 image | Image build | Close. `clickhouse-connect==0.15.1` has no compatible release. |
+| #33 Node.js | Integrated | Docker builds, CI and `.nvmrc` use 26 LTS. |
+| #34, #35 GitHub Actions | Integrated | Use `build-push-action` 7 and `setup-python` 7 in every Python setup step. |
+| #36 Frontend | Integrated | Tests and build passed with TypeScript 7.1.2 and Vite 8.4.5. |
+| #43 BigQuery | Integrated | Both the minimum version and runtime pin are 3.47.2. |
+| #41 oracledb 26.2.0 | Separate PR #45 | Require a live Oracle Free round trip covering connections, conversions and rejected writes, plus all CI checks. |
+| #37 html-to-image 2.2.1 | Hold | The 1600×1352 PNGs match on chart and background. Korean heading glyphs differ outside the variable timestamp. |
+| #38 lucide-react 1.x | Hold | Review the UI before deciding. |
+| #39 statsmodels 0.15 | Hold | A [likelihood change](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141) shifted multiplicative ETS forecasts by up to 0.591447. Include `formulaic==1.2.2` and `interface_meta==2.0.1` when reevaluating. |
+| #42 XGBoost CPU 3.5 | Hold | A [multiclass Hessian change](https://github.com/dmlc/xgboost/blob/v3.5.0/src/objective/multiclass_obj.cc#L57-L68) changed 6 of 54 and 1 of 54 predicted labels in the two holdouts. |
+| #40 pandas 3 | Closed | Prophet 1.2.2 requires pandas below 3. Upgrade pandas 3 with Prophet 1.6.0, which removes this cap. Compare nulls, strings, datetimes and forecasts. |
+| #32 Python 3.15 | Closed | `clickhouse-connect==0.15.1` requires Python below 3.15. Retest the image with a compatible driver. |
+
+Numerical comparisons used two seeded 216-row fixtures. ARIMA, SARIMA, Holt–Winters, additive ETS, mixed effects, XGBoost regression and binary classification matched. Keep the existing tolerances and review the impact on retrained multiplicative ETS and multiclass models.
 
 ## Phase 2: Release acceptance (one to two weeks)
 

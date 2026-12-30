@@ -6,7 +6,7 @@
 
 | 사용할 환경 | 준비할 것 | 시작하기 |
 | --- | --- | --- |
-| 개인 PC · 소스 실행 | Bash, Python 3.12, Node.js 22, npm, GNU Make | [개인용 설치](01-local.ko.md) |
+| 개인 PC · 소스 실행 | Bash, Python 3.12, Node.js 26, npm, GNU Make | [개인용 설치](01-local.ko.md) |
 | 개인 PC · Docker 한 개 | Bash, Docker와 영속 볼륨 | [Docker로 설치](01-local.ko.md#docker로-실행) |
 | 팀에서 계정별로 로그인 | Kubernetes, PostgreSQL, RabbitMQ, S3 호환 스토리지, 조직 인증 | [팀 서비스 설치](02-cluster.ko.md) |
 | AI·Python·메일까지 사용하는 팀 | 팀 서비스와 필요한 외부 연동 | [전체 기능 설치 순서](08-full-service.ko.md) |

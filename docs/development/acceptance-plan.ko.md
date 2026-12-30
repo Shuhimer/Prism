@@ -2,7 +2,7 @@
 
 [English](acceptance-plan.md) · 한국어 · [구현 계획](implementation-plan.ko.md) · [테스트](testing.md)
 
-합성 데이터와 폐기 가능한 환경에서 다음 출시 검증을 수행합니다. 일부 시나리오에는 대표 시험 데이터와 운영자 검토가 필요합니다. Git 저장소 루트에서 Node 22 환경으로 `make setup PYTHON=python3.12`을 실행하고 [브라우저 준비](browser-testing.md)를 따릅니다.
+합성 데이터와 폐기 가능한 환경에서 다음 출시 검증을 수행합니다. 일부 시나리오에는 대표 시험 데이터와 운영자 검토가 필요합니다. Git 저장소 루트에서 Node 26 환경으로 `make setup PYTHON=python3.12`을 실행하고 [브라우저 준비](browser-testing.md)를 따릅니다.
 
 ## PR 검증
 
