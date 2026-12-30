@@ -62,7 +62,7 @@
 | #34, #35 GitHub Actions | 통합 | `build-push-action` 7과 모든 Python 설정 단계에 `setup-python` 7을 적용했습니다. |
 | #36 프런트엔드 | 통합 | TypeScript 7.1.2와 Vite 8.4.5로 테스트와 빌드를 통과했습니다. |
 | #43 BigQuery | 통합 | 최소 버전과 런타임 잠금을 3.47.2로 맞췄습니다. |
-| #41 oracledb 26.2.0 | 별도 PR #45 | Oracle Free 실서버의 연결·형 변환·쓰기 거부와 전체 CI 통과가 병합 조건입니다. |
+| #41 oracledb 26.2.0 | 별도 PR #45 보류 | Oracle Free 연결 후 [매개변수 미리보기](https://github.com/Shuhimer/Prism/actions/runs/52667341818/job/162989998960)에서 ORA-01466이 발생했습니다. 테이블 생성과 읽기 전용 트랜잭션의 시점 차이를 점검하고 실서버에서 형 변환과 쓰기 거부를 검증합니다. |
 | #37 html-to-image 2.2.1 | 보류 | 1600×1352 PNG의 배경과 차트는 일치했지만 등록 시각 외에 한글 제목 글자도 달라졌습니다. |
 | #38 lucide-react 1.x | 보류 | UI 검토 후 결정합니다. |
 | #39 statsmodels 0.15 | 보류 | [우도 계산 변경](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141)으로 곱셈형 ETS 예측값이 최대 0.591447 달라졌습니다. 재평가 시 `formulaic==1.2.2`와 `interface_meta==2.0.1`을 포함합니다. |

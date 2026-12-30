@@ -62,7 +62,7 @@ After #44, the full CI suite and Trino audit passed on `4ca7aa2`. Align Python m
 | #34, #35 GitHub Actions | Integrated | Use `build-push-action` 7 and `setup-python` 7 in every Python setup step. |
 | #36 Frontend | Integrated | Tests and build passed with TypeScript 7.1.2 and Vite 8.4.5. |
 | #43 BigQuery | Integrated | Both the minimum version and runtime pin are 3.47.2. |
-| #41 oracledb 26.2.0 | Separate PR #45 | Require a live Oracle Free round trip covering connections, conversions and rejected writes, plus all CI checks. |
+| #41 oracledb 26.2.0 | Hold in #45 | Oracle Free connected, but the [parameterized preview](https://github.com/Shuhimer/Prism/actions/runs/52667341818/job/162989998960) failed with ORA-01466. Check DDL timing under read-only transactions, then verify conversions and rejected writes on a live server. |
 | #37 html-to-image 2.2.1 | Hold | The 1600×1352 PNGs match on chart and background. Korean heading glyphs differ outside the variable timestamp. |
 | #38 lucide-react 1.x | Hold | Review the UI before deciding. |
 | #39 statsmodels 0.15 | Hold | A [likelihood change](https://github.com/statsmodels/statsmodels/blob/v0.15.0/statsmodels/tsa/exponential_smoothing/ets.py#L1129-L1141) shifted multiplicative ETS forecasts by up to 0.591447. Include `formulaic==1.2.2` and `interface_meta==2.0.1` when reevaluating. |
