@@ -69,7 +69,28 @@ def database(kind,root):
     else:raise ValueError(kind)
 
 @pytest.mark.parametrize('kind',['mysql','mariadb','sqlserver','oracle','clickhouse','trino'])
-def test_sql_database_roundtrip(client,tmp_path,kind):
+def test_sql_database_roundtrip(client,tmp_path,kind,monkeypatch):
+    if kind == 'oracle':
+        # The public job deliberately redacts SQL errors. Record only diagnostic
+        # codes and frame names for this disposable test, never SQL or credentials.
+        from app.features.connections.query import execution
+        from fastapi import HTTPException
+        from traceback import extract_tb
+        run_query = execution.run
+
+        def diagnosed_query(*args, **kwargs):
+            try:
+                return run_query(*args, **kwargs)
+            except HTTPException as exc:
+                cause = exc.__cause__
+                if cause is not None:
+                    driver = getattr(cause, 'orig', cause)
+                    code = getattr(driver.args[0], 'full_code', None) if driver.args else None
+                    frames = [(f.name, f.lineno) for f in extract_tb(cause.__traceback__)]
+                    print('Oracle query failure', type(cause).__name__, code, frames)
+                raise
+
+        monkeypatch.setattr(execution, 'run', diagnosed_query)
     if kind == 'trino':
         pytest.importorskip('trino', reason='Install requirements-trino.lock for this optional service')
     with database(kind,tmp_path) as (engine,uri,table,float_type,time_type,bool_type):

@@ -65,7 +65,10 @@ def result_types(conn,result,kind,tree):
     python_types={str:pa.string(),int:pa.int64(),float:pa.float64(),bool:pa.bool_(),date:pa.date32(),datetime:pa.timestamp('us')}
     for name,col in zip(names,description):
         code=col[1];precision=col[4];scale=col[5]
-        if kind=='postgres': typ=named_type('NUMERIC',precision,scale) if code==1700 else pg.get(code)
+        if kind == 'oracle':
+            # python-oracledb exposes DbType objects whose repr wraps the type name.
+            typ = named_type(getattr(code, 'name', code), precision, scale)
+        elif kind=='postgres': typ=named_type('NUMERIC',precision,scale) if code==1700 else pg.get(code)
         elif kind in {'mysql','mariadb'}:
             typ=named_type('DECIMAL',precision,scale) if code in {0,246} else {4:pa.float32(),5:pa.float64(),10:pa.date32(),7:pa.timestamp('us'),12:pa.timestamp('us'),15:pa.string(),253:pa.string(),254:pa.string()}.get(code)
         else: typ=python_types.get(code) if isinstance(code,type) else named_type(code,precision,scale)

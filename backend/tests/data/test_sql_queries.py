@@ -196,3 +196,23 @@ def test_sqlite_temporal_and_decimal_raw_values_remain_readable():
         declared=result_types(conn,result,'sqlite',parse_one(query))
         row=result.fetchone()
         assert [array([value],declared[name]).to_pylist()[0] for name,value in zip(result.keys(),row)]==[12.5,'2026-11-05','2026-11-05 12:00:00']
+
+
+def test_oracle_driver_metadata_for_null_first_batches():
+    from types import SimpleNamespace
+    import oracledb
+    import pyarrow as pa
+    from app.features.connections.query.schema import result_types, array
+
+    description = [
+        ('AMOUNT', oracledb.DB_TYPE_BINARY_DOUBLE, None, None, None, None, True),
+        ('EVENT_AT', oracledb.DB_TYPE_TIMESTAMP, None, None, None, None, True),
+        ('CODE', oracledb.DB_TYPE_NUMBER, None, None, 12, 0, True),
+    ]
+    result = SimpleNamespace(keys=lambda: ['amount', 'event_at', 'code'],
+                             cursor=SimpleNamespace(description=description))
+    types = result_types(None, result, 'oracle', None)
+    assert types == {'amount': pa.float64(), 'event_at': pa.timestamp('us'),
+                     'code': pa.decimal128(12, 0)}
+    assert array([None], types['amount']).type == pa.float64()
+    assert array([1], types['code']).to_pylist() == [1]
