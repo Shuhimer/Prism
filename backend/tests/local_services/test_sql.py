@@ -103,6 +103,14 @@ def test_sql_database_roundtrip(client,tmp_path,kind):
         query={'connection':spec['alias'],'name':kind+' real query','sql':f'SELECT * FROM {table} WHERE id >= :minimum ORDER BY id','parameters':{'minimum':{'type':'integer','value':'1'}},'timeout_seconds':20}
         preview=job(client,client.post('/api/connectors/query/test',json=query))
         assert len(preview['rows'])==100 and preview['truncated']
+        if kind == 'oracle':
+            first = {name.lower(): value for name, value in preview['rows'][0].items()}
+            assert float(first['amount']) == 1.25
+            assert first['optional_number'] is None
+            assert str(first['event_date']).startswith('2026-01-02')
+            assert '12:30' in str(first['event_at'])
+            assert first['note'] == 'value 1'
+            assert next(value for name, value in preview['rows'][6].items() if name.lower() == 'note') is None
         imported=job(client,client.post('/api/connectors/query',json=query))
         assert imported['rows']==200
         columns={column['name'].lower():column['dtype'].upper() for column in imported['columns']}
