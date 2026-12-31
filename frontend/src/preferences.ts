@@ -3,6 +3,32 @@ import { t, configureLanguage, locale, timezone, type LanguageChoice, type Langu
 export type Preferences={language:LanguageChoice;theme:'system'|'light'|'dark';timezone:string;default_page:WorkspacePage;navigation_position?:'left'|'top';show_library?:boolean;auto_recommend:boolean};
 export type Profile={prompt_metrics_enabled?:boolean;subject:string;workspace:string;workspace_name?:string;display_name:string;preferences:Preferences;role:'admin'|'member';status:'active'|'suspended';revision:number;mode:'local'|'cluster';authentication:'local'|'external';can_manage_accounts:boolean;language_policy:LanguagePolicy;bootstrap_admin:boolean};
 export const pageLabels=new Proxy(pageNames,{get:(target,key:string)=>t(target[key as WorkspacePage])});
+const PENDING_THEME_KEY='prism.theme.pending.v1';
+// Long enough to survive a reload during a slow save, short enough not to undo a later choice elsewhere.
+const PENDING_THEME_MS=5*60*1000;
+type PendingTheme={theme:Preferences['theme'];owner:string|null;savedAt:number};
+const themeOwner=(profile:Profile)=>JSON.stringify([profile.workspace,profile.subject]);
+function readPendingTheme():PendingTheme|null{
+  try{
+    const value=JSON.parse(localStorage.getItem(PENDING_THEME_KEY)||'null') as PendingTheme|null;
+    const age=Date.now()-(value?.savedAt??0);
+    return value&&['system','light','dark'].includes(value.theme)&&age>=0&&age<PENDING_THEME_MS?value:null;
+  }catch{return null;}
+}
+/** Remember a theme choice until the server confirms it. */
+export function markPendingTheme(theme:Preferences['theme'],profile:Profile|null){
+  try{localStorage.setItem(PENDING_THEME_KEY,JSON.stringify({theme,owner:profile&&themeOwner(profile),savedAt:Date.now()}));}catch{/* The save still runs without reload recovery. */}
+}
+/** Forget the pending choice. Pass a theme to keep a newer, different choice. */
+export function clearPendingTheme(theme?:Preferences['theme']){
+  try{if(!theme||readPendingTheme()?.theme===theme)localStorage.removeItem(PENDING_THEME_KEY);}catch{/* Nothing was stored. */}
+}
+/** Prefer a choice that a reload interrupted over the older profile the server returned. */
+export function withPendingTheme(profile:Profile):Profile{
+  const pending=readPendingTheme();
+  if(!pending||(pending.owner!==null&&pending.owner!==themeOwner(profile)))return profile;
+  return {...profile,preferences:{...profile.preferences,theme:pending.theme}};
+}
 export function applyProfile(profile:Profile){
   void configureLanguage(profile.preferences.language||'default',profile.language_policy||{language:'system',revision:0},profile.preferences.timezone||'default');
   try{

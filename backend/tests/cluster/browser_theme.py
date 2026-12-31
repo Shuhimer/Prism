@@ -25,6 +25,22 @@ with sync_playwright() as p:
     assert buttons['light'].evaluate('(element)=>getComputedStyle(element).outlineStyle')!='none'
     assert page.evaluate("localStorage.getItem('prism.theme.v1')")=='light'
     page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('data-theme','light')
+    # A reload can interrupt the save. The choice must survive and reach the server.
+    def saved_theme(): return context.request.get(BASE+'/api/me',headers={'authorization':'Bearer '+TOKEN}).json()['preferences']['theme']
+    def wait_saved(theme):
+        for _ in range(100):
+            if saved_theme()==theme: return
+            page.wait_for_timeout(100)
+        raise AssertionError((theme,saved_theme()))
+    wait_saved('light')
+    lose_save=lambda route:route.abort() if route.request.method=='PATCH' else route.fallback()
+    page.route('**/api/me',lose_save)
+    with page.expect_event('requestfailed',lambda request:request.method=='PATCH'): buttons['dark'].click()
+    page.unroute('**/api/me',lose_save)
+    assert saved_theme()=='light'
+    page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('data-theme','dark')
+    wait_saved('dark')
+    buttons['light'].click();expect(page.locator('html')).to_have_attribute('data-theme','light');wait_saved('light')
     navigation_item(page,'차트 빌더').click()
     page.locator('.chart-preview canvas').first.wait_for(timeout=45000)
     page.locator('.data-preview').get_by_role('button',name='펼치기',exact=True).click()
