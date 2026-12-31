@@ -5,7 +5,7 @@ import shutil
 Requires a disposable loopback API. Creates only synthetic data and a test board.
 """
 
-import argparse, base64, io, json, time
+import argparse, base64, io, json, re, time
 from pathlib import Path
 import numpy as np
 import polars as pl
@@ -332,12 +332,31 @@ def main():
                 data={"name": "운영 현황 · 지역 및 시간별 보고", "widgets": widgets},
             )
             assert response.ok, response.text()
+            # Slow startup must not expose a placeholder canvas that discards the fit.
+            held = []
+            startup = re.compile(r"/api/(me|capabilities|dashboards)$")
+            release = []
+
+            def hold(route):
+                if release:
+                    route.continue_()
+                else:
+                    held.append(route)
+
+            page.route(startup, hold)
             page.goto(args.url + "/?board=" + board_id)
+            fit = page.get_by_role("button", name="전체 위젯 맞춤", exact=True)
+            page.wait_for_timeout(1000)
+            expect(fit).to_have_count(0)
+            release.append(True)
+            for route in held:
+                route.continue_()
             # Off-screen widgets stay deferred until the canvas brings them into view.
-            page.get_by_role("button", name="전체 위젯 맞춤", exact=True).click()
+            fit.click()
             expect(page.locator(".canvas-stage .chart-canvas")).to_have_count(
                 8, timeout=30000
             )
+            expect(fit).to_have_attribute("aria-pressed", "true")
             page.get_by_role("button", name="차트 편집", exact=True).first.click()
             dialog = page.get_by_role("dialog", name="차트 편집", exact=True)
             save = dialog.locator(".chart-dialog-footer").get_by_role(
