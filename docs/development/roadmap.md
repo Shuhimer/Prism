@@ -31,7 +31,7 @@ This roadmap is based on a review of `main` at commit `7cc2c05` on 2026-12-30. I
 
 ## Phase 0: Unblock the security gate (days)
 
-Exit criterion: two consecutive nightly runs pass on the same `main` commit, and every accepted advisory has a recorded reason and expiry date.
+Exit criterion: the push run and a later manual `Validate Prism` run pass on the same `main` commit, and every accepted advisory has a recorded reason and expiry date.
 
 | Advisory | Exposure in Prism | Action |
 | --- | --- | --- |
@@ -40,8 +40,8 @@ Exit criterion: two consecutive nightly runs pass on the same `main` commit, and
 
 - Done: `backend/security-exceptions.toml` accepts both advisories until 2027-01-29. `tools/audit_dependencies.py` rejects expired, outdated and unused entries. Contract tests fail if application code starts to use the affected functions.
 - Done: the Trino profile audit now checks all 154 pins. Previously `pip-audit` ignored the nested runtime lock and checked only `trino`, so its earlier passing results did not cover the shared packages.
-- Done: `Repository health` reports `failing` and fails after two failed nights.
-- Remaining: confirm two consecutive nightly runs. Review both advisories by 2027-01-22, when the audit starts to warn.
+- Done: timed runs are removed. CI runs on pull requests, pushes to `main` and on demand. `Repository health` fails when the latest run on `main` failed.
+- Remaining: confirm one manual run on the current `main` commit. Review both advisories by 2027-01-22, when the audit starts to warn. No timed run will show the warning, so set a reminder.
 - Do not downgrade Pillow. Version 12.3.0 has dozens of advisories that 13.0.0 fixes.
 
 ## Phase 1: Apply repository controls (days)
@@ -54,7 +54,7 @@ Exit criterion: no commit reaches `main` without `Prism merge gate` passing.
 
 ### Dependency updates
 
-After #44, the full CI suite and Trino audit passed on `4ca7aa2`. Align Python minimum versions and shared runtime pins in the same PR. Confirm two new nightly passes on the resulting main revision.
+After #44, the full CI suite and Trino audit passed on `4ca7aa2`. Align Python minimum versions and shared runtime pins in the same PR. Confirm a new manual pass on the resulting main revision.
 
 | PR | Decision | Evidence and follow-up |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Exit criterion: one candidate image passes the [acceptance matrix](acceptance-pl
 
 | Item | Current state | Action |
 | --- | --- | --- |
-| Performance budgets | `PRISM_RENDER_P95_MS` and `PRISM_LOAD_BASELINE_JSON` are unset. Nightly runs collect timings without enforcing a limit. | Independent. Use the nine nightly samples to propose hosted limits, approve them, then set `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true`. Measure on dedicated hardware before setting an SLA. |
+| Performance budgets | `PRISM_RENDER_P95_MS` and `PRISM_LOAD_BASELINE_JSON` are unset. Push and manual runs collect timings without enforcing a limit. | Independent. Use the nine nightly samples to propose hosted limits, approve them, then set `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true`. Measure on dedicated hardware before setting an SLA. |
 | Candidate evidence | Decisions check an independently approved baseline. | Pin one candidate by commit and registry digest, and collect evidence in a fresh directory. |
 | Recovery | The CronJob ships disabled. | Rehearse a restore into an empty isolated target. Record recovery point and elapsed time before enabling schedules. |
 | Rollout | Migration and rollback records must name the same previous release. | Apply migrations first, check request tracing and user isolation on both replicas, and test a rollback against the upgraded schema. |

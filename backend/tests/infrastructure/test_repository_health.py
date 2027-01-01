@@ -1,4 +1,4 @@
-"""A rerun, stale commit or manual dispatch cannot replace two green nights."""
+"""A rerun or stale commit cannot replace a manual run after the push."""
 
 import importlib.util
 from pathlib import Path
@@ -13,7 +13,7 @@ health = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(health)
 
 
-def run(day, event="schedule", passed=True, sha="candidate"):
+def run(day, event="workflow_dispatch", passed=True, sha="candidate"):
     return dict(
         id=day,
         head_branch="main",
@@ -28,10 +28,9 @@ def run(day, event="schedule", passed=True, sha="candidate"):
     )
 
 
-def test_phase_zero_needs_two_distinct_passing_nights_after_push():
+def test_phase_zero_needs_a_passing_manual_run_after_the_push():
     push = run(1, "push")
-    good = [run(2), push, run(3)]
-    result = health.evaluate(good, "candidate")
+    result = health.evaluate([run(2), push], "candidate")
     assert result["phase_zero_passed"]
     assert result["phase_zero_status"] == "stable"
     evidence = result["phase_zero_evidence"]
@@ -40,32 +39,32 @@ def test_phase_zero_needs_two_distinct_passing_nights_after_push():
         "run_attempt": 1,
         "created_at": "2026-12-01T03:00:00Z",
     }
-    assert [night["id"] for night in evidence["green_nights"]] == [3, 2]
-    assert not health.evaluate([run(5), run(2), push], "candidate")["phase_zero_passed"]
-    for invalid in (
-        [run(3), run(3), push],
-        [run(3), run(2, sha="old"), push],
-        [run(3), run(2, "workflow_dispatch"), push],
-        [run(4, passed=False), *good],
-        [dict(run(3, passed=False), id=30), *good],
-        [run(3), run(2)],
-        [run(3), run(2), run(1, "push", passed=False)],
-        [run(4, "push"), *good],
+    assert evidence["confirmation"]["id"] == 2
+    running = run(3, passed=False) | {"status": "in_progress"}
+    for incomplete in (
+        [push],
+        [run(2)],
+        [run(2, sha="old"), push],
+        [run(2, "schedule"), push],
+        [run(3, "push"), run(2), push],
+        [running, run(2), push],
+        [run(2), run(1, "push", passed=False)],
     ):
-        result = health.evaluate(invalid, "candidate")
+        result = health.evaluate(incomplete, "candidate")
         assert not result["phase_zero_passed"]
         assert result["phase_zero_status"] == "collecting"
 
 
-def test_repeated_failed_nights_are_reported_until_main_passes():
-    bad = [run(day, passed=False, sha=f"commit-{day}") for day in (2, 3)]
-    assert health.failed_nights([run(1), *bad]) == 2
-    assert health.failed_nights([*bad, run(3, passed=False)]) == 2
-    assert health.failed_nights([*bad, run(4, "push")]) == 0
-    assert health.failed_nights([*bad, run(4)]) == 0
-    assert health.failed_nights([*bad, run(4, "push", passed=False)]) == 2
-    running = run(4, passed=False) | {"status": "in_progress"}
-    assert health.failed_nights([*bad, running]) == 2
+def test_latest_completed_failure_on_main_is_reported():
+    push = run(1, "push")
+    for failing in (
+        [run(1, "push", passed=False)],
+        [run(2, passed=False), push],
+        [run(3, passed=False), run(2), push],
+    ):
+        result = health.evaluate(failing, "candidate")
+        assert result["phase_zero_status"] == "failing"
+        assert not result["phase_zero_passed"]
 
 
 def test_distinguish_mixed_outcomes_from_regression_across_commits():
@@ -141,12 +140,12 @@ def test_triage_requires_a_unique_completed_gate_from_actions_on_the_head():
 
 
 def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch):
-    nightly = [run(day) for day in range(12, 0, -1)]
+    manual = [run(day) for day in range(12, 0, -1)]
     push = dict(run(1, "push"), id=100, created_at="2026-11-30T03:00:00Z")
-    dispatch = dict(run(13, "workflow_dispatch"), id=200)
+    scheduled = dict(run(13, "schedule"), id=200)
     wrong_branch = dict(run(13), id=201, head_branch="topic")
     stale_push = dict(run(13, "push", sha="old"), id=202)
-    recent = [dispatch, wrong_branch, stale_push, nightly[1], nightly[0], *nightly[2:]]
+    recent = [scheduled, wrong_branch, stale_push, manual[1], manual[0], *manual[2:]]
     detail_paths = []
     settings = {"delete_branch_on_merge": False}
 
@@ -172,10 +171,10 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
             if query.get("event") == "push":
                 assert query["head_sha"] == "candidate"
                 source = [stale_push, push]
-            elif query.get("event") == "schedule":
+            elif query.get("event") == "workflow_dispatch":
                 assert query["head_sha"] == "candidate"
                 assert query["created"] == f">{push['created_at']}"
-                source = nightly
+                source = manual
             return {"workflow_runs": source[offset : offset + size]}
         if path.startswith("/actions/runs/"):
             run_id, attempts, attempt, suffix = path.removeprefix(
@@ -204,10 +203,9 @@ def test_inspect_uses_rest_and_finds_push_beyond_the_recent_history(monkeypatch)
     result = health.inspect("owner/project", 10)
 
     assert result["phase_zero_status"] == "stable"
-    assert result["failed_nights"] == 0
     evidence = result["phase_zero_evidence"]
     assert evidence["push"]["id"] == 100
-    assert [night["id"] for night in evidence["green_nights"]] == list(range(12, 0, -1))
+    assert evidence["confirmation"]["id"] == 12
     assert [run["id"] for run in result["runs"]] == [202, *range(12, 3, -1)]
     assert result["jobs"][health.GATE]["success"] == 10
     assert (100, 10) in detail_paths

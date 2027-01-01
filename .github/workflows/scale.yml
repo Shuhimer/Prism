@@ -1,7 +1,5 @@
 name: Parquet scale benchmark
 on:
-  schedule:
-    - cron: '43 4 * * 6'
   workflow_dispatch:
     inputs:
       rows:

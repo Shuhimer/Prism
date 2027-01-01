@@ -6,13 +6,13 @@ The baseline is `7b3c2d7`. The [earlier plan](https://github.com/Shuhimer/Prism/
 
 ## 0. Verify main stability
 
-The daily Repository health workflow records job durations, failures and dependency PR status. With GitHub CLI authenticated, run `python tools/repository_health.py --repo Shuhimer/Prism --require-stable` from the repository root. Proceed after a successful push and two consecutive scheduled nights on the same main commit. Manual runs do not count as nights.
+The manual Repository health workflow records job durations, failures and dependency PR status. With GitHub CLI authenticated, run `python tools/repository_health.py --repo Shuhimer/Prism --require-stable` from the repository root. Proceed after the push run and a later manual `Validate Prism` run pass on the same main commit. Start the manual run from `main` in GitHub Actions.
 
 - The browser waits for mining and preparation settings and opens them as needed before measuring controls. For backend stalls, inspect the Actions summary and failure artifacts for the test, phase and stack.
-- Dashboard render and workspace load checks take five samples on push and 30 on scheduled and manual runs. Set the repository variable `PRISM_RENDER_P95_MS` to an approved limit to check PRs as well.
+- Dashboard render and workspace load checks take five samples on push and 30 on manual runs. Set the repository variable `PRISM_RENDER_P95_MS` to an approved limit to check PRs as well.
 - Set `PRISM_LOAD_BASELINE_JSON` to an approved mixed-load.json from comparable hardware to enable comparisons. Defaults allow a 20% increase (`PRISM_LOAD_REGRESSION_PERCENT`) and a three-second per-operation p95 (`PRISM_LOAD_OPERATION_P95_SECONDS`).
 
-The health report uses the GitHub REST API through an authenticated `gh`. Its display limit no longer truncates evidence for the current revision. Check `phase_zero_passed` and the run IDs. A successful report can still say `collecting`. The workflow fails with `failing` after two failed nights. A null `delete_on_merge` means that the token cannot see this setting. Verify it with administrator access.
+The health report uses the GitHub REST API through an authenticated `gh`. Its display limit no longer truncates evidence for the current revision. Check `phase_zero_passed` and the run IDs. A successful report can still say `collecting`. The workflow fails with `failing` when the latest push or manual run on the current commit failed. A null `delete_on_merge` means that the token cannot see this setting. Verify it with administrator access.
 
 CI warns about missing budgets in the summary and rejects malformed values. After approving both limits, set `PRISM_REQUIRE_PERFORMANCE_BUDGETS=true` to reject missing settings as well. Validate the environment locally with `python tools/performance_policy.py`. On a full PR, verify both the cluster comparison of 15 p95 values and the workspace render check actually passed. A configuration check on a documentation PR does not measure performance.
 

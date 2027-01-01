@@ -1,8 +1,6 @@
 name: Repository health
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '13 6 * * *'
 permissions:
   contents: read
   actions: read
@@ -23,7 +21,7 @@ jobs:
           python3 tools/repository_health.py --repo "$GITHUB_REPOSITORY" > health.json
           {
             echo '### Repository health'
-            jq -r '"**Phase 0** \(.phase_zero_status) on `\(.revision)` (push passed: \(.push_passed), consecutive green nights: \(.green_nights), failed nights: \(.failed_nights))."' health.json
+            jq -r '"**Phase 0** \(.phase_zero_status) on `\(.revision)` (push passed: \(.push_passed), manual run passed: \(.confirmation_passed))."' health.json
             jq -r 'if .delete_on_merge == null then "Automatic branch deletion is unknown with this token." else "Automatic branch deletion is set to \(.delete_on_merge)." end' health.json
             echo
             echo '~~~json'
@@ -35,9 +33,9 @@ jobs:
           name: repository-health
           path: health.json
           retention-days: 30
-      - name: Alert on repeated nightly failures
+      - name: Fail while main is failing
         run: |
           if jq -e '.phase_zero_status == "failing"' health.json > /dev/null; then
-            echo "::error title=Main is failing::Validate Prism failed on $(jq .failed_nights health.json) nights since main last passed."
+            echo "::error title=Main is failing::The latest Validate Prism run failed on $(jq -r .revision health.json)."
             exit 1
           fi
