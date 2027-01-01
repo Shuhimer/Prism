@@ -22,7 +22,10 @@ export function SidebarLibrary({datasets,boards,page,selectedId,boardId,disabled
   const [sort, setSort] = useState('default');
   const [viewport,setViewport]=useState({top:0,height:240});
   const scroll=useRef<HTMLDivElement>(null);
-  useEffect(()=>{setKind(page==='dashboard'?'boards':'data');},[page]);
+  // Follow only moves into or out of dashboards. Other page changes, such as a
+  // saved start page arriving late, must keep the tab the user picked.
+  const onDashboard=page==='dashboard';
+  useEffect(()=>{setKind(onDashboard?'boards':'data');},[onDashboard]);
   const items=useMemo(()=>{
     const needle = query.trim().toLocaleLowerCase();
     const catalog = kind === 'data' ? datasets : boards;

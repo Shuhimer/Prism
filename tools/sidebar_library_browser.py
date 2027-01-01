@@ -80,6 +80,23 @@ with sync_playwright() as pw:
     search.fill('dataset 249')
     expect(listing.locator('button')).to_have_count(1)
     page.locator('#library-boards-tab').click();expect(search).to_have_value('')
+    # A saved start page that arrives late must not undo the chosen tab.
+    profile=page.request.get(args.url+'/api/me').json();original=profile['preferences']['default_page']
+    def start_page(value):
+        profile=page.request.get(args.url+'/api/me').json();profile['preferences']['default_page']=value
+        assert page.request.patch(args.url+'/api/me',data={k:profile[k] for k in ['display_name','preferences','revision']}).ok
+    start_page('builder')
+    held=[]
+    def hold(route):held.append(route)
+    page.route('**/api/me',hold)
+    page.goto(args.url.rstrip('/')+'/?view=work');page.locator('#library-boards-tab').click()
+    page.wait_for_timeout(500);assert held
+    for route in held:route.continue_()
+    page.unroute('**/api/me',hold)
+    expect(page.locator('.app-shell')).to_have_attribute('data-navigation','top')
+    page.wait_for_timeout(500)
+    expect(page.locator('#library-boards-tab')).to_have_attribute('aria-selected','true')
+    start_page(original)
     assert not errors, errors
     browser.close()
     print('PASS: 250 dataset / 200 dashboard catalogs, bounded DOM, last item, scoped search/sort, keyboard tabs, top/left menus, short desktop/mobile layout')

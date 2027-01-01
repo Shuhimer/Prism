@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { applyProfile, type Profile } from '../../preferences';
+import { applyProfile, withPendingTheme, type Profile } from '../../preferences';
 import { api } from '../../api';
 import { applyTheme } from '../../ThemeToggle';
 import { Dashboard } from '../../Dashboard';
@@ -28,7 +28,7 @@ export function ReportHome(){
       if(inFlight||signal.aborted)return;inFlight=true;
       let verifiedWorkspace='';
       try{
-        const profile=await api<Profile>('/me',{signal});
+        const profile=withPendingTheme(await api<Profile>('/me',{signal}));
         if(signal.aborted)return;
         verifiedWorkspace=profile.workspace;
         applyProfile(profile);
