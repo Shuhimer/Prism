@@ -188,7 +188,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-1.62.0
       - name: Install Chromium for authenticated browser checks
-        run: .venv/bin/python -m playwright install --with-deps chromium
+        run: tools/install_ci_browser.sh .venv/bin/python
       - name: Start disposable PostgreSQL, RabbitMQ and S3
         run: .venv/bin/python tools/cluster_infra.py up
       - name: Required PostgreSQL metric contracts
@@ -291,7 +291,7 @@ jobs:
         run: |
           python -m pip install -r backend/requirements-dev.lock
           python -m pip install --no-deps -e ./backend
-          python -m playwright install --with-deps chromium
+          tools/install_ci_browser.sh
           npm ci --prefix frontend
           npm run build --prefix frontend
       - name: Current service browser contracts
