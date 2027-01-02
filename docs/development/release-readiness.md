@@ -22,7 +22,7 @@ These are implementation notes and local measurements against the `338e10b` base
 
 ## Repository controls
 
-The stable GitHub check is `Prism merge gate`. Check documentation-only, passing code and deliberately failing test PRs before requiring it on main. The gate rejects missing, cancelled or unexpected outcomes. Unknown paths run the full suite. Only confirmed documentation changes skip product tests. Isolated frontend or backend unit test changes still run both engines and frontend checks. Nightly, manual and main runs include cluster and browser jobs.
+The stable GitHub check is `Prism merge gate`. Check documentation-only, passing code and deliberately failing test PRs before requiring it on main. The gate rejects missing, cancelled or unexpected outcomes. Unknown paths run the full suite. Only confirmed documentation changes skip product tests. Isolated frontend or backend unit test changes still run both engines and frontend checks. Manual and main runs include cluster and browser jobs.
 
 The workspace browser job covers improvement, chart, analytics and UX scripts. The reports job covers proposal acknowledgments, agent questions and multilingual delivery. Upload only synthetic screenshot failures. Dependency changes also trigger separate security audits. Check the optional profile result independently.
 

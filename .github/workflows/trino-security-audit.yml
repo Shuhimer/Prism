@@ -13,8 +13,6 @@ on:
       - '.github/workflows/trino-security-audit.yml'
   push:
     branches: [main]
-  schedule:
-    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 permissions:

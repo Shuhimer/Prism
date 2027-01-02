@@ -49,8 +49,10 @@ def test_model_retry_uses_stable_child_ids_and_fences_publication(cluster,monkey
             initial=models.train(source,spec)
         with pytest.raises(HTTPException) as hidden: models.get(initial['model_id'])
         assert hidden.value.status_code==404
-        with db.connection() as conn: conn.execute("UPDATE prism_jobs SET lease_until=now()-interval '1 second' WHERE id=%s",(job['id'],))
-        second=repository.claim(job['id'])
+        # Expire and reclaim in one transaction so a live dispatcher cannot recover the job in between.
+        with db.connection() as conn:
+            conn.execute("UPDATE prism_jobs SET lease_until=now()-interval '1 second' WHERE id=%s",(job['id'],))
+            second=repository.claim(job['id'])
         with scope('owner',workspace,Attempt(job['id'],second['attempt'],'base-result')),storage.use_catalog(tmp_path/'second'/'catalog.sqlite3'),blobs.cache_scope():
             retry=models.train(source,spec)
             assert retry['model_id']==initial['model_id']

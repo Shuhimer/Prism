@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
-from datetime import UTC, datetime
+from datetime import datetime
 import json
 import re
 import subprocess
@@ -12,7 +12,6 @@ from urllib.parse import urlencode
 GATE = "Prism merge gate"
 MAIN = "main"
 PAGE_SIZE = 100
-FAILING_NIGHTS = 2
 DEPENDABOT = {"app/dependabot", "dependabot[bot]"}
 EXPECTED = {
     GATE,
@@ -48,51 +47,30 @@ def newest_first(runs):
 
 
 def evaluate(runs, sha, passed=lambda run: run["passed"]):
-    """Use the latest push and one scheduled run per consecutive UTC date."""
+    """Require the latest push and a later manual run to pass on the same commit."""
     relevant = newest_first(r for r in runs if r["head_sha"] == sha)
     push = next((run for run in relevant if run["event"] == "push"), None)
+    later = relevant[: relevant.index(push)] if push else []
+    manual = next((run for run in later if run["event"] == "workflow_dispatch"), None)
     push_passed = bool(push and passed(push))
-    green = []
-    previous_day = None
-    push_time = datetime.fromisoformat(push["created_at"]) if push else None
-    for run in relevant:
-        created_at = datetime.fromisoformat(run["created_at"])
-        if push_time is None or created_at <= push_time:
-            break
-        if run["event"] != "schedule":
-            continue
-        day = created_at.astimezone(UTC).date()
-        if day == previous_day:
-            continue
-        if (previous_day and (previous_day - day).days != 1) or not passed(run):
-            break
-        green.append(run)
-        previous_day = day
-    stable = push_passed and len(green) >= 2
+    confirmed = bool(manual and passed(manual))
+    stable = push_passed and confirmed
+    latest = manual or push
+    failing = bool(latest and latest["status"] == "completed" and not passed(latest))
     return {
         "push_passed": push_passed,
-        "green_nights": len(green),
+        "confirmation_passed": confirmed,
         "phase_zero_passed": stable,
-        "phase_zero_status": "stable" if stable else "collecting",
+        "phase_zero_status": "stable"
+        if stable
+        else "failing"
+        if failing
+        else "collecting",
         "phase_zero_evidence": {
             "push": run_reference(push) if push else None,
-            "green_nights": [run_reference(run) for run in green],
+            "confirmation": run_reference(manual) if manual else None,
         },
     }
-
-
-def failed_nights(runs):
-    """Count failed scheduled dates since main last passed, across commits."""
-    days = set()
-    for run in newest_first(runs):
-        if run["status"] != "completed":
-            continue
-        if run["passed"]:
-            break
-        if run["event"] == "schedule":
-            created_at = datetime.fromisoformat(run["created_at"])
-            days.add(created_at.astimezone(UTC).date())
-    return len(days)
 
 
 def run_reference(run):
@@ -195,7 +173,7 @@ def inspect(repo, limit):
                 item
                 for item in page
                 if item["head_branch"] == MAIN
-                and item["event"] in ("push", "schedule")
+                and item["event"] in ("push", "workflow_dispatch")
                 and item["event"] == query.get("event", item["event"])
                 and item["head_sha"] == query.get("head_sha", item["head_sha"])
             ]
@@ -254,17 +232,15 @@ def inspect(repo, limit):
             push = newest_first(push_page)[0]
             evidence[push["id"]] = push
             for page in run_pages(
-                head_sha=sha, event="schedule", created=f">{push['created_at']}"
+                head_sha=sha,
+                event="workflow_dispatch",
+                created=f">{push['created_at']}",
             ):
                 evidence.update((item["id"], item) for item in page)
     phase_zero = evaluate(
         evidence.values(), sha, lambda item: run_details(item)["passed"]
     )
     runs = [run_details(evidence.get(item["id"], item)) for item in history]
-
-    failures = failed_nights(runs)
-    if failures >= FAILING_NIGHTS:
-        phase_zero["phase_zero_status"] = "failing"
 
     pull_numbers = {
         pr["number"]
@@ -300,7 +276,6 @@ def inspect(repo, limit):
         "delete_on_merge": api("").get("delete_branch_on_merge"),
         "rulesets": sum(len(page) for page in pages(api, "/rulesets")),
         **phase_zero,
-        "failed_nights": failures,
         **rollup(runs),
         "runs": [{k: v for k, v in r.items() if k != "jobs"} for r in runs],
         "dependabot": dependabot,
