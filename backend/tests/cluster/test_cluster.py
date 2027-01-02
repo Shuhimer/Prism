@@ -73,8 +73,11 @@ def test_fencing_and_atomic_publication(cluster,monkeypatch):
             repository.dataset_profile(identifier,{'rows':1,'columns':[]})
         with pytest.raises(Exception) as missing: repository.dataset_row(identifier)
         assert missing.value.status_code==404
-        with db.connection() as conn: conn.execute("UPDATE prism_jobs SET lease_until=now()-interval '1 second' WHERE id=%s",(job['id'],))
-        next_row=repository.claim(job['id']);assert next_row['attempt']==row['attempt']+1
+        # Expire and reclaim in one transaction so a live dispatcher cannot recover the job in between.
+        with db.connection() as conn:
+            conn.execute("UPDATE prism_jobs SET lease_until=now()-interval '1 second' WHERE id=%s",(job['id'],))
+            next_row=repository.claim(job['id'])
+        assert next_row['attempt']==row['attempt']+1
         with scope('owner',workspace,Attempt(job['id'],row['attempt'],identifier)):
             with pytest.raises(repository.LostLease): repository.finish(job['id'],row['attempt'],result={})
             with pytest.raises(repository.LostLease): repository.dataset_discard(identifier)
